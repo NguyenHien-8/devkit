@@ -61,8 +61,6 @@ DevKit structures agent work around **three review checkpoints**:
 
 Afterwards, finished tasks stay in Git as a clear history of what was built and why. Nearly all of DevKit itself is built by AI agents using DevKit; you can read the full task history in this repo's [devkit folder](devkit/tasks).
 
-**Watch it in action:** [Devoxx Belgium 2025](https://www.youtube.com/watch?v=LSoDQU_9MMA) &middot; [AI Engineer Code Summit 2025](https://www.youtube.com/watch?v=zMXKhhwiCIc)
-
 ---
 
 ## What you get
