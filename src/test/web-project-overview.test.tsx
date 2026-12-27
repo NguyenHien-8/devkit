@@ -284,10 +284,16 @@ it("serves standalone /api/overview, navigates to Overview on BrandMark click, t
 	expect(dom.window.location.pathname).toBe("/board");
 
 	// Clicking the DevKit logo navigates to single-project Overview at /.
-	const brandLogo = [...container.querySelectorAll<HTMLAnchorElement>('a[href="/"]')].find((link) =>
-		(link.textContent ?? "").includes("DevKit"),
-	);
-	expect(brandLogo).toBeTruthy();
+	const logo = container.querySelector<HTMLImageElement>('a[href="/"] img[alt="DevKit"]');
+	const brandLogo = logo?.closest("a");
+	expect(brandLogo?.getAttribute("aria-label")).toBe("Overview");
+	const light = await Bun.file(join(import.meta.dir, "../../.github/assets/devkit-lockup-light.svg")).text();
+	expect(logo?.getAttribute("src")).toBe("data:image/svg+xml," + encodeURIComponent(light));
+	await act(async () => {
+		container.querySelector<HTMLButtonElement>('button[aria-label="Switch to dark mode"]')!.click();
+	});
+	const dark = await Bun.file(join(import.meta.dir, "../../.github/assets/devkit-lockup-dark.svg")).text();
+	expect(logo?.getAttribute("src")).toBe("data:image/svg+xml," + encodeURIComponent(dark));
 	await act(async () => {
 		brandLogo!.click();
 	});
