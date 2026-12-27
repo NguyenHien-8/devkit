@@ -47,7 +47,7 @@ DevKit turns any repo or multi-repo workspace into a **self-contained project bo
 </p>
 
 > [!NOTE]
-> DevKit is free, MIT-licensed, and runs 100% locally with no server, account, or telemetry. Remote Git sync is optional, and **you can use DevKit completely without AI**.
+> DevKit is free, AGPL-3.0-licensed, and runs 100% locally with no server, account, or telemetry. Remote Git sync is optional, and **you can use DevKit completely without AI**.
 
 ## Why DevKit in the AI era
 
