@@ -18,33 +18,14 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" type="image/webp" srcset=".github/assets/web-dark.webp">
-    <source media="(prefers-color-scheme: dark)" type="image/gif" srcset=".github/assets/web-dark.gif">
-    <source media="(prefers-color-scheme: light)" type="image/webp" srcset=".github/assets/web-light.webp">
-    <source media="(prefers-color-scheme: light)" type="image/gif" srcset=".github/assets/web-light.gif">
-    <img src=".github/assets/web-light.gif" alt="DevKit Web UI walking through a multi-repo workspace: Overview and Waiting for you inbox, inline Q&A side panel, All tasks List and Flow, Kanban board, embedded Groma architecture map, and Statistics" width="100%">
-  </picture>
-</p>
-
-<p align="center">
   <a href="https://nguyenhien-8.github.io/devkit/devkit/"><img src=".github/assets/explore-live-devkit.svg" alt="Explore the live board" width="244" height="48"></a>
 </p>
 
 <p align="center">
   <a href="https://nguyenhien-8.github.io/devkit/architecture/auto/">Live Groma architecture map</a> &middot;
-  <a href="MIGRATING-TO-2.0.md">Upgrading from 1.x?</a>
 </p>
 
 DevKit turns any repo or multi-repo workspace into a **self-contained project board** backed by plain Markdown files in Git. Every task, plan, decision, and doc lives next to your code and stays easy to read for you, your team, and any coding agent.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/how-it-works-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/how-it-works-light.png">
-    <img src=".github/assets/how-it-works-light.png" alt="DevKit four-step workflow: 01 Spec (Review #1), 02 Plan and Waiting for you Q&A (Review #2), 03 Execute in dependency order (Review #3), 04 Saved in Git as plain Markdown across CLI, Terminal Kanban, and Web UI" width="100%">
-  </picture>
-</p>
 
 > [!NOTE]
 > DevKit is free, AGPL-3.0-licensed, and runs 100% locally with no server, account, or telemetry. Remote Git sync is optional, and **you can use DevKit completely without AI**.
@@ -81,26 +62,6 @@ Afterwards, finished tasks stay in Git as a clear history of what was built and 
 ### Web UI
 
 Run `devkit browser` for the full browser interface: **Waiting for you** inbox, Kanban board with drag-and-drop and milestone lanes, **Flow** view for task dependencies, task side panels with shareable links (`/board?label=bug&task=TASK-42`), Docs & ADRs with Mermaid diagrams, and Light/Dark mode.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/flow-dark.webp">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/flow-light.webp">
-    <img src=".github/assets/flow-light.webp" alt="DevKit All tasks Flow view showing dependency order and ready tasks across multiple repositories" width="100%">
-  </picture>
-</p>
-
-<details>
-<summary>Preview Statistics (project health, activity bars, and open-task breakdown)</summary>
-<br>
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/stats-dark.webp">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/stats-light.webp">
-    <img src=".github/assets/stats-light.webp" alt="DevKit Statistics view showing multi-repo project health, activity trends, and open tasks by project" width="100%">
-  </picture>
-</p>
-</details>
 
 ### Terminal Kanban & 9-tab TUI
 
