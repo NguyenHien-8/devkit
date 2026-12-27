@@ -6,8 +6,10 @@ import { createTestDirOutsideRepository, initializeFilesystemTestProject, safeCl
 import { getCompletions, parseCompletionContext } from "./helper.ts";
 
 describe("parseCompletionContext", () => {
+	const parseAtEnd = (line: string) => parseCompletionContext(line, line.length);
+
 	test("parses empty command line", () => {
-		const context = parseCompletionContext("devkit ", 8);
+		const context = parseAtEnd("devkit ");
 		expect(context.command).toBeNull();
 		expect(context.subcommand).toBeNull();
 		expect(context.partial).toBe("");
@@ -15,41 +17,41 @@ describe("parseCompletionContext", () => {
 	});
 
 	test("parses partial command", () => {
-		const context = parseCompletionContext("devkit tas", 11);
+		const context = parseAtEnd("devkit tas");
 		expect(context.command).toBeNull();
 		expect(context.partial).toBe("tas");
 	});
 
 	test("parses complete command", () => {
-		const context = parseCompletionContext("devkit task ", 13);
+		const context = parseAtEnd("devkit task ");
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBeNull();
 		expect(context.partial).toBe("");
 	});
 
 	test("parses partial subcommand", () => {
-		const context = parseCompletionContext("devkit task ed", 15);
+		const context = parseAtEnd("devkit task ed");
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBeNull();
 		expect(context.partial).toBe("ed");
 	});
 
 	test("parses complete subcommand", () => {
-		const context = parseCompletionContext("devkit task edit ", 18);
+		const context = parseAtEnd("devkit task edit ");
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBe("edit");
 		expect(context.partial).toBe("");
 	});
 
 	test("parses partial argument", () => {
-		const context = parseCompletionContext("devkit task edit task-", 23);
+		const context = parseAtEnd("devkit task edit task-");
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBe("edit");
 		expect(context.partial).toBe("task-");
 	});
 
 	test("parses flag", () => {
-		const context = parseCompletionContext("devkit task create --status ", 29);
+		const context = parseAtEnd("devkit task create --status ");
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBe("create");
 		expect(context.lastFlag).toBe("--status");
@@ -57,7 +59,7 @@ describe("parseCompletionContext", () => {
 	});
 
 	test("parses partial flag value", () => {
-		const context = parseCompletionContext("devkit task create --status In", 31);
+		const context = parseAtEnd("devkit task create --status In");
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBe("create");
 		expect(context.lastFlag).toBe("--status");
@@ -65,7 +67,7 @@ describe("parseCompletionContext", () => {
 	});
 
 	test("handles quoted strings", () => {
-		const context = parseCompletionContext('devkit task create "test task" --status ', 41);
+		const context = parseAtEnd('devkit task create "test task" --status ');
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBe("create");
 		expect(context.lastFlag).toBe("--status");
@@ -73,7 +75,7 @@ describe("parseCompletionContext", () => {
 	});
 
 	test("handles multiple flags", () => {
-		const context = parseCompletionContext("devkit task create --priority high --status ", 46);
+		const context = parseAtEnd("devkit task create --priority high --status ");
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBe("create");
 		expect(context.lastFlag).toBe("--status");
@@ -81,29 +83,29 @@ describe("parseCompletionContext", () => {
 	});
 
 	test("parses completion subcommand", () => {
-		const context = parseCompletionContext("devkit completion install ", 27);
+		const context = parseAtEnd("devkit completion install ");
 		expect(context.command).toBe("completion");
 		expect(context.subcommand).toBe("install");
 		expect(context.partial).toBe("");
 	});
 
 	test("handles cursor in middle of line", () => {
-		// Cursor at position 13 is after "devkit task " (space included)
-		const context = parseCompletionContext("devkit task edit", 13);
+		const line = "devkit task edit";
+		const context = parseCompletionContext(line, line.indexOf("edit"));
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBeNull();
 		expect(context.partial).toBe("");
 	});
 
 	test("counts argument position correctly", () => {
-		const context = parseCompletionContext("devkit task edit task-1 ", 25);
+		const context = parseAtEnd("devkit task edit task-1 ");
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBe("edit");
 		expect(context.argPosition).toBe(1);
 	});
 
 	test("does not count flag values as arguments", () => {
-		const context = parseCompletionContext("devkit task create --status Done ", 34);
+		const context = parseAtEnd("devkit task create --status Done ");
 		expect(context.command).toBe("task");
 		expect(context.subcommand).toBe("create");
 		expect(context.argPosition).toBe(0);

@@ -681,9 +681,9 @@ describe("worktree task refresh", () => {
 		);
 	});
 
-	it("combines actual field changes, including a reopen to the stored value, before either worktree commits", async () => {
+	async function setupSharedTask() {
 		mainCore = new Core(TEST_DIR);
-		await initializeTestProject(mainCore, "Two live checkouts", true);
+		await initializeTestProject(mainCore, "Two live checkouts");
 		const config = await mainCore.fs.loadConfig();
 		if (!config) throw new Error("Missing configuration");
 		await mainCore.fs.saveConfig({ ...config, checkActiveBranches: true, remoteOperations: false });
@@ -697,28 +697,37 @@ describe("worktree task refresh", () => {
 		expect((await read(mainCore))?.status).toBe("To Do");
 		await featureCore.updateTaskFromInput("TASK-1", { status: "In Progress" }, false);
 		await mainCore.updateTaskFromInput("TASK-1", { addLabels: ["urgent"] }, false);
-		for (const core of [mainCore, featureCore]) {
-			expect(await read(core)).toMatchObject({ status: "In Progress", labels: ["urgent"] });
+		return { main: mainCore, feature: featureCore, read };
+	}
+
+	it("combines actual field changes, including a reopen to the stored value, before either worktree commits", async () => {
+		const { main, feature, read } = await setupSharedTask();
+		for (const task of await Promise.all([read(main), read(feature)])) {
+			expect(task).toMatchObject({ status: "In Progress", labels: ["urgent"] });
 		}
-		expect((await mainCore.fs.loadTask("TASK-1"))?.status).toBe("To Do");
-		expect((await featureCore.fs.loadTask("TASK-1"))?.labels).toEqual([]);
-		await featureCore.updateTaskFromInput("TASK-1", { status: "Done" }, false);
-		expect((await read(mainCore))?.status).toBe("Done");
-		await mainCore.updateTaskFromInput("TASK-1", { status: "To Do" }, false);
-		for (const core of [mainCore, featureCore, new Core(TEST_DIR)]) {
-			expect(await read(core)).toMatchObject({ status: "To Do", labels: ["urgent"] });
+		expect((await main.fs.loadTask("TASK-1"))?.status).toBe("To Do");
+		expect((await feature.fs.loadTask("TASK-1"))?.labels).toEqual([]);
+		await feature.updateTaskFromInput("TASK-1", { status: "Done" }, false);
+		expect((await read(main))?.status).toBe("Done");
+		await main.updateTaskFromInput("TASK-1", { status: "To Do" }, false);
+		for (const task of await Promise.all([read(main), read(feature), read(new Core(TEST_DIR))])) {
+			expect(task).toMatchObject({ status: "To Do", labels: ["urgent"] });
 		}
-		await featureCore.updateTaskFromInput("TASK-1", { status: "Done", addLabels: ["feature"] }, false);
-		await mainCore.moveTasksToStatus({ taskIds: ["TASK-1"], targetStatus: "To Do", autoCommit: false });
-		expect(await read(featureCore)).toMatchObject({ status: "To Do", labels: ["urgent", "feature"] });
-		expect((await mainCore.fs.loadTask("TASK-1"))?.labels).toEqual(["urgent"]);
-		await featureCore.createTaskFromInput({ title: "Untracked on feature" }, false);
-		expect((await mainCore.queryTasks()).map((row) => row.title)).toContain("Untracked on feature");
+	});
+
+	it("preserves merged changes across a sibling commit and notices an untracked archive", async () => {
+		const { main, feature, read } = await setupSharedTask();
+		await feature.updateTaskFromInput("TASK-1", { status: "Done", addLabels: ["feature"] }, false);
+		await main.moveTasksToStatus({ taskIds: ["TASK-1"], targetStatus: "To Do", autoCommit: false });
+		expect(await read(feature)).toMatchObject({ status: "To Do", labels: ["urgent", "feature"] });
+		expect((await main.fs.loadTask("TASK-1"))?.labels).toEqual(["urgent"]);
+		await feature.createTaskFromInput({ title: "Untracked on feature" }, false);
+		expect((await main.queryTasks()).map((row) => row.title)).toContain("Untracked on feature");
 		await $`git add devkit`.cwd(WORKTREE_DIR).quiet();
 		await $`git commit -m "Commit feature tasks"`.cwd(WORKTREE_DIR).quiet();
-		expect(await read(mainCore)).toMatchObject({ status: "To Do", labels: ["urgent", "feature"] });
-		await featureCore.archiveTask("TASK-2", false);
-		expect((await mainCore.queryTasks()).map((row) => row.title)).not.toContain("Untracked on feature");
+		expect(await read(main)).toMatchObject({ status: "To Do", labels: ["urgent", "feature"] });
+		await feature.archiveTask("TASK-2", false);
+		expect((await main.queryTasks()).map((row) => row.title)).not.toContain("Untracked on feature");
 	});
 
 	it("allows one assignee, confirms the exact holder and rejects stale takeovers across worktrees", async () => {

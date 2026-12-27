@@ -285,7 +285,6 @@ jobs:
 
   publish-devkit:
     needs: [devkit-export, publish-map]
-    if: always() && needs.devkit-export.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -336,11 +335,6 @@ jobs:
           const [main] = git('ls-remote', '--heads', 'origin', 'refs/heads/main').split('\t');
           if (main !== process.env.REVISION) {
             console.log('Skipping an outdated DevKit snapshot.');
-            process.exit(0);
-          }
-          // Groma initializes the branch and its ownership marker.
-          if (!git('ls-remote', '--heads', 'origin', `refs/heads/${branch}`)) {
-            console.log('Skipping the DevKit snapshot until Groma initializes the Pages branch.');
             process.exit(0);
           }
           git('fetch', '--depth=1', 'origin', branch);

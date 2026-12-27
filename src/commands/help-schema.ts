@@ -307,7 +307,7 @@ export function renderProjectCommands(text: string): string {
 	if (!project) return text;
 	const scoped = text.replace(
 		/(^|`)devkit (?!--project\b|init\b|workspace\b|(?:doc|decision) (?:promote|demote)\b)/gm,
-		`$1backlog --project ${project} `,
+		`$1devkit --project ${project} `,
 	);
 
 	// Groma and DevKit can name the same checkout differently. Both accept its path.
