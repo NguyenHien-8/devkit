@@ -777,8 +777,7 @@ export const es = {
 	"architecture.upgradeFailed":
 		"DevKit aún no puede usar Groma. Verifica que groma web --help muestre --no-scan en la instalación que usa GROMA_BIN o PATH y selecciona «Comprobar de nuevo».",
 	"architecture.installTitle": "Instala Groma para explorar la arquitectura",
-	"architecture.installBody":
-		"Groma muestra un mapa C4 interactivo de tu código conectado con las tareas de DevKit.",
+	"architecture.installBody": "Groma muestra un mapa C4 interactivo de tu código conectado con las tareas de DevKit.",
 	"architecture.detectedCommand": "Comando de instalación global ({manager})",
 	"architecture.copyCommand": "Copiar",
 	"architecture.copiedCommand": "Copiado",

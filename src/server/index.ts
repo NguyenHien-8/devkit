@@ -27,7 +27,6 @@ import { isTaskLockError } from "../file-system/operations.ts";
 import { readWorkspaceProjects, resolveSuperprojectRoot, type WorkspaceProject } from "../file-system/workspace.ts";
 import { backgroundRefresh } from "../git/refresh.ts";
 import { runUiStartup } from "../ui/startup.ts";
-import { resolveBacklogDirectory } from "../utils/devkit-directory.ts";
 import {
 	browserUrl,
 	DEFAULT_BROWSER_HOSTNAME,
@@ -36,6 +35,7 @@ import {
 	REMOTE_ACCESS_WARNING,
 } from "../utils/browser-host.ts";
 import { launchBrowser } from "../utils/browser-launch.ts";
+import { resolveBacklogDirectory } from "../utils/devkit-directory.ts";
 import { isAmbiguousIdError } from "../utils/entity-id.ts";
 import { getVersion } from "../utils/version.ts";
 import indexHtml from "../web/index.html";

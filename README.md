@@ -12,14 +12,12 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/backlog.md"><img src="https://img.shields.io/npm/v/backlog.md?color=008A93&label=npm" alt="npm version"></a>
-  <a href="https://www.npmjs.com/package/backlog.md"><img src="https://img.shields.io/npm/dm/backlog.md?color=008A93&label=downloads" alt="npm downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-008A93" alt="MIT license"></a>
-  <a href="https://github.com/MrLesk/Backlog.md/stargazers"><img src="https://img.shields.io/github/stars/MrLesk/Backlog.md?color=008A93&label=stars" alt="GitHub stars"></a>
+  <a href="https://github.com/NguyenHien-8/devkit/stargazers"><img src="https://img.shields.io/github/stars/NguyenHien-8/devkit?color=008A93&label=stars" alt="GitHub stars"></a>
 </p>
 
 <p align="center">
-  <code>npm i -g devkit</code>
+  <a href="https://github.com/NguyenHien-8/devkit/releases">Download DevKit</a>
 </p>
 
 <p align="center">
@@ -146,15 +144,12 @@ Use `--json` with `task list`, `task flow`, `task view` (and `task <id>`), `draf
 
 ### 1. Install
 
-```bash
-npm i -g devkit
-# or: bun add -g devkit
-# or: brew install devkit-md
-# or: nix run github:MrLesk/DevKit -- --version
-```
+Download the executable for your OS and CPU from [GitHub Releases](https://github.com/NguyenHien-8/devkit/releases).
+Verify its SHA-256 against the release's `SHA256SUMS` file. Rename it to `devkit` (Windows uses `devkit.exe`),
+make it executable with `chmod +x devkit` on Linux or macOS, and put it on your `PATH`.
 
-> [!TIP]
-> **Trying it without installing?** Use the full package name: `npx devkit init "My Project"` or `npx devkit browser`. For Nix profile installs and Apple Silicon / Rosetta troubleshooting, see [MIGRATING-TO-2.0.md](MIGRATING-TO-2.0.md#platform-and-installation-notes).
+You can also [build from source](DEVELOPMENT.md) with `bun install --linker=isolated` and `bun run build`.
+The executable is in `dist/`. With Nix, try `nix run github:NguyenHien-8/devkit -- --version`.
 
 ### 2. Initialize
 

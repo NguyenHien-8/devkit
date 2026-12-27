@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from "bun:test";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Core } from "../core/devkit.ts";
@@ -32,7 +32,7 @@ async function createLauncherDir(binaryContent?: string): Promise<string> {
 function runLauncher(dir: string, args: string[] = []) {
 	// The published launcher has a Node shebang. Running it through the Bun test
 	// process can deadlock when a fixture executable exits via a Unix signal.
-	return spawnSync("node", [join(dir, "cli.cjs"), ...args], { encoding: "utf8", timeout: 5000 });
+	return spawnSync("node", [join(dir, "scripts", "cli.cjs"), ...args], { encoding: "utf8", timeout: 5000 });
 }
 
 afterAll(async () => {
@@ -40,6 +40,16 @@ afterAll(async () => {
 });
 
 describe("cli launcher", () => {
+	it("asks for a local build in a source checkout even when a platform package is installed", async () => {
+		const dir = await createLauncherDir("#!/bin/sh\nexit 7\n");
+		await mkdir(join(dir, "src"));
+		await writeFile(join(dir, "src", "cli.ts"), "");
+		const result = runLauncher(dir, ["--version"]);
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain("bun run build");
+		expect(result.stderr).not.toContain("Tried packages:");
+	});
+
 	it("prints install guidance and exits 1 when no platform package is installed", async () => {
 		const dir = await createLauncherDir();
 		const result = runLauncher(dir, ["--version"]);
@@ -94,7 +104,7 @@ async function startSignalFixture(handledSignals: string[]) {
 }
 
 async function startLauncher(dir: string, args: string[]) {
-	const launcher = spawn("node", [join(dir, "cli.cjs"), ...args], {
+	const launcher = spawn("node", [join(dir, "scripts", "cli.cjs"), ...args], {
 		cwd: dir,
 		stdio: ["pipe", "pipe", "pipe"],
 		detached: true,

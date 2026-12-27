@@ -1,11 +1,11 @@
 import { basename } from "node:path";
-import { DEVKIT_DATA_VERSION, DEFAULT_INIT_CONFIG } from "../constants/index.ts";
+import { DEFAULT_INIT_CONFIG, DEVKIT_DATA_VERSION } from "../constants/index.ts";
 import type { BacklogConfig } from "../types/index.ts";
-import { normalizeProjectBacklogDirectory } from "../utils/devkit-directory.ts";
 import { normalizeBrowserHostname } from "../utils/browser-host.ts";
+import { normalizeProjectBacklogDirectory } from "../utils/devkit-directory.ts";
 import { getTaskPrefixError } from "../utils/prefix-config.ts";
-import type { Core } from "./devkit.ts";
 import { applyFilesystemOnlyCascade } from "./config-schema.ts";
+import type { Core } from "./devkit.ts";
 import { isProjectDataCurrent } from "./upgrade-v1.ts";
 
 /** At a filesystem root the folder name is empty, so the user must supply one. */

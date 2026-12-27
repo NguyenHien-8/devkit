@@ -1,5 +1,5 @@
-import type { Core } from "../core/devkit.ts";
 import type { TaskCorpusSnapshot } from "../core/content-store.ts";
+import type { Core } from "../core/devkit.ts";
 import type { AcceptanceCriterion, Task } from "../types/index.ts";
 import { normalizeAcceptanceCriterionText, normalizeChecklistText } from "./acceptance-criteria.ts";
 import { buildDependencyGraph, findCycleThroughRoot } from "./dependency-graph.ts";

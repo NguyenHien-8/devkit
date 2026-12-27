@@ -18,9 +18,9 @@ import { projectReference, splitProjectReference } from "../utils/record-referen
 import { canonicalTaskId } from "../utils/task-id.ts";
 import type { TaskDependencyRecord } from "../utils/task-record-index.ts";
 import { isInitialStatus, isTerminalStatus } from "../utils/terminal-status.ts";
-import type { Core } from "./devkit.ts";
 import type { Library } from "./content-reader.ts";
 import type { TaskCorpusSnapshot } from "./content-store.ts";
+import type { Core } from "./devkit.ts";
 import { type MilestoneRef, resolveMilestoneId } from "./milestone-lifecycle.ts";
 import { evaluateTaskGoverningDecisions, resolveTaskDocuments } from "./record-links.ts";
 import {

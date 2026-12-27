@@ -36,14 +36,14 @@ import type {
 	Milestone,
 	Task,
 } from "../types/index.ts";
+import { normalizeBrowserHostname } from "../utils/browser-host.ts";
+import { decisionIdKey, decisionIdsEqual, findDecisionById } from "../utils/decision-id.ts";
 import type { BacklogConfigSource } from "../utils/devkit-directory.ts";
 import {
 	normalizeProjectBacklogDirectory,
 	resolveBacklogDirectory,
 	resolveBacklogDirectoryFromRootConfig,
 } from "../utils/devkit-directory.ts";
-import { normalizeBrowserHostname } from "../utils/browser-host.ts";
-import { decisionIdKey, decisionIdsEqual, findDecisionById } from "../utils/decision-id.ts";
 import {
 	documentIdKey,
 	documentIdsEqual,

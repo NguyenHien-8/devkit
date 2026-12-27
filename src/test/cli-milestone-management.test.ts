@@ -561,14 +561,15 @@ describe("CLI milestone management", () => {
 
 		it("commits the deletion and every task and draft it changed together", async () => {
 			const core = new Core(TEST_DIR);
-			const config = await core.filesystem.loadConfig();
-			if (!config) throw new Error("Expected test project config to exist");
-			await core.filesystem.saveConfig({ ...config, autoCommit: true });
 			await devkit("milestone", "add", "Beta");
 			await devkit("task", "create", "On the board", "-m", "Beta");
 			await devkit("task", "create", "Shelved idea", "--draft", "-m", "Beta");
 			await devkit("draft", "archive", "1");
 			await devkit("milestone", "archive", "Beta");
+			// Commit the fixture once. Only the deletion needs to auto-commit.
+			const config = await core.filesystem.loadConfig();
+			if (!config) throw new Error("Expected test project config to exist");
+			await core.filesystem.saveConfig({ ...config, autoCommit: true });
 			await $`git add -A`.cwd(TEST_DIR).quiet();
 			await $`git commit -m "Set up the project"`.cwd(TEST_DIR).quiet();
 
@@ -578,9 +579,9 @@ describe("CLI milestone management", () => {
 			expect(await core.git.getLastCommitMessage()).toBe("devkit: Delete milestone m-0");
 			const committed = (await $`git show --name-status --format= HEAD`.cwd(TEST_DIR).text()).trim().split("\n");
 			expect(committed.sort()).toEqual([
-				"D\tbacklog/archive/milestones/m-0 - beta.md",
-				"M\tbacklog/archive/drafts/draft-1 - Shelved-idea.md",
-				"M\tbacklog/tasks/task-1 - On-the-board.md",
+				"D\tdevkit/archive/milestones/m-0 - beta.md",
+				"M\tdevkit/archive/drafts/draft-1 - Shelved-idea.md",
+				"M\tdevkit/tasks/task-1 - On-the-board.md",
 			]);
 			expect((await core.git.getStatus()).trim()).toBe("");
 		});

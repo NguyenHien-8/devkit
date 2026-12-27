@@ -2,10 +2,15 @@
 
 const { spawn } = require("node:child_process");
 const { constants: osConstants } = require("node:os");
-const { getCandidatePackageNames, isRosettaTranslated, resolveBinaryPath } = require("./resolveBinary.cjs");
+const {
+	getCandidatePackageNames,
+	isRosettaTranslated,
+	isSourceCheckout,
+	resolveLauncherBinary,
+} = require("./resolveBinary.cjs");
 
 function printInstallHelp() {
-	if (require("../package.json").private === true) {
+	if (isSourceCheckout) {
 		console.error("Run bun run build to create the local DevKit executable.");
 		return;
 	}
@@ -18,17 +23,10 @@ function printInstallHelp() {
 				"Your Node/Bun runs as x64 under Rosetta on an Apple Silicon Mac, so the wrong CPU variant may have been installed.",
 			);
 		}
-		console.error("To fix on macOS:");
-		console.error("  - Compare architectures: `node -p process.arch` vs `uname -m` (arm64 = Apple Silicon hardware).");
-		console.error(
-			"  - Homebrew: use the native brew (`which brew`; /opt/homebrew = arm64, /usr/local = Intel), then `brew reinstall devkit-md`.",
-		);
-		console.error("  - npm on Apple Silicon: `arch -arm64 npm i -g devkit`");
-		console.error("  - Bun on Apple Silicon: `arch -arm64 bun add -g devkit`");
-		console.error("More details: https://github.com/NguyenHien-8/devkit#apple-silicon-macos");
-	} else {
-		console.error("Reinstall devkit so the platform package matching this architecture gets installed.");
 	}
+	console.error(
+		"Download the DevKit executable for your platform from https://github.com/NguyenHien-8/devkit/releases",
+	);
 }
 
 /**
@@ -63,10 +61,14 @@ function handleSpawnError(binaryPath, error) {
 function main() {
 	let binaryPath;
 	try {
-		binaryPath = resolveBinaryPath();
-	} catch {
-		console.error(`Binary package not installed for ${process.platform}-${process.arch}.`);
-		console.error(`Tried packages: ${getCandidatePackageNames().join(", ")}`);
+		binaryPath = resolveLauncherBinary();
+	} catch (error) {
+		if (isSourceCheckout) {
+			console.error(error.message);
+		} else {
+			console.error(`Binary package not installed for ${process.platform}-${process.arch}.`);
+			console.error(`Tried packages: ${getCandidatePackageNames().join(", ")}`);
+		}
 		printInstallHelp();
 		process.exit(1);
 	}
@@ -110,7 +112,7 @@ function main() {
 	child.on("exit", (code, signal) => {
 		if (isArchitectureSignal(signal)) {
 			// Typical symptom of running a binary built for the other CPU architecture
-			console.error(`\nbacklog crashed with ${signal} (illegal instruction): ${binaryPath}`);
+			console.error(`\ndevkit crashed with ${signal} (illegal instruction): ${binaryPath}`);
 			console.error("The installed binary was likely built for a different CPU architecture.");
 			printInstallHelp();
 			process.exit(1);

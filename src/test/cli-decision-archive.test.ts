@@ -481,19 +481,19 @@ describe("devkit decision archive, restore and delete in a Git repository", () =
 		expect((await devkit("decision", "archive", "decision-1")).exitCode).toBe(0);
 		expect(await git("log", "-1", "--format=%s")).toBe("devkit: Archive decision decision-1");
 		expect(await git("show", "--name-status", "--format=", "HEAD")).toBe(
-			`R100\tbacklog/decisions/${NAME}\tbacklog/archive/decisions/${NAME}`,
+			`R100\tdevkit/decisions/${NAME}\tdevkit/archive/decisions/${NAME}`,
 		);
 
 		expect((await devkit("decision", "restore", "decision-1")).exitCode).toBe(0);
 		expect(await git("log", "-1", "--format=%s")).toBe("devkit: Restore decision decision-1");
 		expect(await git("show", "--name-status", "--format=", "HEAD")).toBe(
-			`R100\tbacklog/archive/decisions/${NAME}\tbacklog/decisions/${NAME}`,
+			`R100\tdevkit/archive/decisions/${NAME}\tdevkit/decisions/${NAME}`,
 		);
 
 		expect((await devkit("decision", "archive", "decision-1")).exitCode).toBe(0);
 		expect((await devkit("decision", "delete", "decision-1")).exitCode).toBe(0);
 		expect(await git("log", "-1", "--format=%s")).toBe("devkit: Delete decision decision-1");
-		expect(await git("show", "--name-status", "--format=", "HEAD")).toBe(`D\tbacklog/archive/decisions/${NAME}`);
+		expect(await git("show", "--name-status", "--format=", "HEAD")).toBe(`D\tdevkit/archive/decisions/${NAME}`);
 
 		expect(Number(await git("rev-list", "--count", "HEAD"))).toBe(commitsBefore + 4);
 		expect(await git("status", "--porcelain")).toBe("A  staged.txt\n?? untracked.txt");
@@ -516,7 +516,7 @@ describe("devkit decision archive, restore and delete in a Git repository", () =
 			.split("\\")
 			.join("/");
 		expect((await git("show", "--name-status", "--format=", "HEAD")).split("\n").sort()).toEqual(
-			[`D\tbacklog/archive/decisions/${NAME}`, `M\tbacklog/decisions/${replaced.path}`, `M\t${taskPath}`].sort(),
+			[`D\tdevkit/archive/decisions/${NAME}`, `M\tdevkit/decisions/${replaced.path}`, `M\t${taskPath}`].sort(),
 		);
 		expect(await git("status", "--porcelain")).toBe("");
 	});

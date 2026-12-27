@@ -1194,7 +1194,7 @@ describe("Core", () => {
 					.trim()
 					.split("\n")
 					.filter((line) => line.includes("devkit/docs/")),
-			).toEqual(["M\tbacklog/docs/Operations-Guide.md"]);
+			).toEqual(["M\tdevkit/docs/Operations-Guide.md"]);
 		});
 	});
 

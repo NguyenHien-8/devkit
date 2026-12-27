@@ -1,5 +1,7 @@
 import { isAbsolute } from "node:path";
 import type { ServerWebSocket } from "bun";
+import { applyBrowserConfigUpdates } from "../core/config-schema.ts";
+import type { ContentStore } from "../core/content-store.ts";
 import {
 	ChangeNotCommittedError,
 	Core,
@@ -7,8 +9,6 @@ import {
 	RecordRefusedError,
 	type TaskEditResult,
 } from "../core/devkit.ts";
-import { applyBrowserConfigUpdates } from "../core/config-schema.ts";
-import type { ContentStore } from "../core/content-store.ts";
 import { readTaskReferences } from "../core/groma-references.ts";
 import { defaultProjectName, initializeProject } from "../core/init.ts";
 import { MilestoneHandlers, MilestoneOperationError } from "../core/milestones.ts";

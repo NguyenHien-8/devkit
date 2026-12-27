@@ -150,10 +150,7 @@ describe("findBacklogRoot", () => {
 
 	it("should find root when project root devkit.config.yml points to a custom devkit directory", async () => {
 		await mkdir(join(testDir, "planning", "devkit", "tasks"), { recursive: true });
-		await writeFile(
-			join(testDir, "devkit.config.yml"),
-			'project_name: "Test"\nbacklog_directory: "planning/devkit"\n',
-		);
+		await writeFile(join(testDir, "devkit.config.yml"), 'project_name: "Test"\nbacklog_directory: "planning/devkit"\n');
 
 		const result = await findBacklogRoot(testDir);
 		expect(result).toBe(testDir);
@@ -168,10 +165,7 @@ describe("findBacklogRoot", () => {
 
 	it("should not stop at nested custom devkit directories without a config marker", async () => {
 		await mkdir(join(testDir, "planning", "devkit", "tasks"), { recursive: true });
-		await writeFile(
-			join(testDir, "devkit.config.yml"),
-			'project_name: "Test"\nbacklog_directory: "planning/devkit"\n',
-		);
+		await writeFile(join(testDir, "devkit.config.yml"), 'project_name: "Test"\nbacklog_directory: "planning/devkit"\n');
 
 		const nestedStart = join(testDir, "planning", "devkit", "tasks");
 		const result = await findBacklogRoot(nestedStart);

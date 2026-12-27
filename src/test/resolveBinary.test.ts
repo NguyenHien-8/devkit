@@ -36,9 +36,7 @@ describe("resolveBinaryPath", () => {
 
 	it("does not fall back across arches on linux", () => {
 		const resolver = resolverFor(["devkit-linux-arm64/devkit"]);
-		expect(() => resolveBinaryPath("linux", "x64", resolver)).toThrow(
-			"Cannot find module 'devkit-linux-x64/devkit'",
-		);
+		expect(() => resolveBinaryPath("linux", "x64", resolver)).toThrow("Cannot find module 'devkit-linux-x64/devkit'");
 	});
 
 	it("resolves the .exe binary on windows", () => {

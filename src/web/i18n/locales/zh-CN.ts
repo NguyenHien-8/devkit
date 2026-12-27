@@ -748,8 +748,7 @@ export const zhCN = {
 	"onboarding.emptyTitle": "此项目暂无任务",
 	"onboarding.emptyBody": "在此创建任务，或复制起始提示词发送给你的 AI 编码智能体。",
 	"onboarding.createFirstTask": "创建首个任务",
-	"onboarding.agentPrompt":
-		"请先运行 devkit agent-instructions，并将我的下一个功能拆解为带验收标准的 DevKit 任务。",
+	"onboarding.agentPrompt": "请先运行 devkit agent-instructions，并将我的下一个功能拆解为带验收标准的 DevKit 任务。",
 	"onboarding.copyPrompt": "复制智能体提示词",
 	"onboarding.copiedPrompt": "提示词已复制",
 

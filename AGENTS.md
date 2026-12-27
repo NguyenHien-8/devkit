@@ -211,8 +211,8 @@ whole description.
 
 1. Merge the reviewed changes after required CI checks pass and the required approval for the target branch is given.
 2. Create and publish a GitHub Release from the merged commit with a new `vMAJOR.MINOR.PATCH` tag.
-3. Monitor the Release workflow until platform packages, the npm launcher, and release assets are published. The workflow
-   prepares the tagged source and bumps `package.json` automatically.
+3. Monitor the Release workflow until all six standalone executables and SHA256SUMS are attached to the GitHub Release.
+   The workflow embeds the tag version in the binaries and keeps the root package private.
 
 Do not manually bump the root `package.json` version or start a release with a raw tag push.
 

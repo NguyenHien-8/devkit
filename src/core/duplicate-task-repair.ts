@@ -7,8 +7,8 @@ import { documentIdKey } from "../utils/document-id.ts";
 import { type DuplicateGroup, detectDuplicateTaskIds } from "../utils/duplicate-detection.ts";
 import { escapeRegex, generateNextId, generateNextSubtaskId, idForFilename } from "../utils/prefix-config.ts";
 import { canonicalTaskId, isNumericTaskId, taskIdsEqual } from "../utils/task-id.ts";
-import type { Core } from "./devkit.ts";
 import type { TaskCorpusSnapshot } from "./content-store.ts";
+import type { Core } from "./devkit.ts";
 
 export type DuplicateTaskLocation = "active" | "archived";
 

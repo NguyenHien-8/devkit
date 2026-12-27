@@ -5,8 +5,8 @@ import { taskWithDetails } from "../markdown/task-body.ts";
 import type { BacklogConfig, Task } from "../types/index.ts";
 import { resolveBacklogDirectory } from "../utils/devkit-directory.ts";
 import { subtreeProjectsOfScope } from "../utils/subproject-tree.ts";
-import { Core } from "./devkit.ts";
 import type { TaskCorpusSnapshot } from "./content-store.ts";
+import { Core } from "./devkit.ts";
 import { milestoneLinkKey } from "./milestone-lifecycle.ts";
 import { countedMilestones, readMilestoneLinks } from "./milestone-links.ts";
 import {

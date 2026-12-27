@@ -291,7 +291,7 @@ describe("devkit task restore with auto-commit", () => {
 		expect(restored.exitCode).toBe(0);
 		expect((await $`git log -1 --format=%s`.cwd(TEST_DIR).text()).trim()).toBe("devkit: Restore task TASK-1");
 		const committed = (await $`git show --name-status --format= HEAD`.cwd(TEST_DIR).text()).trim();
-		expect(committed).toBe("R100\tbacklog/archive/tasks/task-1 - Target.md\tbacklog/tasks/task-1 - Target.md");
+		expect(committed).toBe("R100\tdevkit/archive/tasks/task-1 - Target.md\tdevkit/tasks/task-1 - Target.md");
 		expect((await $`git status --porcelain`.cwd(TEST_DIR).text()).trim()).toBe("");
 	});
 });

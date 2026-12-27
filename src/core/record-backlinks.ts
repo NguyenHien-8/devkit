@@ -11,8 +11,8 @@ import {
 } from "../utils/record-reference.ts";
 import { canonicalTaskId } from "../utils/task-id.ts";
 import { documentationEntryNamesFile } from "../utils/task-links.ts";
-import type { Core } from "./devkit.ts";
 import type { RelatedRecords } from "./content-reader.ts";
+import type { Core } from "./devkit.ts";
 import { mentionsRecord, toLinkedDecisionSummary, toLinkedDocSummary } from "./record-links.ts";
 
 /** The records of one project, to search them for links to the target. */

@@ -459,7 +459,7 @@ describe("devkit doc restore and delete in a Git repository", () => {
 		expect(Number(await git("rev-list", "--count", "HEAD"))).toBe(commitsBefore + 1);
 		expect(await git("log", "-1", "--format=%s")).toBe("devkit: Restore document doc-1");
 		expect(await git("show", "--name-status", "--format=", "HEAD")).toBe(
-			`R100\tbacklog/archive/docs/guides/${NAME}\tbacklog/docs/guides/${NAME}`,
+			`R100\tdevkit/archive/docs/guides/${NAME}\tdevkit/docs/guides/${NAME}`,
 		);
 		expect(await git("status", "--porcelain")).toBe("A  staged.txt\n?? untracked.txt");
 	});
@@ -473,7 +473,7 @@ describe("devkit doc restore and delete in a Git repository", () => {
 
 		expect(Number(await git("rev-list", "--count", "HEAD"))).toBe(commitsBefore + 1);
 		expect(await git("log", "-1", "--format=%s")).toBe("devkit: Delete document doc-1");
-		expect(await git("show", "--name-status", "--format=", "HEAD")).toBe(`D\tbacklog/archive/docs/guides/${NAME}`);
+		expect(await git("show", "--name-status", "--format=", "HEAD")).toBe(`D\tdevkit/archive/docs/guides/${NAME}`);
 		expect(await git("status", "--porcelain")).toBe("A  staged.txt\n?? untracked.txt");
 	});
 

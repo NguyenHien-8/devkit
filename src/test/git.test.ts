@@ -178,7 +178,7 @@ describe("Git Operations", () => {
 			internals.getRemoteUrl = async (remoteName) => (remoteName === "origin" ? "git@github.com:org/repo.git" : null);
 
 			await expect(git.getGitHubFileUrl("devkit/tasks/back-7 - Task.md")).resolves.toBe(
-				"https://github.com/org/repo/blob/tasks/back-707/backlog/tasks/back-7%20-%20Task.md",
+				"https://github.com/org/repo/blob/tasks/back-707/devkit/tasks/back-7%20-%20Task.md",
 			);
 		});
 	});

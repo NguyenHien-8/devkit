@@ -45,6 +45,13 @@ import { pickTaskForEditWizard, runTaskCreateWizard, runTaskEditWizard } from ".
 import { watchTaskLists } from "./commands/watch-json.ts";
 import { registerWorkspaceCommands, resolveWorkspaceTarget } from "./commands/workspace.ts";
 import { DEFAULT_DIRECTORIES, DEFAULT_FILES, DEFAULT_INIT_CONFIG, DEFAULT_STATUSES } from "./constants/index.ts";
+import {
+	applyCliConfigSet,
+	CONFIG_GET_KEYS,
+	CONFIG_SET_KEYS,
+	formatConfigGetValue,
+	formatConfigListLines,
+} from "./core/config-schema.ts";
 import type { TaskEditResult, TaskSelection } from "./core/devkit.ts";
 import {
 	CONTENT_RECORD_WORDS,
@@ -53,13 +60,6 @@ import {
 	formatCleanupResult,
 	formatCleanupTaskCount,
 } from "./core/devkit.ts";
-import {
-	applyCliConfigSet,
-	CONFIG_GET_KEYS,
-	CONFIG_SET_KEYS,
-	formatConfigGetValue,
-	formatConfigListLines,
-} from "./core/config-schema.ts";
 import {
 	type ContentDuplicateRepairPlan,
 	type DuplicateRepairPlan,
@@ -160,10 +160,10 @@ import { viewMarkdownDocument } from "./ui/markdown-document.ts";
 import { onUiOpen } from "./ui/startup.ts";
 import { viewTaskEnhanced } from "./ui/task-viewer-with-search.ts";
 import { scrollableViewer } from "./ui/tui.ts";
-import { normalizeProjectBacklogDirectory } from "./utils/devkit-directory.ts";
 import { REMOTE_ACCESS_WARNING } from "./utils/browser-host.ts";
 import { CLEANUP_AGE_OPTIONS } from "./utils/cleanup-age.ts";
 import { onBrowserInterrupt, onLauncherExit } from "./utils/cli-parent.ts";
+import { normalizeProjectBacklogDirectory } from "./utils/devkit-directory.ts";
 import { documentSelector } from "./utils/document-id.ts";
 import {
 	type ContentIdentityReport,
@@ -174,7 +174,7 @@ import {
 	hasDraftIdentityFindings,
 } from "./utils/duplicate-detection.ts";
 import { AmbiguousIdError, isAmbiguousIdError } from "./utils/entity-id.ts";
-import { DEVKIT_FORCE_PROJECT_ROOT_ENV, type BacklogContext, findBacklogContext } from "./utils/find-devkit-root.ts";
+import { type BacklogContext, DEVKIT_FORCE_PROJECT_ROOT_ENV, findBacklogContext } from "./utils/find-devkit-root.ts";
 import { matchesLabelFilter } from "./utils/label-filter.ts";
 import { parseClearableStringList, parseDelimitedStringList, toStringArray } from "./utils/list-values.ts";
 import {
@@ -1150,7 +1150,7 @@ addHelpSchema(program.command("init [projectName]"), {
 				defaultEditor?: string;
 				webPort?: string;
 				autoOpenBrowser?: string;
-				backlogDir?: string;
+				devkitDir?: string;
 				configLocation?: string;
 				taskPrefix?: string;
 				git?: boolean;
@@ -1206,10 +1206,8 @@ addHelpSchema(program.command("init [projectName]"), {
 				const isReInitialization = !!existingConfig;
 
 				if (isReInitialization) {
-					console.log(
-						"Existing devkit project detected. Current configuration will be preserved where not specified.",
-					);
-					if (options.backlogDir) {
+					console.log("Existing devkit project detected. Current configuration will be preserved where not specified.");
+					if (options.devkitDir !== undefined) {
 						console.error(
 							"The devkit directory is fixed after initialization. Re-run init without --devkit-dir for this project.",
 						);
@@ -1251,7 +1249,7 @@ addHelpSchema(program.command("init [projectName]"), {
 					options.defaultEditor !== undefined ||
 					options.webPort ||
 					options.autoOpenBrowser ||
-					options.backlogDir ||
+					options.devkitDir !== undefined ||
 					options.configLocation ||
 					options.taskPrefix ||
 					options.agentInstructions === false ||
@@ -1299,11 +1297,11 @@ addHelpSchema(program.command("init [projectName]"), {
 					const defaultBacklogDirectory = backlogResolution.backlogDir ?? DEFAULT_DIRECTORIES.DEVKIT;
 					const defaultBacklogSource = backlogResolution.source ?? "devkit";
 					const defaultConfigLocation = backlogResolution.configSource ?? "folder";
-					const normalizedBacklogDirOption = options.backlogDir
-						? normalizeProjectBacklogDirectory(options.backlogDir)
+					const normalizedDevkitDir = options.devkitDir
+						? normalizeProjectBacklogDirectory(options.devkitDir)
 						: undefined;
 					const normalizedConfigLocation = options.configLocation?.trim().toLowerCase();
-					if (options.backlogDir && !normalizedBacklogDirOption) {
+					if (options.devkitDir !== undefined && !normalizedDevkitDir) {
 						console.error(
 							"Invalid --devkit-dir value. Use 'devkit', '.devkit', or a project-relative path inside the project.",
 						);
@@ -1319,12 +1317,12 @@ addHelpSchema(program.command("init [projectName]"), {
 					}
 
 					if (isNonInteractive) {
-						if (normalizedBacklogDirOption) {
-							backlogDirectory = normalizedBacklogDirOption;
+						if (normalizedDevkitDir) {
+							backlogDirectory = normalizedDevkitDir;
 							backlogDirectorySource =
-								normalizedBacklogDirOption === DEFAULT_DIRECTORIES.DEVKIT ||
-								normalizedBacklogDirOption === DEFAULT_DIRECTORIES.HIDDEN_BACKLOG
-									? (normalizedBacklogDirOption as "devkit" | ".devkit")
+								normalizedDevkitDir === DEFAULT_DIRECTORIES.DEVKIT ||
+								normalizedDevkitDir === DEFAULT_DIRECTORIES.HIDDEN_BACKLOG
+									? (normalizedDevkitDir as "devkit" | ".devkit")
 									: "custom";
 						} else {
 							backlogDirectory = defaultBacklogDirectory;
@@ -4786,11 +4784,7 @@ function registerRecordCommands(parent: Command) {
 				description: "Document ID (e.g. doc-1) or docs-relative Markdown path prefixed with ./",
 			},
 		],
-		examples: [
-			"devkit doc view doc-1",
-			"devkit doc view doc-1 --json",
-			"devkit doc view ./guides/README.md --plain",
-		],
+		examples: ["devkit doc view doc-1", "devkit doc view doc-1 --json", "devkit doc view ./guides/README.md --plain"],
 	})
 		.description("view a document")
 		.option("--plain", "use plain text output instead of interactive UI")

@@ -1,4 +1,17 @@
 const { execFileSync } = require("node:child_process");
+const { existsSync } = require("node:fs");
+const { join } = require("node:path");
+
+// A checkout builds its own executable. Installed launchers ship only scripts/.
+const packageRoot = join(__dirname, "..");
+const isSourceCheckout = existsSync(join(packageRoot, "src", "cli.ts"));
+
+function resolveLauncherBinary() {
+	if (!isSourceCheckout) return resolveBinaryPath();
+	const binary = join(packageRoot, "dist", process.platform === "win32" ? "devkit.exe" : "devkit");
+	if (!existsSync(binary)) throw new Error("Local DevKit binary not found.");
+	return binary;
+}
 
 function getPackageName(platform = process.platform, arch = process.arch) {
 	return `devkit-${platform === "win32" ? "windows" : platform}-${arch}`;
@@ -43,13 +56,6 @@ function isRosettaTranslated(platform = process.platform, exec = execFileSync) {
 
 function resolveBinaryPath(platform = process.platform, arch = process.arch, resolver = require.resolve) {
 	const binary = `devkit${platform === "win32" ? ".exe" : ""}`;
-	if (resolver === require.resolve && require("../package.json").private === true) {
-		const local = require("node:path").join(__dirname, "..", "dist", binary);
-		if (!require("node:fs").existsSync(local)) {
-			throw new Error("Local DevKit binary not found. Run bun run build.");
-		}
-		return local;
-	}
 	let firstError;
 	for (const packageName of getCandidatePackageNames(platform, arch)) {
 		try {
@@ -61,4 +67,11 @@ function resolveBinaryPath(platform = process.platform, arch = process.arch, res
 	throw firstError;
 }
 
-module.exports = { getPackageName, getCandidatePackageNames, isRosettaTranslated, resolveBinaryPath };
+module.exports = {
+	getPackageName,
+	getCandidatePackageNames,
+	isRosettaTranslated,
+	isSourceCheckout,
+	resolveLauncherBinary,
+	resolveBinaryPath,
+};

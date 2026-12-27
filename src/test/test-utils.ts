@@ -279,9 +279,10 @@ export async function createLauncherInstall(
 	const scriptsDir = join(import.meta.dir, "..", "..", "scripts");
 	// A package.json and node_modules dir keep Bun's auto-install from resolving real packages
 	await mkdir(join(dir, "node_modules"), { recursive: true });
-	await writeFile(join(dir, "package.json"), "{}");
+	await mkdir(join(dir, "scripts"), { recursive: true });
+	await writeFile(join(dir, "package.json"), JSON.stringify({ name: "devkit", bin: { devkit: "scripts/cli.cjs" } }));
 	for (const file of ["cli.cjs", "resolveBinary.cjs"]) {
-		await copyFile(join(scriptsDir, file), join(dir, file));
+		await copyFile(join(scriptsDir, file), join(dir, "scripts", file));
 	}
 	if (writeBinary) {
 		const packageDir = join(dir, "node_modules", getCandidatePackageNames()[0]);
@@ -290,7 +291,7 @@ export async function createLauncherInstall(
 		await writeBinary(binaryPath);
 		await chmod(binaryPath, 0o755);
 	}
-	return join(dir, "cli.cjs");
+	return join(dir, "scripts", "cli.cjs");
 }
 
 /**

@@ -156,31 +156,18 @@ project, then open a guide such as `devkit agent-instructions task-creation`.
 
 ## Release
 
-DevKit now relies on npm Trusted Publishing with GitHub Actions OIDC. The
-release workflow builds binaries, publishes all npm packages, and records
-provenance automatically. Follow the steps below to keep the setup healthy.
+DevKit ships standalone binaries through [GitHub Releases](https://github.com/NguyenHien-8/devkit/releases).
+The root package stays private. The workflow reads the version from the release tag and embeds it in each executable.
+It leaves the tag and source files unchanged.
 
-### Prerequisites
-
-- Choose the release version and ensure your git tag follows the
-  `v<major.minor.patch>` pattern. The workflow automatically rewrites
-  `package.json` files to match the tag, so you do **not** need to edit the
-  version field manually.
-- In npm's **Trusted publishers** settings, link the
-  `MrLesk/DevKit` repository and the `Release multi-platform executables`
-  workflow for each package: `devkit`,
-  `devkit-linux-{x64,arm64}`, `devkit-darwin-{x64,arm64}`, and
-  `devkit-windows-x64`.
-- Remove the legacy `NODE_AUTH_TOKEN` repository secret. Publishing now uses
-  the GitHub-issued OIDC token, so no long-lived npm tokens should remain.
-- The workflow pins Node.js 26.13.1 and npm 12.2.3 for trusted publishing.
-  Review both pins together when updating release tooling.
+Run `gh workflow run release.yml --ref main` to build and smoke-test the six targets using the version in
+`package.json`. This manual run uploads unsigned test artifacts and checksums to Actions only.
 
 ### macOS release signing
 
-The prepared release tag builds the Apple Silicon and Intel CLIs. Only the macOS release jobs need Apple credentials.
+The release workflow builds the Apple Silicon and Intel CLIs. Only the macOS release jobs need Apple credentials.
 [Release](.github/workflows/release.yml) runs [the signing script](scripts/sign-macos.sh) before uploading
-the binary used by both npm and GitHub. Apple must accept the submission and the signed CLI must launch.
+the binary to GitHub. Apple must accept the submission and the signed CLI must launch.
 The ZIP is only for submission. macOS looks up the ticket online because
 [Apple cannot attach a ticket to a standalone executable](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).
 
@@ -196,7 +183,7 @@ The ZIP is only for submission. macOS looks up the ticket online because
    prompt for the export password, Key ID and Issuer ID.
 
 ```sh
-repo=MrLesk/DevKit
+repo=NguyenHien-8/devkit
 base64 -i /path/to/certificate.p12 | gh secret set APPLE_CERTIFICATE_BASE64 -R "$repo" --env macos-signing
 base64 -i /path/to/AuthKey_KEYID.p8 | gh secret set APPLE_NOTARY_KEY_BASE64 -R "$repo" --env macos-signing
 gh secret set APPLE_CERTIFICATE_PASSWORD -R "$repo" --env macos-signing
@@ -206,14 +193,9 @@ gh secret set APPLE_NOTARY_ISSUER_ID -R "$repo" --env macos-signing
 
 ### Publishing steps
 
-1. Publish a GitHub Release from the merged commit with a new `v<major.minor.patch>` tag.
-   The workflow prepares the tagged source and sets the version automatically.
-2. Monitor the workflow run:
-   - `Dry run trusted publish` and `Dry run platform publish` confirm that
-     npm accepts the trusted publisher token before any real publish.
-   - Publishing uses trusted publishing (no tokens) so npm automatically records
-     provenance; no additional CLI flags are required.
-3. After the workflow completes, verify provenance on npm by opening each
-   package's **Provenance** tab or by running `npm view <package> --json | jq '.dist.provenance'`.
+1. Configure the signing environment above and verify that the manual workflow passes.
+2. Publish a GitHub Release from the reviewed commit with a new `vMAJOR.MINOR.PATCH` tag.
+3. Check the Release workflow and verify the six attached executables and `SHA256SUMS`.
+   On Linux, download all seven assets to one directory and run `sha256sum --check SHA256SUMS`.
 
 [← Back to README](README.md)

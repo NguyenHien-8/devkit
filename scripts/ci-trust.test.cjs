@@ -19,7 +19,8 @@ for (const workflow of ["ci.yml", "release.yml", "architecture.yml"]) {
 		assert.ok(match, "execute the actual inline Node program");
 		const directory = mkdtempSync(path.join(os.tmpdir(), "devkit-workflow-trust-test-"));
 		try {
-			const repository = "https://github.com/NguyenHien-8/devkit";
+			const repositoryName = "NguyenHien-8/devkit";
+			const repository = `https://github.com/${repositoryName}`;
 			const inherited = Object.fromEntries(
 				Object.entries(process.env).filter(
 					([key]) => !/^git_(?:config_(?:count|parameters|key_\d+|value_\d+)|ssl_no_verify)$/i.test(key),
@@ -31,7 +32,7 @@ for (const workflow of ["ci.yml", "release.yml", "architecture.yml"]) {
 				RUNNER_TEMP: directory,
 				GITHUB_ENV: path.join(directory, "environment"),
 				GITHUB_SERVER_URL: "https://github.com",
-				GITHUB_REPOSITORY: "MrLesk/DevKit",
+				GITHUB_REPOSITORY: repositoryName,
 				GIT_CONFIG_COUNT: "1",
 				GIT_CONFIG_KEY_0: "http.extraHeader",
 				GIT_CONFIG_VALUE_0: "X-Fixture-Indexed: preserved",

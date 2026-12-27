@@ -185,9 +185,7 @@ export async function openSplashPopup(options: OpenSplashPopupOptions): Promise<
 			const scopeTag = options.projectLabel ? ` · ${options.projectLabel}` : "";
 
 			if (showFullAsciiLogo) {
-				const logoText = DEVKIT_ASCII_LOGO_LINES.map((line) => tuiFg(line, curTheme.accent, { bold: true })).join(
-					"\n",
-				);
+				const logoText = DEVKIT_ASCII_LOGO_LINES.map((line) => tuiFg(line, curTheme.accent, { bold: true })).join("\n");
 				const subtitle = `{bold}DevKit{/bold} ${tuiFg(`v${version}`, curTheme.accentText)}${tuiFg(scopeTag, curTheme.muted)}`;
 				bannerBox.height = 7;
 				bannerBox.setContent(`${logoText}\n${subtitle}`);

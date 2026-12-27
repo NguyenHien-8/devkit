@@ -625,7 +625,7 @@ describe("devkit doc archive in a Git repository", () => {
 		expect(Number(await git("rev-list", "--count", "HEAD"))).toBe(commitsBefore + 1);
 		expect(await git("log", "-1", "--format=%s")).toBe("devkit: Archive document doc-1");
 		expect(await git("show", "--name-status", "--format=", "HEAD")).toBe(
-			`R100\tbacklog/docs/guides/${NAME}\tbacklog/archive/docs/guides/${NAME}`,
+			`R100\tdevkit/docs/guides/${NAME}\tdevkit/archive/docs/guides/${NAME}`,
 		);
 		expect(await git("status", "--porcelain")).toBe("A  staged.txt\n?? untracked.txt");
 	});

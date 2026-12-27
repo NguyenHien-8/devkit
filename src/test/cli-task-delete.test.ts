@@ -517,8 +517,8 @@ describe("devkit task delete with auto-commit", () => {
 		expect(await lastCommit()).toBe("devkit: Delete task TASK-1");
 		const committed = (await $`git show --name-status --format= HEAD`.cwd(TEST_DIR).text()).trim().split("\n").sort();
 		expect(committed).toEqual([
-			"D\tbacklog/archive/tasks/task-1 - Target.md",
-			"M\tbacklog/tasks/task-2 - Depends-on-the-target.md",
+			"D\tdevkit/archive/tasks/task-1 - Target.md",
+			"M\tdevkit/tasks/task-2 - Depends-on-the-target.md",
 		]);
 		expect((await $`git status --porcelain`.cwd(TEST_DIR).text()).trim()).toBe("");
 	});
@@ -561,7 +561,7 @@ describe("devkit task delete with auto-commit", () => {
 
 		expect(await lastCommit()).toBe("devkit: Delete task TASK-3");
 		expect((await $`git show --name-status --format= HEAD`.cwd(TEST_DIR).text()).trim()).toBe(
-			"D\tbacklog/archive/tasks/task-3 - Same-name.md",
+			"D\tdevkit/archive/tasks/task-3 - Same-name.md",
 		);
 		expect(createError).toBeInstanceOf(Error);
 		expect((createError as Error).message).toContain(CREATE_LOCK_ERROR_MESSAGE);
@@ -604,8 +604,8 @@ describe("devkit task delete with auto-commit", () => {
 
 		expect(await lastCommit()).toBe(`devkit: Delete task ${target.id}`);
 		expect((await $`git show --name-status --format= HEAD`.cwd(TEST_DIR).text()).trim().split("\n").sort()).toEqual([
-			"D\tbacklog/archive/tasks/task-3 - Late-create-target.md",
-			"M\tbacklog/tasks/task-2.1 - Late-dependent.md",
+			"D\tdevkit/archive/tasks/task-3 - Late-create-target.md",
+			"M\tdevkit/tasks/task-2.1 - Late-dependent.md",
 		]);
 		expect((await $`git status --porcelain`.cwd(TEST_DIR).text()).trim()).toBe("");
 		const replacement = await task("create", "Unrelated replacement", "--plain");
@@ -675,7 +675,7 @@ describe("devkit task delete with auto-commit", () => {
 		expect(await lastCommit()).toBe(autoCommit ? "devkit: Delete task TASK-3" : "Archive before release failure");
 		if (autoCommit) {
 			expect((await $`git show --name-status --format= HEAD`.cwd(TEST_DIR).text()).trim()).toBe(
-				"D\tbacklog/archive/tasks/task-3 - Release-failure.md",
+				"D\tdevkit/archive/tasks/task-3 - Release-failure.md",
 			);
 			expect((await $`git status --porcelain`.cwd(TEST_DIR).text()).trim()).toBe("");
 		}
@@ -716,10 +716,10 @@ describe("devkit task delete with auto-commit", () => {
 			.split("\n")
 			.sort();
 		expect(committed).toEqual([
-			"A\tbacklog/drafts/draft-1 - Linked-draft.md",
-			"D\tbacklog/archive/tasks/task-1 - Target.md",
-			"D\tbacklog/drafts/draft-1 - Old-title.md",
-			"M\tbacklog/tasks/task-2 - Depends-on-the-target.md",
+			"A\tdevkit/drafts/draft-1 - Linked-draft.md",
+			"D\tdevkit/archive/tasks/task-1 - Target.md",
+			"D\tdevkit/drafts/draft-1 - Old-title.md",
+			"M\tdevkit/tasks/task-2 - Depends-on-the-target.md",
 		]);
 		expect((await $`git status --porcelain`.cwd(TEST_DIR).text()).trim()).toBe("");
 	});
@@ -744,9 +744,9 @@ describe("devkit task delete with auto-commit", () => {
 		expect(await lastCommit()).toBe("devkit: Delete task TASK-1");
 		const committed = (await $`git show --name-status --format= HEAD`.cwd(TEST_DIR).text()).trim().split("\n").sort();
 		expect(committed).toEqual([
-			"D\tbacklog/archive/tasks/task-1 - Target.md",
-			"M\tbacklog/archive/drafts/draft-1 - Archived-draft.md",
-			"M\tbacklog/tasks/task-2 - Depends-on-the-target.md",
+			"D\tdevkit/archive/tasks/task-1 - Target.md",
+			"M\tdevkit/archive/drafts/draft-1 - Archived-draft.md",
+			"M\tdevkit/tasks/task-2 - Depends-on-the-target.md",
 		]);
 		expect((await $`git status --porcelain`.cwd(TEST_DIR).text()).trim()).toBe("");
 	});
@@ -798,7 +798,7 @@ describe("devkit task delete with auto-commit", () => {
 		expect(deleted.exitCode).toBe(0);
 		expect(await lastCommit()).toBe("devkit: Delete task TASK-3");
 		const committed = (await $`git show --name-status --format= HEAD`.cwd(TEST_DIR).text()).trim();
-		expect(committed).toBe("D\tbacklog/tasks/task-3 - Archived-without-a-commit.md");
+		expect(committed).toBe("D\tdevkit/tasks/task-3 - Archived-without-a-commit.md");
 		expect((await $`git ls-tree -r --name-only HEAD devkit/tasks`.cwd(TEST_DIR).text()).trim()).toBe(
 			"devkit/tasks/task-2 - Depends-on-the-target.md",
 		);
@@ -1009,9 +1009,9 @@ describe("devkit draft delete with auto-commit", () => {
 		expect(await lastCommit()).toBe("devkit: Delete draft DRAFT-1");
 		const committed = (await $`git show --name-status --format= HEAD`.cwd(TEST_DIR).text()).trim().split("\n").sort();
 		expect(committed).toEqual([
-			"D\tbacklog/archive/drafts/draft-1 - Idea.md",
-			"M\tbacklog/archive/drafts/draft-2 - Shelved-idea.md",
-			"M\tbacklog/tasks/task-1 - Waits-on-the-idea.md",
+			"D\tdevkit/archive/drafts/draft-1 - Idea.md",
+			"M\tdevkit/archive/drafts/draft-2 - Shelved-idea.md",
+			"M\tdevkit/tasks/task-1 - Waits-on-the-idea.md",
 		]);
 		expect((await $`git status --porcelain`.cwd(TEST_DIR).text()).trim()).toBe("");
 	});
