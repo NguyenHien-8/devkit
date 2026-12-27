@@ -116,8 +116,8 @@ async function writeAssetManifest(path: string, names: Iterable<string>): Promis
 	}
 }
 
-async function sourceAttachments(backlogDir: string, snapshot: BrowserSnapshot): Promise<Map<string, string>> {
-	const assets = join(await realpath(backlogDir), ASSETS);
+async function sourceAttachments(devkitDir: string, snapshot: BrowserSnapshot): Promise<Map<string, string>> {
+	const assets = join(await realpath(devkitDir), ASSETS);
 	const sources = new Map<string, string>();
 	if (!(await existingFile(assets))?.isDirectory()) return sources;
 	for (const name of publishedAssetNames(snapshot)) {
@@ -129,7 +129,7 @@ async function sourceAttachments(backlogDir: string, snapshot: BrowserSnapshot):
 
 /** Copy project attachments and return cleanup to run after the new page is in place. */
 export async function copyBrowserAttachments(
-	backlogDir: string,
+	devkitDir: string,
 	outputDir: string,
 	snapshot: BrowserSnapshot,
 ): Promise<() => Promise<void>> {
@@ -139,7 +139,7 @@ export async function copyBrowserAttachments(
 		[...previous].map(async (name) => existingAssetPath(await outputAsset(outputDir, name))),
 	);
 	const ownedPaths = new Set(previousPaths.filter((path) => path !== undefined));
-	const next = await sourceAttachments(backlogDir, snapshot);
+	const next = await sourceAttachments(devkitDir, snapshot);
 	const copies: Array<{ source: string; target: string }> = [];
 	for (const [name, source] of next) {
 		const target = await outputAsset(outputDir, name);

@@ -2,7 +2,7 @@
 
 **Commit your DevKit changes first.** If you don’t use Git, back up your project folder.
 
-Then install DevKit 2.0.2 or later with your usual package manager. Leave your configuration file where it is. DevKit finds it automatically.
+Then install DevKit 2.0.2 or later from [GitHub Releases](https://github.com/NguyenHien-8/devkit/releases) or [with Nix](#running-with-nix). Leave your configuration file where it is. DevKit finds it automatically.
 
 ## First use
 
@@ -17,7 +17,9 @@ devkit doctor
 
 **After the upgrade, run `devkit init` in the same folder.** Keep the current project name and skip advanced settings. If you don’t use Git, choose **Continue without Git** when prompted. DevKit will ask before adding missing agent instructions. You can say no.
 
-DevKit records the last data upgrade as `backlog_data_version: v2.0.2` in your project configuration. This value changes only when the data needs another upgrade. Editing or removing agent instructions won’t repeat the migration.
+DevKit records the last data upgrade as `devkit_data_version: v2.0.2` in your project configuration. This value changes only when the data needs another upgrade. Editing or removing agent instructions won’t repeat the migration.
+
+DevKit still reads `backlog_directory` and `backlog_data_version`. When DevKit saves the configuration, it writes `devkit_directory` and `devkit_data_version`. If both spellings exist, the DevKit key takes precedence. Existing task IDs and links stay unchanged.
 
 ## Breaking change for MCP users
 
@@ -160,45 +162,21 @@ For a profile installed from this repository's flake, check the installed name a
 
 ```bash
 nix profile list
-nix profile upgrade devkit-md
+nix profile upgrade devkit
 devkit --version
 ```
 
-Use the name shown by `nix profile list` if yours differs. If your own flake pins DevKit, update that input and rebuild your environment. For example, run `nix flake update devkit` for an input named `devkit`. The first run in the project performs the same data upgrade.
+The old flake output `devkit-md` remains an alias for `devkit`. Use the name shown by `nix profile list` if yours differs. If your own flake pins DevKit, update that input and rebuild your environment. For example, run `nix flake update devkit` for an input named `devkit`. The first run in the project performs the same data upgrade.
 
 To run directly from the flake or add a new profile entry, use one of these commands.
 
 ```bash
-nix run github:MrLesk/DevKit#devkit-md -- --version
-nix profile add github:MrLesk/DevKit#devkit-md
+nix run github:NguyenHien-8/devkit#devkit -- --version
+nix profile add github:NguyenHien-8/devkit#devkit
 ```
 
-The Nix flake supports `x86_64-linux`, `aarch64-linux`, and `aarch64-darwin`. The `x86_64-linux` package uses [Bun's unified x64 runtime](https://bun.com/docs/installation#cpu-requirements) with an SSE4.2 minimum and automatic CPU-specific paths (pre-AVX2 compatibility is verified under Ivy Bridge emulation). Intel macOS users should install via npm, Bun, or Homebrew instead.
+The Nix flake supports `x86_64-linux`, `aarch64-linux`, and `aarch64-darwin`. The `x86_64-linux` package uses [Bun's unified x64 runtime](https://bun.com/docs/installation#cpu-requirements) with an SSE4.2 minimum and automatic CPU-specific paths (pre-AVX2 compatibility is verified under Ivy Bridge emulation).
 
-### Apple Silicon (macOS) troubleshooting
+### Choosing a macOS executable
 
-On M-series Macs, `devkit` can fail with `illegal hardware instruction` or `Binary package not installed for darwin-...` when Node, Bun, or Homebrew run under Rosetta (x64 emulation) and install the Intel binary instead of the arm64 one, or vice versa. The launcher runs whichever darwin variant (`arm64` or `x64`) is installed, but a clean native-architecture install is the most reliable fix.
-
-Check what your current shell and tools report:
-
-```bash
-uname -m                            # arm64 = Apple Silicon hardware; x86_64 = Intel or a Rosetta shell
-node -p process.arch                # architecture of your Node/Bun runtime
-sysctl -in sysctl.proc_translated   # 1 = current shell runs under Rosetta
-which brew                          # /opt/homebrew = arm64 brew, /usr/local = Intel brew
-```
-
-If the architectures disagree, reinstall with the native binary:
-
-```bash
-# Homebrew: make sure `which brew` prints /opt/homebrew, then:
-brew reinstall devkit-md
-
-# npm
-arch -arm64 npm i -g devkit
-
-# Bun
-arch -arm64 bun add -g devkit
-```
-
-Running an x64 Node runtime under Rosetta intentionally is also supported: `devkit` falls back to whichever `devkit-darwin-*` package is present.
+Download `devkit-bun-darwin-arm64` for Apple Silicon or `devkit-bun-darwin-x64` for Intel from [GitHub Releases](https://github.com/NguyenHien-8/devkit/releases). Follow the [installation steps](README.md#1-install) and run `devkit --version`.

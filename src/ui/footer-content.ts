@@ -1,5 +1,5 @@
 import { stripBlessedTags, visibleWidth } from "neo-neo-bblessed";
-import { type BacklogTuiTheme, tuiFg } from "./theme.ts";
+import { type DevKitTuiTheme, tuiFg } from "./theme.ts";
 
 /**
  * Footer shortcut hints for the terminal tabs.
@@ -38,7 +38,7 @@ export function getTaskListFooterContent(options: TaskFooterOptions): string {
  * The two hints that end the footer of every view whose ? and q keys the app shell handles (app-shell.ts). The Kanban
  * and Tasks of a project bind these keys themselves (bindsHelpAndQuit), and their footers above end with the same two hints.
  */
-export function formatShellKeyHints(theme: BacklogTuiTheme): string {
+export function formatShellKeyHints(theme: DevKitTuiTheme): string {
 	return `${tuiFg("[?]", theme.accentText)}Help | ${tuiFg("[q]", theme.accentText)}Quit`;
 }
 

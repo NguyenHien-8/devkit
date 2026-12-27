@@ -8,10 +8,10 @@ import {
 } from "../core/config-schema.ts";
 import { attachMutationState, readMutationDemotionCause, readMutationState } from "../core/mutation-state.ts";
 import { parseSearchTypes, type SearchCommandOptions, searchQueryForConfig } from "../core/search-filters.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import { ApiError } from "../web/lib/api.ts";
 
-const BASE_CONFIG: BacklogConfig = {
+const BASE_CONFIG: DevKitConfig = {
 	projectName: "State Machine Test",
 	statuses: ["To Do", "In Progress", "Done"],
 	labels: ["core"],

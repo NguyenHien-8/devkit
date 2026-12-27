@@ -1,6 +1,6 @@
 /**
  * Shared task-loading, watcher-batching, and filter state helpers for DevKit TUI views,
- * delegating interactive sessions to the single-screen 9-tab BacklogTuiShell.
+ * delegating interactive sessions to the single-screen 9-tab DevKitTuiShell.
  */
 
 import { setImmediate } from "node:timers/promises";
@@ -304,8 +304,8 @@ export async function runUnifiedView(options: UnifiedViewOptions): Promise<strin
 		}
 	}
 
-	const { runBacklogTuiShell } = await import("./app-shell.ts");
-	await runBacklogTuiShell({
+	const { runDevKitTuiShell } = await import("./app-shell.ts");
+	await runDevKitTuiShell({
 		core: options.core,
 		initialTab: options.initialView === "kanban" ? "kanban" : "tasks",
 		title: options.title,

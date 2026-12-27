@@ -4,7 +4,7 @@ import { type Argument, type Command, Help, type Option } from "commander";
 import { DEFAULT_STATUSES } from "../constants/index.ts";
 import { FileSystem } from "../file-system/operations.ts";
 import { getDecisionStatusValues } from "../utils/decision-status.ts";
-import { resolveBacklogDirectory } from "../utils/devkit-directory.ts";
+import { resolveDevKitDirectory } from "../utils/devkit-directory.ts";
 import { quoteShellArgument } from "../utils/list-window.ts";
 import { getPriorityLabels } from "../utils/priority-config.ts";
 import { DEVKIT_CWD_ENV } from "../utils/runtime-cwd.ts";
@@ -196,10 +196,10 @@ function parseStringValueFromConfig(content: string, keys: string[]): string | n
 	return null;
 }
 
-function findBacklogConfigPathSync(startDir: string): string | null {
+function findDevKitConfigPathSync(startDir: string): string | null {
 	let current = startDir;
 	while (current !== dirname(current)) {
-		const resolution = resolveBacklogDirectory(current);
+		const resolution = resolveDevKitDirectory(current);
 		if (resolution.configPath) {
 			return resolution.configPath;
 		}
@@ -228,7 +228,7 @@ function normalizeStatusValues(statuses: string[]): string[] {
 
 export function getCliStatusValues(options?: { includeDraft?: boolean }): string[] {
 	let configuredStatuses: string[] = [...DEFAULT_STATUSES];
-	const configPath = findBacklogConfigPathSync(getRuntimeConfigStartDir());
+	const configPath = findDevKitConfigPathSync(getRuntimeConfigStartDir());
 	if (configPath) {
 		try {
 			const parsed = parseStatusesFromConfig(readFileSync(configPath, "utf8"));
@@ -245,7 +245,7 @@ export function getCliStatusValues(options?: { includeDraft?: boolean }): string
 }
 
 export function getCliPriorityValues(): string[] {
-	const configPath = findBacklogConfigPathSync(getRuntimeConfigStartDir());
+	const configPath = findDevKitConfigPathSync(getRuntimeConfigStartDir());
 	if (configPath) {
 		try {
 			const parsed = parsePrioritiesFromConfig(readFileSync(configPath, "utf8"));
@@ -260,7 +260,7 @@ export function getCliPriorityValues(): string[] {
 }
 
 export function getCliTaskTypeValues(): string[] {
-	const configPath = findBacklogConfigPathSync(getRuntimeConfigStartDir());
+	const configPath = findDevKitConfigPathSync(getRuntimeConfigStartDir());
 	if (configPath) {
 		try {
 			const parsed = parseTaskTypesFromConfig(readFileSync(configPath, "utf8"));
@@ -274,7 +274,7 @@ export function getCliTaskTypeValues(): string[] {
 
 export function getCliDecisionStatusValues(): string[] {
 	const cwd = getRuntimeConfigStartDir();
-	const configPath = findBacklogConfigPathSync(cwd);
+	const configPath = findDevKitConfigPathSync(cwd);
 	if (configPath) {
 		try {
 			return getDecisionStatusValues(new FileSystem(cwd).parseConfig(readFileSync(configPath, "utf8")));
@@ -286,7 +286,7 @@ export function getCliDecisionStatusValues(): string[] {
 }
 
 export function getCliTaskPrefix(): string {
-	const configPath = findBacklogConfigPathSync(getRuntimeConfigStartDir());
+	const configPath = findDevKitConfigPathSync(getRuntimeConfigStartDir());
 	if (configPath) {
 		try {
 			return parseStringValueFromConfig(readFileSync(configPath, "utf8"), ["task_prefix", "taskPrefix"]) ?? "task";

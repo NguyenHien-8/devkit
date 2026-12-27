@@ -1,8 +1,8 @@
 import { type Core, createRuntimeCore } from "../core/devkit.ts";
 import { readWorkspaceProjects } from "../file-system/workspace.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import { documentSelector } from "../utils/document-id.ts";
-import { findBacklogContext } from "../utils/find-devkit-root.ts";
+import { findDevKitContext } from "../utils/find-devkit-root.ts";
 import { getPriorityValues } from "../utils/priority-config.ts";
 import { resolveRuntimeCwd } from "../utils/runtime-cwd.ts";
 import { getTaskTypeValues } from "../utils/task-type-config.ts";
@@ -50,7 +50,7 @@ export async function getArchivedTaskIds(): Promise<string[]> {
  */
 export async function getStatuses(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const config: BacklogConfig | null = await core.filesystem.loadConfig();
+		const config: DevKitConfig | null = await core.filesystem.loadConfig();
 		const statuses = config?.statuses;
 		if (Array.isArray(statuses) && statuses.length > 0) {
 			return statuses;
@@ -64,7 +64,7 @@ export async function getStatuses(): Promise<string[]> {
  */
 export async function getPriorities(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const config: BacklogConfig | null = await core.filesystem.loadConfig();
+		const config: DevKitConfig | null = await core.filesystem.loadConfig();
 		return getPriorityValues(config);
 	}, getPriorityValues());
 }
@@ -74,7 +74,7 @@ export async function getPriorities(): Promise<string[]> {
  */
 export async function getTaskTypes(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const config: BacklogConfig | null = await core.filesystem.loadConfig();
+		const config: DevKitConfig | null = await core.filesystem.loadConfig();
 		return getTaskTypeValues(config);
 	}, getTaskTypeValues());
 }
@@ -85,7 +85,7 @@ export async function getTaskTypes(): Promise<string[]> {
 export async function getProjects(): Promise<string[]> {
 	try {
 		const { cwd } = await resolveRuntimeCwd();
-		const context = await findBacklogContext(cwd);
+		const context = await findDevKitContext(cwd);
 		if (context?.kind !== "workspace") return [];
 		const entries = await readWorkspaceProjects(context.root);
 		return entries.filter((entry) => !entry.error).map((entry) => entry.id);

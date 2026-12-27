@@ -73,8 +73,8 @@ export async function runStatisticsCommand(options: RunStatisticsCommandOptions)
 			return;
 		}
 
-		const { runBacklogTuiShell } = await import("../ui/app-shell.ts");
-		await runBacklogTuiShell({
+		const { runDevKitTuiShell } = await import("../ui/app-shell.ts");
+		await runDevKitTuiShell({
 			core: new Core(options.root),
 			workspaceRoot: options.kind === "workspace" ? options.root : undefined,
 			initialTab: "statistics",

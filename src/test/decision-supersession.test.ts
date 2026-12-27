@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import { getTestCliPath } from "./test-cli.ts";
 import { initializeTestProject } from "./test-utils.ts";
 
@@ -13,7 +13,7 @@ describe("decision supersession", () => {
 	let root: string;
 	let core: Core;
 	let file: string;
-	let server: BacklogServer | undefined;
+	let server: DevKitServer | undefined;
 	beforeEach(async () => {
 		root = await mkdtemp(join(tmpdir(), "decision-supersession-"));
 		core = new Core(root);
@@ -54,7 +54,7 @@ describe("decision supersession", () => {
 		expect(json.decisions.find((decision: { id: string }) => decision.id === "decision-1").supersededBy).toBe(
 			"decision-2",
 		);
-		server = new BacklogServer(root);
+		server = new DevKitServer(root);
 		await server.start(0, false);
 		const response = await fetch(`http://127.0.0.1:${server.getPort()}/api/decisions/1`, {
 			method: "PUT",
@@ -95,7 +95,7 @@ describe("decision supersession", () => {
 		expect((await cli("edit", "1", "-s", "superseded", "--superseded-by", "2")).exitCode).toBe(0);
 		const linked = await readFile(file, "utf8");
 		expect((await cli("archive", "2")).exitCode).toBe(0);
-		server = new BacklogServer(root);
+		server = new DevKitServer(root);
 		await server.start(0, false);
 
 		const response = await fetch(`http://127.0.0.1:${server.getPort()}/api/decisions/decision-2/delete`, {

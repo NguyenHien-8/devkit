@@ -8,7 +8,7 @@ import { resolveTaskDocuments } from "../core/record-links.ts";
 import { resolveTaskDecisionLinks, taskCorpusFromSnapshot } from "../core/task-detail.ts";
 import { resolveTaskCapabilities } from "../core/task-lifecycle.ts";
 import { taskWithDetails } from "../markdown/task-body.ts";
-import type { BacklogConfig, Decision, Document, Milestone, Task } from "../types/index.ts";
+import type { Decision, DevKitConfig, Document, Milestone, Task } from "../types/index.ts";
 import { decisionIdKey } from "../utils/decision-id.ts";
 import { buildDependencyGraph } from "../utils/dependency-graph.ts";
 import { documentStoreKey } from "../utils/document-id.ts";
@@ -20,7 +20,7 @@ import { copyBrowserAttachments } from "./browser-export-assets.ts";
 
 export type BrowserExportSections = Partial<Record<"tasks" | "docs" | "decisions" | "milestones", boolean>>;
 
-function publishedConfig(config: BacklogConfig, sections: BrowserExportSections): BacklogConfig {
+function publishedConfig(config: DevKitConfig, sections: BrowserExportSections): DevKitConfig {
 	return {
 		projectName: config.projectName,
 		statuses: config.statuses,
@@ -222,14 +222,14 @@ export async function exportBrowserSite(
 	await mkdir(directory, { recursive: true });
 	const release = await lockfile.lock(directory, { lockfilePath: resolve(directory, ".devkit-export.lock") });
 	try {
-		await writeBrowserSite(core.filesystem.backlogDir, directory, snapshot, html, assets);
+		await writeBrowserSite(core.filesystem.devkitDir, directory, snapshot, html, assets);
 	} finally {
 		await release();
 	}
 }
 
 async function writeBrowserSite(
-	backlogDirectory: string,
+	devkitDirectory: string,
 	directory: string,
 	snapshot: BrowserSnapshot,
 	html: string,
@@ -242,7 +242,7 @@ async function writeBrowserSite(
 		throw new Error(`The destination already contains an index.html outside a DevKit export: ${indexPath}`);
 	}
 
-	const pruneAttachments = await copyBrowserAttachments(backlogDirectory, directory, snapshot);
+	const pruneAttachments = await copyBrowserAttachments(devkitDirectory, directory, snapshot);
 	await Promise.all(assets.map(({ name, contents }) => Bun.write(resolve(directory, name), contents)));
 
 	// Swap in the new page only after its assets are available.

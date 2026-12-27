@@ -35,7 +35,7 @@ import {
 	REMOTE_ACCESS_WARNING,
 } from "../utils/browser-host.ts";
 import { launchBrowser } from "../utils/browser-launch.ts";
-import { resolveBacklogDirectory } from "../utils/devkit-directory.ts";
+import { resolveDevKitDirectory } from "../utils/devkit-directory.ts";
 import { isAmbiguousIdError } from "../utils/entity-id.ts";
 import { getVersion } from "../utils/version.ts";
 import indexHtml from "../web/index.html";
@@ -124,7 +124,7 @@ type Routes = Record<string, Bun.HTMLBundle | Record<string, RouteHandler>>;
 
 function directoryConflict(project: BrowserProject): Response | undefined {
 	try {
-		project.core.filesystem.assertBacklogDirectoryBinding();
+		project.core.filesystem.assertDevKitDirectoryBinding();
 	} catch (error) {
 		return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 409 });
 	}
@@ -179,7 +179,7 @@ function isApiAddress(path: string): boolean {
 }
 
 async function readProjectName(project: BrowserProject): Promise<string> {
-	project.core.filesystem.assertBacklogDirectoryBinding();
+	project.core.filesystem.assertDevKitDirectoryBinding();
 	const config = await project.core.filesystem.loadConfig({ useCache: false });
 	if (!config) throw new Error(`No DevKit project configuration at ${project.core.filesystem.rootDir}.`);
 	return config.projectName;
@@ -203,7 +203,7 @@ const projectPagePaths = [
 	"/settings",
 ];
 
-export class BacklogServer {
+export class DevKitServer {
 	readonly standaloneProject?: BrowserProject;
 	private readonly workspace?: { root: string; file: string; projects: WorkspaceProject[] };
 	private readonly gromaPlugin: GromaPluginHost;
@@ -620,7 +620,7 @@ export class BacklogServer {
 		const config = await this.standaloneProject?.core.filesystem.loadConfig();
 		if (this.workspace) {
 			const { root, projects } = this.workspace;
-			if (resolveBacklogDirectory(root).configPath)
+			if (resolveDevKitDirectory(root).configPath)
 				this.projects.set(".", new BrowserProject(root, ".", this.overviewWatch, root, this.mountedProject));
 			this.projects = await this.loadWorkspaceProjects(projects);
 		}

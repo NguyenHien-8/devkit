@@ -26,10 +26,10 @@ import {
 import { serializeDecision, serializeDocument, serializeTask } from "../markdown/serializer.ts";
 import { taskWithDetails } from "../markdown/task-body.ts";
 import type {
-	BacklogConfig,
 	ContentRecord,
 	ContentRecordKind,
 	Decision,
+	DevKitConfig,
 	Document,
 	ManagedDocument,
 	MarkdownDocumentFile,
@@ -38,11 +38,11 @@ import type {
 } from "../types/index.ts";
 import { normalizeBrowserHostname } from "../utils/browser-host.ts";
 import { decisionIdKey, decisionIdsEqual, findDecisionById } from "../utils/decision-id.ts";
-import type { BacklogConfigSource } from "../utils/devkit-directory.ts";
+import type { DevKitConfigSource } from "../utils/devkit-directory.ts";
 import {
-	normalizeProjectBacklogDirectory,
-	resolveBacklogDirectory,
-	resolveBacklogDirectoryFromRootConfig,
+	normalizeProjectDevKitDirectory,
+	resolveDevKitDirectory,
+	resolveDevKitDirectoryFromRootConfig,
 } from "../utils/devkit-directory.ts";
 import {
 	documentIdKey,
@@ -409,7 +409,7 @@ function formatMegabytes(bytes: number): string {
 	return `${Math.ceil((bytes / (1024 * 1024)) * 10) / 10} MB`;
 }
 
-export class BacklogDirectoryChangedError extends Error {
+export class DevKitDirectoryChangedError extends Error {
 	constructor() {
 		super(
 			"The configured DevKit directory changed. Restore its original value or restart the workspace browser to use the new directory.",
@@ -440,14 +440,14 @@ async function checkoutRoot(folder: string): Promise<string | null> {
 }
 
 export class FileSystem {
-	private pinnedBacklogDirectory?: string;
-	private resolvedBacklogDir: string;
-	private resolvedBacklogDirName: string;
+	private pinnedDevKitDirectory?: string;
+	private resolvedDevKitDir: string;
+	private resolvedDevKitDirName: string;
 	private resolvedConfigPath: string;
-	private configSource: BacklogConfigSource;
+	private configSource: DevKitConfigSource;
 	private readonly projectRoot: string;
 	private readonly gitCheckouts = new Map<string, GitCheckout>();
-	private cachedConfig: BacklogConfig | null = null;
+	private cachedConfig: DevKitConfig | null = null;
 	private cachedConfigSnapshot: { path: string; content: string } | null = null;
 	private readonly parsedTaskFiles = new Map<string, ParsedTaskFile>();
 	private taskParseCacheEpoch = 0;
@@ -458,77 +458,77 @@ export class FileSystem {
 
 	constructor(
 		projectRoot: string,
-		private readonly workspaceRecords?: { directory: string; config: BacklogConfig },
+		private readonly workspaceRecords?: { directory: string; config: DevKitConfig },
 	) {
 		this.projectRoot = projectRoot;
 		const resolution = workspaceRecords
-			? resolveBacklogDirectoryFromRootConfig(projectRoot, workspaceRecords.directory)
-			: resolveBacklogDirectory(projectRoot);
-		this.resolvedBacklogDirName = resolution.backlogDir ?? DEFAULT_DIRECTORIES.DEVKIT;
-		this.resolvedBacklogDir = resolution.backlogPath ?? join(projectRoot, DEFAULT_DIRECTORIES.DEVKIT);
-		this.resolvedConfigPath = resolution.configPath ?? join(this.resolvedBacklogDir, DEFAULT_FILES.CONFIG);
+			? resolveDevKitDirectoryFromRootConfig(projectRoot, workspaceRecords.directory)
+			: resolveDevKitDirectory(projectRoot);
+		this.resolvedDevKitDirName = resolution.devkitDir ?? DEFAULT_DIRECTORIES.DEVKIT;
+		this.resolvedDevKitDir = resolution.devkitPath ?? join(projectRoot, DEFAULT_DIRECTORIES.DEVKIT);
+		this.resolvedConfigPath = resolution.configPath ?? join(this.resolvedDevKitDir, DEFAULT_FILES.CONFIG);
 		this.configSource = resolution.configSource ?? "folder";
 	}
 
 	/** A workspace project key owns one data directory for the lifetime of its Core. */
-	pinBacklogDirectory(): void {
-		this.pinnedBacklogDirectory = this.resolvedBacklogDir;
+	pinDevKitDirectory(): void {
+		this.pinnedDevKitDirectory = this.resolvedDevKitDir;
 	}
 
-	assertBacklogDirectoryBinding(candidate?: string): void {
-		if (this.pinnedBacklogDirectory === undefined) return;
+	assertDevKitDirectoryBinding(candidate?: string): void {
+		if (this.pinnedDevKitDirectory === undefined) return;
 		const current =
 			candidate ??
-			resolveBacklogDirectory(this.projectRoot).backlogPath ??
+			resolveDevKitDirectory(this.projectRoot).devkitPath ??
 			join(this.projectRoot, DEFAULT_DIRECTORIES.DEVKIT);
-		if (resolve(current) !== resolve(this.pinnedBacklogDirectory)) throw new BacklogDirectoryChangedError();
+		if (resolve(current) !== resolve(this.pinnedDevKitDirectory)) throw new DevKitDirectoryChangedError();
 	}
 
-	private async getBacklogDir(): Promise<string> {
-		return this.resolvedBacklogDir;
+	private async getDevKitDir(): Promise<string> {
+		return this.resolvedDevKitDir;
 	}
 
 	// Public accessors for directory paths
-	get backlogDir(): string {
-		return this.resolvedBacklogDir;
+	get devkitDir(): string {
+		return this.resolvedDevKitDir;
 	}
-	get backlogDirName(): string {
-		return this.resolvedBacklogDirName;
+	get devkitDirName(): string {
+		return this.resolvedDevKitDirName;
 	}
 	get tasksDir(): string {
-		return join(this.resolvedBacklogDir, DEFAULT_DIRECTORIES.TASKS);
+		return join(this.resolvedDevKitDir, DEFAULT_DIRECTORIES.TASKS);
 	}
 	get completedTasksDir(): string {
-		return join(this.resolvedBacklogDir, DEFAULT_DIRECTORIES.COMPLETED);
+		return join(this.resolvedDevKitDir, DEFAULT_DIRECTORIES.COMPLETED);
 	}
 	get archiveTasksDir(): string {
-		return join(this.resolvedBacklogDir, DEFAULT_DIRECTORIES.ARCHIVE_TASKS);
+		return join(this.resolvedDevKitDir, DEFAULT_DIRECTORIES.ARCHIVE_TASKS);
 	}
 	isTaskInCompletedDir(task: Pick<Task, "filePath">): boolean {
 		if (!task.filePath) return false;
 		return isWithin(resolve(this.completedTasksDir), resolve(task.filePath));
 	}
 	get archiveMilestonesDir(): string {
-		return join(this.resolvedBacklogDir, DEFAULT_DIRECTORIES.ARCHIVE_MILESTONES);
+		return join(this.resolvedDevKitDir, DEFAULT_DIRECTORIES.ARCHIVE_MILESTONES);
 	}
 	get decisionsDir(): string {
-		return join(this.resolvedBacklogDir, DEFAULT_DIRECTORIES.DECISIONS);
+		return join(this.resolvedDevKitDir, DEFAULT_DIRECTORIES.DECISIONS);
 	}
 
 	get docsDir(): string {
-		return join(this.resolvedBacklogDir, DEFAULT_DIRECTORIES.DOCS);
+		return join(this.resolvedDevKitDir, DEFAULT_DIRECTORIES.DOCS);
 	}
 
 	get archiveDocsDir(): string {
-		return join(this.resolvedBacklogDir, DEFAULT_DIRECTORIES.ARCHIVE_DOCS);
+		return join(this.resolvedDevKitDir, DEFAULT_DIRECTORIES.ARCHIVE_DOCS);
 	}
 
 	get archiveDecisionsDir(): string {
-		return join(this.resolvedBacklogDir, DEFAULT_DIRECTORIES.ARCHIVE_DECISIONS);
+		return join(this.resolvedDevKitDir, DEFAULT_DIRECTORIES.ARCHIVE_DECISIONS);
 	}
 
 	get milestonesDir(): string {
-		return join(this.resolvedBacklogDir, DEFAULT_DIRECTORIES.MILESTONES);
+		return join(this.resolvedDevKitDir, DEFAULT_DIRECTORIES.MILESTONES);
 	}
 
 	get configFilePath(): string {
@@ -590,14 +590,14 @@ export class FileSystem {
 			: null;
 	}
 
-	publishConfig(config: BacklogConfig, sourceConfigPath: string, content: string): boolean {
+	publishConfig(config: DevKitConfig, sourceConfigPath: string, content: string): boolean {
 		const rootConfigPath = join(this.projectRoot, DEFAULT_FILES.ROOT_CONFIG);
 		if (resolve(sourceConfigPath) === resolve(rootConfigPath)) {
-			if (config.backlogDirectory !== undefined && normalizeProjectBacklogDirectory(config.backlogDirectory) === null) {
+			if (config.devkitDirectory !== undefined && normalizeProjectDevKitDirectory(config.devkitDirectory) === null) {
 				return false;
 			}
-			const resolution = resolveBacklogDirectoryFromRootConfig(this.projectRoot, config.backlogDirectory);
-			if (!resolution.backlogDir || !resolution.backlogPath || resolution.configSource !== "root") {
+			const resolution = resolveDevKitDirectoryFromRootConfig(this.projectRoot, config.devkitDirectory);
+			if (!resolution.devkitDir || !resolution.devkitPath || resolution.configSource !== "root") {
 				return false;
 			}
 			this.applyConfigResolution(resolution);
@@ -608,36 +608,36 @@ export class FileSystem {
 	}
 
 	private refreshConfigResolution(): void {
-		this.applyConfigResolution(resolveBacklogDirectory(this.projectRoot));
+		this.applyConfigResolution(resolveDevKitDirectory(this.projectRoot));
 	}
 
-	private applyConfigResolution(resolution: ReturnType<typeof resolveBacklogDirectory>): void {
-		const backlogDirName = resolution.backlogDir ?? DEFAULT_DIRECTORIES.DEVKIT;
-		const backlogDir = resolution.backlogPath ?? join(this.projectRoot, DEFAULT_DIRECTORIES.DEVKIT);
-		this.assertBacklogDirectoryBinding(backlogDir);
-		if (resolve(backlogDir) !== resolve(this.resolvedBacklogDir)) {
+	private applyConfigResolution(resolution: ReturnType<typeof resolveDevKitDirectory>): void {
+		const devkitDirName = resolution.devkitDir ?? DEFAULT_DIRECTORIES.DEVKIT;
+		const devkitDir = resolution.devkitPath ?? join(this.projectRoot, DEFAULT_DIRECTORIES.DEVKIT);
+		this.assertDevKitDirectoryBinding(devkitDir);
+		if (resolve(devkitDir) !== resolve(this.resolvedDevKitDir)) {
 			this.invalidateTaskParseCache();
 		}
-		this.resolvedBacklogDirName = backlogDirName;
-		this.resolvedBacklogDir = backlogDir;
-		this.resolvedConfigPath = resolution.configPath ?? join(this.resolvedBacklogDir, DEFAULT_FILES.CONFIG);
+		this.resolvedDevKitDirName = devkitDirName;
+		this.resolvedDevKitDir = devkitDir;
+		this.resolvedConfigPath = resolution.configPath ?? join(this.resolvedDevKitDir, DEFAULT_FILES.CONFIG);
 		this.configSource = resolution.configSource ?? "folder";
 	}
 
-	setBacklogDirectory(backlogDir: string): void {
-		const normalized = normalizeProjectBacklogDirectory(backlogDir);
+	setDevKitDirectory(devkitDir: string): void {
+		const normalized = normalizeProjectDevKitDirectory(devkitDir);
 		if (!normalized) {
 			throw new Error("DevKit directory must be a project-relative path.");
 		}
-		const nextBacklogDir = join(this.projectRoot, normalized);
-		this.assertBacklogDirectoryBinding(nextBacklogDir);
-		if (resolve(nextBacklogDir) !== resolve(this.resolvedBacklogDir)) {
+		const nextDevKitDir = join(this.projectRoot, normalized);
+		this.assertDevKitDirectoryBinding(nextDevKitDir);
+		if (resolve(nextDevKitDir) !== resolve(this.resolvedDevKitDir)) {
 			this.invalidateTaskParseCache();
 		}
-		this.resolvedBacklogDirName = normalized;
-		this.resolvedBacklogDir = nextBacklogDir;
+		this.resolvedDevKitDirName = normalized;
+		this.resolvedDevKitDir = nextDevKitDir;
 		if (this.configSource === "folder") {
-			this.resolvedConfigPath = join(this.resolvedBacklogDir, DEFAULT_FILES.CONFIG);
+			this.resolvedConfigPath = join(this.resolvedDevKitDir, DEFAULT_FILES.CONFIG);
 		}
 	}
 
@@ -647,72 +647,72 @@ export class FileSystem {
 		this.taskFileReadGenerations.clear();
 	}
 
-	setConfigLocation(configSource: BacklogConfigSource): void {
+	setConfigLocation(configSource: DevKitConfigSource): void {
 		this.configSource = configSource;
 		this.resolvedConfigPath =
 			configSource === "root"
 				? join(this.projectRoot, DEFAULT_FILES.ROOT_CONFIG)
-				: join(this.resolvedBacklogDir, DEFAULT_FILES.CONFIG);
+				: join(this.resolvedDevKitDir, DEFAULT_FILES.CONFIG);
 	}
 
-	resolveBacklogDirectoryInfo() {
-		return resolveBacklogDirectory(this.projectRoot);
+	resolveDevKitDirectoryInfo() {
+		return resolveDevKitDirectory(this.projectRoot);
 	}
 
 	private async getTasksDir(): Promise<string> {
-		const backlogDir = await this.getBacklogDir();
-		return join(backlogDir, DEFAULT_DIRECTORIES.TASKS);
+		const devkitDir = await this.getDevKitDir();
+		return join(devkitDir, DEFAULT_DIRECTORIES.TASKS);
 	}
 
 	async getDraftsDir(): Promise<string> {
-		const backlogDir = await this.getBacklogDir();
-		return join(backlogDir, DEFAULT_DIRECTORIES.DRAFTS);
+		const devkitDir = await this.getDevKitDir();
+		return join(devkitDir, DEFAULT_DIRECTORIES.DRAFTS);
 	}
 
 	async getCompletedTasksDir(): Promise<string> {
-		const backlogDir = await this.getBacklogDir();
-		return join(backlogDir, DEFAULT_DIRECTORIES.COMPLETED);
+		const devkitDir = await this.getDevKitDir();
+		return join(devkitDir, DEFAULT_DIRECTORIES.COMPLETED);
 	}
 
 	async getArchiveTasksDir(): Promise<string> {
-		const backlogDir = await this.getBacklogDir();
-		return join(backlogDir, DEFAULT_DIRECTORIES.ARCHIVE_TASKS);
+		const devkitDir = await this.getDevKitDir();
+		return join(devkitDir, DEFAULT_DIRECTORIES.ARCHIVE_TASKS);
 	}
 
 	private async getArchiveMilestonesDir(): Promise<string> {
-		const backlogDir = await this.getBacklogDir();
-		return join(backlogDir, DEFAULT_DIRECTORIES.ARCHIVE_MILESTONES);
+		const devkitDir = await this.getDevKitDir();
+		return join(devkitDir, DEFAULT_DIRECTORIES.ARCHIVE_MILESTONES);
 	}
 
 	private async getArchiveDraftsDir(): Promise<string> {
-		const backlogDir = await this.getBacklogDir();
-		return join(backlogDir, DEFAULT_DIRECTORIES.ARCHIVE_DRAFTS);
+		const devkitDir = await this.getDevKitDir();
+		return join(devkitDir, DEFAULT_DIRECTORIES.ARCHIVE_DRAFTS);
 	}
 
 	private async getDecisionsDir(): Promise<string> {
-		const backlogDir = await this.getBacklogDir();
-		return join(backlogDir, DEFAULT_DIRECTORIES.DECISIONS);
+		const devkitDir = await this.getDevKitDir();
+		return join(devkitDir, DEFAULT_DIRECTORIES.DECISIONS);
 	}
 
 	private async getDocsDir(): Promise<string> {
-		const backlogDir = await this.getBacklogDir();
-		return join(backlogDir, DEFAULT_DIRECTORIES.DOCS);
+		const devkitDir = await this.getDevKitDir();
+		return join(devkitDir, DEFAULT_DIRECTORIES.DOCS);
 	}
 
 	private async getMilestonesDir(): Promise<string> {
-		const backlogDir = await this.getBacklogDir();
-		return join(backlogDir, DEFAULT_DIRECTORIES.MILESTONES);
+		const devkitDir = await this.getDevKitDir();
+		return join(devkitDir, DEFAULT_DIRECTORIES.MILESTONES);
 	}
 
 	/** Returns the project's existing off-board task directories (`completed` and `archive/tasks`). */
 	async getArchivedTaskDirs(scope: "all" | "completed" | "archived" = "all"): Promise<string[]> {
-		const backlogDir = await this.getBacklogDir();
+		const devkitDir = await this.getDevKitDir();
 		const candidates =
 			scope === "completed"
-				? [join(backlogDir, DEFAULT_DIRECTORIES.COMPLETED)]
+				? [join(devkitDir, DEFAULT_DIRECTORIES.COMPLETED)]
 				: scope === "archived"
-					? [join(backlogDir, DEFAULT_DIRECTORIES.ARCHIVE_TASKS)]
-					: [join(backlogDir, DEFAULT_DIRECTORIES.COMPLETED), join(backlogDir, DEFAULT_DIRECTORIES.ARCHIVE_TASKS)];
+					? [join(devkitDir, DEFAULT_DIRECTORIES.ARCHIVE_TASKS)]
+					: [join(devkitDir, DEFAULT_DIRECTORIES.COMPLETED), join(devkitDir, DEFAULT_DIRECTORIES.ARCHIVE_TASKS)];
 		const existing: string[] = [];
 		for (const directory of candidates) {
 			const realDirectory = await realpath(directory).catch(() => null);
@@ -721,18 +721,18 @@ export class FileSystem {
 		return existing;
 	}
 
-	async ensureBacklogStructure(): Promise<void> {
-		const backlogDir = await this.getBacklogDir();
+	async ensureDevKitStructure(): Promise<void> {
+		const devkitDir = await this.getDevKitDir();
 		const directories = [
-			backlogDir,
-			join(backlogDir, DEFAULT_DIRECTORIES.TASKS),
-			join(backlogDir, DEFAULT_DIRECTORIES.DRAFTS),
-			join(backlogDir, DEFAULT_DIRECTORIES.ARCHIVE_TASKS),
-			join(backlogDir, DEFAULT_DIRECTORIES.ARCHIVE_DRAFTS),
-			join(backlogDir, DEFAULT_DIRECTORIES.MILESTONES),
-			join(backlogDir, DEFAULT_DIRECTORIES.ARCHIVE_MILESTONES),
-			join(backlogDir, DEFAULT_DIRECTORIES.DOCS),
-			join(backlogDir, DEFAULT_DIRECTORIES.DECISIONS),
+			devkitDir,
+			join(devkitDir, DEFAULT_DIRECTORIES.TASKS),
+			join(devkitDir, DEFAULT_DIRECTORIES.DRAFTS),
+			join(devkitDir, DEFAULT_DIRECTORIES.ARCHIVE_TASKS),
+			join(devkitDir, DEFAULT_DIRECTORIES.ARCHIVE_DRAFTS),
+			join(devkitDir, DEFAULT_DIRECTORIES.MILESTONES),
+			join(devkitDir, DEFAULT_DIRECTORIES.ARCHIVE_MILESTONES),
+			join(devkitDir, DEFAULT_DIRECTORIES.DOCS),
+			join(devkitDir, DEFAULT_DIRECTORIES.DECISIONS),
 		];
 
 		for (const dir of directories) {
@@ -858,17 +858,17 @@ export class FileSystem {
 	async checkoutGuard(): Promise<() => Promise<void>> {
 		const checkout = await this.getGitCheckout();
 		const expected = await stableCheckoutVersion(checkout);
-		const directory = this.backlogDir;
+		const directory = this.devkitDir;
 		return async () => {
-			if (directory !== this.backlogDir || expected !== (await stableCheckoutVersion(checkout)))
+			if (directory !== this.devkitDir || expected !== (await stableCheckoutVersion(checkout)))
 				throw new CheckoutChangedError();
 		};
 	}
 
-	private async getCreateLockTarget(backlogDir: string): Promise<CreateLockTarget> {
+	private async getCreateLockTarget(devkitDir: string): Promise<CreateLockTarget> {
 		const commonGitDir = await this.getGitCheckout();
 		if (commonGitDir) {
-			const project = `${commonGitDir.prefix}${this.backlogDirName}`;
+			const project = `${commonGitDir.prefix}${this.devkitDirName}`;
 			const key = createHash("sha256").update(project).digest("hex");
 			return {
 				project: join(commonGitDir.directory, key),
@@ -877,14 +877,14 @@ export class FileSystem {
 		}
 
 		return {
-			project: backlogDir,
-			locksDir: join(backlogDir, ".locks"),
+			project: devkitDir,
+			locksDir: join(devkitDir, ".locks"),
 		};
 	}
 
 	/** Coordinate the shared fields of one identity across linked checkouts. */
 	async withSharedTaskLocks<T>(ids: string[], apply: (project: string) => Promise<T>): Promise<T> {
-		const { locksDir, project } = await this.getCreateLockTarget(this.backlogDir);
+		const { locksDir, project } = await this.getCreateLockTarget(this.devkitDir);
 		const keys = [...new Set(ids.map((id) => canonicalTaskId(id)))].sort();
 		const acquire = async (index: number): Promise<T> => {
 			const id = keys[index];
@@ -903,16 +903,16 @@ export class FileSystem {
 
 	// Uses a maintained lockfile with stale-lock recovery.
 	async withCreateLock<T>(fn: () => Promise<T>, options: CreateLockOptions = {}): Promise<T> {
-		const backlogDir = await this.getBacklogDir();
-		return this.lockAllocation(await this.getCreateLockTarget(backlogDir), fn, options);
+		const devkitDir = await this.getDevKitDir();
+		return this.lockAllocation(await this.getCreateLockTarget(devkitDir), fn, options);
 	}
 
 	/** Order both allocation locks by the actual shared targets. The two sides
 	 * may be opened through different checkout paths in the other process. */
 	async withProjectMoveLocks<T>(other: FileSystem, fn: () => Promise<T>): Promise<T> {
 		const [a, b] = await Promise.all([
-			this.getCreateLockTarget(await this.getBacklogDir()),
-			other.getCreateLockTarget(await other.getBacklogDir()),
+			this.getCreateLockTarget(await this.getDevKitDir()),
+			other.getCreateLockTarget(await other.getDevKitDir()),
 		]);
 		if (a.project === b.project) throw new Error("The source and destination point to the same DevKit project.");
 		const [first, second] = a.project < b.project ? ([a, b] as const) : ([b, a] as const);
@@ -1003,7 +1003,7 @@ export class FileSystem {
 		}
 		return await this.withLockTarget(
 			filePath,
-			join(await this.getBacklogDir(), ".locks", lockName),
+			join(await this.getDevKitDir(), ".locks", lockName),
 			{ staleMs: DEFAULT_CREATE_LOCK_STALE_MS, retries: 0, retryDelayMs: 0 },
 			(error) => this.toTaskLockError(error, entityId),
 			fn,
@@ -1253,7 +1253,7 @@ export class FileSystem {
 	async withRecordMove<T>(move: () => Promise<T>): Promise<T> {
 		return this.withLockTarget(
 			undefined,
-			moveLockPath(this.backlogDir),
+			moveLockPath(this.devkitDir),
 			{ staleMs: MOVE_LOCK_STALE_MS, retries: 200, retryDelayMs: 10 },
 			(error) => this.toTaskLockError(error, "record move"),
 			move,
@@ -1262,7 +1262,7 @@ export class FileSystem {
 
 	async withDependencyLock<T>(apply: () => Promise<T>): Promise<T> {
 		// Creates, promotions and deletion cleanup also validate the dependency graph.
-		const { locksDir } = await this.getCreateLockTarget(this.backlogDir);
+		const { locksDir } = await this.getCreateLockTarget(this.devkitDir);
 		return this.withLockTarget(
 			undefined,
 			join(locksDir, "create"),
@@ -1277,7 +1277,7 @@ export class FileSystem {
 	): Promise<WorkingCopyTaskScan> {
 		const folders = [this.tasksDir, this.completedTasksDir, this.archiveTasksDir];
 		return readStableDirectories(
-			this.backlogDir,
+			this.devkitDir,
 			folders,
 			async (directoriesUnchanged) => {
 				const changeTimes = options.trackChanges ? new Map<string, number | null>() : undefined;
@@ -3080,7 +3080,7 @@ ${description || `Milestone: ${title}`}`,
 
 	// Config operations
 	/** Uncached reads see the file on disk and leave the config published by the running Core untouched. */
-	async loadConfig({ useCache = true }: { useCache?: boolean } = {}): Promise<BacklogConfig | null> {
+	async loadConfig({ useCache = true }: { useCache?: boolean } = {}): Promise<DevKitConfig | null> {
 		// A workspace has a manifest, never a project config. Its records share the normal file operations.
 		if (this.workspaceRecords) return this.workspaceRecords.config;
 		if (useCache && this.cachedConfig !== null) {
@@ -3103,9 +3103,9 @@ ${description || `Milestone: ${title}`}`,
 		// A value DevKit cannot read is reported, not swallowed: callers must not silently
 		// fall back to defaults while the config file says something else.
 		const config = this.parseConfig(content);
-		if (this.pinnedBacklogDirectory !== undefined && this.configSource === "root") {
-			const resolution = resolveBacklogDirectoryFromRootConfig(this.projectRoot, config.backlogDirectory);
-			this.assertBacklogDirectoryBinding(resolution.backlogPath ?? join(this.projectRoot, DEFAULT_DIRECTORIES.DEVKIT));
+		if (this.pinnedDevKitDirectory !== undefined && this.configSource === "root") {
+			const resolution = resolveDevKitDirectoryFromRootConfig(this.projectRoot, config.devkitDirectory);
+			this.assertDevKitDirectoryBinding(resolution.devkitPath ?? join(this.projectRoot, DEFAULT_DIRECTORIES.DEVKIT));
 		}
 		if (useCache) {
 			this.cachedConfig = config;
@@ -3114,14 +3114,14 @@ ${description || `Milestone: ${title}`}`,
 		return config;
 	}
 
-	async saveConfig(config: BacklogConfig): Promise<void> {
-		const normalizedConfig: BacklogConfig = {
+	async saveConfig(config: DevKitConfig): Promise<void> {
+		const normalizedConfig: DevKitConfig = {
 			...config,
-			...(this.configSource === "root" ? { backlogDirectory: this.resolvedBacklogDirName } : {}),
+			...(this.configSource === "root" ? { devkitDirectory: this.resolvedDevKitDirName } : {}),
 			definitionOfDone: this.normalizeDefinitionOfDone(config.definitionOfDone),
 		};
 		if (this.configSource === "folder") {
-			delete normalizedConfig.backlogDirectory;
+			delete normalizedConfig.devkitDirectory;
 		}
 		const configPath = this.resolvedConfigPath;
 		if (normalizedConfig.browserHostname !== undefined) {
@@ -3134,7 +3134,7 @@ ${description || `Milestone: ${title}`}`,
 			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 		}
 		const content = serializeConfig(normalizedConfig, original, configPath);
-		this.assertBacklogDirectoryBinding();
+		this.assertDevKitDirectoryBinding();
 		await Bun.write(configPath, content);
 		this.cachedConfig = normalizedConfig;
 		this.cachedConfigSnapshot = { path: configPath, content };
@@ -3162,7 +3162,7 @@ ${description || `Milestone: ${title}`}`,
 		}
 	}
 
-	parseConfig(source: string, projectsFormat: "workspace" | "1.x" = "workspace"): BacklogConfig {
+	parseConfig(source: string, projectsFormat: "workspace" | "1.x" = "workspace"): DevKitConfig {
 		const content = source.replace(/^\uFEFF/, "");
 		const document = parseYamlDocument(content, { uniqueKeys: false });
 		const [firstError] = document.errors;
@@ -3182,7 +3182,7 @@ ${description || `Milestone: ${title}`}`,
 		}
 		const parsedMap =
 			(document.toJS({ mapAsMap: true }) as Map<unknown, unknown> | null) ?? new Map<unknown, unknown>();
-		const config: Partial<BacklogConfig> = {};
+		const config: Partial<DevKitConfig> = {};
 
 		if (parsedMap.has("browser_hostname") && parsedMap.get("browser_hostname") !== null) {
 			try {
@@ -3250,11 +3250,11 @@ ${description || `Milestone: ${title}`}`,
 		if (taskPrefix !== undefined) {
 			config.prefixes = { task: taskPrefix };
 		}
-		config.backlogDirectory = readString("backlog_directory");
+		config.devkitDirectory = readString(parsedMap.has("devkit_directory") ? "devkit_directory" : "backlog_directory");
 
 		return {
 			projectName: config.projectName || (config.projects?.length ? basename(this.projectRoot) : ""),
-			dataVersion: readString("backlog_data_version"),
+			dataVersion: readString(parsedMap.has("devkit_data_version") ? "devkit_data_version" : "backlog_data_version"),
 			defaultAssignee: config.defaultAssignee,
 			defaultReporter: config.defaultReporter,
 			statuses: config.statuses || [...DEFAULT_STATUSES],
@@ -3282,7 +3282,7 @@ ${description || `Milestone: ${title}`}`,
 			activeBranchDays: config.activeBranchDays,
 			onStatusChange: config.onStatusChange,
 			prefixes: config.prefixes,
-			backlogDirectory: config.backlogDirectory,
+			devkitDirectory: config.devkitDirectory,
 		};
 	}
 

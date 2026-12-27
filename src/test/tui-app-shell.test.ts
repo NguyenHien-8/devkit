@@ -7,7 +7,7 @@ import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
 import { MilestoneHandlers } from "../core/milestones.ts";
 import { addConfiguredSubprojects } from "../file-system/workspace.ts";
-import { runBacklogTuiShell } from "../ui/app-shell.ts";
+import { runDevKitTuiShell } from "../ui/app-shell.ts";
 import { editTaskQuestions } from "../ui/components/task-questions.ts";
 import { TUI_TABS } from "../ui/components/top-nav.ts";
 import { getTuiTheme, setTuiColorMode, tuiFg } from "../ui/theme.ts";
@@ -288,7 +288,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		await $`git switch main`.cwd(testDir).quiet();
 		await core.updateTaskFromInput("1", { title: "Changed on main", status: "Done" }, false);
 		const harness = createHeadlessHarness(140, 40);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core,
 			initialTab: "tasks",
 			filter: { searchQuery: "Only on feature" },
@@ -317,7 +317,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		const sibling = `${testDir}-linked`;
 		await $`git worktree add -b working ${sibling}`.cwd(testDir).quiet();
 		const harness = createHeadlessHarness(110, 30);
-		const shell = runBacklogTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("First item"));
 			const other = new Core(sibling);
@@ -358,7 +358,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			].join("\n"),
 		);
 		const harness = createHeadlessHarness();
-		const shell = runBacklogTuiShell({ core, initialTab: "decisions", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "decisions", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("Use the branch date."));
 			const text = harness.getText();
@@ -399,7 +399,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		const readFiles = () => Promise.all([Bun.file(recentFile).text(), Bun.file(legacyFile).text()]);
 		const filesBefore = await readFiles();
 		const harness = createHeadlessHarness();
-		const shell = runBacklogTuiShell({ core, initialTab: "decisions", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "decisions", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("Recent text."));
 			expect(harness.getText()).toContain(`Date: ${day}/${month}/${year} ${time}`);
@@ -426,7 +426,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		const title = "Allow staff to compare this month with last month";
 		const { task: draft } = await core.createTaskFromInput({ title, status: "Draft" });
 		const harness = createHeadlessHarness(80, 28);
-		const shell = runBacklogTuiShell({ core, initialTab: "overview", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "overview", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes(draft.id));
 			const pulse = harness.getLines().find((line) => line.includes("Active:"));
@@ -459,7 +459,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		}
 		await addConfiguredSubprojects(testDir, ["./Shop", "./Billing"]);
 		const harness = createHeadlessHarness(80, 28);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core,
 			workspaceRoot: testDir,
 			initialTab: "overview",
@@ -506,7 +506,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			});
 		}
 		const harness = createHeadlessHarness(168, 34);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core,
 			workspaceRoot: testDir,
 			initialTab: "overview",
@@ -560,7 +560,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		});
 
 		const harness = createHeadlessHarness(148, 38);
-		const shellPromise = runBacklogTuiShell({
+		const shellPromise = runDevKitTuiShell({
 			core,
 			initialTab: "overview",
 			screen: harness.screen,
@@ -719,7 +719,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 	it("keeps rejected comment text in the task viewer and appends the corrected comment once", async () => {
 		const { task } = await core.createTaskFromInput({ title: "Payment history" });
 		const harness = createHeadlessHarness();
-		const shell = runBacklogTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("Payment history"));
 			harness.typeText("c");
@@ -833,7 +833,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			clickable: Array<{ destroyed?: boolean }>;
 			keyable: Array<{ destroyed?: boolean }>;
 		};
-		const shell = runBacklogTuiShell({ core, initialTab: "tasks", screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "tasks", screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("First title"));
 			await editor.editTask(task.id, { title: "New title" }, false);
@@ -857,7 +857,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		await core.createTaskFromInput({ title: "Payment", parentTaskId: parent.id, ordinal: 1000 });
 		await core.createTaskFromInput({ title: "Email", parentTaskId: later.id });
 		const harness = createHeadlessHarness();
-		const shell = runBacklogTuiShell({ core, initialTab: "kanban", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "kanban", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("Receipt"));
 			const board = harness.getText();
@@ -886,7 +886,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			dueDate: "2027-01-05",
 		});
 		const harness = createHeadlessHarness(80, 24);
-		const shell = runBacklogTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("[W]Questions"));
 			const rows = harness
@@ -926,7 +926,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		await core.createTaskFromInput({ title: "Expired", status: "Shipped", parentTaskId: child.id });
 		await core.createTaskFromInput({ title: "Abroad", status: "Review", parentTaskId: child.id });
 		const harness = createHeadlessHarness(101, 24);
-		const shell = runBacklogTuiShell({ core, initialTab: "kanban", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "kanban", screen: harness.screen, exitOnQuit: false });
 		try {
 			const row = (id: string) => harness.getLines().findIndex((line) => line.slice(0, 30).includes(id));
 			await harness.waitFor(() => row(child.id) >= 0);
@@ -974,7 +974,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		}
 		await core.createTaskFromInput({ title: "Standalone" });
 		const harness = createHeadlessHarness(80, 24);
-		const shell = runBacklogTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
 		try {
 			const details = () =>
 				harness
@@ -1026,7 +1026,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			labels: ["payment-reconciliation"],
 		});
 		const harness = createHeadlessHarness(120, 32);
-		const shell = runBacklogTuiShell({ core, initialTab, screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab, screen: harness.screen, exitOnQuit: false });
 		const row = (field: string) => harness.getLines().findIndex((line) => line.includes(field));
 		try {
 			await harness.waitFor(() => harness.getText().includes("Cart"));
@@ -1055,7 +1055,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		async (initialTab) => {
 			await core.createTaskFromInput({ title: "Cart", status: "To Do" });
 			const harness = createHeadlessHarness(110, 30);
-			const shell = runBacklogTuiShell({ core, initialTab, screen: harness.screen, exitOnQuit: false });
+			const shell = runDevKitTuiShell({ core, initialTab, screen: harness.screen, exitOnQuit: false });
 			try {
 				await harness.waitFor(() => harness.getText().includes("Cart"));
 				harness.typeText("/");
@@ -1093,7 +1093,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 	it("lists [?]Help in every tab's footer at 80x24 and opens the keyboard shortcuts with ?", async () => {
 		await core.createTaskFromInput({ title: "Find the shortcuts", status: "To Do" });
 		const harness = createHeadlessHarness(80, 24);
-		const shell = runBacklogTuiShell({ core, initialTab: "overview", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "overview", screen: harness.screen, exitOnQuit: false });
 		try {
 			for (const [index, tab] of TUI_TABS.entries()) {
 				harness.typeText(String(index + 1));
@@ -1163,7 +1163,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		}
 
 		const harness = createHeadlessHarness();
-		const shell = runBacklogTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("Ctrl+G"));
 			harness.typeText("\x07");
@@ -1208,7 +1208,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			references: ["wishlist", "src/App.tsx", "https://example.com", "save-for-later"],
 		});
 		const harness = createHeadlessHarness();
-		const shell = runBacklogTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("Keep the basket open"));
 			expect(harness.getText()).toContain("Ctrl+G");
@@ -1254,7 +1254,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			const first = await core.createTaskFromInput({ title: "Design API", status: "In Progress" });
 			const next = await core.createTaskFromInput({ title: "Publish API", dependencies: [first.task.id] });
 			const harness = createHeadlessHarness(95, 28);
-			const shell = runBacklogTuiShell({ core, initialTab, screen: harness.screen, exitOnQuit: false });
+			const shell = runDevKitTuiShell({ core, initialTab, screen: harness.screen, exitOnQuit: false });
 			try {
 				await harness.waitFor(() => harness.getText().includes("[V]Flow"));
 				harness.typeText("v");
@@ -1277,7 +1277,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		const first = await core.createTaskFromInput({ title: "Prepare", description: "Outside prerequisite" });
 		const next = await core.createTaskFromInput({ title: "Ship", dependencies: [first.task.id] });
 		const harness = createHeadlessHarness(95, 28);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core,
 			initialTab: "tasks",
 			filter: { searchQuery: "Ship" },
@@ -1312,7 +1312,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		async (initialTab) => {
 			const { task } = await core.createTaskFromInput({ title: "Check cart", status: "To Do" });
 			const harness = createHeadlessHarness(80, 24);
-			const shell = runBacklogTuiShell({ core, initialTab, screen: harness.screen, exitOnQuit: false });
+			const shell = runDevKitTuiShell({ core, initialTab, screen: harness.screen, exitOnQuit: false });
 			try {
 				await harness.waitFor(() => harness.getText().includes("Check cart"));
 				harness.typeText("u");
@@ -1342,7 +1342,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 	it("opens the filter named by the clicked key and keeps the last shortcuts visible after resize", async () => {
 		await core.createTaskFromInput({ title: "Check footer", status: "To Do", labels: ["design"] });
 		const harness = createHeadlessHarness(110, 30);
-		const shell = runBacklogTuiShell({ core, initialTab: "kanban", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "kanban", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("Check footer"));
 			const row = harness.getLines().findIndex((line) => line.includes("/F/"));
@@ -1375,7 +1375,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			status: "In Progress",
 		});
 		const harness = createHeadlessHarness();
-		const shell = runBacklogTuiShell({ core, initialTab: "kanban", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "kanban", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes(last.task.id));
 			const firstRow = harness.getLines().findIndex((line) => line.includes(first.task.id));
@@ -1409,7 +1409,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		await core.createTaskFromInput({ title: "Neighbor", status: "To Do" });
 		const target = await core.createTaskFromInput({ title: "Destination", status: "In Progress" });
 		const harness = createHeadlessHarness();
-		const shell = runBacklogTuiShell({ core, initialTab: "kanban", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "kanban", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes(target.task.id));
 			harness.typeText("m");
@@ -1447,7 +1447,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		});
 
 		const harness = createHeadlessHarness(148, 38);
-		const shellPromise = runBacklogTuiShell({
+		const shellPromise = runDevKitTuiShell({
 			core,
 			initialTab: "kanban",
 			screen: harness.screen,
@@ -1571,7 +1571,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		};
 
 		const harness = createHeadlessHarness(148, 38);
-		const shellPromise = runBacklogTuiShell({
+		const shellPromise = runDevKitTuiShell({
 			core,
 			initialTab: "overview",
 			screen: harness.screen,
@@ -1619,7 +1619,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 
 	it("renders empty-project welcome instructions in Overview and toggles the Splash & Guides popup via 0 and mouse clicks", async () => {
 		const harness = createHeadlessHarness(148, 38);
-		const shellPromise = runBacklogTuiShell({
+		const shellPromise = runDevKitTuiShell({
 			core,
 			initialTab: "overview",
 			screen: harness.screen,
@@ -1702,7 +1702,7 @@ describe("Milestones tab row for tasks without a milestone", () => {
 		const milestone = await core.createMilestone("Spring Storefront");
 		await core.createTaskFromInput({ title: "Checkout", milestone: milestone.id });
 		const harness = createHeadlessHarness(120, 30);
-		const shell = runBacklogTuiShell({ core, initialTab: "milestones", screen: harness.screen, exitOnQuit: false });
+		const shell = runDevKitTuiShell({ core, initialTab: "milestones", screen: harness.screen, exitOnQuit: false });
 		try {
 			await harness.waitFor(() => harness.getText().includes("Milestones ("));
 			expect(harness.getText()).not.toContain("Tasks without milestone");
@@ -1760,7 +1760,7 @@ describe("Project tabs at a workspace root ask which project to open", () => {
 	// The Switch Project list shows Projects Home, then the workspace root, then Shop Web.
 	const startWorkspaceShell = (initialTab: "overview" | "statistics") => {
 		const harness = createHeadlessHarness(148, 38);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core,
 			workspaceRoot: testDir,
 			initialTab,
@@ -1866,7 +1866,7 @@ describe("Project tabs at a workspace root ask which project to open", () => {
 
 	it("lists [?]Help on the workspace Overview, Kanban, Milestones and Statistics at 80x24 and opens the keyboard shortcuts with ?", async () => {
 		const harness = createHeadlessHarness(80, 24);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core,
 			workspaceRoot: testDir,
 			initialTab: "overview",
@@ -1938,7 +1938,7 @@ describe("The Kanban of a project with milestone lanes", () => {
 
 	const withBoard = async (milestoneMode: boolean, run: (harness: HeadlessHarness) => Promise<void>, rows = 30) => {
 		const harness = createHeadlessHarness(148, rows);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core: new Core(testDir),
 			initialTab: "kanban",
 			milestoneMode,
@@ -2359,7 +2359,7 @@ describe("The Kanban of a workspace shows the tasks of all projects on one board
 
 	const openBoard = async (cols: number, rows: number) => {
 		const harness = createHeadlessHarness(cols, rows);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core: new Core(testDir),
 			workspaceRoot: testDir,
 			initialTab: "overview",
@@ -2498,7 +2498,7 @@ describe("The Kanban of a workspace shows the tasks of all projects on one board
 
 	it("starts empty, shows new tasks and keeps the selected task while other tasks change", async () => {
 		const harness = createHeadlessHarness(148, 38);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core: new Core(testDir),
 			workspaceRoot: testDir,
 			initialTab: "statistics",
@@ -2639,7 +2639,7 @@ describe("The Kanban of a workspace groups and filters the tasks of all projects
 
 	const withBoard = async (milestoneMode: boolean, run: (harness: HeadlessHarness) => Promise<void>, cols = 148) => {
 		const harness = createHeadlessHarness(cols, 38);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core: new Core(testDir),
 			workspaceRoot: testDir,
 			initialTab: "kanban",
@@ -2870,7 +2870,7 @@ describe("The Milestones tab of a workspace shows and changes the milestones of 
 
 	const openMilestones = async (cols = 148, rows = 38) => {
 		const harness = createHeadlessHarness(cols, rows);
-		const shell = runBacklogTuiShell({
+		const shell = runDevKitTuiShell({
 			core: new Core(testDir),
 			workspaceRoot: testDir,
 			initialTab: "overview",

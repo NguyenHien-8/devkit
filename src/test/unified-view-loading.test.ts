@@ -136,7 +136,7 @@ describe("loadTasksForUnifiedView", () => {
 	});
 
 	it("builds a concise board warning from active and completed collisions", async () => {
-		await core.filesystem.ensureBacklogStructure();
+		await core.filesystem.ensureDevKitStructure();
 		const makeTask = (id: string, title: string): Task => ({
 			id,
 			title,

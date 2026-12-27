@@ -10,7 +10,7 @@ export const DEFAULT_DIRECTORIES = {
 	/** Main devkit directory */
 	DEVKIT: "devkit",
 	/** Hidden devkit directory */
-	HIDDEN_BACKLOG: ".devkit",
+	HIDDEN_DEVKIT: ".devkit",
 	/** Active tasks directory */
 	TASKS: "tasks",
 	/** Completed tasks directory */

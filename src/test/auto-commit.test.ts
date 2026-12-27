@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
-import type { BacklogConfig, Task } from "../types/index.ts";
+import type { DevKitConfig, Task } from "../types/index.ts";
 import { createUniqueTestDir, initializeTestProject, safeCleanup } from "./test-utils.ts";
 
 let TEST_DIR: string;
@@ -34,7 +34,7 @@ describe("Auto-commit configuration", () => {
 		});
 
 		it("defaults autoCommit to false when omitted from config", async () => {
-			const oldConfig: BacklogConfig = {
+			const oldConfig: DevKitConfig = {
 				projectName: "Test Project",
 				statuses: ["To Do", "Done"],
 				labels: [],

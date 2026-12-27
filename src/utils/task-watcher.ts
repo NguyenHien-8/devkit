@@ -1,13 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
 import type { ContentStore } from "../core/content-store.ts";
 import { comparableTasks } from "../markdown/task-body.ts";
-import type { BacklogConfig, Task } from "../types/index.ts";
+import type { DevKitConfig, Task } from "../types/index.ts";
 
 export interface TaskWatcherCallbacks {
 	onTaskAdded?: (task: Task) => void | Promise<void>;
 	onTaskChanged?: (task: Task) => void | Promise<void>;
 	onTaskRemoved?: (taskId: string) => void | Promise<void>;
-	onConfigChanged?: (config: BacklogConfig) => void;
+	onConfigChanged?: (config: DevKitConfig) => void;
 }
 
 function taskContent(task: Task) {

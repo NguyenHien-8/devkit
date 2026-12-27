@@ -4,12 +4,12 @@ import { basename, join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
 import { serializeTask } from "../markdown/serializer.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import type { Task } from "../types/index.ts";
 import { createUniqueTestDir, retry, safeCleanup } from "./test-utils.ts";
 
 let TEST_DIR: string;
-let server: BacklogServer | null = null;
+let server: DevKitServer | null = null;
 let serverPort = 0;
 let core: Core;
 
@@ -35,12 +35,12 @@ function makeTask(overrides: Partial<Task>): Task {
 	};
 }
 
-describe("BacklogServer cleanup endpoints", () => {
+describe("DevKitServer cleanup endpoints", () => {
 	beforeEach(async () => {
 		TEST_DIR = createUniqueTestDir("server-cleanup");
 		await mkdir(TEST_DIR, { recursive: true });
 		core = new Core(TEST_DIR);
-		await core.filesystem.ensureBacklogStructure();
+		await core.filesystem.ensureDevKitStructure();
 		await core.filesystem.saveConfig({
 			projectName: "Server Cleanup",
 			statuses: ["To Do", "Review", "Closed"],
@@ -73,7 +73,7 @@ describe("BacklogServer cleanup endpoints", () => {
 			false,
 		);
 
-		server = new BacklogServer(TEST_DIR);
+		server = new DevKitServer(TEST_DIR);
 		await server.start(0, false);
 		const port = server.getPort();
 		expect(port).not.toBeNull();
@@ -289,7 +289,7 @@ describe("BacklogServer cleanup endpoints", () => {
 	});
 });
 
-describe("BacklogServer archive endpoint and a task on another branch", () => {
+describe("DevKitServer archive endpoint and a task on another branch", () => {
 	beforeEach(async () => {
 		TEST_DIR = createUniqueTestDir("server-archive-other-branch");
 		await mkdir(TEST_DIR, { recursive: true });
@@ -297,7 +297,7 @@ describe("BacklogServer archive endpoint and a task on another branch", () => {
 		await $`git config user.name "Test User"`.cwd(TEST_DIR).quiet();
 		await $`git config user.email test@example.com`.cwd(TEST_DIR).quiet();
 		core = new Core(TEST_DIR);
-		await core.filesystem.ensureBacklogStructure();
+		await core.filesystem.ensureDevKitStructure();
 		await core.filesystem.saveConfig({
 			projectName: "Server Archive",
 			statuses: ["To Do", "In Progress", "Done"],
@@ -315,7 +315,7 @@ describe("BacklogServer archive endpoint and a task on another branch", () => {
 		await $`git commit -m "Add the feature task"`.cwd(TEST_DIR).quiet();
 		await $`git switch main`.cwd(TEST_DIR).quiet();
 
-		server = new BacklogServer(TEST_DIR);
+		server = new DevKitServer(TEST_DIR);
 		await server.start(0, false);
 		serverPort = server.getPort() ?? 0;
 		await retry(async () => {

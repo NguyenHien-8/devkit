@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
 import { FileSystem } from "../file-system/operations.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import { closeServer, createTestDirOutsideRepository, listenOnEphemeralPort, safeCleanup } from "./test-utils.ts";
 
 // The browser reads and opens files of the project through /api/project-file. These tests run a real server on a
@@ -17,7 +17,7 @@ const isWindows = process.platform === "win32";
 let testRoot: string;
 let projectRoot: string;
 let outsideRoot: string;
-let server: BacklogServer | null = null;
+let server: DevKitServer | null = null;
 let port: number;
 let originalEditor: string | undefined;
 
@@ -25,7 +25,7 @@ async function startServer(): Promise<void> {
 	const { server: probe, port: freePort } = await listenOnEphemeralPort();
 	await closeServer(probe);
 	port = freePort;
-	server = new BacklogServer(projectRoot);
+	server = new DevKitServer(projectRoot);
 	await server.start(port, false);
 }
 
@@ -82,7 +82,7 @@ beforeEach(async () => {
 	await mkdir(join(projectRoot, "src"), { recursive: true });
 	await mkdir(outsideRoot, { recursive: true });
 	const filesystem = new FileSystem(projectRoot);
-	await filesystem.ensureBacklogStructure();
+	await filesystem.ensureDevKitStructure();
 	await filesystem.saveConfig({
 		projectName: "Project Files",
 		statuses: ["To Do", "Done"],

@@ -4,13 +4,13 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Core } from "../core/devkit.ts";
 import { readWorkspaceProjects } from "../file-system/workspace.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import { createTestDirOutsideRepository, initializeFilesystemTestProject, safeCleanup } from "./test-utils.ts";
 
 let root: string;
 let workspaceDir: string;
 let apiDir: string;
-let server: BacklogServer;
+let server: DevKitServer;
 let origin: string;
 let apiCore: Core;
 
@@ -23,7 +23,7 @@ beforeEach(async () => {
 	apiCore = new Core(apiDir);
 	await initializeFilesystemTestProject(apiCore, "API Service");
 	const projects = await readWorkspaceProjects(workspaceDir);
-	server = new BacklogServer({
+	server = new DevKitServer({
 		root: workspaceDir,
 		file: join(workspaceDir, "devkit.config.yml"),
 		projects,

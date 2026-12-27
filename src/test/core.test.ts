@@ -29,7 +29,7 @@ describe("Core", () => {
 	beforeEach(async () => {
 		TEST_DIR = createUniqueTestDir("test-core");
 		core = new Core(TEST_DIR);
-		await core.filesystem.ensureBacklogStructure();
+		await core.filesystem.ensureDevKitStructure();
 
 		// Initialize git repository for testing
 		await $`git init -b main`.cwd(TEST_DIR).quiet();
@@ -58,7 +58,7 @@ describe("Core", () => {
 			const freshCore = new Core(TEST_DIR);
 			const config = await freshCore.filesystem.loadConfig();
 			expect(config?.projectName).toBe("Custom Root Project");
-			expect(freshCore.filesystem.backlogDirName).toBe("planning/devkit-data");
+			expect(freshCore.filesystem.devkitDirName).toBe("planning/devkit-data");
 		});
 	});
 
@@ -568,7 +568,7 @@ describe("Core", () => {
 			await $`git commit -m "Add branch-only task"`.cwd(TEST_DIR).quiet();
 			await $`git switch main`.cwd(TEST_DIR).quiet();
 			await $`git switch --orphan blank`.cwd(TEST_DIR).quiet();
-			await core.filesystem.ensureBacklogStructure();
+			await core.filesystem.ensureDevKitStructure();
 			await core.filesystem.saveConfig(branchConfig);
 
 			expect((await core.loadTasks()).map((task) => task.title)).toEqual(["Task on another branch"]);
@@ -741,7 +741,7 @@ describe("Core", () => {
 		});
 
 		it("keeps the task active when a branch archived it into a leftover completed folder", async () => {
-			await commitPaddedTaskArchivedOnBranch(join(core.filesystem.backlogDir, "completed"));
+			await commitPaddedTaskArchivedOnBranch(join(core.filesystem.devkitDir, "completed"));
 
 			const tasks = await core.loadTasks(undefined, undefined, { includeArchived: true });
 			const task = tasks.find((candidate) => candidate.id === "BACK-1" || candidate.id === "BACK-001");
@@ -981,7 +981,7 @@ describe("Core", () => {
 		it("should handle task creation without auto-commit when git fails", async () => {
 			// Create task in directory without git
 			const nonGitCore = new Core(join(TEST_DIR, "no-git"));
-			await nonGitCore.filesystem.ensureBacklogStructure();
+			await nonGitCore.filesystem.ensureDevKitStructure();
 
 			// This should succeed even without git
 			await nonGitCore.createTask(sampleTask, false);

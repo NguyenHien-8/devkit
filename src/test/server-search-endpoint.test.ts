@@ -4,12 +4,12 @@ import { DEFAULT_STATUSES } from "../constants/index.ts";
 import { Core } from "../core/devkit.ts";
 import type { StatisticsSnapshot } from "../core/statistics-model.ts";
 import { FileSystem } from "../file-system/operations.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import type { Decision, Document, Milestone, SearchResult, Task } from "../types/index.ts";
 import { createUniqueTestDir, retry, safeCleanup, standaloneProjectOf } from "./test-utils.ts";
 
 let TEST_DIR: string;
-let server: BacklogServer | null = null;
+let server: DevKitServer | null = null;
 let filesystem: FileSystem;
 let serverPort = 0;
 
@@ -88,11 +88,11 @@ const draftTask: Task = {
 	description: "Draft body for the browser",
 };
 
-describe("BacklogServer search endpoint", () => {
+describe("DevKitServer search endpoint", () => {
 	beforeEach(async () => {
 		TEST_DIR = createUniqueTestDir("server-search");
 		filesystem = new FileSystem(TEST_DIR);
-		await filesystem.ensureBacklogStructure();
+		await filesystem.ensureDevKitStructure();
 		await filesystem.saveConfig({
 			projectName: "Server Search",
 			statuses: ["To Do", "In Progress", "Done"],
@@ -109,7 +109,7 @@ describe("BacklogServer search endpoint", () => {
 		await filesystem.saveDocument({ ...baseDoc });
 		await filesystem.saveDecision({ ...baseDecision });
 
-		server = new BacklogServer(TEST_DIR);
+		server = new DevKitServer(TEST_DIR);
 		await server.start(0, false);
 		const port = server.getPort();
 		expect(port).not.toBeNull();
@@ -375,7 +375,7 @@ describe("BacklogServer search endpoint", () => {
 		}
 		await filesystem.saveConfig({ ...config, statuses: [] });
 
-		server = new BacklogServer(TEST_DIR);
+		server = new DevKitServer(TEST_DIR);
 		await server.start(0, false);
 		const port = server.getPort();
 		expect(port).not.toBeNull();

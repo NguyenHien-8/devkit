@@ -1,5 +1,5 @@
 import { DEFAULT_INIT_CONFIG } from "../constants/index.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import { getDecisionStatusValues } from "../utils/decision-status.ts";
 import { getPriorityOptions } from "../utils/priority-config.ts";
 import { getTaskTypeValues } from "../utils/task-type-config.ts";
@@ -156,7 +156,7 @@ export type ConfigGetResult =
 	| { ok: false; reason: "unset" | "unknown"; errorLines: string[]; stdoutMessage?: string };
 
 export function formatConfigGetValue(
-	config: BacklogConfig,
+	config: DevKitConfig,
 	key: string,
 	options: { milestoneIds?: string[] } = {},
 ): ConfigGetResult {
@@ -225,7 +225,7 @@ export function formatConfigGetValue(
 	}
 }
 
-export function formatConfigListLines(config: BacklogConfig, options: { milestoneIds?: string[] } = {}): string[] {
+export function formatConfigListLines(config: DevKitConfig, options: { milestoneIds?: string[] } = {}): string[] {
 	const priorities = getPriorityOptions(config)
 		.map((priority) => priority.label)
 		.join(", ");
@@ -313,7 +313,7 @@ function managedOrInitRefusal(key: string): string[] | null {
 }
 
 export type CliConfigSetResult =
-	{ ok: true; next: BacklogConfig; requiresEditorValidation?: string } | { ok: false; errorLines: string[] };
+	{ ok: true; next: DevKitConfig; requiresEditorValidation?: string } | { ok: false; errorLines: string[] };
 
 const CLI_BOOLEAN_FIELDS = [
 	"autoOpenBrowser",
@@ -325,7 +325,7 @@ const CLI_BOOLEAN_FIELDS = [
 	"checkActiveBranches",
 ] as const;
 
-export function applyCliConfigSet(current: BacklogConfig, key: string, value: string): CliConfigSetResult {
+export function applyCliConfigSet(current: DevKitConfig, key: string, value: string): CliConfigSetResult {
 	const refusal = managedOrInitRefusal(key);
 	if (refusal) {
 		return { ok: false, errorLines: refusal };
@@ -418,15 +418,15 @@ function isValidBrowserConfigField(field: BrowserMutableConfigKey, value: unknow
 }
 
 export function applyBrowserConfigUpdates(
-	current: BacklogConfig,
+	current: DevKitConfig,
 	input: unknown,
-): { ok: true; next: BacklogConfig } | { ok: false; error: string } {
+): { ok: true; next: DevKitConfig } | { ok: false; error: string } {
 	if (!input || typeof input !== "object" || Array.isArray(input)) {
 		return { ok: false, error: "Invalid configuration" };
 	}
 
 	const record = input as Record<string, unknown>;
-	const updated: BacklogConfig = { ...current };
+	const updated: DevKitConfig = { ...current };
 	for (const field of BROWSER_MUTABLE_CONFIG_KEYS) {
 		if (!Object.hasOwn(record, field)) continue;
 		const value = record[field];

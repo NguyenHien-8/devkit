@@ -3,11 +3,11 @@ export interface GromaReference {
 	kind: "actor" | "system" | "container" | "component";
 }
 
-export type BacklogInstallSource = "bun" | "npm" | "brew" | "binary";
+export type DevKitInstallSource = "bun" | "npm" | "brew" | "binary";
 export type GromaPackageManager = "bun" | "npm";
 
 export interface GromaInstallerInfo {
-	detectedSource: BacklogInstallSource;
+	detectedSource: DevKitInstallSource;
 	manager: GromaPackageManager | null;
 	command: string | null;
 }

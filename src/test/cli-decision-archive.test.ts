@@ -66,7 +66,7 @@ async function snapshot(dir: string): Promise<Record<string, string>> {
 	return entries;
 }
 
-const backlogSnapshot = () => snapshot(join(TEST_DIR, "devkit"));
+const devkitSnapshot = () => snapshot(join(TEST_DIR, "devkit"));
 
 beforeEach(async () => {
 	TEST_DIR = await createTestDirOutsideRepository("test-cli-decision-archive");
@@ -153,7 +153,7 @@ describe("devkit decision archive, restore and delete", () => {
 
 	it("refuses delete and restore of a decision that is not archived, and changes nothing", async () => {
 		await createDecision("Still active");
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const deleted = await devkit("decision", "delete", "decision-1");
 		const restored = await devkit("decision", "restore", "decision-1");
@@ -164,18 +164,18 @@ describe("devkit decision archive, restore and delete", () => {
 		);
 		expect(restored.exitCode).toBe(1);
 		expect(restored.stderr).toBe("Decision decision-1 is not archived, so there is nothing to restore.\n");
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it("refuses to archive an archived decision with the read-only message", async () => {
 		await createArchivedDecision("Archived once");
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const again = await devkit("decision", "archive", "decision-1");
 
 		expect(again.exitCode).toBe(1);
 		expect(again.stderr).toBe(`${READ_ONLY_MESSAGE("decision-1")}\n`);
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it("never replaces a file on archive or on restore", async () => {
@@ -186,7 +186,7 @@ describe("devkit decision archive, restore and delete", () => {
 			archivePath(first),
 			(await readFile(decisionsPath(first), "utf8")).replace("id: decision-1", "id: decision-9"),
 		);
-		let before = await backlogSnapshot();
+		let before = await devkitSnapshot();
 
 		const archived = await devkit("decision", "archive", "decision-1");
 
@@ -194,7 +194,7 @@ describe("devkit decision archive, restore and delete", () => {
 		expect(archived.stderr).toBe(
 			`Decision decision-1 cannot be archived: the archive already has a file at devkit/archive/decisions/${first}.\n`,
 		);
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 
 		// And the other way: a second decision is archived while another file took its name in the folder.
 		const second = await createArchivedDecision("Returns later");
@@ -203,7 +203,7 @@ describe("devkit decision archive, restore and delete", () => {
 			decisionsPath(second),
 			(await readFile(archivePath(second), "utf8")).replace(`id: ${secondId}`, "id: decision-8"),
 		);
-		before = await backlogSnapshot();
+		before = await devkitSnapshot();
 
 		const restored = await devkit("decision", "restore", secondId);
 
@@ -211,20 +211,20 @@ describe("devkit decision archive, restore and delete", () => {
 		expect(restored.stderr).toBe(
 			`Decision ${secondId} cannot be restored: the decisions folder already has a file at devkit/decisions/${second}.\n`,
 		);
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it.each(["archive", "restore", "delete"])(
 		"decision %s answers not found for an ID no decision claims",
 		async (command) => {
 			await createArchivedDecision("Exists");
-			const before = await backlogSnapshot();
+			const before = await devkitSnapshot();
 
 			const missing = await devkit("decision", command, "decision-42");
 
 			expect(missing.exitCode).toBe(1);
 			expect(missing.stderr).toBe("Decision not found: decision-42\n");
-			expect(await backlogSnapshot()).toEqual(before);
+			expect(await devkitSnapshot()).toEqual(before);
 		},
 	);
 
@@ -233,7 +233,7 @@ describe("devkit decision archive, restore and delete", () => {
 		async (command) => {
 			const name = await createArchivedDecision("Claimed twice");
 			await writeFile(decisionsPath(name), await readFile(archivePath(name)));
-			const before = await backlogSnapshot();
+			const before = await devkitSnapshot();
 
 			const ambiguous = await devkit("decision", command, "decision-1");
 
@@ -249,7 +249,7 @@ describe("devkit decision archive, restore and delete", () => {
 					"",
 				].join("\n"),
 			);
-			expect(await backlogSnapshot()).toEqual(before);
+			expect(await devkitSnapshot()).toEqual(before);
 		},
 	);
 

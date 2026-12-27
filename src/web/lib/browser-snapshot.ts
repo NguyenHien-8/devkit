@@ -1,5 +1,5 @@
 import type { TaskDetail } from "../../core/task-detail.ts";
-import type { BacklogConfig, Decision, Document, Milestone, Task } from "../../types/index.ts";
+import type { Decision, DevKitConfig, Document, Milestone, Task } from "../../types/index.ts";
 
 export const BROWSER_SNAPSHOT_ID = "devkit-snapshot";
 
@@ -17,7 +17,7 @@ export type PublishedTaskLinks = Partial<
 
 export interface BrowserSnapshot {
 	version: string;
-	config: BacklogConfig;
+	config: DevKitConfig;
 	tasks?: Task[];
 	taskLinks?: Record<string, PublishedTaskLinks>;
 	archivedDependencyStatuses?: Array<Pick<Task, "id" | "status">>;

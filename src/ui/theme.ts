@@ -3,7 +3,7 @@ import { applyTheme, createTheme, type Theme } from "neo-neo-bblessed";
 export type TuiColorMode = "auto" | "dark" | "light" | "ansi" | "none";
 export type ResolvedTuiColorMode = "dark" | "light" | "ansi" | "none";
 
-export interface BacklogTuiTheme {
+export interface DevKitTuiTheme {
 	readonly mode: ResolvedTuiColorMode;
 	readonly configuredMode: TuiColorMode;
 	readonly canvasBg: "default";
@@ -154,7 +154,7 @@ const NONE_PALETTE = {
 export function getTuiTheme(
 	mode: TuiColorMode = configuredColorMode,
 	env: NodeJS.ProcessEnv = process.env,
-): BacklogTuiTheme {
+): DevKitTuiTheme {
 	const resolved = resolveTuiColorMode(mode, env);
 	const palette =
 		resolved === "light"
@@ -177,14 +177,14 @@ export function getTuiColorMode(): TuiColorMode {
 	return configuredColorMode;
 }
 
-export function setTuiColorMode(mode: TuiColorMode): BacklogTuiTheme {
+export function setTuiColorMode(mode: TuiColorMode): DevKitTuiTheme {
 	configuredColorMode = mode;
 	return getTuiTheme();
 }
 
 const MODE_CYCLE: readonly TuiColorMode[] = ["auto", "dark", "light", "ansi"];
 
-export function cycleTuiColorMode(): BacklogTuiTheme {
+export function cycleTuiColorMode(): DevKitTuiTheme {
 	const index = MODE_CYCLE.indexOf(configuredColorMode);
 	const next = MODE_CYCLE[(index + 1) % MODE_CYCLE.length] ?? "auto";
 	return setTuiColorMode(next);
@@ -208,7 +208,7 @@ export function tuiFg(text: string, color: string, options: { bold?: boolean; un
 }
 
 /** Wrap text as a highlighted DevKit accent pill (or inverse bold in NO_COLOR mode). */
-export function tuiPill(text: string, active: boolean, theme: BacklogTuiTheme = getTuiTheme()): string {
+export function tuiPill(text: string, active: boolean, theme: DevKitTuiTheme = getTuiTheme()): string {
 	if (!active) {
 		return tuiFg(text, theme.muted);
 	}
@@ -219,7 +219,7 @@ export function tuiPill(text: string, active: boolean, theme: BacklogTuiTheme = 
 }
 
 /** Build a neo-neo-bblessed Theme that keeps native terminal backgrounds while injecting DevKit brand accents. */
-export function toBlessedWidgetTheme(theme: BacklogTuiTheme = getTuiTheme()): Theme {
+export function toBlessedWidgetTheme(theme: DevKitTuiTheme = getTuiTheme()): Theme {
 	const isLight = theme.mode === "light";
 	return createTheme(isLight ? "paperLight" : "obsidian", {
 		name: `devkit-${theme.mode}`,
@@ -245,7 +245,7 @@ export function toBlessedWidgetTheme(theme: BacklogTuiTheme = getTuiTheme()): Th
 	});
 }
 
-export function applyBacklogTheme(screen: unknown, theme: BacklogTuiTheme = getTuiTheme()): void {
+export function applyDevKitTheme(screen: unknown, theme: DevKitTuiTheme = getTuiTheme()): void {
 	try {
 		applyTheme(screen, toBlessedWidgetTheme(theme));
 	} catch {

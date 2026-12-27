@@ -5,13 +5,13 @@ import { $ } from "bun";
 import type { ContentStore } from "../core/content-store.ts";
 import { FileSystem } from "../file-system/operations.ts";
 import { serializeTask } from "../markdown/serializer.ts";
-import { BacklogServer } from "../server/index.ts";
-import type { BacklogConfig, Task } from "../types/index.ts";
+import { DevKitServer } from "../server/index.ts";
+import type { DevKitConfig, Task } from "../types/index.ts";
 import { archiveTaskFile, createUniqueTestDir, retry, safeCleanup, standaloneProjectOf } from "./test-utils.ts";
 
 let TEST_DIR: string;
 let filesystem: FileSystem;
-let server: BacklogServer | null = null;
+let server: DevKitServer | null = null;
 let serverPort = 0;
 let auxiliaryWorktreeDir: string | null = null;
 let remoteRepoDir: string | null = null;
@@ -50,7 +50,7 @@ async function replaceWatchedConfigFile(configPath: string, content: string): Pr
 }
 
 async function startServer(): Promise<void> {
-	server = new BacklogServer(TEST_DIR);
+	server = new DevKitServer(TEST_DIR);
 	await server.start(0, false);
 	const port = server.getPort();
 	expect(port).not.toBeNull();
@@ -217,11 +217,11 @@ async function addCollisionBranchTask(task: Task): Promise<void> {
 	}
 }
 
-describe("BacklogServer task SPA fallback", () => {
+describe("DevKitServer task SPA fallback", () => {
 	beforeEach(async () => {
 		TEST_DIR = createUniqueTestDir("server-task-spa-fallback");
 		filesystem = new FileSystem(TEST_DIR);
-		await filesystem.ensureBacklogStructure();
+		await filesystem.ensureDevKitStructure();
 		await filesystem.saveConfig({
 			projectName: "Task SPA Fallback",
 			statuses: ["To Do", "In Progress", "Done"],
@@ -613,7 +613,7 @@ describe("BacklogServer task SPA fallback", () => {
 					branch: "feature/collision",
 					source: "remote",
 				},
-				{ root: filesystem.backlogDir },
+				{ root: filesystem.devkitDir },
 			);
 
 			const response = await request("/api/task/1.2");
@@ -1078,7 +1078,7 @@ describe("BacklogServer task SPA fallback", () => {
 							request("/api/task/BACK-1", {}, 5000),
 						]);
 						return {
-							apiConfig: (await configResponse.json()) as BacklogConfig,
+							apiConfig: (await configResponse.json()) as DevKitConfig,
 							configStatus: configResponse.status,
 							coreConfig,
 							taskStatus: taskResponse.status,
@@ -1105,7 +1105,7 @@ describe("BacklogServer task SPA fallback", () => {
 						request("/api/config", {}, 5000),
 						request("/api/task/BACK-1", {}, 5000),
 					]);
-					const config = (await configResponse.json()) as BacklogConfig;
+					const config = (await configResponse.json()) as DevKitConfig;
 					if (publicationAttempts !== 1 || config.checkActiveBranches !== false || taskResponse.status !== 200) {
 						throw new Error("valid config has not published coherently");
 					}

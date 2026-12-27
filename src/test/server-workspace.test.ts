@@ -3,7 +3,7 @@ import { mkdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import {
 	createTestDirOutsideRepository,
 	initializeFilesystemTestProject,
@@ -18,7 +18,7 @@ async function createProject(root: string, id: string, name: string) {
 	await initializeFilesystemTestProject(core, name);
 	const { filePath } = await core.createTaskFromInput({ title: name, status: "To Do" });
 	if (!filePath) throw new Error("Expected a stored task");
-	await Bun.write(join(core.filesystem.backlogDir, "assets", "note.txt"), name);
+	await Bun.write(join(core.filesystem.devkitDir, "assets", "note.txt"), name);
 	return { entry: { id, name, path }, core, filePath };
 }
 
@@ -29,14 +29,14 @@ describe("workspace browser server", () => {
 	let root: string;
 	let app: Project;
 	let lib: Project;
-	let server: BacklogServer | undefined;
+	let server: DevKitServer | undefined;
 	let origin: string;
 	const sockets: WebSocket[] = [];
 
 	beforeEach(async () => {
 		root = await createTestDirOutsideRepository("devkit-server-workspace");
 		[app, lib] = await Promise.all([createProject(root, "app", "App"), createProject(root, "lib", "Library")]);
-		server = new BacklogServer({
+		server = new DevKitServer({
 			file: join(root, "devkit-workspace.yml"),
 			projects: [
 				{ id: app.entry.id, path: app.entry.path },

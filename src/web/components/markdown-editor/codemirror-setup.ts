@@ -62,7 +62,7 @@ export function ensureDomRangeRects(host?: HTMLElement | null): void {
 	}
 }
 
-const backlogHighlightStyle = HighlightStyle.define([
+const devkitHighlightStyle = HighlightStyle.define([
 	{ tag: tags.strong, fontWeight: "600" },
 	{ tag: tags.emphasis, fontStyle: "italic" },
 	{ tag: tags.strikethrough, textDecoration: "line-through" },
@@ -309,7 +309,7 @@ export function createMarkdownEditorState(options: {
 			formattingKeymap,
 			keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
 			markdown({ extensions: [GFM] }),
-			syntaxHighlighting(backlogHighlightStyle),
+			syntaxHighlighting(devkitHighlightStyle),
 			EditorView.lineWrapping,
 			domHandlers,
 			compartments.readOnly.of([EditorState.readOnly.of(!canWrite), EditorView.editable.of(canWrite)]),

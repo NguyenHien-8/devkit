@@ -13,7 +13,7 @@ import {
 } from "../core/workspace-records.ts";
 import { FileSystem } from "../file-system/operations.ts";
 import { GitOperations } from "../git/operations.ts";
-import { findBacklogRoot } from "../utils/find-devkit-root.ts";
+import { findDevKitRoot } from "../utils/find-devkit-root.ts";
 import { getTestCliPath } from "./test-cli.ts";
 import { createTestDirOutsideRepository, initializeFilesystemTestProject, safeCleanup } from "./test-utils.ts";
 
@@ -83,7 +83,7 @@ describe("workspace-owned records", () => {
 		expect(await run(folder, "doc", "list", "--plain")).toContain("No docs");
 		expect(await run(folder, "doc", "create", "Shared notes", "-c", "Applies across projects")).toContain("doc-1");
 		expect(await run(folder, "doc", "view", "doc-1", "--plain")).toContain("Applies across projects");
-		expect(await findBacklogRoot(folder)).toBeNull();
+		expect(await findDevKitRoot(folder)).toBeNull();
 		expect(await run(project.filesystem.rootDir, "doc", "list", "--plain")).toContain("No docs");
 		expect(await run(folder, "workspace", "list", "--plain")).toContain("API (api)");
 	});
@@ -440,7 +440,7 @@ describe("workspace-owned records", () => {
 		it("refuses to move records to or from the later project before anything changes", async () => {
 			const workspace = await openWorkspaceRecords(folder);
 			for (const core of [workspace, project]) {
-				const assets = join(core.fs.backlogDir, "assets");
+				const assets = join(core.fs.devkitDir, "assets");
 				await mkdir(assets, { recursive: true });
 				await writeFile(join(assets, "plan.png"), `Image of ${core.fs.rootDir}`);
 				await core.createDocumentFromInput({ title: "Guide", content: "![Plan](assets/plan.png)" });

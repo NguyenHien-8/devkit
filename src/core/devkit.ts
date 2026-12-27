@@ -35,7 +35,6 @@ import { taskWithDetails } from "../markdown/task-body.ts";
 import {
 	type AcceptanceCriterion,
 	type AssetSaveInput,
-	type BacklogConfig,
 	type ContentRecord,
 	type ContentRecordKind,
 	type Decision,
@@ -44,6 +43,7 @@ import {
 	type DecisionSupersedeResult,
 	type DecisionSupersedeTarget,
 	type DecisionUpdateInput,
+	type DevKitConfig,
 	type Document,
 	type DocumentAdoptInput,
 	type DocumentCreateInput,
@@ -93,7 +93,7 @@ import {
 	startEditorWithoutTerminal,
 } from "../utils/editor.ts";
 import { isAmbiguousIdError, RecordRefusedError } from "../utils/entity-id.ts";
-import { findBacklogRoot } from "../utils/find-devkit-root.ts";
+import { findDevKitRoot } from "../utils/find-devkit-root.ts";
 import { normalizeStringList, parseDelimitedStringList } from "../utils/list-values.ts";
 import { createMilestoneFilterValueResolver } from "../utils/milestone-filter.ts";
 import {
@@ -488,7 +488,7 @@ function formatAvailableIndexHint(items: AcceptanceCriterion[], emptyMessage: st
 
 /** An age limit can hide an existing holder or a path back to a record.
  * Verify all retained local work without enabling remote operations. */
-function verificationConfig(config: BacklogConfig | null): BacklogConfig | null {
+function verificationConfig(config: DevKitConfig | null): DevKitConfig | null {
 	if (!config) return null;
 	return {
 		...config,
@@ -1063,7 +1063,7 @@ export class Core {
 		return new TaskIdentityIndex(records, {
 			repositoryRoot: repositoryRoot === undefined ? await git.getRepositoryRoot() : repositoryRoot,
 			projectRoot: filesystem.rootDir,
-			backlogDirectory: filesystem.backlogDirName,
+			devkitDirectory: filesystem.devkitDirName,
 		});
 	}
 
@@ -1177,7 +1177,7 @@ export class Core {
 		// An empty collected path denotes the content directory itself, which the filesystem reports
 		// when it could not be scanned at all.
 		const locate = (directory: string, path: string) =>
-			path ? `${this.fs.backlogDirName}/${directory}/${path}` : `${this.fs.backlogDirName}/${directory}`;
+			path ? `${this.fs.devkitDirName}/${directory}/${path}` : `${this.fs.devkitDirName}/${directory}`;
 		const describe = (directory: string, item: { path?: string; title: string }) =>
 			item.path ? locate(directory, item.path) : item.title;
 		return {
@@ -1245,7 +1245,7 @@ export class Core {
 		while (true) {
 			const generation = this.projectGeneration;
 			const filesystem = this.fs;
-			const backlogRoot = filesystem.backlogDir;
+			const devkitRoot = filesystem.devkitDir;
 			let store = this.contentStore;
 			if (!store) {
 				// Use loadTasks as the task loader to include cross-branch tasks
@@ -1263,7 +1263,7 @@ export class Core {
 				if (
 					generation !== this.projectGeneration ||
 					filesystem !== this.fs ||
-					backlogRoot !== filesystem.backlogDir ||
+					devkitRoot !== filesystem.devkitDir ||
 					store !== this.contentStore
 				) {
 					continue;
@@ -1273,7 +1273,7 @@ export class Core {
 			if (
 				generation === this.projectGeneration &&
 				filesystem === this.fs &&
-				backlogRoot === filesystem.backlogDir &&
+				devkitRoot === filesystem.devkitDir &&
 				store === this.contentStore
 			) {
 				if (this.enableWatchers) this.stopLiveUpdates ??= this.startLiveUpdates(store);
@@ -1286,12 +1286,12 @@ export class Core {
 		while (true) {
 			const generation = this.projectGeneration;
 			const filesystem = this.fs;
-			const backlogRoot = filesystem.backlogDir;
+			const devkitRoot = filesystem.devkitDir;
 			const store = await this.getContentStore();
 			if (
 				generation !== this.projectGeneration ||
 				filesystem !== this.fs ||
-				backlogRoot !== filesystem.backlogDir ||
+				devkitRoot !== filesystem.devkitDir ||
 				store !== this.contentStore
 			) {
 				continue;
@@ -1307,7 +1307,7 @@ export class Core {
 				if (
 					generation !== this.projectGeneration ||
 					filesystem !== this.fs ||
-					backlogRoot !== filesystem.backlogDir ||
+					devkitRoot !== filesystem.devkitDir ||
 					store !== this.contentStore ||
 					searchService !== this.searchService
 				) {
@@ -1318,7 +1318,7 @@ export class Core {
 			if (
 				generation === this.projectGeneration &&
 				filesystem === this.fs &&
-				backlogRoot === filesystem.backlogDir &&
+				devkitRoot === filesystem.devkitDir &&
 				store === this.contentStore &&
 				searchService === this.searchService
 			) {
@@ -1327,7 +1327,7 @@ export class Core {
 		}
 	}
 
-	private getActiveBranchSettings(config: BacklogConfig | null, filesystem = this.fs) {
+	private getActiveBranchSettings(config: DevKitConfig | null, filesystem = this.fs) {
 		const activeBranchDays = config?.activeBranchDays ?? DEFAULT_INIT_CONFIG.activeBranchDays;
 		const checkActiveBranches = config?.checkActiveBranches !== false;
 		const filesystemOnly = config?.filesystemOnly === true;
@@ -1340,12 +1340,12 @@ export class Core {
 			filesystemOnly,
 			taskPrefix: config?.prefixes?.task ?? "task",
 			statuses: config?.statuses ?? DEFAULT_STATUSES,
-			backlogDir: filesystem.backlogDirName,
+			devkitDir: filesystem.devkitDirName,
 		};
 	}
 
 	private async computeActiveBranchSnapshot(
-		config: BacklogConfig | null,
+		config: DevKitConfig | null,
 		filesystem = this.fs,
 		git = this.git,
 		includeLibrary = this.enableWatchers,
@@ -1367,8 +1367,8 @@ export class Core {
 			};
 		}
 
-		const paths = taskFolders(settings.backlogDir);
-		if (includeLibrary) paths.push(...libraryFolders(settings.backlogDir));
+		const paths = taskFolders(settings.devkitDir);
+		if (includeLibrary) paths.push(...libraryFolders(settings.devkitDir));
 		const captured = observer
 			? await observer.observe(git, filesystem, settings.activeBranchDays, paths)
 			: await captureRecordTips(git, filesystem, settings.activeBranchDays, paths);
@@ -1397,7 +1397,7 @@ export class Core {
 	}
 
 	private async getActiveBranchSnapshot(
-		config?: BacklogConfig | null,
+		config?: DevKitConfig | null,
 		generation = this.projectGeneration,
 		filesystem = this.fs,
 		git = this.git,
@@ -1420,7 +1420,7 @@ export class Core {
 	}
 
 	private async refreshRemoteRefsForTaskRead(
-		config: BacklogConfig | null,
+		config: DevKitConfig | null,
 		git = this.git,
 		options?: { force?: boolean },
 	): Promise<void> {
@@ -1499,7 +1499,7 @@ export class Core {
 		await this.refreshRemoteRefsForTaskRead(config);
 		const snapshot = await this.computeActiveBranchSnapshot(config, fs, this.git, false, observer);
 		const siblings = snapshot.branchTips.flatMap(({ worktree }) =>
-			worktree ? taskFolders(fs.backlogDirName).map((folder) => join(worktree, folder)) : [],
+			worktree ? taskFolders(fs.devkitDirName).map((folder) => join(worktree, folder)) : [],
 		);
 		const inputs = [fs.tasksDir, ...(await fs.getArchivedTaskDirs()), fs.milestonesDir, fs.archiveMilestonesDir];
 		return {
@@ -1518,12 +1518,12 @@ export class Core {
 			const generation = this.projectGeneration;
 			const filesystem = this.fs;
 			const git = this.git;
-			const backlogRoot = filesystem.backlogDir;
+			const devkitRoot = filesystem.devkitDir;
 			const projectChanged = () =>
 				generation !== this.projectGeneration ||
 				filesystem !== this.fs ||
 				git !== this.git ||
-				backlogRoot !== filesystem.backlogDir;
+				devkitRoot !== filesystem.devkitDir;
 			const config = await filesystem.loadConfig();
 			if (projectChanged()) continue;
 			await this.refreshRemoteRefsForTaskRead(config, git);
@@ -1935,19 +1935,19 @@ export class Core {
 	async readTaskSnapshot(options: TaskReadOptions = {}): Promise<TaskCorpusSnapshot> {
 		while (true) {
 			const fs = this.fs;
-			const root = fs.backlogDir;
+			const root = fs.devkitDir;
 			if (options.includeCrossBranch === false) {
 				const [{ activeTasks, archivedTasks }, config] = await Promise.all([
 					fs.readWorkingCopyTaskLists(),
 					fs.loadConfig(),
 				]);
-				if (fs !== this.fs || root !== fs.backlogDir) continue;
+				if (fs !== this.fs || root !== fs.devkitDir) continue;
 				return { tasks: activeTasks, activeTasks, archivedTasks, config };
 			}
 			const ready = this.contentStore?.isInitialized();
 			const store = await this.getContentStore();
 			if (ready && options.refreshCrossBranch !== false) await this.refreshTasksForTaskRead();
-			if (fs === this.fs && root === fs.backlogDir && store === this.contentStore) return store.getTaskCorpusSnapshot();
+			if (fs === this.fs && root === fs.devkitDir && store === this.contentStore) return store.getTaskCorpusSnapshot();
 		}
 	}
 
@@ -1956,7 +1956,7 @@ export class Core {
 		// Resolved branch records carry a project-relative path. Local files use the checked-out devkit root.
 		const path = task.fieldSources?.content?.path;
 		const completed = path
-			? path.startsWith(`${this.fs.backlogDirName}/${DEFAULT_DIRECTORIES.COMPLETED}/`)
+			? path.startsWith(`${this.fs.devkitDirName}/${DEFAULT_DIRECTORIES.COMPLETED}/`)
 			: this.fs.isTaskInCompletedDir(task);
 		return completed ? "completed" : "archived";
 	}
@@ -1966,7 +1966,7 @@ export class Core {
 			const { filters, query, limit, state = "active" } = options;
 			const snapshot = await this.readTaskSnapshot(options);
 			const fs = this.fs;
-			const root = fs.backlogDir;
+			const root = fs.devkitDir;
 			let rows = snapshot.tasks;
 			if (state !== "active") {
 				const archived =
@@ -1977,7 +1977,7 @@ export class Core {
 			const resolveMilestoneLabel = filters?.milestone
 				? createMilestoneFilterValueResolver(await fs.listMilestones(), await fs.listArchivedMilestones())
 				: undefined;
-			if (fs !== this.fs || root !== fs.backlogDir) continue;
+			if (fs !== this.fs || root !== fs.devkitDir) continue;
 			const filtered =
 				filters || query?.trim() ? applyTaskFilters(rows, { ...filters, query, resolveMilestoneLabel }) : rows;
 			return typeof limit === "number" && limit >= 0 ? filtered.slice(0, limit) : filtered;
@@ -1989,9 +1989,9 @@ export class Core {
 		while (true) {
 			const generation = this.projectGeneration;
 			const filesystem = this.fs;
-			const backlogRoot = filesystem.backlogDir;
+			const devkitRoot = filesystem.devkitDir;
 			const projectChanged = () =>
-				generation !== this.projectGeneration || filesystem !== this.fs || backlogRoot !== filesystem.backlogDir;
+				generation !== this.projectGeneration || filesystem !== this.fs || devkitRoot !== filesystem.devkitDir;
 			const storeAlreadyReady = this.contentStore?.isInitialized() ?? false;
 			const store = await this.getContentStore();
 			if (projectChanged() || store !== this.contentStore) continue;
@@ -2020,17 +2020,17 @@ export class Core {
 		while (true) {
 			const generation = this.projectGeneration;
 			const filesystem = this.fs;
-			const backlogRoot = filesystem.backlogDir;
+			const devkitRoot = filesystem.devkitDir;
 			const task =
 				options.includeCrossBranch === false
 					? await this.loadWorkingCopyTask(taskId, false, localTasks)
 					: await this.getTask(taskId, options);
-			if (generation !== this.projectGeneration || filesystem !== this.fs || backlogRoot !== filesystem.backlogDir)
+			if (generation !== this.projectGeneration || filesystem !== this.fs || devkitRoot !== filesystem.devkitDir)
 				continue;
 			if (!task) return null;
 
 			const tasks = localTasks ?? (await this.queryTasks({ ...options, refreshCrossBranch: false }));
-			if (generation !== this.projectGeneration || filesystem !== this.fs || backlogRoot !== filesystem.backlogDir)
+			if (generation !== this.projectGeneration || filesystem !== this.fs || devkitRoot !== filesystem.devkitDir)
 				continue;
 			return attachSubtaskSummaries(task, tasks);
 		}
@@ -2070,19 +2070,19 @@ export class Core {
 		let suppliedActiveTasks = activeTasks;
 		while (true) {
 			const filesystem = this.fs;
-			const backlogRoot = filesystem.backlogDir;
+			const devkitRoot = filesystem.devkitDir;
 			const [{ activeTasks: localTasks, archivedTasks }] = await Promise.all([
 				filesystem.readWorkingCopyTaskLists({
 					readActive: suppliedActiveTasks ? async () => suppliedActiveTasks ?? [] : undefined,
 				}),
 				filesystem.loadConfig(),
 			]);
-			if (this.fs !== filesystem || backlogRoot !== filesystem.backlogDir) {
+			if (this.fs !== filesystem || devkitRoot !== filesystem.devkitDir) {
 				suppliedActiveTasks = undefined;
 				continue;
 			}
 			const index = await this.buildTaskIdentityIndex(localTasks, archivedTasks, [], null, filesystem);
-			if (this.fs === filesystem && backlogRoot === filesystem.backlogDir) return index;
+			if (this.fs === filesystem && devkitRoot === filesystem.devkitDir) return index;
 			suppliedActiveTasks = undefined;
 		}
 	}
@@ -2200,7 +2200,7 @@ export class Core {
 		const earlierRead = this.readingLibrary;
 		while (true) {
 			const fs = this.fs;
-			const root = fs.backlogDir;
+			const root = fs.devkitDir;
 			const reader = this.contentReader;
 			this.readingLibrary ??= (async () => {
 				const config = await fs.loadConfig();
@@ -2210,7 +2210,7 @@ export class Core {
 			const pending = this.readingLibrary;
 			try {
 				const records = await pending;
-				if (fs !== this.fs || root !== fs.backlogDir) continue;
+				if (fs !== this.fs || root !== fs.devkitDir) continue;
 				if (pending === earlierRead && !(await records.isUpToDate())) continue;
 				return records;
 			} finally {
@@ -3600,7 +3600,7 @@ export class Core {
 				await this.saveLockedTask(current, autoCommit, { original, visible, input: effective });
 				return this.publishSavedTask(current, visibleIndex);
 			});
-		const run = () => (shared ? this.fs.withSharedTaskLocks([task.id], edit) : edit(this.fs.backlogDir));
+		const run = () => (shared ? this.fs.withSharedTaskLocks([task.id], edit) : edit(this.fs.devkitDir));
 		return {
 			task: await (changesLinks ? this.fs.withDependencyLock(run) : run()),
 			cleanedRecordIds: [],
@@ -5178,7 +5178,7 @@ export class Core {
 			target = await realpath(target);
 		} catch (error) {
 			if (decision.path || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-			target = join(await realpath(this.fs.backlogDir), "decisions");
+			target = join(await realpath(this.fs.devkitDir), "decisions");
 		}
 		const pathFromRoot = root ? relative(await realpath(root), target) : "..";
 		if (isAbsolute(pathFromRoot) || pathFromRoot === ".." || pathFromRoot.startsWith(`..${sep}`)) {
@@ -5789,7 +5789,7 @@ export class Core {
 	}
 
 	async saveAsset(input: AssetSaveInput, autoCommit?: boolean): Promise<SavedAsset> {
-		const assetsDir = join(this.fs.backlogDir, "assets");
+		const assetsDir = join(this.fs.devkitDir, "assets");
 		const commit = await this.shouldAutoCommit(autoCommit);
 		const saved = await writeAssetToDirectory(assetsDir, input);
 		if (commit && !saved.deduplicated) {
@@ -6581,14 +6581,14 @@ export class Core {
 		const git = this.git;
 		const branchTaskLoader = this.branchTaskLoader;
 		const projectRoot = filesystem.rootDir;
-		const backlogRoot = filesystem.backlogDir;
+		const devkitRoot = filesystem.devkitDir;
 		const projectChanged = () =>
 			generation !== this.projectGeneration ||
 			filesystem !== this.fs ||
 			git !== this.git ||
 			branchTaskLoader !== this.branchTaskLoader ||
 			projectRoot !== this.fs.rootDir ||
-			backlogRoot !== filesystem.backlogDir;
+			devkitRoot !== filesystem.devkitDir;
 		const retryForCurrentProject = async (nextSnapshot?: ActiveBranchSnapshot) => {
 			if (snapshotAttempt >= 2) {
 				throw new Error(
@@ -6640,17 +6640,17 @@ export class Core {
 		const branchStateEntries: BranchTaskStateEntry[] = [];
 		let branchLoadComplete = true;
 
-		let backlogDir: string | null = null;
+		let devkitDir: string | null = null;
 		if (shouldLoadBranches) {
 			progressCallback?.(getTaskLoadingMessage(config));
-			backlogDir = filesystem.backlogDirName;
+			devkitDir = filesystem.devkitDirName;
 			// A loader for one task must not share the cache of the loader for all tasks.
 			const onlyTask = options.limitBranchesToTask;
 			const loader = onlyTask
 				? new BranchTaskLoader(git, canBeCopyOf(onlyTask, [...localTasks, ...archivedTasks], projectRoot))
 				: branchTaskLoader;
 			const branchLoad = await loader
-				.load(snapshotBefore.branchTips, config, backlogDir, progressCallback)
+				.load(snapshotBefore.branchTips, config, devkitDir, progressCallback)
 				.catch((error) => {
 					if (error instanceof WorktreeChangedError && Date.now() < worktreeDeadline) return null;
 					throw error;
@@ -6752,5 +6752,5 @@ export class Core {
  */
 export async function createRuntimeCore(options?: { enableWatchers?: boolean }): Promise<Core> {
 	const { cwd } = await resolveRuntimeCwd();
-	return new Core((await findBacklogRoot(cwd)) ?? cwd, options);
+	return new Core((await findDevKitRoot(cwd)) ?? cwd, options);
 }

@@ -12,7 +12,7 @@ import { openSingleSelectFilterPopup } from "../components/filter-popup.ts";
 import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
 import { formatShellKeyHints } from "../footer-content.ts";
 import { formatDeletionNotice } from "../task-lifecycle.ts";
-import { type BacklogTuiTheme, getTuiTheme, ROUNDED_BORDER, tuiFg } from "../theme.ts";
+import { type DevKitTuiTheme, getTuiTheme, ROUNDED_BORDER, tuiFg } from "../theme.ts";
 import { addScrollKeys, type BoxInterface, type ListInterface, type MarkdownViewInterface } from "../tui.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
 
@@ -30,7 +30,7 @@ function decisionMatchesSearch(decision: Decision, needle: string): boolean {
 	return haystack.toLowerCase().includes(needle);
 }
 
-function formatDecisionStatusBadge(decision: Decision, theme: BacklogTuiTheme): string {
+function formatDecisionStatusBadge(decision: Decision, theme: DevKitTuiTheme): string {
 	const lower = decision.status.trim().toLowerCase();
 	const label = blessed.helpers.escape(decision.status);
 	if (lower === "superseded" || decision.supersededBy) {

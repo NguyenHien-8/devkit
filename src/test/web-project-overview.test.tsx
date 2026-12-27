@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Core } from "../core/devkit.ts";
 import { firstSummaryLine } from "../core/overview.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import type { Decision, Task } from "../types/index.ts";
 import Layout from "../web/components/Layout.tsx";
 import ProjectOverview from "../web/components/ProjectOverview.tsx";
@@ -21,7 +21,7 @@ import { taskRouteOf } from "../web/lib/task-links.ts";
 import { createTestDirOutsideRepository, safeCleanup } from "./test-utils.ts";
 
 let projectRoot = "";
-let server: BacklogServer | null = null;
+let server: DevKitServer | null = null;
 let activeRoot: Root | null = null;
 const originalFetch = globalThis.fetch;
 const originalWebSocket = globalThis.WebSocket;
@@ -126,7 +126,7 @@ async function setupOverviewServerFixture(): Promise<void> {
 		false,
 	);
 
-	server = new BacklogServer(projectRoot);
+	server = new DevKitServer(projectRoot);
 	await server.start(0, false);
 }
 

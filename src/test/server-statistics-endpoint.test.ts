@@ -4,14 +4,14 @@ import { $ } from "bun";
 import type { ContentStore } from "../core/content-store.ts";
 import type { Core } from "../core/devkit.ts";
 import { FileSystem } from "../file-system/operations.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import type { Task } from "../types/index.ts";
 import { getTestCliPath } from "./test-cli.ts";
 import { archiveTaskFile, createUniqueTestDir, safeCleanup, standaloneProjectOf } from "./test-utils.ts";
 
 let testDir: string;
 let filesystem: FileSystem;
-let server: BacklogServer | null = null;
+let server: DevKitServer | null = null;
 let serverPort = 0;
 let auxiliaryWorktreeDir: string | null = null;
 
@@ -26,10 +26,10 @@ const createTask = (partial: Partial<Task>): Task => ({
 	...partial,
 });
 
-function rootConfig(projectName: string, backlogDirectory: string): string {
+function rootConfig(projectName: string, devkitDirectory: string): string {
 	return [
 		`project_name: "${projectName}"`,
-		`backlog_directory: "${backlogDirectory}"`,
+		`backlog_directory: "${devkitDirectory}"`,
 		'statuses: ["Queued", "Done"]',
 		"labels: []",
 		'priorities: ["Urgent", "Low"]',
@@ -57,7 +57,7 @@ async function requestStatistics(): Promise<StatisticsResponse> {
 }
 
 async function startStatisticsServer(): Promise<void> {
-	server = new BacklogServer(testDir);
+	server = new DevKitServer(testDir);
 	await server.start(0, false);
 	serverPort = server.getPort() ?? 0;
 	expect(serverPort).toBeGreaterThan(0);
@@ -96,11 +96,11 @@ async function addStatisticsBranchTask(task: Task): Promise<void> {
 	}
 }
 
-describe("BacklogServer statistics endpoint", () => {
+describe("DevKitServer statistics endpoint", () => {
 	beforeEach(async () => {
 		testDir = createUniqueTestDir("server-statistics");
 		filesystem = new FileSystem(testDir);
-		await filesystem.ensureBacklogStructure();
+		await filesystem.ensureDevKitStructure();
 		await filesystem.saveConfig({
 			projectName: "Server Statistics",
 			statuses: ["To Do", "In Progress", "Done"],
@@ -242,8 +242,8 @@ describe("BacklogServer statistics endpoint", () => {
 		await requestStatistics();
 
 		const rootB = new FileSystem(testDir);
-		rootB.setBacklogDirectory("root-b");
-		await rootB.ensureBacklogStructure();
+		rootB.setDevKitDirectory("root-b");
+		await rootB.ensureDevKitStructure();
 		await rootB.saveTask(createTask({ id: "TASK-10", title: "Root B queued", status: "Queued" }));
 		await rootB.saveTask(createTask({ id: "TASK-11", title: "Root B queued too", status: "Queued" }));
 		await rootB.saveTask(createTask({ id: "TASK-12", title: "Root B done", status: "Done" }));
@@ -254,7 +254,7 @@ describe("BacklogServer statistics endpoint", () => {
 		const core = standaloneProjectOf(server).core;
 		await Bun.write(join(testDir, "devkit.config.yml"), rootConfig("Root B", "root-b"));
 		core.filesystem.invalidateConfigCache();
-		expect(core.filesystem.backlogDirName).toBe("root-b");
+		expect(core.filesystem.devkitDirName).toBe("root-b");
 
 		const first = await requestStatistics();
 		expect(first).toMatchObject({

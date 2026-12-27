@@ -1,22 +1,22 @@
 import { basename } from "node:path";
 import { DEFAULT_INIT_CONFIG, DEVKIT_DATA_VERSION } from "../constants/index.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import { normalizeBrowserHostname } from "../utils/browser-host.ts";
-import { normalizeProjectBacklogDirectory } from "../utils/devkit-directory.ts";
+import { normalizeProjectDevKitDirectory } from "../utils/devkit-directory.ts";
 import { getTaskPrefixError } from "../utils/prefix-config.ts";
 import { applyFilesystemOnlyCascade } from "./config-schema.ts";
 import type { Core } from "./devkit.ts";
 import { isProjectDataCurrent } from "./upgrade-v1.ts";
 
 /** At a filesystem root the folder name is empty, so the user must supply one. */
-export function defaultProjectName(folder: string, config?: BacklogConfig | null): string {
+export function defaultProjectName(folder: string, config?: DevKitConfig | null): string {
 	return config?.projectName || basename(folder);
 }
 
 export interface InitializeProjectOptions {
 	projectName: string;
-	backlogDirectory?: string;
-	backlogDirectorySource?: "devkit" | ".devkit" | "custom";
+	devkitDirectory?: string;
+	devkitDirectorySource?: "devkit" | ".devkit" | "custom";
 	configLocation?: "folder" | "root";
 	filesystemOnly?: boolean;
 	advancedConfig?: {
@@ -34,14 +34,14 @@ export interface InitializeProjectOptions {
 		taskPrefix?: string;
 	};
 	/** Existing config for re-initialization */
-	existingConfig?: BacklogConfig | null;
+	existingConfig?: DevKitConfig | null;
 }
 
 export interface InitializeProjectResult {
 	success: boolean;
 	projectName: string;
 	isReInitialization: boolean;
-	config: BacklogConfig;
+	config: DevKitConfig;
 }
 
 /**
@@ -68,7 +68,7 @@ export async function initializeProject(
 	const hasDefinitionOfDoneOverride = Object.hasOwn(normalizedAdvancedConfig, "definitionOfDone");
 
 	const d = DEFAULT_INIT_CONFIG;
-	const baseConfig: BacklogConfig = {
+	const baseConfig: DevKitConfig = {
 		projectName,
 		statuses: ["To Do", "In Progress", "Done"],
 		labels: [],
@@ -90,7 +90,7 @@ export async function initializeProject(
 			task: normalizedAdvancedConfig.taskPrefix || "task",
 		},
 	};
-	const config: BacklogConfig = {
+	const config: DevKitConfig = {
 		...baseConfig,
 		...(existingConfig ?? {}),
 		projectName,
@@ -138,35 +138,35 @@ export async function initializeProject(
 	if (isReInitialization) {
 		await core.filesystem.saveConfig(config);
 	} else {
-		const normalizedBacklogDirectory = normalizeProjectBacklogDirectory(options.backlogDirectory);
-		const inferredBacklogDirectorySource = normalizedBacklogDirectory
-			? normalizedBacklogDirectory === ".devkit"
+		const normalizedDevKitDirectory = normalizeProjectDevKitDirectory(options.devkitDirectory);
+		const inferredDevKitDirectorySource = normalizedDevKitDirectory
+			? normalizedDevKitDirectory === ".devkit"
 				? ".devkit"
-				: normalizedBacklogDirectory === "devkit"
+				: normalizedDevKitDirectory === "devkit"
 					? "devkit"
 					: "custom"
 			: undefined;
 		if (
-			options.backlogDirectorySource &&
-			inferredBacklogDirectorySource &&
-			options.backlogDirectorySource !== inferredBacklogDirectorySource
+			options.devkitDirectorySource &&
+			inferredDevKitDirectorySource &&
+			options.devkitDirectorySource !== inferredDevKitDirectorySource
 		) {
 			throw new Error("DevKit directory source and devkit directory value must agree.");
 		}
-		const effectiveBacklogDirectorySource = options.backlogDirectorySource ?? inferredBacklogDirectorySource;
-		if (effectiveBacklogDirectorySource === "custom" && !normalizedBacklogDirectory) {
+		const effectiveDevKitDirectorySource = options.devkitDirectorySource ?? inferredDevKitDirectorySource;
+		if (effectiveDevKitDirectorySource === "custom" && !normalizedDevKitDirectory) {
 			throw new Error("DevKit directory must be a valid project-relative path.");
 		}
 		const effectiveConfigLocation =
-			options.configLocation ?? (effectiveBacklogDirectorySource === "custom" ? "root" : "folder");
-		if (effectiveBacklogDirectorySource === "custom" && effectiveConfigLocation !== "root") {
+			options.configLocation ?? (effectiveDevKitDirectorySource === "custom" ? "root" : "folder");
+		if (effectiveDevKitDirectorySource === "custom" && effectiveConfigLocation !== "root") {
 			throw new Error("Custom devkit directories require root config discovery.");
 		}
-		const selectedBacklogDirectory =
-			normalizedBacklogDirectory ?? (effectiveBacklogDirectorySource === ".devkit" ? ".devkit" : "devkit");
-		core.filesystem.setBacklogDirectory(selectedBacklogDirectory);
+		const selectedDevKitDirectory =
+			normalizedDevKitDirectory ?? (effectiveDevKitDirectorySource === ".devkit" ? ".devkit" : "devkit");
+		core.filesystem.setDevKitDirectory(selectedDevKitDirectory);
 		core.filesystem.setConfigLocation(effectiveConfigLocation);
-		await core.filesystem.ensureBacklogStructure();
+		await core.filesystem.ensureDevKitStructure();
 		// An existing collection needs the same review as an older project.
 		const unreadable: string[] = [];
 		const existingDocs = await core.filesystem.listDocuments(unreadable);

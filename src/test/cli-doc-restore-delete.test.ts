@@ -80,7 +80,7 @@ async function snapshot(dir: string): Promise<Record<string, string>> {
 	return entries;
 }
 
-const backlogSnapshot = () => snapshot(join(TEST_DIR, "devkit"));
+const devkitSnapshot = () => snapshot(join(TEST_DIR, "devkit"));
 
 beforeEach(async () => {
 	TEST_DIR = await createTestDirOutsideRepository("test-cli-doc-restore-delete");
@@ -143,7 +143,7 @@ describe("devkit doc restore", () => {
 		await mkdir(docsPath("guides"), { recursive: true });
 		const archived = await readFile(archivePath("guides", name), "utf8");
 		await writeFile(docsPath("guides", name), archived.replace("id: doc-1", "id: doc-9"));
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const refused = await devkit("doc", "restore", "doc-1");
 
@@ -152,18 +152,18 @@ describe("devkit doc restore", () => {
 			`Document doc-1 cannot be restored: the docs folder already has a file at devkit/docs/guides/${name}.\n`,
 		);
 		expect(refused.stdout).toBe("");
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it("refuses a document that is not archived and changes nothing", async () => {
 		await createDocument("Still active");
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const refused = await devkit("doc", "restore", "doc-1");
 
 		expect(refused.exitCode).toBe(1);
 		expect(refused.stderr).toBe("Document doc-1 is not archived, so there is nothing to restore.\n");
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it("names the tasks and drafts that list the archive path the file left, and changes none of them", async () => {
@@ -327,19 +327,19 @@ describe("devkit doc restore and delete with IDs no single file claims", () => {
 
 	it.each(["restore", "delete"])("doc %s answers not found for an ID no document claims", async (command) => {
 		await createArchivedDocument("Exists");
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const missing = await devkit("doc", command, "doc-42");
 
 		expect(missing.exitCode).toBe(1);
 		expect(missing.stderr).toBe("Document not found: doc-42\n");
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it.each(["restore", "delete"])("doc %s fails closed for an ID claimed in both folders", async (command) => {
 		const name = await createArchivedDocument("Claimed twice");
 		await writeFile(docsPath(name), await readFile(archivePath(name)));
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const ambiguous = await devkit("doc", command, "doc-1");
 
@@ -347,7 +347,7 @@ describe("devkit doc restore and delete with IDs no single file claims", () => {
 		expect(ambiguous.stderr).toContain("Document ID doc-1 is ambiguous; 2 files match:");
 		expect(ambiguous.stderr).toContain(`  - devkit/archive/docs/${name}`);
 		expect(ambiguous.stderr).toContain(`  - devkit/docs/${name}`);
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 });
 

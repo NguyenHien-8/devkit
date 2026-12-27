@@ -1,5 +1,5 @@
 import type { Core } from "../../core/devkit.ts";
-import type { BacklogConfig, Task } from "../../types/index.ts";
+import type { DevKitConfig, Task } from "../../types/index.ts";
 import type { HelpPopupContext } from "../components/help-popup.ts";
 import type { TuiTabId } from "../components/top-nav.ts";
 import type { BoxInterface, ScreenInterface } from "../tui.ts";
@@ -69,7 +69,7 @@ export interface ShellTabContext {
 	isOverlayOpen?: () => boolean;
 	navigate: (request: ShellNavigateRequest) => void;
 	onDataChanged?: () => void;
-	onConfigChanged?: (nextConfig: BacklogConfig) => void;
+	onConfigChanged?: (nextConfig: DevKitConfig) => void;
 	onThemeChanged?: () => void;
 	onOpenHelp?: () => void;
 	/** Shows the Switch Project list. */

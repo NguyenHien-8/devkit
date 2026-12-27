@@ -1,7 +1,7 @@
 import { writeSync } from "node:fs";
 import { platform } from "node:os";
 import { basename, isAbsolute } from "node:path";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 
 export interface EditorScreen {
 	program: {
@@ -78,7 +78,7 @@ type EditorSource = "EDITOR" | "defaultEditor" | "platform";
  * Resolve the editor command based on configuration, environment, and platform defaults
  * Priority: EDITOR env var -> config.defaultEditor -> platform default
  */
-export function resolveEditor(config?: BacklogConfig | null): { command: string; source: EditorSource } {
+export function resolveEditor(config?: DevKitConfig | null): { command: string; source: EditorSource } {
 	// First check environment variable
 	const editorEnv = process.env.EDITOR;
 	if (editorEnv) {
@@ -122,7 +122,7 @@ export async function isEditorAvailable(
 }
 
 /** Wait for the edit to finish before the terminal reads or removes the file. */
-export async function openInEditor(filePath: string, config?: BacklogConfig | null): Promise<boolean> {
+export async function openInEditor(filePath: string, config?: DevKitConfig | null): Promise<boolean> {
 	const editor = resolveEditor(config).command;
 
 	try {
@@ -183,7 +183,7 @@ type EditorStart = { started: true } | { started: false; reason: string };
  */
 export async function startEditorWithoutTerminal(
 	filePath: string,
-	config: BacklogConfig | null,
+	config: DevKitConfig | null,
 	workingDirectory: string,
 ): Promise<EditorStart> {
 	if (!isAbsolute(filePath)) throw new Error(`The editor opens absolute paths only: ${filePath}`);

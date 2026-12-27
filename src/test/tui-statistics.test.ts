@@ -7,7 +7,7 @@ import { box, stripBlessedTags } from "neo-neo-bblessed";
 import { Core } from "../core/devkit.ts";
 import { computeProjectStatistics, computeWorkspaceStatistics } from "../core/statistics.ts";
 import type { Task } from "../types/index.ts";
-import { runBacklogTuiShell } from "../ui/app-shell.ts";
+import { runDevKitTuiShell } from "../ui/app-shell.ts";
 import { mountStatisticsTab, renderStatisticsTui } from "../ui/statistics-tui.ts";
 import { setTuiColorMode } from "../ui/theme.ts";
 import { type BoxInterface, createProgram, createScreen, type ScreenInterface } from "../ui/tui.ts";
@@ -857,7 +857,7 @@ describe("Statistics 2.0 TUI dashboard, analytical sub-tabs, and cross-tab drill
 				throw new Error(`Timed out.\n${harness.getLines().join("\n")}`);
 			};
 
-			const shellPromise = runBacklogTuiShell({
+			const shellPromise = runDevKitTuiShell({
 				core,
 				initialTab: "statistics",
 				initialStatisticsSnapshot: snapshot,

@@ -60,7 +60,7 @@ async function snapshot(dir: string): Promise<Record<string, string>> {
 	return entries;
 }
 
-const backlogSnapshot = () => snapshot(join(TEST_DIR, "devkit"));
+const devkitSnapshot = () => snapshot(join(TEST_DIR, "devkit"));
 
 beforeEach(async () => {
 	TEST_DIR = await createTestDirOutsideRepository("test-cli-doc-archive");
@@ -114,7 +114,7 @@ describe("devkit doc archive", () => {
 		const original = await readFile(docsPath("guides", name), "utf8");
 		await mkdir(archivePath("guides"), { recursive: true });
 		await writeFile(archivePath("guides", name), original.replace("id: doc-1", "id: doc-9"));
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const refused = await devkit("doc", "archive", "1");
 
@@ -123,7 +123,7 @@ describe("devkit doc archive", () => {
 			`Document doc-1 cannot be archived: the archive already has a file at devkit/archive/docs/guides/${name}.\n`,
 		);
 		expect(refused.stdout).toBe("");
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it.skipIf(isWindows())("treats a link whose target is missing as a file at the destination", async () => {
@@ -131,39 +131,39 @@ describe("devkit doc archive", () => {
 		await mkdir(archivePath(), { recursive: true });
 		// No folder listing returns this link, so only the move itself can find the path taken.
 		await symlink(join(OUTSIDE_DIR, "never-created.md"), archivePath(name));
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const refused = await devkit("doc", "archive", "1");
 
 		expect(refused.exitCode).toBe(1);
 		expect(refused.stderr).toContain(`the archive already has a file at devkit/archive/docs/${name}.`);
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 		expect(await readdir(OUTSIDE_DIR)).toEqual([]);
 	});
 
 	it("refuses a document that is already archived with the read-only message", async () => {
 		await createDocument("Archived once");
 		expect((await devkit("doc", "archive", "1")).exitCode).toBe(0);
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const again = await devkit("doc", "archive", "1");
 
 		expect(again.exitCode).toBe(1);
 		expect(again.stderr).toBe(`${READ_ONLY_MESSAGE("doc-1")}\n`);
 		expect(again.stdout).toBe("");
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it("reports an ID that no document claims as not found and changes nothing", async () => {
 		await createDocument("Only document");
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const missing = await devkit("doc", "archive", "9");
 
 		expect(missing.exitCode).toBe(1);
 		expect(missing.stderr).toBe("Document not found: 9\n");
 		expect(missing.stdout).toBe("");
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 		expect(await exists(archivePath())).toBe(false);
 	});
 
@@ -172,7 +172,7 @@ describe("devkit doc archive", () => {
 		// A file of the same name in the archive that claims the same ID.
 		await mkdir(archivePath(), { recursive: true });
 		await writeFile(archivePath(name), await readFile(docsPath(name)));
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const archive = await devkit("doc", "archive", "1");
 		const view = await devkit("doc", "view", "1", "--plain");
@@ -192,7 +192,7 @@ describe("devkit doc archive", () => {
 				].join("\n"),
 			);
 		}
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it("has doctor report an ID claimed in both folders as a duplicate document ID", async () => {
@@ -250,7 +250,7 @@ describe("devkit doc archive", () => {
 	it("keeps an archived document read-only for doc edit", async () => {
 		await createDocument("Read-only while archived", "guides");
 		expect((await devkit("doc", "archive", "1")).exitCode).toBe(0);
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		const update = await devkit("doc", "edit", "doc-1", "--title", "Must not change", "--content", "New body");
 
@@ -258,7 +258,7 @@ describe("devkit doc archive", () => {
 		expect(update.stderr).toBe(`${READ_ONLY_MESSAGE("doc-1")}\n`);
 		expect(update.stdout).toBe("");
 		// Nothing was rewritten in the archive and nothing was written back under the docs folder.
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it("still shows an archived document with doc view, with a line saying it is archived", async () => {
@@ -316,7 +316,7 @@ describe("devkit doc archive", () => {
 		expect((await devkit("doc", "archive", "1")).exitCode).toBe(0);
 		await symlink(archivePath(retired), docsPath("retired-alias.md"));
 		await symlink(docsPath(current), archivePath("current-alias.md"));
-		const before = await backlogSnapshot();
+		const before = await devkitSnapshot();
 
 		for (const args of [
 			["doc", "list", "--plain"],
@@ -342,7 +342,7 @@ describe("devkit doc archive", () => {
 			expect(refused.exitCode).toBe(1);
 			expect(refused.stderr).toContain(READ_ONLY_MESSAGE("doc-1"));
 		}
-		expect(await backlogSnapshot()).toEqual(before);
+		expect(await devkitSnapshot()).toEqual(before);
 	});
 
 	it("prints the tasks and drafts whose documentation names the moved file and changes none of them", async () => {

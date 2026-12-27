@@ -66,7 +66,7 @@ beforeEach(async () => {
 	testDir = createUniqueTestDir("cli-doctor");
 	await mkdir(testDir, { recursive: true });
 	core = new Core(testDir);
-	await core.filesystem.ensureBacklogStructure();
+	await core.filesystem.ensureDevKitStructure();
 	await core.filesystem.saveConfig({
 		projectName: "CLI doctor",
 		statuses: ["To Do", "In Progress", "Done"],
@@ -215,7 +215,7 @@ describe("devkit doctor", () => {
 	it.skipIf(process.platform === "win32")(
 		"reports an incomplete reference scan instead of claiming no references",
 		async () => {
-			const docsDir = join(core.filesystem.backlogDir, "docs");
+			const docsDir = join(core.filesystem.devkitDir, "docs");
 			const unreadablePath = join(docsDir, "unreadable.md");
 			await mkdir(docsDir, { recursive: true });
 			await Bun.write(unreadablePath, "See TASK-1");

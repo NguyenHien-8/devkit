@@ -2,8 +2,8 @@ import { DEFAULT_STATUSES } from "../constants/index.ts";
 import { readWorkspaceProjects, resolveSuperprojectRoot } from "../file-system/workspace.ts";
 import { withRepositoryReads } from "../git/record-reader.ts";
 import { taskWithDetails } from "../markdown/task-body.ts";
-import type { BacklogConfig, Task } from "../types/index.ts";
-import { resolveBacklogDirectory } from "../utils/devkit-directory.ts";
+import type { DevKitConfig, Task } from "../types/index.ts";
+import { resolveDevKitDirectory } from "../utils/devkit-directory.ts";
 import { subtreeProjectsOfScope } from "../utils/subproject-tree.ts";
 import type { TaskCorpusSnapshot } from "./content-store.ts";
 import { Core } from "./devkit.ts";
@@ -27,7 +27,7 @@ export interface LoadProjectStatisticsOptions {
 	windowDays?: number | null;
 	includeCrossBranch?: boolean;
 	corpus?: TaskCorpusSnapshot;
-	currentConfig?: BacklogConfig | null;
+	currentConfig?: DevKitConfig | null;
 	referenceDate?: Date;
 	progressCallback?: (message: string) => void;
 }
@@ -176,7 +176,7 @@ async function readStatisticsTree(
 	const nodes: WorkspaceNodeInput[] = [];
 
 	for (const entry of entries) {
-		if (!neededIds.has(entry.id) || entry.error || !resolveBacklogDirectory(entry.path).configPath) {
+		if (!neededIds.has(entry.id) || entry.error || !resolveDevKitDirectory(entry.path).configPath) {
 			nodes.push({ ...entry });
 			continue;
 		}
@@ -203,7 +203,7 @@ async function readStatisticsTree(
 	}
 
 	let rootInput: ProjectStatisticsInput | undefined;
-	if (!targetScopeId && resolveBacklogDirectory(workspaceRoot).configPath) {
+	if (!targetScopeId && resolveDevKitDirectory(workspaceRoot).configPath) {
 		try {
 			rootInput = await readProjectStatisticsInput(rootCore, {
 				projectId: ".",

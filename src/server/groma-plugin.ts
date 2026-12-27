@@ -11,7 +11,7 @@ import { readWorkspaceProjectData } from "../core/workspace.ts";
 import { watchProjectRecords } from "../file-system/watch-project-records.ts";
 import type { WorkspaceProject } from "../file-system/workspace.ts";
 import type {
-	BacklogInstallSource,
+	DevKitInstallSource,
 	GromaInstallerInfo,
 	GromaInstallResponse,
 	GromaPackageManager,
@@ -32,7 +32,7 @@ export function hasGromaArchitecture(rootDir: string, subprojects?: readonly Wor
 	return Boolean(subprojects?.some((entry) => !entry.error && (entry.hasGroma || directoryHasGroma(entry.path))));
 }
 
-export function inferBacklogInstallSource(executablePaths: readonly string[]): BacklogInstallSource {
+export function inferDevKitInstallSource(executablePaths: readonly string[]): DevKitInstallSource {
 	for (const candidate of executablePaths) {
 		const normalized = candidate.replaceAll("\\", "/").toLowerCase();
 		if (!normalized || normalized.startsWith("/$bunfs/")) continue;
@@ -46,7 +46,7 @@ export function inferBacklogInstallSource(executablePaths: readonly string[]): B
 }
 
 export function chooseGromaPackageManager(
-	detectedSource: BacklogInstallSource,
+	detectedSource: DevKitInstallSource,
 	hasCommand: (command: string) => boolean = (command) => Bun.which(command) !== null,
 ): GromaPackageManager | null {
 	if (detectedSource === "bun" && hasCommand("bun")) return "bun";
@@ -60,7 +60,7 @@ export function gromaInstallCommandArgs(manager: GromaPackageManager): string[] 
 	return manager === "bun" ? ["bun", "add", "-g", "groma.md@latest"] : ["npm", "install", "-g", "groma.md@latest"];
 }
 
-async function currentBacklogExecutablePaths(): Promise<string[]> {
+async function currentDevKitExecutablePaths(): Promise<string[]> {
 	const rawCandidates = [process.argv[1], process.execPath, Bun.which("devkit")].filter((value): value is string =>
 		Boolean(value && !value.startsWith("/$bunfs/")),
 	);
@@ -70,7 +70,7 @@ async function currentBacklogExecutablePaths(): Promise<string[]> {
 export async function detectGromaInstaller(
 	hasCommand: (command: string) => boolean = (command) => Bun.which(command) !== null,
 ): Promise<GromaInstallerInfo> {
-	const detectedSource = inferBacklogInstallSource(await currentBacklogExecutablePaths());
+	const detectedSource = inferDevKitInstallSource(await currentDevKitExecutablePaths());
 	const manager = chooseGromaPackageManager(detectedSource, hasCommand);
 	return {
 		detectedSource,
@@ -163,7 +163,7 @@ export class GromaPluginHost {
 
 	constructor(
 		private readonly rootDir: string,
-		private readonly getBacklogPort: () => number | null,
+		private readonly getDevKitPort: () => number | null,
 		private readonly getProjects: () => Iterable<BrowserProject>,
 	) {}
 
@@ -407,14 +407,14 @@ export class GromaPluginHost {
 				throw new Error("Upgrade Groma to open the map. DevKit requires groma web --no-scan.");
 			}
 			const themeArgs = cli.supportsThemeFile ? await this.ensureThemeArgs() : [];
-			const backlogPort = this.getBacklogPort();
+			const devkitPort = this.getDevKitPort();
 			const env: Record<string, string | undefined> = {
 				...process.env,
 				PATH: augmentedBinaryPath(),
 				GROMA_WORK_STDIN: "1",
-				...(backlogPort
+				...(devkitPort
 					? {
-							GROMA_WORK_URL: `http://127.0.0.1:${backlogPort}${GROMA_WORK_ROUTE_PREFIX}`,
+							GROMA_WORK_URL: `http://127.0.0.1:${devkitPort}${GROMA_WORK_ROUTE_PREFIX}`,
 							GROMA_WORK_TOKEN: this.workToken,
 							GROMA_WORK_VERSION: await getVersion(),
 						}

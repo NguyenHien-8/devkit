@@ -19,7 +19,7 @@ export interface AdoptionPlan {
  * A symlink can be browsed without authorizing background writes into another folder. */
 export async function planDocumentAdoption(fs: FileSystem): Promise<AdoptionPlan> {
 	const files: AdoptionPlan["files"] = [];
-	const digest = createHash("sha256").update(fs.backlogDir);
+	const digest = createHash("sha256").update(fs.devkitDir);
 	const docs = await fs.listDocuments();
 	if (!docs.length) return { files, revision: digest.digest("hex").slice(0, 24) };
 	const folder = await realpath(fs.docsDir);
@@ -48,7 +48,7 @@ export async function existingAdoptions(
 	const matches = new Map<string, string>();
 	if (!paths.length || config?.filesystemOnly || !(await git.isRepository())) return matches;
 	git.setConfig(config);
-	const folders = recordFolders(EntityType.Document, fs.backlogDirName);
+	const folders = recordFolders(EntityType.Document, fs.devkitDirName);
 	const tips = await captureRecordTips(git, fs, 0, folders);
 	const scoped = config?.checkActiveBranches === false ? tips.filter((tip) => tip.current || tip.worktree) : tips;
 	if (scoped.length < 2) return matches;

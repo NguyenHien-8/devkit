@@ -58,7 +58,7 @@ import {
 	type StatisticsSubTabId,
 	THROUGHPUT_PANEL_TITLE,
 } from "./statistics-tui-model.ts";
-import { type BacklogTuiTheme, getTuiTheme, ROUNDED_BORDER, tuiFg, tuiPill } from "./theme.ts";
+import { type DevKitTuiTheme, getTuiTheme, ROUNDED_BORDER, tuiFg, tuiPill } from "./theme.ts";
 import { type BoxInterface, createScreen, formatTuiTitle, type MouseEventData, type ScreenInterface } from "./tui.ts";
 import {
 	createScopedKeyBinder,
@@ -83,7 +83,7 @@ interface HeaderHitZone {
 	onPress: () => void;
 }
 
-function archetypeTag(arch: ProjectArchetype, theme: BacklogTuiTheme): string {
+function archetypeTag(arch: ProjectArchetype, theme: DevKitTuiTheme): string {
 	switch (arch) {
 		case "jammed":
 			return tuiFg("JAMMED", theme.danger, { bold: true });
@@ -100,7 +100,7 @@ function archetypeTag(arch: ProjectArchetype, theme: BacklogTuiTheme): string {
 	}
 }
 
-function attentionKindTag(kindTag: string, theme: BacklogTuiTheme): string {
+function attentionKindTag(kindTag: string, theme: DevKitTuiTheme): string {
 	const colorMap: Record<string, { color: string; bold?: boolean }> = {
 		QUESTION: { color: theme.waiting, bold: true },
 		DECISION: { color: theme.info, bold: true },
@@ -111,7 +111,7 @@ function attentionKindTag(kindTag: string, theme: BacklogTuiTheme): string {
 	return tuiFg(kindTag, spec.color, { bold: spec.bold });
 }
 
-function statusThemeColor(status: string, statuses: readonly string[], index: number, theme: BacklogTuiTheme): string {
+function statusThemeColor(status: string, statuses: readonly string[], index: number, theme: DevKitTuiTheme): string {
 	if (isTerminalStatus(status, statuses)) return theme.success;
 	if (isInitialStatus(status, statuses)) return theme.info;
 	if (statuses.includes(status)) return theme.accent;
@@ -178,7 +178,7 @@ function drawThroughputPanel(
 	parent: ChartParent,
 	position: PanelPosition,
 	trends: StatisticsSnapshot["trends"],
-	theme: BacklogTuiTheme,
+	theme: DevKitTuiTheme,
 ): void {
 	// Each entry feeds both its key swatch and its chart line, so the two always share a colour.
 	const chartLines = [

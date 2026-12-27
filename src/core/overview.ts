@@ -1,4 +1,4 @@
-import { type BacklogConfig, type Decision, EntityType, type Task, type TaskQuestion } from "../types/index.ts";
+import { type Decision, type DevKitConfig, EntityType, type Task, type TaskQuestion } from "../types/index.ts";
 import { getPrefixForType } from "../utils/prefix-config.ts";
 import type { TaskReadiness } from "../utils/readiness.ts";
 import { newestOpenQuestion } from "../utils/task-questions.ts";
@@ -40,7 +40,7 @@ export interface ProjectOverview {
 }
 
 export interface ComputeProjectOverviewInput {
-	config: Pick<BacklogConfig, "statuses" | "dateFormat" | "priorities"> & Parameters<typeof getPrefixForType>[1];
+	config: Pick<DevKitConfig, "statuses" | "dateFormat" | "priorities"> & Parameters<typeof getPrefixForType>[1];
 	tasks: readonly OverviewTask[];
 	openTasks?: number;
 	statusCounts: Iterable<[string, number]>;

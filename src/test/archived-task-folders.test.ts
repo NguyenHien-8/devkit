@@ -73,7 +73,7 @@ describe("archived task folder", () => {
 		});
 
 		it("works when the archive folder does not exist", async () => {
-			await safeCleanup(join(core.filesystem.backlogDir, "archive"));
+			await safeCleanup(join(core.filesystem.devkitDir, "archive"));
 
 			expect(await core.filesystem.getArchivedTaskDirs()).toEqual([]);
 			expect(await archivedIds()).toEqual([]);

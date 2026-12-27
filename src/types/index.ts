@@ -645,7 +645,7 @@ export interface PrefixConfig {
 	task: string;
 }
 
-export interface BacklogConfig {
+export interface DevKitConfig {
 	projectName: string;
 	/** Set when initialization or a data upgrade has finished. */
 	dataVersion?: string;
@@ -684,7 +684,7 @@ export interface BacklogConfig {
 	checkActiveBranches?: boolean; // Check task states across active branches (default: true)
 	activeBranchDays?: number; // Maximum branch age in days. Zero includes all branches.
 	/** Project-relative devkit folder when config is stored at project root in devkit.config.yml. */
-	backlogDirectory?: string;
+	devkitDirectory?: string;
 	/** Global callback command to run on any task status change. Supports $TASK_ID, $OLD_STATUS, $NEW_STATUS, $TASK_TITLE variables. */
 	onStatusChange?: string;
 	/** ID prefix configuration for tasks and drafts. Defaults to { task: "task", draft: "draft" } */

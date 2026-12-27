@@ -31,7 +31,6 @@ import type { TaskReference } from "../../core/task-references.ts";
 import type { WorkspaceProjectCounts, WorkspaceProjectData } from "../../core/workspace.ts";
 import type { GromaInstallResponse, GromaStatusResponse } from "../../types/groma.ts";
 import type {
-	BacklogConfig,
 	Decision,
 	DecisionCapabilities,
 	DecisionCreateInput,
@@ -39,6 +38,7 @@ import type {
 	DecisionSupersedeResult,
 	DecisionSupersedeTarget,
 	DecisionUpdateInput,
+	DevKitConfig,
 	Document,
 	DocumentAdoptInput,
 	DocumentCapabilities,
@@ -270,11 +270,11 @@ function appendSearchValues(params: URLSearchParams, name: string, values: strin
 	}
 }
 
-function publishedStatuses(config: BacklogConfig): string[] {
+function publishedStatuses(config: DevKitConfig): string[] {
 	return configuredWorkflowStatuses(config);
 }
 
-function publishedDecisionStatuses(config: BacklogConfig): string[] {
+function publishedDecisionStatuses(config: DevKitConfig): string[] {
 	return config.decisionStatuses?.length ? config.decisionStatuses : [...DEFAULT_DECISION_STATUSES];
 }
 
@@ -666,7 +666,7 @@ export class ApiClient {
 		return response.json();
 	}
 
-	async fetchConfig(): Promise<BacklogConfig> {
+	async fetchConfig(): Promise<DevKitConfig> {
 		if (this.snapshot) return this.snapshot.config;
 		const response = await this.fetchLive(`${API_BASE}/config`);
 		if (!response.ok) {
@@ -675,7 +675,7 @@ export class ApiClient {
 		return response.json();
 	}
 
-	async updateConfig(config: BacklogConfig): Promise<BacklogConfig> {
+	async updateConfig(config: DevKitConfig): Promise<DevKitConfig> {
 		const response = await this.fetchLive(`${API_BASE}/config`, {
 			method: "PUT",
 			headers: {

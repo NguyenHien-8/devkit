@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { $ } from "bun";
 import lockfile from "proper-lockfile";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import { buildGitHubFileUrl } from "../utils/github-file-url.ts";
 import { refreshOrigin } from "./refresh.ts";
 
@@ -13,7 +13,7 @@ type GitPathContext = {
 	relativePath: string;
 };
 
-type GitConfigLoader = () => Promise<BacklogConfig | null>;
+type GitConfigLoader = () => Promise<DevKitConfig | null>;
 
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -130,20 +130,20 @@ async function readBytes(
 
 export class GitOperations {
 	private projectRoot: string;
-	private config: BacklogConfig | null = null;
+	private config: DevKitConfig | null = null;
 	private readonly configLoader?: GitConfigLoader;
 	private hookRunSupported?: boolean;
 	private readonly repositories = new Set<string>();
 	private readonly repositoryChecks = new Map<string, Promise<boolean>>();
 	private readonly fetches = new Map<string, Promise<void>>();
 
-	constructor(projectRoot: string, config: BacklogConfig | null = null, configLoader?: GitConfigLoader) {
+	constructor(projectRoot: string, config: DevKitConfig | null = null, configLoader?: GitConfigLoader) {
 		this.projectRoot = projectRoot;
 		this.config = config;
 		this.configLoader = configLoader;
 	}
 
-	setConfig(config: BacklogConfig | null): void {
+	setConfig(config: DevKitConfig | null): void {
 		this.config = config;
 	}
 
@@ -853,8 +853,8 @@ export class GitOperations {
 		});
 	}
 
-	async stageBacklogDirectory(backlogDir = "devkit"): Promise<string | null> {
-		const context = await this.getPathContext(backlogDir);
+	async stageDevKitDirectory(devkitDir = "devkit"): Promise<string | null> {
+		const context = await this.getPathContext(devkitDir);
 		if (context) {
 			const pathForAdd = context.relativePath === "." ? "." : context.relativePath;
 			await this.updateIndex(["add", "--", pathForAdd], context.repoRoot);
@@ -864,7 +864,7 @@ export class GitOperations {
 			return null;
 		}
 
-		await this.updateIndex(["add", "--", `${backlogDir}/`]);
+		await this.updateIndex(["add", "--", `${devkitDir}/`]);
 		return null;
 	}
 	async stageFileMove(fromPath: string, toPath: string): Promise<string | null> {

@@ -28,7 +28,7 @@ const RETIRED_MCP_MARKERS = {
 	end: "<!-- DEVKIT MCP GUIDELINES END -->",
 } as const;
 
-function hasBacklogGuidelines(content: string): boolean {
+function hasDevKitGuidelines(content: string): boolean {
 	return [MARKERS, RETIRED_MCP_MARKERS].some(({ start }) => new RegExp(`^${RegExp.escape(start)}$`, "m").test(content));
 }
 
@@ -90,7 +90,7 @@ export function resolveInitAgentInstructionFiles(projectRoot: string): AgentInst
 		const path = join(projectRoot, name);
 		if (!existsSync(path)) return name === "AGENTS.md";
 		try {
-			return !hasBacklogGuidelines(readFileSync(path, "utf8"));
+			return !hasDevKitGuidelines(readFileSync(path, "utf8"));
 		} catch {
 			// Don't offer to install into an unreadable file. Refresh checks both files and reports errors.
 			return false;
@@ -107,7 +107,7 @@ function updateInstructionFile(filePath: string, install: boolean): AgentInstruc
 	}
 
 	const content = readFileSync(filePath, "utf8");
-	if (!hasBacklogGuidelines(content)) {
+	if (!hasDevKitGuidelines(content)) {
 		if (!install) return;
 		const separator = content && !content.endsWith("\n") ? "\n" : "";
 		appendFileSync(filePath, withLineEndingsOf(content, separator + newSection));

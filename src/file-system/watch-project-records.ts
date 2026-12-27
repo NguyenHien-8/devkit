@@ -89,13 +89,13 @@ export function watchProjectRecords(
 		clearTimeout(timer);
 		timer = setTimeout(() => onChange("records"), 75);
 	};
-	let root = filesystem.backlogDir;
+	let root = filesystem.devkitDir;
 	let stopRecords: () => void;
 	const config = watchConfigFile(filesystem, {
 		onConfigChanged() {
-			if (root !== filesystem.backlogDir) {
+			if (root !== filesystem.devkitDir) {
 				stopRecords();
-				root = filesystem.backlogDir;
+				root = filesystem.devkitDir;
 				try {
 					stopRecords = watchRecords(root, recordDirectories, changed, onError);
 				} catch (error) {
@@ -127,7 +127,7 @@ export function watchWorkspaceRecordFiles(
 	rebind: () => void,
 ): () => void {
 	const stop = watchRecords(
-		filesystem.backlogDir,
+		filesystem.devkitDir,
 		new Set([DEFAULT_DIRECTORIES.DOCS, DEFAULT_DIRECTORIES.DECISIONS]),
 		changed,
 		rebind,

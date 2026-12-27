@@ -1,5 +1,5 @@
 import { DEFAULT_STATUSES } from "../constants/index.ts";
-import type { BacklogConfig, SearchResultType } from "../types/index.ts";
+import type { DevKitConfig, SearchResultType } from "../types/index.ts";
 import { RecordRefusedError } from "../utils/entity-id.ts";
 import { parseDelimitedStringList } from "../utils/list-values.ts";
 import { readPositiveIntegerOption } from "../utils/list-window.ts";
@@ -12,12 +12,12 @@ function refuse(message: string): never {
 	throw new RecordRefusedError(message);
 }
 
-export function singlePriority(input: string | string[], config: BacklogConfig | null) {
+export function singlePriority(input: string | string[], config: DevKitConfig | null) {
 	if (Array.isArray(input) && input.length > 1) refuse("Use --priority only once.");
 	return canonicalPriority(String(input), config);
 }
 
-export function configuredWorkflowStatuses(config?: BacklogConfig | null): string[] {
+export function configuredWorkflowStatuses(config?: DevKitConfig | null): string[] {
 	return config?.statuses && config.statuses.length > 0 ? config.statuses : [...DEFAULT_STATUSES];
 }
 
@@ -36,7 +36,7 @@ function canonicalStatusFilter(allowedStatuses: string[], values: string[], opti
  */
 export function parseStatusFilters(
 	options: Pick<SearchCommandOptions, "status" | "excludeStatus">,
-	config: BacklogConfig | null,
+	config: DevKitConfig | null,
 	workspaceStatuses?: string[],
 ): Pick<SearchQuery["filters"], "status" | "excludeStatus"> {
 	const filters: Pick<SearchQuery["filters"], "status" | "excludeStatus"> = {};
@@ -51,7 +51,7 @@ export function parseStatusFilters(
 }
 
 /** The configured task types `values` name, in their configured spelling. */
-export function canonicalTaskTypes(config: BacklogConfig | null, values: string[], optionName: string): string[] {
+export function canonicalTaskTypes(config: DevKitConfig | null, values: string[], optionName: string): string[] {
 	const { values: canonicalTypes, invalid } = resolveTaskTypeValues(values, config);
 	if (invalid.length > 0) {
 		refuse(`Invalid ${optionName}: ${invalid.join(", ")}. Valid types are: ${formatValidTaskTypeValues(config)}`);
@@ -128,7 +128,7 @@ export interface SearchQuery {
  */
 export function searchQueryForConfig(
 	options: SearchCommandOptions,
-	config: BacklogConfig | null,
+	config: DevKitConfig | null,
 	types: SearchResultType[],
 	workspaceStatuses?: string[],
 ): SearchQuery {
@@ -160,7 +160,7 @@ export function searchQueryForConfig(
  */
 export function searchQueryForBrowser(
 	{ status, ...checkedOptions }: SearchCommandOptions,
-	config: BacklogConfig | null,
+	config: DevKitConfig | null,
 	types: SearchResultType[],
 ): SearchQuery {
 	const query = searchQueryForConfig(checkedOptions, config, types);

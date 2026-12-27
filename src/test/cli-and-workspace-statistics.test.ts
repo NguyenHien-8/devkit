@@ -10,11 +10,11 @@ import {
 	type FormatStatisticsPlainTextOptions,
 	formatStatisticsPlainText,
 } from "../formatters/statistics-plain-text.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import type { Decision, Task } from "../types/index.ts";
 
 let tempRoots: string[] = [];
-let activeServers: BacklogServer[] = [];
+let activeServers: DevKitServer[] = [];
 
 afterEach(async () => {
 	for (const srv of activeServers) {
@@ -239,7 +239,7 @@ describe("CLI statistics command and workspace HTTP endpoints", () => {
 
 		// 4. Workspace HTTP server routes (/workspace/api/statistics, /projects/platform/api/statistics, /statistics)
 		await apiCore.updateTaskFromInput(createdApiTask.task.id, { description: "Rotate signing keys without downtime." });
-		const server = new BacklogServer({
+		const server = new DevKitServer({
 			root,
 			file: join(root, "devkit", "config.yml"),
 			projects: await readWorkspaceProjects(root),

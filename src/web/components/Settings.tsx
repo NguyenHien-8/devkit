@@ -1,6 +1,6 @@
 import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useState } from "react";
 import { isValidPortNumber, isValidProjectName } from "../../core/config-schema";
-import type { BacklogConfig } from "../../types";
+import type { DevKitConfig } from "../../types";
 import { useBrowserAccess } from "../contexts/BrowserAccessContext";
 import { type TranslateFn, useI18n } from "../contexts/I18nContext";
 import { SUPPORTED_LOCALES } from "../i18n";
@@ -31,7 +31,7 @@ const ITEM_FIELD =
  * The config as Save sends it. Definition of Done items are trimmed and empty ones left out. The list is always sent,
  * because an empty list tells the server to clear the saved items.
  */
-function configToSave(config: BacklogConfig): BacklogConfig {
+function configToSave(config: DevKitConfig): DevKitConfig {
 	const definitionOfDone = (config.definitionOfDone ?? [])
 		.map((item) => item.trim())
 		.filter((item) => item.length > 0);
@@ -50,7 +50,7 @@ function choicesIncluding(stored: string | undefined, values: string[], noneLabe
 }
 
 /** The project's task prefix; a config without one uses the default, task. */
-function taskPrefixOf(config: BacklogConfig): string {
+function taskPrefixOf(config: DevKitConfig): string {
 	return config.prefixes?.task || "task";
 }
 
@@ -58,7 +58,7 @@ function taskPrefixOf(config: BacklogConfig): string {
  * The messages Save shows under the fields it refuses, keyed by field ID. They follow the order of the page, so the
  * first key names the first invalid field.
  */
-function validationErrorsOf(config: BacklogConfig, t: TranslateFn): Record<string, string> {
+function validationErrorsOf(config: DevKitConfig, t: TranslateFn): Record<string, string> {
 	const errors: Record<string, string> = {};
 	if (!isValidProjectName(config.projectName)) errors.projectName = t("settings.projectNameRequired");
 	if (config.defaultPort !== undefined && config.defaultPort !== 0 && !isValidPortNumber(config.defaultPort)) {
@@ -70,8 +70,8 @@ function validationErrorsOf(config: BacklogConfig, t: TranslateFn): Record<strin
 const Settings = () => {
 	const { apiClient, canWrite } = useBrowserAccess();
 	const { t } = useI18n();
-	const [config, setConfig] = useState<BacklogConfig | null>(null);
-	const [originalConfig, setOriginalConfig] = useState<BacklogConfig | null>(null);
+	const [config, setConfig] = useState<DevKitConfig | null>(null);
+	const [originalConfig, setOriginalConfig] = useState<DevKitConfig | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
@@ -110,7 +110,7 @@ const Settings = () => {
 		}
 	};
 
-	const handleInputChange = <Field extends keyof BacklogConfig>(field: Field, value: BacklogConfig[Field]) => {
+	const handleInputChange = <Field extends keyof DevKitConfig>(field: Field, value: DevKitConfig[Field]) => {
 		if (!config) return;
 
 		setConfig({
@@ -404,7 +404,7 @@ const Settings = () => {
  * (src/server/project.ts), and a published site carries only the fields publishedConfig copies
  * (src/server/browser-export.ts), which this list then shows.
  */
-function PublishedSettings({ config, statuses }: { config: BacklogConfig; statuses: string[] }) {
+function PublishedSettings({ config, statuses }: { config: DevKitConfig; statuses: string[] }) {
 	const { locale, t } = useI18n();
 	const currentLanguage = SUPPORTED_LOCALES.find((entry) => entry.code === locale)?.nativeName ?? locale;
 	const definitionOfDone = config.definitionOfDone ?? [];

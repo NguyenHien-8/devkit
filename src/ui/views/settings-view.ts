@@ -1,7 +1,7 @@
 import blessed, { box, list, markdownview } from "neo-neo-bblessed";
 import { DEFAULT_INIT_CONFIG } from "../../constants/index.ts";
 import { applyCliConfigSet } from "../../core/config-schema.ts";
-import type { BacklogConfig } from "../../types/index.ts";
+import type { DevKitConfig } from "../../types/index.ts";
 import { getDecisionStatusValues } from "../../utils/decision-status.ts";
 import { isEditorAvailable } from "../../utils/editor.ts";
 import { getPriorityOptions } from "../../utils/priority-config.ts";
@@ -12,8 +12,8 @@ import { openSingleSelectFilterPopup } from "../components/filter-popup.ts";
 import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
 import { formatShellKeyHints } from "../footer-content.ts";
 import {
-	type BacklogTuiTheme,
 	cycleTuiColorMode,
+	type DevKitTuiTheme,
 	getTuiColorMode,
 	getTuiTheme,
 	ROUNDED_BORDER,
@@ -30,7 +30,7 @@ type SettingRow =
 	| { kind: "boolean"; key: BooleanConfigKey; label: string }
 	| { kind: "picker"; key: "defaultStatus" | "dateFormat"; label: string }
 	| { kind: "text"; key: TextConfigKey; label: string; allowEmpty?: boolean; placeholder?: string }
-	| { kind: "readonly"; label: string; getValue: (cfg: BacklogConfig) => string }
+	| { kind: "readonly"; label: string; getValue: (cfg: DevKitConfig) => string }
 	| { kind: "dod-add" }
 	| { kind: "dod-item"; index: number; text: string }
 	| { kind: "open-config" };
@@ -62,12 +62,12 @@ const THEME_CHOICES: ReadonlyArray<{ label: string; value: TuiColorMode }> = [
 	{ label: "Monochrome (no color)", value: "none" },
 ];
 
-function readBooleanValue(config: BacklogConfig, key: BooleanConfigKey): boolean {
+function readBooleanValue(config: DevKitConfig, key: BooleanConfigKey): boolean {
 	if (key === "checkActiveBranches") return config.checkActiveBranches ?? true;
 	return Boolean(config[key]);
 }
 
-function readTextValue(config: BacklogConfig, key: TextConfigKey): string {
+function readTextValue(config: DevKitConfig, key: TextConfigKey): string {
 	switch (key) {
 		case "projectName":
 			return config.projectName;
@@ -86,7 +86,7 @@ function readTextValue(config: BacklogConfig, key: TextConfigKey): string {
 	}
 }
 
-function buildSettingRows(config: BacklogConfig): SettingRow[] {
+function buildSettingRows(config: DevKitConfig): SettingRow[] {
 	const dodItems: SettingRow[] = (config.definitionOfDone ?? []).map((text, index) => ({
 		kind: "dod-item",
 		index,
@@ -130,11 +130,11 @@ function buildSettingRows(config: BacklogConfig): SettingRow[] {
 	];
 }
 
-function formatBooleanBadge(on: boolean, theme: BacklogTuiTheme): string {
+function formatBooleanBadge(on: boolean, theme: DevKitTuiTheme): string {
 	return on ? tuiFg("● ON", theme.success, { bold: true }) : tuiFg("○ OFF", theme.muted);
 }
 
-function formatSettingRow(row: SettingRow, config: BacklogConfig, theme: BacklogTuiTheme): string {
+function formatSettingRow(row: SettingRow, config: DevKitConfig, theme: DevKitTuiTheme): string {
 	switch (row.kind) {
 		case "section":
 			return ` ${tuiFg(`── ${row.label} ──`, theme.muted, { bold: true })}`;
@@ -170,10 +170,10 @@ function formatSettingRow(row: SettingRow, config: BacklogConfig, theme: Backlog
 }
 
 function formatSummaryMarkdown(
-	config: BacklogConfig,
+	config: DevKitConfig,
 	configPath: string,
 	selectedRow: SettingRow | undefined,
-	theme: BacklogTuiTheme,
+	theme: DevKitTuiTheme,
 ): string {
 	const priorities = getPriorityOptions(config)
 		.map((item) => item.label)
@@ -204,7 +204,7 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 	let theme = getTuiTheme();
 	const keys = createScopedKeyBinder(ctx.screen, ctx.isOverlayOpen);
 	let modalOpen = false;
-	let config: BacklogConfig = (await ctx.core.filesystem.loadConfig()) ?? {
+	let config: DevKitConfig = (await ctx.core.filesystem.loadConfig()) ?? {
 		projectName: "DevKit",
 		statuses: ["To Do", "In Progress", "Done"],
 		labels: [],
@@ -341,7 +341,7 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 		syncSummary();
 	};
 
-	const persistConfig = async (next: BacklogConfig, message: string) => {
+	const persistConfig = async (next: DevKitConfig, message: string) => {
 		const idx = settingsList.selected ?? 0;
 		await ctx.core.filesystem.saveConfig(next);
 		config = (await ctx.core.filesystem.loadConfig()) ?? next;

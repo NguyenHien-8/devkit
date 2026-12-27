@@ -8,7 +8,7 @@
 import { stdin as input, stdout as output } from "node:process";
 import { screen as blessedScreen, box, program as createBlessedProgram, markdownview } from "neo-neo-bblessed";
 import { runUiStartup } from "./startup.ts";
-import { applyBacklogTheme, getTuiTheme, tuiFg } from "./theme.ts";
+import { applyDevKitTheme, getTuiTheme, tuiFg } from "./theme.ts";
 
 export interface MouseEventData {
 	x: number;
@@ -360,7 +360,7 @@ export function createScreen(
 		...options,
 	}) as ScreenInterface;
 
-	applyBacklogTheme(screen);
+	applyDevKitTheme(screen);
 
 	const maybeTput = (screen as unknown as { tput?: { utoa?: Record<string, string>; colors?: number } }).tput;
 	if (maybeTput?.utoa) {

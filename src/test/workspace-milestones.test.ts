@@ -10,7 +10,7 @@ import { loadWorkspaceStatistics } from "../core/statistics-loader.ts";
 import { collectSuperprojectTasks } from "../core/superproject-queries.ts";
 import { readWorkspaceProjects } from "../file-system/workspace.ts";
 import { formatStatisticsPlainText } from "../formatters/statistics-plain-text.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import { buildDeliveryGridRows } from "../ui/statistics-tui-model.ts";
 import { subtreeProjectsOfScope } from "../utils/subproject-tree.ts";
 import { projectField } from "../web/lib/workspace-milestones.ts";
@@ -52,7 +52,7 @@ async function addTasks(folder: string, milestone: string, statuses: string[]) {
 const milestonesOf = (folder: string) => new MilestoneHandlers(new Core(join(root, folder)));
 
 /** Runs the CLI in a folder below the test root. */
-async function backlogIn(folder: string, ...args: string[]) {
+async function devkitIn(folder: string, ...args: string[]) {
 	const cwd = join(root, folder);
 	const result = await $`bun ${cliPath} ${args}`
 		.cwd(cwd)
@@ -62,7 +62,7 @@ async function backlogIn(folder: string, ...args: string[]) {
 	return { exitCode: result.exitCode, stdout: result.stdout.toString(), stderr: result.stderr.toString() };
 }
 
-const devkit = (...args: string[]) => backlogIn("platform", ...args);
+const devkit = (...args: string[]) => devkitIn("platform", ...args);
 
 /** The output of a command that must succeed, line by line. */
 async function linesOf(...args: string[]): Promise<string[]> {
@@ -112,7 +112,7 @@ describe("milestones of a workspace", () => {
 		await $`git add . && git commit -q -m "Billing milestones"`.cwd(root);
 		const base = await headCommit();
 
-		const inShop = await backlogIn("platform/shop", "milestone", "add", "Release 1.0", "--link", "pay,web");
+		const inShop = await devkitIn("platform/shop", "milestone", "add", "Release 1.0", "--link", "pay,web");
 		expect(inShop.stdout).toContain("Linked web: created milestone m-0.");
 		const added = await linesOf(
 			...["milestone", "add", "Release 1.0", "--due-date", "2027-01-15"],
@@ -158,7 +158,7 @@ describe("milestones of a workspace", () => {
 			"  (none)",
 		]);
 		expect((await linesOf("--project", ".", "milestone", "list")).slice(1, 8)).toEqual([`  ${release}`, ...linkedRows]);
-		expect((await backlogIn("platform/shop", "milestone", "list")).stdout).toContain(
+		expect((await devkitIn("platform/shop", "milestone", "list")).stdout).toContain(
 			[
 				"  [.] m-0: Release 1.0 (2/4 done)",
 				"    [pay] m-0: Release 1.0 (0/1 done)",
@@ -189,7 +189,7 @@ describe("milestones of a workspace", () => {
 		await addTasks("platform/shop/web", "m-0", ["To Do"]);
 
 		const file = join(platform, "devkit", "config.yml");
-		const server = new BacklogServer({ root: platform, file, projects: await readWorkspaceProjects(platform) });
+		const server = new DevKitServer({ root: platform, file, projects: await readWorkspaceProjects(platform) });
 		await server.start(0, false);
 		const origin = `http://127.0.0.1:${server.getPort()}`;
 		const loadPay = () => fetch(`${origin}/projects/pay/api/overview?records=true`);
@@ -614,7 +614,7 @@ describe("milestones of a workspace", () => {
 	it("links the projects that a browser page of a nested workspace names", async () => {
 		for (const _ of ["m-0", "m-1"]) await new Core(join(root, "billing")).createMilestone("Release 3.0");
 		const file = join(platform, "devkit", "config.yml");
-		const server = new BacklogServer({ root: platform, file, projects: await readWorkspaceProjects(platform) });
+		const server = new DevKitServer({ root: platform, file, projects: await readWorkspaceProjects(platform) });
 		await server.start(0, false);
 		const origin = `http://127.0.0.1:${server.getPort()}`;
 		const read = async (path: string) => (await fetch(origin + path)).json();
@@ -751,7 +751,7 @@ describe("milestones of a workspace", () => {
 		const fromWorkspace = await devkit("--project", "web", ...create);
 		expect(fromWorkspace.exitCode).toBe(1);
 		expect(fromWorkspace.stderr).toContain(`devkit milestone link "Release 1.0" web`);
-		const insideProject = await backlogIn("platform/web", ...create);
+		const insideProject = await devkitIn("platform/web", ...create);
 		expect(insideProject.exitCode).toBe(1);
 		expect(insideProject.stderr).toContain('Milestone "Release 1.0" was not found in this project.');
 		expect(insideProject.stderr).not.toContain("milestone link");

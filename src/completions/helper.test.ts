@@ -143,7 +143,7 @@ describe("parseCompletionContext", () => {
 
 describe("task and document ID completion", () => {
 	let projectDir: string;
-	const previousBacklogCwd = process.env.DEVKIT_CWD;
+	const previousDevKitCwd = process.env.DEVKIT_CWD;
 
 	beforeEach(async () => {
 		projectDir = await createTestDirOutsideRepository("completion-record-ids");
@@ -161,8 +161,8 @@ describe("task and document ID completion", () => {
 	});
 
 	afterEach(async () => {
-		if (previousBacklogCwd === undefined) delete process.env.DEVKIT_CWD;
-		else process.env.DEVKIT_CWD = previousBacklogCwd;
+		if (previousDevKitCwd === undefined) delete process.env.DEVKIT_CWD;
+		else process.env.DEVKIT_CWD = previousDevKitCwd;
 		await safeCleanup(projectDir);
 	});
 

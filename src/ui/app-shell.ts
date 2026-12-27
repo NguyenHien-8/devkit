@@ -26,7 +26,7 @@ import {
 	viewTaskEnhanced,
 } from "./task-viewer-with-search.ts";
 import {
-	applyBacklogTheme,
+	applyDevKitTheme,
 	cycleTuiColorMode,
 	getTuiTheme,
 	ROUNDED_BORDER,
@@ -57,7 +57,7 @@ import type { MountedTabController, ShellNavigateRequest, ShellTabContext } from
 import { mountWorkspaceBoardTab } from "./views/workspace-board-view.ts";
 import { mountWorkspaceMilestonesTab } from "./views/workspace-milestones-view.ts";
 
-export interface BacklogTuiShellOptions {
+export interface DevKitTuiShellOptions {
 	core: Core;
 	workspaceRoot?: string;
 	initialProjectId?: string;
@@ -459,7 +459,7 @@ async function mountEmbeddedTasks(args: {
 	});
 }
 
-export async function runBacklogTuiShell(options: BacklogTuiShellOptions): Promise<void> {
+export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise<void> {
 	const ownsScreen = !options.screen;
 	const releaseInput = ownsScreen ? keepTuiInputAlive() : () => {};
 
@@ -628,7 +628,7 @@ export async function runBacklogTuiShell(options: BacklogTuiShellOptions): Promi
 	try {
 		const screen = options.screen ?? createScreen({ title: formatTuiTitle("DevKit", initialLabel) });
 		screenCreated = true;
-		applyBacklogTheme(screen);
+		applyDevKitTheme(screen);
 
 		let shellClosed = false;
 		let shellModalOpen = false;
@@ -715,7 +715,7 @@ export async function runBacklogTuiShell(options: BacklogTuiShellOptions): Promi
 
 		const refreshTheme = () => {
 			const theme = getTuiTheme();
-			applyBacklogTheme(screen, theme);
+			applyDevKitTheme(screen, theme);
 			palette.applyTheme?.(toBlessedWidgetTheme(theme));
 			topNav.render();
 			screen.render();

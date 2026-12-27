@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
 import type { GitBranchTip, GitOperations } from "../git/operations.ts";
-import type { BacklogConfig, Task } from "../types/index.ts";
+import type { DevKitConfig, Task } from "../types/index.ts";
 import { pinTimeZone } from "./pin-timezone.ts";
 import { getTestCliPath } from "./test-cli.ts";
 import {
@@ -16,7 +16,7 @@ import {
 
 pinTimeZone("Asia/Taipei");
 
-const config: BacklogConfig = {
+const config: DevKitConfig = {
 	projectName: "Loader test",
 	statuses: ["To Do", "In Progress", "Done"],
 	labels: [],
@@ -454,7 +454,7 @@ describe("shared immutable branch task loading", () => {
 			releaseOldFetch = resolve;
 		});
 		const internals = core as unknown as {
-			refreshRemoteRefsForTaskRead: (loadedConfig: BacklogConfig) => Promise<void>;
+			refreshRemoteRefsForTaskRead: (loadedConfig: DevKitConfig) => Promise<void>;
 		};
 		const loadedConfig = { ...config, checkActiveBranches: true, remoteOperations: true };
 		const oldRefresh = internals.refreshRemoteRefsForTaskRead(loadedConfig);
@@ -488,7 +488,7 @@ describe("shared immutable branch task loading", () => {
 		});
 		const internals = core as unknown as {
 			refreshRemoteRefsForTaskRead: (
-				loadedConfig: BacklogConfig,
+				loadedConfig: DevKitConfig,
 				git?: GitOperations,
 				options?: { force?: boolean },
 			) => Promise<void>;
@@ -565,7 +565,7 @@ describe("shared immutable branch task loading", () => {
 		for (const read of ["working-copy", "query"] as const) {
 			const core = new Core(`/tmp/logical-root-${read}`);
 			const filesystem = core.fs;
-			filesystem.setBacklogDirectory("root-a");
+			filesystem.setDevKitDirectory("root-a");
 			const oldTask: Task = {
 				id: "TASK-1",
 				title: "Root A task",
@@ -599,7 +599,7 @@ describe("shared immutable branch task loading", () => {
 			const loading =
 				read === "working-copy" ? core.loadWorkingCopyTasks(true) : core.queryTasks({ includeCrossBranch: false });
 			await firstLoad.promise;
-			filesystem.setBacklogDirectory("root-b");
+			filesystem.setDevKitDirectory("root-b");
 			releaseFirstLoad.resolve();
 
 			expect((await loading).map((task) => task.title)).toEqual(["Root B task"]);

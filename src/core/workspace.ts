@@ -6,8 +6,8 @@ import {
 	resolveSuperprojectRoot,
 	type WorkspaceProject,
 } from "../file-system/workspace.ts";
-import { type BacklogConfig, type Decision, EntityType, type Task } from "../types/index.ts";
-import { resolveBacklogDirectory } from "../utils/devkit-directory.ts";
+import { type Decision, type DevKitConfig, EntityType, type Task } from "../types/index.ts";
+import { resolveDevKitDirectory } from "../utils/devkit-directory.ts";
 import { getPrefixForType } from "../utils/prefix-config.ts";
 import { countTasksByStatus, getTerminalStatus } from "../utils/terminal-status.ts";
 import { Core } from "./devkit.ts";
@@ -22,7 +22,7 @@ export interface WorkspaceProjectCounts {
 export type WorkspaceOverviewTask = TaskListItem;
 
 export interface WorkspaceProjectData {
-	config: BacklogConfig;
+	config: DevKitConfig;
 	openTasks: number;
 	/** Pairs retain the configured order, including for numeric column names. */
 	statusCounts: Array<[string, number]>;
@@ -181,7 +181,7 @@ export function findWorkspaceProject(
 
 function requireReadableProject(project: WorkspaceProject): WorkspaceProject {
 	if (project.error) throw new Error(`Project "${project.id}": ${project.error}`);
-	if (!resolveBacklogDirectory(project.path).configPath) {
+	if (!resolveDevKitDirectory(project.path).configPath) {
 		throw new Error(`Project "${project.id}" has no DevKit project configuration at ${project.path}.`);
 	}
 	return project;

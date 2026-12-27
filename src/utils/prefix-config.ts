@@ -1,4 +1,4 @@
-import { type BacklogConfig, EntityType, type PrefixConfig } from "../types/index.ts";
+import { type DevKitConfig, EntityType, type PrefixConfig } from "../types/index.ts";
 
 /**
  * Default prefix configuration for tasks.
@@ -482,7 +482,7 @@ export function escapeRegex(str: string): string {
  * getPrefixForType(EntityType.Decision) // => "decision"
  * getPrefixForType(EntityType.Milestone) // => "m"
  */
-export function getPrefixForType(type: EntityType, config?: BacklogConfig): string {
+export function getPrefixForType(type: EntityType, config?: DevKitConfig): string {
 	switch (type) {
 		case EntityType.Task:
 			return config?.prefixes?.task ?? DEFAULT_PREFIX_CONFIG.task;

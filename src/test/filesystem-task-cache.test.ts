@@ -51,7 +51,7 @@ describe("FileSystem task parse cache", () => {
 	beforeEach(async () => {
 		testDir = createUniqueTestDir("test-task-file-cache");
 		filesystem = new FileSystem(testDir);
-		await filesystem.ensureBacklogStructure();
+		await filesystem.ensureDevKitStructure();
 	});
 
 	afterEach(async () => {
@@ -162,12 +162,12 @@ describe("FileSystem task parse cache", () => {
 
 		try {
 			expect((await filesystem.listTasks())[0]?.title).toBe("Primary root");
-			filesystem.setBacklogDirectory("secondary");
-			await filesystem.ensureBacklogStructure();
+			filesystem.setDevKitDirectory("secondary");
+			await filesystem.ensureDevKitStructure();
 			await filesystem.saveTask(task("TASK-1", "Secondary root"));
 			expect((await filesystem.listTasks())[0]?.title).toBe("Secondary root");
 
-			filesystem.setBacklogDirectory("devkit");
+			filesystem.setDevKitDirectory("devkit");
 			expect((await filesystem.listTasks())[0]?.title).toBe("Primary root");
 			expect(parseSpy).toHaveBeenCalledTimes(3);
 		} finally {
@@ -222,7 +222,7 @@ describe("FileSystem task parse cache", () => {
 
 		try {
 			const startedBeforeRootChange = harness.readParsedTaskFile(taskPath, staleEpoch);
-			filesystem.setBacklogDirectory("secondary");
+			filesystem.setDevKitDirectory("secondary");
 
 			// Models a worker from the old scan that was queued behind the read limit.
 			expect((await harness.readParsedTaskFile(taskPath, staleEpoch)).title).toBe("Old root");

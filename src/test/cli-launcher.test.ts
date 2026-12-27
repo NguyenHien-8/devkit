@@ -155,7 +155,7 @@ async function startShutdownOwner(browserOpener: "finished" | "pending" = "finis
 	const fixture = join(dir, "shutdown.ts");
 	await writeFile(
 		fixture,
-		`import { BacklogServer as Server } from ${JSON.stringify(module)};
+		`import { DevKitServer as Server } from ${JSON.stringify(module)};
 const start = Server.prototype.start;
 Server.prototype.start = async function (...args) {
 	await start.apply(this, args);

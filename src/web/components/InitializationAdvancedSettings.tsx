@@ -3,7 +3,7 @@ import { DEFAULT_FILES } from "../../constants/index.ts";
 import { useI18n } from "../contexts/I18nContext";
 import { Collapsible, choiceCardClass, INPUT_FIELD } from "./ui";
 
-export type BacklogDirectoryChoice = "devkit" | ".devkit" | "custom";
+export type DevKitDirectoryChoice = "devkit" | ".devkit" | "custom";
 export type ConfigLocationChoice = "folder" | "root";
 
 export interface AdvancedInitConfig {
@@ -21,10 +21,10 @@ export interface AdvancedInitConfig {
 interface InitializationAdvancedSettingsProps {
 	isOpen: boolean;
 	onToggle: () => void;
-	backlogDirectorySource: BacklogDirectoryChoice;
-	onBacklogDirectorySourceChange: (choice: BacklogDirectoryChoice) => void;
-	backlogDirectory: string;
-	onBacklogDirectoryChange: (dir: string) => void;
+	devkitDirectorySource: DevKitDirectoryChoice;
+	onDevKitDirectorySourceChange: (choice: DevKitDirectoryChoice) => void;
+	devkitDirectory: string;
+	onDevKitDirectoryChange: (dir: string) => void;
 	configLocation: ConfigLocationChoice;
 	onConfigLocationChange: (location: ConfigLocationChoice) => void;
 	advancedConfig: AdvancedInitConfig;
@@ -92,17 +92,17 @@ function RadioChoiceCard<Value extends string>({
 }
 
 function FolderLocationSection({
-	backlogDirectorySource,
-	onBacklogDirectorySourceChange,
-	backlogDirectory,
-	onBacklogDirectoryChange,
+	devkitDirectorySource,
+	onDevKitDirectorySourceChange,
+	devkitDirectory,
+	onDevKitDirectoryChange,
 	configLocation,
 	onConfigLocationChange,
 }: {
-	backlogDirectorySource: BacklogDirectoryChoice;
-	onBacklogDirectorySourceChange: (choice: BacklogDirectoryChoice) => void;
-	backlogDirectory: string;
-	onBacklogDirectoryChange: (dir: string) => void;
+	devkitDirectorySource: DevKitDirectoryChoice;
+	onDevKitDirectorySourceChange: (choice: DevKitDirectoryChoice) => void;
+	devkitDirectory: string;
+	onDevKitDirectoryChange: (dir: string) => void;
 	configLocation: ConfigLocationChoice;
 	onConfigLocationChange: (location: ConfigLocationChoice) => void;
 }) {
@@ -113,7 +113,7 @@ function FolderLocationSection({
 		{ id: "custom" as const, label: t("init.customPath"), description: t("init.useRootPointer", { file: DEFAULT_FILES.ROOT_CONFIG }) },
 	];
 	const configChoices = [
-		{ id: "folder" as const, label: `${backlogDirectory}/${DEFAULT_FILES.CONFIG}`, description: t("init.storeConfigInFolder") },
+		{ id: "folder" as const, label: `${devkitDirectory}/${DEFAULT_FILES.CONFIG}`, description: t("init.storeConfigInFolder") },
 		{ id: "root" as const, label: DEFAULT_FILES.ROOT_CONFIG, description: t("init.storeConfigInRoot") },
 	];
 
@@ -126,24 +126,24 @@ function FolderLocationSection({
 						key={option.id}
 						name="backlogDirectorySource"
 						value={option.id}
-						selected={backlogDirectorySource === option.id}
-						onSelect={onBacklogDirectorySourceChange}
+						selected={devkitDirectorySource === option.id}
+						onSelect={onDevKitDirectorySourceChange}
 						label={option.label}
 						description={option.description}
 					/>
 				))}
 			</div>
 
-			{backlogDirectorySource === "custom" ? (
+			{devkitDirectorySource === "custom" ? (
 				<div className="space-y-1 pt-1">
-					<label htmlFor="customBacklogDir" className="block text-xs font-medium text-ink-2">
+					<label htmlFor="customDevKitDir" className="block text-xs font-medium text-ink-2">
 						{t("init.relativeDirLabel")}
 					</label>
 					<input
-						id="customBacklogDir"
+						id="customDevKitDir"
 						type="text"
-						value={backlogDirectory}
-						onChange={(e) => onBacklogDirectoryChange(e.target.value)}
+						value={devkitDirectory}
+						onChange={(e) => onDevKitDirectoryChange(e.target.value)}
 						placeholder={t("init.relativeDirPlaceholder")}
 						className={`${INPUT_FIELD} font-mono text-xs`}
 					/>
@@ -298,10 +298,10 @@ function WorkflowAndIdSections({
 export default function InitializationAdvancedSettings({
 	isOpen,
 	onToggle,
-	backlogDirectorySource,
-	onBacklogDirectorySourceChange,
-	backlogDirectory,
-	onBacklogDirectoryChange,
+	devkitDirectorySource,
+	onDevKitDirectorySourceChange,
+	devkitDirectory,
+	onDevKitDirectoryChange,
 	configLocation,
 	onConfigLocationChange,
 	advancedConfig,
@@ -309,9 +309,9 @@ export default function InitializationAdvancedSettings({
 }: InitializationAdvancedSettingsProps) {
 	const { t } = useI18n();
 	const configSummary =
-		configLocation === "root" || backlogDirectorySource === "custom"
+		configLocation === "root" || devkitDirectorySource === "custom"
 			? DEFAULT_FILES.ROOT_CONFIG
-			: `${backlogDirectory}/${DEFAULT_FILES.CONFIG}`;
+			: `${devkitDirectory}/${DEFAULT_FILES.CONFIG}`;
 
 	return (
 		<div className="rounded-control border border-line bg-surface-2/45">
@@ -344,10 +344,10 @@ export default function InitializationAdvancedSettings({
 			<Collapsible open={isOpen}>
 				<div className="space-y-5 border-t border-line-soft px-3.5 py-3.5">
 					<FolderLocationSection
-						backlogDirectorySource={backlogDirectorySource}
-						onBacklogDirectorySourceChange={onBacklogDirectorySourceChange}
-						backlogDirectory={backlogDirectory}
-						onBacklogDirectoryChange={onBacklogDirectoryChange}
+						devkitDirectorySource={devkitDirectorySource}
+						onDevKitDirectorySourceChange={onDevKitDirectorySourceChange}
+						devkitDirectory={devkitDirectory}
+						onDevKitDirectoryChange={onDevKitDirectoryChange}
 						configLocation={configLocation}
 						onConfigLocationChange={onConfigLocationChange}
 					/>

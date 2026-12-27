@@ -22,7 +22,7 @@ function initRequest(body: Record<string, unknown>): Request {
 	});
 }
 
-describe("BacklogServer init endpoint", () => {
+describe("DevKitServer init endpoint", () => {
 	beforeEach(() => {
 		TEST_DIR = createUniqueTestDir("server-init");
 	});

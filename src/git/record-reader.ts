@@ -181,7 +181,7 @@ export async function changedWorktreeFiles(git: GitOperations, fs: FileSystem, c
 	const checkout = await fs.getGitCheckout();
 	if (!checkout || folders.some((folder) => gitMaySkipFolder(fs.rootDir, folder))) return null;
 	return readStableDirectories(
-		fs.backlogDir,
+		fs.devkitDir,
 		folders.map((folder) => join(fs.rootDir, folder)),
 		async () => {
 			const files: RecordFile[] = [];
@@ -270,7 +270,7 @@ async function inventory(
  */
 export async function captureRecordTips(
 	git: GitOperations,
-	filesystem: Pick<FileSystem, "rootDir" | "backlogDirName" | "getGitCheckout">,
+	filesystem: Pick<FileSystem, "rootDir" | "devkitDirName" | "getGitCheckout">,
 	days: number,
 	folders: string[],
 	includeRemote = git.includeRemoteBranches,
@@ -322,7 +322,7 @@ export async function captureRecordTips(
 				// Git lists the files here, and only the files of this worktree, so no other checkout can change them. Only
 				// `folders` are watched. A document that moves out of a subfolder at this moment can be missing until the next read.
 				tip.changes = await readStableDirectories(
-					join(project, filesystem.backlogDirName),
+					join(project, filesystem.devkitDirName),
 					folders.map((folder) => join(project, folder)),
 					() => liveChanges(git, project, tip.commit, folders),
 					checkout ? [checkout] : [],

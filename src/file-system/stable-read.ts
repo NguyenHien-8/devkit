@@ -11,8 +11,8 @@ export const MOVE_LOCK_STALE_MS = 10_000;
  * it behind. A read does not wait longer than this in a checkout that is `onlyForReads`. */
 const LONG_GIT_LOCK_MS = 2_000;
 
-export function moveLockPath(backlogDir: string): string {
-	return join(backlogDir, ".locks", "move");
+export function moveLockPath(devkitDir: string): string {
+	return join(devkitDir, ".locks", "move");
 }
 
 export interface GitCheckout {
@@ -111,11 +111,11 @@ interface DirectoryState {
 /** Null while Git or a file move is at work. The locks are checked first, so the state that is read after them shows
  * every change that has finished. */
 async function directoryState(
-	backlogDir: string,
+	devkitDir: string,
 	directories: string[],
 	checkouts: GitCheckout[],
 ): Promise<DirectoryState | null> {
-	const lock = moveLockPath(backlogDir);
+	const lock = moveLockPath(devkitDir);
 	const [heads, moving] = await Promise.all([
 		Promise.all(checkouts.map(checkoutVersion)),
 		lockfile.check(lock, { lockfilePath: lock, realpath: false, stale: MOVE_LOCK_STALE_MS }),
@@ -151,7 +151,7 @@ async function directoryState(
  * share a read need this stricter answer.
  */
 export async function readStableDirectories<T>(
-	backlogDir: string,
+	devkitDir: string,
 	directories: string[],
 	read: (directoriesUnchanged: () => Promise<boolean>) => Promise<T>,
 	recordCheckouts: RecordCheckouts,
@@ -160,7 +160,7 @@ export async function readStableDirectories<T>(
 	const currentState = async () => {
 		const onlyForReads = checkouts === "unknown" ? [] : checkouts.filter((checkout) => checkout.onlyForReads);
 		if ((await Promise.all(onlyForReads.map(hasLongGitLock))).includes(true)) checkouts = "unknown";
-		return directoryState(backlogDir, directories, checkouts === "unknown" ? [] : checkouts);
+		return directoryState(devkitDir, directories, checkouts === "unknown" ? [] : checkouts);
 	};
 	const currentFiles = async () => new Set((await Promise.all(directories.map(markdownFiles))).flat());
 	const timeoutMessage = "Record files kept changing during the read. Try again when Git and file moves have finished.";

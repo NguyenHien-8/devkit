@@ -1,7 +1,7 @@
 import { Core } from "../core/devkit.ts";
 import { readWorkspaceProjects } from "../file-system/workspace.ts";
 import type { Task } from "../types/index.ts";
-import { runBacklogTuiShell } from "./app-shell.ts";
+import { runDevKitTuiShell } from "./app-shell.ts";
 import type { TuiTabId } from "./components/top-nav.ts";
 import { loadWorkspaceOverviewViewModel, printPlainWorkspaceOverview } from "./superproject-overview-model.ts";
 
@@ -37,7 +37,7 @@ export async function openSubprojectUnifiedSession(
 
 	const initialTab: TuiTabId = initialView === "projects" ? "overview" : initialView === "kanban" ? "kanban" : "tasks";
 
-	await runBacklogTuiShell({
+	await runDevKitTuiShell({
 		core,
 		workspaceRoot,
 		initialProjectId: activeId,

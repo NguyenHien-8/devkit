@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GitOperations } from "../git/operations.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 
 describe("Offline Mode Configuration", () => {
 	let tempDir: string;
@@ -22,7 +22,7 @@ describe("Offline Mode Configuration", () => {
 
 	describe("GitOperations.fetch()", () => {
 		it("should skip fetch when remoteOperations is false", async () => {
-			const config: BacklogConfig = {
+			const config: DevKitConfig = {
 				projectName: "Test",
 				statuses: ["To Do", "Done"],
 				labels: [],
@@ -59,7 +59,7 @@ describe("Offline Mode Configuration", () => {
 		});
 
 		it("should proceed with fetch when remoteOperations is true", async () => {
-			const config: BacklogConfig = {
+			const config: DevKitConfig = {
 				projectName: "Test",
 				statuses: ["To Do", "Done"],
 				labels: [],
@@ -92,7 +92,7 @@ describe("Offline Mode Configuration", () => {
 		});
 
 		it("should handle network errors gracefully", async () => {
-			const config: BacklogConfig = {
+			const config: DevKitConfig = {
 				projectName: "Test",
 				statuses: ["To Do", "Done"],
 				labels: [],

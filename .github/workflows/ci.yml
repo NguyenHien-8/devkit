@@ -237,7 +237,7 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@v23
       - name: Build and smoke-test Nix package
         run: |
-          nix build .#devkit-md --print-build-logs
+          nix build .#devkit --print-build-logs
           expected_version="$(jq -r .version package.json)"
           actual_version="$(./result/bin/devkit --version)"
           test "$actual_version" = "$expected_version"

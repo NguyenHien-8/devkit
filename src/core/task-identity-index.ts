@@ -26,7 +26,7 @@ export interface TaskIdentityRecord {
 interface TaskIdentityPathContext {
 	repositoryRoot: string | null;
 	projectRoot: string;
-	backlogDirectory: string;
+	devkitDirectory: string;
 }
 
 interface TaskIdentity {
@@ -60,7 +60,7 @@ function joinPosix(...parts: string[]): string {
 }
 
 /** Compare filenames across branches without treating ID padding or an archive move as a new task. */
-export function normalizeTaskIdentityPath(path: string, backlogDirectory: string, taskId: string): string {
+export function normalizeTaskIdentityPath(path: string, devkitDirectory: string, taskId: string): string {
 	const filename = taskFilename(path);
 	const separator = filename.indexOf(" - ");
 	let normalizedPath = path;
@@ -69,9 +69,9 @@ export function normalizeTaskIdentityPath(path: string, backlogDirectory: string
 		normalizedPath = `${directory}${canonicalTaskId(taskId).toLowerCase()}${filename.slice(separator)}`;
 	}
 	for (const offBoardDir of [DEFAULT_DIRECTORIES.ARCHIVE_TASKS, DEFAULT_DIRECTORIES.COMPLETED]) {
-		const prefix = `${backlogDirectory}/${offBoardDir}/`;
+		const prefix = `${devkitDirectory}/${offBoardDir}/`;
 		if (normalizedPath.startsWith(prefix)) {
-			return `${backlogDirectory}/tasks/${normalizedPath.slice(prefix.length)}`;
+			return `${devkitDirectory}/tasks/${normalizedPath.slice(prefix.length)}`;
 		}
 	}
 	return normalizedPath;
@@ -93,17 +93,17 @@ function normalizeRecordPath(record: TaskIdentityRecord, context: TaskIdentityPa
 	}
 
 	path = toPosixPath(path);
-	const repositoryBacklogDirectory = joinPosix(projectPrefix, context.backlogDirectory);
-	const projectBacklogDirectory = toPosixPath(context.backlogDirectory);
+	const repositoryDevKitDirectory = joinPosix(projectPrefix, context.devkitDirectory);
+	const projectDevKitDirectory = toPosixPath(context.devkitDirectory);
 	if (
 		projectPrefix &&
-		(path === projectBacklogDirectory || path.startsWith(`${projectBacklogDirectory}/`)) &&
-		!(path === repositoryBacklogDirectory || path.startsWith(`${repositoryBacklogDirectory}/`))
+		(path === projectDevKitDirectory || path.startsWith(`${projectDevKitDirectory}/`)) &&
+		!(path === repositoryDevKitDirectory || path.startsWith(`${repositoryDevKitDirectory}/`))
 	) {
 		path = joinPosix(projectPrefix, path);
 	}
 
-	return normalizeTaskIdentityPath(path, repositoryBacklogDirectory, record.id);
+	return normalizeTaskIdentityPath(path, repositoryDevKitDirectory, record.id);
 }
 
 function recordKey(record: TaskIdentityRecord): string {

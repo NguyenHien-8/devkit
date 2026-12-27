@@ -5,7 +5,7 @@ import type { Task } from "../types/index.ts";
 const context = {
 	repositoryRoot: "/repo",
 	projectRoot: "/repo",
-	backlogDirectory: "devkit",
+	devkitDirectory: "devkit",
 };
 
 function task(title: string, id = "BACK-1"): Task {

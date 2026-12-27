@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { request as httpRequest } from "node:http";
 import { FileSystem } from "../file-system/operations.ts";
-import { BacklogServer, resolveBrowserHost } from "../server/index.ts";
+import { DevKitServer, resolveBrowserHost } from "../server/index.ts";
 import {
 	closeServer,
 	createUniqueTestDir,
@@ -11,14 +11,14 @@ import {
 } from "./test-utils.ts";
 
 let TEST_DIR: string;
-let server: BacklogServer | null = null;
+let server: DevKitServer | null = null;
 
 type ServerInternals = {
 	server: { hostname?: string } | null;
 	openBrowser: (url: string) => Promise<void>;
 };
 
-function internals(instance: BacklogServer): ServerInternals {
+function internals(instance: DevKitServer): ServerInternals {
 	return instance as unknown as ServerInternals;
 }
 
@@ -88,9 +88,9 @@ async function websocketStatus(port: number, host: string, origin: string): Prom
 	});
 }
 
-describe("BacklogServer loopback binding", () => {
+describe("DevKitServer loopback binding", () => {
 	it("rejects an unexpected Host on native routes and WebSocket upgrades", async () => {
-		server = new BacklogServer(TEST_DIR);
+		server = new DevKitServer(TEST_DIR);
 		const port = await unusedLoopbackPort();
 		await server.start(port, false);
 		expect(await requestWithHost(port, "/api/config", `attacker.example:${port}`)).toBe(403);
@@ -106,7 +106,7 @@ describe("BacklogServer loopback binding", () => {
 	});
 
 	it("rejects a cross-origin write even with the expected Host", async () => {
-		server = new BacklogServer(TEST_DIR);
+		server = new DevKitServer(TEST_DIR);
 		const port = await unusedLoopbackPort();
 		await server.start(port, false);
 		const response = await fetch(`http://127.0.0.1:${port}/api/config`, {
@@ -119,7 +119,7 @@ describe("BacklogServer loopback binding", () => {
 	beforeEach(async () => {
 		TEST_DIR = createUniqueTestDir("server-hostname");
 		const filesystem = new FileSystem(TEST_DIR);
-		await filesystem.ensureBacklogStructure();
+		await filesystem.ensureDevKitStructure();
 		await filesystem.saveConfig({
 			projectName: "Server Hostname",
 			statuses: ["To Do", "In Progress", "Done"],
@@ -147,7 +147,7 @@ describe("BacklogServer loopback binding", () => {
 		});
 
 		try {
-			server = new BacklogServer(TEST_DIR);
+			server = new DevKitServer(TEST_DIR);
 			internals(server).openBrowser = async (url) => {
 				openedUrl = url;
 			};
@@ -170,7 +170,7 @@ describe("BacklogServer loopback binding", () => {
 		});
 
 		try {
-			server = new BacklogServer(TEST_DIR);
+			server = new DevKitServer(TEST_DIR);
 			internals(server).openBrowser = async () => {
 				opened = true;
 			};
@@ -199,7 +199,7 @@ describe("BacklogServer loopback binding", () => {
 			return originalServe(options);
 		});
 		try {
-			server = new BacklogServer(TEST_DIR);
+			server = new DevKitServer(TEST_DIR);
 			const port = await unusedLoopbackPort();
 			await server.start(port, false);
 			expect(warningBeforeListen).toBe(true);
@@ -222,7 +222,7 @@ describe("BacklogServer loopback binding", () => {
 		await filesystem.saveConfig({ ...config, browserHostname: "0.0.0.0" });
 		const warnSpy = spyOn(console, "warn").mockImplementation(() => {});
 		try {
-			server = new BacklogServer(TEST_DIR);
+			server = new DevKitServer(TEST_DIR);
 			await server.start(await unusedLoopbackPort(), false, await resolveBrowserHost("127.0.0.1"));
 			expect(internals(server).server?.hostname).toBe("127.0.0.1");
 			expect(warnSpy).not.toHaveBeenCalled();
@@ -240,7 +240,7 @@ describe("BacklogServer loopback binding", () => {
 		let opened: string | undefined;
 		const warnSpy = spyOn(console, "warn").mockImplementation(() => {});
 		try {
-			server = new BacklogServer(TEST_DIR);
+			server = new DevKitServer(TEST_DIR);
 			internals(server).openBrowser = async (url) => {
 				opened = url;
 			};
@@ -264,7 +264,7 @@ describe("BacklogServer loopback binding", () => {
 			onStatusChange: "echo safe",
 			definitionOfDone: ["old item"],
 		});
-		server = new BacklogServer(TEST_DIR);
+		server = new DevKitServer(TEST_DIR);
 		const port = await unusedLoopbackPort();
 		await server.start(port, false);
 		const url = `http://127.0.0.1:${port}/api/config`;
@@ -313,7 +313,7 @@ describe("BacklogServer loopback binding", () => {
 	});
 
 	it("rejects settings values that could add another config field", async () => {
-		server = new BacklogServer(TEST_DIR);
+		server = new DevKitServer(TEST_DIR);
 		const port = await unusedLoopbackPort();
 		await server.start(port, false);
 		const url = `http://127.0.0.1:${port}/api/config`;
@@ -345,7 +345,7 @@ describe("BacklogServer loopback binding", () => {
 			markLoadStarted = resolve;
 		});
 
-		server = new BacklogServer(TEST_DIR);
+		server = new DevKitServer(TEST_DIR);
 		const originalGetContentStore = standaloneProjectOf(server).core.getContentStore.bind(
 			standaloneProjectOf(server).core,
 		);

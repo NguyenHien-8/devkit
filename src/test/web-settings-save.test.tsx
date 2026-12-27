@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, jest } from "bun:test";
 import { JSDOM } from "jsdom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import Settings from "../web/components/Settings.tsx";
 import { BrowserAccessProvider } from "../web/contexts/BrowserAccessContext.tsx";
 import { comboboxValue, findCombobox, selectComboboxOption, setNativeInputValue } from "./react-dom-input.ts";
@@ -39,7 +39,7 @@ afterEach(() => {
 	}
 });
 
-const config: BacklogConfig = {
+const config: DevKitConfig = {
 	projectName: "Settings test",
 	statuses: ["To Do", "Done"],
 	labels: [],

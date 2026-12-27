@@ -6,7 +6,7 @@ import { useI18n } from "../contexts/I18nContext";
 import BrandMark from "./BrandMark";
 import InitializationAdvancedSettings, {
 	type AdvancedInitConfig,
-	type BacklogDirectoryChoice,
+	type DevKitDirectoryChoice,
 	type ConfigLocationChoice,
 } from "./InitializationAdvancedSettings";
 import LanguageSwitcher from "./LanguageSwitcher";
@@ -29,7 +29,7 @@ const INITIAL_ADVANCED_CONFIG: AdvancedInitConfig = {
 	autoOpenBrowser: DEFAULT_INIT_CONFIG.autoOpenBrowser,
 };
 
-function normalizeRelativeBacklogDirectory(value: string): string | null {
+function normalizeRelativeDevKitDirectory(value: string): string | null {
 	const trimmed = value.trim();
 	if (!trimmed) return null;
 	if (/^(?:[a-zA-Z]:)?[\\/]/.test(trimmed)) return null;
@@ -49,8 +49,8 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 	const userEditedProjectName = useRef(false);
 
 	const [showAdvanced, setShowAdvanced] = useState(false);
-	const [backlogDirectorySource, setBacklogDirectorySource] = useState<BacklogDirectoryChoice>("devkit");
-	const [backlogDirectory, setBacklogDirectory] = useState("devkit");
+	const [devkitDirectorySource, setDevKitDirectorySource] = useState<DevKitDirectoryChoice>("devkit");
+	const [devkitDirectory, setDevKitDirectory] = useState("devkit");
 	const [configLocation, setConfigLocation] = useState<ConfigLocationChoice>("folder");
 	const [advancedConfig, setAdvancedConfig] = useState<AdvancedInitConfig>(INITIAL_ADVANCED_CONFIG);
 
@@ -67,8 +67,8 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 				if (!userEditedProjectName.current) setProjectName(status.defaultProjectName);
 				const suggestedSource = status.backlogDirectorySource ?? "devkit";
 				const suggestedDirectory = status.backlogDirectory ?? "devkit";
-				setBacklogDirectorySource(suggestedSource);
-				setBacklogDirectory(suggestedDirectory);
+				setDevKitDirectorySource(suggestedSource);
+				setDevKitDirectory(suggestedDirectory);
 				setConfigLocation(status.configLocation ?? (suggestedSource === "custom" ? "root" : "folder"));
 			} catch {
 				// Keep built-in defaults when status lookup fails.
@@ -80,13 +80,13 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 		};
 	}, [apiClient]);
 
-	const handleDirectorySourceChange = (choice: BacklogDirectoryChoice) => {
-		setBacklogDirectorySource(choice);
-		if (choice !== "custom") setBacklogDirectory(choice);
+	const handleDirectorySourceChange = (choice: DevKitDirectoryChoice) => {
+		setDevKitDirectorySource(choice);
+		if (choice !== "custom") setDevKitDirectory(choice);
 	};
 
 	const isCustomDirValid =
-		backlogDirectorySource !== "custom" || normalizeRelativeBacklogDirectory(backlogDirectory) !== null;
+		devkitDirectorySource !== "custom" || normalizeRelativeDevKitDirectory(devkitDirectory) !== null;
 	const isAdvancedCustomized = JSON.stringify(advancedConfig) !== JSON.stringify(INITIAL_ADVANCED_CONFIG);
 	const canSubmit = projectName.trim().length > 0 && isCustomDirValid && !isInitializing;
 
@@ -102,15 +102,15 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 		setError(null);
 
 		try {
-			const normalizedBacklogDirectory =
-				backlogDirectorySource === "custom"
-					? normalizeRelativeBacklogDirectory(backlogDirectory) ?? backlogDirectory
-					: backlogDirectory;
+			const normalizedDevKitDirectory =
+				devkitDirectorySource === "custom"
+					? normalizeRelativeDevKitDirectory(devkitDirectory) ?? devkitDirectory
+					: devkitDirectory;
 			await apiClient.initializeProject({
 				projectName: projectName.trim(),
-				backlogDirectory: normalizedBacklogDirectory,
-				backlogDirectorySource,
-				configLocation: backlogDirectorySource === "custom" ? "root" : configLocation,
+				backlogDirectory: normalizedDevKitDirectory,
+				backlogDirectorySource: devkitDirectorySource,
+				configLocation: devkitDirectorySource === "custom" ? "root" : configLocation,
 				advancedConfig: isAdvancedCustomized
 					? {
 							...advancedConfig,
@@ -207,10 +207,10 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 					<InitializationAdvancedSettings
 						isOpen={showAdvanced}
 						onToggle={toggleAdvanced}
-						backlogDirectorySource={backlogDirectorySource}
-						onBacklogDirectorySourceChange={handleDirectorySourceChange}
-						backlogDirectory={backlogDirectory}
-						onBacklogDirectoryChange={setBacklogDirectory}
+						devkitDirectorySource={devkitDirectorySource}
+						onDevKitDirectorySourceChange={handleDirectorySourceChange}
+						devkitDirectory={devkitDirectory}
+						onDevKitDirectoryChange={setDevKitDirectory}
 						configLocation={configLocation}
 						onConfigLocationChange={setConfigLocation}
 						advancedConfig={advancedConfig}

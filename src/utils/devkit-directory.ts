@@ -1,24 +1,25 @@
 import { readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
+import { parseDocument } from "yaml";
 import { DEFAULT_DIRECTORIES, DEFAULT_FILES } from "../constants/index.ts";
 
-export type BacklogDirectorySource = "devkit" | ".devkit" | "custom";
-export type BacklogConfigSource = "folder" | "root";
+export type DevKitDirectorySource = "devkit" | ".devkit" | "custom";
+export type DevKitConfigSource = "folder" | "root";
 
-export interface BacklogDirectoryResolution {
+export interface DevKitDirectoryResolution {
 	projectRoot: string;
-	backlogDir: string | null;
-	backlogPath: string | null;
-	source: BacklogDirectorySource | null;
+	devkitDir: string | null;
+	devkitPath: string | null;
+	source: DevKitDirectorySource | null;
 	configPath: string | null;
-	configSource: BacklogConfigSource | null;
+	configSource: DevKitConfigSource | null;
 	rootConfigPath: string;
 	rootConfigExists: boolean;
 }
 
-interface BacklogConfigMetadata {
+interface DevKitConfigMetadata {
 	projectName: string | null;
-	backlogDirectory: string | null;
+	devkitDirectory: string | null;
 	hasSubprojects: boolean;
 }
 
@@ -38,101 +39,79 @@ function fileExists(path: string): boolean {
 	}
 }
 
-function parseBacklogConfigMetadata(content: string): BacklogConfigMetadata {
-	let projectName: string | null = null;
-	let backlogDirectory: string | null = null;
-	let hasSubprojects = false;
-
-	for (const rawLine of content.split(/\r?\n/)) {
-		const line = rawLine.trim();
-		if (!line || line.startsWith("#")) {
-			continue;
-		}
-		const colonIndex = line.indexOf(":");
-		if (colonIndex === -1) {
-			continue;
-		}
-		const key = line.slice(0, colonIndex).trim();
-		const value = line
-			.slice(colonIndex + 1)
-			.trim()
-			.replace(/^['"]|['"]$/g, "");
-		if (key === "project_name" && value) {
-			projectName = value;
-			continue;
-		}
-		if (key === "projects") {
-			hasSubprojects = true;
-			continue;
-		}
-		if (key === "backlog_directory") {
-			backlogDirectory = normalizeProjectBacklogDirectory(value);
-		}
-	}
-	return { projectName, backlogDirectory, hasSubprojects };
+function parseDevKitConfigMetadata(content: string): DevKitConfigMetadata | null {
+	const settings = parseDocument(content, { uniqueKeys: false }).toJS({ mapAsMap: true });
+	if (!(settings instanceof Map)) return null;
+	const scalar = (value: unknown) => (value === undefined || typeof value === "object" ? null : String(value));
+	const directory = settings.get(settings.has("devkit_directory") ? "devkit_directory" : "backlog_directory");
+	return {
+		projectName: scalar(settings.get("project_name")),
+		devkitDirectory: normalizeProjectDevKitDirectory(scalar(directory)),
+		hasSubprojects: settings.has("projects"),
+	};
 }
 
-function readRootBacklogConfigMetadata(rootConfigPath: string): BacklogConfigMetadata | null {
+function readRootDevKitConfigMetadata(rootConfigPath: string): DevKitConfigMetadata | null {
 	if (!fileExists(rootConfigPath)) {
 		return null;
 	}
 	try {
-		const metadata = parseBacklogConfigMetadata(readFileSync(rootConfigPath, "utf8"));
-		return metadata.projectName || metadata.hasSubprojects ? metadata : null;
+		const metadata = parseDevKitConfigMetadata(readFileSync(rootConfigPath, "utf8"));
+		return metadata?.projectName || metadata?.hasSubprojects ? metadata : null;
 	} catch {
 		return null;
 	}
 }
 
-function resolveFolderConfigPath(backlogPath: string): string | null {
-	const primary = join(backlogPath, DEFAULT_FILES.CONFIG);
+function resolveFolderConfigPath(devkitPath: string): string | null {
+	const primary = join(devkitPath, DEFAULT_FILES.CONFIG);
 	if (fileExists(primary)) {
 		return primary;
 	}
-	const alternate = join(backlogPath, DEFAULT_FILES.CONFIG_YAML);
+	const alternate = join(devkitPath, DEFAULT_FILES.CONFIG_YAML);
 	return fileExists(alternate) ? alternate : null;
 }
 
-function resolveBuiltInBacklogDirectory(projectRoot: string): {
-	backlogDir: string;
-	backlogPath: string;
+function resolveBuiltInDevKitDirectory(projectRoot: string): {
+	devkitDir: string;
+	devkitPath: string;
 	source: "devkit" | ".devkit";
 } | null {
-	const defaultBacklogPath = join(projectRoot, DEFAULT_DIRECTORIES.DEVKIT);
-	const hiddenBacklogPath = join(projectRoot, DEFAULT_DIRECTORIES.HIDDEN_BACKLOG);
-	const defaultBacklogExists = directoryExists(defaultBacklogPath);
-	const hiddenBacklogExists = directoryExists(hiddenBacklogPath);
-	const defaultConfigPath = defaultBacklogExists ? resolveFolderConfigPath(defaultBacklogPath) : null;
-	const hiddenConfigPath = hiddenBacklogExists ? resolveFolderConfigPath(hiddenBacklogPath) : null;
+	const defaultDevKitPath = join(projectRoot, DEFAULT_DIRECTORIES.DEVKIT);
+	const hiddenDevKitPath = join(projectRoot, DEFAULT_DIRECTORIES.HIDDEN_DEVKIT);
+	const defaultDevKitExists = directoryExists(defaultDevKitPath);
+	const hiddenDevKitExists = directoryExists(hiddenDevKitPath);
+	const defaultConfigPath = defaultDevKitExists ? resolveFolderConfigPath(defaultDevKitPath) : null;
+	const hiddenConfigPath = hiddenDevKitExists ? resolveFolderConfigPath(hiddenDevKitPath) : null;
 
 	if (defaultConfigPath) {
 		return {
-			backlogDir: DEFAULT_DIRECTORIES.DEVKIT,
-			backlogPath: defaultBacklogPath,
+			devkitDir: DEFAULT_DIRECTORIES.DEVKIT,
+			devkitPath: defaultDevKitPath,
 			source: "devkit",
 		};
 	}
 
 	if (hiddenConfigPath) {
 		return {
-			backlogDir: DEFAULT_DIRECTORIES.HIDDEN_BACKLOG,
-			backlogPath: hiddenBacklogPath,
+			devkitDir: DEFAULT_DIRECTORIES.HIDDEN_DEVKIT,
+			devkitPath: hiddenDevKitPath,
 			source: ".devkit",
 		};
 	}
 
-	if (defaultBacklogExists) {
+	if (defaultDevKitExists) {
 		return {
-			backlogDir: DEFAULT_DIRECTORIES.DEVKIT,
-			backlogPath: defaultBacklogPath,
+			devkitDir: DEFAULT_DIRECTORIES.DEVKIT,
+			devkitPath: defaultDevKitPath,
 			source: "devkit",
 		};
 	}
 
-	if (hiddenBacklogExists) {
+	if (hiddenDevKitExists) {
 		return {
-			backlogDir: DEFAULT_DIRECTORIES.HIDDEN_BACKLOG,
-			backlogPath: hiddenBacklogPath,
+			devkitDir: DEFAULT_DIRECTORIES.HIDDEN_DEVKIT,
+			devkitPath: hiddenDevKitPath,
 			source: ".devkit",
 		};
 	}
@@ -140,25 +119,25 @@ function resolveBuiltInBacklogDirectory(projectRoot: string): {
 	return null;
 }
 
-export function resolveBacklogDirectoryFromRootConfig(
+export function resolveDevKitDirectoryFromRootConfig(
 	projectRoot: string,
-	backlogDirectory: string | null | undefined,
+	devkitDirectory: string | null | undefined,
 	allowMissingBuiltIn = false,
-): BacklogDirectoryResolution {
+): DevKitDirectoryResolution {
 	const rootConfigPath = join(projectRoot, DEFAULT_FILES.ROOT_CONFIG);
-	const configuredBacklogDir = normalizeProjectBacklogDirectory(backlogDirectory);
-	if (configuredBacklogDir) {
-		const configuredBacklogPath = join(projectRoot, configuredBacklogDir);
-		const configuredSource: BacklogDirectorySource =
-			configuredBacklogDir === DEFAULT_DIRECTORIES.DEVKIT
+	const configuredDevKitDir = normalizeProjectDevKitDirectory(devkitDirectory);
+	if (configuredDevKitDir) {
+		const configuredDevKitPath = join(projectRoot, configuredDevKitDir);
+		const configuredSource: DevKitDirectorySource =
+			configuredDevKitDir === DEFAULT_DIRECTORIES.DEVKIT
 				? "devkit"
-				: configuredBacklogDir === DEFAULT_DIRECTORIES.HIDDEN_BACKLOG
+				: configuredDevKitDir === DEFAULT_DIRECTORIES.HIDDEN_DEVKIT
 					? ".devkit"
 					: "custom";
 		return {
 			projectRoot,
-			backlogDir: configuredBacklogDir,
-			backlogPath: configuredBacklogPath,
+			devkitDir: configuredDevKitDir,
+			devkitPath: configuredDevKitPath,
 			source: configuredSource,
 			configPath: rootConfigPath,
 			configSource: "root",
@@ -167,12 +146,12 @@ export function resolveBacklogDirectoryFromRootConfig(
 		};
 	}
 
-	const builtIn = resolveBuiltInBacklogDirectory(projectRoot);
+	const builtIn = resolveBuiltInDevKitDirectory(projectRoot);
 	if (builtIn) {
 		return {
 			projectRoot,
-			backlogDir: builtIn.backlogDir,
-			backlogPath: builtIn.backlogPath,
+			devkitDir: builtIn.devkitDir,
+			devkitPath: builtIn.devkitPath,
 			source: builtIn.source,
 			configPath: rootConfigPath,
 			configSource: "root",
@@ -184,8 +163,8 @@ export function resolveBacklogDirectoryFromRootConfig(
 	if (allowMissingBuiltIn) {
 		return {
 			projectRoot,
-			backlogDir: DEFAULT_DIRECTORIES.DEVKIT,
-			backlogPath: join(projectRoot, DEFAULT_DIRECTORIES.DEVKIT),
+			devkitDir: DEFAULT_DIRECTORIES.DEVKIT,
+			devkitPath: join(projectRoot, DEFAULT_DIRECTORIES.DEVKIT),
 			source: "devkit",
 			configPath: rootConfigPath,
 			configSource: "root",
@@ -196,8 +175,8 @@ export function resolveBacklogDirectoryFromRootConfig(
 
 	return {
 		projectRoot,
-		backlogDir: null,
-		backlogPath: null,
+		devkitDir: null,
+		devkitPath: null,
 		source: null,
 		configPath: null,
 		configSource: null,
@@ -206,7 +185,7 @@ export function resolveBacklogDirectoryFromRootConfig(
 	};
 }
 
-export function normalizeProjectBacklogDirectory(value: string | null | undefined): string | null {
+export function normalizeProjectDevKitDirectory(value: string | null | undefined): string | null {
 	const trimmed = String(value ?? "").trim();
 	if (!trimmed) {
 		return null;
@@ -227,27 +206,27 @@ export function normalizeProjectBacklogDirectory(value: string | null | undefine
 
 /** A root config without a folder choice may select a built-in folder that a workspace is about to create. */
 export function hasAutomaticProjectDirectory(projectRoot: string): boolean {
-	const metadata = readRootBacklogConfigMetadata(join(projectRoot, DEFAULT_FILES.ROOT_CONFIG));
-	return metadata !== null && !metadata.backlogDirectory;
+	const metadata = readRootDevKitConfigMetadata(join(projectRoot, DEFAULT_FILES.ROOT_CONFIG));
+	return metadata !== null && !metadata.devkitDirectory;
 }
 
-export function resolveBacklogDirectory(projectRoot: string): BacklogDirectoryResolution {
+export function resolveDevKitDirectory(projectRoot: string): DevKitDirectoryResolution {
 	const rootConfigPath = join(projectRoot, DEFAULT_FILES.ROOT_CONFIG);
 	const rootConfigExists = fileExists(rootConfigPath);
 
 	if (rootConfigExists) {
-		const metadata = readRootBacklogConfigMetadata(rootConfigPath);
+		const metadata = readRootDevKitConfigMetadata(rootConfigPath);
 		if (metadata) {
-			return resolveBacklogDirectoryFromRootConfig(projectRoot, metadata.backlogDirectory, metadata.hasSubprojects);
+			return resolveDevKitDirectoryFromRootConfig(projectRoot, metadata.devkitDirectory, metadata.hasSubprojects);
 		}
 	}
 
-	const builtIn = resolveBuiltInBacklogDirectory(projectRoot);
+	const builtIn = resolveBuiltInDevKitDirectory(projectRoot);
 	if (!builtIn) {
 		return {
 			projectRoot,
-			backlogDir: null,
-			backlogPath: null,
+			devkitDir: null,
+			devkitPath: null,
 			source: null,
 			configPath: null,
 			configSource: null,
@@ -256,11 +235,11 @@ export function resolveBacklogDirectory(projectRoot: string): BacklogDirectoryRe
 		};
 	}
 
-	const folderConfigPath = resolveFolderConfigPath(builtIn.backlogPath);
+	const folderConfigPath = resolveFolderConfigPath(builtIn.devkitPath);
 	return {
 		projectRoot,
-		backlogDir: builtIn.backlogDir,
-		backlogPath: builtIn.backlogPath,
+		devkitDir: builtIn.devkitDir,
+		devkitPath: builtIn.devkitPath,
 		source: builtIn.source,
 		configPath: folderConfigPath,
 		configSource: folderConfigPath ? "folder" : null,

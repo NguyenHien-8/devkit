@@ -3,9 +3,9 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
-import { clearProjectRootCache, findBacklogRoot } from "../utils/find-devkit-root.ts";
+import { clearProjectRootCache, findDevKitRoot } from "../utils/find-devkit-root.ts";
 
-describe("findBacklogRoot", () => {
+describe("findDevKitRoot", () => {
 	let testDir: string;
 
 	beforeEach(async () => {
@@ -23,7 +23,7 @@ describe("findBacklogRoot", () => {
 		await mkdir(join(testDir, "devkit", "tasks"), { recursive: true });
 		await writeFile(join(testDir, "devkit", "config.yml"), "project_name: Test\n");
 
-		const result = await findBacklogRoot(testDir);
+		const result = await findDevKitRoot(testDir);
 		expect(result).toBe(testDir);
 	});
 
@@ -31,14 +31,14 @@ describe("findBacklogRoot", () => {
 		await mkdir(join(testDir, ".devkit", "tasks"), { recursive: true });
 		await writeFile(join(testDir, ".devkit", "config.yml"), "project_name: Test\n");
 
-		const result = await findBacklogRoot(testDir);
+		const result = await findDevKitRoot(testDir);
 		expect(result).toBe(testDir);
 	});
 
 	it("should NOT find root for bare devkit/ directory without config", async () => {
 		await mkdir(join(testDir, "devkit", "tasks"), { recursive: true });
 
-		const result = await findBacklogRoot(testDir);
+		const result = await findDevKitRoot(testDir);
 		expect(result).toBeNull();
 	});
 
@@ -46,7 +46,7 @@ describe("findBacklogRoot", () => {
 		// Create devkit.json at root
 		await writeFile(join(testDir, "devkit.json"), JSON.stringify({ name: "Test" }));
 
-		const result = await findBacklogRoot(testDir);
+		const result = await findDevKitRoot(testDir);
 		expect(result).toBe(testDir);
 	});
 
@@ -57,7 +57,7 @@ describe("findBacklogRoot", () => {
 		const subfolder = join(testDir, "src", "components", "ui");
 		await mkdir(subfolder, { recursive: true });
 
-		const result = await findBacklogRoot(subfolder);
+		const result = await findDevKitRoot(subfolder);
 		expect(result).toBe(testDir);
 	});
 
@@ -69,7 +69,7 @@ describe("findBacklogRoot", () => {
 		const deepFolder = join(testDir, "a", "b", "c", "d", "e", "f");
 		await mkdir(deepFolder, { recursive: true });
 
-		const result = await findBacklogRoot(deepFolder);
+		const result = await findDevKitRoot(deepFolder);
 		expect(result).toBe(testDir);
 	});
 
@@ -78,7 +78,7 @@ describe("findBacklogRoot", () => {
 		const emptyFolder = join(testDir, "empty");
 		await mkdir(emptyFolder, { recursive: true });
 
-		const result = await findBacklogRoot(emptyFolder);
+		const result = await findDevKitRoot(emptyFolder);
 		expect(result).toBeNull();
 	});
 
@@ -93,7 +93,7 @@ describe("findBacklogRoot", () => {
 		const searchDir = join(projectFolder, "src");
 		await mkdir(searchDir, { recursive: true });
 
-		const result = await findBacklogRoot(searchDir);
+		const result = await findDevKitRoot(searchDir);
 		expect(result).toBe(projectFolder);
 	});
 
@@ -105,7 +105,7 @@ describe("findBacklogRoot", () => {
 		const subfolder = join(testDir, "packages", "lib");
 		await mkdir(subfolder, { recursive: true });
 
-		const result = await findBacklogRoot(subfolder);
+		const result = await findDevKitRoot(subfolder);
 		expect(result).toBe(testDir);
 	});
 
@@ -117,7 +117,7 @@ describe("findBacklogRoot", () => {
 		const subfolder = join(testDir, "src");
 		await mkdir(subfolder, { recursive: true });
 
-		const result = await findBacklogRoot(subfolder);
+		const result = await findDevKitRoot(subfolder);
 		expect(result).toBeNull();
 	});
 
@@ -135,7 +135,7 @@ describe("findBacklogRoot", () => {
 		const innerSrc = join(innerProject, "src");
 		await mkdir(innerSrc, { recursive: true });
 
-		const result = await findBacklogRoot(innerSrc);
+		const result = await findDevKitRoot(innerSrc);
 		expect(result).toBe(innerProject);
 	});
 
@@ -144,7 +144,7 @@ describe("findBacklogRoot", () => {
 		await mkdir(join(testDir, "devkit"), { recursive: true });
 		await writeFile(join(testDir, "devkit", "config.yaml"), "name: Test");
 
-		const result = await findBacklogRoot(testDir);
+		const result = await findDevKitRoot(testDir);
 		expect(result).toBe(testDir);
 	});
 
@@ -152,14 +152,14 @@ describe("findBacklogRoot", () => {
 		await mkdir(join(testDir, "planning", "devkit", "tasks"), { recursive: true });
 		await writeFile(join(testDir, "devkit.config.yml"), 'project_name: "Test"\nbacklog_directory: "planning/devkit"\n');
 
-		const result = await findBacklogRoot(testDir);
+		const result = await findDevKitRoot(testDir);
 		expect(result).toBe(testDir);
 	});
 
 	it("should ignore placeholder devkit.config.yml files that do not look like DevKit config", async () => {
 		await writeFile(join(testDir, "devkit.config.yml"), 'name: "placeholder"\n');
 
-		const result = await findBacklogRoot(testDir);
+		const result = await findDevKitRoot(testDir);
 		expect(result).toBeNull();
 	});
 
@@ -168,7 +168,7 @@ describe("findBacklogRoot", () => {
 		await writeFile(join(testDir, "devkit.config.yml"), 'project_name: "Test"\nbacklog_directory: "planning/devkit"\n');
 
 		const nestedStart = join(testDir, "planning", "devkit", "tasks");
-		const result = await findBacklogRoot(nestedStart);
+		const result = await findDevKitRoot(nestedStart);
 		expect(result).toBe(testDir);
 	});
 });

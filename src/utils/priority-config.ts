@@ -1,4 +1,4 @@
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import { RecordRefusedError } from "./entity-id.ts";
 
 export const DEFAULT_PRIORITY_OPTIONS = [
@@ -21,11 +21,11 @@ export function normalizePriorityValue(value: string | null | undefined): string
 }
 
 export function getPriorityOptions(
-	configOrPriorities?: Pick<BacklogConfig, "priorities"> | readonly string[] | null,
+	configOrPriorities?: Pick<DevKitConfig, "priorities"> | readonly string[] | null,
 ): PriorityOption[] {
 	const configuredPriorities: readonly string[] = Array.isArray(configOrPriorities)
 		? configOrPriorities
-		: ((configOrPriorities as Pick<BacklogConfig, "priorities"> | null | undefined)?.priorities ?? []);
+		: ((configOrPriorities as Pick<DevKitConfig, "priorities"> | null | undefined)?.priorities ?? []);
 	const options: PriorityOption[] = [];
 	const seen = new Set<string>();
 
@@ -45,20 +45,20 @@ export function getPriorityOptions(
 }
 
 export function getPriorityValues(
-	configOrPriorities?: Pick<BacklogConfig, "priorities"> | readonly string[] | null,
+	configOrPriorities?: Pick<DevKitConfig, "priorities"> | readonly string[] | null,
 ): string[] {
 	return getPriorityOptions(configOrPriorities).map((option) => option.value);
 }
 
 export function getPriorityLabels(
-	configOrPriorities?: Pick<BacklogConfig, "priorities"> | readonly string[] | null,
+	configOrPriorities?: Pick<DevKitConfig, "priorities"> | readonly string[] | null,
 ): string[] {
 	return getPriorityOptions(configOrPriorities).map((option) => option.label);
 }
 
 export function resolvePriorityValue(
 	value: string | null | undefined,
-	configOrPriorities?: Pick<BacklogConfig, "priorities"> | readonly string[] | null,
+	configOrPriorities?: Pick<DevKitConfig, "priorities"> | readonly string[] | null,
 ): string | undefined {
 	const normalized = normalizePriorityValue(value);
 	if (!normalized) {
@@ -70,7 +70,7 @@ export function resolvePriorityValue(
 
 export function formatPriorityLabel(
 	value: string | null | undefined,
-	configOrPriorities?: Pick<BacklogConfig, "priorities"> | readonly string[] | null,
+	configOrPriorities?: Pick<DevKitConfig, "priorities"> | readonly string[] | null,
 ): string {
 	const normalized = normalizePriorityValue(value);
 	if (!normalized) {
@@ -88,7 +88,7 @@ export function formatPriorityLabel(
 
 export function getPriorityRank(
 	value: string | null | undefined,
-	configOrPriorities?: Pick<BacklogConfig, "priorities"> | readonly string[] | null,
+	configOrPriorities?: Pick<DevKitConfig, "priorities"> | readonly string[] | null,
 ): number {
 	const normalized = normalizePriorityValue(value);
 	if (!normalized) {
@@ -100,7 +100,7 @@ export function getPriorityRank(
 }
 
 export function formatValidPriorityValues(
-	configOrPriorities?: Pick<BacklogConfig, "priorities"> | readonly string[] | null,
+	configOrPriorities?: Pick<DevKitConfig, "priorities"> | readonly string[] | null,
 ): string {
 	return getPriorityLabels(configOrPriorities).join(", ");
 }
@@ -111,7 +111,7 @@ export function formatValidPriorityValues(
  */
 export function canonicalPriority(
 	value: string,
-	configOrPriorities?: Pick<BacklogConfig, "priorities"> | readonly string[] | null,
+	configOrPriorities?: Pick<DevKitConfig, "priorities"> | readonly string[] | null,
 ): string {
 	const priority = resolvePriorityValue(value, configOrPriorities);
 	if (!priority) {

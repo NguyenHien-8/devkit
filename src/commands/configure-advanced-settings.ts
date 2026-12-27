@@ -1,5 +1,5 @@
 import type { Core } from "../core/devkit.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import {
 	type EditorAvailabilityChecker,
 	type PromptRunner,
@@ -15,7 +15,7 @@ interface ConfigureAdvancedOptions {
 export async function configureAdvancedSettings(
 	core: Core,
 	{ promptImpl, isEditorAvailable, cancelMessage = "Aborting configuration." }: ConfigureAdvancedOptions = {},
-): Promise<{ mergedConfig: BacklogConfig; installShellCompletions: boolean }> {
+): Promise<{ mergedConfig: DevKitConfig; installShellCompletions: boolean }> {
 	const existingConfig = await core.filesystem.loadConfig();
 	if (!existingConfig) {
 		throw new Error("No devkit project found. Initialize one first with: devkit init");
@@ -28,7 +28,7 @@ export async function configureAdvancedSettings(
 		isEditorAvailable,
 	});
 
-	const mergedConfig: BacklogConfig = { ...existingConfig, ...wizardResult.config };
+	const mergedConfig: DevKitConfig = { ...existingConfig, ...wizardResult.config };
 	await core.filesystem.saveConfig(mergedConfig);
 
 	return {

@@ -119,7 +119,7 @@ describe("ID allocation across git worktrees", () => {
 		await featureCore.createTaskFromInput({ title: "Archived on the branch" }, false);
 		expect(await featureCore.archiveTask("task-1", false)).toBe(true);
 		// A branch written before finished work moved into the archive folder keeps it here.
-		const leftoverDirectory = join(featureCore.fs.backlogDir, "completed");
+		const leftoverDirectory = join(featureCore.fs.devkitDir, "completed");
 		await mkdir(leftoverDirectory, { recursive: true });
 		await Bun.write(
 			join(leftoverDirectory, "task-2 - Finished-on-the-branch.md"),
@@ -223,7 +223,7 @@ describe("ID allocation across git worktrees", () => {
 		if (!config) throw new Error("Expected initialized config");
 		config.prefixes = { task: "OPS" };
 		await mainCore.fs.saveConfig(config);
-		const repoRoot = await mainCore.gitOps.stageBacklogDirectory(mainCore.filesystem.backlogDirName);
+		const repoRoot = await mainCore.gitOps.stageDevKitDirectory(mainCore.filesystem.devkitDirName);
 		await mainCore.gitOps.commitChanges("test: set custom task prefix", repoRoot);
 
 		const sibling = await addWorktree(mainRepo, testDir, "feature-prefix");

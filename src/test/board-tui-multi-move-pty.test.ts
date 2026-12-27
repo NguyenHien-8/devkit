@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import { getTestCliPath } from "./test-cli.ts";
 import { createUniqueTestDir, initializeTestProject, safeCleanup } from "./test-utils.ts";
 
@@ -57,7 +57,7 @@ describe("interactive board multi-select move", () => {
 
 				const config = await core.filesystem.loadConfig();
 				if (!config) throw new Error("Failed to load config");
-				const updatedConfig: BacklogConfig = { ...config, remoteOperations: false, checkActiveBranches: false };
+				const updatedConfig: DevKitConfig = { ...config, remoteOperations: false, checkActiveBranches: false };
 				await core.filesystem.saveConfig(updatedConfig);
 
 				const baseTask = {

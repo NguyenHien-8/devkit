@@ -139,10 +139,10 @@ import {
 } from "./index.ts";
 import type { BrowserExportSections } from "./server/browser-export.ts";
 import type {
-	BacklogConfig,
 	ContentRecordKind,
 	DecisionSearchResult,
 	DecisionUpdateInput,
+	DevKitConfig,
 	DocumentSearchResult,
 	Milestone,
 	SearchPriorityFilter,
@@ -163,7 +163,7 @@ import { scrollableViewer } from "./ui/tui.ts";
 import { REMOTE_ACCESS_WARNING } from "./utils/browser-host.ts";
 import { CLEANUP_AGE_OPTIONS } from "./utils/cleanup-age.ts";
 import { onBrowserInterrupt, onLauncherExit } from "./utils/cli-parent.ts";
-import { normalizeProjectBacklogDirectory } from "./utils/devkit-directory.ts";
+import { normalizeProjectDevKitDirectory } from "./utils/devkit-directory.ts";
 import { documentSelector } from "./utils/document-id.ts";
 import {
 	type ContentIdentityReport,
@@ -174,7 +174,7 @@ import {
 	hasDraftIdentityFindings,
 } from "./utils/duplicate-detection.ts";
 import { AmbiguousIdError, isAmbiguousIdError } from "./utils/entity-id.ts";
-import { type BacklogContext, DEVKIT_FORCE_PROJECT_ROOT_ENV, findBacklogContext } from "./utils/find-devkit-root.ts";
+import { DEVKIT_FORCE_PROJECT_ROOT_ENV, type DevKitContext, findDevKitContext } from "./utils/find-devkit-root.ts";
 import { matchesLabelFilter } from "./utils/label-filter.ts";
 import { parseClearableStringList, parseDelimitedStringList, toStringArray } from "./utils/list-values.ts";
 import {
@@ -757,7 +757,7 @@ function validateTaskListFlags(options: Record<string, unknown>, mode: "create" 
  * Processes --ac and --acceptance-criteria options to extract acceptance criteria
  * Handles both single values and arrays from multi-value accumulators
  */
-function getDefaultAdvancedConfig(existingConfig?: BacklogConfig | null): Partial<BacklogConfig> {
+function getDefaultAdvancedConfig(existingConfig?: DevKitConfig | null): Partial<DevKitConfig> {
 	return {
 		checkActiveBranches: existingConfig?.checkActiveBranches ?? true,
 		remoteOperations: existingConfig?.remoteOperations ?? true,
@@ -796,7 +796,7 @@ const PROJECT_SELECTION_REQUIRED =
  * Exits with error message if no DevKit project is found.
  */
 async function requireProjectRoot(): Promise<string> {
-	const context = await findBacklogContext(await requireRuntimeCwd());
+	const context = await findDevKitContext(await requireRuntimeCwd());
 	if (context?.kind === "project") return context.root;
 	console.error(
 		context?.kind === "workspace"
@@ -811,7 +811,7 @@ async function requireProjectRoot(): Promise<string> {
  * the project or workspace around the current folder. At a workspace root these are the workspace's own records.
  */
 async function openSelectedRecords(): Promise<Core> {
-	const context = await findBacklogContext(await requireRuntimeCwd());
+	const context = await findDevKitContext(await requireRuntimeCwd());
 	if (context?.kind === "workspace") {
 		// The project that `--project` names can have projects of its own. The names in its links still come from the
 		// workspace where the command runs: `.::doc-1` is the shared document there, not the project's own doc-1.
@@ -824,7 +824,7 @@ async function openSelectedRecords(): Promise<Core> {
 }
 
 async function requireProjectOrSuperprojectRoot(): Promise<string> {
-	const context = await findBacklogContext(await requireRuntimeCwd());
+	const context = await findDevKitContext(await requireRuntimeCwd());
 	if (context) return context.root;
 	console.error("No DevKit project found. Run `devkit init` to initialize.");
 	process.exit(1);
@@ -944,7 +944,7 @@ try {
 		let resolvedRoot: string | undefined;
 		try {
 			const runtimeCwd = await resolveRuntimeCwd();
-			const context = await findBacklogContext(runtimeCwd.cwd, prepareProject).catch((error: unknown) => {
+			const context = await findDevKitContext(runtimeCwd.cwd, prepareProject).catch((error: unknown) => {
 				console.error(error instanceof Error ? error.message : String(error));
 				process.exit(1);
 			});
@@ -971,8 +971,8 @@ try {
 					const { runSuperprojectOverviewTui } = await import("./ui/superproject-overview-tui.ts");
 					await runSuperprojectOverviewTui(resolvedRoot);
 				} else {
-					const { runBacklogTuiShell } = await import("./ui/app-shell.ts");
-					await runBacklogTuiShell({
+					const { runDevKitTuiShell } = await import("./ui/app-shell.ts");
+					await runDevKitTuiShell({
 						core: new Core(resolvedRoot),
 						initialTab: "overview",
 					});
@@ -1088,7 +1088,7 @@ program.hook("preAction", async (root, command) => {
 	while (top.parent && top.parent !== program) top = top.parent;
 	if (skipsProjectLookup(top)) return;
 	// Doctor must be able to inspect and repair records that block an upgrade.
-	const context = await findBacklogContext(
+	const context = await findDevKitContext(
 		await requireRuntimeCwd(),
 		top.name() === "doctor" ? undefined : prepareProject,
 	);
@@ -1289,16 +1289,16 @@ addHelpSchema(program.command("init [projectName]"), {
 					return;
 				}
 
-				let backlogDirectory: string | undefined;
-				let backlogDirectorySource: "devkit" | ".devkit" | "custom" | undefined;
+				let devkitDirectory: string | undefined;
+				let devkitDirectorySource: "devkit" | ".devkit" | "custom" | undefined;
 				let configLocation: "folder" | "root" | undefined;
 				if (!isReInitialization) {
-					const backlogResolution = core.filesystem.resolveBacklogDirectoryInfo();
-					const defaultBacklogDirectory = backlogResolution.backlogDir ?? DEFAULT_DIRECTORIES.DEVKIT;
-					const defaultBacklogSource = backlogResolution.source ?? "devkit";
-					const defaultConfigLocation = backlogResolution.configSource ?? "folder";
+					const devkitResolution = core.filesystem.resolveDevKitDirectoryInfo();
+					const defaultDevKitDirectory = devkitResolution.devkitDir ?? DEFAULT_DIRECTORIES.DEVKIT;
+					const defaultDevKitSource = devkitResolution.source ?? "devkit";
+					const defaultConfigLocation = devkitResolution.configSource ?? "folder";
 					const normalizedDevkitDir = options.devkitDir
-						? normalizeProjectBacklogDirectory(options.devkitDir)
+						? normalizeProjectDevKitDirectory(options.devkitDir)
 						: undefined;
 					const normalizedConfigLocation = options.configLocation?.trim().toLowerCase();
 					if (options.devkitDir !== undefined && !normalizedDevkitDir) {
@@ -1318,27 +1318,27 @@ addHelpSchema(program.command("init [projectName]"), {
 
 					if (isNonInteractive) {
 						if (normalizedDevkitDir) {
-							backlogDirectory = normalizedDevkitDir;
-							backlogDirectorySource =
+							devkitDirectory = normalizedDevkitDir;
+							devkitDirectorySource =
 								normalizedDevkitDir === DEFAULT_DIRECTORIES.DEVKIT ||
-								normalizedDevkitDir === DEFAULT_DIRECTORIES.HIDDEN_BACKLOG
+								normalizedDevkitDir === DEFAULT_DIRECTORIES.HIDDEN_DEVKIT
 									? (normalizedDevkitDir as "devkit" | ".devkit")
 									: "custom";
 						} else {
-							backlogDirectory = defaultBacklogDirectory;
-							backlogDirectorySource = defaultBacklogSource;
+							devkitDirectory = defaultDevKitDirectory;
+							devkitDirectorySource = defaultDevKitSource;
 						}
 						configLocation =
 							(normalizedConfigLocation as "folder" | "root" | undefined) ??
-							(backlogDirectorySource === "custom" ? "root" : defaultConfigLocation);
-						if (backlogDirectorySource === "custom" && configLocation !== "root") {
+							(devkitDirectorySource === "custom" ? "root" : defaultConfigLocation);
+						if (devkitDirectorySource === "custom" && configLocation !== "root") {
 							console.error("Custom devkit directories require --config-location root.");
 							process.exit(1);
 						}
 					} else {
 						const locationPrompt = await clack.select({
 							message: "Where should DevKit store project files?",
-							initialValue: defaultBacklogSource,
+							initialValue: defaultDevKitSource,
 							options: [
 								{
 									label: "devkit/ (default)",
@@ -1353,7 +1353,7 @@ addHelpSchema(program.command("init [projectName]"), {
 								{
 									label: "Custom project-relative path",
 									value: "custom",
-									hint: `DevKit will store project config in ${backlogResolution.rootConfigPath}`,
+									hint: `DevKit will store project config in ${devkitResolution.rootConfigPath}`,
 								},
 							],
 						});
@@ -1362,14 +1362,13 @@ addHelpSchema(program.command("init [projectName]"), {
 							return;
 						}
 
-						backlogDirectorySource = locationPrompt as "devkit" | ".devkit" | "custom";
-						if (backlogDirectorySource === "custom") {
+						devkitDirectorySource = locationPrompt as "devkit" | ".devkit" | "custom";
+						if (devkitDirectorySource === "custom") {
 							const customDirectory = await clack.text({
 								message: "Project-relative devkit directory:",
-								defaultValue:
-									defaultBacklogSource === "custom" && defaultBacklogDirectory ? defaultBacklogDirectory : "",
+								defaultValue: defaultDevKitSource === "custom" && defaultDevKitDirectory ? defaultDevKitDirectory : "",
 								validate: (value) => {
-									const normalized = normalizeProjectBacklogDirectory(String(value ?? ""));
+									const normalized = normalizeProjectDevKitDirectory(String(value ?? ""));
 									if (!normalized) {
 										return "Enter a project-relative path inside the current project.";
 									}
@@ -1380,16 +1379,16 @@ addHelpSchema(program.command("init [projectName]"), {
 								abortInitialization();
 								return;
 							}
-							backlogDirectory = normalizeProjectBacklogDirectory(String(customDirectory ?? "")) ?? undefined;
+							devkitDirectory = normalizeProjectDevKitDirectory(String(customDirectory ?? "")) ?? undefined;
 							configLocation = "root";
 						} else {
-							backlogDirectory = backlogDirectorySource;
+							devkitDirectory = devkitDirectorySource;
 							const configPrompt = await clack.select({
 								message: "Where should DevKit store project configuration?",
 								initialValue: defaultConfigLocation,
 								options: [
 									{
-										label: `${backlogDirectorySource}/config.yml`,
+										label: `${devkitDirectorySource}/config.yml`,
 										value: "folder",
 										hint: "Keep config inside the devkit folder",
 									},
@@ -1431,7 +1430,7 @@ addHelpSchema(program.command("init [projectName]"), {
 
 				const defaultAdvancedConfig = getDefaultAdvancedConfig(existingConfig);
 				const applyAdvancedOptionOverrides = () => {
-					const result: Partial<BacklogConfig> = { ...defaultAdvancedConfig };
+					const result: Partial<DevKitConfig> = { ...defaultAdvancedConfig };
 					result.checkActiveBranches = parseBoolean(options.checkBranches, result.checkActiveBranches ?? true);
 					if (result.checkActiveBranches) {
 						result.remoteOperations = parseBoolean(options.includeRemote, result.remoteOperations ?? true);
@@ -1455,7 +1454,7 @@ addHelpSchema(program.command("init [projectName]"), {
 					return result;
 				};
 
-				let advancedConfig: Partial<BacklogConfig> = { ...defaultAdvancedConfig };
+				let advancedConfig: Partial<DevKitConfig> = { ...defaultAdvancedConfig };
 				let advancedConfigured = false;
 				let installShellCompletionsSelection = false;
 				let completionInstallResult: CompletionInstallResult | null = null;
@@ -1519,8 +1518,8 @@ addHelpSchema(program.command("init [projectName]"), {
 				// Call shared core init function
 				const initResult = await initializeProject(core, {
 					projectName: name,
-					backlogDirectory,
-					backlogDirectorySource,
+					devkitDirectory,
+					devkitDirectorySource,
 					configLocation,
 					advancedConfig: {
 						checkActiveBranches: advancedConfig.checkActiveBranches,
@@ -1579,7 +1578,7 @@ addHelpSchema(program.command("init [projectName]"), {
 						})
 						.join("\n");
 				const summaryLines: string[] = [`${label("Project Name:")} ${colorize("1", config.projectName)}`];
-				summaryLines.push(`${label("DevKit directory:")} ${backlogDirectory ?? core.filesystem.backlogDirName}`);
+				summaryLines.push(`${label("DevKit directory:")} ${devkitDirectory ?? core.filesystem.devkitDirName}`);
 				summaryLines.push(
 					`${label("Config location:")} ${configLocation === "root" ? DEFAULT_FILES.ROOT_CONFIG : "folder config.yml"}`,
 				);
@@ -1979,7 +1978,7 @@ addListWindowOptions(searchCommand)
 	.action(async (query: string | undefined, options) => {
 		const listOutput = await resolveListOutput(options, searchCommand);
 		if (!listOutput) return;
-		const initialContext = await findBacklogContext(await requireRuntimeCwd());
+		const initialContext = await findDevKitContext(await requireRuntimeCwd());
 		if (initialContext?.kind === "workspace") {
 			await runSuperprojectSearch(initialContext.root, query, options, listOutput);
 			return;
@@ -2226,7 +2225,7 @@ async function runTaskList(options: OptionValues, emitOutput?: (text: string) =>
 	const mergedOptions = { ...options, ...taskReadOptions(options) };
 	const listOutput = await resolveListOutput(mergedOptions, taskListCommand);
 	if (!listOutput) return;
-	const initialContext = await findBacklogContext(await requireRuntimeCwd());
+	const initialContext = await findDevKitContext(await requireRuntimeCwd());
 	if (initialContext?.kind === "workspace") {
 		await runSuperprojectTaskList(initialContext.root, mergedOptions, listOutput);
 		return;
@@ -2443,7 +2442,7 @@ addHelpSchema(taskCmd.command("flow"), {
 		const mode = getTaskReadOutputMode(options);
 		if (!mode) return;
 		try {
-			const context = await findBacklogContext(await requireRuntimeCwd());
+			const context = await findDevKitContext(await requireRuntimeCwd());
 			const workspace = context?.kind === "workspace";
 			await runTaskFlow(
 				workspace ? context.root : await requireProjectRoot(),
@@ -2521,7 +2520,7 @@ addListWindowOptions(taskListCommand)
 		}
 		const listOutput = await resolveListOutput(mergedOptions, taskListCommand);
 		if (!listOutput) return;
-		const initialContext = await findBacklogContext(await requireRuntimeCwd());
+		const initialContext = await findDevKitContext(await requireRuntimeCwd());
 		if (initialContext?.kind === "workspace") {
 			await runSuperprojectTaskList(initialContext.root, mergedOptions, listOutput);
 			return;
@@ -3370,7 +3369,7 @@ addHelpSchema(taskCmd.command("view <taskId>"), {
 	.action(async (taskId: string, options) => {
 		const outputMode = getTaskReadOutputMode(options);
 		if (!outputMode) return;
-		const initialContext = await findBacklogContext(await requireRuntimeCwd());
+		const initialContext = await findDevKitContext(await requireRuntimeCwd());
 		if (initialContext?.kind === "workspace") {
 			await handleSuperprojectTaskView(initialContext.root, taskId, outputMode);
 			return;
@@ -3457,8 +3456,8 @@ addHelpSchema(taskCmd.command("archive <taskId>"), {
 		}
 		const folder =
 			moved.destination === "completed"
-				? `${core.filesystem.backlogDirName}/completed/`
-				: `${core.filesystem.backlogDirName}/archive/tasks/`;
+				? `${core.filesystem.devkitDirName}/completed/`
+				: `${core.filesystem.devkitDirName}/archive/tasks/`;
 		console.log(`Archived task ${moved.id} (${folder})`);
 	});
 
@@ -3570,7 +3569,7 @@ taskCmd
 			return;
 		}
 
-		const initialContext = await findBacklogContext(await requireRuntimeCwd());
+		const initialContext = await findDevKitContext(await requireRuntimeCwd());
 		if (initialContext?.kind === "workspace") {
 			await handleSuperprojectTaskView(initialContext.root, taskId, outputMode);
 			return;
@@ -3654,7 +3653,7 @@ addListWindowOptions(draftListCommand)
 	.action(async (options: ListWindowOptions & { plain?: boolean; sort?: string; archived?: boolean }) => {
 		const listOutput = await resolveListOutput({ ...options, plain: isPlainRequested(options) }, draftListCommand);
 		if (!listOutput) return;
-		const initialContext = await findBacklogContext(await requireRuntimeCwd());
+		const initialContext = await findDevKitContext(await requireRuntimeCwd());
 		if (initialContext?.kind === "workspace") {
 			await runSuperprojectDraftList(initialContext.root, options, listOutput);
 			return;
@@ -3689,8 +3688,8 @@ addListWindowOptions(draftListCommand)
 			return;
 		}
 
-		const { runBacklogTuiShell } = await import("./ui/app-shell.ts");
-		await runBacklogTuiShell({
+		const { runDevKitTuiShell } = await import("./ui/app-shell.ts");
+		await runDevKitTuiShell({
 			core,
 			initialTab: "drafts",
 		});
@@ -3903,7 +3902,7 @@ addListWindowOptions(milestoneListCommand)
 	.action(async (options: ListWindowOptions & { showCompleted?: boolean; archived?: boolean; plain?: boolean }) => {
 		const listOutput = await resolveListOutput(options, milestoneListCommand, { alwaysText: true });
 		if (!listOutput) return;
-		const context = await findBacklogContext(await requireRuntimeCwd());
+		const context = await findDevKitContext(await requireRuntimeCwd());
 		const isWorkspace = context?.kind === "workspace";
 		const root = isWorkspace ? context.root : await requireProjectRoot();
 		const scope = { workspace: commandWorkspaceRead(root), ownRecordsOnly: !isWorkspace };
@@ -4087,7 +4086,7 @@ function addBoardOptions(cmd: Command) {
 }
 
 async function handleBoardView(options: { layout?: string; vertical?: boolean; milestones?: boolean }) {
-	const initialContext = await findBacklogContext(await requireRuntimeCwd());
+	const initialContext = await findDevKitContext(await requireRuntimeCwd());
 	if (initialContext?.kind === "workspace") {
 		if (!process.stdout.isTTY || !process.stdin.isTTY) {
 			throw new Error(PROJECT_SELECTION_REQUIRED);
@@ -4446,7 +4445,7 @@ function registerRecordCommands(parent: Command) {
 			});
 			console.log(`Created document ${document.id}`);
 			if (document.path) {
-				console.log(`Path: ${core.filesystem.backlogDirName}/docs/${document.path}`);
+				console.log(`Path: ${core.filesystem.devkitDirName}/docs/${document.path}`);
 			}
 		});
 
@@ -4495,7 +4494,7 @@ function registerRecordCommands(parent: Command) {
 
 			console.log(`Updated document ${documentSelector(document)}`);
 			if (document.path) {
-				console.log(`Path: ${core.filesystem.backlogDirName}/docs/${document.path}`);
+				console.log(`Path: ${core.filesystem.devkitDirName}/docs/${document.path}`);
 			}
 		});
 
@@ -4565,7 +4564,7 @@ function registerRecordCommands(parent: Command) {
 			const document = await core.adoptDocument(filePath, { title: options.title, labels });
 			console.log(`Adopted document ${document.id}`);
 			if (document.path) {
-				console.log(`Path: ${core.filesystem.backlogDirName}/docs/${document.path}`);
+				console.log(`Path: ${core.filesystem.devkitDirName}/docs/${document.path}`);
 			}
 		});
 
@@ -4667,7 +4666,7 @@ function registerRecordCommands(parent: Command) {
 				docListCommand,
 			);
 			if (!listOutput) return;
-			const initialContext = await findBacklogContext(await requireRuntimeCwd());
+			const initialContext = await findDevKitContext(await requireRuntimeCwd());
 			if (initialContext?.kind === "workspace") {
 				await runSuperprojectDocumentList(initialContext.root, options, listOutput);
 				return;
@@ -4747,7 +4746,7 @@ function registerRecordCommands(parent: Command) {
 			}
 			const listOutput = await resolveListOutput(options, docSearchCommand, { alwaysText: true });
 			if (!listOutput) return;
-			const initialContext = await findBacklogContext(await requireRuntimeCwd());
+			const initialContext = await findDevKitContext(await requireRuntimeCwd());
 			if (initialContext?.kind === "workspace") {
 				await runSuperprojectDocumentSearch(initialContext.root, normalizedQuery, { limit }, listOutput);
 				return;
@@ -4795,7 +4794,7 @@ function registerRecordCommands(parent: Command) {
 				return;
 			}
 			try {
-				const initialContext = await findBacklogContext(await requireRuntimeCwd());
+				const initialContext = await findDevKitContext(await requireRuntimeCwd());
 				if (initialContext?.kind === "workspace") {
 					const resolved = await resolveSuperprojectDocumentForView(commandWorkspaceRead(initialContext.root), docId);
 					if (resolved.kind === "not-found") {
@@ -5043,7 +5042,7 @@ function registerRecordCommands(parent: Command) {
 		.action(async (decisionId: string, options) => {
 			const mode = getReadOutputMode(options);
 			if (!mode) return;
-			const initialContext = await findBacklogContext(await requireRuntimeCwd());
+			const initialContext = await findDevKitContext(await requireRuntimeCwd());
 			if (initialContext?.kind === "workspace") {
 				const resolved = await resolveSuperprojectDecisionForView(
 					commandWorkspaceRead(initialContext.root),
@@ -5139,7 +5138,7 @@ function registerRecordCommands(parent: Command) {
 		.action(async (options) => {
 			const listOutput = await resolveListOutput(options, decisionListCommand, { alwaysText: true });
 			if (!listOutput) return;
-			const initialContext = await findBacklogContext(await requireRuntimeCwd());
+			const initialContext = await findDevKitContext(await requireRuntimeCwd());
 			if (initialContext?.kind === "workspace") {
 				await runSuperprojectDecisionList(initialContext.root, options, listOutput);
 				return;
@@ -5228,7 +5227,7 @@ function registerRecordCommands(parent: Command) {
 			}
 			const listOutput = await resolveListOutput(options, decisionSearchCommand, { alwaysText: true });
 			if (!listOutput) return;
-			const initialContext = await findBacklogContext(await requireRuntimeCwd());
+			const initialContext = await findDevKitContext(await requireRuntimeCwd());
 			if (initialContext?.kind === "workspace") {
 				await runSuperprojectDecisionSearch(
 					initialContext.root,
@@ -5734,7 +5733,7 @@ addHelpSchema(program.command("cleanup"), {
 	});
 
 /** Serves the workspace or project the command starts in, or the setup screen in an uninitialized folder. */
-async function resolveBrowserTarget(context: BacklogContext | null) {
+async function resolveBrowserTarget(context: DevKitContext | null) {
 	const targetProject: string | undefined = program.opts().project;
 	if (context?.kind === "workspace") {
 		return { root: context.root, file: context.file, projects: await readWorkspaceProjects(context.root) };
@@ -5765,12 +5764,12 @@ const browserCmd = program
 	.addHelpText("after", `\n${"=".repeat(72)}\n${REMOTE_ACCESS_WARNING}\n${"=".repeat(72)}\n`)
 	.action(async (options) => {
 		try {
-			const context = await findBacklogContext(await requireRuntimeCwd());
+			const context = await findDevKitContext(await requireRuntimeCwd());
 			const target = await resolveBrowserTarget(context);
-			const { BacklogServer, findNextAvailablePort, isPortAvailable, resolveBrowserHost } = await import(
+			const { DevKitServer, findNextAvailablePort, isPortAvailable, resolveBrowserHost } = await import(
 				"./server/index.ts"
 			);
-			const server = new BacklogServer(target);
+			const server = new DevKitServer(target);
 			const core = server.standaloneProject?.core;
 			const config = await core?.filesystem.loadConfig();
 			const defaultPort = config?.defaultPort ?? 6420;
@@ -5878,7 +5877,7 @@ program
 	.description("display interactive project overview TUI (use 'devkit statistics' for --plain or --json)")
 	.action(async () => {
 		try {
-			const initialContext = await findBacklogContext(await requireRuntimeCwd());
+			const initialContext = await findDevKitContext(await requireRuntimeCwd());
 			if (initialContext?.kind === "workspace") {
 				const { runSuperprojectOverviewTui } = await import("./ui/superproject-overview-tui.ts");
 				await runSuperprojectOverviewTui(initialContext.root);
@@ -5900,8 +5899,8 @@ program
 				process.exit(1);
 			}
 
-			const { runBacklogTuiShell } = await import("./ui/app-shell.ts");
-			await runBacklogTuiShell({
+			const { runDevKitTuiShell } = await import("./ui/app-shell.ts");
+			await runDevKitTuiShell({
 				core,
 				initialTab: "overview",
 			});
@@ -5979,7 +5978,7 @@ addHelpSchema(
 			const forcesText = parsedWindow.forcesText || (sections !== null && sections.length > 0);
 			const outputMode = baseOutputMode === "interactive" && forcesText ? "plain" : baseOutputMode;
 
-			const context = await findBacklogContext(await requireRuntimeCwd());
+			const context = await findDevKitContext(await requireRuntimeCwd());
 			if (!context) {
 				console.error("No DevKit project found. Run `devkit init` to initialize.");
 				process.exit(1);

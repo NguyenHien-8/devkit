@@ -33,7 +33,7 @@ import {
 	type DecisionSearchResult,
 	type Document,
 	type DocumentSearchResult,
-	type BacklogConfig,
+	type DevKitConfig,
 	type Milestone,
 	type SearchResult,
 	type Task,
@@ -75,7 +75,7 @@ export function AppContent({
   const [dataVersion, setDataVersion] = useState(0);
   const [statuses, setStatuses] = useState<string[]>([]);
   const [availableLabels, setAvailableLabels] = useState<string[]>([]);
-  const [config, setConfig] = useState<BacklogConfig | null>(null);
+  const [config, setConfig] = useState<DevKitConfig | null>(null);
   const availableTypes = React.useMemo(() => getTaskTypeValues(config), [config]);
   const [milestoneEntities, setMilestoneEntities] = useState<Milestone[]>([]);
   const [archivedMilestones, setArchivedMilestones] = useState<Milestone[]>([]);

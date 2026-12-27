@@ -3,14 +3,14 @@ import { mkdir, mkdtemp, readFile, realpath, rm, rmdir, symlink, writeFile } fro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GitOperations, isGitRepository, withoutUrlCredentials } from "../git/operations.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 
 const TEST_CONFIG = {
 	projectName: "Git operations",
 	statuses: [],
 	labels: [],
 	dateFormat: "YYYY-MM-DD",
-} satisfies BacklogConfig;
+} satisfies DevKitConfig;
 
 function createGate(): { promise: Promise<void>; release: () => void } {
 	let release: () => void = () => {};

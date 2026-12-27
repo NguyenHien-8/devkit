@@ -21,18 +21,18 @@ describe("CLI Integration", () => {
 	// Every CLI subprocess below inherits this process's environment. A DEVKIT_CWD exported in
 	// the developer's shell would otherwise pin them to a real board outside the test directory,
 	// so it is removed here and restored afterwards; tests that need it set it explicitly.
-	let originalBacklogCwd: string | undefined;
+	let originalDevKitCwd: string | undefined;
 
 	beforeAll(() => {
-		originalBacklogCwd = process.env[DEVKIT_CWD_ENV];
+		originalDevKitCwd = process.env[DEVKIT_CWD_ENV];
 		delete process.env[DEVKIT_CWD_ENV];
 	});
 
 	afterAll(() => {
-		if (originalBacklogCwd === undefined) {
+		if (originalDevKitCwd === undefined) {
 			delete process.env[DEVKIT_CWD_ENV];
 		} else {
-			process.env[DEVKIT_CWD_ENV] = originalBacklogCwd;
+			process.env[DEVKIT_CWD_ENV] = originalDevKitCwd;
 		}
 	});
 
@@ -296,7 +296,7 @@ describe("CLI Integration", () => {
 			expect(output).toContain("Config location: devkit.config.yml");
 			expect(await Bun.file(join(TEST_DIR, "devkit.config.yml")).exists()).toBe(true);
 			const rootConfig = await Bun.file(join(TEST_DIR, "devkit.config.yml")).text();
-			expect(rootConfig).toContain('backlog_directory: "planning/devkit-data"');
+			expect(rootConfig).toContain('devkit_directory: "planning/devkit-data"');
 		});
 
 		it("should reject invalid --devkit-dir values", async () => {
@@ -408,7 +408,7 @@ describe("CLI Integration", () => {
 	it("keeps a removed or edited block out of routine commands until the next init", async () => {
 		await $`bun ${CLI_PATH} init Shop --defaults --no-git`.cwd(TEST_DIR).quiet();
 		const config = Bun.YAML.parse(await Bun.file(join(TEST_DIR, "devkit", "config.yml")).text());
-		expect(config).toMatchObject({ backlog_data_version: "v2.0.2" });
+		expect(config).toMatchObject({ devkit_data_version: "v2.0.2" });
 		const agents = join(TEST_DIR, "AGENTS.md");
 		const claude = join(TEST_DIR, "CLAUDE.md");
 		const rules = "# Team rules\n<!-- groma:start -->\nProject map\n<!-- groma:end -->\n";

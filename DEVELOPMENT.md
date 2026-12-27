@@ -112,7 +112,7 @@ Bun lock format 1; update the existing lock instead of regenerating format 2.
 Validate the package with:
 
 ```bash
-nix build .#devkit-md
+nix build .#devkit
 ./result/bin/devkit --version
 nix flake check
 ```

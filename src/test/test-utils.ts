@@ -16,10 +16,10 @@ import type { Core } from "../core/devkit.ts";
 import { initializeProject as initializeProjectShared } from "../core/init.ts";
 import type { FileSystem } from "../file-system/operations.ts";
 import { serializeTask } from "../markdown/serializer.ts";
-import type { BacklogServer } from "../server/index.ts";
+import type { DevKitServer } from "../server/index.ts";
 import type { Task } from "../types/index.ts";
 
-export function standaloneProjectOf(server: BacklogServer | null) {
+export function standaloneProjectOf(server: DevKitServer | null) {
 	if (!server?.standaloneProject) throw new Error("Expected a single-project test server.");
 	return server.standaloneProject;
 }
@@ -365,36 +365,36 @@ export async function initializeTestProject(
 	core: Core,
 	projectName: string,
 	autoCommit = false,
-	backlogDirectory?: string,
+	devkitDirectory?: string,
 ): Promise<void> {
-	await initializeTestProjectWithOptions(core, projectName, { autoCommit, backlogDirectory });
+	await initializeTestProjectWithOptions(core, projectName, { autoCommit, devkitDirectory });
 }
 
 export async function initializeFilesystemTestProject(
 	core: Core,
 	projectName: string,
-	backlogDirectory?: string,
+	devkitDirectory?: string,
 ): Promise<void> {
-	await initializeTestProjectWithOptions(core, projectName, { backlogDirectory, filesystemOnly: true });
+	await initializeTestProjectWithOptions(core, projectName, { devkitDirectory, filesystemOnly: true });
 }
 
 async function initializeTestProjectWithOptions(
 	core: Core,
 	projectName: string,
-	options: { autoCommit?: boolean; backlogDirectory?: string; filesystemOnly?: boolean },
+	options: { autoCommit?: boolean; devkitDirectory?: string; filesystemOnly?: boolean },
 ): Promise<void> {
-	const { autoCommit = false, backlogDirectory, filesystemOnly = false } = options;
-	const backlogDirectorySource = backlogDirectory
-		? backlogDirectory === "devkit" || backlogDirectory === ".devkit"
-			? (backlogDirectory as "devkit" | ".devkit")
+	const { autoCommit = false, devkitDirectory, filesystemOnly = false } = options;
+	const devkitDirectorySource = devkitDirectory
+		? devkitDirectory === "devkit" || devkitDirectory === ".devkit"
+			? (devkitDirectory as "devkit" | ".devkit")
 			: "custom"
 		: undefined;
-	const configLocation = backlogDirectorySource === "custom" ? "root" : "folder";
+	const configLocation = devkitDirectorySource === "custom" ? "root" : "folder";
 
 	await initializeProjectShared(core, {
 		projectName,
-		backlogDirectory,
-		backlogDirectorySource,
+		devkitDirectory,
+		devkitDirectorySource,
 		configLocation,
 		filesystemOnly,
 		advancedConfig: {
@@ -403,7 +403,7 @@ async function initializeTestProjectWithOptions(
 	});
 
 	if (autoCommit) {
-		const repoRoot = await core.gitOps.stageBacklogDirectory(core.filesystem.backlogDirName);
+		const repoRoot = await core.gitOps.stageDevKitDirectory(core.filesystem.devkitDirName);
 		await core.gitOps.commitChanges(`devkit: Initialize devkit project: ${projectName}`, repoRoot);
 	}
 }

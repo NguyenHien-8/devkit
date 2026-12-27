@@ -63,7 +63,7 @@ describe("DevKit 1.x first use", () => {
 
 		const upgradedConfig = await read("devkit/config.yml");
 		expect(upgradedConfig).toContain("custom: keep");
-		expect(Bun.YAML.parse(upgradedConfig)).toMatchObject({ backlog_data_version: "v2.0.2" });
+		expect(Bun.YAML.parse(upgradedConfig)).toMatchObject({ devkit_data_version: "v2.0.2" });
 		expect(await read("AGENTS.md")).toContain(currentVersion);
 
 		await cli("task", "edit", "1", "--remove-label", "Storefront");
@@ -83,7 +83,7 @@ describe("DevKit 1.x first use", () => {
 
 			await cli("task", "list", "--json");
 			const updated = await read("devkit/config.yml");
-			expect(Bun.YAML.parse(updated)).toMatchObject({ backlog_data_version: "v2.0.2" });
+			expect(Bun.YAML.parse(updated)).toMatchObject({ devkit_data_version: "v2.0.2" });
 			if (version) expect(await read(archived)).toBe(finished);
 			expect(await read("CLAUDE.md")).toContain(currentVersion);
 			expect(await Bun.file(file("AGENTS.md")).exists()).toBe(false);
@@ -128,7 +128,7 @@ Keep our rules.
 		await cli("task", "list", "--plain");
 		expect(await read("AGENTS.md")).toBe(oldBlock);
 		await cli("init", "Receipts", "--defaults", "--no-git");
-		expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ backlog_data_version: "v3.0.0" });
+		expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ devkit_data_version: "v3.0.0" });
 		expect(await read("AGENTS.md")).toContain(currentVersion);
 	});
 
@@ -160,7 +160,9 @@ Keep our rules.
 		expect(deletion.stderr.toString()).toContain("--force");
 		expect(await read(".devkit/completed/task-2 - Shipped.md")).toBe(finished);
 		expect(await read(".devkit/archive/tasks/task-3 - Parked.md")).toBe(parked);
-		expect(Bun.YAML.parse(await read("devkit.config.yml"))).toMatchObject({ backlog_data_version: "v2.0.2" });
+		const upgraded = Bun.YAML.parse(await read("devkit.config.yml"));
+		expect(upgraded).toMatchObject({ devkit_data_version: "v2.0.2", devkit_directory: ".devkit" });
+		expect(upgraded).not.toHaveProperty("backlog_directory");
 		expect(await read("AGENTS.md")).toBe(custom);
 		await cli("init", "Receipts", "--defaults", "--no-git");
 		expect(await read("AGENTS.md")).toStartWith(custom);
@@ -187,7 +189,7 @@ Keep our rules.
 		await Bun.write(file(broken), "---\nid: doc-2\ntitle: Fixed\ntags: [receipt]\n---\n");
 		const docs = await cli("doc", "list", "--labels", "receipt", "--json");
 		expect(docs.json().documents).toMatchObject([{ id: "doc-2", labels: ["receipt"] }]);
-		expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ backlog_data_version: "v2.0.2" });
+		expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ devkit_data_version: "v2.0.2" });
 		expect(await Bun.file(file("AGENTS.md")).exists()).toBe(false);
 	});
 
@@ -230,7 +232,7 @@ Keep our rules.
 		await unlink(file(broken));
 		const completed = await cli("task", "list", "--completed", "--json");
 		expect(completed.json().tasks).toMatchObject([{ id: "TASK-2" }, { id: "TASK-3" }]);
-		expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ backlog_data_version: "v2.0.2" });
+		expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ devkit_data_version: "v2.0.2" });
 	});
 
 	it("keeps explicitly configured offline mounts alongside a legacy category", async () => {
@@ -278,7 +280,7 @@ Keep our rules.
 		const completed = await cli("task", "list", "--completed", "--json");
 		const completedIds = completed.json().tasks.map((task: { id: string }) => task.id);
 		expect(completedIds).toEqual(["TASK-2", "TASK-3", "TASK-4", "TASK-5", "TASK-6"]);
-		expect(await read("devkit/config.yml")).toContain("backlog_data_version");
+		expect(await read("devkit/config.yml")).toContain("devkit_data_version");
 	});
 
 	it("does not mistake current agent instructions for an upgraded project", async () => {
@@ -305,7 +307,7 @@ Keep our rules.
 		expect(await read("AGENTS.md")).toContain(currentVersion);
 		expect(await read(doc)).toContain("labels:");
 		await cli("--project", ".", "config", "set", "defaultPort", "7001");
-		expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ backlog_data_version: "v2.0.2" });
+		expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ devkit_data_version: "v2.0.2" });
 		const archived = "devkit/archive/tasks/task-2 - Shipped.md";
 		await Bun.write(file(archived), finished);
 		await cli("--project", ".", "task", "list");
@@ -370,7 +372,7 @@ Keep our rules.
 			await upgradeDuring(listing, () => rename(file(from), file(to)));
 			expect(await read(to)).toContain("labels:\n  - Storefront\n");
 			expect(await read(to)).not.toMatch(/project:|tags:/);
-			expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ backlog_data_version: "v2.0.2" });
+			expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ devkit_data_version: "v2.0.2" });
 		});
 	}
 
@@ -398,7 +400,7 @@ Keep our rules.
 			saves.mockRestore();
 		}
 		await upgradeV1Project(root);
-		expect(await read("devkit/config.yml")).toContain("backlog_data_version");
+		expect(await read("devkit/config.yml")).toContain("devkit_data_version");
 	});
 
 	it("upgrades tasks that move while it writes", async () => {
@@ -421,7 +423,7 @@ Keep our rules.
 		for (const name of names) expect(await read(`devkit/completed/${name}`)).toContain("labels:\n  - Storefront\n");
 		const records = await Array.fromAsync(new Bun.Glob("devkit/**/*.md").scan(root), read);
 		expect(records.filter((text) => text.includes("project:"))).toEqual([]);
-		expect(await read("devkit/config.yml")).toContain("backlog_data_version");
+		expect(await read("devkit/config.yml")).toContain("devkit_data_version");
 	});
 
 	it("stops when a task never stops moving", async () => {
@@ -457,7 +459,7 @@ Keep our rules.
 		await $`git init`.cwd(root).quiet();
 		await upgradeDuring("checkoutGuard", () => $`git switch -c other`.cwd(root).quiet());
 		expect(await read(task)).toContain("labels:\n  - Storefront\n");
-		expect(await read("devkit/config.yml")).toContain("backlog_data_version");
+		expect(await read("devkit/config.yml")).toContain("devkit_data_version");
 	});
 
 	it("waits while Git moves a task to another folder", async () => {

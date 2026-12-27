@@ -15,8 +15,8 @@ import {
 } from "../git/record-reader.ts";
 import { parseDecision, parseDocument } from "../markdown/parser.ts";
 import {
-	type BacklogConfig,
 	type Decision,
+	type DevKitConfig,
 	type Document,
 	EntityType,
 	type RecordSource,
@@ -80,10 +80,10 @@ function parseFile(file: RecordFile, roots: string[]): RecordItem | undefined {
 }
 
 async function localLibrary(fs: FileSystem): Promise<LibraryRead> {
-	const topFolders = libraryFolders(fs.backlogDirName).map((folder) => join(fs.rootDir, folder));
+	const topFolders = libraryFolders(fs.devkitDirName).map((folder) => join(fs.rootDir, folder));
 	const folders = [...topFolders, ...(await fs.documentFolders())];
 	return readStableDirectories(
-		fs.backlogDir,
+		fs.devkitDir,
 		folders,
 		async (directoriesUnchanged) => {
 			const [documents, decisions, archivedDecisions] = await Promise.all([
@@ -217,11 +217,11 @@ export class ContentReader {
 		return text;
 	}
 
-	async read(config: BacklogConfig | null, { requireComplete = false } = {}): Promise<LibraryRead> {
+	async read(config: DevKitConfig | null, { requireComplete = false } = {}): Promise<LibraryRead> {
 		const fs = this.fs;
 		if (config?.filesystemOnly || config?.checkActiveBranches === false) return localLibrary(fs);
 		this.git.setConfig(config);
-		const root = fs.backlogDirName;
+		const root = fs.devkitDirName;
 		const paths = libraryFolders(root);
 		const days = config?.activeBranchDays ?? DEFAULT_INIT_CONFIG.activeBranchDays;
 		const includeRemote = config?.remoteOperations !== false;
@@ -364,7 +364,7 @@ export class ContentReader {
 
 	async related(source?: RecordSource): Promise<RelatedRecords> {
 		const config = await this.fs.loadConfig();
-		const root = this.fs.backlogDirName;
+		const root = this.fs.devkitDirName;
 		if (!source || source.worktree) {
 			if (source?.worktree && !config) throw new Error("Cannot resolve records without a project configuration.");
 			const fs = source?.worktree && config ? new FileSystem(source.worktree, { directory: root, config }) : this.fs;

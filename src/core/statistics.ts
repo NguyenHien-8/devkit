@@ -1,5 +1,5 @@
 import { DEFAULT_DECISION_STATUSES, DEFAULT_STATUSES } from "../constants/index.ts";
-import type { BacklogConfig, Decision, Document, Milestone, Task } from "../types/index.ts";
+import type { Decision, DevKitConfig, Document, Milestone, Task } from "../types/index.ts";
 import { getDecisionStatusValues } from "../utils/decision-status.ts";
 import { reachableTaskIds } from "../utils/dependency-graph.ts";
 import { getPriorityValues, normalizePriorityValue } from "../utils/priority-config.ts";
@@ -1320,7 +1320,7 @@ export function computeWorkspaceStatistics(input: WorkspaceStatisticsInput): Sta
 }
 
 export function computeBrowserSnapshotStatistics(options: {
-	config: BacklogConfig;
+	config: DevKitConfig;
 	tasks?: Task[];
 	archivedDependencyStatuses?: Array<Pick<Task, "id" | "status">>;
 	milestones?: Milestone[];

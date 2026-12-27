@@ -8,7 +8,7 @@ import {
 	type WorkspaceProject,
 } from "../file-system/workspace.ts";
 import { JSON_SCHEMA_VERSION, printJson } from "../formatters/json-output.ts";
-import { findBacklogContext } from "../utils/find-devkit-root.ts";
+import { findDevKitContext } from "../utils/find-devkit-root.ts";
 import { type ReadOutputOptions, resolveReadOutputMode } from "../utils/read-output-mode.ts";
 import { resolveRuntimeCwd } from "../utils/runtime-cwd.ts";
 import { countLeafReposInSubtree, subtreeProjectsOfScope } from "../utils/subproject-tree.ts";
@@ -100,7 +100,7 @@ async function readListedProjects(selection: {
 
 export async function resolveWorkspaceTarget(): Promise<string> {
 	const { cwd } = await resolveRuntimeCwd();
-	const context = await findBacklogContext(cwd);
+	const context = await findDevKitContext(cwd);
 	if (context) return context.root;
 	return cwd;
 }

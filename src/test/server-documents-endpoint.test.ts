@@ -5,12 +5,12 @@ import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
 import { FileSystem } from "../file-system/operations.ts";
 import { serializeDecision, serializeDocument } from "../markdown/serializer.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import type { Document } from "../types/index.ts";
 import { createUniqueTestDir, initializeTestProject, retry, safeCleanup, standaloneProjectOf } from "./test-utils.ts";
 
 let TEST_DIR: string;
-let server: BacklogServer | null = null;
+let server: DevKitServer | null = null;
 let serverPort = 0;
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -21,11 +21,11 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
 	return response.json();
 }
 
-describe("BacklogServer document endpoints", () => {
+describe("DevKitServer document endpoints", () => {
 	beforeEach(async () => {
 		TEST_DIR = createUniqueTestDir("server-documents");
 		const filesystem = new FileSystem(TEST_DIR);
-		await filesystem.ensureBacklogStructure();
+		await filesystem.ensureDevKitStructure();
 		await filesystem.saveConfig({
 			projectName: "Server Documents",
 			statuses: ["To Do", "In Progress", "Done"],
@@ -34,7 +34,7 @@ describe("BacklogServer document endpoints", () => {
 			remoteOperations: false,
 		});
 
-		server = new BacklogServer(TEST_DIR);
+		server = new DevKitServer(TEST_DIR);
 		await server.start(0, false);
 		const port = server.getPort();
 		expect(port).not.toBeNull();
@@ -317,7 +317,7 @@ describe("BacklogServer document endpoints", () => {
 async function startServerWithColliding(secondDocumentId: string, secondDecisionId: string): Promise<void> {
 	TEST_DIR = createUniqueTestDir("server-content-identity");
 	const filesystem = new FileSystem(TEST_DIR);
-	await filesystem.ensureBacklogStructure();
+	await filesystem.ensureDevKitStructure();
 	await filesystem.saveConfig({
 		projectName: "Server Content Identity",
 		statuses: ["To Do", "In Progress", "Done"],
@@ -344,7 +344,7 @@ async function startServerWithColliding(secondDocumentId: string, secondDecision
 	await Bun.write(join(filesystem.decisionsDir, "decision-1 - Alpha.md"), decision("decision-1", "Alpha"));
 	await Bun.write(join(filesystem.decisionsDir, "decision-01 - Beta.md"), decision(secondDecisionId, "Beta"));
 
-	server = new BacklogServer(TEST_DIR);
+	server = new DevKitServer(TEST_DIR);
 	await server.start(0, false);
 	const port = server.getPort();
 	expect(port).not.toBeNull();
@@ -363,7 +363,7 @@ async function stopServer(): Promise<void> {
 	await safeCleanup(TEST_DIR);
 }
 
-describe("BacklogServer ambiguous content identity", () => {
+describe("DevKitServer ambiguous content identity", () => {
 	beforeEach(async () => {
 		await startServerWithColliding("doc-01", "decision-01");
 	});
@@ -412,7 +412,7 @@ describe("BacklogServer ambiguous content identity", () => {
 	});
 });
 
-describe("BacklogServer identical raw content IDs", () => {
+describe("DevKitServer identical raw content IDs", () => {
 	beforeEach(async () => {
 		await startServerWithColliding("doc-1", "decision-1");
 	});
@@ -436,7 +436,7 @@ describe("BacklogServer identical raw content IDs", () => {
 	});
 });
 
-describe("BacklogServer failed reads", () => {
+describe("DevKitServer failed reads", () => {
 	afterEach(stopServer);
 
 	it("answers with the reason of a failed read, and with 404 only for a missing record", async () => {
@@ -451,7 +451,7 @@ describe("BacklogServer failed reads", () => {
 		await core.createDecisionFromInput({ title: "Choice" });
 		await $`git worktree add --detach ${linkedWorktree}`.cwd(projectDir).quiet();
 
-		server = new BacklogServer(projectDir);
+		server = new DevKitServer(projectDir);
 		await server.start(0, false);
 		const read = async (path: string) => {
 			const response = await fetch(`http://127.0.0.1:${server?.getPort()}${path}`);

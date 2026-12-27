@@ -3,7 +3,7 @@ import { mkdir, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { DEFAULT_DIRECTORIES, DEFAULT_FILES } from "../constants/index.ts";
 import { withRepositoryReads } from "../git/record-reader.ts";
-import { resolveBacklogDirectory } from "../utils/devkit-directory.ts";
+import { resolveDevKitDirectory } from "../utils/devkit-directory.ts";
 import { FileSystem } from "./operations.ts";
 
 const MAX_WORKSPACE_DEPTH = 16;
@@ -66,15 +66,15 @@ function detectGromaBundle(projectDir: string): boolean {
 	);
 }
 
-function detectOwnBacklogRecords(backlogDir: string | null): boolean {
-	if (!backlogDir || !existsSync(backlogDir)) return false;
+function detectOwnDevKitRecords(devkitDir: string | null): boolean {
+	if (!devkitDir || !existsSync(devkitDir)) return false;
 	for (const folder of [
 		DEFAULT_DIRECTORIES.TASKS,
 		DEFAULT_DIRECTORIES.DOCS,
 		DEFAULT_DIRECTORIES.DECISIONS,
 		DEFAULT_DIRECTORIES.DRAFTS,
 	]) {
-		if (existsSync(join(backlogDir, folder))) return true;
+		if (existsSync(join(devkitDir, folder))) return true;
 	}
 	return false;
 }
@@ -88,11 +88,11 @@ export function resolveSuperprojectRoot(rootOrConfigPath: string): string {
 		// Fall through when pointing at an uncreated or file path.
 	}
 	const parent = dirname(resolved);
-	if (resolveBacklogDirectory(parent).configPath === resolved) {
+	if (resolveDevKitDirectory(parent).configPath === resolved) {
 		return parent;
 	}
 	const grandparent = dirname(parent);
-	if (resolveBacklogDirectory(grandparent).configPath === resolved) {
+	if (resolveDevKitDirectory(grandparent).configPath === resolved) {
 		return grandparent;
 	}
 	return parent;
@@ -101,9 +101,9 @@ export function resolveSuperprojectRoot(rootOrConfigPath: string): string {
 async function resolveProjectTreeForPaths(rootDir: string, topLevelPaths: string[]): Promise<WorkspaceProject[]> {
 	if (!topLevelPaths.length) return [];
 
-	const rootResolution = resolveBacklogDirectory(rootDir);
+	const rootResolution = resolveDevKitDirectory(rootDir);
 	const rootReal = await realpath(rootDir).catch(() => rootDir);
-	const rootDataDir = rootResolution.backlogPath ?? join(rootReal, DEFAULT_DIRECTORIES.DEVKIT);
+	const rootDataDir = rootResolution.devkitPath ?? join(rootReal, DEFAULT_DIRECTORIES.DEVKIT);
 	const rootIdentity = await directoryIdentity(rootDataDir);
 
 	const results: WorkspaceProject[] = [];
@@ -161,8 +161,8 @@ async function resolveProjectTreeForPaths(rootDir: string, topLevelPaths: string
 				continue;
 			}
 
-			const resolution = resolveBacklogDirectory(realTarget);
-			const dataDir = resolution.backlogPath ?? realTarget;
+			const resolution = resolveDevKitDirectory(realTarget);
+			const dataDir = resolution.devkitPath ?? realTarget;
 			const identity = await directoryIdentity(dataDir);
 
 			if (identity === rootIdentity || ancestorIdentities.has(identity)) {
@@ -231,7 +231,7 @@ async function resolveProjectTreeForPaths(rootDir: string, topLevelPaths: string
 			}
 
 			usedIds.set(id, entry.relativePath ?? entry.path);
-			entry.hasOwnRecords = detectOwnBacklogRecords(resolution.backlogPath);
+			entry.hasOwnRecords = detectOwnDevKitRecords(resolution.devkitPath);
 			mountedAcrossBranches.set(identity, entry);
 			results.push(entry);
 			parentEntry?.children?.push(id);
@@ -253,7 +253,7 @@ async function resolveProjectTreeForPaths(rootDir: string, topLevelPaths: string
 /** Resolve all configured `projects` recursively from a workspace root or config file. */
 export async function resolveSubprojectTree(rootOrConfigPath: string): Promise<WorkspaceProject[]> {
 	const rootDir = resolveSuperprojectRoot(rootOrConfigPath);
-	const rootResolution = resolveBacklogDirectory(rootDir);
+	const rootResolution = resolveDevKitDirectory(rootDir);
 	if (!rootResolution.configPath) {
 		throw new Error(`No DevKit configuration found at ${rootDir}.`);
 	}
@@ -286,17 +286,17 @@ export async function workspaceRecordLocation(rootOrConfigPath: string): Promise
 	projects: WorkspaceProject[];
 }> {
 	const root = resolveSuperprojectRoot(rootOrConfigPath);
-	const resolution = resolveBacklogDirectory(root);
+	const resolution = resolveDevKitDirectory(root);
 	const projects = await resolveSubprojectTree(root);
 	return {
 		root,
-		recordsDirectory: resolution.backlogDir ?? DEFAULT_DIRECTORIES.DEVKIT,
+		recordsDirectory: resolution.devkitDir ?? DEFAULT_DIRECTORIES.DEVKIT,
 		projects,
 	};
 }
 
 export async function addConfiguredSubprojects(rootDir: string, rawPaths: string[]): Promise<string[]> {
-	const resolution = resolveBacklogDirectory(rootDir);
+	const resolution = resolveDevKitDirectory(rootDir);
 	const fs = new FileSystem(rootDir);
 	const existing = await fs.loadConfig({ useCache: false });
 	const previousPaths = [...(existing?.projects ?? [])];
@@ -346,15 +346,15 @@ export async function addConfiguredSubprojects(rootDir: string, rawPaths: string
 		return current;
 	}
 
-	const backlogDir = join(rootDir, DEFAULT_DIRECTORIES.DEVKIT);
-	await mkdir(backlogDir, { recursive: true });
+	const devkitDir = join(rootDir, DEFAULT_DIRECTORIES.DEVKIT);
+	await mkdir(devkitDir, { recursive: true });
 	const lines = [
 		`project_name: ${JSON.stringify(basename(rootDir))}`,
 		"projects:",
 		...current.map((item) => `  - ${JSON.stringify(item)}`),
 		"",
 	];
-	const configPath = resolution.configPath ?? join(backlogDir, DEFAULT_FILES.CONFIG);
+	const configPath = resolution.configPath ?? join(devkitDir, DEFAULT_FILES.CONFIG);
 	await writeFile(configPath, lines.join("\n"), "utf8");
 	return current;
 }

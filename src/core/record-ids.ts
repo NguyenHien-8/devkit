@@ -10,7 +10,7 @@ import {
 	WorktreeUnreadableError,
 } from "../git/record-reader.ts";
 import { parseMarkdown } from "../markdown/parser.ts";
-import { type BacklogConfig, EntityType } from "../types/index.ts";
+import { type DevKitConfig, EntityType } from "../types/index.ts";
 import { isHiddenName } from "../utils/document-id.ts";
 import { buildGlobPattern, extractIdFromFilename, getPrefixForType } from "../utils/prefix-config.ts";
 import { taskFolders } from "./task-loader.ts";
@@ -88,7 +88,7 @@ async function currentIds(
 			? await fs.listStoredDocuments(unreadable)
 			: (await Promise.all([fs.listDecisions(unreadable), fs.listArchivedDecisions(unreadable)])).flat();
 	if (unreadable.length)
-		throw new Error(`Cannot allocate an ID. Check unreadable records in ${fs.backlogDir}: ${unreadable.join(", ")}`);
+		throw new Error(`Cannot allocate an ID. Check unreadable records in ${fs.devkitDir}: ${unreadable.join(", ")}`);
 	return records.map((record) => record.id).filter(Boolean);
 }
 
@@ -156,18 +156,18 @@ export class RecordIds {
 			const { base, others, hasLinks } = await reader.occupiedFiles(tips, folders);
 			const ids = new Set<string>();
 			const positions: BoardOrder = new Map();
-			reserveFiles(ids, base, type, prefix, folders, { folder: `${this.fs.backlogDirName}/tasks`, positions });
+			reserveFiles(ids, base, type, prefix, folders, { folder: `${this.fs.devkitDirName}/tasks`, positions });
 			reserveFiles(ids, others, type, prefix, folders);
 			this.cache = { key, ids: [...ids], positions, hasLinks };
 		}
 		return this.cache;
 	}
 
-	async collect(type: EntityType, config: BacklogConfig | null, prepareOnly = false): Promise<Reservations> {
+	async collect(type: EntityType, config: DevKitConfig | null, prepareOnly = false): Promise<Reservations> {
 		const positions: BoardOrder = new Map();
 		if (type === EntityType.Draft) return { ids: await this.fs.listOccupiedDraftIds(), positions };
 		const prefix = getPrefixForType(type, config ?? undefined);
-		const directory = this.fs.backlogDirName;
+		const directory = this.fs.devkitDirName;
 		this.git.setConfig(config);
 		if (!config || config.filesystemOnly || !(await this.git.isRepository())) {
 			return { ids: prepareOnly ? [] : await currentIds(this.fs, type, prefix, positions), positions };

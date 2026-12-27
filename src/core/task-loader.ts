@@ -3,7 +3,7 @@ import { DEFAULT_DIRECTORIES } from "../constants/index.ts";
 import type { GitBranchTip, GitOperations } from "../git/operations.ts";
 import { GitRecordReader, type RecordFile, RecordLocations } from "../git/record-reader.ts";
 import { parseTaskSummary } from "../markdown/parser.ts";
-import type { BacklogConfig, SourceDependency, Task } from "../types/index.ts";
+import type { DevKitConfig, SourceDependency, Task } from "../types/index.ts";
 import { extractAnyPrefix } from "../utils/prefix-config.ts";
 import { canonicalTaskId, extractTaskIdFromFilename, normalizeTaskIdentity, taskIdsEqual } from "../utils/task-path.ts";
 import { taskHistory } from "./task-fields.ts";
@@ -33,8 +33,8 @@ const STATE_DIRECTORIES: Array<{ path: string; type: TaskDirectoryType }> = [
 	{ path: DEFAULT_DIRECTORIES.ARCHIVE_TASKS, type: "archived" },
 ];
 
-function getTaskTypeFromPath(path: string, backlogDir: string): TaskDirectoryType | null {
-	const normalized = path.startsWith(`${backlogDir}/`) ? path.slice(backlogDir.length + 1) : path;
+function getTaskTypeFromPath(path: string, devkitDir: string): TaskDirectoryType | null {
+	const normalized = path.startsWith(`${devkitDir}/`) ? path.slice(devkitDir.length + 1) : path;
 
 	for (const { path: dir, type } of STATE_DIRECTORIES) {
 		if (normalized.startsWith(`${dir}/`)) {
@@ -45,8 +45,8 @@ function getTaskTypeFromPath(path: string, backlogDir: string): TaskDirectoryTyp
 	return null;
 }
 
-export function parseTaskFile(file: RecordFile, backlogDir: string, prefix: string): Task | undefined {
-	const type = getTaskTypeFromPath(file.path, backlogDir);
+export function parseTaskFile(file: RecordFile, devkitDir: string, prefix: string): Task | undefined {
+	const type = getTaskTypeFromPath(file.path, devkitDir);
 	if (!file.content || !type || !extractConfiguredTaskId(file.path, prefix)) return;
 	const task = parseTaskSummary(file.content);
 	if (!task.id || !task.title) return;
@@ -56,14 +56,14 @@ export function parseTaskFile(file: RecordFile, backlogDir: string, prefix: stri
 /**
  * Get the appropriate loading message based on remote operations configuration
  */
-export function getTaskLoadingMessage(config: BacklogConfig | null): string {
+export function getTaskLoadingMessage(config: DevKitConfig | null): string {
 	return config?.remoteOperations === false
 		? "Loading tasks from local branches..."
 		: "Loading tasks from local and remote branches...";
 }
 
-export function taskFolders(backlogDir: string): string[] {
-	return STATE_DIRECTORIES.map(({ path }) => `${backlogDir}/${path}`);
+export function taskFolders(devkitDir: string): string[] {
+	return STATE_DIRECTORIES.map(({ path }) => `${devkitDir}/${path}`);
 }
 
 /**
@@ -110,15 +110,15 @@ export class BranchTaskLoader {
 
 	async load(
 		tips: readonly GitBranchTip[],
-		userConfig: BacklogConfig | null,
-		backlogDir: string = DEFAULT_DIRECTORIES.DEVKIT,
+		userConfig: DevKitConfig | null,
+		devkitDir: string = DEFAULT_DIRECTORIES.DEVKIT,
 		onProgress?: (message: string) => void,
 	): Promise<BranchTaskLoadResult> {
 		const prefix = userConfig?.prefixes?.task ?? "task";
 		const entries: BranchTaskStateEntry[] = [];
 
 		const keep = new Set<string>();
-		const { deltas, steps, head, headPaths, complete } = await this.records.read(tips, taskFolders(backlogDir));
+		const { deltas, steps, head, headPaths, complete } = await this.records.read(tips, taskFolders(devkitDir));
 		const locations = new RecordLocations();
 		for (const path of headPaths) {
 			const id = extractConfiguredTaskId(path, prefix);
@@ -148,7 +148,7 @@ export class BranchTaskLoader {
 			const dependencies = new Map<string, SourceDependency | null>();
 			for (const file of [...files.values(), ...(inherited.get(delta) ?? [])]) {
 				const dependency = read(file);
-				const type = getTaskTypeFromPath(file.path, backlogDir);
+				const type = getTaskTypeFromPath(file.path, devkitDir);
 				if (!dependency || !type) continue;
 				const { id, status } = dependency;
 				const key = canonicalTaskId(id);
@@ -164,7 +164,7 @@ export class BranchTaskLoader {
 			for (const file of files.values()) {
 				const { path } = file;
 				const id = extractConfiguredTaskId(path, prefix);
-				const type = getTaskTypeFromPath(path, backlogDir);
+				const type = getTaskTypeFromPath(path, devkitDir);
 				if (!id || !type) continue;
 				if (file.content === undefined && !file.key.includes(":")) continue;
 				const parsed = read(file);

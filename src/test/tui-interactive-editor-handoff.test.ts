@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
-import type { BacklogConfig, Task } from "../types/index.ts";
+import type { DevKitConfig, Task } from "../types/index.ts";
 import { getTestCliPath } from "./test-cli.ts";
 import { createUniqueTestDir, initializeTestProject, safeCleanup } from "./test-utils.ts";
 
@@ -120,7 +120,7 @@ process.stdout.write("__EDITOR_READY__\\n");
 		throw new Error(`Failed to load config for scenario ${options.scenario}`);
 	}
 
-	const updatedConfig: BacklogConfig = {
+	const updatedConfig: DevKitConfig = {
 		...config,
 		remoteOperations: false,
 		checkActiveBranches: false,

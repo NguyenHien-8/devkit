@@ -73,7 +73,7 @@ describe("Task ID Generation with Archives", () => {
 	});
 
 	it("reserves the IDs of archived tasks stored in a completed folder", async () => {
-		const leftoverDirectory = join(core.fs.backlogDir, "completed");
+		const leftoverDirectory = join(core.fs.devkitDir, "completed");
 		await mkdir(leftoverDirectory, { recursive: true });
 		const leftoverTask: Task = {
 			id: "TASK-7",
@@ -99,7 +99,7 @@ describe("Task ID Generation with Archives", () => {
 		const afterArchiveFolder = await core.createTaskFromInput({ title: "After the archive folder" }, false);
 		expect(afterArchiveFolder.task.id).toBe("TASK-6");
 
-		const leftoverDirectory = join(core.fs.backlogDir, "completed");
+		const leftoverDirectory = join(core.fs.devkitDir, "completed");
 		await mkdir(leftoverDirectory, { recursive: true });
 		await Bun.write(join(leftoverDirectory, "task-9 - Damaged.md"), "not a task file");
 

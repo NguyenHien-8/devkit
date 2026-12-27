@@ -51,7 +51,7 @@ export class BranchWatch {
 			const tips = await captureRecordTips(git, fs, days, folders);
 			for (const tip of tips) {
 				if (!tip.worktree) continue;
-				listen(join(tip.worktree, fs.backlogDirName), true);
+				listen(join(tip.worktree, fs.devkitDirName), true);
 				if (!this.last.some((previous) => previous.worktree === tip.worktree)) invalidate();
 			}
 			if (this.signals.signal.aborted) {

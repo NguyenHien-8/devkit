@@ -14,7 +14,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/NguyenHien-8/devkit" alt="AGPL-3.0 license"></a>
   <a href="https://github.com/NguyenHien-8/devkit/stargazers"><img src="https://img.shields.io/github/stars/NguyenHien-8/devkit?color=008A93&label=stars" alt="GitHub stars"></a>
-  <a href="Release"><img src="https://img.shields.io/github/v/release/NguyenHien-8/devkit" alt="Release"></a>
+  <a href="https://github.com/NguyenHien-8/devkit/releases"><img src="https://img.shields.io/github/v/release/NguyenHien-8/devkit" alt="Release"></a>
 </p>
 
 <p align="center">
@@ -28,11 +28,11 @@
 </p>
 
 <p align="center">
-  <a href="https://mrlesk.github.io/Backlog.md/backlog/"><img src=".github/assets/explore-live-devkit.svg" alt="Explore the live board" width="244" height="48"></a>
+  <a href="https://nguyenhien-8.github.io/devkit/devkit/"><img src=".github/assets/explore-live-devkit.svg" alt="Explore the live board" width="244" height="48"></a>
 </p>
 
 <p align="center">
-  <a href="https://mrlesk.github.io/Backlog.md/architecture/auto/">Live Groma architecture map</a> &middot;
+  <a href="https://nguyenhien-8.github.io/devkit/architecture/auto/">Live Groma architecture map</a> &middot;
   <a href="MIGRATING-TO-2.0.md">Upgrading from 1.x?</a>
 </p>
 
@@ -146,7 +146,7 @@ Verify its SHA-256 against the release's `SHA256SUMS` file. Rename it to `devkit
 make it executable with `chmod +x devkit` on Linux or macOS, and put it on your `PATH`.
 
 You can also [build from source](DEVELOPMENT.md) with `bun install --linker=isolated` and `bun run build`.
-The executable is in `dist/`. With Nix, try `nix run github:NguyenHien-8/devkit -- --version`.
+The executable is in `dist/`. With Nix, try `nix run github:NguyenHien-8/devkit#devkit -- --version`.
 
 ### 2. Initialize
 
@@ -165,7 +165,7 @@ After [upgrading from 1.x](MIGRATING-TO-2.0.md), run `devkit init` to install an
 
 DevKit refreshes outdated sections during a data upgrade, when you open the terminal or web interface, and on `devkit init`. If you manage your own instructions, you can remove the section. Only `devkit init` can add it back. Humans can run `devkit instructions` to read the built-in guides.
 
-Everything is stored as plain YAML-frontmatter Markdown in `devkit/`, `.devkit/`, or any custom folder set in `devkit.config.yml`. Task IDs use a configurable prefix (`devkit init --task-prefix`): the default is `TASK-1`, while this repo uses `BACK-1`.
+Everything is stored as plain YAML-frontmatter Markdown in `devkit/`, `.devkit/`, or any custom folder set in `devkit.config.yml`. New projects start with `TASK-1` by default. Run `devkit init "My Project" --defaults --task-prefix DEV` to start with `DEV-1`. This repository keeps its existing `BACK-` IDs so links remain valid.
 
 ### 3. Launch Web UI or Terminal Kanban
 
@@ -243,7 +243,7 @@ groma web
 
 DevKit uses Groma.md on itself: every push to `main` updates its map and every pull request gets a comment showing what changed.
 
-**[Get started at groma.md](https://groma.md)** &middot; **[Explore DevKit's own architecture live](https://mrlesk.github.io/Backlog.md/architecture/auto/)**
+**[Get started at groma.md](https://groma.md)** &middot; **[Explore DevKit's own architecture live](https://nguyenhien-8.github.io/devkit/architecture/auto/)**
 
 ---
 

@@ -16,7 +16,7 @@ import {
 	type HumanGuideKey,
 } from "../guidelines/human-instructions/index.ts";
 import { scrollableViewer } from "../ui/tui.ts";
-import { findBacklogContext } from "../utils/find-devkit-root.ts";
+import { findDevKitContext } from "../utils/find-devkit-root.ts";
 import { resolveRuntimeCwd } from "../utils/runtime-cwd.ts";
 import { addHelpSchema, choiceType, renderConfiguredTaskIds, renderProjectCommands } from "./help-schema.ts";
 
@@ -170,7 +170,7 @@ export function registerInstructionsCommand(program: Command): void {
 
 			if (guide === undefined) {
 				const { cwd } = await resolveRuntimeCwd();
-				const context = await findBacklogContext(cwd);
+				const context = await findDevKitContext(cwd);
 				if (!context) {
 					process.stdout.write(formatInstructionGuideMarkdown(CLI_INIT_REQUIRED_GUIDE));
 					return;
@@ -191,7 +191,7 @@ export function registerInstructionsCommand(program: Command): void {
 
 			if (guide === "overview") {
 				const { cwd } = await resolveRuntimeCwd();
-				const context = await findBacklogContext(cwd);
+				const context = await findDevKitContext(cwd);
 				if (context?.kind === "workspace") {
 					process.stdout.write(formatAgentOverviewWithGuides(CLI_WORKSPACE_OVERVIEW));
 					return;

@@ -1,6 +1,6 @@
 import * as clack from "@clack/prompts";
 import { DEFAULT_INIT_CONFIG } from "../constants/index.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import { isEditorAvailable as checkEditorAvailability, resolveEditor } from "../utils/editor.ts";
 
 interface PromptChoice {
@@ -33,14 +33,14 @@ export type PromptRunner = (
 export type EditorAvailabilityChecker = (editor: string) => Promise<boolean>;
 
 interface WizardOptions {
-	existingConfig?: BacklogConfig | null;
+	existingConfig?: DevKitConfig | null;
 	cancelMessage: string;
 	promptImpl?: PromptRunner;
 	isEditorAvailable?: EditorAvailabilityChecker;
 }
 
 export interface AdvancedConfigWizardResult {
-	config: Partial<BacklogConfig>;
+	config: Partial<DevKitConfig>;
 	installShellCompletions: boolean;
 }
 

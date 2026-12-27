@@ -10,22 +10,22 @@ import { initializeTestProject } from "./test-utils.ts";
 describe("resolveRuntimeCwd", () => {
 	let testDir: string;
 	let originalCwd: string;
-	let originalBacklogCwd: string | undefined;
+	let originalDevKitCwd: string | undefined;
 
 	beforeEach(async () => {
 		testDir = await mkdtemp(join(tmpdir(), "devkit-runtime-cwd-"));
 		originalCwd = process.cwd();
-		originalBacklogCwd = process.env[DEVKIT_CWD_ENV];
+		originalDevKitCwd = process.env[DEVKIT_CWD_ENV];
 		delete process.env[DEVKIT_CWD_ENV];
 		process.chdir(testDir);
 	});
 
 	afterEach(async () => {
 		process.chdir(originalCwd);
-		if (originalBacklogCwd === undefined) {
+		if (originalDevKitCwd === undefined) {
 			delete process.env[DEVKIT_CWD_ENV];
 		} else {
-			process.env[DEVKIT_CWD_ENV] = originalBacklogCwd;
+			process.env[DEVKIT_CWD_ENV] = originalDevKitCwd;
 		}
 		await rm(testDir, { recursive: true, force: true });
 	});

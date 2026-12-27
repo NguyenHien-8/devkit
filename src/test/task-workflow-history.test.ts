@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import type { WorkflowHistoryEntry } from "../types/index.ts";
 import { formatUtcTimestamp } from "../utils/utc-timestamp.ts";
 import { getTestCliPath } from "./test-cli.ts";
@@ -172,7 +172,7 @@ describe("task workflow history", () => {
 		await runCli("task", "edit", cliTask, "-s", "In Progress");
 		await runCli("task", "edit", cliTask, "--check-ac", "2", "--check-dod", "1");
 
-		const server = new BacklogServer(dir);
+		const server = new DevKitServer(dir);
 		await server.start(0, false);
 		try {
 			const api = `http://127.0.0.1:${server.getPort()}/api/tasks`;

@@ -945,10 +945,10 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 			return Response.json({}, { status: 404 });
 		}) as typeof fetch;
 		let pageLoads = 0;
-		const openDocument = async ({ projectId, query = "", rootHasBacklog = true }: {
+		const openDocument = async ({ projectId, query = "", rootHasDevKit = true }: {
 			projectId?: string;
 			query?: string;
-			rootHasBacklog?: boolean;
+			rootHasDevKit?: boolean;
 		} = {}) => {
 			const base = projectId ? `/projects/${projectId}` : "/workspace";
 			const page = ++pageLoads;
@@ -957,7 +957,7 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 					// Each call loads a fresh page: the workspace provider reads its root name only when it mounts.
 					<ThemeProvider key={page}>
 						<WorkspaceProvider
-							rootName={rootHasBacklog ? "Orbit" : undefined}
+							rootName={rootHasDevKit ? "Orbit" : undefined}
 							projects={[{ id: "commerce", path: "./commerce", isSuperproject: true }]}
 						>
 							<MemoryRouter basename={base} initialEntries={[`${base}/documentation/1${query}`]}>
@@ -997,7 +997,7 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 
 		// A workspace root without its own DevKit project has no tasks to read: its document still opens, unlinked.
 		requests.length = 0;
-		await openDocument({ rootHasBacklog: false });
+		await openDocument({ rootHasDevKit: false });
 		expect(container.querySelector(".wmde-markdown")?.textContent).toContain("Related rollout task");
 		expect(taskHrefs("ORB-1")).toEqual([]);
 		expect(requests.filter((request) => request.startsWith("/projects/@root/api/overview"))).toEqual([]);

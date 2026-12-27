@@ -155,7 +155,7 @@
             NPM_CONFIG_CAFILE = "${trustedCA}/ca-bundle.crt";
             NIX_SSL_CERT_FILE = "${trustedCA}/ca-bundle.crt";
           };
-          devkit-md = pkgs.bun2nix.mkDerivation {
+          devkit = pkgs.bun2nix.mkDerivation {
             pname = "devkit";
             packageJson = ./package.json;
             src = ./.;
@@ -234,17 +234,18 @@
 
             meta = {
               description = "A markdown-based task management CLI tool with Kanban board";
-              homepage = "https://devkit";
+              homepage = "https://github.com/NguyenHien-8/devkit";
               changelog = "https://github.com/NguyenHien-8/devkit/releases";
-              license = pkgs.lib.licenses.mit;
+              license = pkgs.lib.licenses.agpl3Only;
               mainProgram = "devkit";
             };
           };
         in
         {
           packages = {
-            default = devkit-md;
-            devkit-md = devkit-md;
+            default = devkit;
+            inherit devkit;
+            devkit-md = devkit;
           };
 
           checks.development-tools = pkgs.runCommand "devkit-development-tools" (buildTrust // {
@@ -262,7 +263,7 @@
           '';
 
           apps.default = flake-utils.lib.mkApp {
-            drv = devkit-md;
+            drv = devkit;
             name = "devkit";
           };
 

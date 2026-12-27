@@ -46,7 +46,7 @@ describe("task watcher reconciliation", () => {
 	beforeEach(async () => {
 		testDir = createUniqueTestDir("task-watcher");
 		core = new Core(testDir);
-		await core.filesystem.ensureBacklogStructure();
+		await core.filesystem.ensureDevKitStructure();
 		watchSpy = spyOn(nodeFs, "watch").mockImplementation(((
 			_path: Parameters<typeof nodeFs.watch>[0],
 			...args: unknown[]

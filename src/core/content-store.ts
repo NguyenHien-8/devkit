@@ -5,7 +5,7 @@ import type { FileSystem, WorkingCopyTaskScan } from "../file-system/operations.
 import { checkoutVersion } from "../file-system/stable-read.ts";
 import { parseDecision, parseDocument } from "../markdown/parser.ts";
 import { taskWithDetails } from "../markdown/task-body.ts";
-import type { BacklogConfig, Decision, Document, Task, TaskListFilter } from "../types/index.ts";
+import type { Decision, DevKitConfig, Document, Task, TaskListFilter } from "../types/index.ts";
 import { watchConfigFile } from "../utils/config-watcher.ts";
 import { decisionIdKey } from "../utils/decision-id.ts";
 import { documentIdsEqual, documentStoreKey, isDocumentFileSelector } from "../utils/document-id.ts";
@@ -25,7 +25,7 @@ export interface TaskCorpusSnapshot {
 	archivedTasks: Task[];
 	identityIndex?: TaskIdentityIndex;
 	branchStateEntries?: BranchTaskStateEntry[];
-	config?: BacklogConfig | null;
+	config?: DevKitConfig | null;
 }
 
 type TaskLoaderResult = Task[] | TaskCorpusSnapshot;
@@ -48,7 +48,7 @@ export type ContentStoreEvent =
 	| { type: "tasks"; tasks: Task[]; snapshot: ContentSnapshot; version: number }
 	| { type: "documents"; documents: Document[]; snapshot: ContentSnapshot; version: number }
 	| { type: "decisions"; decisions: Decision[]; snapshot: ContentSnapshot; version: number }
-	| { type: "config"; config: BacklogConfig; snapshot: ContentSnapshot; version: number };
+	| { type: "config"; config: DevKitConfig; snapshot: ContentSnapshot; version: number };
 
 export type ContentStoreListener = (event: ContentStoreEvent) => void;
 
@@ -114,7 +114,7 @@ export class ContentStore {
 	private archivedTasks: Task[] = [];
 	private taskIdentityIndex?: TaskIdentityIndex;
 	private branchTaskStateEntries: BranchTaskStateEntry[] = [];
-	private taskCorpusConfig: BacklogConfig | null | undefined;
+	private taskCorpusConfig: DevKitConfig | null | undefined;
 	private cachedDocuments: Document[] = [];
 	private cachedDecisions: Decision[] = [];
 
@@ -149,7 +149,7 @@ export class ContentStore {
 	};
 	private readonly pendingTaskPublications = new Map<string, { root: string; task: Task }>();
 	private publishedRoot: string;
-	private boundBacklogDir: string | null = null;
+	private boundDevKitDir: string | null = null;
 	private closed = false;
 	private readonly deferredRechecks = new Map<string, DeferredRecheck>();
 	private taskBatchDepth = 0;
@@ -544,7 +544,7 @@ export class ContentStore {
 		this.emit({ type: "ready", snapshot, version: this.version });
 	}
 
-	private notifyConfig(config: BacklogConfig): void {
+	private notifyConfig(config: DevKitConfig): void {
 		if (this.closed || !this.initialized) {
 			return;
 		}
@@ -563,7 +563,7 @@ export class ContentStore {
 	}
 
 	private currentRoot(): string {
-		return resolve(this.filesystem.backlogDir);
+		return resolve(this.filesystem.devkitDir);
 	}
 
 	private isPublicationOwnerCurrent(owner: PublicationOwner): boolean {
@@ -587,7 +587,7 @@ export class ContentStore {
 				throw new Error("ContentStore has been disposed.");
 			}
 			const owner: PublicationOwner = { root: this.currentRoot() };
-			if (this.enableWatchers) await this.filesystem.ensureBacklogStructure();
+			if (this.enableWatchers) await this.filesystem.ensureDevKitStructure();
 			if (!this.isPublicationOwnerCurrent(owner)) {
 				continue;
 			}
@@ -647,7 +647,7 @@ export class ContentStore {
 		if (!this.rootWatchersInitialized) {
 			const epoch = this.rootWatcherEpoch + 1;
 			this.rootWatcherEpoch = epoch;
-			this.boundBacklogDir = this.filesystem.backlogDir;
+			this.boundDevKitDir = this.filesystem.devkitDir;
 			try {
 				await this.bindRootWatchers(epoch);
 			} catch (error) {
@@ -705,13 +705,13 @@ export class ContentStore {
 		});
 	}
 
-	private async handleConfigChanged(config: BacklogConfig, bestEffortWatcherBinding = false): Promise<void> {
+	private async handleConfigChanged(config: DevKitConfig, bestEffortWatcherBinding = false): Promise<void> {
 		if (this.closed) return;
 
-		const nextBacklogDir = resolve(this.filesystem.backlogDir);
-		const transitionOwner: PublicationOwner = { root: nextBacklogDir };
-		const previousBacklogDir = this.boundBacklogDir ? resolve(this.boundBacklogDir) : null;
-		const rootChanged = previousBacklogDir !== null && previousBacklogDir !== nextBacklogDir;
+		const nextDevKitDir = resolve(this.filesystem.devkitDir);
+		const transitionOwner: PublicationOwner = { root: nextDevKitDir };
+		const previousDevKitDir = this.boundDevKitDir ? resolve(this.boundDevKitDir) : null;
+		const rootChanged = previousDevKitDir !== null && previousDevKitDir !== nextDevKitDir;
 		const needsRootWatcher = !this.hasCurrentRootWatchers();
 		let transitionEpoch = this.rootWatcherEpoch;
 
@@ -728,7 +728,7 @@ export class ContentStore {
 			)
 				return;
 
-			if (this.enableWatchers) await this.filesystem.ensureBacklogStructure();
+			if (this.enableWatchers) await this.filesystem.ensureDevKitStructure();
 			if (
 				this.closed ||
 				(rootChanged && transitionEpoch !== this.rootWatcherEpoch) ||
@@ -737,7 +737,7 @@ export class ContentStore {
 				return;
 
 			if (rootChanged || needsRootWatcher) {
-				this.boundBacklogDir = nextBacklogDir;
+				this.boundDevKitDir = nextDevKitDir;
 				try {
 					await this.bindRootWatchers(transitionEpoch);
 				} catch (error) {
@@ -875,8 +875,8 @@ export class ContentStore {
 	private hasCurrentRootWatchers(): boolean {
 		return (
 			this.rootWatchersInitialized &&
-			this.boundBacklogDir !== null &&
-			resolve(this.boundBacklogDir) === this.currentRoot()
+			this.boundDevKitDir !== null &&
+			resolve(this.boundDevKitDir) === this.currentRoot()
 		);
 	}
 

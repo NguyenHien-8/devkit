@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { $ } from "bun";
 import { FileSystem } from "../file-system/operations.ts";
-import { resolveBacklogDirectory } from "./devkit-directory.ts";
+import { resolveDevKitDirectory } from "./devkit-directory.ts";
 
 export const DEVKIT_FORCE_PROJECT_ROOT_ENV = "DEVKIT_FORCE_PROJECT_ROOT";
 
@@ -17,13 +17,13 @@ async function fileExists(path: string): Promise<boolean> {
 	}
 }
 
-export type BacklogContext = { kind: "project"; root: string } | { kind: "workspace"; root: string; file: string };
+export type DevKitContext = { kind: "project"; root: string } | { kind: "workspace"; root: string; file: string };
 
 type PrepareProject = (root: string) => Promise<void>;
 
 /** A project or workspace owns its descendants; projects configured in config.yml enter workspace mode. */
-async function backlogContextAt(directory: string, prepare?: PrepareProject): Promise<BacklogContext | null> {
-	const resolution = resolveBacklogDirectory(directory);
+async function devkitContextAt(directory: string, prepare?: PrepareProject): Promise<DevKitContext | null> {
+	const resolution = resolveDevKitDirectory(directory);
 	if (resolution.configPath) {
 		// During a 1.x upgrade several commands may be waiting for the same project.
 		// Read `projects` only after that wait, when it can no longer mean task categories.
@@ -40,11 +40,11 @@ async function backlogContextAt(directory: string, prepare?: PrepareProject): Pr
 	return null;
 }
 
-export async function findBacklogContext(startDir: string, prepare?: PrepareProject): Promise<BacklogContext | null> {
+export async function findDevKitContext(startDir: string, prepare?: PrepareProject): Promise<DevKitContext | null> {
 	const home = resolve(homedir());
 	let current = resolve(startDir);
 	while (true) {
-		const context = await backlogContextAt(current, prepare);
+		const context = await devkitContextAt(current, prepare);
 		if (context) return context;
 		// Stop at an uninitialized Git repository or submodule boundary so foreign repos never leak into parent superprojects.
 		if (existsSync(join(current, ".git"))) return null;
@@ -57,7 +57,7 @@ export async function findBacklogContext(startDir: string, prepare?: PrepareProj
 		try {
 			const result = await $`git rev-parse --show-toplevel`.cwd(startDir).quiet();
 			const root = result.stdout.toString().trim();
-			if (root) return await backlogContextAt(root, prepare);
+			if (root) return await devkitContextAt(root, prepare);
 		} catch {
 			// Ignore Git lookup errors outside worktrees.
 		}
@@ -65,8 +65,8 @@ export async function findBacklogContext(startDir: string, prepare?: PrepareProj
 	return null;
 }
 
-export async function findBacklogRoot(startDir: string): Promise<string | null> {
-	const context = await findBacklogContext(startDir);
+export async function findDevKitRoot(startDir: string): Promise<string | null> {
+	const context = await findDevKitContext(startDir);
 	return context?.kind === "project" ? context.root : null;
 }
 
@@ -76,7 +76,7 @@ export async function getProjectRoot(startDir: string): Promise<string | null> {
 	if (cachedProjectRoot !== undefined) {
 		return cachedProjectRoot;
 	}
-	cachedProjectRoot = await findBacklogRoot(startDir);
+	cachedProjectRoot = await findDevKitRoot(startDir);
 	return cachedProjectRoot;
 }
 

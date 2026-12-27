@@ -2,9 +2,11 @@
 
 Full command reference for DevKit. For getting started, see [README.md](README.md).
 
-All examples use the `devkit` command, available after installing the `devkit` package globally (`npm i -g devkit`) or as a project dependency. For one-off runs without installing, use the full package name — `npx devkit <command>`, e.g. `npx devkit board`; without an install, `npx devkit` resolves to an unrelated third-party npm package, not this tool.
+Download the executable for your OS and CPU from [GitHub Releases](https://github.com/NguyenHien-8/devkit/releases) and compare its SHA-256 with the entry in `SHA256SUMS`. Rename the file to `devkit` on Linux and macOS or `devkit.exe` on Windows. On Linux and macOS, run `chmod +x devkit`. Put the file in a directory on your `PATH` and run `devkit --version`. For a local build, see [Development](DEVELOPMENT.md).
 
 ## Project Setup
+
+For new projects, `devkit init "My Project" --defaults --task-prefix DEV` creates IDs such as `DEV-1`. Keep the current prefix when reopening an existing project.
 
 | Action      | Example                                              |
 |-------------|------------------------------------------------------|

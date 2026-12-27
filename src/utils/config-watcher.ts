@@ -1,11 +1,11 @@
 import { type FSWatcher, unwatchFile, watch, watchFile } from "node:fs";
 import { basename, dirname } from "node:path";
 import type { Core } from "../core/devkit.ts";
-import { BacklogDirectoryChangedError, type FileSystem } from "../file-system/operations.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import { DevKitDirectoryChangedError, type FileSystem } from "../file-system/operations.ts";
+import type { DevKitConfig } from "../types/index.ts";
 
 export interface ConfigWatcherCallbacks {
-	onConfigChanged?: (config: BacklogConfig | null) => void | Promise<void>;
+	onConfigChanged?: (config: DevKitConfig | null) => void | Promise<void>;
 }
 
 interface ConfigWatcherHandle {
@@ -43,11 +43,14 @@ const RECOGNIZED_CONFIG_KEYS = new Set([
 	"onStatusChange",
 	"on_status_change",
 	"task_prefix",
+	"devkit_directory",
+	"devkit_data_version",
+	"backlog_data_version",
 	"backlog_directory",
 	"backlogDirectory",
 ]);
 
-function hasValidExplicitValues(content: string, config: BacklogConfig): boolean {
+function hasValidExplicitValues(content: string, config: DevKitConfig): boolean {
 	for (const rawLine of content.split(/\r?\n/)) {
 		const line = rawLine.trim();
 		if (!line || line.startsWith("#")) continue;
@@ -79,7 +82,7 @@ function hasValidExplicitValues(content: string, config: BacklogConfig): boolean
 	return true;
 }
 
-function isUsableConfig(config: BacklogConfig | null, content: string): config is BacklogConfig {
+function isUsableConfig(config: DevKitConfig | null, content: string): config is DevKitConfig {
 	return Boolean(
 		config?.projectName.trim() &&
 			Array.isArray(config.statuses) &&
@@ -132,11 +135,11 @@ export function watchConfigFile(filesystem: FileSystem, callbacks: ConfigWatcher
 				if (stopped || eventGeneration !== generation) {
 					return;
 				}
-				let published: BacklogConfig | null = config;
+				let published: DevKitConfig | null = config;
 				try {
 					if (!filesystem.publishConfig(config, configPath, secondContent)) continue;
 				} catch (error) {
-					if (!(error instanceof BacklogDirectoryChangedError)) throw error;
+					if (!(error instanceof DevKitDirectoryChangedError)) throw error;
 					// Tell workspace readers to refresh the error, while observers stay on their original records.
 					published = null;
 				}

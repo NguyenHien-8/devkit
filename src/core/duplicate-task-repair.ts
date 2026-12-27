@@ -348,12 +348,12 @@ async function findReferenceReviews(core: Core, groupIds: string[]): Promise<Dup
 	let files: string[];
 	try {
 		files = await Array.fromAsync(
-			new Bun.Glob("**/*.md").scan({ cwd: core.filesystem.backlogDir, followSymlinks: true }),
+			new Bun.Glob("**/*.md").scan({ cwd: core.filesystem.devkitDir, followSymlinks: true }),
 		);
 	} catch (error) {
 		return {
 			references: [],
-			failures: [`Reference scan failed under ${core.filesystem.backlogDirName}: ${errorMessage(error)}`],
+			failures: [`Reference scan failed under ${core.filesystem.devkitDirName}: ${errorMessage(error)}`],
 		};
 	}
 
@@ -361,10 +361,10 @@ async function findReferenceReviews(core: Core, groupIds: string[]): Promise<Dup
 	const failures: string[] = [];
 	const numericTokenPattern = /\b[A-Za-z]+-\d+(?:\.\d+)*\b/g;
 	for (const file of files.sort((left, right) => left.localeCompare(right))) {
-		const projectPath = normalizeRelativePath(core.filesystem.rootDir, join(core.filesystem.backlogDir, file));
+		const projectPath = normalizeRelativePath(core.filesystem.rootDir, join(core.filesystem.devkitDir, file));
 		let content: string;
 		try {
-			content = await Bun.file(join(core.filesystem.backlogDir, file)).text();
+			content = await Bun.file(join(core.filesystem.devkitDir, file)).text();
 		} catch (error) {
 			failures.push(`Reference scan could not read ${projectPath}: ${errorMessage(error)}`);
 			continue;
@@ -813,8 +813,8 @@ export async function findLocalDuplicateContentIds(
 		core.filesystem.listDecisions(unreadableDecisions),
 		core.filesystem.listArchivedDecisions(unreadableArchivedDecisions),
 	]);
-	const backlogDir = core.filesystem.backlogDirName;
-	const locate = (dir: string, path: string) => (path ? `${backlogDir}/${dir}/${path}` : `${backlogDir}/${dir}`);
+	const devkitDir = core.filesystem.devkitDirName;
+	const locate = (dir: string, path: string) => (path ? `${devkitDir}/${dir}/${path}` : `${devkitDir}/${dir}`);
 
 	const docItems: ContentDuplicateRecordItem[] = [
 		...docs

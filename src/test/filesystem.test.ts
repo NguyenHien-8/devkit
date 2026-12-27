@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Core } from "../core/devkit.ts";
 import { FileSystem } from "../file-system/operations.ts";
 import { serializeTask } from "../markdown/serializer.ts";
-import type { BacklogConfig, Decision, Document, Task } from "../types/index.ts";
+import type { Decision, DevKitConfig, Document, Task } from "../types/index.ts";
 import { createUniqueTestDir, safeCleanup } from "./test-utils.ts";
 
 let TEST_DIR: string;
@@ -16,14 +16,14 @@ describe("FileSystem", () => {
 	beforeEach(async () => {
 		TEST_DIR = createUniqueTestDir("test-devkit");
 		filesystem = new FileSystem(TEST_DIR);
-		await filesystem.ensureBacklogStructure();
+		await filesystem.ensureDevKitStructure();
 	});
 
 	afterEach(async () => {
 		await safeCleanup(TEST_DIR);
 	});
 
-	describe("ensureBacklogStructure", () => {
+	describe("ensureDevKitStructure", () => {
 		it("should create all required directories", async () => {
 			const expectedDirs = [
 				join(TEST_DIR, "devkit"),
@@ -77,7 +77,7 @@ describe("FileSystem", () => {
 				);
 				const oneDriveFilesystem = new MockedFileSystem(projectDir);
 
-				await oneDriveFilesystem.ensureBacklogStructure();
+				await oneDriveFilesystem.ensureDevKitStructure();
 
 				for (const dir of expectedDirs) {
 					const stats = await stat(dir);
@@ -90,9 +90,9 @@ describe("FileSystem", () => {
 
 		it("should not ignore EEXIST when the path is not a directory", async () => {
 			const projectDir = join(TEST_DIR, "file-conflict-project");
-			const backlogDir = join(projectDir, "devkit");
-			const tasksPath = join(backlogDir, "tasks");
-			await mkdir(backlogDir, { recursive: true });
+			const devkitDir = join(projectDir, "devkit");
+			const tasksPath = join(devkitDir, "tasks");
+			await mkdir(devkitDir, { recursive: true });
 			await Bun.write(tasksPath, "not a directory");
 
 			const realMkdir = fsPromises.mkdir;
@@ -110,7 +110,7 @@ describe("FileSystem", () => {
 				const { FileSystem: MockedFileSystem } = await import(`../file-system/operations.ts?eexist-file=${Date.now()}`);
 				const conflictFilesystem = new MockedFileSystem(projectDir);
 
-				await expect(conflictFilesystem.ensureBacklogStructure()).rejects.toMatchObject({ code: "EEXIST" });
+				await expect(conflictFilesystem.ensureDevKitStructure()).rejects.toMatchObject({ code: "EEXIST" });
 			} finally {
 				mkdirSpy.mockRestore();
 			}
@@ -325,7 +325,7 @@ Invalid content`,
 		});
 
 		it("should promote a draft to the configured default status", async () => {
-			const customConfig: BacklogConfig = {
+			const customConfig: DevKitConfig = {
 				projectName: "Custom Default Status Project",
 				defaultStatus: "Ready",
 				statuses: ["Ready", "In Progress", "Done"],
@@ -367,7 +367,7 @@ Invalid content`,
 
 		it("should promote draft with custom task prefix", async () => {
 			// Configure custom task prefix
-			const customConfig: BacklogConfig = {
+			const customConfig: DevKitConfig = {
 				projectName: "Custom Prefix Project",
 				statuses: ["To Do", "In Progress", "Done"],
 				labels: [],
@@ -439,7 +439,7 @@ Invalid content`,
 	});
 
 	describe("config operations", () => {
-		const sampleConfig: BacklogConfig = {
+		const sampleConfig: DevKitConfig = {
 			projectName: "Test Project",
 			defaultAssignee: ["@admin"],
 			defaultStatus: "To Do",
@@ -459,14 +459,14 @@ Invalid content`,
 		it("should return null for missing config", async () => {
 			// Create a fresh filesystem without any config
 			const freshFilesystem = new FileSystem(join(TEST_DIR, "fresh"));
-			await freshFilesystem.ensureBacklogStructure();
+			await freshFilesystem.ensureDevKitStructure();
 
 			const config = await freshFilesystem.loadConfig();
 			expect(config).toBeNull();
 		});
 
 		it("should handle defaultReporter field", async () => {
-			const cfg: BacklogConfig = {
+			const cfg: DevKitConfig = {
 				projectName: "Reporter",
 				defaultReporter: "@author",
 				statuses: ["To Do"],
@@ -833,7 +833,7 @@ Invalid content`,
 		});
 
 		it("should handle config with minimal fields", async () => {
-			const minimalConfig: BacklogConfig = {
+			const minimalConfig: DevKitConfig = {
 				projectName: "Minimal Project",
 				statuses: ["To Do", "Done"],
 				labels: [],

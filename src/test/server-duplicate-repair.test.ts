@@ -4,12 +4,12 @@ import { join } from "node:path";
 import { Core } from "../core/devkit.ts";
 import type { DuplicateRepairPlan, DuplicateRepairResult } from "../core/duplicate-task-repair.ts";
 import { serializeTask } from "../markdown/serializer.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import type { SearchResult, Task } from "../types/index.ts";
 import { createUniqueTestDir, retry, safeCleanup, sleep, standaloneProjectOf, withTimeout } from "./test-utils.ts";
 
 let testDir: string;
-let server: BacklogServer | null = null;
+let server: DevKitServer | null = null;
 let serverPort = 0;
 let setupCore: Core;
 
@@ -34,12 +34,12 @@ beforeEach(async () => {
 	testDir = createUniqueTestDir("server-duplicate-repair");
 	await mkdir(testDir, { recursive: true });
 	setupCore = new Core(testDir);
-	setupCore.filesystem.setBacklogDirectory("planning/custom-devkit");
+	setupCore.filesystem.setDevKitDirectory("planning/custom-devkit");
 	setupCore.filesystem.setConfigLocation("root");
-	await setupCore.filesystem.ensureBacklogStructure();
+	await setupCore.filesystem.ensureDevKitStructure();
 	await setupCore.filesystem.saveConfig({
 		projectName: "Server duplicate repair",
-		backlogDirectory: "planning/custom-devkit",
+		devkitDirectory: "planning/custom-devkit",
 		statuses: ["To Do", "In Progress", "Done"],
 		labels: [],
 		dateFormat: "YYYY-MM-DD",
@@ -54,7 +54,7 @@ beforeEach(async () => {
 		serializeTask(makeTask("TASK-001", "Gamma")),
 	);
 
-	server = new BacklogServer(testDir);
+	server = new DevKitServer(testDir);
 	await server.start(0, false);
 	serverPort = server.getPort() ?? 0;
 	await retry(async () => {

@@ -6,7 +6,7 @@ import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
 import { openWorkspaceRecords } from "../core/workspace-records.ts";
 import { readWorkspaceProjects } from "../file-system/workspace.ts";
-import { BacklogServer } from "../server/index.ts";
+import { DevKitServer } from "../server/index.ts";
 import { projectIdFromPath, projectPageBase } from "../web/lib/workspace.ts";
 import { getTestCliPath } from "./test-cli.ts";
 import { createTestDirOutsideRepository, initializeFilesystemTestProject, safeCleanup } from "./test-utils.ts";
@@ -15,8 +15,8 @@ let root: string;
 let workspaceDir: string;
 let file: string;
 let origin: string;
-let server: BacklogServer;
-let standalone: BacklogServer | undefined;
+let server: DevKitServer;
+let standalone: DevKitServer | undefined;
 let project: Core;
 
 beforeEach(async () => {
@@ -28,7 +28,7 @@ beforeEach(async () => {
 	await writeFile(file, "backlog_directory: records\nprojects:\n  - ../api\n");
 	project = new Core(checkout);
 	await initializeFilesystemTestProject(project, "API");
-	server = new BacklogServer({ root: workspaceDir, file, projects: await readWorkspaceProjects(workspaceDir) });
+	server = new DevKitServer({ root: workspaceDir, file, projects: await readWorkspaceProjects(workspaceDir) });
 	await server.start(0, false);
 	origin = `http://127.0.0.1:${server.getPort()}`;
 });
@@ -147,7 +147,7 @@ it("reads and edits superproject records separately and moves only the selected 
 	expect(await (await fetch(`${origin}/workspace/api/decisions/${moved.id}`)).json()).toMatchObject({
 		decision: "Keep the original outcome",
 	});
-	standalone = new BacklogServer(project.filesystem.rootDir);
+	standalone = new DevKitServer(project.filesystem.rootDir);
 	await standalone.start(0, false);
 	const direct = `http://127.0.0.1:${standalone.getPort()}`;
 	expect((await fetch(`${direct}/workspace/api/record-index`)).status).toBe(404);
@@ -248,7 +248,7 @@ it("serves shared docs and decisions for an intermediate superproject without cr
 		"project_name: Domain\nfilesystem_only: true\nprojects:\n  - ../api\n",
 	);
 	await writeFile(file, "backlog_directory: records\nprojects:\n  - ../domain\n");
-	server = new BacklogServer({ root: workspaceDir, file, projects: await readWorkspaceProjects(workspaceDir) });
+	server = new DevKitServer({ root: workspaceDir, file, projects: await readWorkspaceProjects(workspaceDir) });
 	await server.start(0, false);
 	origin = `http://127.0.0.1:${server.getPort()}`;
 

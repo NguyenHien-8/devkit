@@ -41,7 +41,7 @@ async function writeTask(directory: string, filename: string, task: Task): Promi
 beforeEach(async () => {
 	testDir = createUniqueTestDir("duplicate-task-repair");
 	core = new Core(testDir);
-	await core.filesystem.ensureBacklogStructure();
+	await core.filesystem.ensureDevKitStructure();
 	await core.filesystem.saveConfig({
 		projectName: "Duplicate repair",
 		statuses: ["To Do", "In Progress", "Done"],
@@ -728,7 +728,7 @@ describe("duplicate task repair", () => {
 	it.skipIf(process.platform === "win32")("blocks repair when a reference file cannot be read", async () => {
 		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
 		await writeTask(core.filesystem.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
-		const docsDir = join(core.filesystem.backlogDir, "docs");
+		const docsDir = join(core.filesystem.devkitDir, "docs");
 		const unreadablePath = join(docsDir, "unreadable.md");
 		await mkdir(docsDir, { recursive: true });
 		await Bun.write(unreadablePath, "See TASK-1");

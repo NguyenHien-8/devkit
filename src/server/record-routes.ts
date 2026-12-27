@@ -30,7 +30,7 @@ const SERVED_ASSET_MIMES: Record<string, string> = {
 	js: "application/javascript",
 };
 
-export async function serveBacklogAsset(core: Core, basePath: string, req: Request): Promise<Response> {
+export async function serveDevKitAsset(core: Core, basePath: string, req: Request): Promise<Response> {
 	try {
 		const url = new URL(req.url);
 		const pathname = decodeURIComponent(url.pathname || "");
@@ -40,8 +40,8 @@ export async function serveBacklogAsset(core: Core, basePath: string, req: Reque
 		const relPath = pathname.slice(prefix.length);
 		if (!relPath || relPath.includes("..")) return new Response("Not Found", { status: 404 });
 
-		const backlogRoot = dirname(core.filesystem.docsDir);
-		const assetsRoot = resolve(backlogRoot, "assets");
+		const devkitRoot = dirname(core.filesystem.docsDir);
+		const assetsRoot = resolve(devkitRoot, "assets");
 		const filePath = resolve(assetsRoot, ...relPath.split("/"));
 		if (!isWithin(assetsRoot, filePath)) return new Response("Not Found", { status: 404 });
 
@@ -488,7 +488,7 @@ export class BrowserRecords {
 				POST: async (req: Request) => await this.handleUploadAsset(req),
 			},
 			"/assets/*": {
-				GET: async (req: Request) => serveBacklogAsset(await this.getCore(), this.basePath, req),
+				GET: async (req: Request) => serveDevKitAsset(await this.getCore(), this.basePath, req),
 			},
 			"/api/decision-statuses": {
 				GET: async () => {

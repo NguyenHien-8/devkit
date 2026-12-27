@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import { type BacklogConfig, EntityType } from "../../types";
+import { type DevKitConfig, EntityType } from "../../types";
 import { getPrefixForType } from "../../utils/prefix-config";
 import { projectPageBase } from "../lib/workspace";
 import { useBrowserAccess } from "./BrowserAccessContext";
@@ -21,7 +21,7 @@ type ConfiguredProject = { name: string; taskPrefix: string } | "loading";
 const ConfiguredProjectContext = createContext<ConfiguredProject | null>(null);
 
 /** The pages of a project (AppContent) share the name and the task prefix of the configuration they loaded. */
-export function ProjectProvider({ config, children }: { config: BacklogConfig | null; children: ReactNode }) {
+export function ProjectProvider({ config, children }: { config: DevKitConfig | null; children: ReactNode }) {
 	const configured = useMemo<ConfiguredProject>(
 		() => (config ? { name: config.projectName, taskPrefix: getPrefixForType(EntityType.Task, config) } : "loading"),
 		[config],

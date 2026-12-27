@@ -279,8 +279,8 @@ async function copyReferencedAssetsToDestination(
 		return { copiedSourceFiles, destAssetPaths, renamedAssets };
 	}
 
-	const sourceAssetsDir = join(sourceCore.filesystem.backlogDir, "assets");
-	const destAssetsDir = join(destCore.filesystem.backlogDir, "assets");
+	const sourceAssetsDir = join(sourceCore.filesystem.devkitDir, "assets");
+	const destAssetsDir = join(destCore.filesystem.devkitDir, "assets");
 	for (const filename of filenames) {
 		const sourcePath = join(sourceAssetsDir, filename);
 		let bytes: Buffer;

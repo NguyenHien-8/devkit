@@ -6,7 +6,7 @@ import { Core } from "../src/core/devkit.ts";
 import { initializeProject } from "../src/core/init.ts";
 import { serializeTask } from "../src/markdown/serializer.ts";
 import { taskWithDetails } from "../src/markdown/task-body.ts";
-import { BacklogServer } from "../src/server/index.ts";
+import { DevKitServer } from "../src/server/index.ts";
 import type { Task } from "../src/types/index.ts";
 
 const DEFAULTS = {
@@ -456,7 +456,7 @@ function coreSurface(projectRoot: string): BenchmarkSurface {
 }
 
 function webSurface(projectRoot: string): BenchmarkSurface {
-	const server = new BacklogServer(projectRoot);
+	const server = new DevKitServer(projectRoot);
 	const project = server.standaloneProject;
 	if (!project) throw new Error("Benchmark requires a standalone project.");
 	const instrumentation = instrumentCore(project.core);

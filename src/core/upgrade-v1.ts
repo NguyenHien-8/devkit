@@ -8,7 +8,7 @@ import { readStableDirectories } from "../file-system/stable-read.ts";
 import { markdownHeader } from "../markdown/document-file.ts";
 import { patchFrontmatter } from "../markdown/frontmatter.ts";
 import { parseMarkdown } from "../markdown/parser.ts";
-import type { BacklogConfig } from "../types/index.ts";
+import type { DevKitConfig } from "../types/index.ts";
 import { documentIdKey } from "../utils/document-id.ts";
 import { canonicalTaskId, extractDraftIdFromFilename, extractTaskIdFromFilename } from "../utils/task-path.ts";
 import { isTerminalStatus } from "../utils/terminal-status.ts";
@@ -38,7 +38,7 @@ function mergeLabels(labels: unknown, additions: string[]): string[] {
 
 /** A real directory or an explicit path is a mount. Only a category used by a 1.x task
  * identifies a list of bare names as the old project vocabulary, including unused names. */
-function categorySettings(fs: FileSystem, config: BacklogConfig, used: Set<string>) {
+function categorySettings(fs: FileSystem, config: DevKitConfig, used: Set<string>) {
 	const projects = config.projects ?? [];
 	const isCategory = (name: string) => used.has(name.toLowerCase());
 	if (!projects.some(isCategory)) return;
@@ -80,7 +80,7 @@ async function readRecords<T extends { path: string }>(files: T[]) {
 async function readProjectRecords(fs: FileSystem) {
 	const folders = await fs.taskAndDocumentFolders();
 	return readStableDirectories(
-		fs.backlogDir,
+		fs.devkitDir,
 		folders,
 		async (directoriesUnchanged) => {
 			const unreadable: string[] = [];
@@ -110,7 +110,7 @@ function requireId({ path, frontmatter }: Pick<TaskRecord, "path" | "frontmatter
  * A task stays when its ID is not clear: another file has the same ID, inside or in its filename, or its own filename has
  * another ID. It also stays when its filename is already taken in `completed`. A person must repair these tasks first.
  * Only the move waits: `planTasks` still converts the 1.x fields of a task that stays. */
-function planCompletedMoves(fs: FileSystem, config: BacklogConfig, records: TaskRecord[]) {
+function planCompletedMoves(fs: FileSystem, config: DevKitConfig, records: TaskRecord[]) {
 	const tasks = records.filter(({ draft }) => !draft);
 	const finished = tasks.filter(
 		({ path, frontmatter }) =>
@@ -144,7 +144,7 @@ function planCompletedMoves(fs: FileSystem, config: BacklogConfig, records: Task
 	return { completedPaths, duplicateIds: [...duplicateIds], filenameConflicts };
 }
 
-function planTasks(fs: FileSystem, config: BacklogConfig, records: TaskRecord[], completedPaths: Map<string, string>) {
+function planTasks(fs: FileSystem, config: DevKitConfig, records: TaskRecord[], completedPaths: Map<string, string>) {
 	const changes: RecordChange[] = [];
 	const categories = new Set<string>();
 	for (const { path, draft, before, header, frontmatter } of records) {
@@ -225,11 +225,11 @@ function dataVersionAtLeast(version: string | undefined, minimum: string): boole
 	return /^v?\d+\.\d+\.\d+$/.test(stored) && Bun.semver.order(stored, minimum) >= 0;
 }
 
-export function isV1UpgradeComplete(config: BacklogConfig | null): boolean {
+export function isV1UpgradeComplete(config: DevKitConfig | null): boolean {
 	return dataVersionAtLeast(config?.dataVersion, "v2.0.0");
 }
 
-export function isProjectDataCurrent(config: BacklogConfig | null | undefined): boolean {
+export function isProjectDataCurrent(config: DevKitConfig | null | undefined): boolean {
 	return dataVersionAtLeast(config?.dataVersion, DEVKIT_DATA_VERSION);
 }
 
@@ -265,8 +265,8 @@ async function planV1Upgrade(fs: FileSystem, configPath: string, configText: str
 /** Run before choosing project or workspace behavior. Record completion last so a failed run can resume. */
 export async function upgradeV1Project(root: string, mode: UpgradeMode = "startup") {
 	const fs = new FileSystem(root);
-	const { configPath, backlogPath } = fs.resolveBacklogDirectoryInfo();
-	if (!configPath || !backlogPath || !existsSync(backlogPath)) return;
+	const { configPath, devkitPath } = fs.resolveDevKitDirectoryInfo();
+	if (!configPath || !devkitPath || !existsSync(devkitPath)) return;
 	const initial = fs.parseConfig(await readFile(configPath, "utf8"), "1.x");
 	if (isProjectDataCurrent(initial)) return;
 
@@ -300,8 +300,8 @@ export async function upgradeV1Project(root: string, mode: UpgradeMode = "startu
 		// A missed record would keep its 1.x fields forever, so only a quiet read counts. In a busy project the next command
 		// tries again.
 		if (!plan.pending && plan.quiet && mode === "startup") {
-			const completed = patchConfigValues(configText, configPath, { backlog_data_version: DEVKIT_DATA_VERSION });
-			await fs.writeRecordIfUnchanged(configPath, configText, completed, "backlog_data_version");
+			const completed = patchConfigValues(configText, configPath, { devkit_data_version: DEVKIT_DATA_VERSION });
+			await fs.writeRecordIfUnchanged(configPath, configText, completed, "devkit_data_version");
 			configText = completed;
 		}
 		return { records, changedConfig: configText !== source, pending: plan.pending };

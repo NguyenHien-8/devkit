@@ -125,7 +125,7 @@ export class BrowserProject {
 		mountedProject?: (id: string) => Core | undefined,
 	) {
 		this.core = new Core(projectPath, { enableWatchers: !id, workspaceRoot, mountedProject });
-		if (id) this.core.filesystem.pinBacklogDirectory();
+		if (id) this.core.filesystem.pinDevKitDirectory();
 		this.basePath = id ? projectPageBase(id) : "";
 	}
 
@@ -1342,15 +1342,15 @@ export class BrowserProject {
 	private async handleGetStatus(): Promise<Response> {
 		try {
 			const config = await this.core.filesystem.loadConfig();
-			const backlogResolution = this.core.filesystem.resolveBacklogDirectoryInfo();
+			const devkitResolution = this.core.filesystem.resolveDevKitDirectoryInfo();
 			return Response.json({
 				initialized: !!config,
 				defaultProjectName: defaultProjectName(this.core.filesystem.rootDir, config),
 				projectPath: this.core.filesystem.rootDir,
-				backlogDirectory: backlogResolution.backlogDir,
-				backlogDirectorySource: backlogResolution.source,
-				configLocation: backlogResolution.configSource,
-				rootConfigPath: backlogResolution.rootConfigPath,
+				backlogDirectory: devkitResolution.devkitDir,
+				backlogDirectorySource: devkitResolution.source,
+				configLocation: devkitResolution.configSource,
+				rootConfigPath: devkitResolution.rootConfigPath,
 			});
 		} catch (error) {
 			console.error("Error getting status:", error);
@@ -1370,8 +1370,8 @@ export class BrowserProject {
 		try {
 			const body = await req.json();
 			const projectName = typeof body.projectName === "string" ? body.projectName.trim() : "";
-			const backlogDirectory = typeof body.backlogDirectory === "string" ? body.backlogDirectory.trim() : undefined;
-			const backlogDirectorySource =
+			const devkitDirectory = typeof body.backlogDirectory === "string" ? body.backlogDirectory.trim() : undefined;
+			const devkitDirectorySource =
 				body.backlogDirectorySource === "devkit" ||
 				body.backlogDirectorySource === ".devkit" ||
 				body.backlogDirectorySource === "custom"
@@ -1405,8 +1405,8 @@ export class BrowserProject {
 			// Call shared core init function
 			const result = await initializeProject(this.core, {
 				projectName,
-				backlogDirectory,
-				backlogDirectorySource,
+				devkitDirectory,
+				devkitDirectorySource,
 				configLocation,
 				filesystemOnly,
 				advancedConfig,
