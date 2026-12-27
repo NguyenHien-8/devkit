@@ -92,7 +92,7 @@
     "backlog",
     "agents"
   ],
-  "license": "MIT",
+  "license": "AGPL-3.0",
   "trustedDependencies": [
     "@biomejs/biome",
     "bun",
@@ -107,6 +107,6 @@
   },
   "private": true,
   "contributors": [
-    "Alex Gavrilescu (https://github.com/MrLesk)"
+    "Alex Gavrilescu (https://github.com/NguyenHien-8)"
   ]
 }
