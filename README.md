@@ -306,15 +306,6 @@ Every new task inherits these checks by default (add more with `--dod` or skip d
 | **[DEVELOPMENT.md](DEVELOPMENT.md)** | Building from source, running tests, and contributing to DevKit |
 | **[Running as a Service](devkit/docs/doc-003%20-%20Running-DevKit-Browser-as-a-Service.md)** | Keeping `devkit browser` running automatically in the background |
 
----
-
-## Talks & Community
-
-- **Devoxx Belgium 2025:** [The spec-driven agent workflow behind DevKit, live on stage](https://www.youtube.com/watch?v=LSoDQU_9MMA)
-- **AI Engineer Code Summit 2025:** [DevKit: task management for AI agents](https://www.youtube.com/watch?v=zMXKhhwiCIc)
-- **Talk slides:** [mrlesk.com/talks](https://mrlesk.com/talks)
-- **VS Code extension:** [vscode-devkit-md](https://marketplace.visualstudio.com/items?itemName=ysamlan.vscode-backlog-md) ([ysamlan/vscode-devkit-md](https://github.com/ysamlan/vscode-backlog-md))
-
 ## License
 
 DevKit is released under the **AGPL-3.0 License**: do anything, just give credit. See [LICENSE](LICENSE).
