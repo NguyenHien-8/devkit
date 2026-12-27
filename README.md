@@ -1,20 +1,14 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/lockup-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/lockup-light.svg">
-    <img src=".github/assets/lockup-light.svg" alt="DevKit" width="300">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/devkit-lockup-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/devkit-lockup-light.svg">
+    <img src=".github/assets/devkit-lockup-light.svg" alt="DevKit" width="300">
   </picture>
 </p>
 
 <p align="center">
   <strong>Markdown-native Task Manager &amp; Kanban board for any Git repository.</strong><br>
   AI agents write the code. You review the tasks: before, during, and after.
-</p>
-
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/NguyenHien-8/devkit" alt="AGPL-3.0 license"></a>
-  <a href="https://github.com/NguyenHien-8/devkit/stargazers"><img src="https://img.shields.io/github/stars/NguyenHien-8/devkit?color=008A93&label=stars" alt="GitHub stars"></a>
-  <a href="https://github.com/NguyenHien-8/devkit/releases"><img src="https://img.shields.io/github/v/release/NguyenHien-8/devkit" alt="Release"></a>
 </p>
 
 <p align="center">
