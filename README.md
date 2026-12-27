@@ -5,18 +5,20 @@
     <img src=".github/assets/devkit-lockup-light.svg" alt="DevKit" width="300">
   </picture>
 </p>
-
+X
 <p align="center">
   <strong>Markdown-native Task Manager &amp; Kanban board for any Git repository.</strong><br>
   AI agents write the code. You review the tasks: before, during, and after.
 </p>
 
 <p align="center">
-  <a href="https://nguyenhien-8.github.io/devkit/devkit/"><img src=".github/assets/explore-live-devkit.svg" alt="Explore the live board" width="244" height="48"></a>
-</p>
-
-<p align="center">
-  <a href="https://nguyenhien-8.github.io/devkit/architecture/auto/">Live Groma architecture map</a> &middot;
+  <a href="https://nguyenhien-8.github.io/devkit/devkit/">
+    <img src=".github/assets/explore-live-devkit.svg" alt="Explore the live board" width="244" height="48">
+  </a>
+  &nbsp;
+  <a href="https://nguyenhien-8.github.io/devkit/architecture/auto/">
+    <img src=".github/assets/live-groma-architecture.svg" alt="Live Groma architecture map" width="304" height="48">
+  </a>
 </p>
 
 DevKit turns any repo or multi-repo workspace into a **self-contained project board** backed by plain Markdown files in Git. Every task, plan, decision, and doc lives next to your code and stays easy to read for you, your team, and any coding agent.
