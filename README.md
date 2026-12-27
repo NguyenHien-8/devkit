@@ -5,7 +5,7 @@
     <img src=".github/assets/devkit-lockup-light.svg" alt="DevKit" width="300">
   </picture>
 </p>
-X
+
 <p align="center">
   <strong>Markdown-native Task Manager &amp; Kanban board for any Git repository.</strong><br>
   AI agents write the code. You review the tasks: before, during, and after.
