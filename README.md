@@ -67,14 +67,6 @@ Run `devkit browser` for the full browser interface: **Waiting for you** inbox, 
 
 Stay in your shell with `devkit board` (or `devkit`). Use the arrow keys to select a task, `Enter` to open its details, `M` to move it, and `E` to edit it. Press `P` to filter by priority, `G` for milestone lanes, or `V` for Flow. With milestone lanes on, `M` can also move a task to another milestone. Switch tabs with `Tab` or `1`-`9`, change workspace projects with `R`, and press `Ctrl+G` inside a task to view linked architecture. In a workspace, `devkit` starts on the Overview and `devkit board` shows the tasks of all projects on one read-only board, where `Enter` opens a task in its own project.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" type="image/gif" srcset=".github/assets/tui-dark.gif">
-    <source media="(prefers-color-scheme: light)" type="image/gif" srcset=".github/assets/tui-light.gif">
-    <img src=".github/assets/tui-light.gif" alt="DevKit terminal Kanban board showing how to open a task, review its acceptance criteria, move it to In Progress, and filter by high priority" width="100%">
-  </picture>
-</p>
-
 ### CLI & JSON
 
 Every interactive action maps directly to simple CLI commands with clean `--json` output for scripts and agents:
@@ -179,14 +171,6 @@ Opening the workspace finds nested repos automatically and gives you:
 ## DevKit + Groma.md
 
 DevKit keeps specs, plans, and code easy to review. [Groma.md](https://groma.md) adds the architecture: it scans your repo into a live C4 map saved next to your code as an [Open Knowledge Format 0.2](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md) bundle and reads your DevKit tasks directly.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/groma-map-dark.webp">
-    <source media="(prefers-color-scheme: light)" srcset=".github/groma-map-light.webp">
-    <img src=".github/groma-map-light.webp" alt="DevKit's own architecture in Groma.md with DevKit tasks pinned to the components they touch and one task selected" width="100%">
-  </picture>
-</p>
 
 - **Tasks pinned to components:** link any task to a planned or existing component with `devkit task edit TASK-1 --add-ref checkout-form` to see where the work lands.
 - **Two-way navigation in the Web UI:** click a Groma reference in a task to jump to that component in the **Architecture** tab, and click any task pin on the map to open its task side panel.
