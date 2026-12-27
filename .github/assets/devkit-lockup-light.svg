@@ -1,9 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 335 120" role="img" aria-label="DevKit">
   <title>DevKit</title>
-  <desc>DevKit wordmark with a hexagonal module outline and a terminal prompt.</desc>
-  <g transform="translate(12 16)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M39.5 5.8Q44 3.2 48.5 5.8L77.5 22.5Q82 25.1 82 30.3V57.7Q82 62.9 77.5 65.5L48.5 82.2Q44 84.8 39.5 82.2L10.5 65.5Q6 62.9 6 57.7V30.3Q6 25.1 10.5 22.5Z" stroke="#0E3149" stroke-width="6.5"/>
-    <path d="m25 33 12 11-12 11m21 0h16" stroke="#008A93" stroke-width="6.5"/>
+  <desc>DevKit wordmark with a connected three-stage roadmap icon.</desc>
+  <g transform="translate(10 16)">
+    <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M33 67h7q8 0 8-8v-2M58 43h7q9 0 9-9v-1" fill="none" stroke="#0E3149" stroke-width="5.5"/>
+    <rect x="5.5" y="54.5" width="25" height="25" rx="7" fill="none" stroke="#0E3149" stroke-width="5.5"/>
+    <rect x="33" y="31" width="26" height="26" rx="7.5" fill="#0E3149"/>
+    <path d="M40 40h12m-12 7h8" fill="none" stroke="#FFFFFF" stroke-width="2.7"/>
+    <rect x="60" y="5" width="27" height="29" rx="8" fill="#008A93"/>
+    <path d="m66.7 19.5 5 5 9-11" fill="none" stroke="#FFFFFF" stroke-width="3.7"/>
+  </g>
   </g>
   <g>
     <path fill="#0E3149" d="M138.237 84.976H125.798V76.5H137.754Q142.395 76.5 145.537 74.856Q148.679 73.213 150.258 69.765Q151.837 66.316 151.837 60.935Q151.837 55.585 150.242 52.153Q148.646 48.721 145.537 47.077Q142.427 45.434 137.818 45.434H125.572V36.958H138.398Q145.617 36.958 150.822 39.842Q156.026 42.727 158.83 48.092Q161.634 53.458 161.634 60.935Q161.634 68.443 158.83 73.825Q156.026 79.207 150.79 82.091Q145.553 84.976 138.237 84.976ZM131.18 36.958V84.976H121.351V36.958Z"/>
