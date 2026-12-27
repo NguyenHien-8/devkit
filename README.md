@@ -12,12 +12,9 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-008A93" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/NguyenHien-8/devkit" alt="AGPL-3.0 license"></a>
   <a href="https://github.com/NguyenHien-8/devkit/stargazers"><img src="https://img.shields.io/github/stars/NguyenHien-8/devkit?color=008A93&label=stars" alt="GitHub stars"></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/NguyenHien-8/devkit/releases">Download DevKit</a>
+  <a href="Release"><img src="https://img.shields.io/github/v/release/NguyenHien-8/devkit" alt="Release"></a>
 </p>
 
 <p align="center">
@@ -320,4 +317,4 @@ Every new task inherits these checks by default (add more with `--dod` or skip d
 
 ## License
 
-DevKit is released under the **MIT License**: do anything, just give credit. See [LICENSE](LICENSE).
+DevKit is released under the **AGPL-3.0 License**: do anything, just give credit. See [LICENSE](LICENSE).
