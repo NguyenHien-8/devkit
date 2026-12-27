@@ -12,7 +12,7 @@ dependencies: []
 
 ## Description
 
-Fix critical issue with Helix editor integration in Backlog.md TUI where editor sessions caused screen corruption and input conflicts. The blessed TUI screen wasn't properly suspended when launching external editors, resulting in overlapping displays, unresponsive interface, and performance issues.
+Fix critical issue with Helix editor integration in DevKit TUI where editor sessions caused screen corruption and input conflicts. The blessed TUI screen wasn't properly suspended when launching external editors, resulting in overlapping displays, unresponsive interface, and performance issues.
 
 ## Acceptance Criteria
 
@@ -57,7 +57,7 @@ Blessed screen wasn't properly suspended when launching external editors, causin
 - Works in all contexts: Kanban board, task viewer, popup states
 
 **Modified Files:**
-- src/core/backlog.ts - Added centralized openEditor() method
+- src/core/devkit.ts - Added centralized openEditor() method
 - src/ui/board.ts - Updated to use centralized editor method  
 - src/ui/task-viewer.ts - Updated to use centralized editor method
 

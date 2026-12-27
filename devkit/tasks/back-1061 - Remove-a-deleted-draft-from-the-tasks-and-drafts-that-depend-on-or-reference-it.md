@@ -16,12 +16,12 @@ labels: []
 dependencies:
   - BACK-1060
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/server/project.ts
 modified_files:
   - CLI-INSTRUCTIONS.md
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/guidelines/cli-instructions/records.md
   - src/server/project.ts
@@ -53,8 +53,8 @@ A task or draft can depend on or reference a draft. Deleting that draft leaves t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 After backlog draft delete, no task on the board, no completed or archived task and no draft, active or archived, keeps a dependency or reference to the deleted draft.
-- [x] #2 The command prints the records it changed in the same form as backlog task delete, and the terminal UI and the browser report the same records.
+- [x] #1 After devkit draft delete, no task on the board, no completed or archived task and no draft, active or archived, keeps a dependency or reference to the deleted draft.
+- [x] #2 The command prints the records it changed in the same form as devkit task delete, and the terminal UI and the browser report the same records.
 - [x] #3 A draft created after the delete with the same ID is not a dependency of any record.
 - [x] #4 With auto_commit on, the deletion and the changed records are one commit.
 - [x] #5 The shipped records guide says that draft delete removes these links.

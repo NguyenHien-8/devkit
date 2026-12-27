@@ -25,12 +25,12 @@ priority: medium
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-BACK-436 aligned document create/update behavior in core, Web/server APIs, and MCP, but the shipped CLI still exposes only `backlog doc create`, `backlog doc list`, and `backlog doc view`. Add a public CLI document update command so CLI users can update document content and metadata through the same core document contract instead of editing markdown files directly.
+BACK-436 aligned document create/update behavior in core, Web/server APIs, and MCP, but the shipped CLI still exposes only `devkit doc create`, `devkit doc list`, and `devkit doc view`. Add a public CLI document update command so CLI users can update document content and metadata through the same core document contract instead of editing markdown files directly.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog doc update <docId>` updates an existing document through the core document update contract and preserves existing metadata when options are omitted.
+- [x] #1 `devkit doc update <docId>` updates an existing document through the core document update contract and preserves existing metadata when options are omitted.
 - [x] #2 The command exposes user-facing options for updating title, content, type, tags, and docs-relative path, with help text matching supported document types and path rules.
 - [x] #3 The command rejects missing documents, invalid document types, and unsafe absolute/traversal paths with clear CLI failures rather than corrupting files.
 - [x] #4 CLI regression tests cover content/metadata updates, path moves, metadata preservation, and at least one invalid input case.
@@ -40,7 +40,7 @@ BACK-436 aligned document create/update behavior in core, Web/server APIs, and M
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Add a `backlog doc update <docId>` CLI subcommand next to the existing `doc create/list/view` commands.
+1. Add a `devkit doc update <docId>` CLI subcommand next to the existing `doc create/list/view` commands.
 2. Reuse `Core.updateDocumentFromInput` as the single persistence path. Load the current document first so omitted options preserve existing content/title/type/tags/path.
 3. Expose `--title`, `--content`, `-t/--type`, `-p/--path`, and repeatable/comma-delimited `--tags` options. Let core validation handle missing docs, invalid document types, and unsafe paths, then surface those errors through CLI stderr with non-zero exit code.
 4. Add focused CLI tests for content/metadata updates, metadata preservation, path moves, and invalid input.
@@ -56,7 +56,7 @@ Context check before implementation: BACK-436 added `Core.updateDocumentFromInpu
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Added the public backlog doc update command, including content/title/type/tags/path updates through Core.updateDocumentFromInput, regression coverage for preservation and invalid inputs, and updated CLI/agent guidance.
+Added the public devkit doc update command, including content/title/type/tags/path updates through Core.updateDocumentFromInput, regression coverage for preservation and invalid inputs, and updated CLI/agent guidance.
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Definition of Done

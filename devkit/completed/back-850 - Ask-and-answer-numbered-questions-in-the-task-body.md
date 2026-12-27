@@ -9,7 +9,7 @@ updated_date: '2026-11-30T21:26:00Z'
 labels: []
 dependencies: []
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/markdown/parser.ts
   - src/markdown/serializer.ts
   - src/cli.ts
@@ -20,7 +20,7 @@ modified_files:
   - src/markdown/task-questions.ts
   - src/markdown/parser.ts
   - src/markdown/serializer.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/task-questions.test.ts
   - src/markdown/structured-sections.ts
   - CLI-INSTRUCTIONS.md

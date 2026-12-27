@@ -48,7 +48,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A person or agent reading `backlog task list --plain` at a workspace root sees less than in a project. The workspace row has no task type and no acceptance-criteria progress, and the workspace search row has no priority and no relevance score, although the project rows show them. The rows are written twice, once for each level, so they drift apart. The workspace row should be the project row with the project in front.
+A person or agent reading `devkit task list --plain` at a workspace root sees less than in a project. The workspace row has no task type and no acceptance-criteria progress, and the workspace search row has no priority and no relevance score, although the project rows show them. The rows are written twice, once for each level, so they drift apart. The workspace row should be the project row with the project in front.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -84,7 +84,7 @@ A person or agent reading `backlog task list --plain` at a workspace root sees l
 Workspace task, draft and search rows now come from the formatters project lists use (src/formatters/list-row-plain-text.ts): `[tag] <project flat task row>`, `[tag] <project draft row>`, `[tag] (type) <project search row with score>`. The hand-built workspace rows and the status field of searchResultLabel are gone.
 
 Evidence:
-- New test "workspace plain rows" in src/test/workspace-list.test.ts compares every workspace row with the row `--project <p>` prints, after the tag (and record type for search). It fails on the old CLI (BACKLOG_TEST_CLI_BUNDLE pointed at a HEAD copy: rows like `[api] WK-1 [To Do] (high) - Cart pricing`) and passes now.
+- New test "workspace plain rows" in src/test/workspace-list.test.ts compares every workspace row with the row `--project <p>` prints, after the tag (and record type for search). It fails on the old CLI (DEVKIT_TEST_CLI_BUNDLE pointed at a HEAD copy: rows like `[api] WK-1 [To Do] (high) - Cart pricing`) and passes now.
 - AC5: a throwaway workspace (root, api, shop, shop/web) plus a standalone project; 27 commands (task list with sort, paging, --count, --completed, --archived, filters, -p; draft list with --archived, paging, --count; search with --type, paging, --count, no match; doc list; doc search; decision list; decision search) run in each project folder, with --project api and with --project . from the root: 136 runs, stdout, stderr and exit code identical byte for byte before and after.
 - AC4: at the workspace root the same capture shows paging footers, --count numbers, "No matching tasks across workspace projects." and "No matching results across workspace projects." unchanged; only row lines differ.
 

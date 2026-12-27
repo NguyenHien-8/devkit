@@ -27,7 +27,7 @@ ordinal: 413000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Reading Backlog Markdown must treat the metadata header as YAML data. A header can currently select another parser. Apply the same rule when preserving existing metadata during an edit, and keep an entered Markdown body separate from its metadata.
+Reading DevKit Markdown must treat the metadata header as YAML data. A header can currently select another parser. Apply the same rule when preserving existing metadata during an edit, and keep an entered Markdown body separate from its metadata.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -73,5 +73,5 @@ The original reviewer reran the title-edit case and confirmed the due date is pr
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Backlog reads only YAML metadata. It preserves header-like text entered as a decision body and keeps an explicitly labeled YAML header when editing a decision. Plain, labeled and byte-order-marked YAML follow the same date rules, so a title edit preserves the written due day. The parser remains at js-yaml 4.3.2. The compiled CLI, TypeScript, Biome, two independent reviews and the full local CI test profile verified the fix (3,803 tests passed, 13 skipped).
+DevKit reads only YAML metadata. It preserves header-like text entered as a decision body and keeps an explicitly labeled YAML header when editing a decision. Plain, labeled and byte-order-marked YAML follow the same date rules, so a title edit preserves the written due day. The parser remains at js-yaml 4.3.2. The compiled CLI, TypeScript, Biome, two independent reviews and the full local CI test profile verified the fix (3,803 tests passed, 13 skipped).
 <!-- SECTION:FINAL_SUMMARY:END -->

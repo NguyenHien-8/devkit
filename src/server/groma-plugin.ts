@@ -210,8 +210,8 @@ export class GromaPluginHost {
 
 		const projectLinks: GromaProjectLink[] = [];
 		for (const item of onMap) {
-			const backlogId = idsByRoot.get(item.root);
-			if (backlogId) projectLinks.push({ backlogId, gromaKey: item.key });
+			const devkitId = idsByRoot.get(item.root);
+			if (devkitId) projectLinks.push({ devkitId, gromaKey: item.key });
 		}
 		return { mountKey, projectLinks };
 	}

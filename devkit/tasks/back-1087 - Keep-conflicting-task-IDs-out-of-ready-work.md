@@ -75,5 +75,5 @@ Reproduced with two independent clones plus a clean follow-up task. The new regr
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Readiness, Flow and statistics now consult the same ID index. CLI, terminal and browser readers see the disputed ID and a backlog doctor hint. 186 focused tests and 52 browser tests passed, plus types, Biome, compiled build and code hygiene. Independent clones can still allocate the same number until they share history.
+Readiness, Flow and statistics now consult the same ID index. CLI, terminal and browser readers see the disputed ID and a devkit doctor hint. 186 focused tests and 52 browser tests passed, plus types, Biome, compiled build and code hygiene. Independent clones can still allocate the same number until they share history.
 <!-- SECTION:FINAL_SUMMARY:END -->

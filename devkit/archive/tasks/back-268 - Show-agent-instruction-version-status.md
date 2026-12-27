@@ -35,5 +35,5 @@ Expose tooling so users can see whether their local agent instruction files matc
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Archived for Backlog 2.0: vendor-specific init setup and versioned multi-file agent instruction prompts are replaced by zero-prompt AGENTS.md / CLAUDE.md detection and backlog agent-instructions.
+Archived for DevKit 2.0: vendor-specific init setup and versioned multi-file agent instruction prompts are replaced by zero-prompt AGENTS.md / CLAUDE.md detection and devkit agent-instructions.
 <!-- SECTION:NOTES:END -->

@@ -16,12 +16,12 @@ ordinal: 186000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-isPortAvailable probes 127.0.0.1 while Bun.serve binds the wildcard interface. On macOS a loopback-specific bind does not collide with a wildcard bind, so the probe returns true even when the port is held by a running server (verified live on main f73ddc0). The BACK-473 congestion flow (warning + next-free-port prompt) therefore never triggers, and two backlog browser instances can silently share a port. The port tests only pass because the test fixture binds 127.0.0.1 as well, mirroring the buggy probe instead of the production server.
+isPortAvailable probes 127.0.0.1 while Bun.serve binds the wildcard interface. On macOS a loopback-specific bind does not collide with a wildcard bind, so the probe returns true even when the port is held by a running server (verified live on main f73ddc0). The BACK-473 congestion flow (warning + next-free-port prompt) therefore never triggers, and two devkit browser instances can silently share a port. The port tests only pass because the test fixture binds 127.0.0.1 as well, mirroring the buggy probe instead of the production server.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 isPortAvailable returns false for a port held by a real production-style server (regression test starts an actual Bun.serve/BacklogServer and asserts the probe fails)
+- [x] #1 isPortAvailable returns false for a port held by a real production-style server (regression test starts an actual Bun.serve/task listserver and asserts the probe fails)
 - [x] #2 Port congestion handling (warning and next-free-port flow) triggers on macOS when the default port is occupied
 - [x] #3 Test fixtures probe/bind the same interface as the production server so this defect class cannot pass CI silently
 <!-- AC:END -->
@@ -45,7 +45,7 @@ isPortAvailable probes 127.0.0.1 while Bun.serve binds the wildcard interface. O
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Probe now binds the wildcard interface (dropped 127.0.0.1 from isPortAvailable and the listenOnEphemeralPort fixture). Regression test starts a real Bun.serve and asserts the probe returns false while running and true after stop; this fails against the old probe on macOS. End-to-end verified live: two 'backlog browser --port 6431 --no-open' instances on macOS, second printed 'Port 6431 is already in use. Using port 6432 instead.' bun test server-port + cli-browser-port: 9 pass, tsc clean.
+Probe now binds the wildcard interface (dropped 127.0.0.1 from isPortAvailable and the listenOnEphemeralPort fixture). Regression test starts a real Bun.serve and asserts the probe returns false while running and true after stop; this fails against the old probe on macOS. End-to-end verified live: two 'devkit browser --port 6431 --no-open' instances on macOS, second printed 'Port 6431 is already in use. Using port 6432 instead.' bun test server-port + cli-browser-port: 9 pass, tsc clean.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

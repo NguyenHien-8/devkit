@@ -32,7 +32,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog 2.0 CI read browser output before the pipe drained on macOS. Four Git-based tests timed out on one Windows runner while their code was unchanged.
+DevKit 2.0 CI read browser output before the pipe drained on macOS. Four Git-based tests timed out on one Windows runner while their code was unchanged.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

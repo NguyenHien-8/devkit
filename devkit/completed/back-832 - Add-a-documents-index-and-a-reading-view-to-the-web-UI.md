@@ -97,7 +97,7 @@ Build on the BACK-831 document editor action and the November 25 Docs implementa
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-The November 24 Claude PDF and its Docs.dc.html, Doc.dc.html and backlog.css sources were verified against the running index and reader. Folder rows measure 34px and document rows 42px. The index, outline, property edits, no-op Save, live update during a title edit, creation and archive were checked in Chrome, including light/dark, narrow layouts and a Docs-only static export. The source has no mobile frame. Cold and full-context reviews found and prompted fixes to heading anchors, outline navigation after a theme change, narrow scrolling and an ID that becomes ambiguous on refresh.
+The November 24 Claude PDF and its Docs.dc.html, Doc.dc.html and devkit.css sources were verified against the running index and reader. Folder rows measure 34px and document rows 42px. The index, outline, property edits, no-op Save, live update during a title edit, creation and archive were checked in Chrome, including light/dark, narrow layouts and a Docs-only static export. The source has no mobile frame. Cold and full-context reviews found and prompted fixes to heading anchors, outline navigation after a theme change, narrow scrolling and an ID that becomes ambiguous on refresh.
 
 Compared the frame 8 callout with the original CSS in Chrome. In both themes, the note ends 24px before the next section rule, its four 1px borders use the line color, and inline code uses the panel background. Verified inline code in a nested list and bold text, plus a fenced code block inside a callout.
 

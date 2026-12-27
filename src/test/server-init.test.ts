@@ -31,6 +31,27 @@ describe("DevKitServer init endpoint", () => {
 		await safeCleanup(TEST_DIR);
 	});
 
+	it.each([
+		{ devkitDirectory: "planning/current", devkitDirectorySource: "custom" },
+		{ backlogDirectory: "planning/current", backlogDirectorySource: "custom" },
+		{
+			devkitDirectory: "planning/current",
+			devkitDirectorySource: "custom",
+			backlogDirectory: ".devkit",
+			backlogDirectorySource: ".devkit",
+		},
+	])("accepts directory fields and reports the canonical project location (%j)", async (fields) => {
+		const server = new BrowserProject(TEST_DIR) as unknown as InitHandler;
+		const response = await server.handleInit(initRequest({ filesystemOnly: true, ...fields }));
+		expect(response.status).toBe(200);
+		expect(await (await server.handleGetStatus()).json()).toMatchObject({
+			devkitDirectory: "planning/current",
+			devkitDirectorySource: "custom",
+			configLocation: "root",
+		});
+		expect((await new Core(TEST_DIR).filesystem.loadConfig())?.devkitDirectory).toBe("planning/current");
+	});
+
 	it("suggests the folder name until the project has its own name", async () => {
 		const server = new BrowserProject(TEST_DIR) as unknown as InitHandler;
 		const suggested = async () => (await (await server.handleGetStatus()).json()).defaultProjectName;

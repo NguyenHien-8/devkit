@@ -32,7 +32,7 @@ modified_files:
   - src/guidelines/mcp/overview.md
   - src/test/web-task-detail-deeplink.test.tsx
   - src/test/web-tasks-page.test.tsx
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/web-app-open-detail-refresh.test.tsx
 ordinal: 442000
 ---

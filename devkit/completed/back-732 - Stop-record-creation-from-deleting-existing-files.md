@@ -16,7 +16,7 @@ modified_files:
   - src/test/cli-create-preserves-existing-files.test.ts
   - src/utils/prefix-config.ts
   - src/utils/task-path.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/id-generators.ts
   - src/file-system/operations.ts
   - src/test/content-store.test.ts
@@ -38,22 +38,22 @@ ordinal: 350000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Creating a task, document or decision can delete an existing file of the same kind. The command prints success and exits 0, so nothing tells the user that a record is gone. Both cases below were reproduced on main at 380b8f83.
 
-Copied file. A file named with the next free number that carries another record's ID in its frontmatter is removed by the next create. With `task-1 - First.md` in place and a hand-made copy `task-2 - Copied-task.md` that still contains `id: TASK-1`, `backlog task create` allocates number 2 and deletes the copy. `backlog doc create` and `backlog decision create` do the same to the equivalent document and decision files. Before the create, `backlog doctor --fix` had listed that task file under "Repair is blocked: filename and frontmatter ID do not identify the same task", so the create removed a file that was waiting for a person to decide what to do with it.
+Copied file. A file named with the next free number that carries another record's ID in its frontmatter is removed by the next create. With `task-1 - First.md` in place and a hand-made copy `task-2 - Copied-task.md` that still contains `id: TASK-1`, `devkit task create` allocates number 2 and deletes the copy. `devkit doc create` and `devkit decision create` do the same to the equivalent document and decision files. Before the create, `devkit doctor --fix` had listed that task file under "Repair is blocked: filename and frontmatter ID do not identify the same task", so the create removed a file that was waiting for a person to decide what to do with it.
 
-Letter case. A stored ID in a different letter case is not counted when the next number is chosen. A decision whose frontmatter says `id: DECISION-1` is overlooked, the next `backlog decision create` hands out number 1 again and deletes the first decision's file. A document with `id: DOC-1` is lost the same way through `backlog doc create`. Tasks are not affected: a task ID written in lower case is still counted.
+Letter case. A stored ID in a different letter case is not counted when the next number is chosen. A decision whose frontmatter says `id: DECISION-1` is overlooked, the next `devkit decision create` hands out number 1 again and deletes the first decision's file. A document with `id: DOC-1` is lost the same way through `devkit doc create`. Tasks are not affected: a task ID written in lower case is still counted.
 
 Two things combine here: the save step removes files whose name starts with the ID being written, whatever their frontmatter says, and the step that picks the next number overlooks IDs it should have counted. Found while reviewing the document and decision write paths for issue #1065.
 
-Relationship to BACK-600: that task covers the same filename-based cleanup when an existing document or decision is updated (`backlog doc update` deleting a file whose frontmatter names a different document, and a decision update leaving two files for one ID), and it adds a `backlog doctor` finding for a file name that disagrees with its frontmatter ID. This task covers creation for all three record kinds, including tasks, which BACK-600 does not mention, and the letter case of stored IDs. It adds no doctor finding and does not change update behavior. Both tasks touch the document and decision save step, so the one that lands second builds on the first.
+Relationship to BACK-600: that task covers the same filename-based cleanup when an existing document or decision is updated (`devkit doc update` deleting a file whose frontmatter names a different document, and a decision update leaving two files for one ID), and it adds a `devkit doctor` finding for a file name that disagrees with its frontmatter ID. This task covers creation for all three record kinds, including tasks, which BACK-600 does not mention, and the letter case of stored IDs. It adds no doctor finding and does not change update behavior. Both tasks touch the document and decision save step, so the one that lands second builds on the first.
 
 Settled during plan review: whether, in the copied-file case, create moves on to a number that no file uses or refuses with an error that names the conflicting file.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 With a file named for the next free number that carries the ID of another record in its frontmatter (for example `task-2 - Copied-task.md` containing `id: TASK-1`), `backlog task create` leaves that file in place with its content unchanged.
-- [x] #2 `backlog doc create` and `backlog decision create` leave the equivalent document and decision files in place with their content unchanged.
-- [x] #3 With a decision whose frontmatter ID is written as `DECISION-1`, `backlog decision create` does not hand out number 1 again and the existing file is still present afterwards. The same holds for a document stored as `DOC-1` and `backlog doc create`.
+- [x] #1 With a file named for the next free number that carries the ID of another record in its frontmatter (for example `task-2 - Copied-task.md` containing `id: TASK-1`), `devkit task create` leaves that file in place with its content unchanged.
+- [x] #2 `devkit doc create` and `devkit decision create` leave the equivalent document and decision files in place with their content unchanged.
+- [x] #3 With a decision whose frontmatter ID is written as `DECISION-1`, `devkit decision create` does not hand out number 1 again and the existing file is still present afterwards. The same holds for a document stored as `DOC-1` and `devkit doc create`.
 - [x] #4 After any `task create`, `doc create` or `decision create` that exits 0, every file that existed before the command is still present with unchanged content, and the ID the command reports belongs to a file that did not exist before.
 - [x] #5 If a create refuses to proceed because of a conflicting file, it exits non-zero, names that file and writes nothing.
 - [x] #6 Tests cover the copied-file case for tasks, documents and decisions and the upper-case ID case for documents and decisions.
@@ -73,7 +73,7 @@ Root causes (line numbers at origin/main 7140af6e; each scenario reproduced in s
 
 Tasks
 - Deletion: `saveTask` in src/file-system/operations.ts:817-829. For a task without `filePath` it asks `getTaskPath` (src/utils/task-path.ts:81-116) for "the existing file of this ID", which matches on the file name only, and unlinks that file when its name differs from the new one. Line 832 then writes the target with a plain overwrite.
-- Allocator miss: `getActiveAndCompletedTaskIds` in src/core/backlog.ts:1607-1627 takes the local IDs from the identity index, which is keyed on frontmatter IDs. File names are read only by the worktree scan (`loadWorktreeTaskStateEntries`, 1545-1564), and that scan returns nothing outside a Git repository (1547) or when the project lies outside the repository root (1552). Inside a repository the scan of the current worktree counts the name and create already picks 3; in a plain folder `task-2 - Copied-task.md` with `id: TASK-1` contributes only TASK-1, number 2 is handed out and the copy is unlinked.
+- Allocator miss: `getActiveAndCompletedTaskIds` in src/core/devkit.ts:1607-1627 takes the local IDs from the identity index, which is keyed on frontmatter IDs. File names are read only by the worktree scan (`loadWorktreeTaskStateEntries`, 1545-1564), and that scan returns nothing outside a Git repository (1547) or when the project lies outside the repository root (1552). Inside a repository the scan of the current worktree counts the name and create already picks 3; in a plain folder `task-2 - Copied-task.md` with `id: TASK-1` contributes only TASK-1, number 2 is handed out and the copy is unlinked.
 
 Documents
 - Deletion: `saveDocument` in src/file-system/operations.ts:1518-1578. Lines 1530-1539 collect every file whose name starts with the document's ID. A new document has no `path`, so 1541-1544 adopts the first such file as its source, 1547-1558 renames it onto the new name, 1561-1572 unlink every other match and 1574 overwrites. When the stray file is a symlink the write goes through it and overwrites the linked file.
@@ -91,7 +91,7 @@ Plan
 1. Add `createTestDirOutsideRepository` to src/test/test-utils.ts with the name and body used on tasks/back-730-task-delete.
 2. Write CLI tests first in src/test/cli-create-preserves-existing-files.test.ts, with projects outside the repository: copied file for tasks, documents and decisions; upper-case ID for documents and decisions; a symlinked record file with a link cycle in the folder; the refusal; a title change that must move only the record's own file. Assert the old file's bytes, the directory listing, the printed ID and the exit code. Confirm each fails on the unfixed code.
 3. Which numbers are taken, in src/utils/prefix-config.ts: `generateNextId` stays the one place that reads the number out of an ID, in any letter case; add `extractIdFromFilename` as the one place that says which ID a file name claims. The draft twin of that helper in src/utils/task-path.ts delegates to it.
-   - Tasks (src/core/backlog.ts): the file-name scan always covers this project's own tasks and completed folders, not only when Git lists worktrees.
+   - Tasks (src/core/devkit.ts): the file-name scan always covers this project's own tasks and completed folders, not only when Git lists worktrees.
    - Documents and decisions (src/utils/id-generators.ts): count the ID each local file name claims, including files that cannot be parsed, and pick the number with `generateNextId` in place of the two case-sensitive loops. Branch scanning is unchanged.
 4. Saving removes no other file, in src/file-system/operations.ts: one private helper writes a record file for `saveTask`, `saveDocument` and `saveDecision`. The only existing file a save may replace is the one the record was loaded from (`filePath` for tasks, `path` for documents and decisions): rewritten in place, or moved when its name changed. A record that was not loaded from a file is new and its target must not exist. Delete the three name-matching cleanups.
 5. Existing tests that re-save a hand-built record to stand for an update pass the loaded record or its path.
@@ -121,7 +121,7 @@ Implemented on branch tasks/back-732-create-never-deletes. Not pushed; no pull r
 
 Which numbers are taken
 - src/utils/prefix-config.ts: `extractIdFromFilename` is the one place that says which ID a file name claims. `generateNextId` stays the one place that reads the number out of an ID and it ignores letter case.
-- Tasks: `loadTaskFileNameEntries` in src/core/backlog.ts (was `loadWorktreeTaskStateEntries`) always reads this project's tasks and completed folders by file name; before it returned nothing outside a Git repository.
+- Tasks: `loadTaskFileNameEntries` in src/core/devkit.ts (was `loadWorktreeTaskStateEntries`) always reads this project's tasks and completed folders by file name; before it returned nothing outside a Git repository.
 - Documents and decisions: src/utils/id-generators.ts counts the ID in each local file name, including files that cannot be parsed, and uses `generateNextId` in place of the two case-sensitive loops. Branch scanning is unchanged.
 
 Saving removes no other file
@@ -153,7 +153,7 @@ Drafts follow the same rule (maintainer ruling: one behavior for tasks, drafts, 
 - `saveDraft` writes through `writeRecordFile`, like the other three saves. A draft loaded from a file rewrites that file or moves it when its name changes; a new draft's file is created only if the path is free. The clean-up in `saveDraft` that removed other draft files by name is deleted.
 - Draft save callers. New draft with a newly allocated number and no stored path: `task create --draft`, `draft create`, demote (`task demote`, an edit to status Draft), the draft prefix migration. Update with the path it was loaded from: `draft edit` and the edit paths behind MCP and HTTP. Demote and promote remove the source record's own file by the path it was loaded from; no name match is involved.
 - Draft allocation: `listOccupiedDraftIds` returns the stored ID of every draft that can be read plus the ID each draft file name claims. Draft create, demote and the prefix migration use it. Before, one unreadable draft file made the allocator ignore every stored draft ID.
-- Create flow in src/core/backlog.ts: the previous-file backup and restore is deleted (`previousPath`, `previousContent`, the lookups in `createTaskFromInput`, the three restore branches in `rollbackCreatedTask`). The Git index rollback stays. A create now adds one file or fails before writing.
+- Create flow in src/core/devkit.ts: the previous-file backup and restore is deleted (`previousPath`, `previousContent`, the lookups in `createTaskFromInput`, the three restore branches in `rollbackCreatedTask`). The Git index rollback stays. A create now adds one file or fails before writing.
 - Tests: cli-create-preserves-existing-files.test.ts has 31 tests covering all four kinds, retitles, demote and promote. 24 fail on the sources of main; the other 7 cover draft and task cases that main already handled. The restore tests in tui-task-composer.test.ts are rewritten as four refusal tests (task and draft); all four fail on main.
 - Acceptance criterion 4 now holds for every create command, including `task create --draft`.
 
@@ -162,7 +162,7 @@ Seen while testing, not changed
 - Archiving a task or a draft can replace a file of the same name already in the archive folder. Same on main, same for tasks and drafts.
 
 Last review items
-- `Core.promoteDraft` no longer turns every failure into "not found". The catch-all is removed, so `false` means only that no draft file was found and any other failure reaches the caller with its own message. `backlog draft promote` now prints the refusal when the new task's path is taken and leaves the draft in place; the HTTP endpoint answers 500 "Failed to promote draft" and logs the message. New CLI test in cli-create-preserves-existing-files.test.ts (32 tests, 25 fail on the sources of main).
+- `Core.promoteDraft` no longer turns every failure into "not found". The catch-all is removed, so `false` means only that no draft file was found and any other failure reaches the caller with its own message. `devkit draft promote` now prints the refusal when the new task's path is taken and leaves the draft in place; the HTTP endpoint answers 500 "Failed to promote draft" and logs the message. New CLI test in cli-create-preserves-existing-files.test.ts (32 tests, 25 fail on the sources of main).
 - The five places where a task becomes a draft or a draft becomes a task now say why `filePath` is cleared: left set, the save would take over the source file and removing the source afterwards would delete the only copy.
 
 Left alone, listed as known gaps in the pull request text

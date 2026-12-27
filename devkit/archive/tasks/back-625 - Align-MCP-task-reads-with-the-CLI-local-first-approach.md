@@ -36,5 +36,5 @@ Owner ruling (2026-08-10, BACK-623/BACK-624 fix round): CLI task commands are lo
 <!-- SECTION:NOTES:BEGIN -->
 Concrete mismatch found in the PR #898 verification round: MCP reads are still cross-branch (getTask/getTaskWithSubtasks in src/mcp/tools/tasks/handlers.ts) while MCP create-parent/dependency validation is now local, so an MCP agent can get TASK-99 and then fail to create a task with --parent TASK-99. Aligning MCP reads local-first (this task) resolves that asymmetry.
 
-Archived for Backlog 2.0: MCP adapter surface is being removed in favor of the canonical CLI and agent-instructions workflow.
+Archived for DevKit 2.0: MCP adapter surface is being removed in favor of the canonical CLI and agent-instructions workflow.
 <!-- SECTION:NOTES:END -->

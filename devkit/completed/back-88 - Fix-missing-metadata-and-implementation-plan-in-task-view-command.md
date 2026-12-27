@@ -14,7 +14,7 @@ dependencies: []
 
 ## Description
 
-The task view command (backlog task <id>) is not displaying all task information. It currently only shows Description and Acceptance Criteria sections, but is missing metadata (status, assignee, labels, dates) and the Implementation Plan section if present.
+The task view command (devkit task <id>) is not displaying all task information. It currently only shows Description and Acceptance Criteria sections, but is missing metadata (status, assignee, labels, dates) and the Implementation Plan section if present.
 
 ## Acceptance Criteria
 

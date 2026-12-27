@@ -30,7 +30,7 @@ Repair the post-merge compiled browser smoke so packaging verification cannot de
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Compiled browser and MCP smoke checks run in a temporary filesystem-only Backlog project created through the shipped CLI
+- [x] #1 Compiled browser and MCP smoke checks run in a temporary filesystem-only DevKit project created through the shipped CLI
 - [x] #2 Smoke teardown removes the temporary project without masking primary failures
 - [x] #3 Ubuntu, macOS, and Windows each run the complete unit suite through one shared matrix job with the same install, typecheck, lint, test command, timeout, concurrency, and JUnit artifact behavior
 - [x] #4 Unit and build matrices use fail-fast false so one OS cannot cancel diagnostic coverage on another

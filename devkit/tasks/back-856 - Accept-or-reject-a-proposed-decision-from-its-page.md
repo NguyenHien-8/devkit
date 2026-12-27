@@ -32,7 +32,7 @@ ordinal: 449000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 A proposed decision waits for a person. The Overview lists it under Waiting for you with a Review button, and the decision page shows an amber "Proposed, not decided yet" bar, but neither place offers the decision itself. To decide, the reader opens Edit, finds the Status select in the form and saves. The approved design puts Accept and Reject in the bar and makes the Status property a control, so a decision is made in one step where it is read.
 
-The change is browser only. `backlog decision edit <id> -s <status>` already changes the status from the CLI, and the decision editor in the browser already saves a status through the same update. The new controls use that update and add no new rule.
+The change is browser only. `devkit decision edit <id> -s <status>` already changes the status from the CLI, and the decision editor in the browser already saves a status through the same update. The new controls use that update and add no new rule.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

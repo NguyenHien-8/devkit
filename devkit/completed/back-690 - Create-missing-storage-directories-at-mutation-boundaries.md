@@ -12,7 +12,7 @@ references:
   - 'https://github.com/MrLesk/Backlog.md/issues/1029'
 modified_files:
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/cli-missing-storage-directories.test.ts
 priority: high
 type: bug

@@ -22,17 +22,17 @@ ordinal: 343000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`backlog config set defaultEditor ""` is accepted and means no editor. That choice does not survive re-running `backlog init` in the same project: init writes the current shell's `$EDITOR` or `$VISUAL` back into the project config and exits 0 without mentioning the editor (issue #1066, reproduced on 1.53.0 and on main). The project config is usually committed, so a re-init by any contributor silently puts that contributor's editor into the shared config and undoes an explicit choice.
+`devkit config set defaultEditor ""` is accepted and means no editor. That choice does not survive re-running `devkit init` in the same project: init writes the current shell's `$EDITOR` or `$VISUAL` back into the project config and exits 0 without mentioning the editor (issue #1066, reproduced on 1.53.0 and on main). The project config is usually committed, so a re-init by any contributor silently puts that contributor's editor into the shared config and undoes an explicit choice.
 
 The issue observes that the cleared value is stored as an absent key, which makes it indistinguishable from never having chosen an editor, and that a hand-written empty `default_editor` value is overwritten the same way.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 After `backlog config set defaultEditor ""`, re-running `backlog init` in the same project with `$EDITOR` or `$VISUAL` set does not write an editor into the project config.
-- [x] #2 After that re-init, `backlog config get defaultEditor` reports no editor command.
-- [x] #3 Re-running `backlog init` in a project that has a configured editor keeps that editor.
-- [x] #4 A first `backlog init` in a new project still takes its default editor from `$EDITOR` or `$VISUAL` as it does today.
+- [x] #1 After `devkit config set defaultEditor ""`, re-running `devkit init` in the same project with `$EDITOR` or `$VISUAL` set does not write an editor into the project config.
+- [x] #2 After that re-init, `devkit config get defaultEditor` reports no editor command.
+- [x] #3 Re-running `devkit init` in a project that has a configured editor keeps that editor.
+- [x] #4 A first `devkit init` in a new project still takes its default editor from `$EDITOR` or `$VISUAL` as it does today.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -47,7 +47,7 @@ The issue observes that the cleared value is stored as an absent key, which make
 <!-- SECTION:PLAN:BEGIN -->
 Research findings
 - Every surface already agrees that a project has no editor when defaultEditor is not set (absent default_editor key, or a hand-written empty value): the config loader and serializer (empty is written as an absent key), config set "", config get ("defaultEditor is not set"), config list, the web settings field and runtime resolution. Other optional keys are cleared the same way (zeroPaddedIds, defaultAssignee, defaultStatus) and re-init leaves them cleared.
-- Init is the one place that disagrees. For a project that already has a config it reads "not set" as "ask the environment": src/cli.ts applyAdvancedOptionOverrides (init --defaults / flags) falls back to EDITOR/VISUAL, and the advanced wizard (src/commands/advanced-config-wizard.ts, shared by interactive init and backlog config) pre-fills its editor prompt from EDITOR/VISUAL/platform default, so pressing Enter writes it back.
+- Init is the one place that disagrees. For a project that already has a config it reads "not set" as "ask the environment": src/cli.ts applyAdvancedOptionOverrides (init --defaults / flags) falls back to EDITOR/VISUAL, and the advanced wizard (src/commands/advanced-config-wizard.ts, shared by interactive init and devkit config) pre-fills its editor prompt from EDITOR/VISUAL/platform default, so pressing Enter writes it back.
 
 Approach (smallest change, no config format change)
 1. Make init agree with the rest: the environment only suggests an editor for a project that has no config yet. Once a config exists, its defaultEditor, set or not, is the project's choice and is kept unless --default-editor is passed.
@@ -68,12 +68,12 @@ Implemented on branch tasks/back-725-keep-cleared-editor.
 
 What changed
 - src/cli.ts (init --defaults / flags): an explicit --default-editor still wins; otherwise a project that already has a config keeps its defaultEditor as loaded, set or not. Only a project without a config takes EDITOR, then VISUAL.
-- src/commands/advanced-config-wizard.ts (interactive init and backlog config): with an existing config the editor prompt starts from the configured value, blank when there is none. Without a config it still offers EDITOR, VISUAL, then the platform default.
+- src/commands/advanced-config-wizard.ts (interactive init and devkit config): with an existing config the editor prompt starts from the configured value, blank when there is none. Without a config it still offers EDITOR, VISUAL, then the platform default.
 - Nothing else changed: loader, serializer, config set/get/list, web settings and core/init.ts already treat an unset defaultEditor as no editor. Init was the only place that read it as 'ask the environment'.
 
 Config contract (unchanged)
 - Cleared editor in the config file: no default_editor line, before and after.
-- backlog config get defaultEditor for a cleared editor: prints 'defaultEditor is not set' and exits 1, before and after.
+- devkit config get defaultEditor for a cleared editor: prints 'defaultEditor is not set' and exits 1, before and after.
 - Absent key and hand-written default_editor: "" both still load as no editor. A hand-written empty line is still dropped by the next save, as before; re-init no longer replaces it with EDITOR.
 
 Verification
@@ -90,12 +90,12 @@ Behavior choice left for review
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Re-running backlog init no longer writes EDITOR or VISUAL into a project whose default editor was cleared (issue #1066).
+Re-running devkit init no longer writes EDITOR or VISUAL into a project whose default editor was cleared (issue #1066).
 
 What changed
 - Rule: an existing project keeps its own editor setting on re-init, including none; only a first-time init reads the environment. An explicit --default-editor still wins.
 - src/cli.ts: init --defaults and flag-driven init keep the loaded defaultEditor of an existing project and fall back to EDITOR, then VISUAL, only when there is no config yet.
-- src/commands/advanced-config-wizard.ts: with an existing config the editor prompt starts from the configured value, blank when there is none. This covers interactive init and bare backlog config, which share the wizard. Without a config it still offers EDITOR, VISUAL, then the platform default.
+- src/commands/advanced-config-wizard.ts: with an existing config the editor prompt starts from the configured value, blank when there is none. This covers interactive init and bare devkit config, which share the wizard. Without a config it still offers EDITOR, VISUAL, then the platform default.
 - Config file format and config get defaultEditor output are unchanged: a cleared editor is still an absent default_editor key and still prints 'defaultEditor is not set'. An absent key and a hand-written empty value both keep meaning no editor.
 
 Why this shape

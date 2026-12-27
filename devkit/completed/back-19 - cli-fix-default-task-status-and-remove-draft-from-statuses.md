@@ -12,8 +12,8 @@ dependencies: []
 The CLI currently creates tasks in the "Draft" status by default and includes "Draft" in the list of task statuses. Draft tasks should be handled separately.
 
 ## Acceptance Criteria
-- [x] `backlog task create` without options creates a task in `.backlog/tasks` with status `To Do`.
-- [x] `backlog task create --draft` creates a draft task in `.backlog/drafts` with status `Draft`.
+- [x] `devkit task create` without options creates a task in `.devkit/tasks` with status `To Do`.
+- [x] `devkit task create --draft` creates a draft task in `.devkit/drafts` with status `Draft`.
 - [x] `config.yml` no longer lists `Draft` in the `statuses` array and sets `default_status` to `To Do`.
 - [x] Documentation updated to reflect the new behaviour.
 
@@ -25,9 +25,9 @@ The CLI currently creates tasks in the "Draft" status by default and includes "D
 - Removed "Draft" from the standard workflow statuses
 
 **CLI Command Enhancement (src/cli.ts:191-204):**
-- Added `--draft` option to `backlog task create` command
-- When `--draft` flag is used, task is created in `.backlog/drafts` using `core.createDraft()`
-- Without `--draft` flag, task is created in `.backlog/tasks` using `core.createTask()`
+- Added `--draft` option to `devkit task create` command
+- When `--draft` flag is used, task is created in `.devkit/drafts` using `core.createDraft()`
+- Without `--draft` flag, task is created in `.devkit/tasks` using `core.createTask()`
 - Both operations properly handle the status assignment based on context
 
 **Configuration Updates:**
@@ -37,19 +37,19 @@ The CLI currently creates tasks in the "Draft" status by default and includes "D
 
 **Documentation Updates (README.md):**
 - Line 74: Added `--draft` option documentation for task creation
-- Line 199: Added explanation that "Draft tasks are stored separately under `.backlog/drafts`"
+- Line 199: Added explanation that "Draft tasks are stored separately under `.devkit/drafts`"
 - Clear distinction between workflow statuses and draft storage location
 
 **Test Verification:**
 - All 35 CLI integration tests pass
 - All 20 core tests pass
-- Manual testing confirms regular tasks created with "To Do" status in `.backlog/tasks`
-- Manual testing confirms draft tasks created with "Draft" status in `.backlog/drafts`
+- Manual testing confirms regular tasks created with "To Do" status in `.devkit/tasks`
+- Manual testing confirms draft tasks created with "Draft" status in `.devkit/drafts`
 
 **Workflow Impact:**
-- Regular task creation: `backlog task create "Title"` → `.backlog/tasks` with status "To Do"
-- Draft task creation: `backlog task create "Title" --draft` → `.backlog/drafts` with status "Draft"
+- Regular task creation: `devkit task create "Title"` → `.devkit/tasks` with status "To Do"
+- Draft task creation: `devkit task create "Title" --draft` → `.devkit/drafts` with status "Draft"
 - Kanban board and listing commands now show only workflow statuses: To Do, In Progress, Done
-- Draft tasks are managed through separate `backlog draft` commands
+- Draft tasks are managed through separate `devkit draft` commands
 
 The implementation successfully separates draft handling from the main task workflow while maintaining backward compatibility and clear user experience.

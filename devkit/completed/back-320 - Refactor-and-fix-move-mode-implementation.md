@@ -59,7 +59,7 @@ Refactored the move mode implementation from task 319 to fix bugs and improve ar
    - Update local state after move instead of calling `loadBoardTasks()`
    - Better error handling that restores state on failure
 
-### Changes to `src/core/backlog.ts`
+### Changes to `src/core/devkit.ts`
 1. **Simplified `reorderTask()`** to remove completed task handling complexity
 2. Active tasks only - completed tasks are now filtered at the board level
 3. Cleaner code with fewer edge cases

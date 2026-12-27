@@ -14,7 +14,7 @@ dependencies: ["task-3"]
 
 ## Description
 
-Design and implement a CLI command (`backlog board view` or similar) that reads tasks from `.backlog/tasks/` and displays them in a simple text-based Kanban board format in the terminal. Columns should be derived from task statuses.
+Design and implement a CLI command (`devkit board view` or similar) that reads tasks from `.devkit/tasks/` and displays them in a simple text-based Kanban board format in the terminal. Columns should be derived from task statuses.
 
 ## Acceptance Criteria
 
@@ -33,7 +33,7 @@ Design and implement a CLI command (`backlog board view` or similar) that reads 
 - Supports tasks with missing/empty status under "No Status" column
 
 **CLI Integration (src/cli.ts:380-399):**
-- Added `backlog board view` command with proper help documentation
+- Added `devkit board view` command with proper help documentation
 - Loads tasks from filesystem and project configuration
 - Gracefully handles empty projects with "No tasks found" message
 - Integrates with existing Core/FileSystem infrastructure

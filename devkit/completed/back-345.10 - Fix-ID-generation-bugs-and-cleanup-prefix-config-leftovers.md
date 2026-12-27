@@ -73,7 +73,7 @@ it("should not reuse completed task IDs when promoting draft", async () => {
 
 ### Phase 2: Fix Bugs (GREEN)
 
-**2.1 Fix subtask case-sensitivity** (`src/core/backlog.ts:448`)
+**2.1 Fix subtask case-sensitivity** (`src/core/devkit.ts:448`)
 - Change `id.startsWith()` to case-insensitive comparison
 - Options:
   a) Normalize both sides: `id.toUpperCase().startsWith(normalizedParent.toUpperCase() + ".")`
@@ -108,7 +108,7 @@ CLAUDECODE=1 bun test --timeout 180000
 ```
 
 ### Files to Modify
-- `src/core/backlog.ts` - Fix subtask case-sensitivity
+- `src/core/devkit.ts` - Fix subtask case-sensitivity
 - `src/file-system/operations.ts` - Fix/remove promoteDraft ID generation
 - `src/utils/prefix-config.ts` - Export escapeRegex, remove draft from default
 - `src/utils/task-path.ts` - Import escapeRegex
@@ -126,7 +126,7 @@ CLAUDECODE=1 bun test --timeout 180000
 
 ### Bugs Fixed
 
-**P1 - Subtask case-sensitivity** (`src/core/backlog.ts:448-450`)
+**P1 - Subtask case-sensitivity** (`src/core/devkit.ts:448-450`)
 - Changed `id.startsWith()` to case-insensitive comparison
 - Now uses `id.toUpperCase().startsWith()` to handle legacy lowercase IDs
 
@@ -152,7 +152,7 @@ CLAUDECODE=1 bun test --timeout 180000
 - `filesystem.test.ts`: "should not reuse completed task IDs when promoting draft"
 
 ### Files Modified
-- `src/core/backlog.ts` - Case-insensitive subtask detection
+- `src/core/devkit.ts` - Case-insensitive subtask detection
 - `src/file-system/operations.ts` - Include completed tasks in promoteDraft
 - `src/utils/prefix-config.ts` - Export escapeRegex, add DRAFT_PREFIX constant
 - `src/utils/task-path.ts` - Import escapeRegex

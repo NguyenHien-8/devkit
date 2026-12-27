@@ -24,7 +24,7 @@ ordinal: 475000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog 2.0 standardizes on the canonical CLI and agent-instructions workflow, making the local stdio MCP server, its duplicated workflow guides, and its 25+ tool schemas redundant maintenance and token overhead across every feature. CLI and Web currently import MilestoneHandlers and workflow guide definitions from src/mcp, which inverts domain ownership.
+DevKit 2.0 standardizes on the canonical CLI and agent-instructions workflow, making the local stdio MCP server, its duplicated workflow guides, and its 25+ tool schemas redundant maintenance and token overhead across every feature. CLI and Web currently import MilestoneHandlers and workflow guide definitions from src/mcp, which inverts domain ownership.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -45,7 +45,7 @@ Backlog 2.0 standardizes on the canonical CLI and agent-instructions workflow, m
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Move MilestoneHandlers, milestone resolution helpers, and BacklogToolError/MilestoneError into src/core/milestones.ts and update CLI and Web server imports.
+1. Move MilestoneHandlers, milestone resolution helpers, and DevKitToolError/MilestoneError into src/core/milestones.ts and update CLI and Web server imports.
 2. Move CLI workflow guide definitions into src/guidelines/cli-instructions/index.ts and update instructions.ts and root-entry.ts.
 3. Remove src/mcp, src/commands/mcp.ts, src/guidelines/mcp, src/utils/mcp-client-setup.ts, MCP completions, MCP tests, and unused npm dependencies.
 4. Update MANIFESTO.md, AGENTS.md, and README.md, and verify typecheck, Biome, and milestone/CLI tests.

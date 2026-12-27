@@ -16,7 +16,7 @@ parent_task_id: BACK-404
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-BACK-404 / PR #565 fixed concurrent ID allocation for create-like operations, but it also made an older architectural problem more visible: Backlog.md still has overlapping task-creation orchestration paths that duplicate semantics and make future behavior changes expensive to maintain. In particular, src/core/backlog.ts currently has multiple create entry points with shared responsibilities (for example createTaskFromData and createTaskFromInput), and the create path still has leftover helper logic outside the canonical core flow.
+BACK-404 / PR #565 fixed concurrent ID allocation for create-like operations, but it also made an older architectural problem more visible: DevKit still has overlapping task-creation orchestration paths that duplicate semantics and make future behavior changes expensive to maintain. In particular, src/core/devkit.ts currently has multiple create entry points with shared responsibilities (for example createTaskFromData and createTaskFromInput), and the create path still has leftover helper logic outside the canonical core flow.
 
 This follow-up should be a single focused refactor PR whose goal is architectural simplification, not new user-facing behavior. The outcome should be one canonical core task-creation pipeline that owns normalization, validation, default resolution, ID allocation, persistence, and post-write finalization for both regular tasks and drafts.
 
@@ -28,7 +28,7 @@ Required architectural direction:
 
 Minimum local context for the implementer:
 - Review the merged locking work in PR #565 and the related task BACK-404 before planning changes.
-- Inspect src/core/backlog.ts, src/cli.ts, src/utils/task-builders.ts, src/file-system/operations.ts, src/mcp/tools/tasks/handlers.ts, and src/server/index.ts to identify which create entry points are still carrying overlapping logic.
+- Inspect src/core/devkit.ts, src/cli.ts, src/utils/task-builders.ts, src/file-system/operations.ts, src/mcp/tools/tasks/handlers.ts, and src/server/index.ts to identify which create entry points are still carrying overlapping logic.
 - Preserve all currently supported create semantics unless an explicit follow-up task is approved for behavior changes.
 
 Non-goals:
@@ -48,7 +48,7 @@ Non-goals:
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Collapse the overlapping create orchestration in src/core/backlog.ts so one canonical internal create path owns normalization, validation, default/status resolution, ID allocation, persistence, and post-write finalization for both tasks and drafts.
+1. Collapse the overlapping create orchestration in src/core/devkit.ts so one canonical internal create path owns normalization, validation, default/status resolution, ID allocation, persistence, and post-write finalization for both tasks and drafts.
 2. Treat Draft as a reserved status in that shared path, with persistence deciding whether the record is written to tasks or drafts; remove internal duplicate create helpers such as createTaskFromData or createDraft entirely if all in-repo callers can be updated safely.
 3. Remove stale create-path duplication in src/cli.ts and src/utils/task-builders.ts by keeping CLI/MCP/server entry points on core.createTaskFromInput, centralizing list parsing, and deleting dead local helpers such as buildTaskFromOptions and the CLI-local dependency validator.
 4. Add or update focused regressions for task creation and draft creation through the canonical path, plus the existing auto-commit, cross-branch dependency, and refs/docs CLI coverage that protects preserved behavior.

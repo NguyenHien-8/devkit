@@ -17,11 +17,11 @@ references:
   - git-operations
   - core
   - mcp-server
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/mcp/errors/mcp-errors.ts
 modified_files:
   - src/git/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/mcp/errors/mcp-errors.ts
   - src/mcp/tools/tasks/handlers.ts
   - src/test/linked-record-commit.test.ts
@@ -34,9 +34,9 @@ ordinal: 386000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-With auto-commit on, moving a record file that is a symbolic link commits the wrong thing. On `main`, `backlog task archive` of a task whose file is a link commits only the removal of the old path and leaves the archived link untracked, with exit 0. On a fresh clone the task is gone and its ID can be handed out again. The cause is the Git helper that stages a path: it resolves the last part of the path through the link and stages the unchanged target. Restore and delete in the task archive stack behave the same way.
+With auto-commit on, moving a record file that is a symbolic link commits the wrong thing. On `main`, `devkit task archive` of a task whose file is a link commits only the removal of the old path and leaves the archived link untracked, with exit 0. On a fresh clone the task is gone and its ID can be handed out again. The cause is the Git helper that stages a path: it resolves the last part of the path through the link and stages the unchanged target. Restore and delete in the task archive stack behave the same way.
 
-The same moves report a commit that fails after the file was moved in different words on each interface. `backlog task delete` says "Task X was deleted, but committing the change failed", `backlog task archive` prints only the Git error, and MCP `task_archive` answers "An unexpected error occurred". Every interface must say the same thing for the same case.
+The same moves report a commit that fails after the file was moved in different words on each interface. `devkit task delete` says "Task X was deleted, but committing the change failed", `devkit task archive` prints only the Git error, and MCP `task_archive` answers "An unexpected error occurred". Every interface must say the same thing for the same case.
 
 This was found while reviewing BACK-761, which archives documents and needs both fixes for linked document files. It is split out so the change to Git staging can be reviewed and reverted on its own.
 
@@ -47,11 +47,11 @@ This is part of the stack for issue #1101. It builds on BACK-720 (pull request #
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 With auto-commit on, `backlog task archive`, `backlog task restore` and `backlog task delete` of a task whose file is a symbolic link commit the link itself (added at its new path, removed from its old path), for a link whose target is inside the repository and one whose target is outside. Afterwards `git status` is clean.
+- [x] #1 With auto-commit on, `devkit task archive`, `devkit task restore` and `devkit task delete` of a task whose file is a symbolic link commit the link itself (added at its new path, removed from its old path), for a link whose target is inside the repository and one whose target is outside. Afterwards `git status` is clean.
 - [x] #2 An edit made through a committed link still commits the file the link points to, as before.
 - [x] #3 A record file inside a symbolic-linked folder that leads outside the repository is still moved, and the command says that the record was moved and that committing the change failed, and exits non-zero.
 - [x] #4 With auto-commit off, these commands stage nothing.
-- [x] #5 When the file was moved but the commit fails, `backlog task archive`, `backlog task restore` and `backlog task delete` print `Task <id> was archived (restored, deleted), but committing the change failed: <reason>` and exit non-zero. The MCP tools `task_archive`, `task_restore` and `task_delete` return the same sentence, and the web archive route answers with it and still reports the task as moved.
+- [x] #5 When the file was moved but the commit fails, `devkit task archive`, `devkit task restore` and `devkit task delete` print `Task <id> was archived (restored, deleted), but committing the change failed: <reason>` and exit non-zero. The MCP tools `task_archive`, `task_restore` and `task_delete` return the same sentence, and the web archive route answers with it and still reports the task as moved.
 - [x] #6 The rule for when a link is staged as the link and when its target is staged is written in one place in the code, including that the answer depends on the Git index and HEAD at the time of the call.
 - [x] #7 Tests drive the CLI and MCP for each behavior above with task files.
 <!-- AC:END -->
@@ -89,7 +89,7 @@ Known corner: a link that is new or re-pointed and not committed yet is the path
 
 Demote and promote keep their own commit-failure message (the Git error only); they are out of scope.
 
-Checks: bunx tsc --noEmit and bun run check . pass. One file at a time: linked-record-commit 11 pass, commit-failure-after-change 8 pass, git 20, auto-commit 11, core-autocommit-scope 4, draft-lifecycle-autocommit-scope 6, task-autocommit-index-scope 3, symlink-backlog-root 3, cli-commit-behaviour 5, archived-task-folders 23, cli-task-delete 15, cli-task-restore 10, mcp-tasks 43, vacated-task-references 25, no failures. With the base Git helper the four link tests and the corner test fail; with the old archive error the four archive commit-failure tests fail.
+Checks: bunx tsc --noEmit and bun run check . pass. One file at a time: linked-record-commit 11 pass, commit-failure-after-change 8 pass, git 20, auto-commit 11, core-autocommit-scope 4, draft-lifecycle-autocommit-scope 6, task-autocommit-index-scope 3, symlink-devkit-root 3, cli-commit-behaviour 5, archived-task-folders 23, cli-task-delete 15, cli-task-restore 10, mcp-tasks 43, vacated-task-references 25, no failures. With the base Git helper the four link tests and the corner test fail; with the old archive error the four archive commit-failure tests fail.
 
 Integration preparation: clean checkout and both local/origin BACK-765 refs verified at 4f1a90de3a33b0cbdab839afe2f63e1dd921a44c; unrelated BACK-767 remains a017677fbb65daf954f9453b1320926d70604a25. Reopened for the repaired parent integration. Parent deletion distinguishes an actual commit failure from lock release after success; the existing shared MCP error owner will preserve both meanings.
 

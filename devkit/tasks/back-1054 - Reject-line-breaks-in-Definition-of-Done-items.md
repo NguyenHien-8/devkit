@@ -13,13 +13,13 @@ field_updated_at:
 labels: []
 dependencies: []
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
 modified_files:
   - src/test/web-task-details-unsaved-navigation.test.tsx
   - src/utils/acceptance-criteria.ts
   - src/utils/task-builders.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/task-lifecycle.ts
   - src/utils/task-edit-builder.ts
   - src/cli.ts

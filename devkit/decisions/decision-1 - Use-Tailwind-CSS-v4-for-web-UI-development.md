@@ -8,7 +8,7 @@ status: accepted
 ## Context
 <!-- SECTION:CONTEXT:BEGIN -->
 
-The web UI implementation for Backlog.md requires a CSS framework. Tailwind CSS v4 was recently released with significant breaking changes from v3. Given that AI agents may have knowledge cutoffs that include Tailwind v3 instructions, we need clear guidance to prevent setup confusion.
+The web UI implementation for DevKit requires a CSS framework. Tailwind CSS v4 was recently released with significant breaking changes from v3. Given that AI agents may have knowledge cutoffs that include Tailwind v3 instructions, we need clear guidance to prevent setup confusion.
 
 <!-- SECTION:CONTEXT:END -->
 ## Decision

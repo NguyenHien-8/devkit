@@ -20,7 +20,7 @@ references:
   - src/web/lib/api.ts
   - src/web/components/DocumentationDetail.tsx
   - src/mcp/tools/documents
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/guidelines/mcp/overview.md
   - src/guidelines/agent-guidelines.md
@@ -30,7 +30,7 @@ priority: high
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Document management is currently inconsistent across public interfaces. CLI supports creating docs in a subpath with `backlog doc create -p`, but Web UI/server and MCP create/update flows do not expose the same path capability, and MCP responses do not expose persisted document paths. This blocks merging guidance like PR #598 because agents need a stable public way to create, locate, update, and reference docs without relying on source-only implementation details or direct file writes.
+Document management is currently inconsistent across public interfaces. CLI supports creating docs in a subpath with `devkit doc create -p`, but Web UI/server and MCP create/update flows do not expose the same path capability, and MCP responses do not expose persisted document paths. This blocks merging guidance like PR #598 because agents need a stable public way to create, locate, update, and reference docs without relying on source-only implementation details or direct file writes.
 
 Align the document domain contract so core owns document ID generation, path normalization, safe subdirectory handling, metadata/frontmatter persistence, rename/move/update behavior, and returned document metadata. Then make CLI, Web UI/server APIs, and MCP document tools expose the same supported document-management behavior as thin adapters over that core contract.
 
@@ -65,7 +65,7 @@ Review follow-up plan for unresolved Codex comments on PR #610: fix docs subpath
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-2026-04-25: Took over task in new worktree `/Users/alex/projects/Backlog.md-back-436` on branch `tasks/back-436-align-document-management`, based on `origin/main` at `3901c4b`. Pending implementation plan approval before code changes.
+2026-04-25: Took over task in new worktree `/Users/alex/projects/DevKit-back-436` on branch `tasks/back-436-align-document-management`, based on `origin/main` at `3901c4b`. Pending implementation plan approval before code changes.
 
 2026-04-25: Implementation plan approved by user. Discovery classified this as L2 because it touches core data semantics, filesystem persistence, CLI, Web/server, MCP schemas/responses, shipped guidance, and tests. Closest pattern is task create/update parity: adapters should map public payloads into typed core inputs while persistence stays in FileSystem.
 

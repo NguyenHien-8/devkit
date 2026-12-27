@@ -184,7 +184,7 @@ The completion system is designed to be fast:
 - CLI execution is optimized for quick response
 - Typical completion time: < 100ms
 
-For large backlogs with many tasks, you may notice a slight delay when completing task IDs, but the system remains responsive.
+For large projects, you may notice a slight delay when completing task IDs, but the system remains responsive.
 
 ## Debugging
 

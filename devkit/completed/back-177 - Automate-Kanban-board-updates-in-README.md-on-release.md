@@ -19,7 +19,7 @@ Create a GitHub Action that automatically updates the main README.md file with t
 ## Acceptance Criteria
 
 - [x] Workflow triggers on release created events
-- [x] Workflow runs backlog board export to generate board content
+- [x] Workflow runs devkit board export to generate board content
 - [x] Add --readme flag to board export command for README integration
 - [x] Find and replace content between <\!-- BOARD_START --> and <\!-- BOARD_END --> markers in README.md
 - [x] Create section above License if markers don't exist

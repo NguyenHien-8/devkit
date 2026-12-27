@@ -17,11 +17,11 @@ references:
   - https://github.com/MrLesk/Backlog.md/issues/1376
 modified_files:
   - CLI-INSTRUCTIONS.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/milestones.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/milestones.md
   - >-
-    groma/systems/backlog-md/containers/backlog-cli/components/terminal-milestones.md
+    groma/systems/devkit-md/containers/devkit-cli/components/terminal-milestones.md
   - >-
-    groma/systems/backlog-md/containers/backlog-cli/components/terminal-widgets.md
+    groma/systems/devkit-md/containers/devkit-cli/components/terminal-widgets.md
   - src/core/milestone-progress.ts
   - src/core/superproject-queries.ts
   - src/test/tui-app-shell.test.ts

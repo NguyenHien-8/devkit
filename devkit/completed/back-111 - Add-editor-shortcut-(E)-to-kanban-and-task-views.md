@@ -23,14 +23,14 @@ Add keyboard shortcut 'E' to open the selected task file in the user's preferred
 - [x] Editor is determined from config.defaultEditor if set
 - [x] Falls back to EDITOR environment variable if config not set
 - [x] Falls back to platform-specific default if neither is set
-- [x] Configuration can be set via `backlog config set defaultEditor <editor>`
-- [x] Configuration can be viewed via `backlog config get defaultEditor`
+- [x] Configuration can be set via `devkit config set defaultEditor <editor>`
+- [x] Configuration can be viewed via `devkit config get defaultEditor`
 - [x] Help text shows the new 'E' shortcut
 - [x] Works on all platforms (Windows/Mac/Linux)
 
 ## Implementation Plan
 
-1. **Add defaultEditor to BacklogConfig interface**
+1. **Add defaultEditor to DevKitConfig interface**
    - Update config type definition to include optional `defaultEditor: string` field
    - Update config validation and parsing logic
 
@@ -59,7 +59,7 @@ Add keyboard shortcut 'E' to open the selected task file in the user's preferred
 ## Implementation Notes
 
 **Completed features:**
-- Added `defaultEditor` field to BacklogConfig interface
+- Added `defaultEditor` field to DevKitConfig interface
 - Created `src/utils/editor.ts` with editor resolution logic:
   - `resolveEditor()`: Determines editor based on config → env → platform default
   - `isEditorAvailable()`: Checks if editor command exists on system
@@ -82,9 +82,9 @@ Add keyboard shortcut 'E' to open the selected task file in the user's preferred
 
 **Completed features (continued):**
 - Added CLI config commands to set/get defaultEditor value:
-  - `backlog config set defaultEditor "code --wait"` - Sets the default editor with validation
-  - `backlog config get defaultEditor` - Gets the current default editor setting
-  - `backlog config list` - Shows all configuration values including defaultEditor
+  - `devkit config set defaultEditor "code --wait"` - Sets the default editor with validation
+  - `devkit config get defaultEditor` - Gets the current default editor setting
+  - `devkit config list` - Shows all configuration values including defaultEditor
 - Editor validation: The set command validates that the editor exists before saving
 - Comprehensive test coverage for config operations in `src/test/config-commands.test.ts`
 - Updated documentation:

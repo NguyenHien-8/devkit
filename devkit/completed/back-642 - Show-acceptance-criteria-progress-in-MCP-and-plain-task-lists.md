@@ -16,13 +16,13 @@ ordinal: 277000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-External tools can already read per-task acceptance criteria progress from `backlog task list --json` (`acceptanceCriteriaCompleted` / `acceptanceCriteriaCount`), and the TUI board/list and web UI render it. The remaining gaps are the MCP task list summary lines and `backlog task list --plain`, which show no AC progress. Close those gaps so every list surface reports the same progress.
+External tools can already read per-task acceptance criteria progress from `devkit task list --json` (`acceptanceCriteriaCompleted` / `acceptanceCriteriaCount`), and the TUI board/list and web UI render it. The remaining gaps are the MCP task list summary lines and `devkit task list --plain`, which show no AC progress. Close those gaps so every list surface reports the same progress.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 MCP task list summary lines include acceptance criteria progress as completed/total for each task that has criteria
-- [x] #2 `backlog task list --plain` includes the same completed/total progress per task
+- [x] #2 `devkit task list --plain` includes the same completed/total progress per task
 - [x] #3 Tasks without acceptance criteria render without progress noise, consistently across both surfaces
 - [x] #4 Automated tests cover MCP list and plain list output with and without acceptance criteria
 <!-- AC:END -->

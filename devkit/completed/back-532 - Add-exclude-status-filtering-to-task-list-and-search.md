@@ -12,7 +12,7 @@ references:
   - 'https://github.com/MrLesk/Backlog.md/issues/690'
 modified_files:
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/content-store.ts
   - src/core/search-service.ts
   - src/file-system/operations.ts

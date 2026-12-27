@@ -23,7 +23,7 @@ Investigate and fix mismatch between `draft create` and `task create --draft` wh
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog task create --draft <title>` creates a draft file with `draft-<n>` filename pattern (no `draft-task-` prefix).
+- [x] #1 `devkit task create --draft <title>` creates a draft file with `draft-<n>` filename pattern (no `draft-task-` prefix).
 - [x] #2 CLI output for `task create --draft` reports the created draft ID using DRAFT prefix.
 - [x] #3 A regression test covers the `task create --draft` CLI path so this bug is caught in CI.
 <!-- AC:END -->

@@ -31,7 +31,7 @@ This should cover task data model updates, persistence and indexing updates, and
 1. Add a dedicated `modifiedFiles` task domain field, persisted as `modified_files` frontmatter, following the existing `references`/`documentation` array handling pattern.
 2. Thread `modifiedFiles` through create/edit inputs for Core, CLI, server API, and MCP so tasks can store project-root-relative paths without direct markdown edits.
 3. Extend shared task search indexing (`core/search-service.ts` and `utils/task-search.ts`) so existing CLI, Web UI, and TUI free-text search can find tasks by modified file paths without search UI changes.
-4. Add a separate MCP `task_search.modifiedFiles` filter and a CLI `backlog search --modified-file` filter; matching is case-insensitive substring matching against stored paths.
+4. Add a separate MCP `task_search.modifiedFiles` filter and a CLI `devkit search --modified-file` filter; matching is case-insensitive substring matching against stored paths.
 5. Update shipped agent/MCP guidance to explain setting `modifiedFiles` and searching by modified file path.
 6. Add focused tests for markdown persistence, shared search behavior, CLI search, MCP filtering, and server search endpoint behavior, then run scoped tests plus type/check commands as needed.
 <!-- SECTION:PLAN:END -->
@@ -39,7 +39,7 @@ This should cover task data model updates, persistence and indexing updates, and
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Implemented `modifiedFiles` storage and search across task parsing/serialization, Core create/edit, CLI/server/MCP inputs, shared search indexes, plain/TUI display, and shipped guidance. Addressed Codex review feedback by ensuring `backlog search --modified-file ...` seeds the interactive unified view with the already-filtered task results instead of opening an unfiltered all-task list; no-result modified-file searches now print the empty search result instead of selecting an unrelated task.
+Implemented `modifiedFiles` storage and search across task parsing/serialization, Core create/edit, CLI/server/MCP inputs, shared search indexes, plain/TUI display, and shipped guidance. Addressed Codex review feedback by ensuring `devkit search --modified-file ...` seeds the interactive unified view with the already-filtered task results instead of opening an unfiltered all-task list; no-result modified-file searches now print the empty search result instead of selecting an unrelated task.
 
 Verification: focused modified-file/search tests passed, full bun test passed before the original PR checks, bunx tsc --noEmit passed, and bun run check . passes on the rebased current-main branch with existing optional-chain warnings only.
 <!-- SECTION:NOTES:END -->

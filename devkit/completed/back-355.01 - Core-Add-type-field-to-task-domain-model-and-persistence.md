@@ -23,7 +23,7 @@ Add the foundational type field to the Task interface and implement persistence 
 <!-- AC:BEGIN -->
 - [x] #1 TaskCreateInput and TaskUpdateInput interfaces include type field
 - [x] #2 Task writer persists type to YAML frontmatter
-- [x] #3 BacklogConfig interface includes 'types' array for project-level customization
+- [x] #3 DevKitConfig interface includes 'types' array for project-level customization
 - [x] #4 Default types array is defined in config defaults
 - [x] #5 Unit tests verify type field CRUD operations
 - [x] #6 Task interface includes optional 'type' field as a string validated on write against the configured allowed set (default DEFAULT_TASK_TYPES: bug, feature, enhancement, task, chore, docs, spike)
@@ -35,7 +35,7 @@ Add the foundational type field to the Task interface and implement persistence 
 <!-- SECTION:PLAN:BEGIN -->
 1. Add optional type?: string to Task, TaskCreateInput, TaskUpdateInput (string, not closed union, because the allowed set is config-overridable; mirrors TaskStatus).
 2. Add DEFAULT_TASK_TYPES constant (bug, feature, enhancement, task, chore, docs, spike) next to DEFAULT_STATUSES.
-3. Add optional types?: string[] to BacklogConfig; parse/serialize 'types: [...]' in config.yml mirroring the statuses key (absent key = defaults, no config migration).
+3. Add optional types?: string[] to DevKitConfig; parse/serialize 'types: [...]' in config.yml mirroring the statuses key (absent key = defaults, no config migration).
 4. Parser: read frontmatter 'type' as optional string (absent stays undefined - untyped, per approved design; no 'task' default injection).
 5. Serializer: emit 'type' in frontmatter next to priority, omitted when unset.
 6. Core validation on write: normalizeTaskType helper (mirrors normalizePriority + canonical-casing match like statuses) used by createTaskFromInput and applyTaskUpdateInput; clear error listing allowed values; empty string clears the field. Include type in updated_date relevance comparison.
@@ -45,7 +45,7 @@ Add the foundational type field to the Task interface and implement persistence 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Core implementation complete: Task/TaskCreateInput/TaskUpdateInput.type (optional string), DEFAULT_TASK_TYPES constant, BacklogConfig.types + config.yml 'types' key (parse/serialize), frontmatter 'type' parse/serialize next to priority, normalizeTaskType write validation (canonical casing, clear error listing allowed values, empty string clears), type included in updated_date relevance check. 12 unit tests in src/test/task-type.test.ts covering CRUD round-trip, validation failure, config override, and absent-field back-compat.
+Core implementation complete: Task/TaskCreateInput/TaskUpdateInput.type (optional string), DEFAULT_TASK_TYPES constant, DevKitConfig.types + config.yml 'types' key (parse/serialize), frontmatter 'type' parse/serialize next to priority, normalizeTaskType write validation (canonical casing, clear error listing allowed values, empty string clears), type included in updated_date relevance check. 12 unit tests in src/test/task-type.test.ts covering CRUD round-trip, validation failure, config override, and absent-field back-compat.
 
 Validation: bunx tsc --noEmit clean; biome check clean; full bun test 1390 pass / 1 fail - the single failure (CLI Priority Filtering > case insensitive priority filtering, 5s timeout) reproduces identically on a pristine origin/main worktree, so it is a pre-existing flake unrelated to this change. End-to-end sanity check against a real scratch project confirmed create/edit/reject and config.yml 'types' override behavior.
 
@@ -65,5 +65,5 @@ Implementation note on ACs 1 and 3, per the approved BACK-355 design review: the
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Added optional 'type' to the task domain model with frontmatter persistence and write-time validation. Task/TaskCreateInput/TaskUpdateInput gained type (string; the allowed set is config-overridable so no closed union), DEFAULT_TASK_TYPES (bug, feature, enhancement, task, chore, docs, spike) added to constants, BacklogConfig.types + config.yml 'types' key parse/serialize mirroring statuses, frontmatter 'type' parsed/serialized next to priority (absent stays untyped, no migration), normalizeTaskType validates create/edit input with canonical casing and a clear error listing allowed values (empty string clears), and type participates in updated_date change detection. Verified with 12 new unit tests (CRUD round-trip, validation failure, config override, back-compat) plus tsc/biome/full suite.
+Added optional 'type' to the task domain model with frontmatter persistence and write-time validation. Task/TaskCreateInput/TaskUpdateInput gained type (string; the allowed set is config-overridable so no closed union), DEFAULT_TASK_TYPES (bug, feature, enhancement, task, chore, docs, spike) added to constants, DevKitConfig.types + config.yml 'types' key parse/serialize mirroring statuses, frontmatter 'type' parsed/serialized next to priority (absent stays untyped, no migration), normalizeTaskType validates create/edit input with canonical casing and a clear error listing allowed values (empty string clears), and type participates in updated_date change detection. Verified with 12 new unit tests (CRUD round-trip, validation failure, config override, back-compat) plus tsc/biome/full suite.
 <!-- SECTION:FINAL_SUMMARY:END -->

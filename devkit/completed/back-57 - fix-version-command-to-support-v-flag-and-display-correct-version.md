@@ -64,7 +64,7 @@ Successfully enhanced the CLI version command to support all standard version fl
 - `-V` → 0.1.4 ✅  
 - `-v` → 0.1.4 ✅
 
-**Compiled CLI (cli/backlog):**
+**Compiled CLI (cli/devkit):**
 - `--version` → 0.1.4 ✅
 - `-V` → 0.1.4 ✅
 - `-v` → 0.1.4 ✅

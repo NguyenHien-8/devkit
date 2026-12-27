@@ -12,11 +12,11 @@ references:
   - 'https://github.com/MrLesk/Backlog.md/pull/1018'
   - 'https://github.com/MrLesk/Backlog.md/issues/1008'
   - 'https://github.com/MrLesk/Backlog.md/issues/1010'
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/markdown/parser.ts
   - src/test/server-decision-sections.test.ts
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/markdown/parser.ts
   - src/test/server-decision-sections.test.ts
   - src/test/cli-milestone-management.test.ts
@@ -75,7 +75,7 @@ Implementation and validation:
 - The current repair keeps the original shared-parser implementation and removes the duplicate core parser. It retains main's frontmatter-reference checks, explicit UTC timestamps, archived decision refusal, and linked-file commit paths. Original contributor commit b9e4d34527c2bb15fed218d4975cc366f1ae77da, maintainer task commit ea1b0c01e01e9ae53affe03636c056c435badafa, and PR head 0e6e8ae4b0b4e639f67c55f9bb937c1ee276c89f remain in ancestry. PR #1018 already uses the matching BACK-693 title and task identity.
 - Focused decision HTTP/file, Markdown, document, archive, metadata, linked-file, and timestamp suites: 136 passed, 0 failed across 10 files. Final touched decision/milestone suites: 15 passed, 0 failed. The clear/omit test now covers all four sections; the existing milestone CLI test preserves nested headings and inline hashes.
 - bun run check:types, bunx tsc --noEmit, bun run check . (465 files), bun run build, and git diff --check passed. A standalone compiled CLI/browser proof verifies UTC creation dates, LF/CRLF nested headings, inline##text, persisted content, explicit clears, and omitted-section retention.
-- Existing canonical full profile passed unchanged: TERM=xterm-256color BACKLOG_TEST_CLI_BUNDLE=<bundled CLI> bun scripts/run-ci-tests.ts --profile=full --parallel=4 --isolate --timeout=10000 --max-concurrency=4. Parallel pass: 3176 passed, 13 skipped, 0 failed across 282 files; serial DOM pass: 399 passed, 0 failed across 39 files. Total: 3575 passed, 13 skipped, 0 failed; 17364 assertions.
+- Existing canonical full profile passed unchanged: TERM=xterm-256color DEVKIT_TEST_CLI_BUNDLE=<bundled CLI> bun scripts/run-ci-tests.ts --profile=full --parallel=4 --isolate --timeout=10000 --max-concurrency=4. Parallel pass: 3176 passed, 13 skipped, 0 failed across 282 files; serial DOM pass: 399 passed, 0 failed across 39 files. Total: 3575 passed, 13 skipped, 0 failed; 17364 assertions.
 - Full-context architecture review returned KEEP, with no blocker or change recommendation. All 573 frozen source/test entries matched after the full suite. Simplicity review retained one shared parser and no extra abstraction.
 - This is the bounded known-section body repair. Unknown extra sections and fenced level-two heading examples remain within the existing decision model's limits; broader decision changes are outside this task. Publication, remote checks, and merge are handled separately.
 <!-- SECTION:NOTES:END -->

@@ -14,7 +14,7 @@ priority: medium
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-When a task is archived, Backlog.md should remove that archived task ID from other active local tasks’ dependencies and exact-ID references. This prevents stale links to archived tasks. Parent task relationships are explicitly out of scope for this change.
+When a task is archived, DevKit should remove that archived task ID from other active local tasks’ dependencies and exact-ID references. This prevents stale links to archived tasks. Parent task relationships are explicitly out of scope for this change.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -22,7 +22,7 @@ When a task is archived, Backlog.md should remove that archived task ID from oth
 - [x] #1 Archiving task X removes X from dependencies of all active local tasks that contain it.
 - [x] #2 Archiving task X removes only exact-ID references equal to X (canonical/case-insensitive ID comparison), without removing partial matches in URLs/paths/text.
 - [x] #3 parentTaskId is not modified by archive cleanup.
-- [x] #4 Cleanup is applied only to active local tasks (backlog/tasks), not to completed or archive folders.
+- [x] #4 Cleanup is applied only to active local tasks (devkit/tasks), not to completed or archive folders.
 - [x] #5 Archive flows (CLI/MCP/core) still succeed and tests cover cleanup behavior and non-regressions.
 <!-- AC:END -->
 
@@ -33,7 +33,7 @@ When a task is archived, Backlog.md should remove that archived task ID from oth
 2. Use canonical task ID comparison (`taskIdsEqual`) for both dependency cleanup and exact-ID reference cleanup; do not touch `parentTaskId`.
 3. Update `archiveTask` flow to run sanitizer after file move succeeds; persist changed tasks via `updateTasksBulk` so auto-commit behavior remains consistent.
 4. Add focused regression tests in dependency/reference suites for archive cleanup behavior, including exact-match-only references and case-insensitive ID handling.
-5. Run scoped tests + check + typecheck, then update Backlog task criteria/DoD and notes.
+5. Run scoped tests + check + typecheck, then update DevKit task criteria/DoD and notes.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes

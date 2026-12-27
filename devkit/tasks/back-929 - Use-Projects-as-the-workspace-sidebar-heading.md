@@ -28,7 +28,7 @@ ordinal: 509000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The sidebar lists nested Backlog projects. Calling them repositories makes the same projects appear different from the ones in search, the workspace overview and the terminal.
+The sidebar lists nested DevKit projects. Calling them repositories makes the same projects appear different from the ones in search, the workspace overview and the terminal.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

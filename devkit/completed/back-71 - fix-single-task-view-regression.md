@@ -11,10 +11,10 @@ dependencies: []
 ---
 
 ## Description
-The `backlog task <task-id>` command should launch the interactive task viewer with the specified task pre-selected. At the moment it only displays the raw task content, losing the enhanced UI used by `backlog task view` and `backlog task list`.
+The `devkit task <task-id>` command should launch the interactive task viewer with the specified task pre-selected. At the moment it only displays the raw task content, losing the enhanced UI used by `devkit task view` and `devkit task list`.
 
 ## Acceptance Criteria
-- [x] Running `backlog task <task-id>` opens the same viewer as `task view <task-id>`
+- [x] Running `devkit task <task-id>` opens the same viewer as `task view <task-id>`
 - [x] The specified task is pre-selected in the list pane
 - [x] Plain text output in non-TTY environments remains unchanged
 - [x] Tests cover this regression fix
@@ -23,7 +23,7 @@ The `backlog task <task-id>` command should launch the interactive task viewer w
 
 This regression was already fixed in commit `67ab07d` (TASK-69). The investigation revealed:
 
-1. **Both commands use the same implementation**: Both `backlog task <id>` (src/cli.ts:473-501) and `backlog task view <id>` (src/cli.ts:418-443) call `viewTaskEnhanced(task, content)`
+1. **Both commands use the same implementation**: Both `devkit task <id>` (src/cli.ts:473-501) and `devkit task view <id>` (src/cli.ts:418-443) call `viewTaskEnhanced(task, content)`
 
 2. **The enhanced viewer works correctly**:
    - Split-pane UI with task list (40%) and details (60%)
@@ -34,4 +34,4 @@ This regression was already fixed in commit `67ab07d` (TASK-69). The investigati
 
 4. **Test coverage exists**: The test "should display formatted task details like the view command" (src/test/cli.test.ts:456) verifies that both commands produce identical output
 
-The fix ensures users get the enhanced interactive UI when running `backlog task <id>` instead of just raw markdown content.
+The fix ensures users get the enhanced interactive UI when running `devkit task <id>` instead of just raw markdown content.

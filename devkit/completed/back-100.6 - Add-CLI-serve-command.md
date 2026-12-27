@@ -30,8 +30,8 @@ Integrate web server into CLI with new browser command. This will provide users 
 
 **Core Functionality:**
 
-- Validate Backlog project exists before starting server
-- Create and configure BacklogServer instance
+- Validate DevKit project exists before starting server
+- Create and configure task listserver instance
 - Handle port configuration and fallback
 - Provide clear startup messaging
 - Support graceful shutdown on Ctrl+C/SIGTERM
@@ -71,7 +71,7 @@ Integrate web server into CLI with new browser command. This will provide users 
 
 **Error Cases:**
 
-- Project not initialized: Clear message to run `backlog init`
+- Project not initialized: Clear message to run `devkit init`
 - No available ports: Error after trying 10 sequential ports
 - Permission issues: Helpful suggestions for resolution
 
@@ -94,7 +94,7 @@ In production, the server will:
 
 ## Acceptance Criteria
 
-- [x] `backlog browser` starts the web server
+- [x] `devkit browser` starts the web server
 - [x] --port option configures starting port
 - [x] Automatically finds next available port if requested port is busy
 - [x] Shows clear message when using different port than requested

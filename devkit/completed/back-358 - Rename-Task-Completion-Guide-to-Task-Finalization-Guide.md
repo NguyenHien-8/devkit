@@ -33,7 +33,7 @@ Rename "Task Completion Guide" to "Task Finalization Guide" throughout the codeb
 - [x] #1 Execution guide ends with a reference to the finalization guide
 - [x] #2 File renamed from task-completion.md to task-finalization.md
 
-- [x] #3 MCP resource URI updated to backlog://workflow/task-finalization
+- [x] #3 MCP resource URI updated to devkit://workflow/task-finalization
 - [x] #4 MCP tool renamed from get_task_completion_guide to get_task_finalization_guide
 - [x] #5 All internal references updated (overview.md, overview-tools.md, agent-nudge.md, index.ts, workflow-guides.ts)
 - [x] #6 Guide content updated: headings use "Finalization" instead of "Completion"
@@ -62,7 +62,7 @@ Renamed "Task Completion Guide" to "Task Finalization Guide" throughout the code
 
 **Changes:**
 - Renamed `task-completion.md` → `task-finalization.md`
-- Updated MCP resource URI: `backlog://workflow/task-finalization`
+- Updated MCP resource URI: `devkit://workflow/task-finalization`
 - Updated MCP tool: `get_task_finalization_guide`
 - Updated all internal references in overview.md, overview-tools.md, agent-nudge.md, index.ts, workflow-guides.ts
 - Updated guide headings: "Finalization Workflow", "After Finalization"

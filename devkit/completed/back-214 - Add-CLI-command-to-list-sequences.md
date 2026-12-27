@@ -19,7 +19,7 @@ Provide a command to inspect computed sequences. The command is interactive by d
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Introduce a \'backlog sequence list\' command; interactive by default; --plain outputs text
+- [x] #1 Introduce a \'devkit sequence list\' command; interactive by default; --plain outputs text
 - [x] #2 Plain output lists each sequence index and tasks as "task-<id> - <title>"
 - [x] #3 Reuse core compute function from task-213; do not duplicate logic in CLI
 - [x] #4 CLI help text explains usage and --plain flag

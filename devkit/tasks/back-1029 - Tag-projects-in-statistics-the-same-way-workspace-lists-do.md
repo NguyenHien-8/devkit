@@ -37,7 +37,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-backlog statistics --plain at a workspace root tags a nested project's tasks [commerce/checkout-api] and its decisions [checkout-api], and leaves the root's records untagged. So two lines read 'decision-1', one with a tag and one without. Under --project commerce, commerce's own records are untagged and the children are tagged relative to commerce. A reader cannot tell the records apart or copy a tag into --project.
+devkit statistics --plain at a workspace root tags a nested project's tasks [commerce/checkout-api] and its decisions [checkout-api], and leaves the root's records untagged. So two lines read 'decision-1', one with a tag and one without. Under --project commerce, commerce's own records are untagged and the children are tagged relative to commerce. A reader cannot tell the records apart or copy a tag into --project.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

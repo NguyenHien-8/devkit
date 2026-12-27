@@ -37,7 +37,7 @@ With defaultAssignee configured, the CLI has no way to create or edit a task so 
 
 <!-- SECTION:PLAN:BEGIN -->
 1. Add parseClearableStringList to src/utils/task-builders.ts: absent option -> undefined, present-but-blank -> [], otherwise the normalized list. This is the single place that preserves the absent-vs-explicit-empty distinction from Commander.
-2. src/core/backlog.ts createTaskFromInput: apply config.defaultAssignee only when input.assignee === undefined instead of when the normalized list is empty, so an explicit empty list means 'unassigned' and absent still means 'no opinion'.
+2. src/core/devkit.ts createTaskFromInput: apply config.defaultAssignee only when input.assignee === undefined instead of when the normalized list is empty, so an explicit empty list means 'unassigned' and absent still means 'no opinion'.
 3. src/utils/task-edit-builder.ts: resolve assignee with the existing sanitizeClearableStringArray helper (same pattern already used for dependencies/references/documentation) so an explicit empty list clears the field. This fixes CLI task edit and MCP task_edit in one place.
 4. src/cli.ts: use parseClearableStringList for task create, draft create and task edit assignee parsing, and set editArgs.assignee even when the parsed list is empty. Update the -a help text and the create help schema description to document the empty-value convention.
 5. Docs: ADVANCED-CONFIG.md and src/guidelines/cli-instructions/task-creation.md describe -a "" as the explicit unassign escape hatch.
@@ -58,7 +58,7 @@ Verified web/MCP semantics BEFORE this change (the task description's premise wa
 So Web edit was the only surface where an explicit empty list actually meant "unassigned".
 
 Changes:
-- src/core/backlog.ts createTaskFromInput now keys the default off input.assignee === undefined instead of "the normalized list is empty". This is the single shared create path for CLI, draft create, the creation wizard, the TUI composer, Web POST and MCP task_create, so one edit gives every surface the same meaning.
+- src/core/devkit.ts createTaskFromInput now keys the default off input.assignee === undefined instead of "the normalized list is empty". This is the single shared create path for CLI, draft create, the creation wizard, the TUI composer, Web POST and MCP task_create, so one edit gives every surface the same meaning.
 - src/utils/task-builders.ts adds parseClearableStringList: undefined when the Commander option is absent, [] when it is present with only blank values. It reuses parseDelimitedStringList rather than duplicating parsing.
 - src/cli.ts uses it for task create, draft create and task edit; task edit now assigns editArgs.assignee even when the parsed list is empty. -a someone is unchanged everywhere.
 - src/utils/task-edit-builder.ts resolves the assignee through the existing sanitizeClearableStringArray helper already used for dependencies, references and documentation, which fixes MCP task_edit in the same place as the CLI instead of adding a second code path.
@@ -67,7 +67,7 @@ Changes:
 
 No new flags were added: the empty value works through Commander, so there is no --clear-assignee.
 
-TUI (acceptance criterion 3, left unchecked): the TUI has no assignee editing surface to extend. The TUI create composer (src/ui/components/task-composer.ts) exposes only title, description, status, type and priority. The TUI edit action (src/ui/board.ts and src/ui/task-viewer-with-search.ts calling core.editTaskInTui) shells out to $EDITOR on the task markdown, so hand-editing frontmatter is the only TUI route to an assignee today. Every other assignee reference under src/ui/ is display or filter-only. The interactive assignee prompts that do exist are the clack CLI wizards in src/commands/task-wizard.ts (backlog task create and task edit with no flags in a TTY); the edit wizard pre-fills the current assignees and already clears them when the field is blanked. Adding a TUI assignee field would be a new UI surface, which this task was told not to build, so it needs a product decision.
+TUI (acceptance criterion 3, left unchecked): the TUI has no assignee editing surface to extend. The TUI create composer (src/ui/components/task-composer.ts) exposes only title, description, status, type and priority. The TUI edit action (src/ui/board.ts and src/ui/task-viewer-with-search.ts calling core.editTaskInTui) shells out to $EDITOR on the task markdown, so hand-editing frontmatter is the only TUI route to an assignee today. Every other assignee reference under src/ui/ is display or filter-only. The interactive assignee prompts that do exist are the clack CLI wizards in src/commands/task-wizard.ts (devkit task create and task edit with no flags in a TTY); the edit wizard pre-fills the current assignees and already clears them when the field is blanked. Adding a TUI assignee field would be a new UI surface, which this task was told not to build, so it needs a product decision.
 
 Open question for review: #878 (BACK-603) made a blank value an ERROR for --dep, --ref and --doc on create, with --clear-deps/--clear-refs/--clear-docs as the clearing mechanism on edit. -a "" now means "clear" instead of being an error, so the two list-flag conventions differ. That is the mechanism approved for this task and assignee has no clear flag, but it may be worth aligning later.
 

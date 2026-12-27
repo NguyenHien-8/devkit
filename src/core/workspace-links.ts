@@ -189,7 +189,7 @@ async function projectEdits(core: Core, project: RecordProject, move: Move, rewr
 			lock: (apply) => core.fs.withContentRecordLock(kind, id, apply, file),
 		});
 	}
-	for (const doc of documents) if (!doc.excludedFromBacklog) await check(doc, "document");
+	for (const doc of documents) if (!doc.excludedFromDevKit) await check(doc, "document");
 	for (const decision of [...active, ...archived]) await check(decision, "decision");
 	return edits;
 }

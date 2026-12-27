@@ -24,11 +24,11 @@ Create the foundational abstraction layer for configurable ID prefixes. This is 
 ### Key Files
 - **New:** `src/utils/prefix-config.ts` - Core abstraction
 - **Modify:** `src/types/index.ts` - Add types
-- **Modify:** `src/core/backlog.ts` - Load prefix config
+- **Modify:** `src/core/devkit.ts` - Load prefix config
 
 ### Implementation
 1. Define `PrefixConfig` interface with `task` and `draft` prefix fields
-2. Add config schema to `BacklogConfig` type
+2. Add config schema to `DevKitConfig` type
 3. Create helper functions:
    - `getDefaultPrefixConfig()` - Returns `{ task: "task", draft: "draft" }`
    - `normalizeId(id: string, prefix: string)` - Generic ID normalization
@@ -53,7 +53,7 @@ Create the foundational abstraction layer for configurable ID prefixes. This is 
 - [x] #1 PrefixConfig interface defined with task and draft fields
 - [x] #2 Helper functions created: normalizeId, extractIdNumber, buildGlobPattern, buildIdRegex
 - [x] #3 Default config returns { task: "task", draft: "draft" }
-- [x] #4 Config loads from backlog/config.yml with fallback to defaults
+- [x] #4 Config loads from devkit/config.yml with fallback to defaults
 - [x] #5 Unit tests cover all helper functions
 - [x] #6 JSDoc documentation added for all exports
 <!-- AC:END -->
@@ -63,7 +63,7 @@ Create the foundational abstraction layer for configurable ID prefixes. This is 
 <!-- SECTION:NOTES:BEGIN -->
 Completed implementation:
 - Added PrefixConfig interface to src/types/index.ts
-- Added prefixes field to BacklogConfig
+- Added prefixes field to DevKitConfig
 - Created src/utils/prefix-config.ts with all helper functions
 - Created src/test/prefix-config.test.ts with 52 unit tests
 - All tests pass, TypeScript compiles

@@ -55,13 +55,13 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A project must be able to remove Backlog guidance without a command reinstalling it. Existing projects still need current guidance at data upgrades and when opening the UI. A separate data version keeps the one-time migration independent of CLI releases and agent preferences.
+A project must be able to remove DevKit guidance without a command reinstalling it. Existing projects still need current guidance at data upgrades and when opening the UI. A separate data version keeps the one-time migration independent of CLI releases and agent preferences.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Store v2.0.2 as the project data version after a completed upgrade or initialization, independent of CLI releases. Preserve prior completed migrations, future data versions and retry behavior.
-- [x] #2 Data upgrades and actual terminal or browser UI entry update only existing obsolete Backlog sections in AGENTS.md or CLAUDE.md. Preserve current and newer content, other rules and missing files or sections.
+- [x] #2 Data upgrades and actual terminal or browser UI entry update only existing obsolete DevKit sections in AGENTS.md or CLAUDE.md. Preserve current and newer content, other rules and missing files or sections.
 - [x] #3 Init asks before installing a missing AGENTS.md section, warns when skipped and updates obsolete sections using the same refresh logic.
 - [x] #4 Verify and document the migration, normal commands, interactive entry points and unattended init behavior.
 <!-- AC:END -->
@@ -88,5 +88,5 @@ Verified upgrades from published 1.57.4, 2.0.0 and 2.0.1 in disposable projects.
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Backlog records v2.0.2 in project config. Successful data upgrades, UI startup and init refresh only outdated sections. Init alone can install a missing section. Scripted init installs by default and supports --no-agent-instructions. The native build preserves Markdown and corrects exact generated HTML while keeping custom content. Verified the full test suite, interactive checks, types, Biome and compiled smoke test.
+DevKit records v2.0.2 in project config. Successful data upgrades, UI startup and init refresh only outdated sections. Init alone can install a missing section. Scripted init installs by default and supports --no-agent-instructions. The native build preserves Markdown and corrects exact generated HTML while keeping custom content. Verified the full test suite, interactive checks, types, Biome and compiled smoke test.
 <!-- SECTION:FINAL_SUMMARY:END -->

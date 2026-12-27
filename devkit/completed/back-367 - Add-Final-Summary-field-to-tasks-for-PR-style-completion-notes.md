@@ -15,9 +15,9 @@ labels:
 dependencies: []
 references:
   - >-
-    backlog/completed/back-353 -
+    devkit/completed/back-353 -
     Add-documentation-field-to-task-domain-object.md
-  - backlog/completed/back-356 - Add-references-field-to-task-domain-object.md
+  - devkit/completed/back-356 - Add-references-field-to-task-domain-object.md
 documentation:
   - src/markdown/structured-sections.ts
   - src/markdown/section-titles.ts
@@ -50,7 +50,7 @@ Add a new **Final Summary** field (`finalSummary`) as a markdown section (not fr
 This parent task covers the **core infrastructure** only:
 - Type definitions
 - Markdown section parsing and serialization
-- Core business logic in `backlog.ts`
+- Core business logic in `devkit.ts`
 
 Interface integrations are handled by subtasks:
 - BACK-367.01: CLI and plain text formatter
@@ -86,7 +86,7 @@ The field should follow the **markdown section pattern** used by Description, Im
 - `src/markdown/section-titles.ts` - Section title variants and markers
 - `src/markdown/parser.ts` - How sections are parsed into Task objects
 - `src/markdown/serializer.ts` - How Task objects are serialized back to markdown
-- `src/core/backlog.ts` - `createTaskFromInput` and `updateTaskFromInput` methods
+- `src/core/devkit.ts` - `createTaskFromInput` and `updateTaskFromInput` methods
 
 ### Similar Tasks for Reference
 - BACK-353 (documentation field) and BACK-356 (references field) show the pattern for adding new fields, but they use frontmatter. This task uses markdown sections instead.
@@ -147,7 +147,7 @@ The field should follow the **markdown section pattern** used by Description, Im
 
 ## Phase 3: Core Business Logic
 
-7. **Update Core class** (`src/core/backlog.ts`)
+7. **Update Core class** (`src/core/devkit.ts`)
    - In `createTaskFromInput`: Handle `finalSummary` field (pass through to task object)
    - In `updateTaskFromInput`: Handle `finalSummary`, `appendFinalSummary`, `clearFinalSummary`
      - Follow the same pattern as `implementationNotes` handling

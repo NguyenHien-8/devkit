@@ -19,7 +19,7 @@ ordinal: 233000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Task IDs mentioned in prose (descriptions, plans, implementation notes, comments, final summaries, documents, decisions) render as plain text in the Web UI, so following a reference means copying the ID and searching for it.
 
-This task takes over community PR #812 by @cottrell (https://github.com/MrLesk/Backlog.md/pull/812), which added the feature: bare task IDs in markdown become links to /tasks/<id>, and dependency chips in the task details sidebar become clickable links. The fork PR is stale (base ~100 commits behind), its own Backlog task ID collides with an existing BACK-555 on main, and review found two defects that must be fixed before this can ship:
+This task takes over community PR #812 by @cottrell (https://github.com/MrLesk/Backlog.md/pull/812), which added the feature: bare task IDs in markdown become links to /tasks/<id>, and dependency chips in the task details sidebar become clickable links. The fork PR is stale (base ~100 commits behind), its own DevKit task ID collides with an existing BACK-555 on main, and review found two defects that must be fixed before this can ship:
 
 1. Over-broad detection. The matcher used a generic letters-dash-digits pattern with no check against real tasks, so it linkified UTF-8, ISO-8601, version strings, and the tail of longer identifiers (my-task-123 linked task-123). Detection must be constrained to real task identity, and a leading boundary must prevent partial matches inside longer identifiers.
 2. Code blocks were not excluded. The guard counted backticks on the current line only, so fenced code blocks were still linkified even though the PR claimed to exclude them. Inline code and fenced blocks must both be reliably excluded.
@@ -69,7 +69,7 @@ What survived from the original: the feature idea and its shape (bare IDs become
 What was rewritten and why:
 1. Detection moved from a string rewrite of the raw markdown to a small remark plugin over the mdast (`src/web/utils/task-id-links.ts`). The original counted backticks on the current line, so ``` fenced blocks were still linkified, contradicting the PR own acceptance criterion. In the AST, `code` and `inlineCode` nodes carry no text children, so both forms of code are excluded by construction rather than by guesswork, and `link`/`linkReference` subtrees are skipped so existing links keep their target.
 2. Candidates are now validated against real tasks. `TaskIdIndexProvider` (src/web/contexts/TaskIdIndexContext.tsx) builds a canonical-ID index from the task corpus App already loads and passes to the modal, so no new API call and no extra fetch; `canonicalTaskId` from src/utils/task-id.ts makes `back-123`, `BACK-0123` and `BACK-123` resolve to the same task and the link always uses the canonical ID. Unknown ID-shaped tokens (UTF-8, ISO-8601, BACK-9999) never link.
-3. Boundary rules replace `\b`: a candidate preceded by [A-Za-z0-9_-/.] or followed by an identifier character or a file extension is rejected, so `my-task-123`, `backlog/tasks/TASK-123` and `BACK-1.md` stay plain.
+3. Boundary rules replace `\b`: a candidate preceded by [A-Za-z0-9_-/.] or followed by an identifier character or a file extension is rejected, so `my-task-123`, `devkit/tasks/TASK-123` and `BACK-1.md` stay plain.
 4. Dependency chips link only when the referenced task is in the loaded corpus; unknown dependencies stay plain text instead of pointing at a route that cannot resolve.
 
 Tradeoffs recorded for review:
@@ -80,9 +80,9 @@ Tradeoffs recorded for review:
 Verification:
 - bunx tsc --noEmit and bun run check . clean.
 - bun test src/test/mermaid-markdown.test.tsx (12 pass) and src/test/web-dependency-input-links.test.tsx (2 pass).
-- Live check against this repo through `backlog browser`: task BACK-593 description rendered BACK-555/BACK-239/back-555 as /tasks/ links while UTF-8, ISO-8601, v1.2.3 and my-task-123 stayed plain; a scratch document confirmed a fenced block and an inline code span containing BACK-239 were not linkified while the same ID in prose was; clicking an auto-link opened the target task, and the BACK-544 dependency chip navigated to BACK-543.
+- Live check against this repo through `devkit browser`: task BACK-593 description rendered BACK-555/BACK-239/back-555 as /tasks/ links while UTF-8, ISO-8601, v1.2.3 and my-task-123 stayed plain; a scratch document confirmed a fenced block and an inline code span containing BACK-239 were not linkified while the same ID in prose was; clicking an auto-link opened the target task, and the BACK-544 dependency chip navigated to BACK-543.
 
-Full verification run: bun run test -> 1955 pass, 5 skip, 0 fail across 215 files; bunx tsc --noEmit clean; bun run check . clean; bun run build produced dist/backlog.
+Full verification run: bun run test -> 1955 pass, 5 skip, 0 fail across 215 files; bunx tsc --noEmit clean; bun run check . clean; bun run build produced dist/devkit.
 
 Review follow-up (PR #865, five accepted Codex findings):
 
@@ -99,7 +99,7 @@ Live browser pass of the P1 flow against this repo: on BACK-544 in edit mode wit
 Review round 2 (PR #865, two accepted, two deferred):
 
 Accepted 1 (P1). The navigation guard predicate leaned on isDirty, which tracks only the long-form fields, so a comment draft or create-mode metadata could be lost silently. Unsaved work now also counts the comment draft fields, and in create mode any entered field at all (title, type, priority, milestone, assignees, labels, dependencies, references), since nothing is persisted while creating. Two new tests cover a comment-only draft and create-mode metadata entered before any title.
-Accepted 2 (P2). Backslash joined the preceding path-boundary characters, so backlog\tasks\BACK-123 - Title.md no longer linkifies the embedded ID, matching the forward-slash rejection. One test covers the Windows-style path.
+Accepted 2 (P2). Backslash joined the preceding path-boundary characters, so devkit\tasks\BACK-123 - Title.md no longer linkifies the embedded ID, matching the forward-slash rejection. One test covers the Windows-style path.
 
 Deferred to BACK-599 (bug, web, low, depends on BACK-260): (a) the identity index covers only the active tasks from /api/search while route resolution covers active plus completed, so completed-task references stay unlinked and an active BACK-1 can link while a completed BACK-01 makes the route ambiguous; the real fix needs the parked BACK-260 decision about completed tasks in the web corpus first. (b) generated task links drop search params and taskModalFrom state, so closing a task opened from a filtered board or list returns to an unfiltered view; App.handleEditTask is the precedent to reuse.
 

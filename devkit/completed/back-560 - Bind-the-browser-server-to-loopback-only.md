@@ -22,7 +22,7 @@ modified_files:
   - src/test/server-hostname.test.ts
   - README.md
   - CLI-INSTRUCTIONS.md
-  - backlog/docs/doc-003 - Running-Backlog-Browser-as-a-Service.md
+  - devkit/docs/doc-003 - Running-DevKit-Browser-as-a-Service.md
 priority: high
 type: bug
 ordinal: 205000
@@ -36,7 +36,7 @@ The local browser server currently omits Bun hostname configuration, which binds
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 backlog browser binds explicitly to 127.0.0.1 by default and does not accept a public host override.
+- [x] #1 devkit browser binds explicitly to 127.0.0.1 by default and does not accept a public host override.
 - [x] #2 Port availability probing checks the same 127.0.0.1 interface used by the production server, including advancing when a loopback port is occupied.
 - [x] #3 Startup output and automatic browser opening use the actual loopback URL.
 - [x] #4 The browser API is not reachable through a machine LAN or VPN address under the supported default behavior.
@@ -54,7 +54,7 @@ The local browser server currently omits Bun hostname configuration, which binds
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. RED: Update the shared ephemeral-port fixture and port regressions to model an explicit 127.0.0.1 listener; add a real BacklogServer startup test that expects the bound hostname, displayed URL, automatic-open URL, and --no-open behavior to use 127.0.0.1; add CLI help coverage for local-machine-only wording and absence of --host. Run the focused server and CLI tests before production changes and confirm failures match the wildcard/localhost behavior.
+1. RED: Update the shared ephemeral-port fixture and port regressions to model an explicit 127.0.0.1 listener; add a real task listserver startup test that expects the bound hostname, displayed URL, automatic-open URL, and --no-open behavior to use 127.0.0.1; add CLI help coverage for local-machine-only wording and absence of --host. Run the focused server and CLI tests before production changes and confirm failures match the wildcard/localhost behavior.
 2. GREEN: In src/server/index.ts, define one internal 127.0.0.1 browser host value and reuse it for net probing, Bun.serve hostname, and the displayed/opened URL without adding any hostname parameter. Update the browser command description and README, CLI reference, and service guide to state that the Web UI is available only on the local machine.
 3. REFACTOR AND VERIFY: Keep the implementation to the shared constant and existing paths, then run the focused port/startup/CLI tests, relevant broader server tests, typecheck, Biome, a live loopback-versus-LAN/VPN reachability check when an external interface is available, git diff --check, and a final scope/simplification review.
 <!-- SECTION:PLAN:END -->

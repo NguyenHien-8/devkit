@@ -38,16 +38,16 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Tasks store a milestone by ID so that a rename does not touch every task. `backlog task view --plain` prints that stored value, so a reader sees "Milestone: m-0" and has to run `backlog milestone list` to learn which milestone it is. The terminal UI and the web already show the title for the same task. The line was written when tasks stored the title and was not updated when storage moved to IDs.
+Tasks store a milestone by ID so that a rename does not touch every task. `devkit task view --plain` prints that stored value, so a reader sees "Milestone: m-0" and has to run `devkit milestone list` to learn which milestone it is. The terminal UI and the web already show the title for the same task. The line was written when tasks stored the title and was not updated when storage moved to IDs.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog task view <id> --plain` shows the milestone's title on the Milestone line, with its ID.
-- [x] #2 After `backlog milestone rename`, the same view shows the new title without the task file changing.
+- [x] #1 `devkit task view <id> --plain` shows the milestone's title on the Milestone line, with its ID.
+- [x] #2 After `devkit milestone rename`, the same view shows the new title without the task file changing.
 - [x] #3 A task whose milestone is archived shows that milestone's title.
 - [x] #4 A task whose milestone value matches no milestone shows the stored value, as today.
-- [x] #5 `backlog draft view --plain` and `task view --plain` from a workspace root show the same line.
+- [x] #5 `devkit draft view --plain` and `task view --plain` from a workspace root show the same line.
 - [x] #6 `task view --json` and `task list --json` keep `milestone` as the stored ID.
 <!-- AC:END -->
 

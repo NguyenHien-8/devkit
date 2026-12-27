@@ -20,7 +20,7 @@ priority: high
 
 Task numbering resets to task-1 when all active tasks are archived, instead of continuing from the highest task number across all directories (active, archived, completed, drafts).
 
-Root cause: The `generateNextId()` method in `src/core/backlog.ts` only scans active tasks, cross-branch tasks, and drafts. It does not scan archived tasks (`backlog/archive/tasks/`) or completed tasks (`backlog/completed/`), causing ID reuse when all active tasks are moved to these directories.
+Root cause: The `generateNextId()` method in `src/core/devkit.ts` only scans active tasks, cross-branch tasks, and drafts. It does not scan archived tasks (`devkit/archive/tasks/`) or completed tasks (`devkit/completed/`), causing ID reuse when all active tasks are moved to these directories.
 
 This creates a critical data integrity issue:
 
@@ -56,10 +56,10 @@ This creates a critical data integrity issue:
 
 1. **Added `listArchivedTasks()` method** (`src/file-system/operations.ts`):
    - Mirrors `listCompletedTasks()` implementation
-   - Scans `backlog/archive/tasks/` directory
+   - Scans `devkit/archive/tasks/` directory
    - Returns sorted array of Task objects
 
-2. **Updated `generateNextId()` method** (`src/core/backlog.ts`):
+2. **Updated `generateNextId()` method** (`src/core/devkit.ts`):
    - Added calls to `listArchivedTasks()` and `listCompletedTasks()`
    - Includes archived and completed task IDs in max ID calculation
    - Added comprehensive JSDoc explaining all directories scanned
@@ -74,7 +74,7 @@ This creates a critical data integrity issue:
 ### Files Modified
 
 - `src/file-system/operations.ts` - Added listArchivedTasks() method
-- `src/core/backlog.ts` - Updated generateNextId() with JSDoc
+- `src/core/devkit.ts` - Updated generateNextId() with JSDoc
 - `src/test/id-generation.test.ts` - New test file with 4 test cases
 
 ### Impact

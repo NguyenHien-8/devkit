@@ -25,13 +25,13 @@ ordinal: 408000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Running `backlog board export /tmp/out/board.md` from a project writes `<project>/tmp/out/board.md` and reports that path as the export location. The command joins every filename onto the project root, so an absolute destination (for example a CI artifacts directory outside the repository) is silently redirected into the repository and leaves stray directories there.
+Running `devkit board export /tmp/out/board.md` from a project writes `<project>/tmp/out/board.md` and reports that path as the export location. The command joins every filename onto the project root, so an absolute destination (for example a CI artifacts directory outside the repository) is silently redirected into the repository and leaves stray directories there.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 An absolute filename writes the board to that exact path and the success message names it
-- [x] #2 A relative filename still resolves against the project root, and omitting it still writes Backlog.md there
+- [x] #2 A relative filename still resolves against the project root, and omitting it still writes DevKit there
 - [x] #3 The --readme export still updates README.md in the project root
 - [x] #4 A CLI test covers the absolute and relative destinations
 <!-- AC:END -->
@@ -57,7 +57,7 @@ Running `backlog board export /tmp/out/board.md` from a project writes `<project
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-The new CLI test failed before the fix: the export landed at <project>/<absolute path> and the success line printed that joined path. It passes after the fix. --readme, the default Backlog.md and a relative path were also checked by hand on a temporary project; all still resolve against the project root.
+The new CLI test failed before the fix: the export landed at <project>/<absolute path> and the success line printed that joined path. It passes after the fix. --readme, the default DevKit and a relative path were also checked by hand on a temporary project; all still resolve against the project root.
 
 Local environment: the full suite (3712 pass, 53 fail) has failures outside board export only. They are 10s timeouts in auto-commit tests, which also fail on unmodified main (commit-failure-after-change.test.ts: 17/17), plus scripts/update-nix.test.cjs, which needs patched Node 26.12.1+ (local Node 22). Focused board, README and doctor tests pass (72/72); types and Biome are clean.
 
@@ -67,5 +67,5 @@ Verified the contributor’s fix on current main. The regression test failed wit
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Board export now writes to the requested absolute path and prints that destination. Relative paths and the default Backlog.md still resolve from the project root. The regression test covers both an external path and a relative path. README export was checked with existing text around the board markers.
+Board export now writes to the requested absolute path and prints that destination. Relative paths and the default DevKit still resolve from the project root. The regression test covers both an external path and a relative path. README export was checked with existing text around the board markers.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -26,7 +26,7 @@ ordinal: 24000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-When a board column has no tasks, hide it to reduce clutter. To preserve drag-and-drop usability, empty columns reappear while a task is being dragged so they remain valid drop targets. Add a new `hideEmptyColumns` boolean to `BacklogConfig` (default false) so existing users see no change; opt-in users get the cleaner board. Surface the toggle in the Settings page.
+When a board column has no tasks, hide it to reduce clutter. To preserve drag-and-drop usability, empty columns reappear while a task is being dragged so they remain valid drop targets. Add a new `hideEmptyColumns` boolean to `DevKitConfig` (default false) so existing users see no change; opt-in users get the cleaner board. Surface the toggle in the Settings page.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Implementation Plan

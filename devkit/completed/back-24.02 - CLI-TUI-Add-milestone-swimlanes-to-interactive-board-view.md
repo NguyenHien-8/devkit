@@ -18,7 +18,7 @@ ordinal: 22000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The `-m/--milestones` flag for `backlog board` only works in non-TTY mode (markdown output). The interactive TUI board ignores the flag entirely.
+The `-m/--milestones` flag for `devkit board` only works in non-TTY mode (markdown output). The interactive TUI board ignores the flag entirely.
 
 Implement milestone swimlanes in the TUI board view to match the web UI's milestone view behavior - grouping tasks by milestone with collapsible sections.
 <!-- SECTION:DESCRIPTION:END -->

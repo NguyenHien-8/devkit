@@ -17,14 +17,14 @@ priority: low
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Document agent-facing guidance for task image assets and the document-management public APIs after the document CLI/MCP/Web cleanup. The guidance should explain local backlog assets for task images and align docs-management instructions with the shared document create/update/list/view/search contract from CLI, Web, and MCP.
+Document agent-facing guidance for task image assets and the document-management public APIs after the document CLI/MCP/Web cleanup. The guidance should explain local devkit assets for task images and align docs-management instructions with the shared document create/update/list/view/search contract from CLI, Web, and MCP.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Agent guidelines document task image asset storage, supported formats, Markdown references, and browser serving behavior.
 - [x] #2 Agent guidelines document the current docs-management public surface without telling agents to rely on stale or source-only behavior.
-- [x] #3 Guidance matches the recent document cleanup: docs paths are relative to backlog/docs, unsafe paths are rejected, CLI supports doc create/list/view, and MCP/Web provide document update behavior.
+- [x] #3 Guidance matches the recent document cleanup: docs paths are relative to devkit/docs, unsafe paths are rejected, CLI supports doc create/list/view, and MCP/Web provide document update behavior.
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -36,7 +36,7 @@ Kept the useful task-image guidance, corrected asset path wording, and replaced 
 
 Validation passed: `bun run check .`, `bunx tsc --noEmit`, and `bun test src/test/server-assets.test.ts`.
 
-Confirmed the CLI surface after the user question about `doc update`: `backlog doc --help` and `src/cli.ts` expose only `doc create`, `doc list`, and `doc view`; document updates are currently MCP/Web only. Added an explicit guideline sentence so agents do not infer a nonexistent CLI update command.
+Confirmed the CLI surface after the user question about `doc update`: `devkit doc --help` and `src/cli.ts` expose only `doc create`, `doc list`, and `doc view`; document updates are currently MCP/Web only. Added an explicit guideline sentence so agents do not infer a nonexistent CLI update command.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
@@ -45,7 +45,7 @@ Confirmed the CLI surface after the user question about `doc update`: `backlog d
 Updated agent guidelines for task image assets and current document-management APIs.
 
 Changes:
-- Documented local task image storage under backlog/assets and Markdown references using assets/<relative-path>.
+- Documented local task image storage under devkit/assets and Markdown references using assets/<relative-path>.
 - Replaced stale docs CLI guidance with the current public contract from the recent docs cleanup: CLI create/list/view, MCP/Web update, docs-relative paths, unsafe path rejection, and supported document types.
 - Explicitly called out that the CLI does not currently expose `doc update`, so agents should use MCP or Web UI for document updates.
 - Removed the fork-created BACK-448 task and completed BACK-449 from main for this PR.

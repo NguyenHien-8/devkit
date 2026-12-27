@@ -21,7 +21,7 @@ modified_files:
   - src/core/milestone-links.ts
   - src/core/milestone-progress.ts
   - src/core/milestones.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/workspace.ts
   - src/core/superproject-queries.ts
   - src/commands/milestone-list.ts
@@ -33,7 +33,7 @@ modified_files:
   - CLI-INSTRUCTIONS.md
   - src/test/workspace-milestones.test.ts
   - src/test/workspace-list.test.ts
-  - groma/systems/backlog-md/containers/backlog-cli/components/milestones.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/milestones.md
 type: feature
 ordinal: 690000
 workflow_history:
@@ -84,7 +84,7 @@ This task covers the command line and the shared core. The browser, the terminal
 2. New `src/core/milestone-links.ts`: follow the links of a workspace milestone with the project keys of the workspace that owns the file, and collect every linked milestone once through nested workspaces.
 3. New `src/core/milestone-progress.ts`: count tasks over the linked milestones and build the rows of `milestone list` for one project and for a workspace. It uses the scopes of `superproject-queries.ts`.
 4. `MilestoneHandlers`: `linkMilestone`, `unlinkMilestone`, `addMilestone` with projects, and a rename that plans all projects first and then writes them. Each project uses its own Core, so it commits its own files.
-5. `Core.normalizeMilestone`: name `backlog milestone link` when the workspace has the milestone and the command ran with `--project`.
+5. `Core.normalizeMilestone`: name `devkit milestone link` when the workspace has the milestone and the command ran with `--project`.
 6. CLI: open milestone records at a workspace root the way `doc` does, add `link` and `unlink`, print the list from the core rows.
 7. Update help, the workspace guide and CLI-INSTRUCTIONS.md. Cover the flow over a nested workspace with a few tests, then try the compiled build in scratch workspaces.
 <!-- SECTION:PLAN:END -->
@@ -110,7 +110,7 @@ The test "hard-kills a timed-out Git process group" fails sometimes on this Mac.
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-A workspace milestone can now be linked to a milestone in each project with `backlog milestone add --link` or `backlog milestone link`, and `backlog milestone list` at the workspace root shows the progress of all of them together. `milestone unlink` removes a link, and a rename also changes the linked milestones that still have the old title or due date.
+A workspace milestone can now be linked to a milestone in each project with `devkit milestone add --link` or `devkit milestone link`, and `devkit milestone list` at the workspace root shows the progress of all of them together. `milestone unlink` removes a link, and a rename also changes the linked milestones that still have the old title or due date.
 
 The links are stored only in the file of the workspace milestone. The rules for links are in src/core/milestone-links.ts, the rules for progress and list rows are in src/core/milestone-progress.ts, and the changes over several projects are in MilestoneHandlers, so the browser and the terminal UI can use them later.
 

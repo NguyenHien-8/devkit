@@ -15,7 +15,7 @@ references:
   - src/cli.ts
 modified_files:
   - src/file-system/workspace.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/types/index.ts
   - src/markdown/parser.ts
@@ -26,7 +26,7 @@ modified_files:
   - src/commands/help-schema.ts
   - src/formatters/json-output.ts
   - README.md
-  - src/utils/backlog-directory.ts
+  - src/utils/devkit-directory.ts
   - src/core/workspace.ts
   - src/guidelines/cli-instructions/workspace.md
 ordinal: 447000
@@ -40,7 +40,7 @@ People using several independent projects need shared records that belong to the
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 The workspace config supports its own backlog, .backlog or custom storage. Workspace docs and decisions are editable and are not listed when opening a project directly.
+- [x] #1 The workspace config supports its own devkit, .devkit or custom storage. Workspace docs and decisions are editable and are not listed when opening a project directly.
 - [x] #2 CLI supports creating, reading and editing workspace records and moving a selected project's decision to the workspace. A successful move removes its project copy and preserves its content.
 - [x] #3 A project-specific decision takes priority when both scopes apply; matching bare IDs alone do not pick a record across scopes.
 <!-- AC:END -->

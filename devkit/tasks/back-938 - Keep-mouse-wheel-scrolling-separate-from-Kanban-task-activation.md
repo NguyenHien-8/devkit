@@ -22,7 +22,7 @@ ordinal: 518000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A wheel step in backlog board opens a task popup because the list reports wheel movement and row clicks through the same selection event. Restore scrolling while keeping single-click task opening and keyboard navigation. Check the other TUI lists for the same problem.
+A wheel step in devkit board opens a task popup because the list reports wheel movement and row clicks through the same selection event. Restore scrolling while keeping single-click task opening and keyboard navigation. Check the other TUI lists for the same problem.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

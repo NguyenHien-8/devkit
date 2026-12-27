@@ -53,7 +53,7 @@ This feature adds a move mode to the existing Kanban board TUI (`src/ui/board.ts
    - Update footer to show context-aware instructions
    - Integrate with Core API for persistence
 
-2. **src/core/backlog.ts** (if needed)
+2. **src/core/devkit.ts** (if needed)
    - Verify existing `reorderTasksInStatus()` method supports our use case
    - Verify `updateTaskFromInput()` can handle status changes
 

@@ -43,7 +43,7 @@ function resolveWorkspaceTaskProjectId(
 	const scope = subtreeProjectsOfScope(workspace.projectsWithRoot, projectId);
 	if (projectKey) {
 		const link = links?.find((item) => item.gromaKey === projectKey);
-		return scope.find((item) => item.id === link?.backlogId)?.id;
+		return scope.find((item) => item.id === link?.devkitId)?.id;
 	}
 	// A bare ID is only unambiguous once every project in the map has supplied its tasks.
 	if (scope.some((item) => !item.allTasks)) return undefined;

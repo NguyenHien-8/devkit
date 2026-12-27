@@ -14,7 +14,7 @@ dependencies: []
 references:
   - https://github.com/MrLesk/Backlog.md/issues/1410
   - src/core/search-service.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 modified_files:
   - src/core/search-service.ts
   - src/test/search-service.test.ts

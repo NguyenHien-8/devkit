@@ -18,13 +18,13 @@ ordinal: 405000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Piping Backlog output into a reader that stops early is ordinary shell use: `backlog task view <id> --json | head -1` is how people and agents peek at a large payload. Today the CLI treats the closed pipe as a crash. `backlog task view 1 --json | true` exits 1 and prints a Bun stack trace (`TypeError: Error is not a constructor`) on stderr. The dump floods logs and agent transcripts and hides the real exit status. Reported in issue #1185 against the 1.55.3 Linux release binary and reproduced from source on main at e1a67143 on macOS, where the same command wrote 802 bytes of stack trace. The closed-stderr hang from issue #1048 is a different failure and no longer reproduces on 1.55.3; it is not part of this task.
+Piping DevKit output into a reader that stops early is ordinary shell use: `devkit task view <id> --json | head -1` is how people and agents peek at a large payload. Today the CLI treats the closed pipe as a crash. `devkit task view 1 --json | true` exits 1 and prints a Bun stack trace (`TypeError: Error is not a constructor`) on stderr. The dump floods logs and agent transcripts and hides the real exit status. Reported in issue #1185 against the 1.55.3 Linux release binary and reproduced from source on main at e1a67143 on macOS, where the same command wrote 802 bytes of stack trace. The closed-stderr hang from issue #1048 is a different failure and no longer reproduces on 1.55.3; it is not part of this task.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 When the reader of stdout closes before the CLI has written all its output, the CLI prints no stack trace and no runtime error on stderr and exits with status 0. This holds for `backlog task view <id> --json | true`, `backlog task list --plain | head -1` and `backlog search <query> --plain | head -1`.
-- [x] #2 A command that fails for its own reason still prints its message and exits non-zero, for example `backlog task view` with an ID that matches no task.
+- [x] #1 When the reader of stdout closes before the CLI has written all its output, the CLI prints no stack trace and no runtime error on stderr and exits with status 0. This holds for `devkit task view <id> --json | true`, `devkit task list --plain | head -1` and `devkit search <query> --plain | head -1`.
+- [x] #2 A command that fails for its own reason still prints its message and exits non-zero, for example `devkit task view` with an ID that matches no task.
 - [x] #3 A regression test runs the CLI with a reader that closes stdout early and checks stderr and the exit status.
 <!-- AC:END -->
 
@@ -55,8 +55,8 @@ Fix: one stdout error listener in src/cli.ts next to the other process setup. On
 Verification:
 - Reproduced on main from source in a scratch project: task view 1 --json | true, task list --plain | true and task list --json | true gave rc=1 plus about 908 bytes of stack trace. search --plain | head -1 already gave rc=0.
 - Regression test in src/test/cli-pipe-output.test.ts (platform CI profile). Before the fix, 3 of 4 failed: task view --json, task list --plain, and the already-failed duplicate-ID case. After the fix, all 6 tests in the file pass. Changing process.exit() to process.exit(0) makes the duplicate-ID case fail.
-- From source and with the compiled dist/backlog from bun run build: task view 1 --json | true / | head -1, task list --plain | head -1 / | true and search Task --plain | head -1 give rc=0 and empty stderr. task view 999 --json | true gives rc=1 and the not-found message. With a complete reader, task view 1 --json output from the binary is byte-identical to the source output.
-- The regression test also passes against the CI-style JS bundle (BACKLOG_BUILD_OUTDIR + BACKLOG_TEST_CLI_BUNDLE).
+- From source and with the compiled dist/devkit from bun run build: task view 1 --json | true / | head -1, task list --plain | head -1 / | true and search Task --plain | head -1 give rc=0 and empty stderr. task view 999 --json | true gives rc=1 and the not-found message. With a complete reader, task view 1 --json output from the binary is byte-identical to the source output.
+- The regression test also passes against the CI-style JS bundle (DEVKIT_BUILD_OUTDIR + DEVKIT_TEST_CLI_BUNDLE).
 - bun run check:types and bun run check pass. Focused suites pass: cli-pipe-output, cli-json-watch, watch-json and mcp-stdio-exit (25 tests). The platform CI profile passes: 520 tests, 0 failures.
 
 Observed, out of scope: task list --json --watch | head -1 keeps running until the next snapshot write. It behaves the same on main, because a watch only learns the reader has gone when it writes again.

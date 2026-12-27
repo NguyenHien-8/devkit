@@ -15,7 +15,7 @@ dependencies: []
 
 ## Description
 
-When launching 'backlog browser' command, if the default port is already in use, the application crashes with a cryptic error message instead of gracefully handling the situation by either finding an available port or providing a clear error message with suggestions.
+When launching 'devkit browser' command, if the default port is already in use, the application crashes with a cryptic error message instead of gracefully handling the situation by either finding an available port or providing a clear error message with suggestions.
 
 ## Acceptance Criteria
 
@@ -36,7 +36,7 @@ When launching 'backlog browser' command, if the default port is already in use,
 ## Implementation Notes
 
 ### Approach
-Added comprehensive error handling to the BacklogServer.start() method to catch and gracefully handle port conflicts.
+Added comprehensive error handling to the task listserver.start() method to catch and gracefully handle port conflicts.
 
 ### Implementation Details
 1. **Error Detection**: Wrapped the `Bun.serve()` call in a try-catch block

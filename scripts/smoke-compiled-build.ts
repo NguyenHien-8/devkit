@@ -240,7 +240,7 @@ try {
 	const workspaceRoot = join(smokeRoot, "workspace");
 	await mkdir(join(workspaceRoot, "devkit"), { recursive: true });
 	const legacyConfig = join(workspaceRoot, "devkit/config.yml");
-	const configBefore = `project_name: Workspace caller\nbacklog_data_version: ${DEVKIT_DATA_VERSION}\nmilestones: ["Legacy release"]\n`;
+	const configBefore = `project_name: Workspace caller\ndevkit_data_version: ${DEVKIT_DATA_VERSION}\nmilestones: ["Legacy release"]\n`;
 	await writeFile(legacyConfig, configBefore);
 	await writeFile(join(workspaceRoot, "devkit-workspace.yml"), "projects: {}\n");
 	await run([executable, "--", "workspace", "list"], workspaceRoot);

@@ -20,7 +20,7 @@ modified_files:
   - src/test/web-task-details-unsaved-navigation.test.tsx
   - src/test/cli-task-view-edit.test.ts
   - src/utils/task-comment.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/markdown/structured-sections.ts
   - src/utils/task-edit-builder.ts
   - src/cli.ts

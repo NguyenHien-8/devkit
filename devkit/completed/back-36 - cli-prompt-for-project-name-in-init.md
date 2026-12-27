@@ -12,10 +12,10 @@ dependencies: []
 
 ## Description
 
-Allow `backlog init` to run without specifying a project name. When omitted, the CLI should prompt for the name before proceeding.
+Allow `devkit init` to run without specifying a project name. When omitted, the CLI should prompt for the name before proceeding.
 
 ## Acceptance Criteria
-- [x] `backlog init` works without project name parameter
+- [x] `devkit init` works without project name parameter
 - [x] When project name is missing, CLI prompts for it before initialization
 - [x] Task committed to repository
 

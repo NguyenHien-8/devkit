@@ -19,7 +19,7 @@ ordinal: 237000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Fix GitHub issue #856: `backlog task edit --ref` replaces the entire references array and the CLI has no way to add or remove a single reference while preserving the others. Reported against 1.49.3: after `task create "Reference probe" --ref seed:a --ref seed:b`, running `task edit task-1 --ref added:c` leaves references as `[added:c]`, and `task edit --help` documents no add/remove reference flags.
+Fix GitHub issue #856: `devkit task edit --ref` replaces the entire references array and the CLI has no way to add or remove a single reference while preserving the others. Reported against 1.49.3: after `task create "Reference probe" --ref seed:a --ref seed:b`, running `task edit task-1 --ref added:c` leaves references as `[added:c]`, and `task edit --help` documents no add/remove reference flags.
 
 Surface drift: the manifesto makes the CLI canonical and names surface consistency as a design principle, but the optional MCP adapter already exposes safer incremental mutations that CLI users cannot perform. The public MCP `task_edit` schema exposes `addReferences` and `removeReferences`, and the shared task-update model implements them (additions preserve existing references and do not duplicate, removals match reference values and leave unrelated entries unchanged). Expose those same shipped model operations through `task edit` as `--add-ref` and `--remove-ref` rather than reimplementing merge semantics; `--ref` stays the explicit replace-all operation.
 

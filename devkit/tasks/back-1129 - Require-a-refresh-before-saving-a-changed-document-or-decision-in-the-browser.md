@@ -13,8 +13,8 @@ field_updated_at:
 labels: []
 dependencies: []
 modified_files:
-  - groma/systems/backlog-md/containers/web-ui/components/ui-controls.md
-  - src/core/backlog.ts
+  - groma/systems/devkit-md/containers/web-ui/components/ui-controls.md
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/markdown/parser.ts
   - src/server/browser-export.ts

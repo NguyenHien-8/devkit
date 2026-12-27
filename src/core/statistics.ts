@@ -539,7 +539,7 @@ function projectBottlenecks(rows: readonly StatisticsTask[], statuses: readonly 
 		unblockers: ranked(unblockers),
 		blockedTasks: ranked(blocked.sort(byAge)),
 		stalledWipTasks: ranked(stalledTasks.sort(byTimeSinceUpdate)),
-		staleBacklogTasks: ranked(stale.sort(byTimeSinceUpdate)),
+		staleDevKitTasks: ranked(stale.sort(byTimeSinceUpdate)),
 		overdueTasks: ranked(overdue.sort(byDueDate)),
 		dueSoonTasks: ranked(dueSoon.sort(byDueDate)),
 	};
@@ -779,7 +779,7 @@ function projectReport(input: ProjectStatisticsInput): ProjectReport {
 			inProgressCount: liveStages.inProgress,
 			blockedCount: liveStages.blocked,
 			stalledWipCount: bottlenecks.stalledWipTasks.total,
-			staleBacklogCount: bottlenecks.staleBacklogTasks.total,
+			staleDevKitCount: bottlenecks.staleDevKitTasks.total,
 			overdueCount: bottlenecks.overdueTasks.total,
 			dueSoonCount: bottlenecks.dueSoonTasks.total,
 			openBugCount,
@@ -1088,7 +1088,7 @@ function workspaceBottlenecks(snapshots: readonly StatisticsSnapshot[]): Statist
 		unblockers: ranked(allUnblockers),
 		blockedTasks: ranked(snapshots.flatMap((s) => s.bottlenecks.blockedTasks.items).sort(byAge)),
 		stalledWipTasks: ranked(snapshots.flatMap((s) => s.bottlenecks.stalledWipTasks.items).sort(byTimeSinceUpdate)),
-		staleBacklogTasks: ranked(snapshots.flatMap((s) => s.bottlenecks.staleBacklogTasks.items).sort(byTimeSinceUpdate)),
+		staleDevKitTasks: ranked(snapshots.flatMap((s) => s.bottlenecks.staleDevKitTasks.items).sort(byTimeSinceUpdate)),
 		overdueTasks: ranked(snapshots.flatMap((s) => s.bottlenecks.overdueTasks.items).sort(byDueDate)),
 		dueSoonTasks: ranked(snapshots.flatMap((s) => s.bottlenecks.dueSoonTasks.items).sort(byDueDate)),
 	};
@@ -1253,7 +1253,7 @@ export function computeWorkspaceStatistics(input: WorkspaceStatisticsInput): Sta
 			inProgressCount: live.inProgress,
 			blockedCount: live.blocked,
 			stalledWipCount: bottlenecks.stalledWipTasks.total,
-			staleBacklogCount: bottlenecks.staleBacklogTasks.total,
+			staleDevKitCount: bottlenecks.staleDevKitTasks.total,
 			overdueCount: bottlenecks.overdueTasks.total,
 			dueSoonCount: bottlenecks.dueSoonTasks.total,
 			openBugCount: snapshots.reduce((s, snap) => s + snap.summary.openBugCount, 0),
@@ -1265,7 +1265,7 @@ export function computeWorkspaceStatistics(input: WorkspaceStatisticsInput): Sta
 		timings: {
 			leadTime: leadDist,
 			activeWipAge: poolAgeDistributions(snapshots, "activeWipAge"),
-			backlogAge: poolAgeDistributions(snapshots, "backlogAge"),
+			devkitAge: poolAgeDistributions(snapshots, "devkitAge"),
 		},
 
 		bottlenecks,

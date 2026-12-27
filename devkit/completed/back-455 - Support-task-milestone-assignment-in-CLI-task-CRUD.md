@@ -30,8 +30,8 @@ GitHub issue #618 requests milestone support on CLI task create/edit so users do
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog task create` supports setting a task milestone using the existing task milestone field
-- [x] #2 `backlog task edit` supports setting and clearing a task milestone without direct file edits
+- [x] #1 `devkit task create` supports setting a task milestone using the existing task milestone field
+- [x] #2 `devkit task edit` supports setting and clearing a task milestone without direct file edits
 - [x] #3 CLI help and validation make the milestone behavior discoverable and safe
 - [x] #4 Focused tests cover create, update, and clear milestone flows
 <!-- AC:END -->

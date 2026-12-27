@@ -12,10 +12,10 @@ field_updated_at:
 labels: []
 dependencies: []
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/workspace-links.ts
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/record-backlinks.ts
   - src/core/task-detail.ts
   - src/core/workspace-links.ts

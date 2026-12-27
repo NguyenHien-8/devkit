@@ -1,6 +1,6 @@
 ---
 id: BACK-4.10
-title: 'CLI: enforce Agents to use backlog CLI to mark tasks Done'
+title: 'CLI: enforce Agents to use devkit CLI to mark tasks Done'
 status: Done
 assignee: []
 reporter: @MrLesk
@@ -15,10 +15,10 @@ parent_task_id: task-4
 
 ## Description
 
-Update agent guidelines so that after implementing and testing a task, they use the backlog CLI to set the task status to **Done**.
+Update agent guidelines so that after implementing and testing a task, they use the devkit CLI to set the task status to **Done**.
 
 ## Acceptance Criteria
-- [x] Documentation instructs agents to run `backlog task edit <task-id> --status Done` after testing.
+- [x] Documentation instructs agents to run `devkit task edit <task-id> --status Done` after testing.
 - [x] Example usage included in AGENTS.md, CLAUDE.md and .cursorrules files
 
 ## Implementation Notes
@@ -35,7 +35,7 @@ Update agent guidelines so that after implementing and testing a task, they use 
    - **.cursorrules**: Added CLI command instruction in Task Management section
 
 3. **Consistent Command Format:**
-   - All files now include the same command: `backlog task edit <task-id> --status Done`
+   - All files now include the same command: `devkit task edit <task-id> --status Done`
    - Command is presented in code blocks for clarity
    - Instructions emphasize using this after implementing and testing tasks
 
@@ -46,6 +46,6 @@ Update agent guidelines so that after implementing and testing a task, they use 
 5. **Quality Assurance:**
    - All 105 tests pass
    - Code passes all Biome linting and formatting checks  
-   - All agent guidance files now consistently instruct using the Backlog CLI
+   - All agent guidance files now consistently instruct using the DevKit CLI
 
 All AI agents working with this project are now properly guided to mark tasks as Done using the CLI command, ensuring consistent workflow and proper task status management.

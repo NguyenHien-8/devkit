@@ -11,11 +11,11 @@ dependencies: []
 
 ## Description
 
-Add draft list functionality and promote draft actions to CLI and web UI. Include /api/drafts endpoint to web server to properly display drafts from backlog/drafts/ folder and enable promoting drafts to tasks.
+Add draft list functionality and promote draft actions to CLI and web UI. Include /api/drafts endpoint to web server to properly display drafts from devkit/drafts/ folder and enable promoting drafts to tasks.
 
 ## Acceptance Criteria
 
-- [x] CLI draft list command displays all drafts from backlog/drafts/ folder
+- [x] CLI draft list command displays all drafts from devkit/drafts/ folder
 - [x] CLI draft promote command moves draft from drafts/ to tasks/ folder
 - [x] Web UI /api/drafts endpoint returns drafts from filesystem
 - [x] Web UI /api/drafts/:id/promote endpoint promotes draft to task

@@ -10,13 +10,13 @@ labels: []
 dependencies: []
 references:
   - https://github.com/MrLesk/Backlog.md/issues/1249
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/test/content-record-locks.test.ts
 modified_files:
   - src/test/content-record-locks.test.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/mcp-documents.test.ts
   - src/mcp/tools/documents/handlers.ts
   - src/server/index.ts

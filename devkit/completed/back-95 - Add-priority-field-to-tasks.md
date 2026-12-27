@@ -34,7 +34,7 @@ or editing tasks, and the board view should display it.
 
 ## Implementation Notes
 
-Successfully implemented priority field functionality across the entire Backlog.md codebase:
+Successfully implemented priority field functionality across the entire DevKit codebase:
 
 ### Technical Implementation
 - **Task Type Definition**: Added optional `priority?: "high" | "medium" | "low"` field to the Task interface in `/src/types/index.ts`

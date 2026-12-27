@@ -17,8 +17,8 @@ The executable should include the `.exe` suffix so that global installation work
 with `npx` and `bunx`.
 
 ## Acceptance Criteria
-- [x] `cli.cjs` resolves `backlog.exe` when `process.platform` is `win32`.
-- [x] `cli-download.cjs` downloads `backlog.exe` on Windows.
+- [x] `cli.cjs` resolves `devkit.exe` when `process.platform` is `win32`.
+- [x] `cli-download.cjs` downloads `devkit.exe` on Windows.
 - [x] Unit tests cover these behaviors.
 
 ## Implementation Notes

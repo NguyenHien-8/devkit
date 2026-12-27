@@ -22,7 +22,7 @@ ordinal: 507000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Opening a Backlog task over the architecture map and expanding it in a workspace removes the map. Closing the task reloads Groma and loses the current zoom, position and selection.
+Opening a DevKit task over the architecture map and expanding it in a workspace removes the map. Closing the task reloads Groma and loses the current zoom, position and selection.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -45,7 +45,7 @@ Opening a Backlog task over the architecture map and expanding it in a workspace
 2. Cover the frame and its source across navigation in a regression test. Use the background page for workspace rendering and the element query.
 3. Verify focused tests, types and lint. Check the combined and project maps in a browser and confirm explicit architecture links still focus.
 
-4. Use the same close behavior for Backlog and embedded Groma, including a task opened from a shared address. Test closing separately from an explicit element link.
+4. Use the same close behavior for DevKit and embedded Groma, including a task opened from a shared address. Test closing separately from an explicit element link.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes

@@ -19,7 +19,7 @@ ordinal: 217000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GitHub issue #848. `backlog task create -a "@a,@b"` stores one literal assignee "@a,@b" because create wraps the raw option value (`[String(options.assignee)]` at src/cli.ts:1821, with the same pattern on the draft path at src/cli.ts:3452), while `task edit` parses the same input through parseDelimitedStringList (src/cli.ts:2999). Repeated `-a` flags silently keep only the last value because the option is declared non-collecting (src/cli.ts:1707, src/cli.ts:2689, src/cli.ts:3440).
+GitHub issue #848. `devkit task create -a "@a,@b"` stores one literal assignee "@a,@b" because create wraps the raw option value (`[String(options.assignee)]` at src/cli.ts:1821, with the same pattern on the draft path at src/cli.ts:3452), while `task edit` parses the same input through parseDelimitedStringList (src/cli.ts:2999). Repeated `-a` flags silently keep only the last value because the option is declared non-collecting (src/cli.ts:1707, src/cli.ts:2689, src/cli.ts:3440).
 
 The result is that the documented multi-assignee capability works on edit but not on create, and both failure modes are silent. The same defect class was already fixed for --labels in issue #692 / PR #693, so create should reach parity with edit.
 <!-- SECTION:DESCRIPTION:END -->

@@ -12,7 +12,7 @@ modified_files:
   - CLI-INSTRUCTIONS.md
   - README.md
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/guidelines/cli-instructions/overview.md
   - src/guidelines/cli-instructions/task-finalization.md
   - src/guidelines/mcp/overview-tools.md

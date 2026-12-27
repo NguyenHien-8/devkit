@@ -19,7 +19,7 @@ beforeEach(async () => {
 	workspaceDir = join(root, "workspace");
 	apiDir = join(root, "api");
 	await Promise.all([mkdir(workspaceDir, { recursive: true }), mkdir(apiDir, { recursive: true })]);
-	await writeFile(join(workspaceDir, "devkit.config.yml"), "backlog_directory: records\nprojects:\n  - ../api\n");
+	await writeFile(join(workspaceDir, "devkit.config.yml"), "devkit_directory: records\nprojects:\n  - ../api\n");
 	apiCore = new Core(apiDir);
 	await initializeFilesystemTestProject(apiCore, "API Service");
 	const projects = await readWorkspaceProjects(workspaceDir);

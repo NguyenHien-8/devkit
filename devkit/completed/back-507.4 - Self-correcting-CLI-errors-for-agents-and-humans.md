@@ -19,7 +19,7 @@ ordinal: 35000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Improve common CLI error paths so humans and agents can recover without hallucinating commands. Errors should point to the closest valid command or option, accepted values where relevant, and the exact help command to run next.
 
-Focus on high-impact failures: unknown command, unknown option, missing required argument, invalid status or priority, invalid numeric fields, invalid docs path, MCP/init mode conflicts, and destructive-command guardrails. Use Commander’s existing suggestion/help hooks where possible and Backlog validation messages where command-specific context is needed.
+Focus on high-impact failures: unknown command, unknown option, missing required argument, invalid status or priority, invalid numeric fields, invalid docs path, MCP/init mode conflicts, and destructive-command guardrails. Use Commander’s existing suggestion/help hooks where possible and DevKit validation messages where command-specific context is needed.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

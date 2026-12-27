@@ -86,7 +86,7 @@ async function readProjectRecords(fs: FileSystem) {
 			const unreadable: string[] = [];
 			const taskFiles = await fs.taskFilesForRecordMove();
 			const documentFiles = (await fs.listStoredDocuments(unreadable))
-				.filter((doc) => doc.kind !== "file" && !doc.excludedFromBacklog && documentIdKey(doc.id))
+				.filter((doc) => doc.kind !== "file" && !doc.excludedFromDevKit && documentIdKey(doc.id))
 				.map((doc) => ({ id: doc.id, path: fs.contentRecordFilePath("document", doc) }));
 			const tasks = await readRecords(taskFiles);
 			const documents = await readRecords(documentFiles);

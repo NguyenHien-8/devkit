@@ -11,19 +11,19 @@ dependencies: []
 
 ## Description
 
-The Backlog.md web interface lacks a favicon, making it harder to identify in browser tabs. Adding a favicon will improve recognition and give the UI a more polished feel.
+The DevKit web interface lacks a favicon, making it harder to identify in browser tabs. Adding a favicon will improve recognition and give the UI a more polished feel.
 The favicon is currently uploaded under `.github/favicon.png`.
 
 ## Acceptance Criteria
 
 - [x] Favicon is visible in the browser tab when using the web UI
-- [x] Favicon reflects Backlog.md branding
+- [x] Favicon reflects DevKit branding
 - [x] Favicon loads consistently across all web UI pages without errors
 - [x] Favicon asset is bundled with the project and served by the web server
 
 ## Implementation Notes
 
-Added favicon support to the Backlog.md web interface with the following components:
+Added favicon support to the DevKit web interface with the following components:
 
 **Favicon Assets:**
 - Created `src/web/favicon.png` - primary favicon file served by the web server
@@ -41,7 +41,7 @@ Added favicon support to the Backlog.md web interface with the following compone
 
 **Key Features:**
 - Favicon appears in all browser tabs across all web UI pages
-- Consistent branding with Backlog.md visual identity
+- Consistent branding with DevKit visual identity
 - Efficient server-side delivery with proper HTTP headers
 - No errors in browser console when loading favicon
 

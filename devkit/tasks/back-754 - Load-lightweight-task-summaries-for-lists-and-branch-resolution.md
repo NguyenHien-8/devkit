@@ -41,7 +41,7 @@ modified_files:
   - src/core/content-store.ts
   - src/utils/task-sorting.ts
   - src/utils/task-watcher.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/task-completion.ts
   - src/formatters/json-output.ts
   - src/ui/acceptance-criteria-progress.ts

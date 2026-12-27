@@ -12,7 +12,7 @@ field_updated_at:
 labels: []
 dependencies: []
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/utils/terminal-status.ts
   - https://github.com/MrLesk/Backlog.md/issues/1302
@@ -21,7 +21,7 @@ modified_files:
   - src/test/core-move-tasks-to-status.test.ts
   - src/core/task-completion.ts
   - src/utils/task-builders.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/types/index.ts
   - src/cli.ts
   - src/test/server-tasks-spa-fallback.test.ts

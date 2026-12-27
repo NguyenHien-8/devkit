@@ -24,7 +24,7 @@ modified_files:
   - src/types/index.ts
   - src/utils/decision-source-question.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/superproject-queries.ts
   - src/ui/app-shell.ts
   - src/ui/superproject-session.ts

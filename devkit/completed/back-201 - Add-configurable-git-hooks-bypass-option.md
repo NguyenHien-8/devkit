@@ -14,14 +14,14 @@ dependencies: []
 
 ## Description
 
-Allow users to optionally bypass git hooks when committing backlog changes. This addresses scenarios where pre-commit hooks (like conventional commits or linters) interfere with backlog.md's automated commits. The option should be configurable through config.yml and prompted during init wizard when remote operations are enabled.
+Allow users to optionally bypass git hooks when committing devkit changes. This addresses scenarios where pre-commit hooks (like conventional commits or linters) interfere with devkit's automated commits. The option should be configurable through config.yml and prompted during init wizard when remote operations are enabled.
 
 Based on contribution from PR #214: https://github.com/MrLesk/Backlog.md/pull/214
 
 ## Implementation Plan
 
 1. **Add bypassGitHooks to configuration schema**
-   - Update `src/types/index.ts` to add `bypassGitHooks?: boolean` to BacklogConfig type
+   - Update `src/types/index.ts` to add `bypassGitHooks?: boolean` to DevKitConfig type
    - Update `src/config.ts` to add validation for the new option
    - Set default value to `false` in config defaults
 
@@ -52,7 +52,7 @@ Based on contribution from PR #214: https://github.com/MrLesk/Backlog.md/pull/21
 
 Successfully implemented the bypassGitHooks configuration option:
 
-1. **Configuration Schema**: Added `bypassGitHooks?: boolean` to the BacklogConfig interface in `src/types/index.ts`
+1. **Configuration Schema**: Added `bypassGitHooks?: boolean` to the DevKitConfig interface in `src/types/index.ts`
 2. **Default Config**: Added default value of `false` in `src/core/config-migration.ts`
 3. **Config Parser**: Updated `src/file-system/operations.ts` to parse `bypass_git_hooks` from config.yml and serialize it back
 4. **Init Wizard**: Added conditional prompt in `src/cli.ts` that only shows when `remoteOperations` is enabled

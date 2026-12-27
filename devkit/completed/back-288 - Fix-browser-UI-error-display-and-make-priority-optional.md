@@ -56,7 +56,7 @@ Fixed two related issues in the browser UI (GitHub #397, #396):
 **Problem:** Empty string priority caused validation errors - field appeared optional in UI but wasn't truly optional in backend.
 
 **Solution:**
-- **src/core/backlog.ts (line 127)**: Updated `normalizePriority` to treat empty string `""` as `undefined`
+- **src/core/devkit.ts (line 127)**: Updated `normalizePriority` to treat empty string `""` as `undefined`
 - **src/web/components/TaskDetailsModal.tsx (line 161)**: Explicitly convert empty string to `undefined` when submitting
 
 ### Testing

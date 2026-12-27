@@ -13,11 +13,11 @@ field_updated_at:
 labels: []
 dependencies: []
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/guidelines/cli-instructions/workspace.md
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/guidelines/cli-instructions/workspace.md
   - src/guidelines/cli-instructions/task-creation.md
@@ -48,7 +48,7 @@ In a workspace, a person or agent who makes CHK-1 depend on AUTH-1 is told the d
 - [x] #1 A dependency on an ID that is not a task of the same project is refused with a message that says the ID was not found in this project and that a task can only depend on tasks in its own project.
 - [x] #2 The message no longer tells the reader to create the missing tasks.
 - [x] #3 The help for the dependency option of task create and task edit says that dependencies are tasks of the same project.
-- [x] #4 The workspace guide printed by backlog agent-instructions at a workspace root states the rule, and the task creation guide no longer suggests dependencies across projects.
+- [x] #4 The workspace guide printed by devkit agent-instructions at a workspace root states the rule, and the task creation guide no longer suggests dependencies across projects.
 - [x] #5 A refused create or edit changes no file, and dependencies inside one project work as before.
 <!-- AC:END -->
 
@@ -62,7 +62,7 @@ In a workspace, a person or agent who makes CHK-1 depend on AUTH-1 is told the d
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Reword the one refusal in core (formatMissingDependenciesError, src/core/backlog.ts): name the IDs as not found in this project, state that a task can only depend on tasks in its own project, drop "Please create these tasks first". Keep LOCAL_TASK_LOOKUP_HINT at the end unchanged, because the CLI uses it for every task lookup and the browser swaps it for its own hint (src/server/project.ts). No lookup into other projects.
+1. Reword the one refusal in core (formatMissingDependenciesError, src/core/devkit.ts): name the IDs as not found in this project, state that a task can only depend on tasks in its own project, drop "Please create these tasks first". Keep LOCAL_TASK_LOOKUP_HINT at the end unchanged, because the CLI uses it for every task lookup and the browser swaps it for its own hint (src/server/project.ts). No lookup into other projects.
 2. State the rule in the --dep help of task create and task edit (src/cli.ts; draft edit shares the edit options).
 3. Add the rule to the workspace guide (src/guidelines/cli-instructions/workspace.md, "Where to record work") and rewrite the task creation guide bullet that says "Ordered work across separate components".
 4. Tests: update the two assertions pinned to the old wording to check the refusal and the named ID; add a dependency test in a two-project workspace run through the CLI from the root: create and edit with a dependency on the other project's task are refused, the message states the rule, no file changes; a dependency on a task of the same project still works.
@@ -72,7 +72,7 @@ In a workspace, a person or agent who makes CHK-1 depend on AUTH-1 is told the d
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-The refusal is built once in core (formatMissingDependenciesError in src/core/backlog.ts) and now reads: "Dependencies not found in this project: <IDs>. A task can only depend on tasks in its own project." followed by the unchanged LOCAL_TASK_LOOKUP_HINT. The hint stays as it is because the CLI appends it to every task lookup and the browser replaces it with its own hint. Core does not look into other projects: a project does not know its parent workspace.
+The refusal is built once in core (formatMissingDependenciesError in src/core/devkit.ts) and now reads: "Dependencies not found in this project: <IDs>. A task can only depend on tasks in its own project." followed by the unchanged LOCAL_TASK_LOOKUP_HINT. The hint stays as it is because the CLI appends it to every task lookup and the browser replaces it with its own hint. Core does not look into other projects: a project does not know its parent workspace.
 
 Evidence (throwaway copy of a workspace with api and shop/web, run from the root):
 - `--project api task edit API-2 --dep WEB-1`, `--add-dep WEB-1` and `task create "Cart totals" --dep WEB-1` each exit 1 with the new message. File hashes of the whole workspace are identical before and after. `--dep API-1` on edit and create works.
@@ -86,7 +86,7 @@ Tests: the two assertions pinned to the old wording now check that the refusal n
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-A dependency on an ID that is not a task of the same project is now refused with "Dependencies not found in this project: <IDs>. A task can only depend on tasks in its own project." plus the existing lookup hint, instead of telling the reader to create the tasks. The text is built once in core (src/core/backlog.ts), so the CLI, terminal UI and browser show it; the browser still swaps the trailing hint for its own. The --dep help of task create and task edit (shared with draft edit) says dependencies are tasks in the same project, the workspace guide states the rule, and the task creation guide no longer suggests dependencies across components.
+A dependency on an ID that is not a task of the same project is now refused with "Dependencies not found in this project: <IDs>. A task can only depend on tasks in its own project." plus the existing lookup hint, instead of telling the reader to create the tasks. The text is built once in core (src/core/devkit.ts), so the CLI, terminal UI and browser show it; the browser still swaps the trailing hint for its own. The --dep help of task create and task edit (shared with draft edit) says dependencies are tasks in the same project, the workspace guide states the rule, and the task creation guide no longer suggests dependencies across components.
 
 Verified: CLI from a workspace root refuses --dep and --add-dep on edit and --dep on create with the new message and changes no file; same-project dependencies are stored; the browser API returns the new message with the web hint; help and agent-instructions output checked; new workspace test in src/test/dependency.test.ts; check:types, Biome and the full suite pass except the three known environment-only update-nix failures.
 <!-- SECTION:FINAL_SUMMARY:END -->

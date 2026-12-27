@@ -98,13 +98,13 @@ Verification evidence: `bunx tsc --noEmit` => FAIL due existing unrelated errors
 
 Retrospective simplification applied: removed local Done-status predicate duplication in `MilestonesPage` by reusing shared `isDoneStatus` utility.
 
-PR creation attempt blocked: `gh pr create --title "BACK-387 - Hide Done tasks from Unassigned group on Milestones page" ...` failed with `none of the git remotes configured for this repository point to a known GitHub host` because this dedicated clone's `origin` points to local path `/Users/alex/projects/Backlog.md` instead of GitHub.
+PR creation attempt blocked: `gh pr create --title "BACK-387 - Hide Done tasks from Unassigned group on Milestones page" ...` failed with `none of the git remotes configured for this repository point to a known GitHub host` because this dedicated clone's `origin` points to local path `/Users/alex/projects/DevKit` instead of GitHub.
 
-Additional evidence for typecheck baseline: running `bunx tsc --noEmit` in `/Users/alex/projects/Backlog.md` (outside dedicated clone) shows the same existing `src/cli.ts` line 298/299 errors, confirming DoD #1 failure is pre-existing and unrelated to BACK-387 changes.
+Additional evidence for typecheck baseline: running `bunx tsc --noEmit` in `/Users/alex/projects/DevKit` (outside dedicated clone) shows the same existing `src/cli.ts` line 298/299 errors, confirming DoD #1 failure is pre-existing and unrelated to BACK-387 changes.
 
 Committed changes on branch `tasks/back-387-hide-done-unassigned` as `1ca685a` with message `BACK-387 - Hide Done tasks from Unassigned group on Milestones page`.
 
-Updated clone remote to GitHub (`https://github.com/MrLesk/Backlog.md.git`), pushed branch `tasks/back-387-hide-done-unassigned`, and created PR: https://github.com/MrLesk/Backlog.md/pull/540
+Updated clone remote to GitHub (`https://github.com/NguyenHien-8/devkit.git`), pushed branch `tasks/back-387-hide-done-unassigned`, and created PR: https://github.com/MrLesk/Backlog.md/pull/540
 
 Re-ran `bunx tsc --noEmit` after PR creation; it still fails only with pre-existing baseline errors in `src/cli.ts` at lines 298 and 299 (`TS18048: 'arg' is possibly 'undefined'`). This remains an external blocker for DoD #1 and task finalization.
 

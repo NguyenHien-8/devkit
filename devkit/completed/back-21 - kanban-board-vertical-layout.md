@@ -18,14 +18,14 @@ Add a visualization to the Kanban board where all status columns are displayed v
 ## Acceptance Criteria
 
 - [x] Vertical Kanban view with all statuses in a single column
-- [x] Support `--layout vertical` option for `backlog board view` command
-- [x] Support `--vertical` shortcut option for `backlog board view` command
+- [x] Support `--layout vertical` option for `devkit board view` command
+- [x] Support `--vertical` shortcut option for `devkit board view` command
 - [x] Documentation updated if necessary
 
 ## Implementation Notes
 
 - Added `BoardLayout` type and support for `vertical` layout in `generateKanbanBoard`.
-- Introduced `--layout` option for `backlog board view` command.
+- Introduced `--layout` option for `devkit board view` command.
 - Added `--vertical` shortcut flag that overrides `--layout` when specified.
 - Updated logic to prioritize `--vertical` flag over `--layout` option.
 - Updated tests and documentation to cover the new layout options.

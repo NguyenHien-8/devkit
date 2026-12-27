@@ -1347,8 +1347,8 @@ export class BrowserProject {
 				initialized: !!config,
 				defaultProjectName: defaultProjectName(this.core.filesystem.rootDir, config),
 				projectPath: this.core.filesystem.rootDir,
-				backlogDirectory: devkitResolution.devkitDir,
-				backlogDirectorySource: devkitResolution.source,
+				devkitDirectory: devkitResolution.devkitDir,
+				devkitDirectorySource: devkitResolution.source,
 				configLocation: devkitResolution.configSource,
 				rootConfigPath: devkitResolution.rootConfigPath,
 			});
@@ -1358,8 +1358,8 @@ export class BrowserProject {
 				initialized: false,
 				defaultProjectName: defaultProjectName(this.core.filesystem.rootDir),
 				projectPath: this.core.filesystem.rootDir,
-				backlogDirectory: null,
-				backlogDirectorySource: null,
+				devkitDirectory: null,
+				devkitDirectorySource: null,
 				configLocation: null,
 				rootConfigPath: null,
 			});
@@ -1370,13 +1370,13 @@ export class BrowserProject {
 		try {
 			const body = await req.json();
 			const projectName = typeof body.projectName === "string" ? body.projectName.trim() : "";
-			const devkitDirectory = typeof body.backlogDirectory === "string" ? body.backlogDirectory.trim() : undefined;
+			// Older browser builds send the previous field names. Prefer the new pair when present.
+			const legacy = !Object.hasOwn(body, "devkitDirectory") && !Object.hasOwn(body, "devkitDirectorySource");
+			const directory = legacy ? body.backlogDirectory : body.devkitDirectory;
+			const source = legacy ? body.backlogDirectorySource : body.devkitDirectorySource;
+			const devkitDirectory = typeof directory === "string" ? directory.trim() : undefined;
 			const devkitDirectorySource =
-				body.backlogDirectorySource === "devkit" ||
-				body.backlogDirectorySource === ".devkit" ||
-				body.backlogDirectorySource === "custom"
-					? body.backlogDirectorySource
-					: undefined;
+				source === "devkit" || source === ".devkit" || source === "custom" ? source : undefined;
 			const configLocation =
 				body.configLocation === "folder" || body.configLocation === "root" ? body.configLocation : undefined;
 			const filesystemOnly = parseOptionalBoolean(body.filesystemOnly) ?? false;

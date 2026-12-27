@@ -13,7 +13,7 @@ dependencies:
   - BACK-832
 references:
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/content-store.ts
   - src/utils/document-id.ts
   - src/cli.ts
@@ -24,7 +24,7 @@ modified_files:
   - src/completions/data-providers.ts
   - src/completions/helper.test.ts
   - src/completions/helper.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/content-store.ts
   - src/core/search-service.ts
   - src/file-system/operations.ts
@@ -73,7 +73,7 @@ ordinal: 438000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-People keep ordinary Markdown files in the configured Backlog docs folder. They need to find and edit those files alongside managed documents without renaming them, assigning an ID, or replacing other front matter.
+People keep ordinary Markdown files in the configured DevKit docs folder. They need to find and edit those files alongside managed documents without renaming them, assigning an ID, or replacing other front matter.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

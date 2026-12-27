@@ -49,5 +49,5 @@ Keep the selected name and its resolved address together through browser startup
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Browser startup now keeps the selected hostname and the address from one lookup. The port check and listener use that address, and the server accepts the original name. Both CLI regression cases returned 403 before the fix. The compiled CLI served the expected task through backlog.localhost with either setting and returned 403 for an unrelated name. All 64 focused tests passed, along with type and formatting checks.
+Browser startup now keeps the selected hostname and the address from one lookup. The port check and listener use that address, and the server accepts the original name. Both CLI regression cases returned 403 before the fix. The compiled CLI served the expected task through devkit.localhost with either setting and returned 403 for an unrelated name. All 64 focused tests passed, along with type and formatting checks.
 <!-- SECTION:FINAL_SUMMARY:END -->

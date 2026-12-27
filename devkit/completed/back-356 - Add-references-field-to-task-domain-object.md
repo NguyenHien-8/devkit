@@ -48,7 +48,7 @@ This field allows tasks to link to relevant code files, external resources, or r
 1. `src/types/index.ts` - Add `references?: string[]` to Task, TaskCreateInput, TaskUpdateInput
 2. `src/markdown/parser.ts` - Parse `references` from frontmatter
 3. `src/markdown/serializer.ts` - Include `references` in frontmatter output
-4. `src/core/backlog.ts` - Handle references in create/update operations
+4. `src/core/devkit.ts` - Handle references in create/update operations
 5. `src/cli.ts` - Add `--ref` flag to task create/edit commands
 6. `src/mcp/utils/schema-generators.ts` - Add references to task_create and task_edit schemas
 7. `src/formatters/task-plain-text.ts` - Display references in CLI output

@@ -70,7 +70,7 @@ In the browser task list, the Completed and Archived tabs say No tasks yet when 
 <!-- SECTION:PLAN:BEGIN -->
 1. TaskList takes the open tab as recordState (the shared TaskRecordState type) and picks its empty text from one map by tab: Active keeps tasks.noTasksYet, Completed shows tasks.noCompletedTasks, Archived shows tasks.noArchivedTasks.
 2. TasksPage passes its recordState to TaskList (one line; the file is in another agent's open work).
-3. Add both keys to all nine locales. The Completed text names the cleanup with the words of its button, cleanup.buttonLabel (Clean up old tasks in English), which runs the same cleanup as backlog cleanup.
+3. Add both keys to all nine locales. The Completed text names the cleanup with the words of its button, cleanup.buttonLabel (Clean up old tasks in English), which runs the same cleanup as devkit cleanup.
 4. Test in src/test/web-tasks-page.test.tsx: an empty Completed tab names the cleanup and an empty Archived tab says there are no archived tasks, neither says No tasks yet. Show it failing before the change.
 5. Type check, bun run check ., focused DOM tests, codehygiene, browser check on a playground copy.
 <!-- SECTION:PLAN:END -->

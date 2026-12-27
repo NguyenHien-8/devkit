@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { type Document, isCollection, isMap, isNode, isScalar, parseDocument, visit } from "yaml";
+import { LEGACY_CONFIG_KEYS } from "../constants/index.ts";
 import type { DevKitConfig } from "../types/index.ts";
 
 function commentsIn(value: unknown): string {
@@ -61,10 +62,7 @@ export function patchConfigValues(original: string | undefined, path: string, va
 		const mapping = document.contents;
 		// Rename in place so comments, anchors and formatting stay with the setting.
 		const updates = { ...values };
-		for (const [legacy, current] of [
-			["backlog_directory", "devkit_directory"],
-			["backlog_data_version", "devkit_data_version"],
-		] as const) {
+		for (const [current, legacy] of Object.entries(LEGACY_CONFIG_KEYS)) {
 			if (!mapping.has(legacy)) continue;
 			if (mapping.has(current)) {
 				updates[legacy] = undefined;

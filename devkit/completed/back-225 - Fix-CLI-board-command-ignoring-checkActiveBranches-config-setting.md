@@ -13,7 +13,7 @@ dependencies: []
 
 ## Description
 
-The CLI board command always performs cross-branch checking regardless of the checkActiveBranches configuration setting, causing severe performance issues on large repositories. Users report 30-60 second load times even with checkActiveBranches set to false. The issue is in src/cli.ts where the board command unconditionally calls getLatestTaskStatesForIds(), while the Core module in src/core/backlog.ts correctly respects the setting. Additionally, the activeBranchDays default in cross-branch-tasks.ts is set to 9999 instead of using the configured value. This needs to be fixed to respect the user's configuration and improve performance for large repositories.
+The CLI board command always performs cross-branch checking regardless of the checkActiveBranches configuration setting, causing severe performance issues on large repositories. Users report 30-60 second load times even with checkActiveBranches set to false. The issue is in src/cli.ts where the board command unconditionally calls getLatestTaskStatesForIds(), while the Core module in src/core/devkit.ts correctly respects the setting. Additionally, the activeBranchDays default in cross-branch-tasks.ts is set to 9999 instead of using the configured value. This needs to be fixed to respect the user's configuration and improve performance for large repositories.
 
 ## Acceptance Criteria
 
@@ -38,7 +38,7 @@ The fix was implemented in multiple stages to ensure both correctness and code q
 - **Fixed CLI board command** (`src/cli.ts`): Now checks `config?.checkActiveBranches === false` and skips cross-branch checking when disabled
 - **Fixed UI view-switcher** (`src/ui/view-switcher.ts`): Same configuration check for consistency
 - **Fixed default value** (`src/core/cross-branch-tasks.ts`): Changed fallback from 9999 to 30 days
-- **Created shared method** (`src/core/backlog.ts`): Added `loadBoardTasks()` method to eliminate code duplication
+- **Created shared method** (`src/core/devkit.ts`): Added `loadBoardTasks()` method to eliminate code duplication
 - **Updated board export**: Refactored to use the shared method
 
 ### Technical Decisions and Trade-offs
@@ -52,7 +52,7 @@ The fix was implemented in multiple stages to ensure both correctness and code q
 
 **Modified:**
 - `src/cli.ts` - Updated board command and export command to use shared logic
-- `src/core/backlog.ts` - Added `loadBoardTasks()` shared method
+- `src/core/devkit.ts` - Added `loadBoardTasks()` shared method
 - `src/ui/view-switcher.ts` - Updated to use shared method
 - `src/core/cross-branch-tasks.ts` - Fixed default daysAgo value
 

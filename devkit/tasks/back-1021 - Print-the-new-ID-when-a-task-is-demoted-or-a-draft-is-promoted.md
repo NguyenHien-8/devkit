@@ -14,10 +14,10 @@ labels: []
 dependencies: []
 references:
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 modified_files:
   - src/test/cli-task-state.test.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/server/project.ts
   - src/ui/task-viewer-with-search.ts
@@ -43,16 +43,16 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Demoting a task gives it a draft ID, and promoting a draft gives it a task ID. `backlog task demote` and `backlog draft promote` confirm with the old ID only, so the next command on that record fails with "not found" and the caller has to list records and match titles. A round trip can turn CHK-1 into CHK-4 without either command saying so. Every other command that creates a record or changes its ID prints the new ID. Short confirmations are deliberate (BACK-899), but the new ID is the one fact the caller cannot know.
+Demoting a task gives it a draft ID, and promoting a draft gives it a task ID. `devkit task demote` and `devkit draft promote` confirm with the old ID only, so the next command on that record fails with "not found" and the caller has to list records and match titles. A round trip can turn CHK-1 into CHK-4 without either command saying so. Every other command that creates a record or changes its ID prints the new ID. Short confirmations are deliberate (BACK-899), but the new ID is the one fact the caller cannot know.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog task demote <id>` prints the ID the record now has as a draft.
-- [x] #2 `backlog draft promote <id>` prints the ID the record now has as a task.
+- [x] #1 `devkit task demote <id>` prints the ID the record now has as a draft.
+- [x] #2 `devkit draft promote <id>` prints the ID the record now has as a task.
 - [x] #3 The ID printed by each command can be passed to `draft view` or `task view` right away.
 - [x] #4 Each confirmation names both IDs on one line and still starts with the words it starts with today.
-- [x] #5 `backlog task demote --help` says that the task gets a draft ID.
+- [x] #5 `devkit task demote --help` says that the task gets a draft ID.
 - [x] #6 A test runs both commands and reads the record back by the printed ID.
 <!-- AC:END -->
 
@@ -84,5 +84,5 @@ Evidence: the new CLI test in src/test/cli-task-state.test.ts failed before the 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-backlog task demote and backlog draft promote now name the new ID: "Demoted task TASK-1 to draft DRAFT-1" and "Promoted draft DRAFT-1 to task TASK-3", keeping the old line as the prefix. Core promoteDraft and demoteTask return the new record instead of a boolean or success flag, so the CLI prints what core allocated. task demote --help notes that the task gets the next draft ID. A CLI flow test demotes and promotes and views each record by the printed ID. TUI notices and the web response still do not name the new ID (possible follow-up); references to the old ID are handled separately.
+devkit task demote and devkit draft promote now name the new ID: "Demoted task TASK-1 to draft DRAFT-1" and "Promoted draft DRAFT-1 to task TASK-3", keeping the old line as the prefix. Core promoteDraft and demoteTask return the new record instead of a boolean or success flag, so the CLI prints what core allocated. task demote --help notes that the task gets the next draft ID. A CLI flow test demotes and promotes and views each record by the printed ID. TUI notices and the web response still do not name the new ID (possible follow-up); references to the old ID are handled separately.
 <!-- SECTION:FINAL_SUMMARY:END -->

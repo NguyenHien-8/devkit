@@ -65,8 +65,8 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 				if (!active || status.initialized) return;
 				setProjectPath(status.projectPath || null);
 				if (!userEditedProjectName.current) setProjectName(status.defaultProjectName);
-				const suggestedSource = status.backlogDirectorySource ?? "devkit";
-				const suggestedDirectory = status.backlogDirectory ?? "devkit";
+				const suggestedSource = status.devkitDirectorySource ?? "devkit";
+				const suggestedDirectory = status.devkitDirectory ?? "devkit";
 				setDevKitDirectorySource(suggestedSource);
 				setDevKitDirectory(suggestedDirectory);
 				setConfigLocation(status.configLocation ?? (suggestedSource === "custom" ? "root" : "folder"));
@@ -108,8 +108,8 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 					: devkitDirectory;
 			await apiClient.initializeProject({
 				projectName: projectName.trim(),
-				backlogDirectory: normalizedDevKitDirectory,
-				backlogDirectorySource: devkitDirectorySource,
+				devkitDirectory: normalizedDevKitDirectory,
+				devkitDirectorySource,
 				configLocation: devkitDirectorySource === "custom" ? "root" : configLocation,
 				advancedConfig: isAdvancedCustomized
 					? {

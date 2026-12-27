@@ -20,7 +20,7 @@ modified_files:
   - src/test/server-cleanup-endpoint.test.ts
   - src/test/web-draft-editing.test.tsx
   - src/types/index.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/server/project.ts
   - src/web/lib/api.ts
   - src/web/components/TaskDetails.tsx
@@ -68,7 +68,7 @@ A task opened from Completed says it is archived. In a checkout inside a folder 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Reproduced in a local library project inside a directory named completed. The old browser sent ?force=true for a task in backlog/archive/tasks and described an item in Completed as archived. The new server and browser regression checks failed first. With the fix, cancelling sends no request. The browser mock sees force only for the confirmed completed record. The original server refusal and restore checks still pass.
+Reproduced in a local library project inside a directory named completed. The old browser sent ?force=true for a task in devkit/archive/tasks and described an item in Completed as archived. The new server and browser regression checks failed first. With the fix, cancelling sends no request. The browser mock sees force only for the confirmed completed record. The original server refusal and restore checks still pass.
 
 Compared both lists and detail responses for an independent project and the same project in a workspace. Verified both read-only notices and actions in Chrome. Passed 116 focused tests, 123 browser tests, Bun and TypeScript checks, Biome, code hygiene and the CLI build. Existing read-only reasons, branch and draft rules and the server deletion guard remain unchanged.
 <!-- SECTION:NOTES:END -->

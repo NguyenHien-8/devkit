@@ -13,7 +13,7 @@ priority: high
 
 ## Description
 
-There is a reported Windows bug where the command `backlog task edit 123 -s "In progress"` doesn't work correctly. The command fails with an error message "too many arguments for 'edit'. Expected 1 argument but got 2." This issue may be related to quote handling or status parsing on Windows systems.
+There is a reported Windows bug where the command `devkit task edit 123 -s "In progress"` doesn't work correctly. The command fails with an error message "too many arguments for 'edit'. Expected 1 argument but got 2." This issue may be related to quote handling or status parsing on Windows systems.
 
 The task is to verify if this command works correctly on Windows and identify the root cause if it fails.
 

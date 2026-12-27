@@ -49,9 +49,9 @@ Add a way to mark milestones as completed or archive them:
 
 <!-- SECTION:PLAN:BEGIN -->
 1. Review existing milestone storage/commands and identify how CLI/Web/MCP list milestones + where milestone data lives.
-2. Implement milestone archive in core: move milestone definition/metadata to `backlog/archive/milestones` with no restore path.
+2. Implement milestone archive in core: move milestone definition/metadata to `devkit/archive/milestones` with no restore path.
 3. Add computed milestone completion state based on tasks (all Done => completed); ensure it updates automatically when tasks are added/changed.
-4. CLI: add `backlog milestone archive <name>` command and show completed milestones in a distinct section (collapsed by default).
+4. CLI: add `devkit milestone archive <name>` command and show completed milestones in a distinct section (collapsed by default).
 5. Web: add archive action on Milestones page and a collapsed-by-default "Completed milestones" section.
 6. MCP: add milestone archive support and expose completed vs active groupings using the same core logic.
 7. Add/adjust tests for archive + computed completion logic and for CLI/MCP wiring where patterns exist; update any help/docs if needed.
@@ -86,10 +86,10 @@ Refactor (extract shared milestone task row):
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Progress: Implemented milestone archiving (moves file to `backlog/archive/milestones`), computed completed state from tasks, CLI `milestone archive` + list output, Web Completed section collapsed by default, and MCP milestone_archive tool. Archived milestones are filtered from milestone lists. Tests updated and passing for targeted suites.
+Progress: Implemented milestone archiving (moves file to `devkit/archive/milestones`), computed completed state from tasks, CLI `milestone archive` + list output, Web Completed section collapsed by default, and MCP milestone_archive tool. Archived milestones are filtered from milestone lists. Tests updated and passing for targeted suites.
 
 Summary:
-- Added milestone archive workflow (moves milestone files to `backlog/archive/milestones`) with core + server + MCP wiring.
+- Added milestone archive workflow (moves milestone files to `devkit/archive/milestones`) with core + server + MCP wiring.
 - Computed milestone completion from task statuses (all Done/Complete) and surfaced completed/active grouping; archived milestones are filtered from milestone lists.
 - Added CLI `milestone list` and `milestone archive` commands; Web UI now shows archive action and a collapsed-by-default Completed section; MCP includes milestone_archive tool.
 

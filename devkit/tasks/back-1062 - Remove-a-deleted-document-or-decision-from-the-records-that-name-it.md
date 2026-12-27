@@ -14,12 +14,12 @@ labels: []
 dependencies:
   - BACK-1060
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/record-reference.ts
 modified_files:
   - CLI-INSTRUCTIONS.md
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/milestones.ts
   - src/core/workspace-links.ts
   - src/file-system/operations.ts
@@ -66,10 +66,10 @@ Deleting a document or decision frees its ID, but tasks, drafts and other decisi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 After backlog doc delete, no task (board, completed or archived) or draft (active or archived) keeps a Documentation or References entry that names the deleted document by ID or by path.
-- [x] #2 After backlog decision delete, no task or draft keeps the decision in Decisions, Documentation or References, and a decision that named it as its replacement keeps its superseded status and loses only the link.
+- [x] #1 After devkit doc delete, no task (board, completed or archived) or draft (active or archived) keeps a Documentation or References entry that names the deleted document by ID or by path.
+- [x] #2 After devkit decision delete, no task or draft keeps the decision in Decisions, Documentation or References, and a decision that named it as its replacement keeps its superseded status and loses only the link.
 - [x] #3 In a workspace, entries in other projects that name the deleted record with its project (for example `storefront-web::decision-2`) are removed too, as workspace moves already rewrite links in every project, and the command names each project and record it changed.
-- [x] #4 The command prints the records it changed in the same form as backlog task delete, and the terminal UI and the browser report the same records; archive and restore output is unchanged.
+- [x] #4 The command prints the records it changed in the same form as devkit task delete, and the terminal UI and the browser report the same records; archive and restore output is unchanged.
 - [x] #5 A document or decision created after the delete with the same ID is named by none of the records that named the deleted one.
 - [x] #6 With auto_commit on, the deletion and the changed records are one commit.
 - [x] #7 Help for doc delete and decision delete, CLI-INSTRUCTIONS.md and the shipped records guide describe the new behaviour instead of 'printed, not changed'.
@@ -98,7 +98,7 @@ Deleting a document or decision frees its ID, but tasks, drafts and other decisi
 - One matcher: contentRecordEntryTail (src/utils/task-links.ts) decides whether an entry in documentation, decisions or references names a document or decision, by ID, by path (with or without ./ and an #anchor) or by project::ID. Workspace moves use it to rewrite an entry and delete uses it to remove one, so the two cannot disagree. URLs, absolute paths and other IDs such as doc-12 are kept.
 - A decision whose superseded_by names the deleted decision loses only that field and keeps its status. It is written in place under its decision lock, like the cleaned tasks. A decision whose ID several files claim keeps the link and is printed as not cleaned, the same identity rule as tasks and drafts.
 - Only structured fields change. Links written in bodies and the Decision: line of an answered question stay as they are (maintainer decision of 2026-12-15).
-- Workspace: entries in other projects that name the record as project::id are removed after the local delete has released its locks, because the allocator lock is a file lock and is not re-entrant; nesting the projects' locks could deadlock. Each other project with auto_commit gets its own commit, "backlog: Remove references to api::decision-1", as workspace moves commit each project. The output names other projects' records as store::TASK-1 and the root project's as .::TASK-1.
+- Workspace: entries in other projects that name the record as project::id are removed after the local delete has released its locks, because the allocator lock is a file lock and is not re-entrant; nesting the projects' locks could deadlock. Each other project with auto_commit gets its own commit, "devkit: Remove references to api::decision-1", as workspace moves commit each project. The output names other projects' records as store::TASK-1 and the root project's as .::TASK-1.
 - The deleting project gets one commit with the deletion and its changed records. A failed commit after the unlink is now a ChangeNotCommittedError marked with deleteState, as task delete does; the message is unchanged.
 - Renames, so the shared step's names say record: cleanedTaskIds to cleanedRecordIds, withoutVacatedTaskLinks to withoutTaskOrDraftLinks, VacatedTaskResult to TaskDeletionResult, and the web TaskVacancyResponse to RecordVacancyResponse.
 - Archive and restore output is unchanged: they still print the records whose documentation names the moved file.

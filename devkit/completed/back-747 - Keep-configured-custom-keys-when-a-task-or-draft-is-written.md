@@ -14,14 +14,14 @@ references:
   - src/markdown/frontmatter.ts
   - src/markdown/serializer.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/prefix-migration.ts
   - src/test/task-frontmatter-preservation.test.ts
   - src/core/content-store.ts
 modified_files:
   - src/markdown/serializer.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/prefix-migration.ts
   - src/core/content-store.ts
   - src/test/task-frontmatter-preservation.test.ts
@@ -32,7 +32,7 @@ ordinal: 365000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Issue #918 reports unknown task frontmatter being lost during an edit. The future task/draft behavior is automatic preservation of all unknown top-level keys, with their original YAML representations and no project configuration. Backlog-owned keys keep their current meaning; unknown metadata remains opaque user data.
+Issue #918 reports unknown task frontmatter being lost during an edit. The future task/draft behavior is automatic preservation of all unknown top-level keys, with their original YAML representations and no project configuration. DevKit-owned keys keep their current meaning; unknown metadata remains opaque user data.
 
 Alex decided on 2026-10-18: “Let’s get rid of custom fields and preserve all. I think it’s a better decision than my previous one.” This supersedes the earlier configured-only design and its task_custom_fields prerequisite. That design previously required BACK-746 and proposed dropping keys absent from a list; neither rule remains accepted.
 
@@ -44,7 +44,7 @@ This task remains To Do and is not part of the document/decision implementation 
 - [x] #1 Without configuration, task and draft writes retain every unknown top-level frontmatter entry, including the issue #918 approval block.
 - [x] #2 Unknown values keep their written YAML representations, including bare dates, 007, 1.10, flow lists and nested blocks with comments, across repeated writes.
 - [x] #3 Existing CLI, HTTP, MCP and TUI write paths, including promote/demote and lifecycle operations, share the same preservation behavior.
-- [x] #4 Backlog-owned fields keep existing behavior, including omitted/cleared optional fields and edits that write nothing when nothing changed.
+- [x] #4 DevKit-owned fields keep existing behavior, including omitted/cleared optional fields and edits that write nothing when nothing changed.
 - [x] #5 No configuration lists, custom-field editing/output/filter/search/UI behavior or milestone preservation is added.
 - [x] #6 Focused regressions verify task and draft update paths and original #918 reproduction; implementation is separately planned before work begins.
 <!-- AC:END -->
@@ -77,11 +77,11 @@ Pre-fix reproduction (2026-10-19): exact issue #918 no-Git CLI flow succeeds but
 
 Implementation and focused verification complete pending frozen-diff review: task/draft serialization reuses stringifyFrontmatter; storage captures original files, transitions pass source separately, ContentStore forwards it, and legacy prefix migration reuses its read. Owned optional keys remain declared when omitted. No opaque data was added to Task or public output. Subtraction pass kept the existing preservation owner and avoided new models/helpers. Final focused source suite: 194 passed, 1 existing skipped, 0 failed across 13 files. bun run check:types, bunx tsc --noEmit, bun run check . and canonical build passed. Standalone compiled CLI proof: 15 commands passed, including #918, repeated raw YAML retention, owned clear/no-op, opaque-output omission, archive/restore, archived refusal, promote/demote/rename, and alias refusal before deletion. Evidence: /private/tmp/back747-focused-tests-final.log and /private/tmp/back747-compiled-v8r87l4w/proof.json. Task remains In Progress with AC/DoD unchecked until root reviews frozen proof.
 
-Full-context architecture review returned KEEP with no blocker or change recommendation; reviewed source/test hashes and frozen diff matched. Established full CI profile passed on those unchanged hashes: TERM=xterm-256color BACKLOG_TEST_CLI_BUNDLE=/private/tmp/back747-bundle/cli.js bun scripts/run-ci-tests.ts --profile=full --parallel=4 --isolate --timeout=10000 --max-concurrency=4. Non-DOM: 3181 passed, 13 skipped, 0 failed across 282 files (115.53s). DOM: 399 passed, 0 failed across 39 files (11.49s). Combined: 3580 passed, 13 skipped, 0 failed, 3593 tests across 321 files. Log: /private/tmp/back747-ci-full-profile.log. Built-bundle new public-flow suite: 10 passed, 0 failed. All seven frozen hashes matched after the full profile. The preliminary package-wide test run was stopped with exit 130 before using the established profile; it is not claimed as a full-profile result.
+Full-context architecture review returned KEEP with no blocker or change recommendation; reviewed source/test hashes and frozen diff matched. Established full CI profile passed on those unchanged hashes: TERM=xterm-256color DEVKIT_TEST_CLI_BUNDLE=/private/tmp/back747-bundle/cli.js bun scripts/run-ci-tests.ts --profile=full --parallel=4 --isolate --timeout=10000 --max-concurrency=4. Non-DOM: 3181 passed, 13 skipped, 0 failed across 282 files (115.53s). DOM: 399 passed, 0 failed across 39 files (11.49s). Combined: 3580 passed, 13 skipped, 0 failed, 3593 tests across 321 files. Log: /private/tmp/back747-ci-full-profile.log. Built-bundle new public-flow suite: 10 passed, 0 failed. All seven frozen hashes matched after the full profile. The preliminary package-wide test run was stopped with exit 130 before using the established profile; it is not claimed as a full-profile result.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Task and draft writes now retain unknown top-level frontmatter automatically, preserving written YAML values, nested blocks, comments and safe aliases through repeated edits and lifecycle changes. The existing shared frontmatter owner handles preservation; Backlog-owned field clearing and no-op behavior remain intact, and opaque metadata is not added to public models or output. Ten public-flow regressions cover CLI, HTTP, MCP, TUI, promotion/demotion, archive/restore, prefix migration and linked-record cleanup. Focused tests, the full CI profile (3580 passed, 13 skipped, 0 failed), both type checks, Biome, canonical build and standalone compiled CLI proofs passed. Architecture review found no required changes.
+Task and draft writes now retain unknown top-level frontmatter automatically, preserving written YAML values, nested blocks, comments and safe aliases through repeated edits and lifecycle changes. The existing shared frontmatter owner handles preservation; DevKit-owned field clearing and no-op behavior remain intact, and opaque metadata is not added to public models or output. Ten public-flow regressions cover CLI, HTTP, MCP, TUI, promotion/demotion, archive/restore, prefix migration and linked-record cleanup. Focused tests, the full CI profile (3580 passed, 13 skipped, 0 failed), both type checks, Biome, canonical build and standalone compiled CLI proofs passed. Architecture review found no required changes.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -32,7 +32,7 @@ ordinal: 504000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A task can reference an exact Groma element ID before any source file exists. Backlog treats that ID as a file, so a reader cannot reach the planned component from the task or return from its pin.
+A task can reference an exact Groma element ID before any source file exists. DevKit treats that ID as a file, so a reader cannot reach the planned component from the task or return from its pin.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

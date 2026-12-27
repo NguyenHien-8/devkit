@@ -16,7 +16,7 @@ references:
 modified_files:
   - CLI-INSTRUCTIONS.md
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/task-lifecycle.ts
   - src/core/workflow-history.ts
   - src/formatters/json-output.ts

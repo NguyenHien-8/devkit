@@ -100,7 +100,7 @@ Tests (`src/test/web-settings-save.test.tsx`): the existing test keeps its steps
 
 Checks: check:types and check . pass; the Settings test and the four suites that import App.tsx pass, also with --isolate as in the CI DOM pass. Full `bun run test`: 3778 pass, 13 skip, 24 fail, all in the known list (3 update-nix, 18 from the DEBUG leak in cli-decision-archive and cli-create-preserves-existing-files, 3 server tests timing out under load, whose socket hang-ups are the 3 reported errors). codehygiene: wrapped one dense line and added the two helpers; the remaining deep_nesting flags are the JSX tree of the form and were left.
 
-Checked in a built browser with a scratch project: saving (toast, config.yml written), Cancel, both validation messages with blocked frames, a refused save showing "Failed to update config", keyboard focus rings, light and dark, 390 px without sideways scrolling, and a site exported with `backlog browser export` that shows the values with no controls.
+Checked in a built browser with a scratch project: saving (toast, config.yml written), Cancel, both validation messages with blocked frames, a refused save showing "Failed to update config", keyboard focus rings, light and dark, 390 px without sideways scrolling, and a site exported with `devkit browser export` that shows the values with no controls.
 
 Out of scope and unchanged: nothing reads maxColumnWidth; unset remote operations and auto open browser show as off; the save error stays after Cancel, as before.
 
@@ -124,7 +124,7 @@ Rebuilt the browser Settings page on the redesigned patterns. It has the page he
 
 Every setting keeps its keys, validation and messages. On top of that, Save sends nothing unless the config it would send differs from what is stored. A failed save shows its message beside Save, and Cancel clears it. A save that fails validation focuses the first invalid field, and Default status offers None when nothing is stored.
 
-Verified with six DOM tests (four shown failing on the old page first), the App suites, types, Biome, and the full suite (only the known failures). Also checked in headless Chrome in light, dark and at 390 px, including a site exported with backlog browser export.
+Verified with six DOM tests (four shown failing on the old page first), the App suites, types, Biome, and the full suite (only the known failures). Also checked in headless Chrome in light, dark and at 390 px, including a site exported with devkit browser export.
 
 Not done, for follow-up: maxColumnWidth is read by nothing; unset Remote operations and Auto open browser show as off; framed property-field frames hang 8 px left of the checkboxes (the shared utility).
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -26,7 +26,7 @@ ordinal: 338000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`backlog cleanup` is prompt-only. When stdin is not a terminal, for example in a script or with input redirected from /dev/null, it still draws the age picker, exits 0, and archives nothing, so a caller cannot tell the no-op from a success (issue #1060, reproduced on 1.53.0).
+`devkit cleanup` is prompt-only. When stdin is not a terminal, for example in a script or with input redirected from /dev/null, it still draws the age picker, exits 0, and archives nothing, so a caller cannot tell the no-op from a success (issue #1060, reproduced on 1.53.0).
 
 A non-interactive age option such as `--older-than` is requested in the same issue and is not part of this task.
 
@@ -35,7 +35,7 @@ Depends on BACK-719: since that task, cleanup archives finished tasks instead of
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 With stdin not a TTY (for example `backlog cleanup </dev/null`), the command exits non-zero.
+- [x] #1 With stdin not a TTY (for example `devkit cleanup </dev/null`), the command exits non-zero.
 - [x] #2 In that case it prints a clear message saying that cleanup needs an interactive terminal, and draws no prompt.
 - [x] #3 In that case no task is moved or changed.
 - [x] #4 In an interactive terminal, cleanup prompts and behaves as it did before this change.
@@ -67,13 +67,13 @@ Layer 4 of the stack (branch tasks/back-720-cleanup-non-tty on top of BACK-731).
 <!-- SECTION:NOTES:BEGIN -->
 Implemented on tasks/back-720-cleanup-non-tty, stacked on BACK-731. The description was corrected through the CLI: cleanup archives since BACK-719, it no longer moves tasks to completed storage.
 
-CLI: the `cleanup` action starts with the check `init` already uses since BACK-698: when `hasInteractiveTTY` is false (stdin and stdout are not both terminals) it prints one `clack.cancel` line, "Cleanup needs an interactive terminal to ask which tasks to archive. Run `backlog cleanup` in a terminal.", sets exit code 1 and returns before any task is read, any prompt is drawn or anything is archived. The interactive path is unchanged. No non-interactive age option was added. The `cleanup` help and CLI-INSTRUCTIONS say that the command needs an interactive terminal.
+CLI: the `cleanup` action starts with the check `init` already uses since BACK-698: when `hasInteractiveTTY` is false (stdin and stdout are not both terminals) it prints one `clack.cancel` line, "Cleanup needs an interactive terminal to ask which tasks to archive. Run `devkit cleanup` in a terminal.", sets exit code 1 and returns before any task is read, any prompt is drawn or anything is archived. The interactive path is unchanged. No non-interactive age option was added. The `cleanup` help and CLI-INSTRUCTIONS say that the command needs an interactive terminal.
 
 Tests: src/test/cli-cleanup-input.test.ts runs the CLI with stdin closed and with answers piped into stdin (exit 1, the message, no prompt, the finished task still on the board) and in a pseudo-terminal through `script`, the way src/test/append-implementation-plan.test.ts does, where the age question is still drawn and the message is absent. The project is created outside the repository.
 
-Choices taken conservatively and listed for review: the check is the existing both-ends check, so `backlog cleanup` with a terminal on stdin and its output redirected also fails with the message instead of drawing prompts into a file; the message goes through `clack.cancel` to stdout, as the `init` failures do.
+Choices taken conservatively and listed for review: the check is the existing both-ends check, so `devkit cleanup` with a terminal on stdin and its output redirected also fails with the message instead of drawing prompts into a file; the message goes through `clack.cancel` to stdout, as the `init` failures do.
 
-Verification: `bunx tsc --noEmit` clean; `bun run check .` clean; scoped tests pass. A scripted end-to-end run against a binary built from this layer showed `backlog cleanup </dev/null`, piped answers and captured output all exiting 1 with the message, no prompt and unchanged task files, and a pseudo-terminal run showed the interactive cleanup asking both questions, archiving on yes and leaving everything on no.
+Verification: `bunx tsc --noEmit` clean; `bun run check .` clean; scoped tests pass. A scripted end-to-end run against a binary built from this layer showed `devkit cleanup </dev/null`, piped answers and captured output all exiting 1 with the message, no prompt and unchanged task files, and a pseudo-terminal run showed the interactive cleanup asking both questions, archiving on yes and leaving everything on no.
 
 Review round: the message is now true in every combination, 'Cleanup needs an interactive terminal for both its input and its output, because it asks which tasks to archive. Nothing was archived.', and the help and CLI-INSTRUCTIONS say the same. The test that used to be titled 'stdin is closed' says that stdin is redirected from /dev/null. The pseudo-terminal helper moved into src/test/test-utils.ts (runCliInPseudoTerminal, with a sized terminal) and both this test and src/test/append-implementation-plan.test.ts use it.
 
@@ -91,7 +91,7 @@ Verification: both test files pass in the Ubuntu 24.04 container with Bun 1.3.14
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-`backlog cleanup` no longer pretends to succeed when nobody can answer its prompts. Without an interactive terminal it used to draw the age picker, exit 0 and archive nothing, so a script could not tell the no-op from a success (issue #1060).
+`devkit cleanup` no longer pretends to succeed when nobody can answer its prompts. Without an interactive terminal it used to draw the age picker, exit 0 and archive nothing, so a script could not tell the no-op from a success (issue #1060).
 
 What changed
 - The `cleanup` action starts with the check `init` uses since BACK-698: unless its input and its output are both a terminal, it prints "Cleanup needs an interactive terminal for both its input and its output, because it asks which tasks to archive. Nothing was archived.", exits 1, and returns before any task is read, any prompt is drawn or anything is archived.

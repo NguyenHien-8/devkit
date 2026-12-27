@@ -13,7 +13,7 @@ priority: medium
 
 ## Description
 
-Add a Settings button to the bottom left corner of the side navigation menu. Create a comprehensive Settings page that displays all Backlog configuration options with appropriate input controls. Users should be able to view and modify configuration values with proper validation and feedback.
+Add a Settings button to the bottom left corner of the side navigation menu. Create a comprehensive Settings page that displays all DevKit configuration options with appropriate input controls. Users should be able to view and modify configuration values with proper validation and feedback.
 
 ## Acceptance Criteria
 
@@ -23,7 +23,7 @@ Add a Settings button to the bottom left corner of the side navigation menu. Cre
 - [x] Add PUT /api/config endpoint to update configuration values
 - [x] Display all configuration options organized into logical groups
 - [x] Use toggle switches for boolean settings (autoCommit autoOpenBrowser remoteOperations)
-- [x] Use text inputs for string settings (projectName defaultEditor backlogDirectory)
+- [x] Use text inputs for string settings (projectName defaultEditor devkitDirectory)
 - [x] Use number inputs for numeric settings (maxColumnWidth defaultPort)
 - [x] Use select dropdowns for predefined options (dateFormat)
 - [x] Show current values for all configuration fields
@@ -58,7 +58,7 @@ IMPLEMENTATION SUMMARY:
 - Added Settings button to the bottom left of the SideNavigation component with proper icons and styling
 - Created comprehensive Settings.tsx component with form layout and state management
 - Implemented GET /api/config and PUT /api/config endpoints with proper validation
-- Updated API client to support full BacklogConfig type and updateConfig method
+- Updated API client to support full DevKitConfig type and updateConfig method
 - Added /settings route to App.tsx router and server route configuration
 - All configuration options are properly grouped and displayed with appropriate input controls
 - Full validation implemented both client-side and server-side
@@ -74,7 +74,7 @@ FILES MODIFIED:
 CONFIGURATION GROUPS:
 Project Settings:
 - projectName (text input)
-- backlogDirectory (text input) 
+- devkitDirectory (text input)
 - dateFormat (select: yyyy-mm-dd dd/mm/yyyy mm/dd/yyyy)
 
 Workflow Settings:

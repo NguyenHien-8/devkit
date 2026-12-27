@@ -13,13 +13,13 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Clarify how `backlog init` configures MCP client integrations and adjust the CLI automation so generated commands match the latest client expectations. Remove leftover code related to interactive mode guidance while keeping existing workflows intact.
+Clarify how `devkit init` configures MCP client integrations and adjust the CLI automation so generated commands match the latest client expectations. Remove leftover code related to interactive mode guidance while keeping existing workflows intact.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 README MCP section explains that rerunning `backlog init` configures MCP automatically and includes a direct link to agent instructions for manual setup.
-- [x] #2 `backlog init` generates the correct commands for Claude (`-s user`), Codex (server name positioned before client command), and Gemini (server argument order matches other clients).
+- [x] #1 README MCP section explains that rerunning `devkit init` configures MCP automatically and includes a direct link to agent instructions for manual setup.
+- [x] #2 `devkit init` generates the correct commands for Claude (`-s user`), Codex (server name positioned before client command), and Gemini (server argument order matches other clients).
 - [x] #3 Unused `_needsInteractiveIntegration` flag removed without breaking existing initialization flows.
 <!-- AC:END -->
 

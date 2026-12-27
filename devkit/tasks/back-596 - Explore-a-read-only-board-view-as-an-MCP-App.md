@@ -18,7 +18,7 @@ ordinal: 236000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 PARKED - maintainer decision 2026-08-07: wait for the client-app ecosystem to mature before ANY implementation. This task exists to preserve the research. Do not pick it up for implementation; status stays To Do until Alex accepts a go/no-go recommendation.
 
-Idea: expose a read-only Backlog board (Kanban) to MCP hosts as an MCP App.
+Idea: expose a read-only DevKit board (Kanban) to MCP hosts as an MCP App.
 
 Context: the MCP Apps extension went stable on 2026-01-26. Apps are `ui://` HTML resources rendered in sandboxed host iframes, with tool results delivered over postMessage JSON-RPC. 11 hosts support it (Claude web/Desktop, VS Code Copilot, ChatGPT, Cursor, and others), but NO terminal coding agent does, and the capability negotiation is being rewritten for the stateless core revision.
 
@@ -31,7 +31,7 @@ Constraints recorded up front:
 - Any prototype belongs in a separate package outside the shipped binary.
 - It would be a fourth Kanban rendering (CLI, TUI, web SPA, App). That duplication is the core cost to weigh.
 
-Ecosystem test that must be met before the go/no-go is written: the stateless-Apps capability negotiation is settled AND at least one relevant client audience for Backlog.md users is demonstrated.
+Ecosystem test that must be met before the go/no-go is written: the stateless-Apps capability negotiation is settled AND at least one relevant client audience for DevKit users is demonstrated.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

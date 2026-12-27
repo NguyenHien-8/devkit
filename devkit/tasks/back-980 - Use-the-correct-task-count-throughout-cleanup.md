@@ -15,10 +15,10 @@ references:
   - commands
   - core
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 modified_files:
   - src/test/server-cleanup-endpoint.test.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
 type: bug
 ordinal: 559000
@@ -27,7 +27,7 @@ ordinal: 559000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-With a single Done task, backlog cleanup says Found 1 tasks. The confirmation and the shared browser and command result make the same error.
+With a single Done task, devkit cleanup says Found 1 tasks. The confirmation and the shared browser and command result make the same error.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

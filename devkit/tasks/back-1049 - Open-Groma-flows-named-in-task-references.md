@@ -48,7 +48,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A task can name a Groma flow, such as the end-to-end checkout, as the work's scope. Backlog only recognises elements, so the flow ID is a dead link in the browser and the terminal reader says nothing matches. People planning cross-project work should get from the task to the flow walkthrough. Help and guides say references are URLs, paths or element IDs.
+A task can name a Groma flow, such as the end-to-end checkout, as the work's scope. DevKit only recognises elements, so the flow ID is a dead link in the browser and the terminal reader says nothing matches. People planning cross-project work should get from the task to the flow walkthrough. Help and guides say references are URLs, paths or element IDs.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -92,7 +92,7 @@ Evidence: focused tests pass (non-DOM: server-workspace, tui-app-shell, agent-in
 
 Rebased onto the BACK-1048 review round (5d337cf8). The save response is now the same task detail as a read, so flow references also stay links after a save: the server references test saves through the browser API and expects the same kinds, the flow included. Rechecked after the rebase: type check, Biome, non-DOM tests (136 pass, 1 environment skip) and DOM tests (105 pass).
 
-Integration review reproduced the terminal cutting off action names on long endpoint links. Display the link labels in the first two cells before table sizing. The realistic regression now passes. The iframe keeps both the flow selection and the Backlog search flag. Verified 58 terminal, workspace and map tests, types and Biome.
+Integration review reproduced the terminal cutting off action names on long endpoint links. Display the link labels in the first two cells before table sizing. The realistic regression now passes. The iframe keeps both the flow selection and the DevKit search flag. Verified 58 terminal, workspace and map tests, types and Biome.
 
 Final review simplified label rendering for mixed Markdown and plain-text endpoint cells. Types, Biome, 53 workspace and terminal checks passed.
 <!-- SECTION:NOTES:END -->

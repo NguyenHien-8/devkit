@@ -18,7 +18,7 @@ references:
 modified_files:
   - CLI-INSTRUCTIONS.md
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/overview.ts
   - src/core/statistics-tasks.ts
   - src/core/statistics-time.ts

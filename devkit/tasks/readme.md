@@ -22,13 +22,13 @@ milestone: "M0 - Project Setup"
 
 ## Description
 
-Define the initial Backlog working directory structure and create the first set of tasks for building the Backlog tool itself using the Backlog methodology. This includes defining the first three milestones (CLI, Kanban Dashboard, GUI) and their high-level tasks. Set up Git for version control and define basic rules for AI agents.
+Define the initial DevKit working directory structure and create the first set of tasks for building the DevKit tool itself using the DevKit methodology. This includes defining the first three milestones (CLI, Kanban Dashboard, GUI) and their high-level tasks. Set up Git for version control and define basic rules for AI agents.
 
 ## Acceptance Criteria (Optional)
 
-- [x] `.backlog` directory structure created.
+- [x] `.devkit` directory structure created.
 - [x] Initial `config.yml` created.
-- [x] Markdown task files for Milestones 1, 2, and 3 high-level tasks created in `.backlog/tasks/` or `.backlog/draft/`.
+- [x] Markdown task files for Milestones 1, 2, and 3 high-level tasks created in `.devkit/tasks/` or `.devkit/draft/`.
 - [x] All initial tasks committed to the Git repository.
 - [x] `agents.md` file for AI Agent instructions
 

@@ -37,7 +37,7 @@ Normalize task metadata under an explicit maintainer direction. Check every acce
 <!-- SECTION:PLAN:BEGIN -->
 1. Enumerate all tasks in the configured terminal Done status through canonical CLI JSON, covering active and completed locations.
 2. Read each Done task through the CLI, count its current acceptance criteria, and check every criterion under Alex's explicit maintainer override without per-criterion re-verification.
-3. Confirm non-terminal tasks and all non-checkbox content remain unchanged, run backlog doctor, inspect the full diff, and finalize this cleanup task with the override recorded.
+3. Confirm non-terminal tasks and all non-checkbox content remain unchanged, run devkit doctor, inspect the full diff, and finalize this cleanup task with the override recorded.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -45,7 +45,7 @@ Normalize task metadata under an explicit maintainer direction. Check every acce
 <!-- SECTION:NOTES:BEGIN -->
 Maintainer override: Alex explicitly directed checking every acceptance criterion on tasks already in terminal Done status without re-verifying each criterion individually. The canonical CLI enumeration and checkbox mutations were performed under that direction.
 
-Validation: backlog doctor reported no duplicate IDs across active or completed tasks; canonical Done search and list enumerations matched; all 311 acceptance criteria on the 55 pre-existing Done tasks are checked. Diff inspection confirmed only six checkbox changes on a Done task plus this cleanup task's own metadata. No TypeScript, formatting, runtime behavior, or test files changed, so the conditional code checks did not apply and no full code suite was run.
+Validation: devkit doctor reported no duplicate IDs across active or completed tasks; canonical Done search and list enumerations matched; all 311 acceptance criteria on the 55 pre-existing Done tasks are checked. Diff inspection confirmed only six checkbox changes on a Done task plus this cleanup task's own metadata. No TypeScript, formatting, runtime behavior, or test files changed, so the conditional code checks did not apply and no full code suite was run.
 
 Final doctor rerun also surfaced a pre-existing cross-branch BACK-555 diagnostic across other worktrees; no duplicate IDs were found within this branch's active or completed task locations, and the diagnostic did not affect this cleanup.
 <!-- SECTION:NOTES:END -->
@@ -53,5 +53,5 @@ Final doctor rerun also surfaced a pre-existing cross-branch BACK-555 diagnostic
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Normalized terminal Done task metadata under Alex's explicit maintainer override. Checked all 311 acceptance criteria across 55 pre-existing Done tasks without individual re-verification; six previously unchecked boxes changed. Verified with matching canonical Done enumerations, zero remaining unchecked criteria, backlog doctor, git diff --check, and scoped diff inspection.
+Normalized terminal Done task metadata under Alex's explicit maintainer override. Checked all 311 acceptance criteria across 55 pre-existing Done tasks without individual re-verification; six previously unchecked boxes changed. Verified with matching canonical Done enumerations, zero remaining unchecked criteria, devkit doctor, git diff --check, and scoped diff inspection.
 <!-- SECTION:FINAL_SUMMARY:END -->

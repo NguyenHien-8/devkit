@@ -15,7 +15,7 @@ parent_task_id: task-4
 
 Implement editing of existing tasks:
 
-- `backlog task edit <task-id>`
+- `devkit task edit <task-id>`
 
 ## Acceptance Criteria
 

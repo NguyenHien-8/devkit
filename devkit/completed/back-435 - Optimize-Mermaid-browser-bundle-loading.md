@@ -12,9 +12,9 @@ labels:
 dependencies: []
 references:
   - >-
-    /Users/alex/projects/Backlog.md-main-mess-backup-20260425-1708/remaining-mermaid-package-against-origin-main.patch
+    /Users/alex/projects/DevKit-main-mess-backup-20260425-1708/remaining-mermaid-package-against-origin-main.patch
 documentation:
-  - backlog/completed/back-317 - Add-Mermaid-diagram-rendering-in-web-UI.md
+  - devkit/completed/back-317 - Add-Mermaid-diagram-rendering-in-web-UI.md
 priority: medium
 ---
 

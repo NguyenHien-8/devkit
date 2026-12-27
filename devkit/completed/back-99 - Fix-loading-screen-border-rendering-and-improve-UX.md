@@ -11,7 +11,7 @@ dependencies: []
 
 ## Description
 
-Fixed multiple UX issues with the loading screen component in the Backlog.md CLI tool:
+Fixed multiple UX issues with the loading screen component in the DevKit CLI tool:
 
 1. **Windows compatibility**: Loading screen wasn't appearing on Windows due to terminal blocking during heavy async operations
 2. **Missing right border**: Content was overlapping and overwriting the right border of loading boxes
@@ -29,7 +29,7 @@ These issues were affecting the user experience across different platforms and m
 - [x] Spinner animation appears in title bar showing activity
 - [x] Content has generous spacing from borders for better readability
 - [x] Long messages do not wrap to new lines in the loading box
-- [x] Loading screen appears on backlog board command with progress updates
+- [x] Loading screen appears on devkit board command with progress updates
 - [x] Windows terminal compatibility with proper rendering timing
 - [x] All existing tests continue to pass
 

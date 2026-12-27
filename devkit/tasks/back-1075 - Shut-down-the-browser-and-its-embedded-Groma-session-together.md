@@ -45,7 +45,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Stopping backlog browser during Groma discovery can start a viewer after the server reports it stopped. Terminal hangup and a killed Bun or npm launcher can also leave a server running, holding ports and subscriptions.
+Stopping devkit browser during Groma discovery can start a viewer after the server reports it stopped. Terminal hangup and a killed Bun or npm launcher can also leave a server running, holding ports and subscriptions.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -66,7 +66,7 @@ Stopping backlog browser during Groma discovery can start a viewer after the ser
 
 <!-- SECTION:PLAN:BEGIN -->
 1. Reproduce the discovery race, terminal hangup and launcher loss. Cover both discovery and a viewer starting with its temporary themes in the process tests.
-2. Cancel the session before a late launch, await viewer and theme cleanup, and give the embedded viewer an input pipe it can follow if Backlog dies. Register shutdown before waiting for the browser opener. Follow Bun and npm launchers while letting a service outlive its shell.
+2. Cancel the session before a late launch, await viewer and theme cleanup, and give the embedded viewer an input pipe it can follow if DevKit dies. Register shutdown before waiting for the browser opener. Follow Bun and npm launchers while letting a service outlive its shell.
 3. Exercise normal and forced shutdown, repeated starts and real workspace updates through the native, npm and source commands. Run the server, watch and CLI test suites, type checks, lint and build.
 <!-- SECTION:PLAN:END -->
 
@@ -77,7 +77,7 @@ Before the change a stop during discovery could start a late viewer. Terminal ha
 
 A terminal interrupt reached the Bun script twice in 24 of 25 trials. Waiting one event loop turn missed a duplicate in a longer timing check. For bun run cli only, the interrupt handler stays installed for 50 ms. In ten full terminal runs a single Ctrl+C completed cleanup, and the launcher regression for a deliberate second press still passes.
 
-With Groma TASK-746, macOS checks covered direct and wrapped commands, startup, connected and closed tabs, slow browser opening, background services, terminal hangup and SIGKILL. Every tested port was reusable. One workspace closed 16 record watches, eight architecture watches and eight task feeds. Real task changes reached Chromium, and five reopenings reused one viewer. Sixty start/stop cycles kept the same descriptor count. A SIGKILL of Backlog itself can leave the two temporary theme files because the host cannot run its cleanup.
+With Groma TASK-746, macOS checks covered direct and wrapped commands, startup, connected and closed tabs, slow browser opening, background services, terminal hangup and SIGKILL. Every tested port was reusable. One workspace closed 16 record watches, eight architecture watches and eight task feeds. Real task changes reached Chromium, and five reopenings reused one viewer. Sixty start/stop cycles kept the same descriptor count. A SIGKILL of DevKit itself can leave the two temporary theme files because the host cannot run its cleanup.
 
 bun run check:types, bun run check and bun run build passed. The focused run passed 230 tests in 20 files. The affected launcher, watch and browser tests and the expanded Groma proxy cases passed after the later changes. Code review found no remaining shutdown failure in the tested flows.
 

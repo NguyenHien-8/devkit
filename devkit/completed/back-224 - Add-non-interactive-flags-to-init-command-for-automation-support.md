@@ -32,7 +32,7 @@ Support non-interactive initialization for automation tools like terminal-bench 
 4. Use defaults for all other prompts when --agent-files is used
 5. Ensure backward compatibility - interactive prompts work when no flags provided
 6. Add proper help text documenting the new flag
-7. Test with 'backlog init "Test Project" --agent-files CLAUDE.md'
+7. Test with 'devkit init "Test Project" --agent-files CLAUDE.md'
 
 ## Implementation Notes
 
@@ -51,9 +51,9 @@ Implemented comprehensive non-interactive support for the init command with the 
 - Maintains full backward compatibility - interactive mode unchanged when no flags provided
 
 **Usage Examples:**
-- `backlog init "Project" --defaults` - Uses all defaults
-- `backlog init "Project" --agent-instructions claude --web-port 8080` - Specific options
-- `backlog init "Project" --install-claude-agent true --bypass-git-hooks true` - Multiple flags
+- `devkit init "Project" --defaults` - Uses all defaults
+- `devkit init "Project" --agent-instructions claude --web-port 8080` - Specific options
+- `devkit init "Project" --install-claude-agent true --bypass-git-hooks true` - Multiple flags
 
 **Files Modified:**
 - `src/cli.ts`: Added all CLI options and updated prompt logic for non-interactive mode

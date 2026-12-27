@@ -12,13 +12,13 @@ labels: []
 dependencies:
   - BACK-907
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/statistics-loader.ts
   - src/commands/statistics.ts
   - src/server/project.ts
   - src/cli.ts
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/statistics-loader.ts
   - src/commands/statistics.ts
   - src/server/project.ts

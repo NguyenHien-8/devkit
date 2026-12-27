@@ -13,11 +13,11 @@ priority: high
 
 ## Description
 
-Task 164 implemented autoCommit configuration to prevent automatic commits, but we missed applying this to backlog init and potentially other commands. Need to audit all git operations and ensure they respect the autoCommit config setting.
+Task 164 implemented autoCommit configuration to prevent automatic commits, but we missed applying this to devkit init and potentially other commands. Need to audit all git operations and ensure they respect the autoCommit config setting.
 
 ## Acceptance Criteria
 
-- [x] `backlog init` respects autoCommit config setting (currently always commits)
+- [x] `devkit init` respects autoCommit config setting (currently always commits)
 - [x] `addAgentInstructions` function respects autoCommit config (currently always commits)
 - [x] All CLI commands that trigger git operations check autoCommit config
 - [x] No hardcoded `autoCommit = true` defaults remain in the codebase
@@ -53,7 +53,7 @@ Task 164 implemented autoCommit configuration to prevent automatic commits, but 
 - Updated to get autoCommit setting from config before calling `addAgentInstructions`
 
 **Files Modified**:
-- `src/core/backlog.ts` - Fixed initializeProject method default to `autoCommit = false`
+- `src/core/devkit.ts` - Fixed initializeProject method default to `autoCommit = false`
 - `src/cli.ts` - Simplified init command to use method default
 - `src/agent-instructions.ts` - Added autoCommit parameter to addAgentInstructions
 - `src/test/auto-commit.test.ts` - Updated test to explicitly pass `true` when expecting commits

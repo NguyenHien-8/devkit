@@ -25,9 +25,9 @@ The reference the maintainer brought to the web redesign on 2026-11-23 has an as
 
 The drawing shows a panel beside the content with the newest change first, grouped by time. Each entry names the task, what changed (a status change, a checked criterion, a section that was added or updated) and the assignee of the task, and opens the task. The row or card of a task that changed a moment ago is marked.
 
-Backlog does not record who made a change, so the panel must not claim it. It can show the assignee as context.
+DevKit does not record who made a change, so the panel must not claim it. It can show the assignee as context.
 
-When one server serves several projects (see the task for handling several projects from one Backlog instance), the panel should be able to show all of them or one, with the project on each entry. That part belongs to whichever of the two tasks is done second.
+When one server serves several projects (see the task for handling several projects from one DevKit instance), the panel should be able to show all of them or one, with the project on each entry. That part belongs to whichever of the two tasks is done second.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

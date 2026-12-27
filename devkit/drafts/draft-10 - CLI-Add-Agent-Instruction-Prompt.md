@@ -15,13 +15,13 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Add an interactive step to `backlog init` that asks the user if they want to include instructions for AI agents such as Codex, Claude Code, or Google Jules. When confirmed, the command should create the appropriate guideline files (`AGENTS.md`, `.CLAUDE.md`, `.cursorrules`) if they do not exist, or append the instructions if they are already present.
+Add an interactive step to `devkit init` that asks the user if they want to include instructions for AI agents such as Codex, Claude Code, or Google Jules. When confirmed, the command should create the appropriate guideline files (`AGENTS.md`, `.CLAUDE.md`, `.cursorrules`) if they do not exist, or append the instructions if they are already present.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog init` prompts: "Add instructions for AI agents? [y/N]".
-- [x] #2 On confirmation, guideline files are created or updated with Backlog usage instructions.
+- [x] #1 `devkit init` prompts: "Add instructions for AI agents? [y/N]".
+- [x] #2 On confirmation, guideline files are created or updated with DevKit usage instructions.
 - [x] #3 Existing files are appended rather than overwritten.
 - [x] #4 Declining the prompt leaves the repository unchanged.
 - [x] #5 Feature covered by automated tests.
@@ -30,7 +30,7 @@ Add an interactive step to `backlog init` that asks the user if they want to inc
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Added interactive agent instructions prompt to the CLI `backlog init` command. Key technical details:
+Added interactive agent instructions prompt to the CLI `devkit init` command. Key technical details:
 
 **CLI Integration (src/cli.ts:48-57):**
 - Added prompt "Add instructions for AI agents? [y/N]" after reporter configuration
@@ -44,7 +44,7 @@ Added interactive agent instructions prompt to the CLI `backlog init` command. K
 - Automatically commits changes via GitOperations when provided
 
 **Guideline Content (src/guidelines/):**
-- `AGENTS.md`: General guidelines for AI agents working with Backlog projects
+- `AGENTS.md`: General guidelines for AI agents working with DevKit projects
 - `CLAUDE.md`: Specific instructions for Claude Code integration
 - `.cursorrules`: Configuration for Cursor AI editor
 

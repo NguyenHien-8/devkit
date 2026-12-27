@@ -15,7 +15,7 @@ references:
   - src/core/record-ids.ts
   - src/core/milestones.ts
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/milestones.ts
   - src/core/record-ids.ts
   - src/file-system/operations.ts

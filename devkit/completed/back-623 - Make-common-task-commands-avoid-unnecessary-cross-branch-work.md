@@ -21,10 +21,10 @@ Common single-task commands currently load the cross-branch corpus and may fetch
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 backlog task view and the task shorthand resolve and render a unique local task without fetching remotes or enumerating active branches
-- [x] #2 backlog task edit resolves and updates a unique local task without fetching remotes or enumerating active branches
+- [x] #1 devkit task view and the task shorthand resolve and render a unique local task without fetching remotes or enumerating active branches
+- [x] #2 devkit task edit resolves and updates a unique local task without fetching remotes or enumerating active branches
 - [x] #3 Single-task commands still fail closed for ambiguous local task identities and report missing tasks correctly
-- [x] #4 backlog task list performs only the remote and cross-branch work required by configuration without duplicate refreshes or redundant corpus loads
+- [x] #4 devkit task list performs only the remote and cross-branch work required by configuration without duplicate refreshes or redundant corpus loads
 - [x] #5 Focused automated tests assert the Git-operation boundaries for task view, shorthand, edit, and list
 - [x] #6 Before-and-after timings on a representative repository demonstrate faster task view, task edit, and task list behavior
 <!-- AC:END -->
@@ -49,7 +49,7 @@ Common single-task commands currently load the cross-branch corpus and may fetch
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Diagnosis: v1.49.0 routed local view/edit through the cross-branch ContentStore; v1.50.0 added a necessary in-lock reread that currently repeats that full scan. includeCrossBranch:false has only filtered results after loading. Backlog lock directories were empty and task locks fail fast; unbounded fetch plus repeated branch indexing is the dominant delay.
+Diagnosis: v1.49.0 routed local view/edit through the cross-branch ContentStore; v1.50.0 added a necessary in-lock reread that currently repeats that full scan. includeCrossBranch:false has only filtered results after loading. DevKit lock directories were empty and task locks fail fast; unbounded fetch plus repeated branch indexing is the dominant delay.
 
 Implemented a working-copy active/completed identity resolver for local reads and mutations; includeCrossBranch:false now loads and searches local tasks before ContentStore initialization. CLI view, shorthand, edit, and parent filtering use the local scope; the atomic in-lock reread remains. Removed the interactive list's redundant full load. Consolidated padded/dotted task search variants into one shared helper so local and global search remain aligned.
 

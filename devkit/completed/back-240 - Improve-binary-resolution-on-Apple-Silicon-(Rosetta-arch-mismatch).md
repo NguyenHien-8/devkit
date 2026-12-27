@@ -25,9 +25,9 @@ Goals:
 - Add install docs for Apple Silicon (brew paths, Rosetta, arch checks).
 
 Scope (MVP):
-- In scripts/resolveBinary.cjs: if require.resolve fails, try both `backlog.md-darwin-arm64` and `backlog.md-darwin-x64` and spawn the one that exists.
+- In scripts/resolveBinary.cjs: if require.resolve fails, try both `devkit-darwin-arm64` and `devkit-darwin-x64` and spawn the one that exists.
 - Detect Rosetta (e.g., `sysctl -in sysctl.proc_translated` returns 1) and include a hint in the error/help output.
-- Improve error message: show detected `process.platform/process.arch`, Rosetta status, and which package name was looked up; suggest reinstalling via the matching arch tool (e.g., /opt/homebrew vs /usr/local, or `arch -arm64 npm i -g backlog.md`).
+- Improve error message: show detected `process.platform/process.arch`, Rosetta status, and which package name was looked up; suggest reinstalling via the matching arch tool (e.g., /opt/homebrew vs /usr/local, or `arch -arm64 npm i -g devkit`).
 - README note: Apple Silicon troubleshooting steps and how to verify/install matching architecture for Node/Bun/Homebrew.
 
 Out of scope: universal binaries.

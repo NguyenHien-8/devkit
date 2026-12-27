@@ -42,7 +42,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-backlog --project commerce task list --plain tags commerce's own task [root], and its JSON says project '.'. In deeper workspaces the child tags are relative to the selected project, so --project refuses a tag the list itself printed. Search, document and decision lists, task flow and the 'exists in multiple projects' message have the same defect. A row should name its project the same way whether or not the list was scoped.
+devkit --project commerce task list --plain tags commerce's own task [root], and its JSON says project '.'. In deeper workspaces the child tags are relative to the selected project, so --project refuses a tag the list itself printed. Search, document and decision lists, task flow and the 'exists in multiple projects' message have the same defect. A row should name its project the same way whether or not the list was scoped.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

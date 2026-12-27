@@ -22,7 +22,7 @@ Support unquoted `created_date` values in task frontmatter. Accept multiple date
 - `created_date: 08/06/25`
 - `created_date: 08.06.25`
 
-Allow configuration of the expected `date_format` in `.backlog/config.yml` with default `yyyy-mm-dd`.
+Allow configuration of the expected `date_format` in `.devkit/config.yml` with default `yyyy-mm-dd`.
 
 ## Acceptance Criteria
 
@@ -35,6 +35,6 @@ Allow configuration of the expected `date_format` in `.backlog/config.yml` with 
 
 **Parser Integration**: The `parseTask` function uses `normalizeDate(frontmatter.created_date)` at line 56 to process date fields, ensuring consistent date handling across all task parsing operations.
 
-**Configuration Documentation**: Added `date_format` field documentation in `.backlog/docs/README.md:15` and included `dateFormat: string` in the `BacklogConfig` interface for future extensibility.
+**Configuration Documentation**: Added `date_format` field documentation in `.devkit/docs/README.md:15` and included `dateFormat: string` in the `DevKitConfig` interface for future extensibility.
 
 **Comprehensive Testing**: Added test cases in `src/test/markdown.test.ts:133-155` covering both unquoted dates (`created_date: 2025-06-08`) and short format dates (`created_date: 08-06-25`) with proper normalization verification.

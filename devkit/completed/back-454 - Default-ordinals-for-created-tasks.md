@@ -12,7 +12,7 @@ references:
   - 'https://github.com/MrLesk/Backlog.md/pull/617'
 modified_files:
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/cli-plain-create-edit.test.ts
   - src/test/core.test.ts
   - src/test/mcp-tasks.test.ts
@@ -22,7 +22,7 @@ priority: medium
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PR #617 adds default ordinal assignment for newly created tasks and preserves explicit ordinal input through the shared create path. The PR should have a Backlog task and repository-standard title before review/merge. Context: https://github.com/MrLesk/Backlog.md/pull/617
+PR #617 adds default ordinal assignment for newly created tasks and preserves explicit ordinal input through the shared create path. The PR should have a DevKit task and repository-standard title before review/merge. Context: https://github.com/MrLesk/Backlog.md/pull/617
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

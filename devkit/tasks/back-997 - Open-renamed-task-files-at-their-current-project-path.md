@@ -19,7 +19,7 @@ references:
 modified_files:
   - src/test/server-project-files.test.ts
   - src/test/web-task-detail-deeplink.test.tsx
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/server/project.ts
   - src/web/components/TaskFileViewer.tsx
   - src/guidelines/human-instructions/overview.md

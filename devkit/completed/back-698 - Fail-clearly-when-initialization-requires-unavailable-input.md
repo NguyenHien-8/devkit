@@ -21,7 +21,7 @@ ordinal: 328000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-When an agent or script runs backlog init with closed or non-interactive input and required information is missing, initialization must fail with a useful diagnostic instead of reporting success without creating the project. Preserve successful fully specified initialization and the existing interactive choices.
+When an agent or script runs devkit init with closed or non-interactive input and required information is missing, initialization must fail with a useful diagnostic instead of reporting success without creating the project. Preserve successful fully specified initialization and the existing interactive choices.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -50,7 +50,7 @@ When an agent or script runs backlog init with closed or non-interactive input a
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Before fix on Bun 1.3.14: real /dev/null stdin produced exit 0 with no backlog for missing name (Git and --no-git), missing Git choice, and the remaining wizard. The new subprocess regression suite showed 5 failures (all false success) and 2 successful fully specified controls.
+Before fix on Bun 1.3.14: real /dev/null stdin produced exit 0 with no devkit for missing name (Git and --no-git), missing Git choice, and the remaining wizard. The new subprocess regression suite showed 5 failures (all false success) and 2 successful fully specified controls.
 
 Implemented and frozen for architecture review. src/cli.ts adds three local terminal checks before required Git/name/setup prompts, using existing hasInteractiveTTY and abortInitialization. No Git default, flag policy, core init behavior, or generic prompt layer changed. Project-name help now says prompted when omitted.
 Verification on Bun 1.3.14 (/tmp/back694-ci-runtime/bun): real /dev/null stdin cases changed from exit 0/no config to exit 1/actionable diagnostic/no new files for missing name with Git, missing name with --no-git, missing Git choice, and flag-free setup wizard. Fully specified Git and --no-git controls remain exit 0 with config created. Evidence: /tmp/back698-before.json and /tmp/back698-after.json.

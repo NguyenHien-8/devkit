@@ -12,7 +12,7 @@ references:
   - 'https://github.com/MrLesk/Backlog.md/issues/819'
 modified_files:
   - src/utils/milestone-filter.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/mcp/tools/tasks/handlers.ts
   - src/test/milestone-filter.test.ts

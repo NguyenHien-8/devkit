@@ -18,7 +18,7 @@ Add support for using -p as a shorthand alias for --parent when creating tasks. 
 ## Acceptance Criteria
 
 - [x] `-p` option works as an alias for `--parent` in the `task create` command
-- [x] Both `backlog task create "Task title" -p task-5` and `backlog task create "Task title" --parent task-5` produce the same result
+- [x] Both `devkit task create "Task title" -p task-5` and `devkit task create "Task title" --parent task-5` produce the same result
 - [x] Help text shows `-p` as the shorthand for `--parent`
 - [x] Existing `--parent` functionality remains unchanged
 - [x] Tests are added to verify both options work correctly

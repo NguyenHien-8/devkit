@@ -36,7 +36,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`backlog statistics --plain` prints a count and then a list that stops at a fixed length: "Proposed Decisions: 5" is followed by three decisions, "Drafts to Triage (6)" by five drafts. Nothing says that the list was cut, so a person or an agent reading the report takes the list as complete. The flags that show the rest exist already.
+`devkit statistics --plain` prints a count and then a list that stops at a fixed length: "Proposed Decisions: 5" is followed by three decisions, "Drafts to Triage (6)" by five drafts. Nothing says that the list was cut, so a person or an agent reading the report takes the list as complete. The flags that show the rest exist already.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -84,5 +84,5 @@ Rebased onto origin/main 0aaff31f. Checks: bun run check:types passes; bun run c
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-`backlog statistics --plain` now says when a list stops before its end: after the shown items it prints "+N more", where N counts only the items after the printed ones (so --skip is respected). A list shown completely, by default or with --max-count, has no such line. Every list in the report prints through one helper that windows it and adds the remainder, so a list cannot be cut silently; inline lists (Parents Ready to Close, By Type, Assignees) end with a "+N more" entry. By Type and Assignees follow --max-count (default 6). An Open Questions row names its own unit ("+1 more question") so it is not confused with the list remainder. The --max-count help says plain text shows a few items per list by default. Core lists are already complete and the JSON report is unchanged. Regression test in src/test/cli-and-workspace-statistics.test.ts. Not changed: the terminal and browser Statistics views keep their own caps without a remainder line (seen in scoping, not in this task).
+`devkit statistics --plain` now says when a list stops before its end: after the shown items it prints "+N more", where N counts only the items after the printed ones (so --skip is respected). A list shown completely, by default or with --max-count, has no such line. Every list in the report prints through one helper that windows it and adds the remainder, so a list cannot be cut silently; inline lists (Parents Ready to Close, By Type, Assignees) end with a "+N more" entry. By Type and Assignees follow --max-count (default 6). An Open Questions row names its own unit ("+1 more question") so it is not confused with the list remainder. The --max-count help says plain text shows a few items per list by default. Core lists are already complete and the JSON report is unchanged. Regression test in src/test/cli-and-workspace-statistics.test.ts. Not changed: the terminal and browser Statistics views keep their own caps without a remainder line (seen in scoping, not in this task).
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -11,11 +11,11 @@ dependencies: []
 
 ## Description
 
-Implement new command backlog board export to append the board to README.md or specified output file.
+Implement new command devkit board export to append the board to README.md or specified output file.
 
 ## Acceptance Criteria
 
-- [x] `backlog board export` writes the kanban board to `README.md` if it exists.
+- [x] `devkit board export` writes the kanban board to `README.md` if it exists.
 - [x] Provide `--output <path>` option to save board to another file.
 - [x] Automatically create the file if the specified path does not exist.
 - [x] Appended content preserves existing file contents and adds the board at the end.

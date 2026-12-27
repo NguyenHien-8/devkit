@@ -14,52 +14,52 @@ references:
   - src/markdown/frontmatter.ts
   - src/markdown/serializer.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/markdown/parser.ts
   - src/test/content-frontmatter-preservation.test.ts
   - CLI-INSTRUCTIONS.md
   - 'https://github.com/MrLesk/Backlog.md/pull/1119#discussion_r4311596800'
 modified_files:
   - >-
-    backlog/tasks/back-748 -
+    devkit/tasks/back-748 -
     Keep-configured-custom-keys-when-a-document-is-written.md
   - >-
-    backlog/tasks/back-747 -
+    devkit/tasks/back-747 -
     Keep-configured-custom-keys-when-a-task-or-draft-is-written.md
-  - backlog/tasks/back-746 - Add-custom-field-lists-to-the-project-config.md
+  - devkit/tasks/back-746 - Add-custom-field-lists-to-the-project-config.md
   - >-
-    backlog/archive/tasks/back-746 -
+    devkit/archive/tasks/back-746 -
     Add-custom-field-lists-to-the-project-config.md
   - >-
-    backlog/tasks/back-749 -
+    devkit/tasks/back-749 -
     Keep-configured-custom-keys-when-a-decision-is-written.md
   - >-
-    backlog/archive/tasks/back-749 -
+    devkit/archive/tasks/back-749 -
     Keep-configured-custom-keys-when-a-decision-is-written.md
   - >-
-    backlog/tasks/back-750 -
+    devkit/tasks/back-750 -
     Return-configured-custom-fields-in-plain-JSON-and-MCP-output.md
   - >-
-    backlog/archive/tasks/back-750 -
+    devkit/archive/tasks/back-750 -
     Return-configured-custom-fields-in-plain-JSON-and-MCP-output.md
   - >-
-    backlog/tasks/back-751 -
+    devkit/tasks/back-751 -
     Show-configured-custom-fields-in-the-TUI-and-web-UI.md
   - >-
-    backlog/archive/tasks/back-751 -
+    devkit/archive/tasks/back-751 -
     Show-configured-custom-fields-in-the-TUI-and-web-UI.md
   - >-
-    backlog/tasks/back-752 -
+    devkit/tasks/back-752 -
     Report-frontmatter-keys-that-are-neither-known-nor-configured-in-doctor.md
   - >-
-    backlog/archive/tasks/back-752 -
+    devkit/archive/tasks/back-752 -
     Report-frontmatter-keys-that-are-neither-known-nor-configured-in-doctor.md
   - src/markdown/frontmatter.ts
   - src/markdown/parser.ts
   - src/markdown/serializer.ts
   - src/file-system/operations.ts
   - src/test/content-frontmatter-preservation.test.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - CLI-INSTRUCTIONS.md
 type: enhancement
 ordinal: 366000
@@ -68,7 +68,7 @@ ordinal: 366000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Updates of documents and decisions rebuild frontmatter from Backlog-owned fields and drop metadata used by other tools (issue #1091). Preserve every unknown top-level frontmatter key automatically, with no project configuration. Keep each unknown entry's original YAML representation, including nested blocks and comments, bare dates, 007, 1.10 and flow lists. Backlog-owned keys retain their current meaning; preserved metadata is opaque user data.
+Updates of documents and decisions rebuild frontmatter from DevKit-owned fields and drop metadata used by other tools (issue #1091). Preserve every unknown top-level frontmatter key automatically, with no project configuration. Keep each unknown entry's original YAML representation, including nested blocks and comments, bare dates, 007, 1.10 and flow lists. DevKit-owned keys retain their current meaning; preserved metadata is opaque user data.
 
 Alex's decision on 2026-10-18 supersedes the configured-only policy recorded when BACK-746 through BACK-752 were created: “Let’s get rid of custom fields and preserve all. I think it’s a better decision than my previous one.” BACK-749's decision-preservation scope is consolidated here. The earlier configured-only design is historical evidence, not the current contract.
 

@@ -21,7 +21,7 @@ Expose Definition of Done defaults and overrides in CLI and MCP task creation, a
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 CLI `backlog task create` exposes DoD inputs to replace defaults, append to defaults, or disable defaults (documented in `--help`).
+- [x] #1 CLI `devkit task create` exposes DoD inputs to replace defaults, append to defaults, or disable defaults (documented in `--help`).
 - [x] #2 MCP `task_create` accepts DoD override/append/disable inputs and applies config defaults when omitted.
 - [x] #3 CLI task edit supports checking/unchecking DoD items (separate from acceptance criteria).
 - [x] #4 MCP `task_edit` supports DoD check/uncheck operations and `task_view` returns DoD items with checked state.

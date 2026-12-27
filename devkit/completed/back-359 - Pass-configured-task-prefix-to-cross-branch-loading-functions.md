@@ -26,8 +26,8 @@ Update all cross-branch task loading functions to pass the configured prefix fro
 ### Affected Call Sites
 1. `task-loader.ts:510` - `loadRemoteTasks` → `buildRemoteTaskIndex` (missing prefix)
 2. `task-loader.ts:632` - `loadLocalBranchTasks` → `buildLocalBranchTaskIndex` (missing prefix)
-3. `backlog.ts:310` - `loadTaskById` → `findTaskInLocalBranches` (missing prefix)
-4. `backlog.ts:322` - `loadTaskById` → `findTaskInRemoteBranches` (missing prefix)
+3. `devkit.ts:310` - `loadTaskById` → `findTaskInLocalBranches` (missing prefix)
+4. `devkit.ts:322` - `loadTaskById` → `findTaskInRemoteBranches` (missing prefix)
 
 ### Related
 - Parent task: back-345 (Configurable ID prefix system)
@@ -54,7 +54,7 @@ Update all cross-branch task loading functions to pass the configured prefix fro
    - `loadRemoteTasks()` (line 510): Now passes `userConfig?.prefixes?.task ?? DEFAULT_TASK_PREFIX` to `buildRemoteTaskIndex()`
    - `loadLocalBranchTasks()` (line 634): Now passes `userConfig?.prefixes?.task ?? DEFAULT_TASK_PREFIX` to `buildLocalBranchTaskIndex()`
 
-2. **`src/core/backlog.ts`**:
+2. **`src/core/devkit.ts`**:
    - `loadTaskById()` (lines 310, 322): Now passes `config?.prefixes?.task ?? "task"` to both `findTaskInLocalBranches()` and `findTaskInRemoteBranches()`
 
 ### Root Cause

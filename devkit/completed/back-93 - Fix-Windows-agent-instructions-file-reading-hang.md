@@ -12,7 +12,7 @@ dependencies: []
 
 ## Description
 
-When running backlog init on Windows from a globally installed package, the agent instructions selection hangs when trying to read existing files with Bun.file().text(). The issue occurs when checking if files already exist to determine whether to append or create new files.
+When running devkit init on Windows from a globally installed package, the agent instructions selection hangs when trying to read existing files with Bun.file().text(). The issue occurs when checking if files already exist to determine whether to append or create new files.
 
 ## Acceptance Criteria
 
@@ -32,7 +32,7 @@ When running backlog init on Windows from a globally installed package, the agen
 
 ## Implementation Notes
 
-The issue was that `Bun.file(filePath).text()` was hanging on Windows when the backlog executable was run from a globally installed package. The embedded guideline files worked fine - the problem was specifically when checking if existing files needed to be appended versus created.
+The issue was that `Bun.file(filePath).text()` was hanging on Windows when the devkit executable was run from a globally installed package. The embedded guideline files worked fine - the problem was specifically when checking if existing files needed to be appended versus created.
 
 **Key changes made:**
 - Added `existsSync()` check before attempting to read files to prevent hanging

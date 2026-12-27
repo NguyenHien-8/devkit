@@ -12,14 +12,14 @@ dependencies: []
 references:
   - 'https://github.com/MrLesk/Backlog.md/issues/1045'
   - src/web/components/CleanupModal.tsx
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/cleanup.test.ts
   - src/test/server-cleanup-endpoint.test.ts
 modified_files:
   - src/test/web-cleanup-modal.test.tsx
   - src/web/components/CleanupModal.tsx
   - src/test/cleanup.test.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 priority: medium
 type: bug
 ordinal: 401000

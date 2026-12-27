@@ -436,7 +436,7 @@ interface DocumentFields {
 	revision?: string;
 	recordSource?: RecordSource;
 	/** Excluded files still own their IDs on disk. */
-	excludedFromBacklog?: boolean;
+	excludedFromDevKit?: boolean;
 	title: string;
 	createdDate: string;
 	updatedDate?: string;

@@ -12,13 +12,13 @@ references:
   - src/commands/mcp.ts
   - src/mcp/server.ts
   - src/core/content-store.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Users report the Backlog.md MCP process staying alive after Codex/Claude Code closes. The MCP stdio server should shut down promptly when its parent closes the stdio pipes, and it should release filesystem watchers so the event loop can exit. The goal is to avoid orphaned MCP processes without requiring manual kills.
+Users report the DevKit MCP process staying alive after Codex/Claude Code closes. The MCP stdio server should shut down promptly when its parent closes the stdio pipes, and it should release filesystem watchers so the event loop can exit. The goal is to avoid orphaned MCP processes without requiring manual kills.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -34,7 +34,7 @@ Users report the Backlog.md MCP process staying alive after Codex/Claude Code cl
 <!-- SECTION:PLAN:BEGIN -->
 1. Add MCP shutdown hooks for stdio close/EPIPE/SIGHUP in `src/commands/mcp.ts` with idempotent shutdown.
 2. Ensure `McpServer.stop()` disposes search/content resources to close filesystem watchers in `src/mcp/server.ts`.
-3. Add integration test to spawn `backlog mcp start --debug`, close stdin, and assert clean exit in `src/test/mcp-stdio-exit.test.ts` (skip on Windows).
+3. Add integration test to spawn `devkit mcp start --debug`, close stdin, and assert clean exit in `src/test/mcp-stdio-exit.test.ts` (skip on Windows).
 4. Run targeted test `bun test src/test/mcp-stdio-exit.test.ts` and fix any regressions if needed.
 <!-- SECTION:PLAN:END -->
 
@@ -43,7 +43,7 @@ Users report the Backlog.md MCP process staying alive after Codex/Claude Code cl
 <!-- SECTION:NOTES:BEGIN -->
 Drafted code changes and added the test file locally; waiting for approval to proceed with any further adjustments or test runs.
 
-Ran: `bun run check .`, `bunx tsc --noEmit`, `bun test src/test/mcp-stdio-exit.test.ts` (after installing deps with `BUN_INSTALL_CACHE_DIR=/tmp/bun-cache-backlogmd bun i`).
+Ran: `bun run check .`, `bunx tsc --noEmit`, `bun test src/test/mcp-stdio-exit.test.ts` (after installing deps with `BUN_INSTALL_CACHE_DIR=/tmp/bun-cache-devkitmd bun i`).
 
 Noted: initial `bun run check .` failed due to missing biome; `bunx tsc --noEmit` needed escalated tempdir access.
 <!-- SECTION:NOTES:END -->
@@ -54,7 +54,7 @@ Noted: initial `bun run check .` failed due to missing biome; `bunx tsc --noEmit
 Summary:
 - Added MCP stdio shutdown handling (stdin end/close, EPIPE, SIGHUP/SIGPIPE) with idempotent shutdown.
 - Made `McpServer.stop()` dispose search/content stores to release filesystem watchers.
-- Added integration test that spawns `backlog mcp start --debug`, closes stdin, and asserts clean exit (skips Windows).
+- Added integration test that spawns `devkit mcp start --debug`, closes stdin, and asserts clean exit (skips Windows).
 
 Tests:
 - bun run check .

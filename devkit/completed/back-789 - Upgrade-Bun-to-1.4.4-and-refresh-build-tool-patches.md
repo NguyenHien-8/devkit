@@ -35,7 +35,7 @@ ordinal: 399000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Bun 1.4.4 now fixes the embedded Brotli decoder and compromised certificate trust left pending by the previous security hotfix. Native Backlog executables and Nix packages must receive that patched runtime. Refresh available released build-tool patches without changing users Git/npm configuration or introducing new runtime requirements.
+Bun 1.4.4 now fixes the embedded Brotli decoder and compromised certificate trust left pending by the previous security hotfix. Native DevKit executables and Nix packages must receive that patched runtime. Refresh available released build-tool patches without changing users Git/npm configuration or introducing new runtime requirements.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

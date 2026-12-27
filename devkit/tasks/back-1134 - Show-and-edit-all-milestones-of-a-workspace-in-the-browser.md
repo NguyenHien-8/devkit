@@ -16,9 +16,9 @@ references:
   - BACK-1130
   - https://github.com/MrLesk/Backlog.md/issues/1376
 modified_files:
-  - groma/systems/backlog-md/containers/web-ui/components/milestones-page.md
-  - groma/systems/backlog-md/containers/web-ui/components/ui-controls.md
-  - groma/systems/backlog-md/containers/web-ui/components/workspace-pages.md
+  - groma/systems/devkit-md/containers/web-ui/components/milestones-page.md
+  - groma/systems/devkit-md/containers/web-ui/components/ui-controls.md
+  - groma/systems/devkit-md/containers/web-ui/components/workspace-pages.md
   - src/core/milestones.ts
   - src/server/index.ts
   - src/server/project.ts
@@ -119,5 +119,5 @@ The page reads its rows again after each action, although the server announces c
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-A workspace has the page All milestones, also for a nested workspace. It shows the rows of `backlog milestone list` with the linked milestones below each one, and completed and archived milestones in two folded groups. People can create a milestone, choose its projects, edit, archive, remove, restore and delete it there. Milestones of other projects are changed in their own project. An edit is checked completely before the first file is written. Checked with new tests for the core, the server with a nested workspace and the page, and with the full suite. Checked by hand in the compiled build: keyboard and focus, long titles, 20 milestones, 15 projects, an empty workspace, a phone width, light and dark, a write error in the middle of an edit, and updates after changes with the command line.
+A workspace has the page All milestones, also for a nested workspace. It shows the rows of `devkit milestone list` with the linked milestones below each one, and completed and archived milestones in two folded groups. People can create a milestone, choose its projects, edit, archive, remove, restore and delete it there. Milestones of other projects are changed in their own project. An edit is checked completely before the first file is written. Checked with new tests for the core, the server with a nested workspace and the page, and with the full suite. Checked by hand in the compiled build: keyboard and focus, long titles, 20 milestones, 15 projects, an empty workspace, a phone width, light and dark, a write error in the middle of an edit, and updates after changes with the command line.
 <!-- SECTION:FINAL_SUMMARY:END -->

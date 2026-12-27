@@ -83,7 +83,7 @@ Not rebasing onto the moved origin/main: the push must stay fast-forward. CI run
 author: @claude
 created: 2026-08-29 18:28
 ---
-Implementation is complete, committed locally as 4f727552 on branch fix/board-popup-refresh (on top of bjohas's 6f714d88). Pushing the maintainer edit to the PR branch is blocked by GitHub: the head fork OpenDevEd/Backlog.md is organization-owned, and 'allow edits by maintainers' does not apply to org-owned forks. The API reports maintainerCanModify: true, but 'git push' returns 403 'Permission to OpenDevEd/Backlog.md.git denied to MrLesk' and repos/OpenDevEd/Backlog.md reports push: false for this account. Auth is fine (repo scope present). Needs a decision from Alex: ask OpenDevEd to grant push access on the fork branch, ask bjohas to apply the patch, or supersede PR #952 with a maintainer branch on origin.
+Implementation is complete, committed locally as 4f727552 on branch fix/board-popup-refresh (on top of bjohas's 6f714d88). Pushing the maintainer edit to the PR branch is blocked by GitHub: the head fork OpenDevEd/DevKit is organization-owned, and 'allow edits by maintainers' does not apply to org-owned forks. The API reports maintainerCanModify: true, but 'git push' returns 403 'Permission to OpenDevEd/DevKit.git denied to MrLesk' and repos/OpenDevEd/DevKit reports push: false for this account. Auth is fine (repo scope present). Needs a decision from Alex: ask OpenDevEd to grant push access on the fork branch, ask bjohas to apply the patch, or supersede PR #952 with a maintainer branch on origin.
 ---
 <!-- COMMENTS:END -->
 

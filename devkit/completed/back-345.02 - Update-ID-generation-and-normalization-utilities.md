@@ -24,7 +24,7 @@ Refactor ID generation and normalization to use the PrefixConfig abstraction.
 
 ### Key Files
 - `src/utils/task-path.ts` - normalizeTaskId, extractTaskBody, extractTaskIdFromFilename, taskIdsEqual
-- `src/core/backlog.ts` - generateNextId method
+- `src/core/devkit.ts` - generateNextId method
 
 ### Implementation
 1. Update `normalizeTaskId()` to accept optional prefix parameter (default: "task")
@@ -72,7 +72,7 @@ Refactor ID generation and normalization to use the PrefixConfig abstraction.
    - Returns configurable prefix for Task (from config)
    - Returns hardcoded prefixes for Draft ("draft"), Document ("doc"), Decision ("decision")
 
-3. **Updated generateNextId** (`src/core/backlog.ts`)
+3. **Updated generateNextId** (`src/core/devkit.ts`)
    - New signature: `generateNextId(type: EntityType = EntityType.Task, parent?: string)`
    - Uses `getPrefixForType` for prefix resolution
    - Uses `buildIdRegex` for prefix-aware matching
@@ -134,8 +134,8 @@ The `normalizeId()` function was only uppercasing the prefix ("TASK-") but not t
    - `getTaskPath()`, `getDraftPath()`, `getTaskFilename()` use `idForFilename()` for filename matching
    - Pattern: files stored as lowercase, IDs returned as uppercase
 
-5. **Core Operations (backlog.ts)**
-   - Commit messages use `normalizeTaskId()` for uppercase: "backlog: Archive task TASK-123"
+5. **Core Operations (devkit.ts)**
+   - Commit messages use `normalizeTaskId()` for uppercase: "devkit: Archive task TASK-123"
    - `reorderTask()` normalizes taskId and orderedTaskIds at method start
 
 ### Test Files Updated (to expect uppercase IDs)

@@ -17,7 +17,7 @@ Implement board export for milestones, enabling an overview of tasks by mileston
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `backlog board export --milestones` exports tasks grouped by milestone as a roadmap
+- [ ] #1 `devkit board export --milestones` exports tasks grouped by milestone as a roadmap
 - [ ] #2 Add `--title` or `-t` option to specify a custom heading in the exported file
 - [ ] #3 Documentation updated with usage examples
 <!-- AC:END -->

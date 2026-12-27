@@ -379,7 +379,7 @@ export interface StatisticsSnapshot {
 		inProgressCount: number;
 		blockedCount: number;
 		stalledWipCount: number;
-		staleBacklogCount: number;
+		staleDevKitCount: number;
 		overdueCount: number;
 		dueSoonCount: number;
 		openBugCount: number;
@@ -423,7 +423,7 @@ export interface StatisticsSnapshot {
 	timings: {
 		leadTime: AgeDistribution;
 		activeWipAge: AgeDistribution;
-		backlogAge: AgeDistribution;
+		devkitAge: AgeDistribution;
 	};
 	bottlenecks: {
 		blockedByWorkCount: number;
@@ -432,7 +432,7 @@ export interface StatisticsSnapshot {
 		unblockers: RankedTaskGroup<UnblockerItem>;
 		blockedTasks: RankedTaskGroup<StatisticsTaskRef>;
 		stalledWipTasks: RankedTaskGroup<StatisticsTaskRef>;
-		staleBacklogTasks: RankedTaskGroup<StatisticsTaskRef>;
+		staleDevKitTasks: RankedTaskGroup<StatisticsTaskRef>;
 		overdueTasks: RankedTaskGroup<StatisticsTaskRef>;
 		dueSoonTasks: RankedTaskGroup<StatisticsTaskRef>;
 	};

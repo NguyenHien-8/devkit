@@ -17,7 +17,7 @@ Add configuration option to disable automatic git commits based on user feedback
 
 ## Acceptance Criteria
 
-- [x] Add autoCommit field to BacklogConfig type definition
+- [x] Add autoCommit field to DevKitConfig type definition
 - [x] Update config schema migration to include autoCommit with default false
 - [x] Modify Core class to respect autoCommit setting for all git operations
 - [x] Update CLI commands to check autoCommit config before committing
@@ -30,7 +30,7 @@ Add configuration option to disable automatic git commits based on user feedback
 Successfully implemented autoCommit configuration option with default false value.
 
 **Implementation Details:**
-- Added autoCommit field to BacklogConfig type definition
+- Added autoCommit field to DevKitConfig type definition
 - Updated config migration to include autoCommit with default false for existing projects
 - Modified Core class methods to check autoCommit config before performing git operations
 - Updated CLI commands to remove hardcoded autoCommit=true parameters
@@ -38,9 +38,9 @@ Successfully implemented autoCommit configuration option with default false valu
 - All git operations now respect the autoCommit setting from config
 
 **Files Modified:**
-- src/types/index.ts - Added autoCommit?: boolean to BacklogConfig
+- src/types/index.ts - Added autoCommit?: boolean to DevKitConfig
 - src/core/config-migration.ts - Added autoCommit: false to defaults and migration
-- src/core/backlog.ts - Added shouldAutoCommit() helper and updated all methods
+- src/core/devkit.ts - Added shouldAutoCommit() helper and updated all methods
 - src/cli.ts - Removed hardcoded autoCommit=true from CLI commands, added config support
 - src/file-system/operations.ts - Added autoCommit serialization and parsing
 

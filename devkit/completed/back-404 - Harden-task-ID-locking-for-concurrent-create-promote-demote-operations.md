@@ -12,7 +12,7 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Concurrent create-like operations in Backlog.md were allocating IDs from unlocked repository state. When two task creates, draft promotions, or task demotions overlapped, both operations could observe the same highest ID and then race to write the same next ID.
+Concurrent create-like operations in DevKit were allocating IDs from unlocked repository state. When two task creates, draft promotions, or task demotions overlapped, both operations could observe the same highest ID and then race to write the same next ID.
 
 This work hardens task ID allocation with a repository-scoped lock around the critical file-mutation window, while preserving existing create semantics such as repo-driven auto-commit behavior and cross-branch dependency validation.
 <!-- SECTION:DESCRIPTION:END -->
@@ -41,7 +41,7 @@ This work hardens task ID allocation with a repository-scoped lock around the cr
 <!-- SECTION:NOTES:BEGIN -->
 Implemented the lock in `src/file-system/operations.ts` with `proper-lockfile`, standardized user-facing create-lock errors, and preserved the `USE_GLOBAL_TASK_ID_LOCK=false` escape hatch.
 
-Refactored `src/core/backlog.ts` so create/promote/demote hold the lock only while allocating IDs and mutating files. Content-store refreshes, console output, and git commit work now happen after the lock is released.
+Refactored `src/core/devkit.ts` so create/promote/demote hold the lock only while allocating IDs and mutating files. Content-store refreshes, console output, and git commit work now happen after the lock is released.
 
 Added deterministic regression coverage in `src/test/atomic-task-create.test.ts` for concurrent create, promote, demote, and timeout behavior, plus a repository-level smoke script at `scripts/smoke-parallel-task-locking.sh`.
 

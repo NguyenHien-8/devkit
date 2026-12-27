@@ -12,12 +12,12 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Update `.backlog/drafts/README.md` to show a generic draft task example. Document available `backlog draft` commands.
+Update `.devkit/drafts/README.md` to show a generic draft task example. Document available `devkit draft` commands.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Generic draft task example added
-- [ ] #2 `backlog draft` command descriptions added (`create`, `archive`, `promote`)
+- [ ] #2 `devkit draft` command descriptions added (`create`, `archive`, `promote`)
 - [ ] #3 Task committed to repository
 <!-- AC:END -->

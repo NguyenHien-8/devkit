@@ -529,7 +529,7 @@ export function statisticsJson(snapshot: StatisticsSnapshot, options?: Statistic
 				unblockers: sliceRankedGroup(snapshot.bottlenecks.unblockers, skip, maxCount),
 				blockedTasks: sliceRankedGroup(snapshot.bottlenecks.blockedTasks, skip, maxCount),
 				stalledWipTasks: sliceRankedGroup(snapshot.bottlenecks.stalledWipTasks, skip, maxCount),
-				staleBacklogTasks: sliceRankedGroup(snapshot.bottlenecks.staleBacklogTasks, skip, maxCount),
+				staleDevKitTasks: sliceRankedGroup(snapshot.bottlenecks.staleDevKitTasks, skip, maxCount),
 				overdueTasks: sliceRankedGroup(snapshot.bottlenecks.overdueTasks, skip, maxCount),
 				dueSoonTasks: sliceRankedGroup(snapshot.bottlenecks.dueSoonTasks, skip, maxCount),
 			}

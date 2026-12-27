@@ -12,7 +12,7 @@ references:
   - https://github.com/MrLesk/Backlog.md/issues/1209
   - src/server/index.ts
   - src/test/server-drafts-endpoint.test.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/test/commit-failure-after-change.test.ts
 modified_files:
@@ -20,7 +20,7 @@ modified_files:
   - src/server/index.ts
   - src/test/commit-failure-after-change.test.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 priority: high
 type: bug
 ordinal: 408000

@@ -24,7 +24,7 @@ Update promote/demote operations to reassign IDs when moving between draft and t
 
 ### Key Files
 - `src/file-system/operations.ts` - promoteDraft, demoteTask
-- `src/core/backlog.ts` - promoteDraft, demoteTask methods
+- `src/core/devkit.ts` - promoteDraft, demoteTask methods
 
 ### Implementation
 1. Update `promoteDraft()` to:

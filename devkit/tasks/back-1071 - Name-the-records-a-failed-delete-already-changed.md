@@ -14,11 +14,11 @@ labels: []
 dependencies:
   - BACK-1062
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/task-links.ts
 modified_files:
   - src/test/cli-task-delete.test.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 type: bug
 ordinal: 650000
 workflow_history:

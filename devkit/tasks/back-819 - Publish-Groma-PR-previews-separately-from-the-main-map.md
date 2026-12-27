@@ -23,7 +23,7 @@ ordinal: 417000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog.md loses already-built PR comparisons when its shared Pages job fails to prepare the default-branch map. Switch to the released publisher without breaking existing architecture links.
+DevKit loses already-built PR comparisons when its shared Pages job fails to prepare the default-branch map. Switch to the released publisher without breaking existing architecture links.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

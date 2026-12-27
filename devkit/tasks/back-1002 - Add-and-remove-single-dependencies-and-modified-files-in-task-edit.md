@@ -15,11 +15,11 @@ dependencies: []
 references:
   - src/cli.ts
   - src/utils/task-edit-builder.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 modified_files:
   - src/test/cli-task-view-edit.test.ts
   - src/types/index.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/types/task-edit-args.ts
   - src/utils/task-edit-builder.ts
   - src/cli.ts
@@ -55,7 +55,7 @@ People and agents who record progress with `task edit` can add one reference, do
 - [x] #3 `--clear-modified-files` and `--modified-file ""` empty the modified file list, and `--label ""` clears labels.
 - [x] #4 Combining a replace or clear flag with the add or remove flag of the same field fails with a message naming both flags and writes nothing.
 - [x] #5 `draft edit` accepts the same flags, and `--dep`, `--modified-file` and the "Updated task <id>" line behave as before.
-- [x] #6 `task edit --help`, `backlog agent-instructions task-execution` and `backlog instructions authoring` show adding one modified file instead of sending the whole list again.
+- [x] #6 `task edit --help`, `devkit agent-instructions task-execution` and `devkit instructions authoring` show adding one modified file instead of sending the whole list again.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -79,7 +79,7 @@ People and agents who record progress with `task edit` can add one reference, do
 
 <!-- SECTION:NOTES:BEGIN -->
 - `--add-dep` and `--remove-dep` reuse the core addDependencies and removeDependencies path, so unknown, self and cyclic entries fail exactly as with `--dep`.
-- References, documentation, decisions and modified files now share one core list edit (`editStringList` in src/core/backlog.ts): replace, then add entries not listed yet, then remove exact matches.
+- References, documentation, decisions and modified files now share one core list edit (`editStringList` in src/core/devkit.ts): replace, then add entries not listed yet, then remove exact matches.
 - The CLI describes the dependency, reference, documentation, decision and modified-file flags once in `TASK_LIST_FIELDS`, which drives `validateTaskListFlags` including the replace-with-add-or-remove conflict that was written out per field before. Existing messages are unchanged (20 flag combinations compared with main); when one command has two conflicts, the first field in table order is reported.
 - Behaviour changes: `task edit -l ""` and `--modified-file ""` now clear the list; `task create --modified-file ""` is rejected like `--dep ""`.
 - Modified-file add, remove and clear stay one task only like `--modified-file`; `--add-dep` and `--remove-dep` work across several IDs like `--dep`.
@@ -98,5 +98,5 @@ Added `--add-dep`, `--remove-dep`, `--add-modified-file`, `--remove-modified-fil
 
 Verification: new CLI tests in src/test/cli-task-view-edit.test.ts (add and remove keep other entries, unknown dependency writes nothing, `--modified-file` still replaces, empty values and clear flag empty the lists, four conflict cases leave the file unchanged; all failed before the change); draft edit help lists the flags; manual runs on tasks, drafts and batches; check:types, Biome, full suite 1892 pass with only the three known environment-only update-nix failures.
 
-Follow-ups: BACK-1003 states the rule in help, guides and the CLI reference; Groma's own Backlog guide still tells agents to resend the full list.
+Follow-ups: BACK-1003 states the rule in help, guides and the CLI reference; Groma's own DevKit guide still tells agents to resend the full list.
 <!-- SECTION:FINAL_SUMMARY:END -->

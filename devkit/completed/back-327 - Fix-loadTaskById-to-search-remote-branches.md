@@ -24,7 +24,7 @@ This was because `loadTaskById()` only checked the local filesystem via `fs.load
 
 ## Root Cause
 
-The `loadTaskById` function in `src/core/backlog.ts` was only checking the local filesystem:
+The `loadTaskById` function in `src/core/devkit.ts` was only checking the local filesystem:
 
 ```typescript
 async loadTaskById(taskId: string): Promise<Task | null> {
@@ -49,7 +49,7 @@ Both functions use the same optimized index-first, hydrate-later pattern as `loa
 ## Files Changed
 
 - `src/core/task-loader.ts`: Added `findTaskInRemoteBranches()` and `findTaskInLocalBranches()`
-- `src/core/backlog.ts`: Updated `loadTaskById()` to use branch search functions
+- `src/core/devkit.ts`: Updated `loadTaskById()` to use branch search functions
 - `src/test/find-task-in-branches.test.ts`: Added tests for new functions
 <!-- SECTION:DESCRIPTION:END -->
 

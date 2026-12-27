@@ -23,7 +23,7 @@ GitHub issue #844. There is no supported way to clear a configured defaultEditor
 
 This matters because the shipped default `code --wait` blocks until the editor window closes, which can hang unattended agent processes. Users need a supported way to turn the editor off.
 
-Reference fix: a fork by iRonin has a clean, tested fix in commit 4541e71 on branch fix/allow-empty-default-editor of iRonin/Backlog.md (from withdrawn PR #850), and it cherry-picks cleanly onto main. If that commit is used, preserve the original commit authorship.
+Reference fix: a fork by iRonin has a clean, tested fix in commit 4541e71 on branch fix/allow-empty-default-editor of iRonin/DevKit (from withdrawn PR #850), and it cherry-picks cleanly onto main. If that commit is used, preserve the original commit authorship.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -44,7 +44,7 @@ Reference fix: a fork by iRonin has a clean, tested fix in commit 4541e71 on bra
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Reuse iRonin's existing fix from commit 4541e71 (branch fix/allow-empty-default-editor on iRonin/Backlog.md), cherry-picked with authorship preserved.
+1. Reuse iRonin's existing fix from commit 4541e71 (branch fix/allow-empty-default-editor on iRonin/DevKit), cherry-picked with authorship preserved.
 2. config set defaultEditor: skip the isEditorAvailable executable check when the value is empty, so an empty string is stored; config serialization (src/file-system/operations.ts) already omits default_editor when falsy, which clears the key from config.yml.
 3. init --default-editor: change the isNonInteractive check from truthiness to 'options.defaultEditor !== undefined' and the fallback chain in applyAdvancedOptionOverrides from || to ??, so an explicitly empty flag is treated as provided rather than falling through to existingConfig/EDITOR/VISUAL. The existing clear-on-empty logic in src/core/init.ts (hasDefaultEditorOverride + delete config.defaultEditor) then removes the key.
 4. Keep validation for non-empty values unchanged.
@@ -68,7 +68,7 @@ Verification evidence:
 - AC1: scripted repro in a temp git project. After init with --default-editor "code --wait", config.yml line 7 read default_editor: "code --wait"; after 'config set defaultEditor ""' the line is gone and 'config get defaultEditor' prints 'defaultEditor is not set'.
 - AC2: scripted repro with EDITOR/VISUAL=sentinel-editor. First init (no flag) wrote default_editor: "sentinel-editor"; re-init with --default-editor "" removed the line; re-init with --default-editor "cat" wrote default_editor: "cat", so the env fallback and non-empty flag still work.
 - AC3: 'config set defaultEditor definitely-not-a-real-editor-xyz' still exits 1 with 'Editor command not found' and does not write the value; 'config set defaultEditor cat' exits 0 and stores it.
-- AC4: 3 new tests in src/test/config-commands.test.ts. Confirmed load-bearing: with src/cli.ts reverted to 5088d9ee all 3 fail (init cases receive 'backlog-sentinel-editor' instead of undefined), and all 16 tests in the file pass with the fix.
+- AC4: 3 new tests in src/test/config-commands.test.ts. Confirmed load-bearing: with src/cli.ts reverted to 5088d9ee all 3 fail (init cases receive 'devkit-sentinel-editor' instead of undefined), and all 16 tests in the file pass with the fix.
 - DoD1: bunx tsc --noEmit clean.
 - DoD2: biome check clean over 357 files. Note: 'bun run check' reports 0 files when run from a worktree under .claude/ because biome.json excludes '!**/.claude' and matches the absolute path; verified by temporarily removing that one pattern, then restoring biome.json unchanged.
 - DoD3: full 'bun run test' green: 1892 pass, 5 skip, 0 fail, 8023 expect() calls across 213 files.

@@ -42,7 +42,7 @@ Selecting 14d, 30d, 90d, or All in the Web Statistics header left the top overvi
 <!-- AC:BEGIN -->
 - [x] #1 Unbounded All (windowDays null) spans the full project/workspace history and is the default view, while finite windows (14, 30, 90) scope Total tasks, Completed, Remaining, Completion %, Weekly pace, trend series/sparkline resolution, Completed lead time, Status/Priority/Type/Assignee/Label/Hotspot breakdowns, Drafts, and Recent task lists to records active in the window
 - [x] #2 Live actionable queue signals (In progress, Ready now, Blocked, Waiting on you, Unblockers, Active WIP age, Stalled/Overdue queues, Concurrent file collisions) remain live board truth across all windows
-- [x] #3 Server endpoints (/api/statistics, /workspace/api/statistics, /projects/:id/api/statistics), ApiClient (live and static browserSnapshot), CLI (backlog statistics --days), Web Statistics Studio, and TUI support days=all and finite day windows
+- [x] #3 Server endpoints (/api/statistics, /workspace/api/statistics, /projects/:id/api/statistics), ApiClient (live and static browserSnapshot), CLI (devkit statistics --days), Web Statistics Studio, and TUI support days=all and finite day windows
 - [x] #4 Regression tests verify distinct overview KPIs, weekly pace, sparkline points, lead time, and breakdowns across All, 90d, 30d, and 14d while preserving live Blocked/Ready/Waiting counts
 <!-- AC:END -->
 
@@ -72,5 +72,5 @@ Added multi-window regression tests across statistics.test.ts, web-statistics-st
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Scoped Backlog.md 2.0 statistics overview totals, completion percentage, weekly pace, sparkline and trend bucket resolution, completed lead time, distributions, hotspots, drafts, and recent task lists to the selected day window (All, 90d, 30d, 14d) across core, server, API client, CLI, Web Studio, and TUI while preserving live actionable queue counts.
+Scoped DevKit 2.0 statistics overview totals, completion percentage, weekly pace, sparkline and trend bucket resolution, completed lead time, distributions, hotspots, drafts, and recent task lists to the selected day window (All, 90d, 30d, 14d) across core, server, API client, CLI, Web Studio, and TUI while preserving live actionable queue counts.
 <!-- SECTION:FINAL_SUMMARY:END -->

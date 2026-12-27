@@ -169,12 +169,12 @@ describe("workspace browser server", () => {
 			process.env.GROMA_BIN = `bun ${cli}`;
 			const workspace = await (await fetch(`${origin}/api/groma/status`)).json();
 			expect(workspace.projectLinks).toEqual([
-				{ backlogId: "app", gromaKey: "sales" },
-				{ backlogId: "lib", gromaKey: "sales-store" },
+				{ devkitId: "app", gromaKey: "sales" },
+				{ devkitId: "lib", gromaKey: "sales-store" },
 			]);
 			const nested = await (await fetch(`${origin}/api/groma/status?project=app`)).json();
 			expect(nested.mountKey).toBe("sales");
-			expect(nested.projectLinks).toEqual([{ backlogId: "lib", gromaKey: "store" }]);
+			expect(nested.projectLinks).toEqual([{ devkitId: "lib", gromaKey: "store" }]);
 		} finally {
 			if (previous === undefined) delete process.env.GROMA_BIN;
 			else process.env.GROMA_BIN = previous;

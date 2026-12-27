@@ -28,7 +28,7 @@ When calling MCP tools or CLI commands with a numeric ID (e.g., "358"), the look
 3. Then tries `fs.loadTask(normalizeTaskId("358"))` → looks for "TASK-358" file which doesn't exist
 
 **Affected areas:**
-- Core: `getTask()`, `loadTaskById()` in `src/core/backlog.ts`
+- Core: `getTask()`, `loadTaskById()` in `src/core/devkit.ts`
 - CLI: Task commands that normalize IDs
 - MCP: All task tools that use numeric IDs
 
@@ -51,7 +51,7 @@ Pass the configured prefix from project config to ID normalization functions thr
 <!-- SECTION:PLAN:BEGIN -->
 ## Implementation Plan
 
-1. **Update core lookup functions** (`src/core/backlog.ts`)
+1. **Update core lookup functions** (`src/core/devkit.ts`)
    - `getTask()`: Load config prefix, pass to `taskIdsEqual()` and `normalizeTaskId()`
    - `loadTaskById()`: Same treatment
 
@@ -86,7 +86,7 @@ Pass the configured prefix from project config to ID normalization functions thr
 
 **Files changed:**
 - `src/utils/task-path.ts` - Smart prefix detection in `taskIdsEqual`, `getTaskPath`, `getTaskFilename`
-- `src/core/backlog.ts` - Removed premature normalization in `getTask()` and `loadTaskById()`
+- `src/core/devkit.ts` - Removed premature normalization in `getTask()` and `loadTaskById()`
 
 **Testing:** Existing task-path.test.ts tests pass (26 tests). Manually verified CLI `task view 358` works. Full test suite passes with exit code 0.
 <!-- SECTION:NOTES:END -->

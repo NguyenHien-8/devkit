@@ -42,8 +42,8 @@ At a workspace root the terminal can list the tasks of all projects, but Kanban 
 - [x] #7 When not all columns fit, the board shows as many as stay readable, keeps the selected one in view and says that there are more.
 - [x] #8 The board follows changes to tasks and projects while it is open and keeps the selected task.
 - [x] #9 A nested workspace opened from the Overview shows the board of its own projects.
-- [x] #10 The README, the help of backlog board and the keyboard help describe the shared board.
-- [x] #11 At a workspace root, backlog board starts on the shared board, and backlog and backlog overview start on the Overview.
+- [x] #10 The README, the help of devkit board and the keyboard help describe the shared board.
+- [x] #11 At a workspace root, devkit board starts on the shared board, and devkit and devkit overview start on the Overview.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -56,7 +56,7 @@ At a workspace root the terminal can list the tasks of all projects, but Kanban 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Kanban in a workspace now shows the tasks of all its projects on one board, with the same columns as the Board in the browser. backlog board starts on it at a workspace root; before, it opened the Overview because there was no shared board. The board only reads: Enter or a click opens the task in its own project.
+Kanban in a workspace now shows the tasks of all its projects on one board, with the same columns as the Board in the browser. devkit board starts on it at a workspace root; before, it opened the Overview because there was no shared board. The board only reads: Enter or a click opens the task in its own project.
 
 The view is src/ui/views/workspace-board-view.ts. Its columns come from mergeWorkspaceBoardColumns, the rule the browser uses. The frame, the scrolling and the order of the tasks in a column are in src/ui/components/board-column.ts, which the Kanban of one project uses too. One thing changed there for both: a status name that does not fit in the frame of its column is cut with an ellipsis instead of running into the tasks.
 
@@ -64,7 +64,7 @@ The app shell used to know by tab name which views handle ?, q and Ctrl+C themse
 
 A project that cannot be read is left out, because a printed warning would be written over the screen. The Overview shows its error. A task whose status its project does not configure is not shown, as on the board in the browser.
 
-backlog board -m has no effect in the terminal UI, as before: milestone lanes are only in the text board that is printed without a terminal. The help now says so.
+devkit board -m has no effect in the terminal UI, as before: milestone lanes are only in the text board that is printed without a terminal. The help now says so.
 
 Tried with a workspace of seven projects and one of five projects with different statuses and equal task IDs, in a nested workspace, at 80x24 to 200x50.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -19,7 +19,7 @@ ordinal: 219000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GitHub issue #803. The npm launcher probes for Rosetta with `execFileSync("/usr/sbin/sysctl", ["-in", "sysctl.proc_translated"], { encoding: "utf8" })` at scripts/resolveBinary.cjs:29 and passes no stdio option, so the child process inherits stderr. In restricted shells the child prints "Operation not permitted" to stderr before every otherwise-successful backlog command, which breaks output parsing for callers that read the combined streams. The thrown exception is already caught, so the only defect is the inherited stderr.
+GitHub issue #803. The npm launcher probes for Rosetta with `execFileSync("/usr/sbin/sysctl", ["-in", "sysctl.proc_translated"], { encoding: "utf8" })` at scripts/resolveBinary.cjs:29 and passes no stdio option, so the child process inherits stderr. In restricted shells the child prints "Operation not permitted" to stderr before every otherwise-successful devkit command, which breaks output parsing for callers that read the combined streams. The thrown exception is already caught, so the only defect is the inherited stderr.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -54,7 +54,7 @@ Fixed scripts/resolveBinary.cjs: the sysctl probe now passes stdio ["ignore", "p
 
 Made the probe's child_process call injectable (isRosettaTranslated(platform, exec = execFileSync)), mirroring the existing resolveBinaryPath(platform, arch, resolver = require.resolve) convention in the same file. This lets the tests pin the exact options object without mutating the node:child_process builtin globally, which would leak across the shared bun test process.
 
-Scanned the other scripts/*.cjs call sites for the same pattern: cli.cjs:86 spawns the real backlog binary with stdio inherit (intentional passthrough of the user's command output) and postuninstall.cjs:24 already uses stdio pipe. No other silent probe inherits stderr, so no further changes were needed. grep for sysctl/proc_translated across src, scripts, and tools confirms resolveBinary.cjs is the only Rosetta probe.
+Scanned the other scripts/*.cjs call sites for the same pattern: cli.cjs:86 spawns the real devkit binary with stdio inherit (intentional passthrough of the user's command output) and postuninstall.cjs:24 already uses stdio pipe. No other silent probe inherits stderr, so no further changes were needed. grep for sysctl/proc_translated across src, scripts, and tools confirms resolveBinary.cjs is the only Rosetta probe.
 
 Verification. Unit: bun test --timeout=10000 src/test/resolveBinary.test.ts -> 20 pass / 0 fail, including an assertion that options.stdio equals exactly ["ignore", "pipe", "ignore"] and that argv plus encoding are unchanged.
 
@@ -66,7 +66,7 @@ Full checks: bunx tsc --noEmit clean, bun run check . checked 357 files with no 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-The Rosetta probe in scripts/resolveBinary.cjs now passes stdio ["ignore", "pipe", "ignore"] to its sysctl execFileSync call, so a restricted macOS shell that denies sysctl can no longer print 'Operation not permitted' into the launcher's stderr before every otherwise-successful backlog command. stdout stays piped and the existing try/catch and '1' comparison are unchanged, so detection results are identical; only the leak is gone. The call was made injectable (isRosettaTranslated(platform, exec = execFileSync)), matching the resolveBinaryPath resolver convention already in the file, so tests can pin the options without globally mutating node:child_process.
+The Rosetta probe in scripts/resolveBinary.cjs now passes stdio ["ignore", "pipe", "ignore"] to its sysctl execFileSync call, so a restricted macOS shell that denies sysctl can no longer print 'Operation not permitted' into the launcher's stderr before every otherwise-successful devkit command. stdout stays piped and the existing try/catch and '1' comparison are unchanged, so detection results are identical; only the leak is gone. The call was made injectable (isRosettaTranslated(platform, exec = execFileSync)), matching the resolveBinaryPath resolver convention already in the file, so tests can pin the options without globally mutating node:child_process.
 
 Verified by a real-child_process simulation of a denied sysctl: parent stderr was 0 bytes with the fix versus 32 bytes ('sysctl: Operation not permitted') with the previous options, with the same false return in both cases. src/test/resolveBinary.test.ts gained five assertions covering the exact stdio array, the unchanged argv/encoding, the 1-means-true mapping, the throw-means-false fallback, and the non-darwin path never shelling out: 20 pass / 0 fail. bunx tsc --noEmit clean, bun run check . clean over 357 files, bun run test 1901 pass / 5 skip / 0 fail. The other scripts/*.cjs spawn sites were checked: cli.cjs inherits stdio intentionally to pass the real binary's output through, and postuninstall.cjs already pipes.
 <!-- SECTION:FINAL_SUMMARY:END -->

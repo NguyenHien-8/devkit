@@ -20,7 +20,7 @@ modified_files:
   - src/types/index.ts
   - src/core/workflow-history.ts
   - src/core/task-fields.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/markdown/frontmatter.ts
   - src/markdown/parser.ts
   - src/markdown/serializer.ts
@@ -48,8 +48,8 @@ Keep the history local, human-readable and usable from the canonical CLI. This i
 
 Limits the history must respect:
 
-- Backlog does not know who runs a command, and one assignee name is shared by many agent sessions. An entry records what changed and when, never who. The live activity panel (BACK-835) follows the same rule.
-- Only changes made through Backlog commands are recorded. A hand edit to the file leaves no entry; the prior status on each status entry keeps that gap visible.
+- DevKit does not know who runs a command, and one assignee name is shared by many agent sessions. An entry records what changed and when, never who. The live activity panel (BACK-835) follows the same rule.
+- Only changes made through DevKit commands are recorded. A hand edit to the file leaves no entry; the prior status on each status entry keeps that gap visible.
 - Edits to the title, description, labels, plan or notes are not history events. The file diff shows them better than a log line could.
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -76,7 +76,7 @@ Limits the history must respect:
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Entry model (src/types/index.ts): WorkflowHistoryEntry and Task.workflowHistory. One entry per Backlog command that put the task on the board or changed its status or checkboxes: at (UTC, to the second), from (status before; absent when the task entered the board and on checkbox-only entries), status (status after; only when it changed or the task entered the board), checked and unchecked ({ ac?: number[], dod?: number[] }, each item's 1-based number in the list as that command saved it). No author field. The same shape in TypeScript and YAML.
+1. Entry model (src/types/index.ts): WorkflowHistoryEntry and Task.workflowHistory. One entry per DevKit command that put the task on the board or changed its status or checkboxes: at (UTC, to the second), from (status before; absent when the task entered the board and on checkbox-only entries), status (status after; only when it changed or the task entered the board), checked and unchecked ({ ac?: number[], dod?: number[] }, each item's 1-based number in the list as that command saved it). No author field. The same shape in TypeScript and YAML.
 2. Storage: parseTask reads workflow_history leniently, like field_updated_at, keeping readable entries. serializeTask writes it as the last owned key. File format (Q6, compact numbers): entries in block style, checklist numbers on one line, from one YAML writer option in stringifyFrontmatter that both the ordinary save and patchFrontmatter use. Files without the key open and save unchanged; nothing is backfilled.
 3. Recording rules in one module, src/core/workflow-history.ts: recordEnteredBoard(task), recordWorkflowChanges(previous, task, visible, input) for a status change plus box flips of items whose text is unchanged (matched by text, stored by number; no entry for no-ops or for added, removed or reworded items), recordMovedToDrafts(previous, draft, visible) and mergeWorkflowHistories(histories). The module computes the prior status itself with statusBefore.
 4. Call sites in core: recordFieldChanges (src/core/task-fields.ts) calls recordWorkflowChanges, so CLI edits (single and batch), browser edits, board moves (browser and TUI) and the TUI editor share one rule. saveLockedTask passes statusBefore to the onStatusChange callback. editTaskInTui patches field_updated_at and workflow_history with keepEntryPositions, so both stay where the ordinary save writes them. writePreparedTask (task creation) and promoteDraftFile call recordEnteredBoard; demoteTaskWithUpdates calls recordMovedToDrafts. Archive, restore, cleanup and delete move or remove the file unchanged and record nothing. Drafts record nothing while they are drafts.
@@ -101,7 +101,7 @@ Verification after the final edits: bun run check:types (no type errors in 513 f
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Backlog now keeps a workflow history in each task file's frontmatter (workflow_history): one entry per command that puts the task on the board, changes its status, or checks or unchecks acceptance criteria or Definition of Done items, with the time and never the author. A person reads it in backlog task view, as a Workflow History section in plain output and as workflowHistory in --json, and the CLI, TUI and browser record the same entries for the same change. The rules live in src/core/workflow-history.ts, called from recordFieldChanges for every save of an existing task and from task creation, draft promotion and demotion; CLI-INSTRUCTIONS.md documents the format and when a history is complete. Known limits: the history shows only in task view (plain and JSON); browser list responses carry the field with no consumer yet; on a task that has neither key yet, the first terminal editor save adds field_updated_at and workflow_history at the top of the frontmatter once; identical entries from the same second show once in the cross-branch view.
+DevKit now keeps a workflow history in each task file's frontmatter (workflow_history): one entry per command that puts the task on the board, changes its status, or checks or unchecks acceptance criteria or Definition of Done items, with the time and never the author. A person reads it in devkit task view, as a Workflow History section in plain output and as workflowHistory in --json, and the CLI, TUI and browser record the same entries for the same change. The rules live in src/core/workflow-history.ts, called from recordFieldChanges for every save of an existing task and from task creation, draft promotion and demotion; CLI-INSTRUCTIONS.md documents the format and when a history is complete. Known limits: the history shows only in task view (plain and JSON); browser list responses carry the field with no consumer yet; on a task that has neither key yet, the first terminal editor save adds field_updated_at and workflow_history at the top of the frontmatter once; identical entries from the same second show once in the cross-branch view.
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers

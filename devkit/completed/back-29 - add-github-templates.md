@@ -23,6 +23,6 @@ Create issue and pull request templates under .github/.
 ## Implementation Notes
 
 - Added `.github/ISSUE_TEMPLATE` with bug and feature request templates.
-- Created `PULL_REQUEST_TEMPLATE.md` requesting Backlog task references.
+- Created `PULL_REQUEST_TEMPLATE.md` requesting DevKit task references.
 - Documented templates in `README.md`.
 

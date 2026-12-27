@@ -72,7 +72,7 @@ Visible differences from 1.53.0 outside code, for review: closing tags (`</repo>
 
 Verification: new DOM-level tests in `src/test/mermaid-markdown.test.tsx` (inline code, fenced code plain and highlighted, prose, autolinks, unsafe HTML) and one in `src/test/mermaid.test.ts`. The code tests fail on the old component; the unsafe-HTML and BACK-377 crash tests fail when the plugin is removed. Scoped tests, `bunx tsc --noEmit` and `bun run check .` pass. Also compared 1.53.0 with this branch in a real browser (document view and task details, dev server and minified production build) using a fixture with script, event-handler, javascript: link, iframe and Mermaid probes: code shows literal brackets, no unsafe element or handler attribute exists, no probe ran.
 
-Backlog structural markers (`<!-- SECTION:... -->`, `<!-- AC:BEGIN -->`) are not affected by comments now showing: the web views pass only the extracted task fields and the document or decision body to the preview. Checked against the API payloads of a task that has a description, plan, notes, final summary and a comment: the file holds the markers, the fields shown in the preview hold none.
+DevKit structural markers (`<!-- SECTION:... -->`, `<!-- AC:BEGIN -->`) are not affected by comments now showing: the web views pass only the extracted task fields and the document or decision body to the preview. Checked against the API payloads of a task that has a description, plan, notes, final summary and a comment: the file holds the markers, the fields shown in the preview hold none.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

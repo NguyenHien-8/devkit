@@ -33,7 +33,7 @@ Added local branch task discovery using the same optimized index-first pattern a
 **Core changes (`src/core/`):**
 - `task-loader.ts`: Added `buildLocalBranchTaskIndex()` to index tasks from local branches
 - `remote-tasks.ts`: Added `loadLocalBranchTasks()` to discover and hydrate local branch tasks
-- `backlog.ts`: Updated `loadBoardTasks()` and `loadAllTasksForStatistics()` to include local branch discovery
+- `devkit.ts`: Updated `loadBoardTasks()` and `loadAllTasksForStatistics()` to include local branch discovery
 
 **Web UI changes:**
 - `server/index.ts`: Inject local branch tasks into ContentStore on startup; added `crossBranch` query param to `/api/tasks`

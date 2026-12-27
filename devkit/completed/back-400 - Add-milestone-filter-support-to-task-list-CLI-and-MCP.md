@@ -12,11 +12,11 @@ labels:
   - enhancement
 dependencies: []
 references:
-  - /Users/alex/projects/Backlog.md/src/cli.ts
-  - /Users/alex/projects/Backlog.md/src/core/backlog.ts
-  - /Users/alex/projects/Backlog.md/src/types/index.ts
-  - /Users/alex/projects/Backlog.md/src/mcp/tools/tasks/schemas.ts
-  - /Users/alex/projects/Backlog.md/src/mcp/tools/tasks/handlers.ts
+  - /Users/alex/projects/DevKit/src/cli.ts
+  - /Users/alex/projects/DevKit/src/core/devkit.ts
+  - /Users/alex/projects/DevKit/src/types/index.ts
+  - /Users/alex/projects/DevKit/src/mcp/tools/tasks/schemas.ts
+  - /Users/alex/projects/DevKit/src/mcp/tools/tasks/handlers.ts
   - 'https://github.com/MrLesk/Backlog.md/issues/546'
 priority: medium
 ---
@@ -42,7 +42,7 @@ Enable users and MCP clients to filter tasks by milestone in listing workflows. 
 <!-- SECTION:PLAN:BEGIN -->
 1. Extend task list filter contract and core filtering.
 - Update `TaskListFilter` in `src/types/index.ts` to include optional `milestone`.
-- Add milestone filtering in `Core.applyTaskFilters` (`src/core/backlog.ts`) as a case-insensitive exact match, aligned with current status/priority filter semantics.
+- Add milestone filtering in `Core.applyTaskFilters` (`src/core/devkit.ts`) as a case-insensitive exact match, aligned with current status/priority filter semantics.
 - Keep behavior unchanged when `milestone` is not provided.
 
 2. Wire CLI `task list` milestone filter.

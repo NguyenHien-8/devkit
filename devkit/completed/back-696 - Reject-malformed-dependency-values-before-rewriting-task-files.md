@@ -13,7 +13,7 @@ references:
 modified_files:
   - src/markdown/parser.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/malformed-task-dependencies.test.ts
 priority: high
 type: bug
@@ -61,7 +61,7 @@ Numeric ID shorthand is a deliberate public CLI behavior: cli-custom-prefix-id-r
 
 Coordinator scope decision: reject mapping or nested-array dependency entries, and structured non-list dependencies values that would otherwise be discarded. Preserve current primitive scalar coercion, numeric shorthand, null, and boolean behavior. Do not add a generic schema layer. BACK-694 is moving task identity claims to metadata-based records; inspect its finished implementation after writer release before choosing the smallest targeted read-error propagation change.
 
-Implementation ready for architecture review; source is frozen. Changed only src/markdown/parser.ts, src/file-system/operations.ts, src/core/backlog.ts, and new src/test/malformed-task-dependencies.test.ts. parseTask rejects mapping/nested-array structures before coercion using one dependency-specific error; primitive/null/boolean behavior is unchanged. Explicit missing-index reads ask the existing filesystem reader to surface a parse failure while keeping the index authoritative (a successful diagnostic read does not override its not-found result). saveTask propagates the same error when re-reading existing source, blocking stale loaded objects.
+Implementation ready for architecture review; source is frozen. Changed only src/markdown/parser.ts, src/file-system/operations.ts, src/core/devkit.ts, and new src/test/malformed-task-dependencies.test.ts. parseTask rejects mapping/nested-array structures before coercion using one dependency-specific error; primitive/null/boolean behavior is unchanged. Explicit missing-index reads ask the existing filesystem reader to surface a parse failure while keeping the index authoritative (a successful diagnostic read does not override its not-found result). saveTask propagates the same error when re-reading existing source, blocking stale loaded objects.
 
 Before/after real CLI evidence on Bun 1.3.14: task edit TASK-2 --title 'dependent v2' returned exit 0 and 'Updated task TASK-2' for all three malformed forms before the fix; mapping entry became '[object Object]', nested array became 'TASK-1,TASK-3', and whole-field mapping became []. After the fix each returned exit 1 with 'Invalid dependencies in task TASK-2' plus entry/field context, no success output, and byte-for-byte unchanged Markdown. Temporary reproduction directories: /var/folders/fd/cgvn5zh52tb_sbt7hp_vtbmm0000gn/T/back696-repro-yJfKsh (before) and /var/folders/fd/cgvn5zh52tb_sbt7hp_vtbmm0000gn/T/back696-repro-E3zH2y (after).
 

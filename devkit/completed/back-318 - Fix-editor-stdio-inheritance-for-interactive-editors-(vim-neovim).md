@@ -66,7 +66,7 @@ Successfully fixed the editor stdio inheritance issue that was preventing intera
    - Test for commands with multiple arguments
    - These tests validate the fix without requiring actual VIM interaction
 
-3. **Created comprehensive documentation** (backlog/docs/doc-002):
+3. **Created comprehensive documentation** (devkit/docs/doc-002):
    - Configuration guide for VIM/Neovim users
    - Troubleshooting common issues
    - Best practices and recommended settings
@@ -92,7 +92,7 @@ These tests prevent regression while avoiding the complexity of testing actual i
 
 - src/utils/editor.ts - Editor launching logic
 - src/test/editor.test.ts - Added tests for stdio inheritance
-- backlog/docs/doc-002 - Configuring-VIM-and-Neovim-as-Default-Editor.md - New documentation
+- devkit/docs/doc-002 - Configuring-VIM-and-Neovim-as-Default-Editor.md - New documentation
 
 ### Testing Performed
 

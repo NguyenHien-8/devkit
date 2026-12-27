@@ -15,39 +15,39 @@ dependencies: []
 
 ## Description
 
-Currently, when running `backlog init` and selecting agent guideline files (CLAUDE.md, AGENTS.md, .cursorrules), the system should append Backlog.md-specific instructions to existing files. However, if init is run multiple times, content may be duplicated. We need to make this process idempotent - ensuring that the Backlog.md guidelines are only added once, regardless of how many times init is executed.
+Currently, when running `devkit init` and selecting agent guideline files (CLAUDE.md, AGENTS.md, .cursorrules), the system should append DevKit-specific instructions to existing files. However, if init is run multiple times, content may be duplicated. We need to make this process idempotent - ensuring that the DevKit guidelines are only added once, regardless of how many times init is executed.
 
 ## Acceptance Criteria
 
-- [x] Running `backlog init` multiple times does not duplicate agent guideline content
-- [x] Existing agent guideline files are preserved with Backlog.md content appended at the bottom
-- [x] If Backlog.md content already exists in the file, it is not added again
-- [x] Each agent file type has a unique marker/identifier to detect existing Backlog.md content
+- [x] Running `devkit init` multiple times does not duplicate agent guideline content
+- [x] Existing agent guideline files are preserved with DevKit content appended at the bottom
+- [x] If DevKit content already exists in the file, it is not added again
+- [x] Each agent file type has a unique marker/identifier to detect existing DevKit content
 - [x] New files are created normally if they don't exist
-- [x] The appended content includes clear section headers indicating it's from Backlog.md
+- [x] The appended content includes clear section headers indicating it's from DevKit
 - [x] All three agent file types (.cursorrules, CLAUDE.md, AGENTS.md) handle idempotency correctly
 - [x] No data loss occurs when updating existing files
 
 ## Implementation Plan
 
 1. **Add Content Markers**
-   - Define unique markers/comments for each file type to identify Backlog.md sections
-   - Examples: `<!-- BACKLOG.MD GUIDELINES START -->` and `<!-- BACKLOG.MD GUIDELINES END -->`
+   - Define unique markers/comments for each file type to identify DevKit sections
+   - Examples: `<!-- DEVKIT GUIDELINES START -->` and `<!-- DEVKIT GUIDELINES END -->`
 
 2. **Implement Detection Logic**
    - Check if files exist before writing
-   - Read existing content and search for Backlog.md markers
+   - Read existing content and search for DevKit markers
    - Skip appending if markers are found
 
 3. **Update Append Logic**
-   - Wrap Backlog.md content with markers
+   - Wrap DevKit content with markers
    - Ensure proper newlines/spacing when appending
    - Preserve existing file content
 
 4. **Test Scenarios**
    - Test with non-existent files
-   - Test with existing files without Backlog.md content
-   - Test with files already containing Backlog.md content
+   - Test with existing files without DevKit content
+   - Test with files already containing DevKit content
    - Test running init multiple times in succession
 
 ## Implementation Notes
@@ -56,15 +56,15 @@ Currently, when running `backlog init` and selecting agent guideline files (CLAU
 
 ### Approach Taken
 
-The solution implements idempotent behavior for agent guideline file updates by using unique markers to identify existing Backlog.md content. The implementation follows these key principles:
+The solution implements idempotent behavior for agent guideline file updates by using unique markers to identify existing DevKit content. The implementation follows these key principles:
 
 1. **Content Markers**: Added different marker types based on file format:
-   - For markdown files (CLAUDE.md, AGENTS.md, README.md): HTML comments `<!-- BACKLOG.MD GUIDELINES START/END -->`
-   - For .cursorrules: Markdown-style comments `# === BACKLOG.MD GUIDELINES START/END ===`
+   - For markdown files (CLAUDE.md, AGENTS.md, README.md): HTML comments `<!-- DEVKIT GUIDELINES START/END -->`
+   - For .cursorrules: Markdown-style comments `# === DEVKIT GUIDELINES START/END ===`
 
 2. **Detection Logic**: Before appending content, the system checks if the start marker already exists in the file
 3. **Idempotent Updates**: If markers are found, the file is skipped entirely to prevent duplication
-4. **Content Wrapping**: All Backlog.md guidelines are now wrapped with appropriate markers when added
+4. **Content Wrapping**: All DevKit guidelines are now wrapped with appropriate markers when added
 
 ### Technical Decisions and Trade-offs
 
@@ -75,14 +75,14 @@ The solution implements idempotent behavior for agent guideline file updates by 
 
 ### Files Modified
 
-1. **`/Users/agavr/projects/Backlog.md/src/agent-instructions.ts`**:
+1. **`/Users/agavr/projects/DevKit/src/agent-instructions.ts`**:
    - Added `getMarkers()` function to determine appropriate markers for each file type
-   - Added `hasBacklogGuidelines()` function to check for existing markers
+   - Added `hasDevKitGuidelines()` function to check for existing markers
    - Added `wrapWithMarkers()` function to wrap content with appropriate markers
    - Modified `addAgentInstructions()` function to implement idempotent behavior
    - Preserved Windows compatibility with synchronous file reading
 
-2. **`/Users/agavr/projects/Backlog.md/src/test/agent-instructions.test.ts`**:
+2. **`/Users/agavr/projects/DevKit/src/test/agent-instructions.test.ts`**:
    - Added comprehensive tests for idempotent behavior
    - Added tests for different file type marker handling
    - Updated existing tests to account for wrapped content format

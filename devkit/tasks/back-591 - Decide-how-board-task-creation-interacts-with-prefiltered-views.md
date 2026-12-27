@@ -21,7 +21,7 @@ Deferred from Codex review of PR #833 (BACK-565, TUI task composer and board).
 
 This task needs a maintainer product decision before any implementation. The first step is presenting the options to Alex and recording the chosen behavior on this task; do not pick one unilaterally.
 
-The finding: when the board is reached by pressing Tab from a prefiltered view (for example `backlog task list --parent TASK-1`, which supplies only the matching children), the parent predicate is not part of KanbanSharedFilters. A task created through the composer is therefore inserted and focused on the board even when it does not match the filter scope the user is currently looking at (src/ui/unified-view.ts around line 499).
+The finding: when the board is reached by pressing Tab from a prefiltered view (for example `devkit task list --parent TASK-1`, which supplies only the matching children), the parent predicate is not part of KanbanSharedFilters. A task created through the composer is therefore inserted and focused on the board even when it does not match the filter scope the user is currently looking at (src/ui/unified-view.ts around line 499).
 
 Candidate behaviors to put to Alex: insert the new task anyway and make that intentional; respect the active filter and show a notice that the created task exists outside the current view; or block creation while a prefiltered scope is active. They differ in how far a filtered board can be trusted to mean what it says, which makes this a product call rather than an implementation detail.
 <!-- SECTION:DESCRIPTION:END -->

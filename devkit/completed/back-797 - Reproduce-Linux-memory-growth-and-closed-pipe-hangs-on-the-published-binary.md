@@ -64,8 +64,8 @@ Run the reported scenarios against checksum-verified published Linux x64 binarie
 
 Both runs used native x86_64 Ubuntu 24.04 with Linux 7.0.0-1017-azure. No emulation was used. Local Docker startup failed, so the tests ran on GitHub-hosted Linux runners; the local startup processes were stopped afterward.
 
-- 1.55.3 release asset: backlog-bun-linux-x64; SHA-256 c20d5c51aa95b66d5c89428927bb0a16dc7beb9110683d66387e0514925f274a.
-- 1.53.0 release asset: backlog-bun-linux-x64-baseline; SHA-256 4498537967de78a78c0df26f943145127584cb1404c484850b7c05adedafae00.
+- 1.55.3 release asset: devkit-bun-linux-x64; SHA-256 c20d5c51aa95b66d5c89428927bb0a16dc7beb9110683d66387e0514925f274a.
+- 1.53.0 release asset: devkit-bun-linux-x64-baseline; SHA-256 4498537967de78a78c0df26f943145127584cb1404c484850b7c05adedafae00.
 - Downloaded hashes matched the release metadata and were checked again in each runner. Each binary reported its expected version. The releases embed Bun 1.4.4 and 1.3.14 respectively.
 
 ## Memory protocol and results
@@ -96,7 +96,7 @@ Current-release run: https://github.com/MrLesk/Backlog.md/actions/runs/407847042
 
 Reported-release control: https://github.com/MrLesk/Backlog.md/actions/runs/40784916641
 
-The artifacts include raw JSONL samples, complete diagnostic text, and server logs. The exact runnable harness and workflow are retained in diagnostic commit 97902e64909821bce72b943d97f8f42cf62e83aa; the 1.53.0 download/checksum control is in a3c1ef92f2623df9c6282ced9c0119cf354b2cc9. Source links are in this task’s references. On native Linux with Python 3.11+, Git, systemd and sudo, run the script with --binary /absolute/path/backlog --mode pipe --output /absolute/path/results-pipe, then --mode memory --output /absolute/path/results-memory. Memory defaults reproduce the protocol above. Download the matching release asset and verify its checksum first.
+The artifacts include raw JSONL samples, complete diagnostic text, and server logs. The exact runnable harness and workflow are retained in diagnostic commit 97902e64909821bce72b943d97f8f42cf62e83aa; the 1.53.0 download/checksum control is in a3c1ef92f2623df9c6282ced9c0119cf354b2cc9. Source links are in this task’s references. On native Linux with Python 3.11+, Git, systemd and sudo, run the script with --binary /absolute/path/devkit --mode pipe --output /absolute/path/results-pipe, then --mode memory --output /absolute/path/results-memory. Memory defaults reproduce the protocol above. Download the matching release asset and verify its checksum first.
 
 Both Linux workflow runs completed successfully. An independent check of the result files verified six complete waves, one PID per version, 12,000 successful reads per version, and zero pressure/OOM events. Python syntax compilation and help output passed. The workflow parsed and its TLS bootstrap matched existing CI. The existing finite-pipe regression suite passed: two tests, 15 assertions. The final proposed diff keeps only this task record; temporary probe files remain available through their committed source links. No TypeScript or formatting-managed source remains changed, so the conditional type/Biome DoD items do not apply. Own specification and quality review is complete. No product change, release, issue closure, or public issue message was made.
 <!-- SECTION:NOTES:END -->

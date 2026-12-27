@@ -12,12 +12,12 @@ dependencies: []
 
 ## Description
 
-Issue #168: Setting BUN_OPTIONS environment variable prevents backlog from running. When BUN_OPTIONS is set to '--bun', it causes 'unknown option' error when running backlog commands.
+Issue #168: Setting BUN_OPTIONS environment variable prevents devkit from running. When BUN_OPTIONS is set to '--bun', it causes 'unknown option' error when running devkit commands.
 
 ## Acceptance Criteria
 
 - [x] Identify where BUN_OPTIONS is affecting CLI execution
-- [x] Implement solution to isolate backlog CLI from BUN_OPTIONS
+- [x] Implement solution to isolate devkit CLI from BUN_OPTIONS
 - [x] Test with various BUN_OPTIONS configurations
 - [x] Ensure backward compatibility with existing setups
 
@@ -45,11 +45,11 @@ Intelligent solution that temporarily isolates BUN_OPTIONS during CLI parsing wh
 - All unit tests pass
 - Verified BUN_OPTIONS isolation prevents CLI parsing conflicts
 - Verified BUN_OPTIONS restoration for subsequent command usage
-- Tested with workflows like `BUN_OPTIONS="--silent" backlog task list && bun run script.js`
+- Tested with workflows like `BUN_OPTIONS="--silent" devkit task list && bun run script.js`
 - Handles missing BUN_OPTIONS gracefully
 
 **User Workflow Benefits:**
-- Supports command chains: `BUN_OPTIONS="--config=custom.toml" backlog task list && bun run deploy.js`
+- Supports command chains: `BUN_OPTIONS="--config=custom.toml" devkit task list && bun run deploy.js`
 - Preserves user environment expectations
 - No interference with legitimate BUN_OPTIONS usage
 

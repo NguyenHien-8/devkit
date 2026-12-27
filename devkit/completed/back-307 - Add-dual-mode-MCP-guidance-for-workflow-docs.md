@@ -13,11 +13,11 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-We need to support both modern MCP clients (with resource support) and legacy/simple clients (tools-only) when providing the Backlog workflow documentation.
+We need to support both modern MCP clients (with resource support) and legacy/simple clients (tools-only) when providing the DevKit workflow documentation.
 
 Implementation sketch:
 - Mirror the existing workflow resources with tool handlers (e.g. `get_workflow_overview`, `get_task_creation_guide`, etc.) so clients that cannot call `resources/read` can still access the content.
-- Update the MCP agent nudge copy so it tells agents to prefer `backlog://workflow/overview` when their client supports resources, and to call the new tools otherwise.
+- Update the MCP agent nudge copy so it tells agents to prefer `devkit://workflow/overview` when their client supports resources, and to call the new tools otherwise.
 - Keep the existing resources in place for modern clients.
 - Ensure the new tools share the same content as the resource handlers and are discoverable through `tools/list`.
 

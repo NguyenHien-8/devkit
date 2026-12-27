@@ -17,7 +17,7 @@ references:
   - src/core/task-identity-index.ts
   - src/core/task-loader.ts
   - src/core/duplicate-task-repair.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/utils/utc-timestamp.ts
   - ADVANCED-CONFIG.md
@@ -42,7 +42,7 @@ modified_files:
   - src/core/task-identity-index.ts
   - src/core/duplicate-task-repair.ts
   - src/core/task-loader.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/core/content-store.ts
   - src/test/content-store.test.ts
@@ -77,7 +77,7 @@ A task title edit should rename its Markdown file and preserve its ID and links.
 <!-- AC:BEGIN -->
 - [x] #1 Editing a task title renames its file, preserves its ID and creation date, and keeps reads by ID and task links working.
 - [x] #2 Across branches, copies with the same ID and different filename titles resolve as one task when their creation times match to the second. Different, missing, invalid, or date-only values stay ambiguous. Two files claiming one ID in the same checkout or branch stay ambiguous.
-- [x] #3 Backlog reads creation times for identity only when a task ID appears under different filename titles. Other IDs and ordinary working-copy commands keep their current read behavior.
+- [x] #3 DevKit reads creation times for identity only when a task ID appears under different filename titles. Other IDs and ordinary working-copy commands keep their current read behavior.
 - [x] #4 New timestamps include actual UTC seconds and Z. Existing timestamps remain readable and a title edit preserves the original creation date.
 - [x] #5 CLI help, the CLI reference and agent guidance explain the resulting filename and branch behavior. Automatic Git commits include both paths when a file moves.
 - [x] #6 On the next edit, a valid historical creation timestamp with a time is saved as UTC to the second for tasks, drafts, documents and decisions. Calendar dates keep their original meaning, and reads alone never rewrite a file.

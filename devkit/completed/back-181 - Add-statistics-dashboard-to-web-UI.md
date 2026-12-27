@@ -54,5 +54,5 @@ Create a Statistics/Dashboard page in the web UI that displays project overview,
 ### Files Changed
 - `src/server/index.ts` - API endpoint
 - `src/web/components/Statistics.tsx` - main dashboard
-- `src/core/backlog.ts` - shared statistics loading logic
+- `src/core/devkit.ts` - shared statistics loading logic
 - `src/commands/overview.ts` - refactored to use shared logic

@@ -22,14 +22,14 @@ The implementation uses stable markers (`<!-- AC:BEGIN -->` and `<!-- AC:END -->
 
 ```bash
 # Add new acceptance criteria
-backlog task edit 226 --ac "User sees 'Saved' toast within 1s" --ac "Form validates email"
+devkit task edit 226 --ac "User sees 'Saved' toast within 1s" --ac "Form validates email"
 
 # Remove acceptance criterion by index (1-based)
-backlog task edit 226 --remove-ac 2
+devkit task edit 226 --remove-ac 2
 
 # Check/uncheck acceptance criteria by index
-backlog task edit 226 --check-ac 1
-backlog task edit 226 --uncheck-ac 3
+devkit task edit 226 --check-ac 1
+devkit task edit 226 --uncheck-ac 3
 ```
 
 ## Acceptance Criteria

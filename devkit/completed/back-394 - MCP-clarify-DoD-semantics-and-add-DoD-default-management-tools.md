@@ -13,7 +13,7 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Agents using Backlog MCP on external projects can misread task-level DoD fields as if they should recreate project-level DoD per task. Add MCP tools to manage project Definition of Done defaults, and clarify MCP task/tool guidance so task-level DoD is clearly optional and distinct from project defaults.
+Agents using DevKit MCP on external projects can misread task-level DoD fields as if they should recreate project-level DoD per task. Add MCP tools to manage project Definition of Done defaults, and clarify MCP task/tool guidance so task-level DoD is clearly optional and distinct from project defaults.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

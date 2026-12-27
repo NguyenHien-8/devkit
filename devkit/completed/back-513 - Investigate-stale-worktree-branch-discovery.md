@@ -12,7 +12,7 @@ dependencies: []
 references:
   - 'https://github.com/MrLesk/Backlog.md/issues/689'
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/content-store.ts
   - src/test/worktree-refresh.test.ts
 priority: medium
@@ -22,12 +22,12 @@ ordinal: 110000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Issue #689 reports that Backlog sees active branches/worktrees only at startup and does not refresh later when check_active_branches is true. Investigate whether the local branch/worktree task scanner caches state incorrectly, reproduce if feasible, and make the smallest safe fix.
+Issue #689 reports that DevKit sees active branches/worktrees only at startup and does not refresh later when check_active_branches is true. Investigate whether the local branch/worktree task scanner caches state incorrectly, reproduce if feasible, and make the smallest safe fix.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 With check_active_branches: true, task search/listing reflects newly committed task changes in another worktree after Backlog has already started
+- [x] #1 With check_active_branches: true, task search/listing reflects newly committed task changes in another worktree after DevKit has already started
 - [x] #2 Focused tests cover refreshing branch/worktree state without broad feature expansion
 - [x] #3 If no safe fix is clear, leave a precise diagnostic or GitHub comment explaining the observed behavior
 <!-- AC:END -->

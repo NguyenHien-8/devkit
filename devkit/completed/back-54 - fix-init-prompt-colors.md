@@ -13,12 +13,12 @@ dependencies: []
 
 ## Description
 
-The interactive project name prompt shown during `backlog init` uses the blessed
+The interactive project name prompt shown during `devkit init` uses the blessed
 TUI. On some terminals all text appears black on a black background, making the
 prompt unreadable. The UI also feels unnecessarily heavy for a simple question.
 
 ## Acceptance Criteria
-- [x] `backlog init` shows a readable prompt for the project name
+- [x] `devkit init` shows a readable prompt for the project name
 - [x] Text is visible on dark terminals
 - [x] Tests continue to pass
 

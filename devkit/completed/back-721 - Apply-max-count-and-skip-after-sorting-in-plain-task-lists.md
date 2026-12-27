@@ -26,14 +26,14 @@ ordinal: 339000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`backlog task list --plain` takes the `--max-count` and `--skip` window over the status-grouped display order instead of over the sorted list. With `--sort ordinal --max-count 2`, `--json` returns the first two tasks by ordinal, while `--plain` returns two different tasks whenever one of the first two sits in a status group that prints later (issue #1059, reproduced on 1.53.0). The same flags therefore select different tasks depending on the output format, and plain output contradicts the help text, which says the window is taken after filtering and sorting. The older `--limit` option already selects after the sort and only regroups the selected tasks for display.
+`devkit task list --plain` takes the `--max-count` and `--skip` window over the status-grouped display order instead of over the sorted list. With `--sort ordinal --max-count 2`, `--json` returns the first two tasks by ordinal, while `--plain` returns two different tasks whenever one of the first two sits in a status group that prints later (issue #1059, reproduced on 1.53.0). The same flags therefore select different tasks depending on the output format, and plain output contradicts the help text, which says the window is taken after filtering and sorting. The older `--limit` option already selects after the sort and only regroups the selected tasks for display.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 For the same filters, `--sort`, `--max-count`, and `--skip`, `backlog task list --plain` lists exactly the tasks that `--json` returns.
+- [x] #1 For the same filters, `--sort`, `--max-count`, and `--skip`, `devkit task list --plain` lists exactly the tasks that `--json` returns.
 - [x] #2 Plain output regroups only the selected tasks by status for display, as `--limit` already does.
-- [x] #3 The reproduction from the issue (four tasks with ordinals 10, 20, 30, and 40, the first one In Progress, then `backlog task list --plain --sort ordinal --max-count 2`) lists TASK-1 and TASK-2.
+- [x] #3 The reproduction from the issue (four tasks with ordinals 10, 20, 30, and 40, the first one In Progress, then `devkit task list --plain --sort ordinal --max-count 2`) lists TASK-1 and TASK-2.
 - [x] #4 The shown range, the total, and the printed Next command in plain output agree with the `total` and `nextSkip` that `--json` reports for the same flags.
 - [x] #5 `--json` output and `--limit` behavior are unchanged.
 <!-- AC:END -->
@@ -73,7 +73,7 @@ Implemented on branch tasks/back-721-plain-list-window (bottom of the local gh s
 - Run against the origin/main CLI, 5 tests in cli-list-window.test.ts fail (the reproduction, the paging test, and the default, `id` and `ordinal` comparisons). The `--sort priority` comparison passes on both versions because that flat list never had the defect.
 
 Verification, in two projects created for this task alone and run against an export of origin/main (f6657a16), an installed 1.53.0 build, and this branch. Under src the origin/main export and this branch differ only in the three files this task changes.
-- Issue reproduction (first project, created with the issue's commands): from origin/main and from 1.53.0, `task list --plain --sort ordinal --max-count 2` prints TASK-2 and TASK-3 under To Do; from this branch it prints TASK-2 under To Do and TASK-1 under In Progress, then `Showing 1-2 of 4 items. Next: backlog task list --plain --sort ordinal --max-count 2 --skip 2`. `--json` with the same flags returns TASK-1, TASK-2, total 4, nextSkip 2 from all three.
+- Issue reproduction (first project, created with the issue's commands): from origin/main and from 1.53.0, `task list --plain --sort ordinal --max-count 2` prints TASK-2 and TASK-3 under To Do; from this branch it prints TASK-2 under To Do and TASK-1 under In Progress, then `Showing 1-2 of 4 items. Next: devkit task list --plain --sort ordinal --max-count 2 --skip 2`. `--json` with the same flags returns TASK-1, TASK-2, total 4, nextSkip 2 from all three.
 - Same tasks as JSON (second project, created the same way, with high priority on TASK-1 and medium on TASK-3): for no `--sort` and for `priority`, `id` and `ordinal`, at `--max-count 2` with `--skip 0` and `--skip 2`, plain from this branch lists the IDs JSON returns, and its range, total and `Next` skip equal JSON `total` and `nextSkip`. From origin/main, plain lists different IDs for no `--sort`, `id` and `ordinal`.
 - Unchanged output: 48 variants print byte-identical output from origin/main, from 1.53.0 and from this branch, on both projects. They are `--json` for every sort with `--limit`, `--max-count` and `--skip`, and `--plain` for every sort uncut, with `--limit` and with `--count`. Plain output cut by `--max-count` or `--skip`, which this task changes, is not among them.
 - `bun test --timeout=10000` per file: list-window 8 pass, cli-list-window 17 pass, cli-pipe-output 2 pass, cli-task-list 20 pass, cli-task-list-ordinal-sort 2 pass, cli-json-output 16 pass, cli-plain-output 5 pass, cli-parent-filter 8 pass, cli-status-filtering 9 pass, cli-exclude-status-filtering 5 pass, cli-guidance 16 pass, readiness-surface-agreement 5 pass, cli-json-watch 8 pass, cli-auto-plain-non-tty 4 pass, cli-milestone-filter 7 pass, cli-task-type 5 pass, cli-task-project 6 pass. No failures.
@@ -85,7 +85,7 @@ Left for a decision, not changed: plain `search` still cuts after grouping resul
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-`backlog task list --plain` now applies `--max-count` and `--skip` to the sorted list, the same list `--json` windows, and groups only the selected tasks by status for printing, as `--limit` already did. Before, the window was taken from the status-grouped print order, so the same flags selected different tasks in plain and JSON output (issue #1059). With four tasks at ordinals 10 to 40 and the first one In Progress, `--plain --sort ordinal --max-count 2` listed TASK-2 and TASK-3 while `--json` returned TASK-1 and TASK-2. It now lists TASK-1 and TASK-2, and the shown range, total and `Next` command agree with JSON `total` and `nextSkip`.
+`devkit task list --plain` now applies `--max-count` and `--skip` to the sorted list, the same list `--json` windows, and groups only the selected tasks by status for printing, as `--limit` already did. Before, the window was taken from the status-grouped print order, so the same flags selected different tasks in plain and JSON output (issue #1059). With four tasks at ordinals 10 to 40 and the first one In Progress, `--plain --sort ordinal --max-count 2` listed TASK-2 and TASK-3 while `--json` returned TASK-1 and TASK-2. It now lists TASK-1 and TASK-2, and the shown range, total and `Next` command agree with JSON `total` and `nextSkip`.
 
 The change is in `runTaskList` (src/cli.ts): the plain branch passes the sorted list to the window, and the print callback groups the tasks it receives. JSON output, `--limit`, `--count` and the flat `--sort priority` list are unchanged. CLI-INSTRUCTIONS.md describes the new behavior.
 

@@ -48,7 +48,7 @@ ordinal: 486000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Clicking the Backlog.md logo currently does nothing, single-project mode redirects / to /board or /tasks with no Overview homescreen, clicking a child project in the workspace sidebar jumps straight to Tasks instead of its Overview, and Waiting for you neither includes collapsible drafts nor surfaces recently completed tasks on Overview. Build a shared browser-safe Core project overview builder, expose /api/overview in standalone mode as well as workspaces, make BrandMark link to / across desktop, collapsed rail, and mobile drawer headers, add ProjectOverview at / and /projects/<id> with Waiting for you (including collapsible Drafts), In progress, Up next, and Recently completed sections, replace the single-project sidebar Waiting for you shortcut with Overview, and route workspace child project clicks to Overview.
+Clicking the DevKit logo currently does nothing, single-project mode redirects / to /board or /tasks with no Overview homescreen, clicking a child project in the workspace sidebar jumps straight to Tasks instead of its Overview, and Waiting for you neither includes collapsible drafts nor surfaces recently completed tasks on Overview. Build a shared browser-safe Core project overview builder, expose /api/overview in standalone mode as well as workspaces, make BrandMark link to / across desktop, collapsed rail, and mobile drawer headers, add ProjectOverview at / and /projects/<id> with Waiting for you (including collapsible Drafts), In progress, Up next, and Recently completed sections, replace the single-project sidebar Waiting for you shortcut with Overview, and route workspace child project clicks to Overview.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

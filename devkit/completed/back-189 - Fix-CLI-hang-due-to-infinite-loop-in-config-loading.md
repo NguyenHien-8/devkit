@@ -15,24 +15,24 @@ priority: high
 
 ## Description
 
-The Backlog.md CLI becomes unresponsive when the backlogDirectory field is missing from config.yml. This critical issue occurs due to an infinite recursion in the configuration loading process, causing the CLI to repeatedly call configuration methods without resolution.
+The DevKit CLI becomes unresponsive when the devkitDirectory field is missing from config.yml. This critical issue occurs due to an infinite recursion in the configuration loading process, causing the CLI to repeatedly call configuration methods without resolution.
 
 ## Acceptance Criteria
 
-- [x] CLI does not hang when backlogDirectory is missing from config.yml
-- [x] Configuration loading correctly handles missing backlogDirectory field
-- [x] Default backlog directory is set when field is missing
+- [x] CLI does not hang when devkitDirectory is missing from config.yml
+- [x] Configuration loading correctly handles missing devkitDirectory field
+- [x] Default devkit directory is set when field is missing
 - [x] No circular dependencies in configuration loading process
-- [x] Tests cover the scenario of missing backlogDirectory
+- [x] Tests cover the scenario of missing devkitDirectory
 
 ## Implementation Plan
 
 1. Analyze the circular dependency in config loading
 2. Reproduce the issue with a test case
 3. Fix the circular dependency by avoiding saveConfig() in loadConfigDirect()
-4. Handle legacy .backlog directory migration
+4. Handle legacy .devkit directory migration
 5. Test the fix comprehensively
 
 ## Implementation Notes
 
-Completely removed backlogDirectory configuration option and hardcoded 'backlog' as the directory name. Fixed the original circular dependency issue by simplifying the configuration loading process. Added automatic migration from legacy .backlog directories to the standard backlog directory. All tests passing.
+Completely removed devkitDirectory configuration option and hardcoded 'devkit' as the directory name. Fixed the original circular dependency issue by simplifying the configuration loading process. Added automatic migration from legacy .devkit directories to the standard devkit directory. All tests passing.

@@ -25,7 +25,7 @@ ordinal: 571000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The Rider launcher can exit while the editor is still open. Backlog can then discard its temporary task copy or reload a document before the edit is saved.
+The Rider launcher can exit while the editor is still open. DevKit can then discard its temporary task copy or reload a document before the edit is saved.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -52,11 +52,11 @@ The Rider launcher can exit while the editor is still open. Backlog can then dis
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-The installed Toolbox launcher recognizes both --wait and -w. Before the fix a stand-in opened the task but Backlog discarded its temporary copy. With the change, the same test saved the text, and the browser opened the project file directly. Checked 16 launch combinations, including explicit wait flags, an argument with a value, a similar program name and another editor. All 32 focused and 11 interactive tests passed, as did check:types, Biome and the changed-line review.
+The installed Toolbox launcher recognizes both --wait and -w. Before the fix a stand-in opened the task but DevKit discarded its temporary copy. With the change, the same test saved the text, and the browser opened the project file directly. Checked 16 launch combinations, including explicit wait flags, an argument with a value, a similar program name and another editor. All 32 focused and 11 interactive tests passed, as did check:types, Biome and the changed-line review.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Backlog now waits for Rider when the terminal needs to read a saved file. This keeps edits from being lost when the launcher exits early. Browser launches and existing wait arguments stay unchanged.
+DevKit now waits for Rider when the terminal needs to read a saved file. This keeps edits from being lost when the launcher exits early. Browser launches and existing wait arguments stay unchanged.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -125,7 +125,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 		expect(form.querySelector<HTMLInputElement>("#initProjectName")?.value).toBe("Shop");
 		expect(form.querySelector("#initTaskPrefix")).toBeTruthy();
 		await act(async () => form.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
-		const choose = (value: string) => form.querySelector<HTMLInputElement>(`input[name="backlogDirectorySource"][value="${value}"]`)!.click();
+		const choose = (value: string) => form.querySelector<HTMLInputElement>(`input[name="devkitDirectorySource"][value="${value}"]`)!.click();
 		await act(async () => choose("custom"));
 		await act(async () => choose(".devkit"));
 		expect(form.querySelector<HTMLInputElement>('input[name="configLocation"]:checked')?.value).toBe("folder");
@@ -137,7 +137,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 			Response.json({
 				cliInstalled: installed,
 				mountKey: "shop",
-				projectLinks: [{ backlogId: "storefront_web", gromaKey: "storefront-web" }],
+				projectLinks: [{ devkitId: "storefront_web", gromaKey: "storefront-web" }],
 				architectureInitialized: true,
 				installer: { manager: null, command: null },
 			})) as unknown as typeof fetch;
@@ -312,7 +312,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 				return Response.json({
 					cliInstalled: true,
 					architectureInitialized: true,
-					projectLinks: [{ backlogId: "storefront", gromaKey: "sales-storefront" }],
+					projectLinks: [{ devkitId: "storefront", gromaKey: "sales-storefront" }],
 				});
 			}
 			if (path.endsWith("/api/status")) return Response.json({ initialized: true });
@@ -364,7 +364,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 					cliInstalled: true,
 					architectureInitialized: true,
 					mountKey: "commerce",
-					projectLinks: [{ backlogId: "checkout", gromaKey: "checkout-api" }],
+					projectLinks: [{ devkitId: "checkout", gromaKey: "checkout-api" }],
 				});
 			}
 			const ids = path.startsWith("/projects/checkout/") ? ["TASK-1"] : ["TASK-1", "TASK-2"];

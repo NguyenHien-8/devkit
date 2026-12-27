@@ -43,7 +43,7 @@ What: extend advanced config wizard flows to support interactive editing of defi
 - Complexity: **L2 high-risk** (changes span CLI wizard flow, init pipeline, config persistence semantics, tests, and docs/help text).
 - Closest analogs reviewed:
   - `src/commands/advanced-config-wizard.ts` (existing guided flow, cancel/back semantics via `onCancel`, loop-back patterns used by zero-padding and web UI prompts).
-  - `src/commands/configure-advanced-settings.ts` (standalone `backlog config` path merges wizard output and persists config).
+  - `src/commands/configure-advanced-settings.ts` (standalone `devkit config` path merges wizard output and persists config).
   - `src/cli.ts` (init advanced prompt path + config command summaries/help messaging).
   - `src/core/init.ts` (init-time advanced config merge/preservation behavior).
   - `src/file-system/operations.ts` + `src/test/definition-of-done.test.ts` (config serialization/parsing for `definition_of_done`).
@@ -74,7 +74,7 @@ What: extend advanced config wizard flows to support interactive editing of defi
   - `CLI-INSTRUCTIONS.md`
   - `ADVANCED-CONFIG.md`
   - `src/cli.ts` (summary/help/error text for config UX where relevant)
-- Update text that currently implies DoD defaults must be edited only via file/Web UI; mention interactive `backlog config`/init advanced wizard path.
+- Update text that currently implies DoD defaults must be edited only via file/Web UI; mention interactive `devkit config`/init advanced wizard path.
 
 4. Add/adjust automated tests for init path, standalone advanced config path, and DoD config persistence (covers AC #6).
 - Files:
@@ -109,7 +109,7 @@ What: extend advanced config wizard flows to support interactive editing of defi
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Implementation started after TPM approval. Working in dedicated clone `../Backlog.md-copies/backlog-392` on branch `tasks/back-392-dod-defaults-editor` with scope limited to BACK-392 AC/DoD.
+Implementation started after TPM approval. Working in dedicated clone `../DevKit-copies/devkit-392` on branch `tasks/back-392-dod-defaults-editor` with scope limited to BACK-392 AC/DoD.
 
 Execution order: (1) advanced wizard DoD editor + semantics, (2) init/config wiring + persistence safeguards, (3) tests, (4) docs/help text, (5) verification + retrospective simplification.
 
@@ -152,7 +152,7 @@ Commit: `b86e9e5` on branch `tasks/back-392-dod-defaults-editor` (pushed to orig
 Implemented interactive Definition of Done defaults editing in CLI advanced configuration flows.
 
 What changed:
-- Added a dedicated DoD defaults step in `src/commands/advanced-config-wizard.ts` used by both init advanced setup and `backlog config`.
+- Added a dedicated DoD defaults step in `src/commands/advanced-config-wizard.ts` used by both init advanced setup and `devkit config`.
 - Implemented guided actions: add item, remove by index, reorder, clear all, and done, with a live ordered preview.
 - Preserved existing Clack cancel semantics: top-level cancel exits wizard; nested DoD action prompts cancel back to the DoD action menu.
 - Wired `definitionOfDone` through init advanced-config persistence in `src/cli.ts` and `src/core/init.ts`, including explicit clear support (`[]`).

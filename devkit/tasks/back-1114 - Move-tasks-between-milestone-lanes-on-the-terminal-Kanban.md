@@ -15,7 +15,7 @@ dependencies:
   - BACK-1112
 modified_files:
   - README.md
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/core-move-tasks-to-status.test.ts
   - src/test/tui-app-shell.test.ts
   - src/ui/board.ts

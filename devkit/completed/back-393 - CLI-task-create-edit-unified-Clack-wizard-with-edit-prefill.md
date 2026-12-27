@@ -11,7 +11,7 @@ dependencies: []
 references:
   - src/cli.ts
   - src/utils/task-edit-builder.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/test-helpers.ts
   - src/test/acceptance-criteria.test.ts
   - src/test/definition-of-done-cli.test.ts
@@ -29,8 +29,8 @@ What: add one shared wizard engine for both create and edit; task edit preloads 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A shared CLI task wizard implementation powers both create and edit flows.
-- [x] #2 In TTY, `backlog task create` opens the wizard by default.
-- [x] #3 In TTY, `backlog task edit` opens the wizard by default; with task ID it opens prefilled, and without task ID it shows a task picker then opens prefilled.
+- [x] #2 In TTY, `devkit task create` opens the wizard by default.
+- [x] #3 In TTY, `devkit task edit` opens the wizard by default; with task ID it opens prefilled, and without task ID it shows a task picker then opens prefilled.
 - [x] #4 Wizard supports core field parity with existing CLI args: title, description, status, priority, assignee, labels, acceptance criteria, Definition of Done, plan, notes, references/docs, and dependencies.
 - [x] #5 Existing script and automation flows remain available via non-interactive mode and preserve current validation and error behavior.
 - [x] #6 Data mutations continue to use existing core create and edit pathways without changing task model semantics.
@@ -46,7 +46,7 @@ Context brief (context-hunter):
 - Closest analog for injectable interactive flow is `src/commands/advanced-config-wizard.ts` (prompt runner abstraction, cancel handling, test stubs).
 - Current task create/edit flows are in `src/cli.ts` and diverge today (separate option parsing/build paths).
 - Shared edit input normalization already exists in `src/utils/task-edit-builder.ts`; list/index parsing helpers live in `src/utils/task-builders.ts`.
-- Core semantics that must remain unchanged are in `src/core/backlog.ts` (`createTask`, `createTaskFromInput`, `editTask`/`updateTaskFromInput`, AC/DoD mutation rules).
+- Core semantics that must remain unchanged are in `src/core/devkit.ts` (`createTask`, `createTaskFromInput`, `editTask`/`updateTaskFromInput`, AC/DoD mutation rules).
 - Existing regression surfaces are covered mostly by `src/test/acceptance-criteria.test.ts`, `src/test/definition-of-done-cli.test.ts`, `src/test/task-edit-preservation.test.ts`, and `src/test/cli-plain-create-edit.test.ts`.
 
 Implementation plan by acceptance criterion:
@@ -187,7 +187,7 @@ Verification evidence (branch `tasks/back-393-unified-task-wizard`):
 - `bun test src/test/task-wizard.test.ts src/test/cli-task-wizard.test.ts src/test/cli-plain-create-edit.test.ts src/test/definition-of-done-cli.test.ts src/test/task-edit-preservation.test.ts src/test/acceptance-criteria.test.ts` ✅ (56 passed, 0 failed)
 - `bunx tsc --noEmit` ✅
 - `bun run check .` ✅
-- `VER="$(jq -r .version package.json)" && bun build src/cli.ts --compile --minify --target=bun-linux-x64-baseline --define __EMBEDDED_VERSION__="\"${VER}\"" --outfile=backlog-test-ci-smoke` ✅
+- `VER="$(jq -r .version package.json)" && bun build src/cli.ts --compile --minify --target=bun-linux-x64-baseline --define __EMBEDDED_VERSION__="\"${VER}\"" --outfile=devkit-test-ci-smoke` ✅
 
 Behavior-preservation note: wizard logic was intentionally unchanged, so status/priority selectors, per-task DoD label copy, and Backspace-empty previous prompt behavior remain intact.
 <!-- SECTION:NOTES:END -->

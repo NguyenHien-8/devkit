@@ -16,7 +16,7 @@ references:
   - https://github.com/MrLesk/Backlog.md/issues/1376
 modified_files:
   - CLI-INSTRUCTIONS.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/milestones.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/milestones.md
   - src/cli.ts
   - src/commands/task-flow.ts
   - src/core/milestone-lifecycle.ts
@@ -55,7 +55,7 @@ workflow_history:
 <!-- SECTION:DESCRIPTION:BEGIN -->
 A milestone of a workspace can be linked to a milestone in each project (BACK-1127), but only `milestone list` counts the linked ones. `task list -m`, `task flow -m` and the statistics still look at each project alone. So a release misses the tasks of a project that gave its milestone another title, its row in the statistics counts only the tasks of the workspace itself, and nobody can see which project a milestone in the statistics is from.
 
-This is the next step of GitHub issue 1376. Pages of the browser, the Milestones tab of the terminal UI and `backlog board` follow later.
+This is the next step of GitHub issue 1376. Pages of the browser, the Milestones tab of the terminal UI and `devkit board` follow later.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

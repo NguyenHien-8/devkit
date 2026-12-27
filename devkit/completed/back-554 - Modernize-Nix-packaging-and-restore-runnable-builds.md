@@ -1,6 +1,6 @@
 ---
 id: BACK-554
-title: Package Backlog.md with bun2nix v2
+title: Package DevKit with bun2nix v2
 status: Done
 assignee:
   - '@codex'
@@ -35,13 +35,13 @@ ordinal: 199000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog.md must build and run through Nix using the current bun2nix v2 workflow. Design the Nix package from the product requirements rather than preserving the existing implementation: install dependencies reproducibly, build the CLI and browser assets the repository actually needs, expose a runnable flake app and package, and verify the produced package on supported systems. Map that clean design onto the repository, implement the missing pieces, and remove superseded Nix machinery.
+DevKit must build and run through Nix using the current bun2nix v2 workflow. Design the Nix package from the product requirements rather than preserving the existing implementation: install dependencies reproducibly, build the CLI and browser assets the repository actually needs, expose a runnable flake app and package, and verify the produced package on supported systems. Map that clean design onto the repository, implement the missing pieces, and remove superseded Nix machinery.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 The default Nix package builds and the packaged backlog executable runs --version and a representative CLI command on x86_64-linux
-- [x] #2 nix run from a source revision runs the Backlog.md version from that revision
+- [x] #1 The default Nix package builds and the packaged devkit executable runs --version and a representative CLI command on x86_64-linux
+- [x] #2 nix run from a source revision runs the DevKit version from that revision
 - [x] #3 Dependencies are locked and installed reproducibly with the current bun2nix v2 API and a documented deterministic update command
 - [x] #4 The Nix package contains the CLI and functional browser assets required by the normal product build
 - [x] #5 The flake exposes a working default package, named package, default app, and development shell on x86_64-linux, aarch64-linux, and aarch64-darwin
@@ -86,7 +86,7 @@ Fresh Codex review found that the aarch64-darwin install check binds localhost f
 
 Darwin sandbox repair validation: all-system flake evaluation passed for the package, app, and development shell on x86_64-linux, aarch64-linux, and aarch64-darwin. The evaluated aarch64-darwin package derivation records __darwinAllowLocalNetworking=1 while retaining doInstallCheck and the browser smoke. A fresh x86_64-linux Nix build completed its package, browser, CLI, and older-CPU install checks; Biome and git diff checks also passed.
 
-Fresh Codex review found that the older-CPU negative control references the complete Nixpkgs AVX2 Bun derivation. On a cache miss, that derivation can execute Bun during its own fixup and fail on a pre-AVX2 build host before Backlog's baseline runtime is tested. Reopened finalization to make the negative control consume only Nixpkgs' fetched AVX2 release archive.
+Fresh Codex review found that the older-CPU negative control references the complete Nixpkgs AVX2 Bun derivation. On a cache miss, that derivation can execute Bun during its own fixup and fail on a pre-AVX2 build host before DevKit's baseline runtime is tested. Reopened finalization to make the negative control consume only Nixpkgs' fetched AVX2 release archive.
 
 AVX2 negative-control repair validation: the x86_64 package derivation now depends on the normal Bun fetchurl archive but not the complete normal Bun derivation; its sole Bun derivation resolves from the baseline archive. The install check gives the unpatched AVX2 archive a temporary glibc loader root, asserts the expected QEMU Ivy Bridge SIGILL exit 132, then runs the packaged baseline CLI successfully. A fresh Nix build completed all install checks, all-system flake evaluation passed, and the Darwin derivation retained local networking without acquiring Linux-only inputs.
 <!-- SECTION:NOTES:END -->

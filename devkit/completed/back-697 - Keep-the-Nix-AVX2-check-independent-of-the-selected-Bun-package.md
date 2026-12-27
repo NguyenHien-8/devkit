@@ -24,13 +24,13 @@ ordinal: 327000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A newer nixpkgs revision selects Bun baseline, but the Nix install check treats that selected archive as a known AVX2-only negative control and invokes a path it does not contain. Use an explicit known control archive while preserving the existing packaged Backlog checks on the Ivy Bridge CPU model and native package smoke checks. Do not update the flake lock or change platform support.
+A newer nixpkgs revision selects Bun baseline, but the Nix install check treats that selected archive as a known AVX2-only negative control and invokes a path it does not contain. Use an explicit known control archive while preserving the existing packaged DevKit checks on the Ivy Bridge CPU model and native package smoke checks. Do not update the flake lock or change platform support.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 The negative CPU compatibility control uses a known AVX2 archive independent of nixpkgs Bun source selection.
-- [x] #2 Existing positive Backlog checks under Ivy Bridge emulation and native installed-package smoke checks remain in place.
+- [x] #2 Existing positive DevKit checks under Ivy Bridge emulation and native installed-package smoke checks remain in place.
 - [x] #3 Validation covers the locked nixpkgs input and the issue-reported Bun 1.3.13 baseline input as far as the available build environment allows, with any unrun build stated explicitly.
 <!-- AC:END -->
 

@@ -10,7 +10,7 @@ labels: []
 dependencies: []
 references:
   - https://github.com/MrLesk/Backlog.md/issues/1203
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/server/index.ts
   - src/web/components/TaskDetailsModal.tsx
   - src/utils/task-revision.ts
@@ -27,7 +27,7 @@ modified_files:
   - src/types/index.ts
   - src/markdown/parser.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/server/index.ts
   - src/web/lib/api.ts
   - src/test/web-task-details-modal-final-summary.test.tsx

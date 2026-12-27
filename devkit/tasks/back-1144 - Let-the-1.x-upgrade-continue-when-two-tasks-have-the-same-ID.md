@@ -49,7 +49,7 @@ The stop was built on purpose (BACK-1089), so that the upgrade never replaces a 
 <!-- AC:BEGIN -->
 - [x] #1 The upgrade converts the configuration and all other records when a finished archived task shares its ID with another record
 - [x] #2 The task with the shared ID stays in archive/tasks, and no record is replaced
-- [x] #3 Commands for other IDs, documents and the browser work, and a warning names the ID and backlog doctor
+- [x] #3 Commands for other IDs, documents and the browser work, and a warning names the ID and devkit doctor
 - [x] #4 After the conflict is solved, the next command moves the task to completed and finishes the upgrade
 - [x] #5 A finished archived task whose filename and record have different IDs follows the same rules
 - [x] #6 The migration guide describes this behavior
@@ -76,11 +76,11 @@ The stop was built on purpose (BACK-1089), so that the upgrade never replaces a 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-**What changed.** The upgrade first decides which finished tasks can move from `archive/tasks` to `completed` (`planCompletedMoves()` in `src/core/upgrade-v1.ts`). A task stays when another file has the same ID, when its filename has another ID, or when its filename is taken in `completed`. All other records and the config are upgraded. A 1.x `project` field in a task that stays becomes a label in place, because this write does not depend on the ID. Without that, a category that only this task uses would stay in the config, and Backlog would read it as a workspace project.
+**What changed.** The upgrade first decides which finished tasks can move from `archive/tasks` to `completed` (`planCompletedMoves()` in `src/core/upgrade-v1.ts`). A task stays when another file has the same ID, when its filename has another ID, or when its filename is taken in `completed`. All other records and the config are upgraded. A 1.x `project` field in a task that stays becomes a label in place, because this write does not depend on the ID. Without that, a category that only this task uses would stay in the config, and DevKit would read it as a workspace project.
 
 **Warning.** As for unreadable documents, the completion is not recorded and `init` stops.
 - It names the project folder, because a command at a workspace root can also upgrade one of its projects.
-- It names `backlog --project . doctor`. Plain `backlog doctor` asks for a project while the config lists old categories or workspace projects.
+- It names `devkit --project . doctor`. Plain `devkit doctor` asks for a project while the config lists old categories or workspace projects.
 - A shared ID is named by its ID, because `doctor` lists the files. For a filename problem the warning also names the files, because `doctor` does not find it.
 
 **Proof.** 14 small 1.x projects and one made with version 1.51.0, each with the program before and after. Before, one unclear task stopped every command. Now all other records and the config are upgraded, no record is lost or replaced, and the command after the repair finishes the upgrade. In 55 runs another program moved archived tasks during the first command: all finished without a warning. Projects without unclear IDs get the same files and output as before. The command from each warning was run in the folder that the warning names, also with `init` as the first command and at a workspace root: it shows the problem every time. The browser opens a project with a shared ID, shows the duplicate and offers the repair.
@@ -89,7 +89,7 @@ The stop was built on purpose (BACK-1089), so that the upgrade never replaces a 
 - While two tasks share an ID, `task list`, `search` and `board export` still end with an error (issue 1146).
 - A finished archived task without any ID still stops every command.
 - Old agent instructions in `AGENTS.md` and `init` wait for the repair, as before for unreadable documents.
-- After `backlog --project . doctor`, doctor still suggests `backlog doctor --fix` without `--project .`, as before. Where Backlog refuses that, its answer names the option.
+- After `devkit --project . doctor`, doctor still suggests `devkit doctor --fix` without `--project .`, as before. Where DevKit refuses that, its answer names the option.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

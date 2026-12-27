@@ -3427,7 +3427,7 @@ function createDeferredGate(): DeferredGate {
 function rootConfig(projectName: string, devkitDirectory: string): string {
 	return [
 		`project_name: "${projectName}"`,
-		`backlog_directory: "${devkitDirectory}"`,
+		`devkit_directory: "${devkitDirectory}"`,
 		'statuses: ["To Do", "Done"]',
 		"labels: []",
 		"date_format: YYYY-MM-DD",

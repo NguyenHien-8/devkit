@@ -1,5 +1,6 @@
 import { type FSWatcher, unwatchFile, watch, watchFile } from "node:fs";
 import { basename, dirname } from "node:path";
+import { LEGACY_CONFIG_KEYS } from "../constants/index.ts";
 import type { Core } from "../core/devkit.ts";
 import { DevKitDirectoryChangedError, type FileSystem } from "../file-system/operations.ts";
 import type { DevKitConfig } from "../types/index.ts";
@@ -43,11 +44,8 @@ const RECOGNIZED_CONFIG_KEYS = new Set([
 	"onStatusChange",
 	"on_status_change",
 	"task_prefix",
-	"devkit_directory",
-	"devkit_data_version",
-	"backlog_data_version",
-	"backlog_directory",
-	"backlogDirectory",
+	...Object.keys(LEGACY_CONFIG_KEYS),
+	...Object.values(LEGACY_CONFIG_KEYS),
 ]);
 
 function hasValidExplicitValues(content: string, config: DevKitConfig): boolean {

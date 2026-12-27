@@ -22,7 +22,7 @@ Ensure new tasks have a Description header. Update docs to require acceptance cr
 
 **Task 4.8 Implementation Summary:**
 
-1. **Core Functionality (`src/core/backlog.ts`):**
+1. **Core Functionality (`src/core/devkit.ts`):**
    - Implemented `ensureDescriptionHeader()` function that automatically adds "## Description" header to task descriptions if missing
    - Integrated this function into all task creation and update methods: `createTask()`, `createDraft()`, and `updateTask()`
    - Function intelligently handles empty descriptions and prevents duplicate headers

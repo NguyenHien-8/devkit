@@ -44,7 +44,7 @@ In the terminal board, mouse setup sends conflicting commands. Ghostty stops sen
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Add regression tests for mouse mode selection, partial updates, and teardown in the bblessed publishing branch, and fix how unspecified modes are handled. 2. Build the candidate and exercise the board with Ghostty, xterm-compatible terminals, tmux, and keyboard navigation. 3. After verification, merge and publish bblessed 1.0.11 with the approved release workflow. Pin that release in Backlog.md, regenerate its Bun and Nix locks, validate the CLI build, and open the Backlog.md PR for review.
+1. Add regression tests for mouse mode selection, partial updates, and teardown in the bblessed publishing branch, and fix how unspecified modes are handled. 2. Build the candidate and exercise the board with Ghostty, xterm-compatible terminals, tmux, and keyboard navigation. 3. After verification, merge and publish bblessed 1.0.11 with the approved release workflow. Pin that release in DevKit, regenerate its Bun and Nix locks, validate the CLI build, and open the DevKit PR for review.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -56,5 +56,5 @@ The library regression failed on 1.0.10 and passed with the fix. The compiled bo
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Published the mouse mode fix in neo-neo-bblessed 1.0.11. The library now changes only the requested mouse settings, so startup and focus updates preserve the protocol selected for each terminal. Backlog.md pins the published package in Bun and Nix. A clean macOS arm64 build passed the Ghostty and xterm.js wheel checks directly and through tmux, including cross-column selection, keyboard navigation, and cleanup on exit. The library suite passed all 417 tests. Backlog.md passed type checking, Biome, 88 scoped tests, 11 compiled terminal tests, and the binary smoke test. Rex and physical trackpad input were not tested.
+Published the mouse mode fix in neo-neo-bblessed 1.0.11. The library now changes only the requested mouse settings, so startup and focus updates preserve the protocol selected for each terminal. DevKit pins the published package in Bun and Nix. A clean macOS arm64 build passed the Ghostty and xterm.js wheel checks directly and through tmux, including cross-column selection, keyboard navigation, and cleanup on exit. The library suite passed all 417 tests. DevKit passed type checking, Biome, 88 scoped tests, 11 compiled terminal tests, and the binary smoke test. Rex and physical trackpad input were not tested.
 <!-- SECTION:FINAL_SUMMARY:END -->

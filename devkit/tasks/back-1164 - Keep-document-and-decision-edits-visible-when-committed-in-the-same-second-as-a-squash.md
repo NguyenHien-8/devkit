@@ -66,5 +66,5 @@ Reproduced an old title on the unmodified reader. Verified two immediate commits
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-When Git timestamps tie, Backlog uses the document or decision history to recognize text replaced by an edit. Task identity and the guard for newer copies stay unchanged.
+When Git timestamps tie, DevKit uses the document or decision history to recognize text replaced by an edit. Task identity and the guard for newer copies stay unchanged.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -15,7 +15,7 @@ references:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Why: improve CLI prompt experience and align with the preferred library while keeping Backlog.md’s interactive flows maintainable.
+Why: improve CLI prompt experience and align with the preferred library while keeping DevKit’s interactive flows maintainable.
 What: plan and execute the library switch for CLI prompts, covering all user-facing interactive flows and their tests, without changing user-visible outcomes unless explicitly required by the new library.
 <!-- SECTION:DESCRIPTION:END -->
 

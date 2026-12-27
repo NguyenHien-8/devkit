@@ -27,7 +27,7 @@ ordinal: 569000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-At 80 columns Backlog’s own Overview ends at the word Waiting. The number and the draft count are missing. At 132 columns some rows end in part of a word such as (dr. Orbit’s waiting list cuts off the project names on repeated decision-1 and DRAFT-1 records.
+At 80 columns DevKit’s own Overview ends at the word Waiting. The number and the draft count are missing. At 132 columns some rows end in part of a word such as (dr. Orbit’s waiting list cuts off the project names on repeated decision-1 and DRAFT-1 records.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -55,7 +55,7 @@ At 80 columns Backlog’s own Overview ends at the word Waiting. The number and 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Reproduced missing counts and owners before the fix. In a built terminal on Backlog checked a full Project Pulse at 80 columns, widened to 132 with DRAFT-6 selected and opened that draft. Checked Orbit at 64, 80 and 132 columns, including all 15 owner labels at 80 and names containing spaces. Compared redirected output for the full Orbit hierarchy byte for byte. 40 focused and 11 interactive tests passed, including the initially failing regressions. Bun type checking, tsc, Biome, the binary build and Code Hygiene all passed.
+Reproduced missing counts and owners before the fix. In a built terminal on DevKit checked a full Project Pulse at 80 columns, widened to 132 with DRAFT-6 selected and opened that draft. Checked Orbit at 64, 80 and 132 columns, including all 15 owner labels at 80 and names containing spaces. Compared redirected output for the full Orbit hierarchy byte for byte. 40 focused and 11 interactive tests passed, including the initially failing regressions. Bun type checking, tsc, Biome, the binary build and Code Hygiene all passed.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

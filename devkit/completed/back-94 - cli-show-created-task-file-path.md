@@ -14,11 +14,11 @@ dependencies: []
 
 ## Description
 
-When running `backlog task create`, the CLI should print the full path to the newly created markdown file. This helps users quickly locate or open the task for further edits.
+When running `devkit task create`, the CLI should print the full path to the newly created markdown file. This helps users quickly locate or open the task for further edits.
 
 ## Acceptance Criteria
 
-- [x] After `backlog task create` completes, the CLI outputs the path to the created markdown file.
+- [x] After `devkit task create` completes, the CLI outputs the path to the created markdown file.
 - [x] Works in both plain and interactive modes.
 - [x] Tests validate the output behavior.
 
@@ -50,7 +50,7 @@ Successfully implemented the file path display feature for CLI task creation. Th
    - Changed `saveDraft()` return type from `Promise<void>` to `Promise<string>`
    - Both methods now return the absolute filepath after successful file creation
 
-2. `/src/core/backlog.ts`:
+2. `/src/core/devkit.ts`:
    - Changed `createTask()` return type from `Promise<void>` to `Promise<string>`
    - Changed `createDraft()` return type from `Promise<void>` to `Promise<string>`
    - Updated the methods to capture and return the filepath from filesystem operations
@@ -67,7 +67,7 @@ Manual testing confirmed:
 - ✅ Task creation displays file path: `bun run src/cli.ts task create "test"` outputs file path
 - ✅ Draft creation displays file path: `bun run src/cli.ts draft create "test"` outputs file path
 - ✅ Task creation with --draft flag displays file path: `bun run src/cli.ts task create "test" --draft` outputs file path
-- ✅ All output shows absolute paths pointing to correct directories (`.backlog/tasks/` or `.backlog/drafts/`)
+- ✅ All output shows absolute paths pointing to correct directories (`.devkit/tasks/` or `.devkit/drafts/`)
 - ✅ Works in both plain and interactive modes
 
 ### Follow-up Tasks Needed

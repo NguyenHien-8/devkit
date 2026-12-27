@@ -16,21 +16,21 @@ references:
   - commands
   - mcp-tools
   - dependencies
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/cli-task-delete.test.ts
   - src/mcp/tools/tasks/handlers.ts
   - src/test/mcp-tasks.test.ts
   - src/file-system/operations.ts
   - src/test/vacated-task-references.test.ts
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/dependency-graph.ts
   - src/utils/task-links.ts
   - src/cli.ts
   - src/mcp/tools/tasks/handlers.ts
   - src/mcp/tools/tasks/index.ts
   - src/mcp/tools/tasks/schemas.ts
-  - .claude/agents/project-manager-backlog.md
+  - .claude/agents/project-manager-devkit.md
   - CLI-INSTRUCTIONS.md
   - README.md
   - src/guidelines/agent-guidelines.md
@@ -55,7 +55,7 @@ ordinal: 348000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog.md has no proper way to delete a task. Archive used to act as a soft delete: it released the task ID, and a task that was brought back got a new one. BACK-719 changes archive so that it keeps the ID, which leaves no way to remove a task for good or to free its ID (maintainer direction on issue #1064).
+DevKit has no proper way to delete a task. Archive used to act as a soft delete: it released the task ID, and a task that was brought back got a new one. BACK-719 changes archive so that it keeps the ID, which leaves no way to remove a task for good or to free its ID (maintainer direction on issue #1064).
 
 Delete is the explicit second step that releases an ID, and it only works on a task that is already archived. Archiving is the confirmation step, which is why delete itself has no prompt and no confirmation flag.
 
@@ -66,14 +66,14 @@ Depends on BACK-719: delete acts on the archive that task leaves in place, where
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog task delete <id>` on an archived task exits zero and permanently removes that task from the project, so `backlog task view <id>` no longer finds it.
-- [x] #2 `backlog task delete <id>` on a task that is not archived exits non-zero with an error saying the task must be archived first, and leaves the task unchanged.
-- [x] #3 `backlog task delete <id>` runs without a prompt and offers no confirmation flag.
+- [x] #1 `devkit task delete <id>` on an archived task exits zero and permanently removes that task from the project, so `devkit task view <id>` no longer finds it.
+- [x] #2 `devkit task delete <id>` on a task that is not archived exits non-zero with an error saying the task must be archived first, and leaves the task unchanged.
+- [x] #3 `devkit task delete <id>` runs without a prompt and offers no confirmation flag.
 - [x] #4 Deleting an archived task releases its ID, so the ID is no longer reserved and can be assigned to a newly created task.
 - [x] #5 Delete removes incoming dependencies and references to the deleted task from other tasks, and its output names the tasks that were changed.
 - [x] #6 Delete is refused while subtask records of the task still exist: it exits non-zero with an error that says so, and leaves the task and its subtasks unchanged.
 - [x] #7 The MCP server offers the same delete operation with the same rules as the CLI.
-- [x] #8 Command help and the shipped instruction guides (`backlog instructions`) describe the two-step archive-then-delete deletion.
+- [x] #8 Command help and the shipped instruction guides (`devkit instructions`) describe the two-step archive-then-delete deletion.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -105,11 +105,11 @@ Implemented on tasks/back-730-task-delete, stacked on BACK-719. Restore (BACK-73
 
 Core: `Core.deleteTask(taskId, autoCommit?)` is the one operation. It resolves the ID against the working copy with the read resolver layer 1 uses (`loadWorkingCopyTask`), so an ID that two records claim fails closed as ambiguous. A task on the board throws `TaskNotArchivedError` ("Task X is not archived. A task must be archived before it can be deleted.") and an unknown ID returns `success: false`. The delete runs inside the existing `withVacatedIdCleanup`, which locks the record and every task that references it. Inside the locks it re-reads the record, throws `TaskHasSubtasksError` while a task on the board or in the archive names it as parent (`findDirectSubtasks`), writes the cleaned referencing records, and removes the file last with `unlink`, so a failure leaves the task in the archive and the delete can be run again. A symlinked task file is removed as a link; its target stays. The ID is released because the record leaves the identity corpus. The result is the existing `VacatedTaskResult`, reported with the existing `formatDependencyCleanupMessage` line. Auto-commit follows the project setting and commits the removal together with the cleaned tasks.
 
-Adapters: `backlog task delete <taskId>` has no options and no prompt and is built like `task archive`: resolve the ID locally for the confirmation line, call core, print "Deleted task X" and the cleanup line; typed errors reach the CLI's top-level handler. The MCP `task_delete` tool takes the same one-ID input as `task_archive`, calls the same core operation and translates the two typed refusals. Neither adapter checks eligibility itself.
+Adapters: `devkit task delete <taskId>` has no options and no prompt and is built like `task archive`: resolve the ID locally for the confirmation line, call core, print "Deleted task X" and the cleanup line; typed errors reach the CLI's top-level handler. The MCP `task_delete` tool takes the same one-ID input as `task_archive`, calls the same core operation and translates the two typed refusals. Neither adapter checks eligibility itself.
 
 Guides and docs: the CLI and MCP overview and finalization guides, the MCP tool reference, agent-guidelines, the project-manager guideline, README and CLI-INSTRUCTIONS describe deleting as archive first, then delete, and say that delete releases the ID and removes incoming links.
 
-Tests: src/test/cli-task-delete.test.ts drives the CLI for every acceptance criterion plus an ambiguous ID, a symlinked archived file and auto-commit; src/test/mcp-tasks.test.ts drives `task_delete` through the same rules; the MCP tool list, the MCP guides and the CLI help and guides are asserted. The delete tests keep their projects outside the repository (`createTestDirOutsideRepository`): the CLI finds its project by walking up from the working directory, and under a machine load above 200 a CLI process that outlived its timed-out test directory under the repository's tmp/ resolved the repository's own backlog, created a stray task and deleted one archived record there. Both were reverted before anything was committed.
+Tests: src/test/cli-task-delete.test.ts drives the CLI for every acceptance criterion plus an ambiguous ID, a symlinked archived file and auto-commit; src/test/mcp-tasks.test.ts drives `task_delete` through the same rules; the MCP tool list, the MCP guides and the CLI help and guides are asserted. The delete tests keep their projects outside the repository (`createTestDirOutsideRepository`): the CLI finds its project by walking up from the working directory, and under a machine load above 200 a CLI process that outlived its timed-out test directory under the repository's tmp/ resolved the repository's own devkit, created a stray task and deleted one archived record there. Both were reverted before anything was committed.
 
 Choices taken conservatively and listed for review: a subtask is a task on the board or in the archive whose parent field names the task, the relation every surface shows; a draft that was demoted from a subtask and a dotted ID without a parent field do not block the delete. A task that exists only on another branch reports "not found", because delete reads the working copy only.
 
@@ -121,7 +121,7 @@ Third review round: an ID that several records claim on another branch fails clo
 
 Review fix after the pull request was opened (one finding of the automated review on #1095, verified).
 
-Delete no longer reports success when the removal could not be staged. With auto-commit on, `deleteTask` staged the removed file with a catch that ignored every error, because `git add` of a missing file that was never committed fails. The same catch hid real failures: with the repository index held by another process the removal was not staged, the commit step found nothing staged and returned, and `backlog task delete` printed "Deleted task" and exited 0 while nothing was committed. The removal is now staged only when the path has an entry in the index (`getIndexEntries`, the helper the commit code already uses), and a staging error reaches the existing failure path: "Task X was deleted, but committing the change failed: <reason>", exit code 1. A task file that was never committed is still deleted without a commit and without an error.
+Delete no longer reports success when the removal could not be staged. With auto-commit on, `deleteTask` staged the removed file with a catch that ignored every error, because `git add` of a missing file that was never committed fails. The same catch hid real failures: with the repository index held by another process the removal was not staged, the commit step found nothing staged and returned, and `devkit task delete` printed "Deleted task" and exited 0 while nothing was committed. The removal is now staged only when the path has an entry in the index (`getIndexEntries`, the helper the commit code already uses), and a staging error reaches the existing failure path: "Task X was deleted, but committing the change failed: <reason>", exit code 1. A task file that was never committed is still deleted without a commit and without an error.
 
 Tests in src/test/cli-task-delete.test.ts, in a repository outside this one: with `.git/index.lock` present, deleting an archived and committed task that nothing refers to exits 1 with that message, prints no "Deleted task", leaves no file on disk and adds no commit (before the fix this test fails with exit code 0); deleting an archived task that was never committed exits 0 and adds no commit. End to end against the built CLI with the index lock present: before the fix exit 0 and "Deleted task TASK-1" with the removal left uncommitted; after it exit 1 and the message with Git's lock error.
 
@@ -142,8 +142,8 @@ A draft that depended on or referred to a task kept that link when the task was 
 - Scan: the drafts are read with the tasks, and the same link rule applies (`withoutVacatedTaskLinks`), so a URL that merely contains the ID is not a link.
 - Locks: the draft locks are taken with the operation's task locks, tasks first and then drafts, each kind sorted (`FileSystem.withDraftLocks`, the draft counterpart of `withTaskLocks`). They are the locks a draft edit takes, so the two exclude each other. The scan is repeated inside the locks and widens as before. A draft that another process is editing, or that was renamed between the scan and the locks, makes the operation fail before anything changed, as a task in that state does.
 - Write: a draft is saved through `FileSystem.saveDraft`, the save every draft update uses, bound to the ID its file name gives it. That save names the file after the draft's ID and title, so a draft file that was named otherwise is saved under the new name; the old path is returned with the written paths and its removal is staged when Git tracks it (`stageChangedPath`, which also replaces the inline check delete had).
-- Result: `cleanedTaskIds` names the cleaned drafts with the cleaned tasks. `backlog task delete`, `backlog task demote`, the MCP tools and the HTTP demote response report them through the existing "Removed references to X from ..." line and field; no adapter changed.
-- A draft whose ID does not resolve to exactly the file it was read from is left as it is: a damaged file, a file whose name and frontmatter disagree, or an ID that two draft files claim. A draft edit refuses these too, saving one would remove the other claimant, and `backlog doctor` reports them.
+- Result: `cleanedTaskIds` names the cleaned drafts with the cleaned tasks. `devkit task delete`, `devkit task demote`, the MCP tools and the HTTP demote response report them through the existing "Removed references to X from ..." line and field; no adapter changed.
+- A draft whose ID does not resolve to exactly the file it was read from is left as it is: a damaged file, a file whose name and frontmatter disagree, or an ID that two draft files claim. A draft edit refuses these too, saving one would remove the other claimant, and `devkit doctor` reports them.
 - A draft that names the task as its parent still blocks the delete; this change is about dependencies and references only.
 
 Demote: the only change is that a draft holding a link is cleaned and named in the output. Everything else about demote is the same, and its existing tests pass unchanged.

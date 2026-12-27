@@ -16,7 +16,7 @@ ordinal: 168000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GitHub issue #732 requests configurable task priority values beyond the built-in high/medium/low set, for example Very High, High, Medium, Low, Very Low. Backlog.md should allow a project to define its priority list in configuration while preserving the current default priorities for existing projects.
+GitHub issue #732 requests configurable task priority values beyond the built-in high/medium/low set, for example Very High, High, Medium, Low, Very Low. DevKit should allow a project to define its priority list in configuration while preserving the current default priorities for existing projects.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -11,7 +11,7 @@ dependencies: []
 
 ## Description
 
-When using backlog task edit commands to update specific sections (description, acceptance criteria, implementation plan, implementation notes), other sections are being removed or affected. Each section should be updated independently without affecting other sections of the task file.
+When using devkit task edit commands to update specific sections (description, acceptance criteria, implementation plan, implementation notes), other sections are being removed or affected. Each section should be updated independently without affecting other sections of the task file.
 
 ## Acceptance Criteria
 

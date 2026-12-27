@@ -45,7 +45,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Scripts and agents that read `backlog task list --json` get two different records for one task. In a project an entry is the documented compact summary of about 670 bytes. At a workspace root the same command prints the internal task object: `assignee` instead of `assignees`, the whole Markdown body in `rawContent` and an absolute `filePath`, about 2,200 bytes per task. `draft list --json` does the same, and `search --json` names the project `subproject` and prints each project's absolute directory. CLI-INSTRUCTIONS.md promises that raw Markdown and absolute paths are never exposed. A list holds summaries; details come from `task view`.
+Scripts and agents that read `devkit task list --json` get two different records for one task. In a project an entry is the documented compact summary of about 670 bytes. At a workspace root the same command prints the internal task object: `assignee` instead of `assignees`, the whole Markdown body in `rawContent` and an absolute `filePath`, about 2,200 bytes per task. `draft list --json` does the same, and `search --json` names the project `subproject` and prints each project's absolute directory. CLI-INSTRUCTIONS.md promises that raw Markdown and absolute paths are never exposed. A list holds summaries; details come from `task view`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

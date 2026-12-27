@@ -49,7 +49,7 @@ Took over contributor PR #895 (pxmpsdev) in place, rebased onto origin/main and 
 Kept: src/readme.ts now calls generateKanbanBoardWithMetadata directly. Original commit authorship (Ubuntu <ubuntu@projekte.cyou>) preserved, with a Co-authored-by trailer for pxmpsdev.
 
 Dropped:
-- The four BACK-619 doc commits (README.md / ADVANCED-CONFIG.md backlog_directory wording). Their task file 'back-619 - Fix-README-example-for-custom-backlog-directory-...' uses a different filename than the back-619 file already on main, so merging it would put two files under one task ID.
+- The four BACK-619 doc commits (README.md / ADVANCED-CONFIG.md devkit_directory wording). Their task file 'back-619 - Fix-README-example-for-custom-devkit-directory-...' uses a different filename than the back-619 file already on main, so merging it would put two files under one task ID.
 - The [...items] spread in src/board.ts. sortedItems is derived inside generateKanbanBoardWithMetadata from a Map that the same function builds and then discards, so the in-place sort is not observable by any caller; no bug to fix.
 
 Tests: new src/test/readme-board.test.ts (none existed for updateReadmeWithBoard on main) covers marker replacement, idempotent re-run, marker-less append with version suffix, README creation, and that an unrelated .temp-board.md in the working directory is left alone. That last case is the discriminating one: it fails on pre-fix main (ENOENT - the old 'rm -f .temp-board.md' cleanup deleted the user's file) and passes after the change. The other four pass on both revisions, since the old happy path did clean up after itself.

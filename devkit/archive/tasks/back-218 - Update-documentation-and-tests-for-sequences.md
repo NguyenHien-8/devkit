@@ -24,7 +24,7 @@ Ensure users and developers understand how sequences work across all interfaces 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Update Backlog.md documentation (e.g., in backlog/docs/) to explain the concept of sequences, how they are automatically computed from dependencies, and how to view/manipulate them via CLI, TUI and the web UI.
+- [ ] #1 Update DevKit documentation (e.g., in devkit/docs/) to explain the concept of sequences, how they are automatically computed from dependencies, and how to view/manipulate them via CLI, TUI and the web UI.
 - [ ] #2 Update main README.md to document sequences feature and how it enables parallel task execution within each sequence.
 - [ ] #3 Update agent instructions (src/guidelines/agent-guidelines.md) to explain that agents can work on all tasks within a sequence in parallel, as they have no dependencies on each other.
 - [ ] #4 Update CLI help text to include the new sequence command and its options (including --plain).

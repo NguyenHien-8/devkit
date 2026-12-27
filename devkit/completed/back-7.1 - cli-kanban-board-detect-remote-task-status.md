@@ -29,7 +29,7 @@ chosen status.
 
 ## Acceptance Criteria
 
-- [x] `backlog board view` fetches and scans every branch under `origin` for task files.
+- [x] `devkit board view` fetches and scans every branch under `origin` for task files.
 - [x] The displayed status for each task reflects the most recent entry across all branches.
 - [x] Status columns follow the configured order and fall back to the last seen status on conflicts, copying the full frontmatter from the task that provided the displayed status.
 
@@ -44,7 +44,7 @@ Added remote task status detection to the CLI kanban board view. Key technical d
 **Board View Logic (src/cli.ts:428-454):**
 - Fetches latest remote references using `core.gitOps.fetchRemote()`
 - Iterates through all remote branches from `core.gitOps.listRemoteBranches()`
-- For each branch, scans `.backlog/tasks` directory using `core.gitOps.listFilesInTree()`
+- For each branch, scans `.devkit/tasks` directory using `core.gitOps.listFilesInTree()`
 - Retrieves and parses task files using `core.gitOps.showFile()` and `parseTask()`
 - Merges task status based on configured status order - later statuses override earlier ones
 - Preserves all frontmatter (title, assignee, etc.) from the task providing the winning status

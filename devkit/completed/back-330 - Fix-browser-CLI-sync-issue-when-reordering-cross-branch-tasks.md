@@ -42,7 +42,7 @@ Reported in: https://github.com/MrLesk/Backlog.md/issues/444
 
 ### Changes (3 files)
 
-1. **`src/core/backlog.ts`** - Modified `reorderTask()`:
+1. **`src/core/devkit.ts`** - Modified `reorderTask()`:
    - Changed from `this.fs.loadTask()` to `this.getTask()` to find tasks in the content store
    - Added validation to reject reordering tasks with `branch` property
 

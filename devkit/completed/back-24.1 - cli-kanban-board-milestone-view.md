@@ -15,19 +15,19 @@ ordinal: 1000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Add a backlog board view --milestones or -m to view the board based on milestones (non-TTY/markdown output only)
+Add a devkit board view --milestones or -m to view the board based on milestones (non-TTY/markdown output only)
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog board view --milestones` or `-m` outputs milestone-grouped markdown when piped or in non-TTY mode
+- [x] #1 `devkit board view --milestones` or `-m` outputs milestone-grouped markdown when piped or in non-TTY mode
 - [x] #2 Documentation updated if necessary
 <!-- AC:END -->
 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-- Add `-m/--milestones` flag to `backlog board view`
+- Add `-m/--milestones` flag to `devkit board view`
 - Group tasks by milestone (including "No milestone") in milestone view output
 - Update docs/help text for the new flag
 <!-- SECTION:PLAN:END -->

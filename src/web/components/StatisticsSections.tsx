@@ -596,7 +596,7 @@ export function BottlenecksTabView({
 	const healthGroups = {
 		blocked: bottlenecks.blockedTasks,
 		stalled: bottlenecks.stalledWipTasks,
-		stale: bottlenecks.staleBacklogTasks,
+		stale: bottlenecks.staleDevKitTasks,
 		overdue: bottlenecks.overdueTasks,
 	};
 	const filteredHealthItems = healthGroups[healthSlice].items.filter((item) =>
@@ -736,7 +736,7 @@ export function BottlenecksTabView({
 							[
 								["blocked", t("stats.blockedTasks"), bottlenecks.blockedTasks.total],
 								["stalled", t("stats.stalledWip"), bottlenecks.stalledWipTasks.total],
-								["stale", t("stats.staleTasks"), bottlenecks.staleBacklogTasks.total],
+								["stale", t("stats.staleTasks"), bottlenecks.staleDevKitTasks.total],
 								["overdue", t("stats.overdueTasks"), bottlenecks.overdueTasks.total],
 							] as const
 						).map(([key, label, count]) => (

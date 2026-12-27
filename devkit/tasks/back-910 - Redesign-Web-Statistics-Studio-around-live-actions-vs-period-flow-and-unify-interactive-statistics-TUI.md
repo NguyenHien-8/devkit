@@ -22,7 +22,7 @@ ordinal: 490000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Web Statistics currently places windowed totals next to live queue counts without separation, repeats completion percentage across four widgets, uses dual Y-axes on flow trends, leaves chart click-throughs unwired, and hides window-switch fetch errors, while backlog overview still runs legacy 1.x statistics TUI code. Redesign Web Statistics around a live Now action zone (with auto-hidden or collapsible Drafts) above Selected Period Flow with URL-synced click-through drill-downs, and unify backlog overview with the responsive 80x24 interactive Statistics TUI.
+Web Statistics currently places windowed totals next to live queue counts without separation, repeats completion percentage across four widgets, uses dual Y-axes on flow trends, leaves chart click-throughs unwired, and hides window-switch fetch errors, while devkit overview still runs legacy 1.x statistics TUI code. Redesign Web Statistics around a live Now action zone (with auto-hidden or collapsible Drafts) above Selected Period Flow with URL-synced click-through drill-downs, and unify devkit overview with the responsive 80x24 interactive Statistics TUI.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -30,7 +30,7 @@ Web Statistics currently places windowed totals next to live queue counts withou
 - [x] #1 Web Statistics separates Now (live clickable cards for Needs You, Stuck, Risk, and Next, plus a Drafts to triage section hidden when empty and collapsible when non-empty) from Activity in Selected Period, removing the redundant hero completion ring and Done-dominated status donut
 - [x] #2 TrendComboChart uses aligned single-axis panels for Created/Completed bars and Open Scope inventory, HistogramChart and StackedMatrixChart use true-zero proportional geometry, workspace Portfolio table is primary with open-tasks-only Treemap, failed window fetches display an error banner with Retry, and SVG charts support keyboard focus and tabular data fallback
 - [x] #3 Web Statistics syncs window, tab, and cross-filter to URL query params and wires KPI cards, portfolio rows, and chart segments to filtered /tasks routes via React Router navigation
-- [x] #4 backlog overview opens the unified 2.0 Statistics TUI (removing legacy 1.x getTaskStatistics and overview-tui), supporting 80x24 compact layout, [Enter] task inspection via viewTaskEnhanced, in-memory [W] window switching, dynamic window headings, and raw Doc/Decision counts
+- [x] #4 devkit overview opens the unified 2.0 Statistics TUI (removing legacy 1.x getTaskStatistics and overview-tui), supporting 80x24 compact layout, [Enter] task inspection via viewTaskEnhanced, in-memory [W] window switching, dynamic window headings, and raw Doc/Decision counts
 <!-- AC:END -->
 
 ## Definition of Done

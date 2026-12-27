@@ -33,14 +33,14 @@ Implement a configurable prefix system that:
 - Enables future Jira/external system integration (see GitHub issue #392)
 
 ### Related GitHub Issues
-- #392 - Sync between Jira and Backlog.md (would benefit from custom prefixes)
+- #392 - Sync between Jira and DevKit (would benefit from custom prefixes)
 
 ### Scope
 This is a **parent task** that coordinates the refactor across multiple areas. 
 Actual implementation is split into subtasks, each with its own tests and docs.
 
 ### Impact Areas Identified
-1. ID generation & normalization (`src/utils/task-path.ts`, `src/core/backlog.ts`)
+1. ID generation & normalization (`src/utils/task-path.ts`, `src/core/devkit.ts`)
 2. File system operations (`src/file-system/operations.ts`)
 3. Task path resolution (`src/utils/task-path.ts`)
 4. Task sorting (`src/utils/task-sorting.ts`)

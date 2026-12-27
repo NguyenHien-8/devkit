@@ -10,7 +10,7 @@
 # Requirements:
 #   - PowerShell 7+ recommended
 
-$__backlogCompletionScriptBlock = {
+$__devkitCompletionScriptBlock = {
 	param($wordToComplete, $commandAst, $cursorPosition)
 
 	$line = $commandAst.ToString()
@@ -40,4 +40,4 @@ $__backlogCompletionScriptBlock = {
 	}
 }
 
-Register-ArgumentCompleter -Native -CommandName @("devkit", "devkit.exe") -ScriptBlock $__backlogCompletionScriptBlock
+Register-ArgumentCompleter -Native -CommandName @("devkit", "devkit.exe") -ScriptBlock $__devkitCompletionScriptBlock

@@ -12,10 +12,10 @@ dependencies: []
 
 ## Description
 
-Split the current README.md into two separate files: one focused on how to use the Backlog.md CLI, and another covering how to run the project locally for contributors.
+Split the current README.md into two separate files: one focused on how to use the DevKit CLI, and another covering how to run the project locally for contributors.
 
 ## Acceptance Criteria
-- [x] README for users explains how to install and use Backlog.md CLI
+- [x] README for users explains how to install and use DevKit CLI
 - [x] Separate documentation describes how to run the project locally for contributors
 - [x] Both docs link to each other from the repository root
 - [x] Task committed to repository

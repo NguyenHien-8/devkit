@@ -55,20 +55,20 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A release often needs work in several projects of a workspace. Since BACK-1127 a milestone of the workspace can be linked to milestones of the projects, and `backlog milestone list` shows the progress of all of them together. The browser does not show this yet. Someone who wants to work with the tasks of such a release has to open the board of each project, because the page All tasks cannot be limited to a milestone.
+A release often needs work in several projects of a workspace. Since BACK-1127 a milestone of the workspace can be linked to milestones of the projects, and `devkit milestone list` shows the progress of all of them together. The browser does not show this yet. Someone who wants to work with the tasks of such a release has to open the board of each project, because the page All tasks cannot be limited to a milestone.
 
 A task can store an old title instead of the ID of its milestone, and two projects can use the same task ID. So the browser must not decide on its own which tasks belong to a milestone.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 All tasks has a milestone filter with all milestones, no milestone and the top-level rows of `backlog milestone list` for that workspace, active before completed; a milestone of another project also names the project, and a workspace without milestones shows no filter
-- [x] #2 Choosing a milestone shows exactly the tasks that `backlog milestone list` counts for it, in List, Board and Flow, together with the other filters
+- [x] #1 All tasks has a milestone filter with all milestones, no milestone and the top-level rows of `devkit milestone list` for that workspace, active before completed; a milestone of another project also names the project, and a workspace without milestones shows no filter
+- [x] #2 Choosing a milestone shows exactly the tasks that `devkit milestone list` counts for it, in List, Board and Flow, together with the other filters
 - [x] #3 The board of All tasks has the toggle "Milestone lanes" and shows the same lanes as the board of a project, one for each top-level milestone with tasks, and stays read-only
 - [x] #4 The address keeps the chosen milestone as `?milestone=m-0` or `?milestone=docs-site::m-1`, a linked milestone and no milestone can be linked too, and an unknown value shows all milestones
 - [x] #5 The page updates itself when a task or a milestone of any project changes, and sends no request when nothing changed
 - [x] #6 The server counts from the projects it already has open instead of reading all projects from disk again
-- [x] #7 The output of `backlog milestone list --json` does not change
+- [x] #7 The output of `devkit milestone list --json` does not change
 <!-- AC:END -->
 
 ## Definition of Done
@@ -105,5 +105,5 @@ The full suite passed except for the known random test that hard-kills a Git pro
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-All tasks has a milestone filter and milestone lanes that use the counts of `backlog milestone list`. A shared milestone brings together the tasks of all its projects, and milestones of different projects stay separate. The address keeps the milestone, so pages can link to it. The lanes, their toggle and the lane mode are now shared by both boards. Checked with tests over a nested workspace, and by hand in the compiled build: keyboard, long titles, 20 milestones, a phone width, light and dark. The JSON output of the command is identical to the one of main.
+All tasks has a milestone filter and milestone lanes that use the counts of `devkit milestone list`. A shared milestone brings together the tasks of all its projects, and milestones of different projects stay separate. The address keeps the milestone, so pages can link to it. The lanes, their toggle and the lane mode are now shared by both boards. Checked with tests over a nested workspace, and by hand in the compiled build: keyboard, long titles, 20 milestones, a phone width, light and dark. The JSON output of the command is identical to the one of main.
 <!-- SECTION:FINAL_SUMMARY:END -->

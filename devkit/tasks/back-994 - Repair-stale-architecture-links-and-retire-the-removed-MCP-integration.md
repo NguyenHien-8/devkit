@@ -27,31 +27,31 @@ references:
   - output-formats
   - project-setup
   - search
-  - backlog-md
-  - backlog-cli
+  - devkit-md
+  - devkit-cli
 modified_files:
   - groma/actors/ai-coding-agent.md
   - groma/config.json
-  - groma/groups/backlog-cli-mcp.md
+  - groma/groups/devkit-cli-mcp.md
   - groma/project.md
   - >-
-    groma/systems/backlog-md/containers/backlog-cli/components/agent-instructions.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/commands.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/configuration.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/core.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/dependencies.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/mcp-server.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/mcp-tools.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/milestones.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/output-formats.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/project-setup.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/search.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/statistics.md
-  - groma/systems/backlog-md/containers/backlog-cli/components/web-server.md
-  - groma/systems/backlog-md/containers/backlog-cli/container.md
-  - groma/systems/backlog-md/containers/web-ui/components/kanban-board.md
-  - groma/systems/backlog-md/containers/web-ui/components/task-details.md
-  - groma/systems/backlog-md/system.md
+    groma/systems/devkit-md/containers/devkit-cli/components/agent-instructions.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/commands.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/configuration.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/core.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/dependencies.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/mcp-server.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/mcp-tools.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/milestones.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/output-formats.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/project-setup.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/search.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/statistics.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/web-server.md
+  - groma/systems/devkit-md/containers/devkit-cli/container.md
+  - groma/systems/devkit-md/containers/web-ui/components/kanban-board.md
+  - groma/systems/devkit-md/containers/web-ui/components/task-details.md
+  - groma/systems/devkit-md/system.md
   - package.json
 type: bug
 ordinal: 573000
@@ -92,7 +92,7 @@ The saved map points readers to missing files for statistics, milestones and bro
 
 <!-- SECTION:NOTES:BEGIN -->
 AC 1. Installed @groma/scanner-typescript 0.2.7 through Groma in an isolated checkout. The first scan completed in 4.75 seconds. The scanner is pinned in the saved config.
-AC 2 and 3. Verified all eight interactions in the saved graph with groma view. Statistics and milestone links now point to their current commands, loaders and handlers. The board and task reader link to the current card, details, sections and session. Removed ten retired relationships, the two MCP components, their group and the agent link. The map points agents at backlog agent-instructions. No MCP or removed migration references remain in the map.
+AC 2 and 3. Verified all eight interactions in the saved graph with groma view. Statistics and milestone links now point to their current commands, loaders and handlers. The board and task reader link to the current card, details, sections and session. Removed ten retired relationships, the two MCP components, their group and the agent link. The map points agents at devkit agent-instructions. No MCP or removed migration references remain in the map.
 AC 4. Replayed only the 21 affected Groma files into a clean checkout. Repeated scans left those files byte-for-byte identical. The initial 220 scanner additions included eight files now grouped with current owners. The other 212 new records are outside this change. The saved and rescanned graph have no stale relationships. Lint still reports unrelated possible duplicate logic. The embedded architecture and server tests passed (14), as did types and Biome.
 
 The first commit check failed because lint-staged sent groma/config.json to Biome even though biome.json deliberately excludes the Groma folder. Restricted the no-match option to JSON. In an isolated checkout the hook accepted the Groma config and still failed on invalid project JSON. bun run check and a frozen install passed with no lockfile change.

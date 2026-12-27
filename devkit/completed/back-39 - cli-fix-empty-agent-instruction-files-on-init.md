@@ -15,11 +15,11 @@ dependencies: []
 
 ## Description
 
-Backlog init should populate selected agent instruction files with default content instead of creating empty files.
+DevKit init should populate selected agent instruction files with default content instead of creating empty files.
 
 ## Acceptance Criteria
 
-- [x] Selected agent instruction files contain default guideline text after running `backlog init`
+- [x] Selected agent instruction files contain default guideline text after running `devkit init`
 - [x] Automated test verifies non-empty content is written to each created file
 
 ## Implementation Notes

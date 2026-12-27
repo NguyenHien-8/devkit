@@ -33,20 +33,20 @@ Define `bin` script in `package.json` for npm distribution.
 - Proper option parsing with short and long flags (e.g., `-d, --description`)
 
 **Help System:**
-- Main CLI help: `backlog --help` shows all available commands
-- Command-specific help: `backlog task --help`, `backlog doc --help`, etc.
-- Subcommand help: `backlog task create --help` shows create-specific options
+- Main CLI help: `devkit --help` shows all available commands
+- Command-specific help: `devkit task --help`, `devkit doc --help`, etc.
+- Subcommand help: `devkit task create --help` shows create-specific options
 - All help messages include clear descriptions and usage examples
 
 **Build System (package.json:24):**
 - Dual build process: Node.js distribution + standalone executable
-- `bun build --compile` creates platform-specific binary (`cli/backlog`)
+- `bun build --compile` creates platform-specific binary (`cli/devkit`)
 - Node.js wrapper script (`cli/index.js`) for npm distribution
 - Automatic executable permissions (`chmod +x`) for both formats
 
 **NPM Distribution (package.json:6-8):**
 - `bin` field configured to point to `./cli/index.js`
-- Enables global installation via `npm install -g backlog.md`
+- Enables global installation via `npm install -g devkit`
 - Entry point uses ES modules with dynamic import for compatibility
 
 **Testing Coverage:**
@@ -58,7 +58,7 @@ Define `bin` script in `package.json` for npm distribution.
 **Key Features Verified:**
 - Complex argument parsing: multi-flag commands work correctly
 - Help system: comprehensive documentation for all commands
-- Executable compilation: `./cli/backlog --help` functions properly
+- Executable compilation: `./cli/devkit --help` functions properly
 - NPM compatibility: `./cli/index.js` works as distribution entry point
 - Cross-platform: builds succeed and tests pass on current platform
 

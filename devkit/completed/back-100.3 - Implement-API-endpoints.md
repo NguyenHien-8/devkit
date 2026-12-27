@@ -13,7 +13,7 @@ parent_task_id: task-100
 
 ## Description
 
-Create REST API endpoints for tasks, drafts, and board operations. These endpoints will provide a clean interface between the React frontend and the existing Backlog.md Core functionality.
+Create REST API endpoints for tasks, drafts, and board operations. These endpoints will provide a clean interface between the React frontend and the existing DevKit Core functionality.
 
 ## API Design
 

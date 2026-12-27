@@ -37,7 +37,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Opening a document or decision in the browser, with `doc view --json` or with `decision view` also shows which records mention it. For that, Backlog parses the Markdown of every task, document and decision that mentions any document or decision. Parsing is slow: in a project with 1,000 tasks of 5 KB one document takes 1 to 2 seconds to open, with 6,747 tasks of 40 KB more than a minute. The browser gives up before the answer comes. Issue 1420 reports it.
+Opening a document or decision in the browser, with `doc view --json` or with `decision view` also shows which records mention it. For that, DevKit parses the Markdown of every task, document and decision that mentions any document or decision. Parsing is slow: in a project with 1,000 tasks of 5 KB one document takes 1 to 2 seconds to open, with 6,747 tasks of 40 KB more than a minute. The browser gives up before the answer comes. Issue 1420 reports it.
 
 Most of these texts do not contain the ID of the opened record. A search in the plain text shows that without parsing.
 <!-- SECTION:DESCRIPTION:END -->
@@ -86,7 +86,7 @@ The plain text always contains every ID that the parsed text can mention, becaus
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Opening a document or decision no longer parses every task that mentions any document. Backlog looks for the ID in the plain text first and parses the Markdown only when it is there. With 6,747 large tasks, a document opens in 1 second instead of 108.
+Opening a document or decision no longer parses every task that mentions any document. DevKit looks for the ID in the plain text first and parses the Markdown only when it is there. With 6,747 large tasks, a document opens in 1 second instead of 108.
 
 The related tests, types, Biome and Code Hygiene pass. The full test run is left to CI.
 <!-- SECTION:FINAL_SUMMARY:END -->

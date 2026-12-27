@@ -20,11 +20,11 @@ references:
 modified_files:
   - src/cli.ts
   - src/core/archived-task-move.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/mcp/tools/tasks/handlers.ts
   - src/mcp/tools/tasks/index.ts
   - src/mcp/tools/tasks/schemas.ts
-  - .claude/agents/project-manager-backlog.md
+  - .claude/agents/project-manager-devkit.md
   - CLI-INSTRUCTIONS.md
   - README.md
   - src/guidelines/agent-guidelines.md
@@ -64,11 +64,11 @@ Depends on BACK-730: the lifecycle change is delivered in order, first the singl
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog task restore <id>` on an archived task exits zero and moves the task back to the board with the same ID.
-- [x] #2 A restored task behaves like any other task on the board: `backlog task list` shows it and `backlog task edit <id>` changes it.
-- [x] #3 Archived tasks stay read-only: `backlog task edit <id>` on an archived task exits non-zero, leaves the task unchanged, and prints a message that names the restore command instead of reporting that the task was not found.
+- [x] #1 `devkit task restore <id>` on an archived task exits zero and moves the task back to the board with the same ID.
+- [x] #2 A restored task behaves like any other task on the board: `devkit task list` shows it and `devkit task edit <id>` changes it.
+- [x] #3 Archived tasks stay read-only: `devkit task edit <id>` on an archived task exits non-zero, leaves the task unchanged, and prints a message that names the restore command instead of reporting that the task was not found.
 - [x] #4 The MCP server offers the same operation.
-- [x] #5 Command help and the shipped instruction guides (`backlog instructions`) describe how to bring archived work back to the board.
+- [x] #5 Command help and the shipped instruction guides (`devkit instructions`) describe how to bring archived work back to the board.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -98,9 +98,9 @@ Implemented on tasks/back-731-task-restore, stacked on BACK-730. The MCP tool wa
 
 Core: `Core.restoreTask(taskId, autoCommit?)` is the one operation. It loads the record with the archived-only loader delete uses (`loadArchivedTask`), so an ID that two records claim fails closed as ambiguous, a task already on the board throws `TaskNotArchivedError` ("Task X is not archived. It is already on the board.") and an unknown ID returns false. Under the task lock it re-reads the record and moves the file from the folder it is archived in (`archive/tasks` or a leftover `completed/`) to the tasks folder under the same name, with the no-replace move layer 1 built for `doctor --fix` (`moveWithoutReplacing`: a hard link or a recreated symlink, then unlink). A board file with that name is never replaced; restore then fails with "Task X cannot be restored: the board already has a file named ...". A symlinked task file stays a link to the same target. The file is not rewritten, so the task keeps its ID and the status it had. Auto-commit follows the project setting.
 
-Read-only message: `TaskArchivedError`, the one message every surface shows when a change targets an archived task, now reads "Task X is archived. Archived tasks are read-only. Restore it to the board first: backlog task restore X". `TaskNotArchivedError` takes the consequence for its caller, so delete and restore share the loader and each keeps its own second sentence.
+Read-only message: `TaskArchivedError`, the one message every surface shows when a change targets an archived task, now reads "Task X is archived. Archived tasks are read-only. Restore it to the board first: devkit task restore X". `TaskNotArchivedError` takes the consequence for its caller, so delete and restore share the loader and each keeps its own second sentence.
 
-Adapters: `backlog task restore <taskId>` has no options and is built like `task archive` and `task delete`. The MCP `task_restore` tool takes the one-ID input, calls the same core operation, translates the typed refusal and returns the task detail like `task_archive`. No TUI or browser control was added. `backlog doctor` now tells users to restore an archived task before rewriting its dependencies instead of editing the file directly.
+Adapters: `devkit task restore <taskId>` has no options and is built like `task archive` and `task delete`. The MCP `task_restore` tool takes the one-ID input, calls the same core operation, translates the typed refusal and returns the task detail like `task_archive`. No TUI or browser control was added. `devkit doctor` now tells users to restore an archived task before rewriting its dependencies instead of editing the file directly.
 
 Guides and docs: the CLI and MCP overview and finalization guides, the MCP tool reference, agent-guidelines, the project-manager guideline, README and CLI-INSTRUCTIONS say how archived work comes back to the board and that an archived task is restored before it is changed.
 
@@ -136,7 +136,7 @@ Validation progress for the approved membership correction:
 - Bun 1.4.3 and Biome 2.5.15 confirmed. Canonical bun run check:types passed (546 files), bun run check . passed (443 files), build passed, and git diff --check is clean.
 - Compiled CLI smoke passed byte-preserving restore with the same ID/status/name, archived read-only advice, list/edit, help and overview. Compiled MCP stdio smoke passed task_restore tool discovery, restore and restored task_view. The first smoke fixture used an incompatible init option combination; it was corrected before rerunning, with no product change.
 - Confirmed by direct comparison that the exact parent delete body is retained apart from its two restore-aware loader operation arguments; FileSystem operations match exact parent 1fc5a50a.
-- The broad test run produced 281 passing tests across 18 complete files before reaching sandbox-denied doctor fixtures. Their repository tmp projects discover the shared .git allocator, and the denial explicitly named .git/backlog.md/locks/create. Stopped the sandboxed runner and all its child processes, checked for unexpected tracked side effects (none), and reran only affected doctor/local HTTP fixtures with required access: 50 passed, 0 failed. Exclusive-create/move checks separately passed 38 tests across 2 files. ContentStore and delete files not reached in the interrupted run are now running separately.
+- The broad test run produced 281 passing tests across 18 complete files before reaching sandbox-denied doctor fixtures. Their repository tmp projects discover the shared .git allocator, and the denial explicitly named .git/devkit/locks/create. Stopped the sandboxed runner and all its child processes, checked for unexpected tracked side effects (none), and reran only affected doctor/local HTTP fixtures with required access: 50 passed, 0 failed. Exclusive-create/move checks separately passed 38 tests across 2 files. ContentStore and delete files not reached in the interrupted run are now running separately.
 - The contextual architecture review accepted the stable code unchanged: KEEP, no blocker, no further source simplification and no new product decision. Task remains In Progress pending complete proof and root authorization for finalization.
 
 Membership correction proof is complete and code remains stable for the review hold:
@@ -149,7 +149,7 @@ Membership correction proof is complete and code remains stable for the review h
 Finalization evidence for the membership correction (2026-10-15):
 - AC 1: all CLI restore cases and the compiled CLI smoke passed same-ID, byte/status/name-preserving restore.
 - AC 2: CLI restore tests and compiled smoke passed normal list and edit after restore.
-- AC 3: CLI restore tests and compiled smoke passed archived edit refusal naming backlog task restore, with unchanged bytes.
+- AC 3: CLI restore tests and compiled smoke passed archived edit refusal naming devkit task restore, with unchanged bytes.
 - AC 4: MCP task/server suites and compiled MCP stdio smoke passed task_restore and restored task_view.
 - AC 5: CLI guidance/doctor/MCP server suites and compiled help/overview smoke passed shipped restore guidance.
 - DoD 1: canonical bun run check:types and installed bunx --no-install tsc --noEmit passed. DoD 2: canonical bun run check . passed with Biome 2.5.15. DoD 3: 460 distinct tests across 24 focused suites passed, including the new restore eligibility regression and retained parent race/error proofs. Build and compiled CLI/MCP smoke passed with Bun 1.4.3. Sandbox-only fixture failures were inspected and affected suites passed with required access; no fixture side effects or post-review source changes.
@@ -159,7 +159,7 @@ Finalization evidence for the membership correction (2026-10-15):
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-backlog task restore <id> returns archived work to the board with the same ID, status, filename and bytes. Restored tasks can be listed and edited; archived edits name the restore command. CLI/MCP behavior, refusals, links and scoped auto-commit behavior are preserved.
+devkit task restore <id> returns archived work to the board with the same ID, status, filename and bytes. Restored tasks can be listed and edited; archived edits name the restore command. CLI/MCP behavior, refusals, links and scoped auto-commit behavior are preserved.
 
 Archive and restore now use the existing allocator boundary inside their task locks, so an existing child cannot move between the active and archived snapshots of a parent delete scan. Restore retains one complete ContentStore.transitionTask publication. The revised parent cleanup, widening, demotion and applied-deletion error behavior are preserved. By-ID mutations retain their current semantics and arbitrary late relationship edits retain their documented limit.
 

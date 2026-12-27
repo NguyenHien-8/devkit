@@ -14,14 +14,14 @@ ordinal: 245000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Config list keys are parsed textually and silently accept malformed YAML, for example statuses: ["To Do] with a missing closing quote; only default_assignee received the strict YAML-based parsing during BACK-583. Approved direction from Alex (2026-08-08): align all list config keys on the same strict parser and fail fast at startup with a very clear error in the shape "Backlog could not start because ..." naming the config file and the offending key, instead of silently proceeding with a misparsed value.
+Config list keys are parsed textually and silently accept malformed YAML, for example statuses: ["To Do] with a missing closing quote; only default_assignee received the strict YAML-based parsing during BACK-583. Approved direction from Alex (2026-08-08): align all list config keys on the same strict parser and fail fast at startup with a very clear error in the shape "DevKit could not start because ..." naming the config file and the offending key, instead of silently proceeding with a misparsed value.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 All list config keys are parsed with the same strict YAML-based parser as default_assignee
 - [x] #2 A malformed list value aborts startup with a clear error naming the config file and the offending key
-- [x] #3 The error message starts with "Backlog could not start because"
+- [x] #3 The error message starts with "DevKit could not start because"
 - [x] #4 Tests cover malformed values for each list config key
 <!-- AC:END -->
 
@@ -37,7 +37,7 @@ Config list keys are parsed textually and silently accept malformed YAML, for ex
 <!-- SECTION:PLAN:BEGIN -->
 1. Replace the per-key list parsing in src/file-system/operations.ts with one shared strict helper: extract each list key's own YAML block (generalized from extractDefinitionOfDoneYaml) and parse it with Bun.YAML, the same parser default_assignee got in BACK-583. Per-key blocks mean one malformed key can no longer silently change how another key parses.
 2. Delete the textual fallback parseInlineConfigList and the whole-document matter() list parse; keep the accepted shapes exactly as today (inline array, block sequence, empty value, number coercion, quoted commas) so every currently-valid config parses to identical values.
-3. Throw a single clear error when YAML rejects a list key's block: 'Backlog could not start because <config path> has an invalid value for "<key>": <yaml reason>. Edit that key so its value is valid YAML, then run the command again.'
+3. Throw a single clear error when YAML rejects a list key's block: 'DevKit could not start because <config path> has an invalid value for "<key>": <yaml reason>. Edit that key so its value is valid YAML, then run the command again.'
 4. Restructure FileSystem.loadConfig so I/O failures still return null but parse errors propagate instead of being swallowed by the catch-all.
 5. Fold parseAssigneeConfigValue into the shared helper and drop the now-redundant default_assignee check in src/utils/config-watcher.ts (parseConfig already rejects malformed values, so the watcher keeps the last good config).
 6. Verify each entry point surfaces the message rather than a raw stack: CLI (non-zero exit), TUI/board, web server, MCP start; fix only the presentation sites that dump the error object.
@@ -50,9 +50,9 @@ Config list keys are parsed textually and silently accept malformed YAML, for ex
 <!-- SECTION:NOTES:BEGIN -->
 Implementation: src/file-system/operations.ts now parses every list config key through one shared strict helper. extractConfigKeyYaml() pulls out just that key's YAML block (its key: line plus continuation lines, stopping at the next key at the same or lower indent) and parseConfigListValue() parses that block with Bun.YAML, the same parser default_assignee got in BACK-583. Deleted parseInlineConfigList (the textual comma/quote split) and the whole-document matter() list parse; parseAssigneeConfigValue is folded into the shared helper. Because each key is parsed in isolation, one malformed key can no longer silently downgrade another key's parse. extractDefinitionOfDoneYaml was replaced by the shared extractor, removing the duplicated block-extraction loop.
 
-On a value YAML rejects, configValueError() throws: 'Backlog could not start because <config path> has an invalid value for "<key>": <yaml reason>. Edit that key so its value is valid YAML, then run the command again.' FileSystem.loadConfig was restructured so I/O failures still return null but parse errors propagate instead of being swallowed by the old catch-all. cli.ts gained reportCommandFailure(), replacing nine duplicated console.error(summary, err) + process.exitCode = 1 pairs; it prints a config error as written (via the new isConfigValueError predicate) and keeps the stack for genuinely unexpected errors.
+On a value YAML rejects, configValueError() throws: 'DevKit could not start because <config path> has an invalid value for "<key>": <yaml reason>. Edit that key so its value is valid YAML, then run the command again.' FileSystem.loadConfig was restructured so I/O failures still return null but parse errors propagate instead of being swallowed by the old catch-all. cli.ts gained reportCommandFailure(), replacing nine duplicated console.error(summary, err) + process.exitCode = 1 pairs; it prints a config error as written (via the new isConfigValueError predicate) and keeps the stack for genuinely unexpected errors.
 
-Backward compatibility evidence: a 38-case parse matrix (inline arrays, block sequences, bare keys, empty arrays, quoted commas, unquoted scalars in arrays, numbers, trailing comments, CRLF, tab indentation, comments inside blocks, duplicate keys, legacy definition_of_done backslashes) produced byte-identical results before and after; the only diffs are the malformed cases, which now fail fast. 'backlog config list' output against this repo's own config.yml is byte-identical before and after.
+Backward compatibility evidence: a 38-case parse matrix (inline arrays, block sequences, bare keys, empty arrays, quoted commas, unquoted scalars in arrays, numbers, trailing comments, CRLF, tab indentation, comments inside blocks, duplicate keys, legacy definition_of_done backslashes) produced byte-identical results before and after; the only diffs are the malformed cases, which now fail fast. 'devkit config list' output against this repo's own config.yml is byte-identical before and after.
 
 Entry points verified live in a scratch project with statuses: ["To Do, "In Progress", "Done"]: task list, task <id>, task edit, search, board, config get/set/list, overview, cleanup, agents, browser (web server) and mcp start all exit non-zero and print the single clear message with no stack trace. --version, --help and instructions still work, since they do not read config. The config watcher keeps the last good config instead of publishing a rejected one (covered by existing watcher and server tests).
 
@@ -78,11 +78,11 @@ Validation on the final head: bunx tsc --noEmit clean, bun run check . clean (36
 
 Second review cycle (Codex, 8 P2 threads on PR #877). Triaged each against origin/main before believing it.
 
-Fixed (5) MCP startup prefix: src/commands/mcp.ts printed 'Failed to start MCP server: Backlog could not start because ...', so the required phrase was not at the start. Config value errors are now printed as written.
+Fixed (5) MCP startup prefix: src/commands/mcp.ts printed 'Failed to start MCP server: DevKit could not start because ...', so the required phrase was not at the start. Config value errors are now printed as written.
 
 Fixed (6) MCP fallback root: upgradeToProject loaded the config after reinitializing to a candidate root, so a rejected value escaped, aborted the whole roots loop at the outer catch, and left the server pointed at the bad root with fallback registrations. It now restores the previous root, logs the skip, and continues with the remaining roots, exactly like the existing no-config branch. New test in src/test/mcp-roots-discovery.test.ts; confirmed non-vacuous (without the fix the client sees tools: []).
 
-Fixed (7) bare CLI: bare 'backlog' and 'backlog --plain' caught the error in the pre-dispatch probe and printed 'This directory is not initialized for Backlog.md.' with exit 0, actively misdiagnosing an initialized project. Config value errors now print and exit non-zero.
+Fixed (7) bare CLI: bare 'devkit' and 'devkit --plain' caught the error in the pre-dispatch probe and printed 'This directory is not initialized for DevKit.' with exit 0, actively misdiagnosing an initialized project. Config value errors now print and exit non-zero.
 
 Fixed (8) Core.ensureConfigLoaded: it suppressed the error, so 'draft list --plain' with no drafts took its empty-list fast path and exited 0 with 'No drafts found.'. It now rethrows config value errors and still suppresses the recoverable git-configuration failures it exists for.
 
@@ -116,13 +116,13 @@ Verification: a 14-case risk probe covering same-indent and indented sequence it
 
 Two differences from main worth recording, both in already-accepted families: with a malformed unknown key present, quoted commas in another list key are now read as YAML rather than comma-split (['a, b'] instead of ['a','b']), and where the affected key used a block sequence main silently fell back to default statuses while the branch now returns the configured value.
 
-New regression test 'does not blame a valid list key for a malformed value under a key Backlog does not read' covers four unread key spellings, the block-sequence variant, the still-fails-fast case, and the colon-bearing sequence item. Confirmed non-vacuous: reverting only the pattern reproduces the reported ConfigValueError blaming statuses.
+New regression test 'does not blame a valid list key for a malformed value under a key DevKit does not read' covers four unread key spellings, the block-sequence variant, the still-fails-fast case, and the colon-bearing sequence item. Confirmed non-vacuous: reverting only the pattern reproduces the reported ConfigValueError blaming statuses.
 
 Validation: bunx tsc --noEmit clean, bun run check . clean, targeted batch of the ten touched test files 155 pass / 0 fail.
 
 Fourth review round: config-error propagation class sweep.
 
-Findings 13 and 14 reproduced exactly. 'draft promote draft-1' exited 0 printing 'Draft draft-1 not found.' while the draft was still on disk, because promoteDraft's catch converted the propagated ConfigValueError to false. 'draft archive draft-1' printed the right message and exited 1 but had already moved the file: backlog/drafts lost the draft and backlog/archive/drafts gained it, so a retry would report it missing.
+Findings 13 and 14 reproduced exactly. 'draft promote draft-1' exited 0 printing 'Draft draft-1 not found.' while the draft was still on disk, because promoteDraft's catch converted the propagated ConfigValueError to false. 'draft archive draft-1' printed the right message and exited 1 but had already moved the file: devkit/drafts lost the draft and devkit/archive/drafts gained it, so a retry would report it missing.
 
 Finding 12 refuted per the stated criterion. For the compound shape (statuses anchor + labels alias + malformed custom-setting) origin/main produced statuses=default and labels=[], silently discarding both configured values rather than handling it correctly end to end. The coordinator's hypothesis of a literal '*workflow' string was not what happened: main's line fallback rejects both '&workflow [...]' and '*workflow' because neither starts with a bracket, so both keys were simply lost. The branch fails fast with a clear error whose named key can be the alias rather than the true offender, which is the already-accepted compound-diagnostics limitation.
 
@@ -134,7 +134,7 @@ Four fixes, all minimal: promoteDraft now rethrows ConfigValueError alongside th
 
 Verified safe without changes, from sweep evidence rather than reasoning: milestone rename and remove, task archive, task demote, task edit (status, title, ordinal, milestone), task create, draft create, doc create, decision create, doctor --fix, cleanup, config set, agents --update-instructions, and every read surface. 'doc list' and 'decision list' still exit 0 on a malformed config because they never read config at all; nothing is swallowed there, and adding a config read purely to make them fail would be scope creep, so they are recorded as out of class.
 
-New regression test asserts all four fixed commands exit non-zero, carry the clear message, never say 'not found', and leave the backlog file tree byte-identical. Confirmed non-vacuous: reverting the core and handler changes fails it.
+New regression test asserts all four fixed commands exit non-zero, carry the clear message, never say 'not found', and leave the devkit file tree byte-identical. Confirmed non-vacuous: reverting the core and handler changes fails it.
 
 Validation: bunx tsc --noEmit clean, bun run check . clean, 51-case parse matrix unchanged, targeted batch 189 pass / 0 fail across 11 files plus 65 pass / 0 fail across the six milestone and draft lifecycle files, and both sweep passes now report PASS with no mutation for every config-reading surface.
 <!-- SECTION:NOTES:END -->
@@ -142,5 +142,5 @@ Validation: bunx tsc --noEmit clean, bun run check . clean, 51-case parse matrix
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-All list config keys (statuses, labels, types, priorities, default_assignee) now parse through one shared strict YAML helper that reads each key's own block with Bun.YAML, replacing the textual comma/quote split and the whole-document parse whose failure silently degraded every list key. A value YAML rejects aborts with 'Backlog could not start because <config path> has an invalid value for "<key>": ...' instead of proceeding with a guessed value; loadConfig propagates it and cli.ts prints it without a stack trace. Verified with a 38-case parse matrix that is byte-identical for every valid config, identical 'config list' output against this repo's config, live checks that CLI, TUI, web server and MCP entry points all exit non-zero with the same message, new tests covering a malformed value for each of the five list keys plus cross-key isolation and a CLI exit-code check, and bun run test 2062 pass / 0 fail.
+All list config keys (statuses, labels, types, priorities, default_assignee) now parse through one shared strict YAML helper that reads each key's own block with Bun.YAML, replacing the textual comma/quote split and the whole-document parse whose failure silently degraded every list key. A value YAML rejects aborts with 'DevKit could not start because <config path> has an invalid value for "<key>": ...' instead of proceeding with a guessed value; loadConfig propagates it and cli.ts prints it without a stack trace. Verified with a 38-case parse matrix that is byte-identical for every valid config, identical 'config list' output against this repo's config, live checks that CLI, TUI, web server and MCP entry points all exit non-zero with the same message, new tests covering a malformed value for each of the five list keys plus cross-key isolation and a CLI exit-code check, and bun run test 2062 pass / 0 fail.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -20,7 +20,7 @@ Codex review on PR 358 notes that serializer only updates the acceptance-criteri
 <!-- AC:BEGIN -->
 - [x] #1 Serializer updates the acceptance criteria section even when the list is empty, removing the block from the task file.
 - [x] #2 Add or update automated coverage to confirm removing all acceptance criteria leaves no acceptance-criteria section in saved markdown.
-- [x] #3 Verify backlog task edit removing all acceptance criteria no longer leaves stale content.
+- [x] #3 Verify devkit task edit removing all acceptance criteria no longer leaves stale content.
 <!-- AC:END -->
 
 

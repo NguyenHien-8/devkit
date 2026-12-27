@@ -147,7 +147,7 @@ Verification evidence:
 - `bun run check src/web/components/TaskList.tsx src/web/utils/date-display.ts src/web/utils/date-display.test.ts` -> PASS (Biome check clean).
 - `bun run check .` -> PASS (Biome check clean).
 - `bunx tsc --noEmit` -> FAIL due pre-existing unrelated errors in `src/cli.ts:298` and `src/cli.ts:299` (`arg` possibly undefined).
-- Baseline confirmation run in primary repo (`/Users/alex/projects/Backlog.md`): `bunx tsc --noEmit` reports the same `src/cli.ts` errors, indicating this is not introduced by BACK-348 changes.
+- Baseline confirmation run in primary repo (`/Users/alex/projects/DevKit`): `bunx tsc --noEmit` reports the same `src/cli.ts` errors, indicating this is not introduced by BACK-348 changes.
 - `bun test` run completed with exit code 0 in this environment; output still includes `runtime-cwd.test.ts` path-normalization assertions showing `/var/...` vs `/private/var/...` mismatch, which appears environment-specific and unrelated to BACK-348 files.
 
 PR opened: https://github.com/MrLesk/Backlog.md/pull/541
@@ -176,7 +176,7 @@ Verification evidence:
 - `bun test src/web/utils/date-display.test.ts` -> pass (9 passed, 0 failed).
 - `bun run check src/web/components/TaskList.tsx src/web/utils/date-display.ts src/web/utils/date-display.test.ts` -> pass.
 - `bun run check .` -> pass.
-- `bunx tsc --noEmit` -> reports pre-existing unrelated errors in `src/cli.ts:298` and `src/cli.ts:299` (`arg` possibly undefined); baseline check in `/Users/alex/projects/Backlog.md` shows the same output.
+- `bunx tsc --noEmit` -> reports pre-existing unrelated errors in `src/cli.ts:298` and `src/cli.ts:299` (`arg` possibly undefined); baseline check in `/Users/alex/projects/DevKit` shows the same output.
 - `bun test` -> command exits 0 in this environment; output includes existing `runtime-cwd.test.ts` `/var` vs `/private/var` path-normalization assertion noise unrelated to BACK-348 files.
 
 PR:

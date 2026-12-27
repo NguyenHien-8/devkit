@@ -29,7 +29,7 @@ The server module will use Bun's native `Bun.serve()` API to create a high-perfo
 
 **Core Functionality:**
 
-- Create a `BacklogServer` class in `src/server/index.ts`
+- Create a `task listserver` class in `src/server/index.ts`
 - Accept configuration options: port, host, development mode
 - Integrate with existing Core class for task operations
 - Provide start/stop lifecycle methods

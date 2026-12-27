@@ -19,7 +19,7 @@ Introduce an **Implementation Plan** section in task files so humans and AI agen
 ## Acceptance Criteria
 
 - [x] Task template includes a `## Implementation Plan` section before `Implementation Notes`.
-- [x] `.backlog/tasks/readme.md` updated with the new section in the example template.
+- [x] `.devkit/tasks/readme.md` updated with the new section in the example template.
 - [x] Guidelines (`AGENTS.md` etc.) mention drafting an Implementation Plan.
 - [x] CLI `task create` and `task edit` accept `--plan` / `-p` to populate the section.
 - [x] README / CLI help documents the new option.
@@ -51,7 +51,7 @@ Introduce an **Implementation Plan** section in task files so humans and AI agen
 
 ### Files Modified
 1. **Core Implementation**: src/cli.ts, src/markdown/serializer.ts
-2. **Documentation**: .backlog/tasks/readme.md, AGENTS.md, CLAUDE.md, .cursorrules
+2. **Documentation**: .devkit/tasks/readme.md, AGENTS.md, CLAUDE.md, .cursorrules
 3. **Source Guidelines**: src/guidelines/AGENTS.md, src/guidelines/CLAUDE.md, src/guidelines/.cursorrules.md
 4. **Tests**: src/test/implementation-plan.test.ts (new file)
 

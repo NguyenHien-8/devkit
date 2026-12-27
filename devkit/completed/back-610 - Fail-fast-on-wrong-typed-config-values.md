@@ -14,12 +14,12 @@ ordinal: 249000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Follow-up to BACK-606 by owner decision (Alex, 2026-08-08: "strict"). Wrong-typed but syntactically valid YAML config values, for example statuses: To Do (a scalar where a list belongs) or default_assignee: {name: "@alice"}, are currently silently ignored with defaults applied. They must instead abort startup with the same clear error shape BACK-606 established ("Backlog could not start because <file> has an invalid value for <key>: ..."). BACK-606 left two hooks for this: the return-undefined branches in parseConfigListValue in src/file-system/operations.ts become throws, and the interim parity check in src/utils/config-watcher.ts (marked with a pending-owner-decision comment) becomes removable because the parser then rejects wrong types for every surface.
+Follow-up to BACK-606 by owner decision (Alex, 2026-08-08: "strict"). Wrong-typed but syntactically valid YAML config values, for example statuses: To Do (a scalar where a list belongs) or default_assignee: {name: "@alice"}, are currently silently ignored with defaults applied. They must instead abort startup with the same clear error shape BACK-606 established ("DevKit could not start because <file> has an invalid value for <key>: ..."). BACK-606 left two hooks for this: the return-undefined branches in parseConfigListValue in src/file-system/operations.ts become throws, and the interim parity check in src/utils/config-watcher.ts (marked with a pending-owner-decision comment) becomes removable because the parser then rejects wrong types for every surface.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 A wrong-typed value for any list config key aborts startup with the "Backlog could not start because" error naming the key
+- [x] #1 A wrong-typed value for any list config key aborts startup with the "DevKit could not start because" error naming the key
 - [x] #2 The config watcher rejects wrong-typed edits via the shared parser; the interim per-key parity check is removed
 - [x] #3 Valid configs and the malformed-YAML error paths from BACK-606 are unchanged
 - [x] #4 Tests cover a wrong-typed value per list key at startup and via the watcher
@@ -35,7 +35,7 @@ Follow-up to BACK-606 by owner decision (Alex, 2026-08-08: "strict"). Wrong-type
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. In src/file-system/operations.ts, split the error builder so it can state a type problem as well as a YAML syntax problem: configValueError keeps the established 'Backlog could not start because <file> has an invalid value for "<key>": <problem>. <remedy>' shape, with the remedy matching the problem (valid YAML vs a YAML list).
+1. In src/file-system/operations.ts, split the error builder so it can state a type problem as well as a YAML syntax problem: configValueError keeps the established 'DevKit could not start because <file> has an invalid value for "<key>": <problem>. <remedy>' shape, with the remedy matching the problem (valid YAML vs a YAML list).
 2. Convert the return-undefined branches of parseConfigListValue into a throw naming the type: a scalar, number, boolean or mapping where a list belongs. Keep the two branches that are not wrong types: an explicit empty value (key: with no value) still leaves the key unset, and default_assignee still accepts a single scalar name.
 3. Remove the interim parity check in src/utils/config-watcher.ts marked pending the owner decision, keeping the comment that explains why default_assignee is not in ARRAY_CONFIG_KEYS. The shared parser now rejects wrong types before the watcher's usability check, so the last good config is still retained.
 4. Verify the 51-case parse matrix: byte-identical for every valid shape, with changes confined to the wrong-typed rows that are the point of this task. Report any other row that moves.
@@ -48,7 +48,7 @@ Follow-up to BACK-606 by owner decision (Alex, 2026-08-08: "strict"). Wrong-type
 <!-- SECTION:NOTES:BEGIN -->
 Implementation: the two hooks BACK-606 left, nothing else.
 
-src/file-system/operations.ts. The error builder now takes a problem and a remedy so a type failure reads as sensibly as a syntax failure, with the same 'Backlog could not start because <file> has an invalid value for "<key>": <problem>. <remedy>' shape. configSyntaxError keeps the YAML wording ('Edit that key so its value is valid YAML'); configTypeError states the mismatch ('expected a list, got a scalar') and a matching remedy ('Edit that key so its value is a list'). default_assignee says 'a list or a single name' because a single name is its legacy spelling. The return-undefined branches of parseConfigListValue are now a single throw at the end, so the function returns undefined only for a key that is absent or explicitly empty.
+src/file-system/operations.ts. The error builder now takes a problem and a remedy so a type failure reads as sensibly as a syntax failure, with the same 'DevKit could not start because <file> has an invalid value for "<key>": <problem>. <remedy>' shape. configSyntaxError keeps the YAML wording ('Edit that key so its value is valid YAML'); configTypeError states the mismatch ('expected a list, got a scalar') and a matching remedy ('Edit that key so its value is a list'). default_assignee says 'a list or a single name' because a single name is its legacy spelling. The return-undefined branches of parseConfigListValue are now a single throw at the end, so the function returns undefined only for a key that is absent or explicitly empty.
 
 Two branches deliberately kept, since they are valid rather than wrong-typed: 'key:' with no value still leaves the key unset (bare 'statuses:' still falls back to defaults, 'default_assignee:' still clears), and default_assignee still accepts a single scalar name. Numbers inside a list are still coerced to their written form rather than rejected.
 
@@ -58,7 +58,7 @@ Matrix: the 51-case parse matrix moved on exactly three rows, all wrong-typed an
 
 Wrong-type coverage verified per key: scalar, mapping, number and boolean rejected for statuses, labels, types and priorities; mapping, number and boolean rejected for default_assignee, which still accepts a scalar.
 
-Entry points spot-checked with a wrong-typed value ('statuses: To Do') against the BACK-606 sweep table: task list, board, config list, task create, draft promote, draft archive, bare backlog --plain and mcp start all exit non-zero, lead with the established prefix, carry the 'expected a list, got a scalar' detail, and leave the backlog file tree unchanged.
+Entry points spot-checked with a wrong-typed value ('statuses: To Do') against the BACK-606 sweep table: task list, board, config list, task create, draft promote, draft archive, bare devkit --plain and mcp start all exit non-zero, lead with the established prefix, carry the 'expected a list, got a scalar' detail, and leave the devkit file tree unchanged.
 
 Validation: bunx tsc --noEmit clean, bun run check . clean, targeted batch 174 pass / 0 fail across 12 files.
 

@@ -30,7 +30,7 @@ Issue #1118 reports that v1.54.0 source and Nix builds show 1.53.0. Alex creates
 <!-- AC:BEGIN -->
 - [x] #1 For future releases, the newly created vX.Y.Z tag points to the selected release tree plus only the package.json version change to X.Y.Z before any build.
 - [x] #2 The repository Nix package version and source-built CLI output agree with the prepared release tag.
-- [x] #3 An explicit BACKLOG_BUILD_VERSION override, ordinary main development builds, and existing platform publish and verification behavior remain intact.
+- [x] #3 An explicit DEVKIT_BUILD_VERSION override, ordinary main development builds, and existing platform publish and verification behavior remain intact.
 - [x] #4 Tag preparation uses exact expected ref and commit checks. After a tag push succeeds and dispatch fails, the same run can retry dispatch of only its own prepared version-only child without another commit or tag push; unrelated moved tags remain rejected.
 - [x] #5 Published provenance identifies the same prepared source commit used by the release builds.
 <!-- AC:END -->

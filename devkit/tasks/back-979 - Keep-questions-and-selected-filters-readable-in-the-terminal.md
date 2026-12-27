@@ -46,7 +46,7 @@ Answering ORB-1 Q1 hides the question after a clipped one-line preview, so a per
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Reproduce in the terminal with Orbit's real question and Backlog's milestone filter. Inspect existing interaction coverage and the widgets' wrapping and scrolling support.
+1. Reproduce in the terminal with Orbit's real question and DevKit's milestone filter. Inspect existing interaction coverage and the widgets' wrapping and scrolling support.
 2. Keep the question visible above the input, with access to overflow, and leave the stored answer and the other prompts unchanged. Reserve width for the milestone option and fit longer filter values without losing the arrow.
 3. Exercise cancel, save, narrow and wide layouts, and run the interactive, type and Biome checks.
 <!-- SECTION:PLAN:END -->
@@ -54,7 +54,7 @@ Answering ORB-1 Q1 hides the question after a clipped one-line preview, so a per
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-In an 80 × 24 terminal the old picker hid its footer and the answer input hid the selected question. Reserved space for the title and footer in both pickers, kept the question separate from the input, and made overflowing question text scroll with Page Up and Page Down. Verified short and multi-line answers, ask, cancel, and save in an isolated Orbit board. The saved answer contains only the typed reply. In the Backlog project, Tasks and Kanban now show No milestone and the arrow, long values retain the arrow at 136 columns, and the label picker accepts mouse Apply and Cancel at 80 columns. Bun and TypeScript checks, Biome, 110 focused tests and all 11 interactive tests passed. Code Hygiene reported no findings in the changed lines.
+In an 80 × 24 terminal the old picker hid its footer and the answer input hid the selected question. Reserved space for the title and footer in both pickers, kept the question separate from the input, and made overflowing question text scroll with Page Up and Page Down. Verified short and multi-line answers, ask, cancel, and save in an isolated Orbit board. The saved answer contains only the typed reply. In the DevKit project, Tasks and Kanban now show No milestone and the arrow, long values retain the arrow at 136 columns, and the label picker accepts mouse Apply and Cancel at 80 columns. Bun and TypeScript checks, Biome, 110 focused tests and all 11 interactive tests passed. Code Hygiene reported no findings in the changed lines.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

@@ -17,12 +17,12 @@ references:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Mitigate optional dependency race by publishing platform-specific binary packages before publishing the main `backlog.md` package, so installs won't fail when binaries lag behind the main publish.
+Mitigate optional dependency race by publishing platform-specific binary packages before publishing the main `devkit` package, so installs won't fail when binaries lag behind the main publish.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Release workflow publishes platform binary packages before the main `backlog.md` npm package.
+- [x] #1 Release workflow publishes platform binary packages before the main `devkit` npm package.
 - [x] #2 Install sanity checks still run after both publishes.
 - [x] #3 Workflow ordering is updated without removing existing build steps.
 <!-- AC:END -->

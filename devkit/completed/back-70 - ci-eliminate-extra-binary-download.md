@@ -14,12 +14,12 @@ dependencies: []
 
 ## Description
 
-Review the CI and release workflows to package platform-specific binaries directly through npm. The goal is to let users run `bun add -g backlog.md` on any platform and receive the correct compiled binary without a separate download step. The current solution downloads the binary from GitHub releases because bundling all binaries would exceed npm's size limit (~80MB each).
+Review the CI and release workflows to package platform-specific binaries directly through npm. The goal is to let users run `bun add -g devkit` on any platform and receive the correct compiled binary without a separate download step. The current solution downloads the binary from GitHub releases because bundling all binaries would exceed npm's size limit (~80MB each).
 
 ## Acceptance Criteria
 
 - [x] Release workflow builds and publishes one npm package per platform containing its binary only.
-- [x] The main `backlog.md` package depends on the correct platform package so installation pulls the binary automatically.
+- [x] The main `devkit` package depends on the correct platform package so installation pulls the binary automatically.
 - [x] Documentation explains the simplified global install.
 
 ## Implementation Notes
@@ -35,4 +35,4 @@ Changes made:
 - Removed old download scripts (`cli-download.cjs` and `getBinaryName.cjs`) that are no longer needed
 - The CLI wrapper (`scripts/cli.cjs`) already properly resolves platform packages
 
-The solution allows users to install with `npm i -g backlog.md` or `bun add -g backlog.md` and automatically get the correct platform binary through npm's optional dependencies mechanism.
+The solution allows users to install with `npm i -g devkit` or `bun add -g devkit` and automatically get the correct platform binary through npm's optional dependencies mechanism.

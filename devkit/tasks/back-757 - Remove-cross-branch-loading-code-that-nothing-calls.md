@@ -52,7 +52,7 @@ Several pieces of the cross-branch loading code have no production caller, and o
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Confirmed production callers for every listed item: removed src/core/cross-branch-tasks.ts (moving TaskDirectoryType to src/core/task-identity-index.ts), removed uncalled listRemoteBranches, listRecentRemoteBranches, listLocalBranches, and getFileLastModifiedBranch from src/git/operations.ts (and dead includeBranchMeta param from Core.listTasksWithMetadata), removed uncalled filter param from FileSystem.listTasks, replaced duplicated filter block in ContentStore.getTasks with shared applyTaskFilters (retaining ContentStore.getTasks(filter) for its production caller Core.moveTasksToColumn in src/core/backlog.ts), and removed BackgroundLoader from src/ui/view-switcher.ts so the TUI task list no longer triggers an unused cross-branch load or remote fetch.
+Confirmed production callers for every listed item: removed src/core/cross-branch-tasks.ts (moving TaskDirectoryType to src/core/task-identity-index.ts), removed uncalled listRemoteBranches, listRecentRemoteBranches, listLocalBranches, and getFileLastModifiedBranch from src/git/operations.ts (and dead includeBranchMeta param from Core.listTasksWithMetadata), removed uncalled filter param from FileSystem.listTasks, replaced duplicated filter block in ContentStore.getTasks with shared applyTaskFilters (retaining ContentStore.getTasks(filter) for its production caller Core.moveTasksToColumn in src/core/devkit.ts), and removed BackgroundLoader from src/ui/view-switcher.ts so the TUI task list no longer triggers an unused cross-branch load or remote fetch.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

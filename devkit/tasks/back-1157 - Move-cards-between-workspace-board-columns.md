@@ -22,7 +22,7 @@ modified_files:
   - src/test/workspace-board.test.ts
   - src/web/components/BoardColumn.tsx
   - src/web/components/WorkspaceBoard.tsx
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/types/index.ts
   - src/utils/status-callback.ts
   - src/core/task-lifecycle.ts

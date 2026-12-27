@@ -14,7 +14,7 @@ parent_task_id: task-308
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Research available completion frameworks and patterns to determine the best implementation approach for backlog CLI.
+Research available completion frameworks and patterns to determine the best implementation approach for devkit CLI.
 
 Evaluate:
 - Commander.js built-in completion support

@@ -16,7 +16,7 @@ parent_task_id: task-308
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Create fish completion script for the backlog CLI that provides tab completion for commands, subcommands, and options.
+Create fish completion script for the devkit CLI that provides tab completion for commands, subcommands, and options.
 
 The script should follow fish completion conventions and support:
 - Completion of top-level commands
@@ -27,9 +27,9 @@ The script should follow fish completion conventions and support:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Fish completion script created (backlog.fish)
+- [x] #1 Fish completion script created (devkit.fish)
 - [x] #2 Top-level commands complete correctly
-- [x] #3 Subcommands complete for 'backlog task', 'backlog doc', etc.
+- [x] #3 Subcommands complete for 'devkit task', 'devkit doc', etc.
 - [x] #4 Flags and options complete with descriptions
 - [x] #5 Script follows fish completion conventions
 - [x] #6 Tested in fish 3.x

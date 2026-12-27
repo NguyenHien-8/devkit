@@ -319,10 +319,10 @@ function appendFlowSection(
 
 	const wipMedian = formatDurationHoursOrDays(timings.activeWipAge.medianHours, timings.activeWipAge.medianDays);
 	const wipMax = formatDurationHoursOrDays(timings.activeWipAge.maxHours, timings.activeWipAge.maxDays);
-	const backlogMedian = formatDurationHoursOrDays(timings.backlogAge.medianHours, timings.backlogAge.medianDays);
+	const devkitMedian = formatDurationHoursOrDays(timings.devkitAge.medianHours, timings.devkitAge.medianDays);
 	const pruneNote = rigor.pruneCandidatesCount > 0 ? ` · ${rigor.pruneCandidatesCount} >90d unassigned` : "";
 	lines.push(
-		`  Active WIP Age: median ${wipMedian} · max ${wipMax} (${summary.stalledWipCount} stale >14d) · DevKit median ${backlogMedian} (${summary.staleBacklogCount} stale >30d${pruneNote})`,
+		`  Active WIP Age: median ${wipMedian} · max ${wipMax} (${summary.stalledWipCount} stale >14d) · DevKit median ${devkitMedian} (${summary.staleDevKitCount} stale >30d${pruneNote})`,
 	);
 
 	lines.push("", "Status & Priority Breakdown:");

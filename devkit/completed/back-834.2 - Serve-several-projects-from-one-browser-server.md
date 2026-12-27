@@ -86,12 +86,12 @@ This subtask changes the server and the plumbing of the web client. The pages a 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 The backlog browser command started for a workspace serves every listed project from one port, with one core per project.
+- [x] #1 The devkit browser command started for a workspace serves every listed project from one port, with one core per project.
 - [x] #2 Every API route and every WebSocket message that refers to project data names its project.
 - [x] #3 A request that names a project that is not in the workspace, or names none where one is required, fails with a clear error and changes nothing.
 - [x] #4 A change is applied by the core of the project that owns the record, and a change in one project never touches the files of another.
 - [x] #5 A file change in one project updates the pages that show that project and does not refresh pages that show another.
-- [x] #6 The backlog browser command started in a project without a workspace keeps its current addresses and behavior, so existing links and bookmarks work.
+- [x] #6 The devkit browser command started in a project without a workspace keeps its current addresses and behavior, so existing links and bookmarks work.
 - [x] #7 The browser request validation from BACK-806 applies to every route, and the settings of one project cannot be changed through another.
 - [x] #8 Tests start one server over two projects that share a task prefix and cover reads, a change, a live update and an unknown project.
 <!-- AC:END -->
@@ -106,9 +106,9 @@ This subtask changes the server and the plumbing of the web client. The pages a 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-Alex approved the workspace contract on November 30. BACK-834.1 defines the manifest, its discovery, stable project keys and the rule that one physical Backlog data folder can belong to only one key.
+Alex approved the workspace contract on November 30. BACK-834.1 defines the manifest, its discovery, stable project keys and the rule that one physical DevKit data folder can belong to only one key.
 
-1. Resolve the manifest in the effective CLI directory or from `backlog browser --file <path>` before requiring a project root. Use the existing listener options. A single-project invocation keeps its config and address. The workspace invocation leaves its enclosing checkout untouched.
+1. Resolve the manifest in the effective CLI directory or from `devkit browser --file <path>` before requiring a project root. Use the existing listener options. A single-project invocation keeps its config and address. The workspace invocation leaves its enclosing checkout untouched.
 2. Start one Bun listener. Each available manifest entry gets a BrowserProject with its own rooted Core, handlers, content/search services, sockets, timers and cleanup. Mount the same route definitions once per key. Preserve the host/origin check and setting validation. Wait for in-flight service initialization before final disposal.
 3. Use `/projects/<key>/…` for pages, assets, API requests and sockets. Missing or unavailable keys fail before processing record data. Read-only `/api/workspace` returns mode and ordered entries with their keys, paths, optional manifest names, current configured names and per-entry errors. The project Overview reads the current checkout through that Core without creating project directories. Only opening that project's own page runs the canonical project migration.
 4. Bind each browser client and socket to a single project key. Send the key with each workspace update. Editor pages use the project's full services. Read-only Overview subscriptions share a lightweight file watcher for the project while the Overview or sidebar needs it. Drafts, including promotion, go through the selected client. The application version and shell belong to the server.

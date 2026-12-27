@@ -22,7 +22,7 @@ ordinal: 23000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GitHub issue #640 reports that backlog.md 1.45.0 hangs indefinitely on Windows when MCP clients call document_create through 'backlog.cmd mcp start --cwd <project>'. Version 1.44.0 returns promptly in the same project. Reproduce the Windows MCP document-tool hang, identify the blocking path, and ship a regression-tested fix without changing the public MCP document-tool contract.
+GitHub issue #640 reports that devkit 1.45.0 hangs indefinitely on Windows when MCP clients call document_create through 'devkit.cmd mcp start --cwd <project>'. Version 1.44.0 returns promptly in the same project. Reproduce the Windows MCP document-tool hang, identify the blocking path, and ship a regression-tested fix without changing the public MCP document-tool contract.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

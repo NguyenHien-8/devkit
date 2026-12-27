@@ -69,7 +69,7 @@ Successfully optimized statistics dashboard loading performance using index-firs
 - `src/core/task-loader.ts` - New optimized loading module
 - `src/core/remote-tasks.ts` - Refactored to use index-first pattern
 - `src/core/cross-branch-tasks.ts` - Optimized with batch operations
-- `src/core/backlog.ts` - Pass local tasks to optimize remote loading
+- `src/core/devkit.ts` - Pass local tasks to optimize remote loading
 
 **Testing:**
 - All 451 tests passing

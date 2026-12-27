@@ -14,7 +14,7 @@ priority: high
 
 ## Description
 
-Editor integration broke after migrating to Bun shell API in task-191. The .quiet() method prevents interactive terminal editors like Helix, vim, and nano from properly controlling the terminal, causing both backlog and the editor to be active simultaneously. Remove .quiet() from editor spawning to restore proper terminal inheritance.
+Editor integration broke after migrating to Bun shell API in task-191. The .quiet() method prevents interactive terminal editors like Helix, vim, and nano from properly controlling the terminal, causing both devkit and the editor to be active simultaneously. Remove .quiet() from editor spawning to restore proper terminal inheritance.
 
 Reported in issue #244: https://github.com/MrLesk/Backlog.md/issues/244
 
@@ -22,7 +22,7 @@ Reported in issue #244: https://github.com/MrLesk/Backlog.md/issues/244
 
 - [x] Remove .quiet() from openInEditor function in src/utils/editor.ts
 - [x] Interactive editors (vim helix nano) properly control terminal
-- [x] Editor waits for completion before returning control to backlog
+- [x] Editor waits for completion before returning control to devkit
 - [x] All existing editor tests pass
 
 ## Implementation Plan
@@ -43,4 +43,4 @@ Key changes:
 - Verified that editors now properly inherit stdio and control the terminal
 - All 11 editor tests pass successfully
 
-This fix ensures that interactive editors like vim, helix, and nano work correctly without causing terminal conflicts where both backlog and the editor are active simultaneously.
+This fix ensures that interactive editors like vim, helix, and nano work correctly without causing terminal conflicts where both devkit and the editor are active simultaneously.

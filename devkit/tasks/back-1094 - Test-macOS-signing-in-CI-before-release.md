@@ -56,7 +56,7 @@ Exercise the existing release script on the build runner. Use local certificate 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-The check failed on the pre-fix signer from edbcbb53 and passed on 2da01766 using a compiled Backlog binary. Verified the certificate on the signed copy, its launch, the submission ZIP, the original binary hash and the keychain search list after the run. Both Intel and Apple Silicon jobs use this step. The three CI trust tests and bun run check passed. No TypeScript changed. Apple accepted both real release builds in workflow 50454446881.
+The check failed on the pre-fix signer from edbcbb53 and passed on 2da01766 using a compiled DevKit binary. Verified the certificate on the signed copy, its launch, the submission ZIP, the original binary hash and the keychain search list after the run. Both Intel and Apple Silicon jobs use this step. The three CI trust tests and bun run check passed. No TypeScript changed. Apple accepted both real release builds in workflow 50454446881.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

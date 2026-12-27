@@ -17,7 +17,7 @@ The TUI kanban board currently only displays columns for statuses that have task
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Read configured statuses from backlog.yml config
+- [ ] #1 Read configured statuses from devkit.yml config
 - [ ] #2 Update prepareBoardColumns to include all configured statuses
 - [ ] #3 Ensure empty columns display with 'No tasks in [Status]' message
 - [ ] #4 Maintain proper column width distribution for all columns

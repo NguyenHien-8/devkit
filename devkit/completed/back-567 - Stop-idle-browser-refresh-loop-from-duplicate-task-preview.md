@@ -18,7 +18,7 @@ ordinal: 210000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog.md v1.49.0 and v1.49.1 can enter a browser/server feedback loop while idle: duplicate-task preview refreshes the local identity corpus, publishes tasks-updated despite unchanged files, and triggers another full UI reload. Stop the spurious publication without changing duplicate detection or repair behavior.
+DevKit v1.49.0 and v1.49.1 can enter a browser/server feedback loop while idle: duplicate-task preview refreshes the local identity corpus, publishes tasks-updated despite unchanged files, and triggers another full UI reload. Stop the spurious publication without changing duplicate detection or repair behavior.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

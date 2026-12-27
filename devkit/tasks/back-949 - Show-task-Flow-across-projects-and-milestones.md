@@ -90,7 +90,7 @@ People and agents need to see what can start together, which tasks wait for seve
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Project a read-only graph from the same readiness snapshot used by task list. Scope each checkout independently, include prerequisites across filters, and rank ready work by configured priority, immediate unlocks, downstream reach and normal list order. Add backlog task flow with milestone, ordered preview and JSON output.
+1. Project a read-only graph from the same readiness snapshot used by task list. Scope each checkout independently, include prerequisites across filters, and rank ready work by configured priority, immediate unlocks, downstream reach and normal list order. Add devkit task flow with milestone, ordered preview and JSON output.
 2. Add Flow to the browser layout and milestones. Use graph selection, links, local preview and undo. Validate in a nested project and a narrow browser.
 3. Add a filtered interactive Flow view in the terminal, update guidance and verify the same dependency examples end to end.
 <!-- SECTION:PLAN:END -->
@@ -108,5 +108,5 @@ Both required reviews and the codehygiene review are complete. Regression checks
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Added Flow to Tasks and milestones, with a plan per project, read-only completion previews, undo, and one shared dependency calculation. Run backlog task flow for text or JSON, or press V in Tasks or Kanban. Steps describe prerequisite order, with no dates or stored schedule. Verified live refresh, filtered selection and safe task identity in standalone and nested projects.
+Added Flow to Tasks and milestones, with a plan per project, read-only completion previews, undo, and one shared dependency calculation. Run devkit task flow for text or JSON, or press V in Tasks or Kanban. Steps describe prerequisite order, with no dates or stored schedule. Verified live refresh, filtered selection and safe task identity in standalone and nested projects.
 <!-- SECTION:FINAL_SUMMARY:END -->

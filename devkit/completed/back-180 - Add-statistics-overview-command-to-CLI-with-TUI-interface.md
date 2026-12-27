@@ -13,11 +13,11 @@ priority: medium
 
 ## Description
 
-Create a new backlog overview command that displays project statistics including tasks in progress, priority breakdown, status distribution, and other key metrics using an interactive TUI interface.
+Create a new devkit overview command that displays project statistics including tasks in progress, priority breakdown, status distribution, and other key metrics using an interactive TUI interface.
 
 ## Acceptance Criteria
 
-- [x] Add new overview command to CLI (backlog overview)
+- [x] Add new overview command to CLI (devkit overview)
 - [x] Display count of tasks in each status (To Do In Progress Done)
 - [x] Show priority breakdown (High Medium Low None)
 - [x] Display total task count and completion percentage

@@ -25,11 +25,11 @@ BACK-759 makes `-a` fail on a task that already has an assignee, but it reads th
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After `backlog task edit <id> -a @name` succeeds in one worktree, the same command in any other worktree or branch of that repository fails with the BACK-759 message naming the holder, with nothing committed and no network access.
+- [ ] #1 After `devkit task edit <id> -a @name` succeeds in one worktree, the same command in any other worktree or branch of that repository fails with the BACK-759 message naming the holder, with nothing committed and no network access.
 - [ ] #2 When several commands try to take the same unassigned task at the same moment, exactly one succeeds, also when all of them use the same assignee name. Shown by a test with parallel takes.
 - [ ] #3 `--reassign` changes the shared holder, and a later `-a` from anywhere in the repository sees the new holder.
-- [ ] #4 `backlog task view` and `backlog task list` show the shared holder and mark a task whose file in the checkout names someone else or nobody.
-- [ ] #5 A hand edit of the assignee line in a task file neither takes nor releases the task. The difference is shown, and the shared holder changes only through a Backlog command.
+- [ ] #4 `devkit task view` and `devkit task list` show the shared holder and mark a task whose file in the checkout names someone else or nobody.
+- [ ] #5 A hand edit of the assignee line in a task file neither takes nor releases the task. The difference is shown, and the shared holder changes only through a DevKit command.
 - [ ] #6 The MCP `task_edit` tool gets the same refusal, and the TUI and the browser show the shared holder.
 - [ ] #7 Projects without Git keep the BACK-759 behaviour unchanged.
 <!-- AC:END -->

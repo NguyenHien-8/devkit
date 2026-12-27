@@ -17,7 +17,7 @@ documentation:
   - src/markdown/structured-sections.ts
   - src/markdown/parser.ts
   - src/markdown/serializer.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/search-service.ts
   - src/utils/task-search.ts
   - src/test/task-edit-preservation.test.ts

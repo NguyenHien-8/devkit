@@ -18,8 +18,8 @@ Add acceptance criteria flag support to task creation and editing commands. Incl
 
 ## Acceptance Criteria
 
-- [x] Add -ac flag to `backlog task create` command
-- [x] Add -ac flag to `backlog task edit` command  
+- [x] Add -ac flag to `devkit task create` command
+- [x] Add -ac flag to `devkit task edit` command
 - [x] Consider implementing full --acceptance-criteria flag as alternative
 - [x] Acceptance criteria should be added as checkbox list in markdown
 - [x] Preserve existing -d (description) functionality

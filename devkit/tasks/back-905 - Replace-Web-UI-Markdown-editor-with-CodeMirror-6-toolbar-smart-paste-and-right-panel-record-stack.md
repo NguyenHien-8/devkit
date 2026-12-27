@@ -48,7 +48,7 @@ The current @uiw/react-md-editor wrapper stacks two toolbars over a raw textarea
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 MarkdownEditor replaces @uiw/react-md-editor with a zero-shift CodeMirror 6 Write surface, Write/Split/Preview tabs persisted in localStorage (defaulting to Write), and a Jira/GitHub formatting toolbar with a fixed-width 140px text-style dropdown, inline/list/quote/indent tools, link dialog, @ID record picker, 5x5 table grid, GitHub alerts, code/Mermaid picker, and divider
-- [x] #2 Editor preserves drag-and-drop, clipboard image/PDF upload to backlog/assets/, and unsaved-changes protection while converting pasted rich HTML into GFM Markdown only at the pasted selection without rewriting untouched Markdown
+- [x] #2 Editor preserves drag-and-drop, clipboard image/PDF upload to devkit/assets/, and unsaved-changes protection while converting pasted rich HTML into GFM Markdown only at the pasted selection without rewriting untouched Markdown
 - [x] #3 Auto-linked task, document, and decision IDs open in the right slide-over panel over the current page (preserving active editors underneath) with a Back navigation stack and scroll restoration, while keeping real hrefs for new-tab Cmd/Ctrl+Click and Write-mode hover cards
 - [x] #4 Typecheck, Biome check, focused Web DOM tests, codehygiene, and compiled CLI build pass
 <!-- AC:END -->
@@ -65,7 +65,7 @@ The current @uiw/react-md-editor wrapper stacks two toolbars over a raw textarea
 <!-- SECTION:PLAN:BEGIN -->
 1. Add CodeMirror 6 packages (@codemirror/state, @codemirror/view, @codemirror/commands, @codemirror/language, @codemirror/lang-markdown, @lezer/highlight, @lezer/markdown), remove @uiw/react-md-editor, switch MermaidMarkdown.tsx to @uiw/react-markdown-preview, and replace .w-md-editor CSS hacks in src/web/styles/source.css.
 2. Build src/web/components/markdown-editor/ modules (CodeMirror 6 zero-shift Write view, HTML-to-GFM paste converter, toolbar actions, Jira/GitHub toolbar with fixed 140px text-style dropdown, 5x5 table grid, callouts, code blocks, link dialog, @ID picker, Write-mode ID hover card, and localStorage mode persistence) and wire src/web/components/MarkdownEditor.tsx.
-3. Extend Backlog right slide-over panel routing and UI (task-links.ts, TaskLink.tsx, MermaidMarkdown.tsx, RecordPanelOverlay, Layout.tsx, WorkspacePage.tsx, TaskPageLayout.tsx) so clicking auto-linked BACK-*, doc-*, and decision-* IDs opens in the right panel over the current page with a Back navigation stack and scroll restoration while keeping real hrefs for new-tab Cmd/Ctrl+Click.
+3. Extend DevKit right slide-over panel routing and UI (task-links.ts, TaskLink.tsx, MermaidMarkdown.tsx, RecordPanelOverlay, Layout.tsx, WorkspacePage.tsx, TaskPageLayout.tsx) so clicking auto-linked BACK-*, doc-*, and decision-* IDs opens in the right panel over the current page with a Back navigation stack and scroll restoration while keeping real hrefs for new-tab Cmd/Ctrl+Click.
 4. Add/extend Web DOM and unit tests for MarkdownEditor (toolbar, mode persistence, asset upload, HTML paste-as-Markdown) and right-panel record Back stack, then run check:types, Biome check, tests, codehygiene, and build.
 <!-- SECTION:PLAN:END -->
 

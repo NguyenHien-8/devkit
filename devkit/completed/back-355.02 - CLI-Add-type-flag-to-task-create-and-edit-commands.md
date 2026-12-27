@@ -46,7 +46,7 @@ Extend CLI commands to support the type field, allowing users to specify and mod
 <!-- SECTION:NOTES:BEGIN -->
 Implemented one shared task-type configuration resolver and reused it from Core, dynamic CLI help, shell completion, and the Clack create/edit wizard. CLI create/edit now accept --type with configured-value canonicalization; edit and the wizard can clear the value; untyped tasks remain untyped. Plain task lists show a compact [type] badge, while shared plain details show Type only when present. config get types and config list expose configured/default values; config set remains unsupported.
 
-Validation: 47 focused tests passed; bunx tsc --noEmit passed; bun run check . passed across 311 files; bun run build passed; full bun test passed 1496 with 2 documented interactive TUI skips and 0 failures; compiled dist/backlog create/edit/list/config/help smoke passed.
+Validation: 47 focused tests passed; bunx tsc --noEmit passed; bun run check . passed across 311 files; bun run build passed; full bun test passed 1496 with 2 documented interactive TUI skips and 0 failures; compiled dist/devkit create/edit/list/config/help smoke passed.
 
 Independent review follow-up: plain task-list rows now share one formatter, so --sort priority preserves the same priority and type badges as grouped plain output. Create/edit help examples now quote the first configured task type instead of hard-coding default values; custom Bug/Epic projects advertise only valid commands.
 

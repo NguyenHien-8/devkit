@@ -33,11 +33,11 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-People link single files or subfolders into the backlog folder, for example to share documents between projects. The CLI reads them fresh every time. An open terminal UI or browser does not notice when such a file is edited. The old text stays on screen until something else in that folder changes or the session is opened again. Tasks, documents and decisions behave the same, on macOS and on Linux. It works when the whole tasks, docs or decisions folder is a link.
+People link single files or subfolders into the devkit folder, for example to share documents between projects. The CLI reads them fresh every time. An open terminal UI or browser does not notice when such a file is edited. The old text stays on screen until something else in that folder changes or the session is opened again. Tasks, documents and decisions behave the same, on macOS and on Linux. It works when the whole tasks, docs or decisions folder is a link.
 
 In the browser this can delete text. Open a linked document, add a line to the file with another program, then edit and save the page. The page still holds the old text, so the save removes the added line and reports success.
 
-The file watchers see only the backlog folder, and an edit to a linked file happens somewhere else. The check that runs once a second compares only folder times, which such an edit does not change. `backlog task list --json --watch` already follows links since BACK-689.
+The file watchers see only the devkit folder, and an edit to a linked file happens somewhere else. The check that runs once a second compares only folder times, which such an edit does not change. `devkit task list --json --watch` already follows links since BACK-689.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

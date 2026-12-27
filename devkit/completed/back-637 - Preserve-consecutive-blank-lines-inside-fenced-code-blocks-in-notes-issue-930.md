@@ -16,12 +16,12 @@ ordinal: 272000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`backlog task edit --notes` (and --append-notes) collapses every run of two or more blank lines in section content via updateStructuredSections' global \n{3,} normalization, including inside fenced code blocks. Content inside fences must round-trip byte-for-byte; blank-line normalization outside fences keeps current behavior.
+`devkit task edit --notes` (and --append-notes) collapses every run of two or more blank lines in section content via updateStructuredSections' global \n{3,} normalization, including inside fenced code blocks. Content inside fences must round-trip byte-for-byte; blank-line normalization outside fences keeps current behavior.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Notes containing fenced code blocks (backtick and tilde) with 2+ consecutive blank lines survive backlog task edit --notes / --append-notes byte-for-byte
+- [x] #1 Notes containing fenced code blocks (backtick and tilde) with 2+ consecutive blank lines survive devkit task edit --notes / --append-notes byte-for-byte
 - [x] #2 Unterminated fences keep the rest of the section fenced (blank lines preserved) through edits
 - [x] #3 Prose outside fences keeps current normalization: runs of 2+ blank lines collapse to one
 - [x] #4 One shared fence-aware helper serves updateStructuredSections, stripSectionInstances, stripCommentsSection, and updateCommentsContent with no duplicated fence logic
@@ -55,7 +55,7 @@ ordinal: 272000
 <!-- SECTION:NOTES:BEGIN -->
 Audited inherited WIP: call-site swaps were correct, but the helper misclassified runs adjacent to fence boundaries (checked the line before the run instead of the first blank line) and accepted any indent width plus backticks in backtick info strings. Rewrote it as a single-pass CommonMark tracker (<=3 space indents, same-character closings at least as long as the opener, unterminated fence extends to end of text); all four normalization sites share it.
 
-Validation: bunx tsc --noEmit clean; biome clean on structured-sections.ts + both test files; targeted 22 pass (structured-sections-code-fences.test.ts, implementation-notes.test.ts); scoped suites 106 pass (markdown, append-notes, edit-preservation, acceptance-criteria x3); full suite 2358 pass / 6 skip / 0 fail across 244 files. bun run check . still fails on 5 untouched files with pre-existing format drift (core/backlog.ts, core/content-store.ts, file-system/operations.ts, server/index.ts, ui/components/task-composer.ts) - out of scope.
+Validation: bunx tsc --noEmit clean; biome clean on structured-sections.ts + both test files; targeted 22 pass (structured-sections-code-fences.test.ts, implementation-notes.test.ts); scoped suites 106 pass (markdown, append-notes, edit-preservation, acceptance-criteria x3); full suite 2358 pass / 6 skip / 0 fail across 244 files. bun run check . still fails on 5 untouched files with pre-existing format drift (core/devkit.ts, core/content-store.ts, file-system/operations.ts, server/index.ts, ui/components/task-composer.ts) - out of scope.
 
 Merge-ready follow-up on PR #933:
 

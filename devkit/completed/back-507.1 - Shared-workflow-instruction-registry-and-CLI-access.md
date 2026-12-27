@@ -19,7 +19,7 @@ ordinal: 32000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Create the CLI-facing instruction surface. The workflow guide registry should supply both MCP resources/tools and CLI commands. The CLI should expose an entry point that lists available guides and prints individual guide markdown for humans and agents.
 
-Use normal public CLI commands. Do not add an agent-only namespace such as `backlog agent`. The public surface is `backlog instructions`, `backlog instructions --list`, and `backlog instructions <overview|task-creation|task-execution|task-finalization|init-required>`.
+Use normal public CLI commands. Do not add an agent-only namespace such as `devkit agent`. The public surface is `devkit instructions`, `devkit instructions --list`, and `devkit instructions <overview|task-creation|task-execution|task-finalization|init-required>`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -27,7 +27,7 @@ Use normal public CLI commands. Do not add an agent-only namespace such as `back
 - [x] #1 Workflow guide content is available through a public CLI command.
 - [x] #2 The CLI instruction command and MCP workflow resources/tools share one registry/source of truth.
 - [x] #3 The overview guide acts as an index that directs readers to task creation, execution, and finalization guides.
-- [x] #4 An init-required guide is available through the CLI for directories without Backlog initialized.
+- [x] #4 An init-required guide is available through the CLI for directories without DevKit initialized.
 - [x] #5 Tests cover guide listing and each guide key returning the expected content.
 <!-- AC:END -->
 
@@ -37,7 +37,7 @@ Use normal public CLI commands. Do not add an agent-only namespace such as `back
 # Implementation Plan
 
 1. Reuse the existing workflow guide registry as the source for CLI instruction output, adding the init-required guide to the registry if needed.
-2. Add a public `backlog instructions` command with `--list` and an optional guide key argument.
+2. Add a public `devkit instructions` command with `--list` and an optional guide key argument.
 3. Keep output markdown/text-first for both humans and agents.
 4. Add focused CLI tests for list output, overview output, selected guide output, and invalid guide handling.
 5. Verify the MCP workflow resource/tool tests still pass because they should read from the same registry.
@@ -46,13 +46,13 @@ Use normal public CLI commands. Do not add an agent-only namespace such as `back
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Implemented shared CLI instruction access with `backlog instructions`, `backlog instructions --list`, and guide-key selection. Added `init-required` to the CLI-visible instruction guide registry while keeping MCP workflow resources on their existing workflow subset. Targeted verification passed: `bun test src/test/cli.test.ts --test-name-pattern "backlog instructions command"`, `bun test src/test/mcp-server.test.ts --test-name-pattern "workflow"`, and `bunx tsc --noEmit`.
+Implemented shared CLI instruction access with `devkit instructions`, `devkit instructions --list`, and guide-key selection. Added `init-required` to the CLI-visible instruction guide registry while keeping MCP workflow resources on their existing workflow subset. Targeted verification passed: `bun test src/test/cli.test.ts --test-name-pattern "devkit instructions command"`, `bun test src/test/mcp-server.test.ts --test-name-pattern "workflow"`, and `bunx tsc --noEmit`.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Added shared CLI instruction access through `backlog instructions`, backed by the workflow guide registry, with list/guide selection tests and MCP workflow regression coverage.
+Added shared CLI instruction access through `devkit instructions`, backed by the workflow guide registry, with list/guide selection tests and MCP workflow regression coverage.
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Definition of Done

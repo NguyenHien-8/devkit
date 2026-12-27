@@ -19,7 +19,7 @@ devkit doctor
 
 DevKit records the last data upgrade as `devkit_data_version: v2.0.2` in your project configuration. This value changes only when the data needs another upgrade. Editing or removing agent instructions won’t repeat the migration.
 
-DevKit still reads `backlog_directory` and `backlog_data_version`. When DevKit saves the configuration, it writes `devkit_directory` and `devkit_data_version`. If both spellings exist, the DevKit key takes precedence. Existing task IDs and links stay unchanged.
+DevKit still reads the previous YAML keys for the project directory and data version. When DevKit saves the configuration, it writes `devkit_directory` and `devkit_data_version`. If both spellings exist, the DevKit key takes precedence. Existing task IDs and links stay unchanged.
 
 ## Breaking change for MCP users
 

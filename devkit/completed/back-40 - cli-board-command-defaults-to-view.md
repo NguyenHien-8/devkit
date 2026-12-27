@@ -13,24 +13,24 @@ dependencies: []
 
 ## Description
 
-Make 'backlog board' show the kanban board the same as 'backlog board view'.
+Make 'devkit board' show the kanban board the same as 'devkit board view'.
 
 ## Acceptance Criteria
-- [x] Running `backlog board` shows the kanban board
-- [x] `backlog board view` remains functional
+- [x] Running `devkit board` shows the kanban board
+- [x] `devkit board view` remains functional
 - [x] Task committed to repository
 
 ## Implementation Notes
 
 The implementation was completed by modifying the CLI command structure in `src/cli.ts`:
 
-1. **Added direct action handler to board command** (line 497): The main `boardCmd` now has an action handler that calls `handleBoardView`, making `backlog board` display the kanban board directly.
+1. **Added direct action handler to board command** (line 497): The main `boardCmd` now has an action handler that calls `handleBoardView`, making `devkit board` display the kanban board directly.
 
 2. **Preserved existing view subcommand** (line 499): The `board view` subcommand remains functional and uses the same `handleBoardView` function.
 
 3. **Shared implementation**: Both commands use the identical `handleBoardView` function with the same options, ensuring consistent behavior.
 
-4. **Testing**: Added test coverage in `src/test/cli.test.ts` that verifies `backlog board` produces the same output as `backlog board view`.
+4. **Testing**: Added test coverage in `src/test/cli.test.ts` that verifies `devkit board` produces the same output as `devkit board view`.
 
 **Key architectural decisions:**
 - Used the same `handleBoardView` function for both commands to avoid code duplication

@@ -17,13 +17,13 @@ parent_task_id: task-273
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Route the CLI and TUI experiences through the new content store/search service. Replace direct filesystem filters, add a backlog search command (plain output + interactive prefilled view), and surface status/priority dropdowns alongside the new search box in the TUI task list.
+Route the CLI and TUI experiences through the new content store/search service. Replace direct filesystem filters, add a devkit search command (plain output + interactive prefilled view), and surface status/priority dropdowns alongside the new search box in the TUI task list.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 backlog task list and unified view fetch tasks via the content store/search service (no ad-hoc filtering).
-- [x] #2 New backlog search command accepts a query, supports --plain output, and opens the interactive task list with the search field populated when run without --plain.
+- [x] #1 devkit task list and unified view fetch tasks via the content store/search service (no ad-hoc filtering).
+- [x] #2 New devkit search command accepts a query, supports --plain output, and opens the interactive task list with the search field populated when run without --plain.
 - [x] #3 TUI task list header renders search input plus status/priority dropdowns backed by the shared filter API.
 - [x] #4 bun run check ., bunx tsc --noEmit, and bun test cover CLI command + TUI integration.
 - [x] #5 Search scores are intuitive (higher score = better match, not Fuse.js default)
@@ -45,7 +45,7 @@ Implemented comprehensive CLI & TUI search integration:
 
 
 ## CLI Search Command
-- Added `backlog search` command with query, --type, --status, --priority filters
+- Added `devkit search` command with query, --type, --status, --priority filters
 - Supports --plain output for scripts/AI with inverted scores (higher = better match)
 - Launches interactive TUI when run without --plain flag
 - Made status and priority filters case-insensitive

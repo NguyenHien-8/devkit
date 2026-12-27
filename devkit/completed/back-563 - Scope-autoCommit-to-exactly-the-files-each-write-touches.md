@@ -13,7 +13,7 @@ references:
   - 'https://github.com/MrLesk/Backlog.md/pull/796'
 modified_files:
   - src/agent-instructions.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/content-store.ts
   - src/file-system/operations.ts
   - src/git/operations.ts
@@ -26,7 +26,7 @@ modified_files:
   - src/test/draft-lifecycle-autocommit-scope.test.ts
   - src/test/filesystem.test.ts
   - src/test/mcp-documents.test.ts
-  - src/test/symlink-backlog-root.test.ts
+  - src/test/symlink-devkit-root.test.ts
 type: bug
 ordinal: 206000
 ---
@@ -34,7 +34,7 @@ ordinal: 206000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Ensure every Backlog.md autoCommit stages and commits only the paths its own write created, changed, moved, or deleted. This prevents concurrent or unrelated repository state from being swept into misleading commits or discarded from the shared index.
+Ensure every DevKit autoCommit stages and commits only the paths its own write created, changed, moved, or deleted. This prevents concurrent or unrelated repository state from being swept into misleading commits or discarded from the shared index.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -72,7 +72,7 @@ Integration verification: focused scoped-ownership and concurrency matrix passed
 
 Windows CI exposed a timeout-only smoke test that performed two real selected-path commits. The test now captures the demote commit dispatch event and both moved paths directly; production behavior is unchanged. It passed 20 consecutive focused runs at about 0.24 seconds, the 71-test core/lifecycle matrix, and the full 1,851-test local suite.
 
-Addressed all three Codex review findings: GitOperations.addFiles now delegates each path to the symlink-aware addFile implementation; document saves report every removed duplicate path so auto-commit includes all deletions plus the destination; draft archival reports the actual source and destination paths while keeping archive path discovery private. Added regressions for an in-repository symlinked backlog root and duplicate normalized document IDs. Verification: Biome, TypeScript, build, 152 focused tests, and the full suite (1853 pass, 5 skip, 0 fail).
+Addressed all three Codex review findings: GitOperations.addFiles now delegates each path to the symlink-aware addFile implementation; document saves report every removed duplicate path so auto-commit includes all deletions plus the destination; draft archival reports the actual source and destination paths while keeping archive path discovery private. Added regressions for an in-repository symlinked devkit root and duplicate normalized document IDs. Verification: Biome, TypeScript, build, 152 focused tests, and the full suite (1853 pass, 5 skip, 0 fail).
 
 Addressed the exact-head Codex follow-up review: commitFiles now partitions selected paths by their symlink-resolved Git repository before applying the existing scoped commit algorithm, and bulk task updates aggregate the exact paths returned by each save instead of re-resolving semantic IDs. Added regressions for agent instructions spanning two repositories and a legacy task whose filename differs from its frontmatter ID. Verification: both red reproductions now pass, the broader scoped/concurrency set passed 110/110, Biome/TypeScript/build passed, and the full suite passed with 1855 tests, 5 skipped, and 0 failures.
 <!-- SECTION:NOTES:END -->

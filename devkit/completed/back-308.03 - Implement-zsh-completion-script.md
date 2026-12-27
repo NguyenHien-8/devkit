@@ -16,9 +16,9 @@ parent_task_id: task-308
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Create zsh completion script for the backlog CLI that provides tab completion for commands, subcommands, and options.
+Create zsh completion script for the devkit CLI that provides tab completion for commands, subcommands, and options.
 
-The script should follow zsh completion conventions (_backlog function) and support:
+The script should follow zsh completion conventions (_devkit function) and support:
 - Completion of top-level commands
 - Completion of subcommands
 - Completion of flags and options with descriptions
@@ -27,9 +27,9 @@ The script should follow zsh completion conventions (_backlog function) and supp
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Zsh completion script created (_backlog function)
+- [x] #1 Zsh completion script created (_devkit function)
 - [x] #2 Top-level commands complete correctly
-- [x] #3 Subcommands complete for 'backlog task', 'backlog doc', etc.
+- [x] #3 Subcommands complete for 'devkit task', 'devkit doc', etc.
 - [x] #4 Flags and options complete with descriptions
 - [x] #5 Script follows zsh completion conventions
 - [x] #6 Tested in zsh 5.x

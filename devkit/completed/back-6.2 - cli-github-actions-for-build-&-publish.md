@@ -36,12 +36,12 @@ Set up continuous integration for the CLI. Use GitHub Actions to build the proje
 - **Dependencies**: `bun install` installs all project dependencies
 - **Build**: `bun run build` executes complex build script creating both Node.js bundle and compiled binary
 - **Testing**: `bun test` runs entire test suite (122+ tests) to ensure quality before publishing
-- **Build Artifacts**: Creates `cli/index.js` (Node.js entry point) and `cli/backlog` (standalone binary)
+- **Build Artifacts**: Creates `cli/index.js` (Node.js entry point) and `cli/devkit` (standalone binary)
 
 **NPM Publishing Configuration:**
 - Uses `npm publish --access public` for publishing to npm registry
 - Authenticates via `NODE_AUTH_TOKEN` environment variable from GitHub secrets
-- Package configured with `"name": "backlog.md"` and proper `bin` entry pointing to `./cli/index.js`
+- Package configured with `"name": "devkit"` and proper `bin` entry pointing to `./cli/index.js`
 - Version controlled via `package.json` version field (currently 0.1.0)
 
 **Documentation & Release Process (README.md:245-257):**
@@ -61,4 +61,4 @@ Set up continuous integration for the CLI. Use GitHub Actions to build the proje
 - Supports semantic versioning via git tags (v1.0.0, v2.1.3, etc.)
 - Can be enhanced with version consistency validation and artifact retention if needed
 
-The implementation provides a complete automated CI/CD pipeline that builds, tests, and publishes the Backlog.md CLI package to npm whenever a version tag is pushed, ensuring quality releases with minimal manual intervention.
+The implementation provides a complete automated CI/CD pipeline that builds, tests, and publishes the DevKit CLI package to npm whenever a version tag is pushed, ensuring quality releases with minimal manual intervention.

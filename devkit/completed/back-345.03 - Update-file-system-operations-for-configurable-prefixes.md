@@ -92,7 +92,7 @@ Existing drafts with `task-` prefix will no longer appear in draft listings. Use
    - Use `normalizeId()` for canonical form
    - Use `idForFilename()` when building file paths
 
-4. **generateNextId in Core** (`src/core/backlog.ts`):
+4. **generateNextId in Core** (`src/core/devkit.ts`):
    - Already updated to accept `EntityType` parameter
    - `generateNextId(EntityType.Draft)` will scan drafts folder
    - Returns uppercase ID like "DRAFT-1"
@@ -109,7 +109,7 @@ Existing drafts with `task-` prefix will no longer appear in draft listings. Use
    - `getDraftPath()` - needs to use draft prefix for filename matching
    - Already imports: `normalizeId`, `buildFilenameIdRegex`, `idForFilename`
 
-3. **`src/core/backlog.ts`**:
+3. **`src/core/devkit.ts`**:
    - `createDraft()` - needs to use `EntityType.Draft` for ID generation
    - Currently has TODO comment about this
 
@@ -136,7 +136,7 @@ Existing drafts with `task-` prefix will no longer appear in draft listings. Use
    - Currently may use task prefix pattern
    - Change to use "draft" prefix for matching
 
-5. **Update `createDraft()` in backlog.ts**:
+5. **Update `createDraft()` in devkit.ts**:
    - Find the TODO comment about EntityType.Draft
    - Change `generateNextId()` call to use `EntityType.Draft`
 

@@ -28,7 +28,7 @@ references:
   - api-client
   - core
   - settings-and-setup
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
 modified_files:
   - src/utils/path-within.ts
@@ -59,7 +59,7 @@ modified_files:
   - src/test/web-record-archive.test.tsx
   - scripts/run-ci-tests.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 priority: medium
 type: feature
 ordinal: 427000
@@ -106,10 +106,10 @@ Decided on 2026-11-25 (maintainer: 1 to 4; coordinator: 5 to 7). Built on BACK-8
 Decisions
 1. The browser may read any regular file inside the project root, once symbolic links and ".." are resolved.
 2. A terminal editor is not started. The page says why (for example "nano runs in a terminal, so the browser cannot open it"), names where the editor came from (EDITOR, defaultEditor or the platform default) and offers the path to copy.
-3. The remote-access warning, at startup and in backlog browser --help, also says that anyone who can reach the page can read any file in the project folder and open files in the editor on this computer. No loopback-only check.
+3. The remote-access warning, at startup and in devkit browser --help, also says that anyone who can reach the page can read any file in the project folder and open files in the editor on this computer. No loopback-only check.
 4. An open file has its own address, #file=<path>. A reload or a copied link reopens the file, and file rows are real links (new tab with Ctrl/Cmd-click or middle-click) built in the BACK-830 link module. The fragment is written with replace, so browser Back still closes the task. The viewer's Back, Escape and the breadcrumb remove the fragment and return to the task text with focus on the row.
 5. Documentation rows and the task's own file stay as they are.
-6. defaultEditor leaves the browser's first-run setup (InitializationScreen and /api/init), as BACK-806 did for Settings, because the server now runs that command. It stays settable through backlog config and is documented in ADVANCED-CONFIG.md, including that EDITOR wins.
+6. defaultEditor leaves the browser's first-run setup (InitializationScreen and /api/init), as BACK-806 did for Settings, because the server now runs that command. It stays settable through devkit config and is documented in ADVANCED-CONFIG.md, including that EDITOR wins.
 7. Criterion 7 also names symbolic links inside the project and link loops.
 
 Flows this extends
@@ -131,7 +131,7 @@ Flows this extends
   - 404 "<path> is not in this checkout.": a missing file or a dangling link.
   - 422 with the reason: a link loop; a folder or another non-regular file (never opened, so a named pipe cannot block the server); a binary file (a NUL byte in the first 8,000 bytes, Git's test); a file over 1 MB (size from stat before reading; the message states the size and the limit).
 - POST /api/project-file/open-in-editor { path }: resolveProjectFile (no size or binary check), then the editor.
-- POST /api/docs/:id/open-in-editor and /api/decisions/:id/open-in-editor: the record's own file, wherever Backlog.md keeps it, so a docs folder linked from outside the project still works. Unknown ID 404, ambiguous ID 409.
+- POST /api/docs/:id/open-in-editor and /api/decisions/:id/open-in-editor: the record's own file, wherever DevKit keeps it, so a docs folder linked from outside the project still works. Unknown ID 404, ambiguous ID 409.
 - An editor that cannot be started answers 422 { error, path }, where path is the file's path to copy.
 - /api/init drops defaultEditor from the browser's advanced settings before initializeProject.
 
@@ -140,7 +140,7 @@ Flows this extends
 - startEditorFromServer(filePath, config, projectRoot):
   - A terminal editor is not started. It is known by its command name: vi, vim, nvim, nano, pico, micro, hx, kak, joe, ne, mg, ed, emacs with -nw, and emacsclient with -t, -nw or --tty.
   - A command that is not on PATH is not started, and the message says so.
-  - Otherwise Bun.spawn runs it with the absolute file path as its own argument (no shell; an absolute path cannot be taken for an option, and the function refuses a relative one), with the project root as working directory (the server can change its own, see BACKLOG_BUNDLE_ASSET_DIR), stdin, stdout and stderr ignored, detached and unref'd, so the request never waits for the editor and stopping the server does not close it.
+  - Otherwise Bun.spawn runs it with the absolute file path as its own argument (no shell; an absolute path cannot be taken for an option, and the function refuses a relative one), with the project root as working directory (the server can change its own, see DEVKIT_BUNDLE_ASSET_DIR), stdin, stdout and stderr ignored, detached and unref'd, so the request never waits for the editor and stopping the server does not close it.
   - It waits up to one second: a non-zero exit in that time is reported with its code; an editor still running, or an exit with 0, counts as opened. It never waits for the editor to close (code --wait answers after that second) and never kills it.
   - Probed with Bun 1.4.5 on macOS: a missing command throws at spawn; nano without a terminal exits with 1 at once; vim exits with 1 after about two seconds.
 - The TUI path does not change.
@@ -160,7 +160,7 @@ Flows this extends
 
 4. Text
 - REMOTE_ACCESS_WARNING (src/utils/browser-host.ts) per decision 3.
-- ADVANCED-CONFIG.md: the defaultEditor row says that Open in editor in the browser uses it too and needs an editor with its own window (for example code --wait), that EDITOR takes precedence, and that it is set with backlog config.
+- ADVANCED-CONFIG.md: the defaultEditor row says that Open in editor in the browser uses it too and needs an editor with its own window (for example code --wait), that EDITOR takes precedence, and that it is set with devkit config.
 
 5. Tests (jsdom files run in the serial DOM pass; the new server file joins the platform list in scripts/run-ci-tests.ts)
 - server-project-files.test.ts (new), on a temporary project with a folder beside it:
@@ -181,7 +181,7 @@ Flows this extends
 6. Verification
 - bun run check:types, bun run check, the focused tests, the full suite through scripts/run-ci-tests.ts, bun run build and scripts/smoke-compiled-build.ts.
 - The compiled binary on a temporary project outside the repository holding the cases above, with EDITOR unset and defaultEditor set first to a fake editor that records its arguments, then to nano. Headless Chrome in light and dark at 1440, 1280, 768 and 390 px, and a keyboard-only pass: open and switch files from both lists; a reload and a new tab with #file=; Back, Escape, the breadcrumb, Close and browser Back; focus and scroll on return; every message; the editor's success and failure with Copy path; the document and decision pages; the first-run setup without the editor field; no sideways page scroll at 390 px; the render time of a file near 1 MB (the limit goes down if it is slow).
-- codehygiene on the changed files, a cold simplicity review and a final complexity review. Modified files are recorded on the task as they change (groma backlog guide); new files get a groma owner if the scan works by then.
+- codehygiene on the changed files, a cold simplicity review and a final complexity review. Modified files are recorded on the task as they change (groma devkit guide); new files get a groma owner if the scan works by then.
 
 Complete integration after the November 29 ownership decision. The live server passes project-file reads and editor commands to the selected Core. FileSystem resolves and reads files inside its own project root. The HTTP adapter translates domain refusals into HTTP status codes and preserves the existing responses. Keep web assets and static publishing in the website. Verify two projects with the same relative file name, the existing viewer and editor flows, and the rendered viewer against the approved design.
 
@@ -223,7 +223,7 @@ Verification
   - Address: a click replaces the entry with #file=<path> and keeps the history state; a reload and a new tab reopen the file over the Tasks page; browser Back and Close close the task; Back, Escape and the breadcrumb ID return to the task text with focus on the row and the scroll position restored (390 px: 1116 px before, 0 in the viewer, 1116 after).
   - Keyboard only: Enter on a row opens the file, Tab to the next row and Enter switches, E does nothing while a file is open, Escape returns with focus on the row, Back and the breadcrumb ID by keyboard do the same.
   - Editor: with defaultEditor set to a stand-in graphical editor, the viewer, the rows, a document and a decision start it with the absolute path in the project root, and no process is left; with a stand-in named nano the reason ("nano runs in a terminal ... It is set by defaultEditor ...") and the path show next to the control, Copy path copies, and the reason does not follow to the next file, document or decision.
-  - Edit mode and the static export keep plain rows; the first-run setup no longer offers an editor field; backlog browser --help shows the new sentence of the warning (the startup warning prints the same constant; not started on a non-local address here).
+  - Edit mode and the static export keep plain rows; the first-run setup no longer offers an editor field; devkit browser --help shows the new sentence of the warning (the startup warning prints the same constant; not started on a non-local address here).
 
 November 29 integration: live project-file reads and editor requests go through the selected Core. FileSystem resolves and reads within its project. Bun still serves web assets; the static export keeps paths as plain text. Regression checks covered two independent projects, a project-relative editor and a directory link followed by a parent segment. Chrome rendered the 280,622-byte minified D3 file with all source text intact. Compared with the original Claude Design frame 6, all twelve YAML field names now receive the expected syntax color. The compiled live viewer passed at 1440 and 390 pixels in light and dark, including links, focus return, Escape, editor fallback, and file reload. A freshly generated static export made no API calls. Both independent reviews finished, all 101 focused tests passed, and the type, Biome and compiled-binary smoke checks passed.
 

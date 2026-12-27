@@ -53,7 +53,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The browser board can group its cards into one lane per milestone. The terminal board cannot: `backlog board -m` only affects the printed text board. A person who works in the terminal therefore cannot see how far each milestone is while looking at the board.
+The browser board can group its cards into one lane per milestone. The terminal board cannot: `devkit board -m` only affects the printed text board. A person who works in the terminal therefore cannot see how far each milestone is while looking at the board.
 
 Give the Kanban of one project the same lanes, with the same rules as the browser. Both interfaces must take the lane rules from one shared core module.
 
@@ -70,7 +70,7 @@ BACK-24.02 asked for this and was closed without a build. The maintainer asked f
 - [x] #6 A search or filter opens the lanes with matches, hides the others, and leaves the normal folds as they were.
 - [x] #7 Opening, editing, archiving, copying and creating tasks and Shift+H work with lanes on as they do without.
 - [x] #8 M with lanes on does not start a move and says how to turn the lanes off.
-- [x] #9 backlog board -m opens the board of a project with lanes on, and its help says so. The printed text board is unchanged.
+- [x] #9 devkit board -m opens the board of a project with lanes on, and its help says so. The printed text board is unchanged.
 - [x] #10 The browser board and the terminal board use one shared core module for the lane rules, and the browser board behaves as before.
 - [x] #11 The board without lanes looks and works as before.
 <!-- AC:END -->
@@ -88,13 +88,13 @@ BACK-24.02 asked for this and was closed without a build. The maintainer asked f
 1. Move the browser's lane rules (which lanes, their order, progress, open or folded) into src/core/milestone-lanes.ts and use them in the browser board.
 2. Build the rows of the terminal lanes in src/ui/components/lane-rows.ts and draw them in src/ui/components/board-lanes.ts.
 3. Give the columns and the lanes one BoardView interface in src/ui/board.ts, so that each key works in both.
-4. Add G, start with lanes for backlog board -m, and update the help, footer and README.
+4. Add G, start with lanes for devkit board -m, and update the help, footer and README.
 <!-- SECTION:PLAN:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-The Kanban of a project in the terminal has milestone lanes: G turns them on and off, and backlog board -m starts with them. Enter or a click folds a lane. The browser and the terminal take the lane rules from src/core/milestone-lanes.ts.
+The Kanban of a project in the terminal has milestone lanes: G turns them on and off, and devkit board -m starts with them. Enter or a click folds a lane. The browser and the terminal take the lane rules from src/core/milestone-lanes.ts.
 
 Moving tasks is off while lanes are on; M says how to turn them off. Moving tasks between lanes is a follow-up.
 

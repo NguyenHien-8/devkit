@@ -78,7 +78,7 @@ describe("resolveDevKitDirectory", () => {
 		expect(resolution.configPath).toBe(join(testDir, "devkit.config.yml"));
 	});
 
-	it("uses root devkit.config.yml with built-in devkit folder when backlog_directory is omitted", async () => {
+	it("uses root devkit.config.yml with built-in devkit folder when devkit_directory is omitted", async () => {
 		await mkdir(join(testDir, "devkit", "tasks"), { recursive: true });
 		await writeFile(join(testDir, "devkit.config.yml"), 'project_name: "Test"\n');
 

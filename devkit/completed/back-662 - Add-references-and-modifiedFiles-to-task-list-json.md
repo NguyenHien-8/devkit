@@ -15,7 +15,7 @@ ordinal: 294000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-External tools consuming `backlog task list --json` need each task's references and modifiedFiles without fetching tasks one by one. Add both arrays to the task summary JSON projection. Additive under schemaVersion 1; task view --json already carries them.
+External tools consuming `devkit task list --json` need each task's references and modifiedFiles without fetching tasks one by one. Add both arrays to the task summary JSON projection. Additive under schemaVersion 1; task view --json already carries them.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

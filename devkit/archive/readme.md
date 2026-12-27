@@ -9,9 +9,9 @@ They are not actively tracked or managed.
 
 Archived tasks act as a **soft delete** for ID purposes. When you archive a task, its ID becomes available for reuse by new tasks. This behavior is by design:
 
-- **Active tasks** (`backlog/tasks/`) - IDs are reserved
-- **Completed tasks** (`backlog/completed/`) - IDs are reserved
-- **Archived tasks** (`backlog/archive/tasks/`) - IDs can be reused
+- **Active tasks** (`devkit/tasks/`) - IDs are reserved
+- **Completed tasks** (`devkit/completed/`) - IDs are reserved
+- **Archived tasks** (`devkit/archive/tasks/`) - IDs can be reused
 
 For example, if you archive TASK-1 through TASK-5, the next new task will be assigned TASK-1 (not TASK-6).
 

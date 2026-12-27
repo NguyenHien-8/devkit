@@ -43,7 +43,7 @@ Clicking Open on DRAFT-14 in Waiting for you opens the entire Drafts list. A per
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Reproduce the lost identifier on the Backlog project, then check whether the existing task reader handles draft IDs from Overview.
+1. Reproduce the lost identifier on the DevKit project, then check whether the existing task reader handles draft IDs from Overview.
 2. Extend the existing project Overview flow with the two current draft rows. The current checks cover their titles and collapse state but miss the destinations. Check navigation before and after the change.
 3. Reuse the normal draft row behavior. Check the workspace collection link, selected project, standalone and close paths in the browser, then run types, Biome and relevant tests.
 <!-- SECTION:PLAN:END -->
@@ -51,7 +51,7 @@ Clicking Open on DRAFT-14 in Waiting for you opens the entire Drafts list. A per
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-The project row always linked to the collection. The existing Overview flow failed to find a draft ID in the link before the change. It now verifies the copied address and a plain click. In Chrome, opened Backlog's DRAFT-14 from Overview and by following its own URL, then Storefront Web's DRAFT-2 from its project. Closing each panel returned to the correct Overview. Orbit's grouped count still opens the project's draft list.
+The project row always linked to the collection. The existing Overview flow failed to find a draft ID in the link before the change. It now verifies the copied address and a plain click. In Chrome, opened DevKit's DRAFT-14 from Overview and by following its own URL, then Storefront Web's DRAFT-2 from its project. Closing each panel returned to the correct Overview. Orbit's grouped count still opens the project's draft list.
 18 tests passed across the two Overview suites and draft editing. Bun type checking, tsc, Biome, diff and Code Health checks passed on the isolated checkout. No data or public API changes.
 <!-- SECTION:NOTES:END -->
 

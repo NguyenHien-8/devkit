@@ -23,7 +23,7 @@ modified_files:
   - src/utils/list-values.ts
   - src/utils/task-builders.ts
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/commands/task-wizard.ts
   - src/utils/task-edit-builder.ts
   - src/core/search-filters.ts

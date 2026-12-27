@@ -12,10 +12,10 @@ labels:
   - enhancement
 dependencies: []
 references:
-  - /Users/alex/projects/Backlog.md/src/ui/task-viewer-with-search.ts
-  - /Users/alex/projects/Backlog.md/src/ui/components/filter-header.ts
-  - /Users/alex/projects/Backlog.md/src/ui/unified-view.ts
-  - /Users/alex/projects/Backlog.md/src/utils/task-search.ts
+  - /Users/alex/projects/DevKit/src/ui/task-viewer-with-search.ts
+  - /Users/alex/projects/DevKit/src/ui/components/filter-header.ts
+  - /Users/alex/projects/DevKit/src/ui/unified-view.ts
+  - /Users/alex/projects/DevKit/src/utils/task-search.ts
 priority: medium
 ---
 

@@ -18,7 +18,7 @@ priority: high
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Intermittent release failures on run 21924056436 (attempts 1-6) show `Binary package not installed for linux-x64` during install-sanity right after publishing v1.35.7. Root cause is npm registry propagation lag: `backlog.md` can resolve before its optional platform package is consistently installable. Implement workflow hardening so npm publish and install sanity checks are resilient to propagation delays without relying on lifecycle scripts.
+Intermittent release failures on run 21924056436 (attempts 1-6) show `Binary package not installed for linux-x64` during install-sanity right after publishing v1.35.7. Root cause is npm registry propagation lag: `devkit` can resolve before its optional platform package is consistently installable. Implement workflow hardening so npm publish and install sanity checks are resilient to propagation delays without relying on lifecycle scripts.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -26,7 +26,7 @@ Intermittent release failures on run 21924056436 (attempts 1-6) show `Binary pac
 - [x] #1 Add release workflow job(s) that wait/retry until published platform package metadata/installability is visible before continuing.
 - [x] #2 Gate `npm-publish` on the new verification job(s), keeping existing build/publish structure intact.
 - [x] #3 Make `install-sanity` jobs retry with bounded attempts and log useful diagnostics (`npm ls`, expected package info) before failing.
-- [x] #4 Keep existing user install command/API behavior unchanged (`npm i backlog.md`, `npx backlog -v`).
+- [x] #4 Keep existing user install command/API behavior unchanged (`npm i devkit`, `npx devkit -v`).
 <!-- AC:END -->
 
 ## Implementation Notes

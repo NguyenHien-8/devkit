@@ -146,8 +146,8 @@ export interface InitializationStatus {
 	defaultProjectName: string;
 	initialized: boolean;
 	projectPath: string;
-	backlogDirectory?: string | null;
-	backlogDirectorySource?: "devkit" | ".devkit" | "custom" | null;
+	devkitDirectory?: string | null;
+	devkitDirectorySource?: "devkit" | ".devkit" | "custom" | null;
 	configLocation?: "folder" | "root" | null;
 	rootConfigPath?: string | null;
 }
@@ -1174,8 +1174,8 @@ export class ApiClient {
 
 	async initializeProject(options: {
 		projectName: string;
-		backlogDirectory?: string;
-		backlogDirectorySource?: "devkit" | ".devkit" | "custom";
+		devkitDirectory?: string;
+		devkitDirectorySource?: "devkit" | ".devkit" | "custom";
 		configLocation?: "folder" | "root";
 		filesystemOnly?: boolean;
 		advancedConfig?: {

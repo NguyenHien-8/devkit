@@ -11,7 +11,7 @@ dependencies: []
 ---
 
 ## Description
-Implement interactive checkbox-style selection for agents during 'backlog init'. Users should select one or multiple agents using space or enter, similar to modern CLI tools.
+Implement interactive checkbox-style selection for agents during 'devkit init'. Users should select one or multiple agents using space or enter, similar to modern CLI tools.
 
 ## Acceptance Criteria
 - [x] Interactive checkbox UI replaces current agent selection

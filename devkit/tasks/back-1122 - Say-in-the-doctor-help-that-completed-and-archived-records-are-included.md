@@ -32,7 +32,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Since 2.0 the `backlog doctor` help lists tasks, documents, decisions, drafts and dependencies. It does not say that completed and archived records are checked too, and that `--fix` can rename them. People who upgrade from 1.x are the most likely to need this. Until 1.54 the ID of an archived task could be used again, so an old archived task can share its ID with a task on the board. Backlog 2.0 then sends them to `doctor`. Reported in GitHub issue 1381.
+Since 2.0 the `devkit doctor` help lists tasks, documents, decisions, drafts and dependencies. It does not say that completed and archived records are checked too, and that `--fix` can rename them. People who upgrade from 1.x are the most likely to need this. Until 1.54 the ID of an archived task could be used again, so an old archived task can share its ID with a task on the board. DevKit 2.0 then sends them to `doctor`. Reported in GitHub issue 1381.
 
 The behavior is intended. BACK-719 made archived tasks keep their IDs and added them to the duplicate check. BACK-899 shortened the help and dropped the words "Active and archived task files".
 
@@ -41,7 +41,7 @@ The behavior is intended. BACK-719 made archived tasks keep their IDs and added 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog doctor --help` says that completed and archived tasks, documents and decisions are included
+- [x] #1 `devkit doctor --help` says that completed and archived tasks, documents and decisions are included
 - [x] #2 The `doctor` row in `CLI-INSTRUCTIONS.md` says that completed and archived records are included
 - [x] #3 `CLI-INSTRUCTIONS.md` says that a task on the board keeps its ID over a completed or archived one, and no longer that it always keeps it
 - [x] #4 What `doctor` checks and repairs stays the same

@@ -47,7 +47,7 @@ Statistics shows Waiting on You 10 at the Orbit root while the Overview shows 16
 <!-- AC:BEGIN -->
 - [x] #1 The Statistics Waiting on You figure in the terminal and the browser equals the Overview's Waiting for you count for the same project or workspace.
 - [x] #2 Its detail line names the questions, decisions and drafts it counts.
-- [x] #3 `backlog statistics --plain` and `--json` report the same total for waiting work.
+- [x] #3 `devkit statistics --plain` and `--json` report the same total for waiting work.
 - [x] #4 Portfolio waiting values and the waiting sort count each project's drafts.
 - [x] #5 The Drafts to Triage list still shows the drafts with their ages.
 <!-- AC:END -->

@@ -10,10 +10,10 @@ labels: []
 dependencies: []
 references:
   - >-
-    backlog/tasks/back-406 -
+    devkit/tasks/back-406 -
     Use-MCP-roots-for-project-root-discovery-when-cwd-fails.md
   - >-
-    backlog/tasks/back-407 -
+    devkit/tasks/back-407 -
     Align-MCP-server-with-latest-spec-annotations-logging-error-codes-roots-notifications.md
 documentation:
   - 'https://modelcontextprotocol.io/specification/2025-06-18/client/roots'
@@ -25,15 +25,15 @@ priority: high
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog MCP fallback mode should use the current MCP roots protocol as the authoritative way to recover a project root when the server was launched outside the user's repository. Prior completed work added roots discovery around initialization, but current clients and SDK support request-scoped server-to-client roots/list calls and roots/list_changed notifications.
+DevKit MCP fallback mode should use the current MCP roots protocol as the authoritative way to recover a project root when the server was launched outside the user's repository. Prior completed work added roots discovery around initialization, but current clients and SDK support request-scoped server-to-client roots/list calls and roots/list_changed notifications.
 
 This task turns that adaptation into a focused PR: preserve explicit cwd behavior, recover from client roots when fallback mode is active, and keep cache invalidation aligned with the protocol. Existing completed tasks BACK-406 and BACK-407 are historical context, not active tracking for this follow-up.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Fallback/init-required MCP mode can recover a Backlog project from client-provided file roots.
-- [x] #2 Explicit --cwd, BACKLOG_CWD, and valid process.cwd() resolution keep precedence and do not perform roots discovery on the normal path.
+- [x] #1 Fallback/init-required MCP mode can recover a DevKit project from client-provided file roots.
+- [x] #2 Explicit --cwd, DEVKIT_CWD, and valid process.cwd() resolution keep precedence and do not perform roots discovery on the normal path.
 - [x] #3 Root list changes from the client are handled so later requests use updated roots.
 - [x] #4 Unsupported, invalid, or inaccessible roots leave the server in safe fallback mode without crashing.
 - [x] #5 Tests cover fallback recovery, cache reuse, root-change invalidation, file-root normalization, and normal-mode behavior.
@@ -53,7 +53,7 @@ This task turns that adaptation into a focused PR: preserve explicit cwd behavio
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Researched MCP roots against the 2025-11-25 spec, draft schema notes, and TypeScript SDK v1.x behavior. The implementation uses request-scoped roots/list via RequestHandlerExtra.sendRequest, treats roots/list_changed as cache invalidation, and keeps explicit cwd/env/process cwd resolution ahead of roots recovery. Non-file roots are rejected by the SDK result schema; malformed or inaccessible file roots are skipped by Backlog before later valid roots are considered.
+Researched MCP roots against the 2025-11-25 spec, draft schema notes, and TypeScript SDK v1.x behavior. The implementation uses request-scoped roots/list via RequestHandlerExtra.sendRequest, treats roots/list_changed as cache invalidation, and keeps explicit cwd/env/process cwd resolution ahead of roots recovery. Non-file roots are rejected by the SDK result schema; malformed or inaccessible file roots are skipped by DevKit before later valid roots are considered.
 
 Validation: focused MCP roots/fallback tests passed, typecheck passed, Biome check passed. A full bun test run completed with one transient timeout in server-search-endpoint; rerunning that exact test and the whole server-search-endpoint file passed.
 <!-- SECTION:NOTES:END -->
@@ -62,9 +62,9 @@ Validation: focused MCP roots/fallback tests passed, typecheck passed, Biome che
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Summary:
-- Reworked fallback-mode MCP roots discovery to run from request-scoped handlers using RequestHandlerExtra.sendRequest({ method: "roots/list" }, ListRootsResultSchema), aligning Backlog with current roots protocol guidance.
+- Reworked fallback-mode MCP roots discovery to run from request-scoped handlers using RequestHandlerExtra.sendRequest({ method: "roots/list" }, ListRootsResultSchema), aligning DevKit with current roots protocol guidance.
 - Replaced initialization-time readiness gating with cached roots resolution that is invalidated by notifications/roots/list_changed and refreshed on the next request.
-- Normalized file roots, skipped malformed/inaccessible file roots, and preserved fallback mode when roots are unsupported or do not contain a Backlog project.
+- Normalized file roots, skipped malformed/inaccessible file roots, and preserved fallback mode when roots are unsupported or do not contain a DevKit project.
 - Bumped @modelcontextprotocol/sdk to 1.29.0 without pulling in the unrelated Mermaid/web UI dependency refresh.
 
 Validation:

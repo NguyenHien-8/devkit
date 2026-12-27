@@ -13,7 +13,7 @@ dependencies: []
 
 ## Description
 
-When viewing the kanban board with `backlog board view`, an empty **No Status** column is always displayed even if no tasks lack a status. The board should only include this column when there are tasks without a defined status.
+When viewing the kanban board with `devkit board view`, an empty **No Status** column is always displayed even if no tasks lack a status. The board should only include this column when there are tasks without a defined status.
 
 ## Acceptance Criteria
 

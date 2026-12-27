@@ -36,7 +36,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The browser setup screen asks only for a project name and hides the task prefix in collapsed Advanced Settings, although the prefix cannot be changed after setup and the terminal init asks it in its main flow. Also, choosing a custom folder switches the config location to backlog.config.yml, and choosing a standard folder again does not switch it back.
+The browser setup screen asks only for a project name and hides the task prefix in collapsed Advanced Settings, although the prefix cannot be changed after setup and the terminal init asks it in its main flow. Also, choosing a custom folder switches the config location to devkit.config.yml, and choosing a standard folder again does not switch it back.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -14,7 +14,7 @@ references:
   - src/web/components/Layout.tsx
   - src/web/components/SideNavigation.tsx
   - src/web/components/Navigation.tsx
-  - .github/backlog-logo.png
+  - .github/devkit-logo.png
   - src/web/components/ThemeToggle.tsx
   - src/web/components/BranchIndexingIndicator.tsx
   - src/web/components/StoredDate.tsx
@@ -45,7 +45,7 @@ ordinal: 424000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The web UI is styled page by page with raw Tailwind gray and blue utilities. It has one theme token, no typeface of its own and no visual link to the Backlog.md logo, so every page looks a little different and none looks like the product.
+The web UI is styled page by page with raw Tailwind gray and blue utilities. It has one theme token, no typeface of its own and no visual link to the DevKit logo, so every page looks a little different and none looks like the product.
 
 On 2026-11-23 the maintainer asked for a redesign of the whole web UI and chose to deliver it in place, slice by slice, in normal releases, with no second UI beside the current one. This is the first slice: the shared colors, type and page shell that every later slice builds on. It changes how the app looks, not what it does.
 
@@ -134,15 +134,15 @@ Decisions
 - Tailwind's gray and blue scales are not redefined.
 
 Evidence (headless Chrome over the DevTools protocol against the compiled binary, a fresh profile per run, prefers-color-scheme emulated)
-- AC1: the stylesheets of the compiled binary, the outdir build and `dist/backlog browser export` hold all 17 color tokens with their light value in :root and their dark value in .dark (12 of 17 before this review round). Layout, SideNavigation, Navigation, ThemeToggle and BranchIndexingIndicator contain no raw Tailwind gray or blue utility; what is left is the drawer scrim (black/40) and the red error states.
-- AC2: in all three stylesheets the leading comment after Tailwind's header is byte for byte OFL.txt, and both faces are embedded. `bun scripts/smoke-compiled-build.ts dist/backlog 1.57.4` passes, with assertions for both faces and a line only the full license text has. Pages served by the binary make no request outside 127.0.0.1, load fonts only from data: URLs, and report Geist and Geist Mono loaded. A task titled "Move config -> settings", the editor lines "ptr->field <!-- note -->" and the Preview of "<kbd>--help</kbd> <tt>e -> f --flag</tt>" render as typed in light and dark; kbd and tt compute Geist Mono with "liga" 0. IDs, counts, dates and code that the shell or a shared component renders are Geist Mono: sidebar counts, search result IDs and scores, the version, StoredDate and the acceptance-criteria count.
+- AC1: the stylesheets of the compiled binary, the outdir build and `dist/devkit browser export` hold all 17 color tokens with their light value in :root and their dark value in .dark (12 of 17 before this review round). Layout, SideNavigation, Navigation, ThemeToggle and BranchIndexingIndicator contain no raw Tailwind gray or blue utility; what is left is the drawer scrim (black/40) and the red error states.
+- AC2: in all three stylesheets the leading comment after Tailwind's header is byte for byte OFL.txt, and both faces are embedded. `bun scripts/smoke-compiled-build.ts dist/devkit 1.57.4` passes, with assertions for both faces and a line only the full license text has. Pages served by the binary make no request outside 127.0.0.1, load fonts only from data: URLs, and report Geist and Geist Mono loaded. A task titled "Move config -> settings", the editor lines "ptr->field <!-- note -->" and the Preview of "<kbd>--help</kbd> <tt>e -> f --flag</tt>" render as typed in light and dark; kbd and tt compute Geist Mono with "liga" 0. IDs, counts, dates and code that the shell or a shared component renders are Geist Mono: sidebar counts, search result IDs and scores, the version, StoredDate and the acceptance-criteria count.
 - AC3, AC4 and AC7: screenshots of every page (board, All Tasks, Milestones, Drafts, documentation index and page, decision index and page, Statistics, Settings, task dialog) in light and dark at 1440 and 390 px, plus the drawer, the collapsed sidebar with its tooltip and the sidebar search with results. On every page the document does not scroll and the panel's main element is the only scroll container, at both widths. Every control of criterion 4 is present expanded, collapsed and in the drawer.
 - Sidebar geometry at 1440 px: every icon starts at x 36 and is 16 px wide, every label starts at x 64; rule to caption 16 px, caption to list 8 px, list to rule 8 px.
 - AC5: first visit with a light system: light, stored "light". Toggle: dark class, stored "dark", body #08121B. Reload with the app script blocked: the dark class and #08121B before the app renders. Reload: still dark. Toggle again: light. The switch fades body, panel and sidebar together (halfway: body rgb(61, 69, 76)).
 - Focus: the ring is teal the moment Tab lands and 300 ms later. The drawer opened with the keyboard focuses its close button; its ring spans y 2 to 54 inside the 56 px brand row, clear of the search field at 56.
 - Tooltip: light #0E3149 with white text, dark #E4EDF3 with #08121B text, opacity 1, z-index 20, painting above the panel.
 - Editor: the text area and the highlighted copy compute identical font settings, and their line widths agree within 0.11 px (150.09 and 150.09, 140.59 and 140.58, 259.50 and 259.39).
-- AC8: no route, filter, API call, stored key (sideNavCollapsed, docsCollapsed, decisionsCollapsed, docsFolderExpanded, backlog-theme) or task code changed.
+- AC8: no route, filter, API call, stored key (sideNavCollapsed, docsCollapsed, decisionsCollapsed, docsFolderExpanded, devkit-theme) or task code changed.
 
 AC6 contrast, calculated with the WCAG 2 formula (Tailwind red values converted from oklch to sRGB). Every text token of the description reaches 4.5:1 on paper, surface, surface-2 and hover in its theme (lowest: 4.94 light, accent-text on hover; 4.85 dark, ink-3 on hover). Pairs the shell draws:
 
@@ -155,7 +155,7 @@ AC6 contrast, calculated with the WCAG 2 formula (Tailwind red values converted 
 | Current item, search text, project name (ink on surface) | 13.51 | 14.84 | 4.5 |
 | Captions, counts, version, result IDs and scores, empty states (ink-3 on paper) | 5.27 | 6.40 | 4.5 |
 | Search placeholder, powered by, version in the current Settings row (ink-3 on surface) | 5.77 | 5.97 | 4.5 |
-| Backlog.md link (accent-text on surface) | 5.76 | 9.60 | 4.5 |
+| DevKit link (accent-text on surface) | 5.76 | 9.60 | 4.5 |
 | Indexing chip (accent-text on surface-2) | 5.08 | 8.63 | 4.5 |
 | Collapsed-sidebar tooltip (on-ink on ink) | 13.51 | 15.91 | 4.5 |
 | Search error (red-700 / red-400 on paper) | 5.86 | 6.53 | 4.5 |
@@ -175,7 +175,7 @@ The current sidebar row is told apart by ink text, medium weight and its surface
 Checks
 - bun run check:types and bun run check pass.
 - All web test files: 381 pass in 42 files. The sidebar loading test now reads the visible text, because the counts sit in their own mono element.
-- bun run build, then the smoke script on dist/backlog, pass.
+- bun run build, then the smoke script on dist/devkit, pass.
 - At 629a6cd3 the full suite through scripts/run-ci-tests.ts (as CI runs it) passed: 3146 and 419 tests. This round changed only web files, the smoke script and one web test.
 - Codehygiene finds nothing in the changed lines.
 

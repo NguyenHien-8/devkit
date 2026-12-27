@@ -16,12 +16,12 @@ ordinal: 270000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-From the PR #916 (BACK-634) review and a matching Codex finding. backlog init --task-prefix accepts letters-only values including 'draft', 'doc', and 'decision', which collide with the hard-coded system prefixes (DRAFT- for drafts in backlog/drafts/, doc-/decision- for documents and decisions). A project initialized with --task-prefix draft stores regular tasks as DRAFT-n: the web server's prefix-routed draft handling (and MCP task_edit, which has preferred the draft store for DRAFT- ids since #430) then misroutes those tasks, and creating one real draft guarantees ID collisions across tasks/ and drafts/. Task prefix is init-only, so validation at init is sufficient: reject the reserved prefixes (case-insensitive) with a clear error. Verified empirically during the #916 review: such a project loses web GET on its tasks.
+From the PR #916 (BACK-634) review and a matching Codex finding. devkit init --task-prefix accepts letters-only values including 'draft', 'doc', and 'decision', which collide with the hard-coded system prefixes (DRAFT- for drafts in devkit/drafts/, doc-/decision- for documents and decisions). A project initialized with --task-prefix draft stores regular tasks as DRAFT-n: the web server's prefix-routed draft handling (and MCP task_edit, which has preferred the draft store for DRAFT- ids since #430) then misroutes those tasks, and creating one real draft guarantees ID collisions across tasks/ and drafts/. Task prefix is init-only, so validation at init is sufficient: reject the reserved prefixes (case-insensitive) with a clear error. Verified empirically during the #916 review: such a project loses web GET on its tasks.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 backlog init rejects draft, doc, and decision (case-insensitive) as --task-prefix and wizard values with a clear error
+- [x] #1 devkit init rejects draft, doc, and decision (case-insensitive) as --task-prefix and wizard values with a clear error
 - [x] #2 Existing projects with a reserved prefix are unaffected at runtime (no new failures beyond current behavior); doctor mentions the misconfiguration
 <!-- AC:END -->
 
@@ -73,7 +73,7 @@ Maintainer takeover of PR #928 (contributor jafigueroam94), rebase check + revie
 - Tests: fixed a doctor assertion that checked a stale message string ('No duplicate task, document, or decision IDs found.' -> the current '... decision, or draft IDs found.'), tightened the server test to assert 400, and added re-init rejection coverage in enhanced-init.
 
 End-to-end verification in a temp git project (bun src/cli.ts):
-- init --defaults --task-prefix draft/doc/DECISION -> exit 1, clear error, no backlog/config.yml written.
+- init --defaults --task-prefix draft/doc/DECISION -> exit 1, clear error, no devkit/config.yml written.
 - init --task-prefix JIRA -> succeeds, task_prefix: "JIRA", tasks created as jira-1.
 - Re-init without the flag preserves JIRA; re-init with --task-prefix draft exits 1 and leaves the config untouched.
 - Legacy project simulated with task_prefix: "draft": task list and task create still succeed (exit 0), doctor prints the collision warning and exits 1, doctor --fix --yes refuses without renaming files, re-init preserves the reserved prefix.
@@ -106,11 +106,11 @@ Deferred per triage, not touched: git-init-before-validation ordering, and the n
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-backlog init now rejects draft, doc, and decision (case-insensitive) as a task prefix, so a project can no longer be created in the state where regular tasks are stored as DRAFT-/doc-/decision- IDs and are then misrouted by the web server and MCP as drafts, documents, or decisions.
+devkit init now rejects draft, doc, and decision (case-insensitive) as a task prefix, so a project can no longer be created in the state where regular tasks are stored as DRAFT-/doc-/decision- IDs and are then misrouted by the web server and MCP as drafts, documents, or decisions.
 
 One validator, getTaskPrefixError() in src/utils/prefix-config.ts, backs every entry point: the --task-prefix flag, the interactive init wizard prompt, the browser init endpoint (400), and initializeProject() itself, which enforces it for any caller. Reserved names are documented in both the commander option and the init help schema, and in the web wizard's task-prefix hint.
 
-Existing projects that already carry a reserved prefix are left working exactly as before - task list, task create, and re-init all still succeed - because the prefix is only validated when it is explicitly requested and existing config prefixes are preserved untouched. backlog doctor reports the collision with a human-readable explanation and no false promise of an automated migration, exits 1, and refuses --fix so duplicate-ID repair cannot allocate an ID into the colliding draft/doc/decision store.
+Existing projects that already carry a reserved prefix are left working exactly as before - task list, task create, and re-init all still succeed - because the prefix is only validated when it is explicitly requested and existing config prefixes are preserved untouched. devkit doctor reports the collision with a human-readable explanation and no false promise of an automated migration, exits 1, and refuses --fix so duplicate-ID repair cannot allocate an ID into the colliding draft/doc/decision store.
 
 Verified end to end in a temp git project: reserved values rejected at exit 1 with no config.yml written; JIRA accepted and tasks created as jira-1; re-init preserves the prefix and rejects a reserved one; a simulated legacy task_prefix draft project still lists and creates tasks at exit 0 while doctor warns, exits 1, and --fix --yes renames nothing. Backed by unit and integration tests across prefix-config, enhanced-init, server-init, cli-doctor, and cli-init-create.
 <!-- SECTION:FINAL_SUMMARY:END -->

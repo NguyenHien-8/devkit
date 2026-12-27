@@ -16,12 +16,12 @@ parent_task_id: task-4
 
 Add commands for finalizing and moving tasks:
 
-- `backlog task archive <task-id>` and `backlog draft archive <task-id>`
-- `backlog draft promote` (move a draft to tasks)
-- `backlog task demote` (move a task back to drafts)
+- `devkit task archive <task-id>` and `devkit draft archive <task-id>`
+- `devkit draft promote` (move a draft to tasks)
+- `devkit task demote` (move a task back to drafts)
 
 ## Acceptance Criteria
 
-- [x] Archived tasks are moved to `.backlog/archive/` with history preserved.
+- [x] Archived tasks are moved to `.devkit/archive/` with history preserved.
 - [x] Promote/demote commands relocate files between drafts and tasks.
 - [x] Commits clearly state the action performed.

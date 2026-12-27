@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { createHash } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, realpath, rename, unlink, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
 import {
@@ -89,7 +89,7 @@ describe("workspace-owned records", () => {
 	});
 
 	it.each([".devkit", "knowledge/shared"])("stores records in the configured %s folder", async (path) => {
-		await writeFile(join(folder, "devkit.config.yml"), `backlog_directory: ${path}\nprojects:\n  - ../api\n`);
+		await writeFile(join(folder, "devkit.config.yml"), `devkit_directory: ${path}\nprojects:\n  - ../api\n`);
 		await run(folder, "decision", "create", "Use UTC");
 		await run(folder, "decision", "edit", "decision-1", "--decision", "Use UTC everywhere");
 		expect(await readFile(join(folder, path, "decisions", "Use-UTC.md"), "utf8")).toContain("Use UTC everywhere");
@@ -270,7 +270,7 @@ describe("workspace-owned records", () => {
 			fail.mockRestore();
 		}
 		const moved = await promoteWorkspaceDocument(folder, "api", doc.id);
-		const committed = await $`git show ${`HEAD:${relative(cwd, path)}`}`.cwd(cwd).text();
+		const committed = await $`git show ${`HEAD:${relative(cwd, path).split(sep).join("/")}`}`.cwd(cwd).text();
 		expect(committed).toContain(`.::${moved.id}`);
 		expect((await $`git diff --cached --name-only`.cwd(cwd).text()).trim()).toBe("unrelated.md");
 	});

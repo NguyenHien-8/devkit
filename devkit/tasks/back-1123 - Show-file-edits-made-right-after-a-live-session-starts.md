@@ -13,9 +13,9 @@ labels: []
 dependencies: []
 references:
   - src/core/content-store.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/task-watcher.test.ts
 priority: low
 type: bug
@@ -44,7 +44,7 @@ The event is lost, not dropped by our code. On macOS all file watchers of a proc
 <!-- AC:BEGIN -->
 - [x] #1 A task, document or decision file edited right after the terminal UI or the browser starts shows the edit within a few seconds, also when the system never reports it
 - [x] #2 The files are read again only once per session. An idle session does not keep reading them
-- [x] #3 Linked files, linked folders and folder loops inside the backlog folder keep working in a live session
+- [x] #3 Linked files, linked folders and folder loops inside the devkit folder keep working in a live session
 - [x] #4 The test that hides marked documents passes at least 100 repeated runs on macOS with its timeouts unchanged
 <!-- AC:END -->
 

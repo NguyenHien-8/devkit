@@ -21,15 +21,15 @@ Add --project <project> to task create, task edit, and draft create in src/cli.t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 backlog task create --project <value> validates against configured projects and sets project: in frontmatter
-- [x] #2 backlog task edit --project <value> updates the field; backlog task edit --project "" clears it (verified against --type "" behavior, not --priority)
-- [x] #3 backlog config get projects prints configured projects (or a clear 'none configured' message)
-- [x] #4 backlog config set projects is rejected with the same message pattern as config set types/priorities/labels
-- [x] #5 backlog task create/edit --help shows valid project values via projectType()
+- [x] #1 devkit task create --project <value> validates against configured projects and sets project: in frontmatter
+- [x] #2 devkit task edit --project <value> updates the field; devkit task edit --project "" clears it (verified against --type "" behavior, not --priority)
+- [x] #3 devkit config get projects prints configured projects (or a clear 'none configured' message)
+- [x] #4 devkit config set projects is rejected with the same message pattern as config set types/priorities/labels
+- [x] #5 devkit task create/edit --help shows valid project values via projectType()
 - [x] #6 Interactive task wizard prompts for project only when at least one project is configured
 - [x] #7 Shell completion for --project suggests configured project values
-- [x] #8 backlog task view --plain and --json output include the project field when set
-- [x] #9 backlog task create --draft --project <value> sets project on the created draft, matching how --priority/--type already work for drafts (standalone 'draft create' has neither --priority nor --type, so --project is intentionally not added there either)
+- [x] #8 devkit task view --plain and --json output include the project field when set
+- [x] #9 devkit task create --draft --project <value> sets project on the created draft, matching how --priority/--type already work for drafts (standalone 'draft create' has neither --priority nor --type, so --project is intentionally not added there either)
 <!-- AC:END -->
 
 ## Definition of Done

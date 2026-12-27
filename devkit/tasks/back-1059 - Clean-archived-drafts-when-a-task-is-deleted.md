@@ -13,12 +13,12 @@ field_updated_at:
 labels: []
 dependencies: []
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/task-links.ts
 modified_files:
   - src/test/cli-task-delete.test.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/dependency-graph.ts
   - src/cli.ts
   - src/server/project.ts
@@ -84,7 +84,7 @@ Reproduction: the first three regression tests failed before the fix (archived d
 
 Choices:
 - Core.listActiveAndArchivedDrafts is the one draft reader for the cleanup and the subtask guard.
-- FileSystem.saveDraft writes a draft it read back into its own folder, as saveTask does for completed and archived tasks; a draft without filePath is created in backlog/drafts. No caller saved an archived draft before.
+- FileSystem.saveDraft writes a draft it read back into its own folder, as saveTask does for completed and archived tasks; a draft without filePath is created in devkit/drafts. No caller saved an archived draft before.
 - Identity rule (coordinator decision, confirmed for tasks): the step changes a record only when its ID names exactly one file of its kind across the folders it reads, and a draft's stored ID names its own file. Drafts count file names in both folders with the matching rules draft commands use (FileSystem.listDraftFilesClaiming, which resolveDraftFilePath now builds on). Tasks count the board, completed and archived tasks whose stored ID matches. Task edit also refuses a task ID that two files claim. Draft edit reads only the active drafts, so it changes an active draft even when an archived draft claims the same ID; the cleanup is stricter there, because cleaning only one of the two would let a restore bring back the stale link. A task is found by its stored ID and written in place, as task edit does, so its file name does not matter (checked: task edit and the cleanup both handle a task stored as TASK-2 in task-7 - Dependent.md).
 - Every linking record the step leaves unchanged is returned in notCleaned with its reason and printed in one line, for example "Not cleaned: DRAFT-7 (2 files claim this ID)" or "Not cleaned: draft-7 - Idea.md (its ID does not match its file name)". A record with a mismatched ID is named by its file because its ID is the problem. The delete never takes a second lock and is never refused for this.
 - Behaviour change for tasks, confirmed by the coordinator: before, every file of a task ID that several files claim was changed under one lock; now such tasks are named as not cleaned, the same rule as drafts and as task edit.

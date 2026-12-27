@@ -11,10 +11,10 @@ dependencies: []
 references:
   - src/commands/workspace.ts
   - src/mcp/server.ts
-  - src/utils/find-backlog-root.ts
+  - src/utils/find-devkit-root.ts
   - src/cli.ts
 modified_files:
-  - src/utils/find-backlog-root.ts
+  - src/utils/find-devkit-root.ts
   - src/core/workspace.ts
   - src/cli.ts
   - src/ui/root-entry.ts
@@ -59,7 +59,7 @@ An agent or person starting in a workspace must be able to choose a project with
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Resolve the nearest Backlog project or workspace at entry. Route selected project commands by the exact workspace key and keep standalone commands and task metadata filters intact.
+1. Resolve the nearest DevKit project or workspace at entry. Route selected project commands by the exact workspace key and keep standalone commands and task metadata filters intact.
 2. Provide a workspace-specific overview and reuse neutral instruction installers. Project starts always use the ordinary project overview.
 3. Register workspace-only MCP project discovery and request-scoped dispatch. Reject ambiguous client roots and keep project servers independent.
 4. Verify overlapping task IDs with isolated project, workspace and MCP fixtures, then run types, Biome and affected tests.

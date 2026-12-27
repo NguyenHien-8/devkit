@@ -26,7 +26,7 @@ Add automated interactive terminal tests that exercise TUI editor handoff from b
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Automated tests execute `backlog board`/task-list edit flow through a PTY-style harness and validate the editor handoff path is invoked
+- [x] #1 Automated tests execute `devkit board`/task-list edit flow through a PTY-style harness and validate the editor handoff path is invoked
 - [x] #2 Tests verify task file mutation from the editor path and confirm task state is refreshed/marked modified as expected
 - [x] #3 Test harness captures terminal transcript artifacts for failed runs to aid debugging
 - [x] #4 Tests can run in CI and are skipped with clear messaging only when required terminal dependencies are unavailable
@@ -35,7 +35,7 @@ Add automated interactive terminal tests that exercise TUI editor handoff from b
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Implemented deterministic interactive TUI regression coverage with an `expect` PTY harness in `src/test/tui-interactive-editor-handoff.test.ts` for both `backlog board` and `backlog task list` edit flows.
+Implemented deterministic interactive TUI regression coverage with an `expect` PTY harness in `src/test/tui-interactive-editor-handoff.test.ts` for both `devkit board` and `devkit task list` edit flows.
 
 The harness seeds isolated repos, opens TUI views in a pseudo-terminal, triggers `E` edit, validates editor handoff execution, and asserts task file mutation + `updated_date` persistence after editor exit.
 

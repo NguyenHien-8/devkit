@@ -12,14 +12,14 @@ references:
   - https://github.com/MrLesk/Backlog.md/issues/1230
   - src/web/components/CleanupModal.tsx
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 modified_files:
   - src/test/web-cleanup-modal.test.tsx
   - src/test/cleanup.test.ts
   - src/test/cli-cleanup-input.test.ts
   - src/utils/cleanup-age.ts
   - src/web/components/CleanupModal.tsx
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
 priority: low
 type: enhancement

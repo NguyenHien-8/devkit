@@ -38,14 +38,14 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Milestones have three commands that sound alike. `backlog milestone remove` is described as "remove a milestone file", but it moves the file to the archive and clears, keeps or reassigns the milestone on its tasks. `milestone archive` moves the file and leaves the tasks alone. `milestone delete` is the only one that deletes, and only for an archived milestone. 2.0 adds `milestone list --archived`, `restore` and `delete`, so a removed milestone now visibly sits in the archive and the old wording misleads.
+Milestones have three commands that sound alike. `devkit milestone remove` is described as "remove a milestone file", but it moves the file to the archive and clears, keeps or reassigns the milestone on its tasks. `milestone archive` moves the file and leaves the tasks alone. `milestone delete` is the only one that deletes, and only for an archived milestone. 2.0 adds `milestone list --archived`, `restore` and `delete`, so a removed milestone now visibly sits in the archive and the old wording misleads.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog milestone --help` lets a reader tell remove, archive and delete apart from their one-line descriptions.
-- [x] #2 `backlog milestone remove --help` says that the milestone file moves to the archive and can be restored or deleted from there.
-- [x] #3 `backlog milestone archive --help` says that tasks keep their milestone.
+- [x] #1 `devkit milestone --help` lets a reader tell remove, archive and delete apart from their one-line descriptions.
+- [x] #2 `devkit milestone remove --help` says that the milestone file moves to the archive and can be restored or deleted from there.
+- [x] #3 `devkit milestone archive --help` says that tasks keep their milestone.
 - [x] #4 The milestone table in CLI-INSTRUCTIONS.md describes the three commands the same way.
 - [x] #5 No command changes what it does or prints when it runs.
 <!-- AC:END -->

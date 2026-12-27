@@ -21,7 +21,7 @@ ordinal: 520000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog starts one local Groma server for the architecture view. Requests through that view should only change the path and query on that server.
+DevKit starts one local Groma server for the architecture view. Requests through that view should only change the path and query on that server.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

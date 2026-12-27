@@ -17,24 +17,24 @@ priority: medium
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Implement tab completion functionality for the backlog CLI tool to improve developer experience. When users press TAB after typing "backlog", they should see available commands. When pressing TAB after subcommands (e.g., "backlog task"), they should see subcommands and options.
+Implement tab completion functionality for the devkit CLI tool to improve developer experience. When users press TAB after typing "devkit", they should see available commands. When pressing TAB after subcommands (e.g., "devkit task"), they should see subcommands and options.
 
 This will support bash, zsh, and fish shells with dynamic completions based on the actual CLI structure (commands, subcommands, task IDs, status values from config).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Pressing TAB after 'backlog' shows all available commands
-- [x] #2 Pressing TAB after 'backlog task' shows task subcommands (create, edit, list, etc.)
-- [x] #3 Pressing TAB after 'backlog task edit' shows options like --status, --priority, etc.
+- [x] #1 Pressing TAB after 'devkit' shows all available commands
+- [x] #2 Pressing TAB after 'devkit task' shows task subcommands (create, edit, list, etc.)
+- [x] #3 Pressing TAB after 'devkit task edit' shows options like --status, --priority, etc.
 - [x] #4 Completion works in bash shell
 - [x] #5 Completion works in zsh shell
 - [x] #6 Completion works in fish shell
 - [x] #7 Dynamic completions suggest actual task IDs when relevant
 - [x] #8 Dynamic completions suggest config values (status, priority) when relevant
-- [x] #9 Installation command available (e.g., 'backlog completion install')
+- [x] #9 Installation command available (e.g., 'devkit completion install')
 - [x] #10 Documentation added to README
-- [x] #11 Advanced configuration wizard offers to install completions immediately after backlog init
+- [x] #11 Advanced configuration wizard offers to install completions immediately after devkit init
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -59,7 +59,7 @@ This will support bash, zsh, and fish shells with dynamic completions based on t
 
 ### Core Components
 
-1. **Completion Helper Command** (`backlog __complete <line> <point>`)
+1. **Completion Helper Command** (`devkit __complete <line> <point>`)
    - Parses command line to determine context
    - Returns appropriate completions (newline-separated)
    - Handles: commands, subcommands, flags, task IDs, config values
@@ -72,11 +72,11 @@ This will support bash, zsh, and fish shells with dynamic completions based on t
    - `getAssignees()`: Extract unique assignees from tasks
 
 3. **Shell Scripts** (`completions/`)
-   - `backlog.bash`: Bash completion using `complete -F`
-   - `_backlog`: Zsh completion using `compdef`
-   - `backlog.fish`: Fish completion using `complete -c`
+   - `devkit.bash`: Bash completion using `complete -F`
+   - `_devkit`: Zsh completion using `compdef`
+   - `devkit.fish`: Fish completion using `complete -c`
 
-4. **Installation Command** (`backlog completion install`)
+4. **Installation Command** (`devkit completion install`)
    - Auto-detects shell (bash/zsh/fish)
    - Copies script to correct location
    - Provides enable instructions
@@ -92,9 +92,9 @@ src/
 │   ├── data-providers.ts      # Dynamic data fetchers
 │   └── command-structure.ts   # Extract Commander.js metadata
 completions/                    # Packaged with npm
-├── backlog.bash
-├── _backlog
-└── backlog.fish
+├── devkit.bash
+├── _devkit
+└── devkit.fish
 ```
 
 ## Implementation Phases
@@ -112,7 +112,7 @@ completions/                    # Packaged with npm
 3. **Agent 3**: Fish completion script (task-308.04)
 
 Each script:
-- Calls `backlog __complete` for dynamic completions
+- Calls `devkit __complete` for dynamic completions
 - Includes static completions for performance
 - Follows shell-specific conventions
 
@@ -133,32 +133,32 @@ Each script:
 ### Completion Helper Protocol
 
 ```bash
-backlog __complete "backlog task edit " 19
+devkit __complete "devkit task edit " 19
 # Returns: newline-separated task IDs
 ```
 
 ### Parsing Context
 
 ```typescript
-// "backlog task edit " → 
+// "devkit task edit " →
 { command: 'task', subcommand: 'edit', partial: '' }
 
-// "backlog task create --status " →
+// "devkit task create --status " →
 { command: 'task', subcommand: 'create', flag: 'status', partial: '' }
 ```
 
 ### Installation Paths
 
 **Bash:**
-- System: `/etc/bash_completion.d/backlog`
-- User: `~/.local/share/bash-completion/completions/backlog`
+- System: `/etc/bash_completion.d/devkit`
+- User: `~/.local/share/bash-completion/completions/devkit`
 
 **Zsh:**
-- System: `/usr/local/share/zsh/site-functions/_backlog`
-- User: `~/.zsh/completions/_backlog`
+- System: `/usr/local/share/zsh/site-functions/_devkit`
+- User: `~/.zsh/completions/_devkit`
 
 **Fish:**
-- User: `~/.config/fish/completions/backlog.fish`
+- User: `~/.config/fish/completions/devkit.fish`
 
 ## Error Handling
 
@@ -175,7 +175,7 @@ backlog __complete "backlog task edit " 19
 4. **CI/CD**: Automated tests in Bun test suite
 
 ### Phase 5: Post-init Advanced Wizard Integration
-1. Hook into the advanced configuration wizard flow that runs right after `backlog init`.
+1. Hook into the advanced configuration wizard flow that runs right after `devkit init`.
 2. Prompt the user, before other questions, to install shell completions.
 3. If the user accepts, invoke the shared completion installation helper (respecting shell detection and options).
 4. Surface clear success/skip messaging so the wizard summary reflects the choice.
@@ -197,18 +197,18 @@ All shell tab completion functionality has been successfully implemented and tes
 
 **Key Features:**
 - Extracts all command structure from Commander.js (no hardcoded command lists!)
-- Dynamic completion based on actual backlog data
+- Dynamic completion based on actual devkit data
 - Context-aware suggestions (knows when to show task IDs vs flags vs values)
 - Error handling - completion never breaks the shell
 
 ### ✅ Shell Scripts (Phase 2 - Parallel Execution)
 **Files Created:**
-- `completions/backlog.bash` - Bash completion (bash 4.x+ compatible)
-- `completions/_backlog` - Zsh completion (zsh 5.x+ compatible)  
-- `completions/backlog.fish` - Fish completion (fish 3.x+ compatible)
+- `completions/devkit.bash` - Bash completion (bash 4.x+ compatible)
+- `completions/_devkit` - Zsh completion (zsh 5.x+ compatible)
+- `completions/devkit.fish` - Fish completion (fish 3.x+ compatible)
 
 **All scripts:**
-- Call `backlog completion __complete` for unified backend
+- Call `devkit completion __complete` for unified backend
 - Handle errors gracefully
 - Follow shell-specific conventions
 - Include comprehensive documentation
@@ -223,7 +223,7 @@ All shell tab completion functionality has been successfully implemented and tes
 - Document IDs from Core API
 
 **Context-aware:**
-- `backlog task edit <TAB>` → shows task IDs
+- `devkit task edit <TAB>` → shows task IDs
 - `--status <TAB>` → shows configured statuses
 - `--priority <TAB>` → shows priorities
 - `--labels <TAB>` → shows existing labels
@@ -238,9 +238,9 @@ All shell tab completion functionality has been successfully implemented and tes
 - Graceful error handling with manual fallback
 
 **Installation paths:**
-- Bash: `~/.local/share/bash-completion/completions/backlog`
-- Zsh: `~/.zsh/completions/_backlog`
-- Fish: `~/.config/fish/completions/backlog.fish`
+- Bash: `~/.local/share/bash-completion/completions/devkit`
+- Zsh: `~/.zsh/completions/_devkit`
+- Fish: `~/.config/fish/completions/devkit.fish`
 
 ### ✅ Documentation & Testing (Phase 5)
 **Documentation:**
@@ -256,9 +256,9 @@ All shell tab completion functionality has been successfully implemented and tes
 ### 📊 All Acceptance Criteria Met
 
 **task-308 (parent):**
-- ✅ #1 Pressing TAB after 'backlog' shows all available commands
-- ✅ #2 Pressing TAB after 'backlog task' shows task subcommands
-- ✅ #3 Pressing TAB after 'backlog task edit' shows options
+- ✅ #1 Pressing TAB after 'devkit' shows all available commands
+- ✅ #2 Pressing TAB after 'devkit task' shows task subcommands
+- ✅ #3 Pressing TAB after 'devkit task edit' shows options
 - ✅ #4 Completion works in bash shell
 - ✅ #5 Completion works in zsh shell
 - ✅ #6 Completion works in fish shell
@@ -294,13 +294,13 @@ All shell tab completion functionality has been successfully implemented and tes
 
 ```bash
 # Install completions
-backlog completion install
+devkit completion install
 
 # Test completions
-backlog <TAB>
-backlog task <TAB>
-backlog task edit <TAB>
-backlog task create --status <TAB>
+devkit <TAB>
+devkit task <TAB>
+devkit task edit <TAB>
+devkit task create --status <TAB>
 ```
 
 Outstanding work: Integrate the completion installer into the advanced wizard prompt so users can opt in immediately after initialization.

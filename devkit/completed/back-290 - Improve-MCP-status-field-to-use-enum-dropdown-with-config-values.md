@@ -20,7 +20,7 @@ The browser UI already reads valid statuses from config and displays them as kan
 
 Current implementation (src/mcp/utils/schema-generators.ts:12-20):
 ```typescript
-export function generateStatusFieldSchema(config: BacklogConfig): JsonSchema {
+export function generateStatusFieldSchema(config: DevKitConfig): JsonSchema {
 	const statuses = config.statuses || DEFAULT_STATUSES;
 	return {
 		type: "string",
@@ -52,5 +52,5 @@ References:
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Status schema now exposes enum values and defaults sourced from Backlog config while keeping case-insensitive normalization in the validator. Added unit tests covering schema enum exposure and normalization. Ran `bun test src/test/mcp-tasks.test.ts`, `bun test src/test/mcp-server.test.ts`, `bunx tsc --noEmit`, and `bun run check .`.
+Status schema now exposes enum values and defaults sourced from DevKit config while keeping case-insensitive normalization in the validator. Added unit tests covering schema enum exposure and normalization. Ran `bun test src/test/mcp-tasks.test.ts`, `bun test src/test/mcp-server.test.ts`, `bunx tsc --noEmit`, and `bun run check .`.
 <!-- SECTION:NOTES:END -->

@@ -14,12 +14,12 @@ labels: []
 dependencies:
   - BACK-1059
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/milestones.ts
 modified_files:
   - CLI-INSTRUCTIONS.md
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/milestone-lifecycle.ts
   - src/core/milestones.ts
   - src/file-system/operations.ts
@@ -53,8 +53,8 @@ Deleting an archived milestone frees its ID while tasks and drafts still name it
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 After backlog milestone delete, no task on the board, no completed or archived task and no draft, active or archived, still names the deleted milestone, by ID or by title.
-- [x] #2 The command prints the tasks and drafts it changed in the same form as backlog task delete, and the terminal UI and the browser report the same records.
+- [x] #1 After devkit milestone delete, no task on the board, no completed or archived task and no draft, active or archived, still names the deleted milestone, by ID or by title.
+- [x] #2 The command prints the tasks and drafts it changed in the same form as devkit task delete, and the terminal UI and the browser report the same records.
 - [x] #3 A milestone created afterwards in this checkout that receives the same ID has no tasks.
 - [x] #4 With auto_commit on, the deletion and the changed tasks and drafts are one commit.
 - [x] #5 Milestone delete help and the shipped records guide say that delete removes the milestone from the tasks and drafts that name it.

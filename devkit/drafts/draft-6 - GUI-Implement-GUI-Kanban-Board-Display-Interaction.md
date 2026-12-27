@@ -27,7 +27,7 @@ Develop the main Kanban board view in the GUI:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Kanban board accurately reflects tasks in `.backlog/tasks/`.
+- [ ] #1 Kanban board accurately reflects tasks in `.devkit/tasks/`.
 - [ ] #2 Task cards display relevant info.
 - [ ] #3 Drag-and-drop updates task status and commits change.
 <!-- AC:END -->

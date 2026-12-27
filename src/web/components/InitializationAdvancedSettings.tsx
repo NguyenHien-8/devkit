@@ -108,8 +108,8 @@ function FolderLocationSection({
 }) {
 	const { t } = useI18n();
 	const folderChoices = [
-		{ id: "devkit" as const, label: "devkit/", description: t("init.storeInBacklog") },
-		{ id: ".devkit" as const, label: ".devkit/", description: t("init.storeInDotBacklog") },
+		{ id: "devkit" as const, label: "devkit/", description: t("init.storeInDevKit") },
+		{ id: ".devkit" as const, label: ".devkit/", description: t("init.storeInDotDevKit") },
 		{ id: "custom" as const, label: t("init.customPath"), description: t("init.useRootPointer", { file: DEFAULT_FILES.ROOT_CONFIG }) },
 	];
 	const configChoices = [
@@ -119,12 +119,12 @@ function FolderLocationSection({
 
 	return (
 		<div className="space-y-2">
-			<h3 className="section-caption">{t("init.backlogFolder")}</h3>
+			<h3 className="section-caption">{t("init.devkitFolder")}</h3>
 			<div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
 				{folderChoices.map((option) => (
 					<RadioChoiceCard
 						key={option.id}
-						name="backlogDirectorySource"
+						name="devkitDirectorySource"
 						value={option.id}
 						selected={devkitDirectorySource === option.id}
 						onSelect={onDevKitDirectorySourceChange}

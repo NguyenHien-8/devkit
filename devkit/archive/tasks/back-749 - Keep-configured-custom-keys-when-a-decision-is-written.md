@@ -22,11 +22,11 @@ ordinal: 367000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Writing a decision rebuilds its frontmatter from the keys Backlog knows (id, title, date and status), so any other top-level key is dropped (issue #1091). Today only the web save writes a decision. BACK-737 gives decisions one update path that every interface uses, and with `backlog decision edit` decisions will be written far more often, each write dropping such keys.
+Writing a decision rebuilds its frontmatter from the keys DevKit knows (id, title, date and status), so any other top-level key is dropped (issue #1091). Today only the web save writes a decision. BACK-737 gives decisions one update path that every interface uses, and with `devkit decision edit` decisions will be written far more often, each write dropping such keys.
 
-The maintainer's ruling on issues #918 and #1091 is that Backlog does not keep unknown keys implicitly; it keeps the keys a project lists in its config. Decisions have their own list (working name `decision_custom_fields`, added by BACK-746; the exact key name is settled during plan review). A key named there survives every write of a decision. A key that is not in the list keeps being dropped as today.
+The maintainer's ruling on issues #918 and #1091 is that DevKit does not keep unknown keys implicitly; it keeps the keys a project lists in its config. Decisions have their own list (working name `decision_custom_fields`, added by BACK-746; the exact key name is settled during plan review). A key named there survives every write of a decision. A key that is not in the list keeps being dropped as today.
 
-A kept key is written back exactly as the user wrote it: Backlog keeps the key's own frontmatter lines and does not write a parsed value back, by the same rule BACK-747 introduces for tasks and drafts. Decisions reuse that rule; they do not get a second implementation.
+A kept key is written back exactly as the user wrote it: DevKit keeps the key's own frontmatter lines and does not write a parsed value back, by the same rule BACK-747 introduces for tasks and drafts. Decisions reuse that rule; they do not get a second implementation.
 
 `superseded_by` and `updated_date` are known decision keys added by BACK-738. They keep their own meaning and their own command options, are reserved in the decision list, and never go through this rule.
 
@@ -37,9 +37,9 @@ Depends on BACK-733 (the frontmatter writer no longer reads the body again), BAC
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With `decision_custom_fields: [depends_on]` set (working name), a decision file that contains `depends_on: [example]` still contains that line byte for byte after every decision update, through `backlog decision edit` and through `PUT /api/decisions/:id`.
+- [ ] #1 With `decision_custom_fields: [depends_on]` set (working name), a decision file that contains `depends_on: [example]` still contains that line byte for byte after every decision update, through `devkit decision edit` and through `PUT /api/decisions/:id`.
 - [ ] #2 Values are never rewritten: a configured key written as a bare date, a number such as `1.10` or `007`, a flow list or a nested block has exactly the same lines after any write.
-- [ ] #3 The kept lines follow the keys Backlog writes, in the order of the config list; the sections and the text outside them are written as BACK-737 defines.
+- [ ] #3 The kept lines follow the keys DevKit writes, in the order of the config list; the sections and the text outside them are written as BACK-737 defines.
 - [ ] #4 `superseded_by` and `updated_date` behave as BACK-738 defines, and naming either in the decision list is rejected with the existing config error, as is any other name reserved for decisions such as `status`; no decision file is changed.
 - [ ] #5 A key that is in the file but not in the list is still dropped on the next write.
 - [ ] #6 Removing a name from the list makes it an unconfigured key again: no file is rewritten because of the config change, and each file that carries the key loses it on its next write.

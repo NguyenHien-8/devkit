@@ -13,7 +13,7 @@ labels:
 dependencies: []
 modified_files:
   - src/utils/terminal-status.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/server/index.ts
   - src/cli.ts
   - src/web/components/Board.tsx

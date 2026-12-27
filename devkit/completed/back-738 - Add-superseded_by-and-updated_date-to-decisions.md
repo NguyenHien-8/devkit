@@ -17,7 +17,7 @@ references:
   - src/types/index.ts
   - src/markdown/parser.ts
   - src/markdown/serializer.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/formatters/json-output.ts
   - src/server/index.ts
@@ -27,7 +27,7 @@ modified_files:
   - src/types/index.ts
   - src/markdown/parser.ts
   - src/markdown/serializer.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/formatters/json-output.ts
   - src/server/index.ts
   - src/cli.ts
@@ -46,25 +46,25 @@ ordinal: 356000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-When a decision is replaced by a newer one, nothing in the old record points to its replacement. `backlog decision list` cannot show which decision took over, and a reader of the old decision cannot find its successor (issue #1068). BACK-737 provides the shared update path and preserves unknown frontmatter. This task gives the replacement link explicit product meaning.
+When a decision is replaced by a newer one, nothing in the old record points to its replacement. `devkit decision list` cannot show which decision took over, and a reader of the old decision cannot find its successor (issue #1068). BACK-737 provides the shared update path and preserves unknown frontmatter. This task gives the replacement link explicit product meaning.
 
-Alex's later approved preservation policy keeps unknown frontmatter keys and their source text. Decisions gain two known keys. `superseded_by` holds the ID of the one decision that replaces this one; it is set with `--superseded-by <id>` on `backlog decision edit` and shown by `backlog decision list`. `updated_date` records when the decision last changed, as tasks and documents already record on every edit; decisions become editable with this work and had no such key. No other keys are added, and nothing is added for documents.
+Alex's later approved preservation policy keeps unknown frontmatter keys and their source text. Decisions gain two known keys. `superseded_by` holds the ID of the one decision that replaces this one; it is set with `--superseded-by <id>` on `devkit decision edit` and shown by `devkit decision list`. `updated_date` records when the decision last changed, as tasks and documents already record on every edit; decisions become editable with this work and had no such key. No other keys are added, and nothing is added for documents.
 
 Setting the link does not change the status. The status is set with `-s`, in the same command if wanted; the values it accepts are covered by BACK-745. Whether and how a link can be removed again is settled during plan review.
 
-Depends on BACK-737 (the core decision update that every interface uses) and BACK-727 (which adds `backlog decision edit`).
+Depends on BACK-737 (the core decision update that every interface uses) and BACK-727 (which adds `devkit decision edit`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog decision edit <id> --superseded-by <otherId>` writes `superseded_by: <otherId>` to the frontmatter of the decision and changes nothing else in the file apart from `updated_date`.
+- [x] #1 `devkit decision edit <id> --superseded-by <otherId>` writes `superseded_by: <otherId>` to the frontmatter of the decision and changes nothing else in the file apart from `updated_date`.
 - [x] #2 `--superseded-by` with an ID that does not identify exactly one existing decision, or that names the decision being edited, exits non-zero with a clear message and changes no file.
 - [x] #3 `--superseded-by` can be combined with `-s` in one command, and used alone it leaves the status unchanged.
-- [x] #4 `backlog decision list --plain` shows the ID of the replacing decision for each decision that has `superseded_by`, and the `--json` output includes the value.
+- [x] #4 `devkit decision list --plain` shows the ID of the replacing decision for each decision that has `superseded_by`, and the `--json` output includes the value.
 - [x] #5 Every decision update that changes the record sets `updated_date` in its frontmatter, through the CLI and the web API alike.
 - [x] #6 `superseded_by` and `updated_date` survive every later update from any interface, including a web save that does not mention them.
 - [x] #7 Unknown frontmatter keys and their source text survive writes, following the later approved preservation policy.
-- [x] #8 `backlog decision edit --help` and the shipped instruction guides (`backlog instructions`) describe `--superseded-by`.
+- [x] #8 `devkit decision edit --help` and the shipped instruction guides (`devkit instructions`) describe `--superseded-by`.
 - [x] #9 Tests cover setting the link, the rejected IDs, the list output and both keys surviving a later update.
 <!-- AC:END -->
 

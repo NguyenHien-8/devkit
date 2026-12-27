@@ -15,7 +15,7 @@ parent_task_id: task-13
 
 ## Description
 
-Replace the existing yes/no prompt in `backlog init` with a multi-select menu. Users can choose any combination of the following guideline files to update with Backlog instructions:
+Replace the existing yes/no prompt in `devkit init` with a multi-select menu. Users can choose any combination of the following guideline files to update with DevKit instructions:
 
 - `.cursorrules`
 - `CLAUDE.md`
@@ -24,7 +24,7 @@ Replace the existing yes/no prompt in `backlog init` with a multi-select menu. U
 
 ## Acceptance Criteria
 
-- [x] `backlog init` displays a multi-select prompt for agent instruction files.
+- [x] `devkit init` displays a multi-select prompt for agent instruction files.
 - [x] Users can select one or more files, or skip entirely.
 - [x] Selected files are created or appended with instructions; unselected files remain unchanged.
 - [x] Automated tests cover the new selection flow.

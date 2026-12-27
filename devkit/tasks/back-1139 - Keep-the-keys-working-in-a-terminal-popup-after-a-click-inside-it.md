@@ -103,7 +103,7 @@ A built program gives the same results in a real terminal on macOS. The mouse wo
 
 **Tests.** The comment test now also does the reported steps with the mouse. On the old code it stops with `done is not a function`. It also presses Escape and `e` during the save, and it fails when this opens the editor or when the keys stay locked. The Kanban test that opens and closes popups with clicks now also clicks the text of the help popup. The test for a new finished task checks that "Create task" has the keyboard during the save.
 
-**Not part of this task.** `backlog doc view` shows a plain Markdown file in a full-screen viewer, which is not a popup. After a click on the empty part of its footer, the scroll keys do nothing until you click the text. The cause is the same. `q` and Escape still close it.
+**Not part of this task.** `devkit doc view` shows a plain Markdown file in a full-screen viewer, which is not a popup. After a click on the empty part of its footer, the scroll keys do nothing until you click the text. The cause is the same. `q` and Escape still close it.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

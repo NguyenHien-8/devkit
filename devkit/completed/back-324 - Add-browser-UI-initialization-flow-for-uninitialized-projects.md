@@ -16,14 +16,14 @@ priority: medium
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-When running `backlog browser` on an uninitialized project, the browser currently shows "Loading..." forever with console errors and 400 errors when trying to create tasks.
+When running `devkit browser` on an uninitialized project, the browser currently shows "Loading..." forever with console errors and 400 errors when trying to create tasks.
 
 Instead of failing silently, the browser UI should:
 1. Detect when the project is not initialized
 2. Show a friendly initialization screen instead of the loading state
 3. Allow the user to initialize the project directly from the browser UI
 
-This improves the onboarding experience for new users who may run `backlog browser` before `backlog init`.
+This improves the onboarding experience for new users who may run `devkit browser` before `devkit init`.
 
 Related to GitHub issue #432 - Browser app not working with uninitialized project
 <!-- SECTION:DESCRIPTION:END -->

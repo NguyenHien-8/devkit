@@ -26,13 +26,13 @@ Add support for zero-padded IDs for tasks, documents, and decisions to enable co
 - [x] Add sub-task ID padding with fixed 2-digit format (e.g., `task-001.01`)
 - [x] Maintain backward compatibility - padding disabled by default (value 0)
 - [x] Add configuration validation to ensure reasonable padding limits (1-10 digits)
-- [x] Make padding configurable via `backlog config set zeroPaddedIds <number>`
+- [x] Make padding configurable via `devkit config set zeroPaddedIds <number>`
 - [x] Add comprehensive E2E tests for padded and non-padded ID generation
 - [x] Update documentation explaining the new configuration option
 
 ## Implementation Plan
 
-1. Add `zeroPaddedIds` field to BacklogConfig type
+1. Add `zeroPaddedIds` field to DevKitConfig type
 2. Update `generateNextId`, `generateNextDocId`, and `generateNextDecisionId` functions
 3. Implement conditional padding logic using `String.padStart()`
 4. Add configuration get/set support for zeroPaddedIds
@@ -50,8 +50,8 @@ Added support for zero-padded IDs across all item types through a new `zeroPadde
 - **ID Generation**: Modified CLI functions to check config and apply padding using `String.padStart()`
 - **Sub-task Support**: Fixed 2-digit padding for sub-task portions (e.g., `task-001.01`)
 - **Configuration**: Full integration with config system including get/set commands
-- **Configuration management through `backlog config set zeroPaddedIds <number>`
-- Setting to 0 or using `backlog config set zeroPaddedIds 0` disables padding
+- **Configuration management through `devkit config set zeroPaddedIds <number>`
+- Setting to 0 or using `devkit config set zeroPaddedIds 0` disables padding
 - **Validation**: Padding limited to 1-10 digits for practical use
 - **Testing**: Comprehensive E2E tests covering enabled/disabled scenarios and all item types
 

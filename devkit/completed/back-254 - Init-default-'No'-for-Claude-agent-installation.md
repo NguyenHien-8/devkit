@@ -16,14 +16,14 @@ priority: medium
 
 ## Description
 
-Change `backlog init` to not add the Claude custom agent by default. The interactive confirm should default to No (pressing Enter = No). Non-interactive mode already defaults to false via `--install-claude-agent` flag.
+Change `devkit init` to not add the Claude custom agent by default. The interactive confirm should default to No (pressing Enter = No). Non-interactive mode already defaults to false via `--install-claude-agent` flag.
 
 Goal: Make Claude agent an explicit opt-in during initialization, with clear prompt copy and docs.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Interactive init: Claude agent confirm defaults to No; pressing Enter does not install it.
-- [x] #2 Prompt copy clarifies opt-in and target path: “Install Claude Code Backlog.md agent? (y/N) Adds to .claude/agents/”.
+- [x] #2 Prompt copy clarifies opt-in and target path: “Install Claude Code DevKit agent? (y/N) Adds to .claude/agents/”.
 - [x] #3 Non-interactive: default remains false; `--install-claude-agent true` opts in explicitly.
 - [x] #4 Update documentation/help to reflect the default change and the flag usage.
 - [x] #5 Add/adjust a minimal test to assert the prompt initial value is false and flag parsing still works.

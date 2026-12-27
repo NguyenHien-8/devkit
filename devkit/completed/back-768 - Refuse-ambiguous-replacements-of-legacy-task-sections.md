@@ -16,7 +16,7 @@ modified_files:
   - src/markdown/structured-sections.ts
   - CLI-INSTRUCTIONS.md
   - src/guidelines/cli-instructions/task-execution.md
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/markdown/serializer.ts
   - package.json
   - bun.lock

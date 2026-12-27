@@ -23,16 +23,16 @@ ordinal: 40000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Add CLI support for the task_list filter capabilities currently available through MCP but missing from backlog task list: labels, search, and limit. The CLI behavior should stay compatible with existing task list filtering and plain output, remain useful for agents, and update the new CLI instruction guides so agents discover these filters from backlog instructions.
+Add CLI support for the task_list filter capabilities currently available through MCP but missing from devkit task list: labels, search, and limit. The CLI behavior should stay compatible with existing task list filtering and plain output, remain useful for agents, and update the new CLI instruction guides so agents discover these filters from devkit instructions.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 backlog task list supports a labels filter equivalent to MCP task_list labels, including multiple labels and clear help text for the expected input format.
-- [x] #2 backlog task list supports a search filter equivalent to MCP task_list search and applies it together with existing status, assignee, milestone, parent, priority, and labels filters.
-- [x] #3 backlog task list supports a positive limit option equivalent to MCP task_list limit, with validation and predictable ordering before limiting.
+- [x] #1 devkit task list supports a labels filter equivalent to MCP task_list labels, including multiple labels and clear help text for the expected input format.
+- [x] #2 devkit task list supports a search filter equivalent to MCP task_list search and applies it together with existing status, assignee, milestone, parent, priority, and labels filters.
+- [x] #3 devkit task list supports a positive limit option equivalent to MCP task_list limit, with validation and predictable ordering before limiting.
 - [x] #4 Plain text output remains agent-friendly and existing interactive behavior is not regressed.
-- [x] #5 backlog task list --help includes input schema entries for labels, search, and limit, plus updated examples.
+- [x] #5 devkit task list --help includes input schema entries for labels, search, and limit, plus updated examples.
 - [x] #6 The new CLI instruction guides mention these task list filters where agents are taught to search/list tasks before acting.
 - [x] #7 Tests cover labels, search, limit, combined filters, invalid limit, help output, and relevant instruction-guide copy.
 <!-- AC:END -->
@@ -45,14 +45,14 @@ Add CLI support for the task_list filter capabilities currently available throug
 3. Reuse `core.queryTasks({ query, filters, includeCrossBranch: false })` for status/assignee/milestone/parent/priority/search filtering, then apply MCP-equivalent all-label matching in the CLI task-list path.
 4. Preserve existing plain output shape by sorting/grouping as before and applying limit after the predictable sort/group order, including across status buckets.
 5. Seed interactive task list filters with search/labels/limit while preserving existing TUI behavior and parent validation.
-6. Update `src/guidelines/cli-instructions/overview.md`, `task-creation.md`, and `task-execution.md` so agents discover task-list filters from `backlog instructions`; update public CLI reference if needed.
+6. Update `src/guidelines/cli-instructions/overview.md`, `task-creation.md`, and `task-execution.md` so agents discover task-list filters from `devkit instructions`; update public CLI reference if needed.
 7. Add focused CLI/instruction tests for labels, search, limit, combined filters, invalid limit, help output, and instruction-guide copy; run focused tests, typecheck, and Biome check.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Started implementation on branch `tasks/back-507-agent-cli-workflow`. Initial scope: add `labels`, `search`, and positive `limit` support to `backlog task list`, update public help schema/examples and new CLI instruction guides, and cover behavior with focused CLI/instruction tests.
+Started implementation on branch `tasks/back-507-agent-cli-workflow`. Initial scope: add `labels`, `search`, and positive `limit` support to `devkit task list`, update public help schema/examples and new CLI instruction guides, and cover behavior with focused CLI/instruction tests.
 
 Context discovery complete. Closest analogs: MCP `task_list` handler in `src/mcp/tools/tasks/handlers.ts`, CLI `search --limit` validation in `src/cli.ts`, and task-list tests in `src/test/cli.test.ts`. Main implementation risk is label semantics: `core.applyTaskFilters` uses any-label matching, while MCP `task_list.labels` uses all-label matching, so CLI list labels will be applied explicitly in the command path for parity.
 
@@ -64,10 +64,10 @@ Implemented and verified task-list CLI parity for `labels`, `search`, and `limit
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 ## Summary
 
-- Added `backlog task list` support for `--labels`, `--search`, and `--limit`, including help schema entries and examples.
+- Added `devkit task list` support for `--labels`, `--search`, and `--limit`, including help schema entries and examples.
 - Preserved existing plain output shape while applying search with existing filters, MCP-equivalent all-label matching, and positive limit validation after predictable CLI sorting/grouping.
 - Seeded interactive task-list filters for the new options without changing the existing no-filter interactive path.
-- Updated CLI instruction guides and `CLI-INSTRUCTIONS.md` so agents discover filtered task listing from `backlog instructions` and public docs.
+- Updated CLI instruction guides and `CLI-INSTRUCTIONS.md` so agents discover filtered task listing from `devkit instructions` and public docs.
 
 ## Tests
 

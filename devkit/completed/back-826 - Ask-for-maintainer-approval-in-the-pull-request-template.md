@@ -22,13 +22,13 @@ ordinal: 422000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The template currently lets an issue number or a Backlog task stand in for agreement to a pull request. Contributors and reviewers need a direct link to the maintainer’s decision on the proposed change.
+The template currently lets an issue number or a DevKit task stand in for agreement to a pull request. Contributors and reviewers need a direct link to the maintainer’s decision on the proposed change.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Before opening a PR, contributors are asked to link the issue comment where a project maintainer explicitly agreed to a PR for that change, or the issue description if the maintainer requested the PR there.
-- [x] #2 The template asks for the associated Backlog task separately from maintainer approval.
+- [x] #2 The template asks for the associated DevKit task separately from maintainer approval.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -41,7 +41,7 @@ The template currently lets an issue number or a Backlog task stand in for agree
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-Replace the issue-or-task prompt with a maintainer approval link and retain the separate Backlog task, summary, and testing prompts. Check the rendered Markdown and existing links.
+Replace the issue-or-task prompt with a maintainer approval link and retain the separate DevKit task, summary, and testing prompts. Check the rendered Markdown and existing links.
 
 Point the existing pull-request step in CONTRIBUTING.md to the same template requirement.
 <!-- SECTION:PLAN:END -->
@@ -49,5 +49,5 @@ Point the existing pull-request step in CONTRIBUTING.md to the same template req
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-The PR template asks first for the issue comment approving a PR for the specific change. A maintainer’s request in the issue description also counts. The Backlog task has a separate field, and the contribution guide points to the same requirement. Verified the rendered Markdown, links, task command and four checklist items. Type checks, Biome and 18 instruction tests passed.
+The PR template asks first for the issue comment approving a PR for the specific change. A maintainer’s request in the issue description also counts. The DevKit task has a separate field, and the contribution guide points to the same requirement. Verified the rendered Markdown, links, task command and four checklist items. Type checks, Biome and 18 instruction tests passed.
 <!-- SECTION:FINAL_SUMMARY:END -->

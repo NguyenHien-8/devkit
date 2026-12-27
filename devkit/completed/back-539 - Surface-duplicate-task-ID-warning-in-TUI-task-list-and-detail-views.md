@@ -16,12 +16,12 @@ ordinal: 187000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-BACK-516 computes a duplicate-task-ID startup warning in the unified TUI view but only wires it into the Kanban board, where it renders as a 15-second transient footer. The default interactive entry (backlog task list / overview, initialView task-list) shows nothing: the stderr warning is wiped by the TUI screen takeover while duplicate tasks render side by side with identical IDs. A human browsing the primary interactive surface never learns the project has a data-integrity problem, below the manifesto bar that important information must be legible.
+BACK-516 computes a duplicate-task-ID startup warning in the unified TUI view but only wires it into the Kanban board, where it renders as a 15-second transient footer. The default interactive entry (devkit task list / overview, initialView task-list) shows nothing: the stderr warning is wiped by the TUI screen takeover while duplicate tasks render side by side with identical IDs. A human browsing the primary interactive surface never learns the project has a data-integrity problem, below the manifesto bar that important information must be legible.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 When duplicate task IDs exist, the interactive task-list view shows the duplicate warning with the same copy as the board (pointing to backlog doctor)
+- [x] #1 When duplicate task IDs exist, the interactive task-list view shows the duplicate warning with the same copy as the board (pointing to devkit doctor)
 - [x] #2 The warning is legible for a data-integrity alert (not lost on entry or hidden behind a transient timeout the user can miss)
 - [x] #3 Tests cover warning propagation to the task-list view
 <!-- AC:END -->
@@ -45,7 +45,7 @@ BACK-516 computes a duplicate-task-ID startup warning in the unified TUI view bu
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Added createStartupWarningBar (persistent one-line yellow bar above the help bar, no timeout) and a startupWarning option on viewTaskEnhanced; runUnifiedView now passes the same formatDuplicateTaskIdSummary string the board receives, and syncPaneLayout sizes panes around the bar. Verified rendered behavior under a real PTY in a throwaway project with a forged TASK-1 duplicate: the interactive task-list screen shows 'Duplicate task IDs detected: TASK-1. Run backlog doctor to preview a safe repair.' (the bar copy, distinct from the pre-TUI stderr text). Component test asserts content and height via the repo's blessed screen test pattern. 27 TUI-adjacent tests pass, tsc and biome clean.
+Added createStartupWarningBar (persistent one-line yellow bar above the help bar, no timeout) and a startupWarning option on viewTaskEnhanced; runUnifiedView now passes the same formatDuplicateTaskIdSummary string the board receives, and syncPaneLayout sizes panes around the bar. Verified rendered behavior under a real PTY in a throwaway project with a forged TASK-1 duplicate: the interactive task-list screen shows 'Duplicate task IDs detected: TASK-1. Run devkit doctor to preview a safe repair.' (the bar copy, distinct from the pre-TUI stderr text). Component test asserts content and height via the repo's blessed screen test pattern. 27 TUI-adjacent tests pass, tsc and biome clean.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

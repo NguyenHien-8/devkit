@@ -19,7 +19,7 @@ parent_task_id: task-308
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Implement a 'backlog completion install' command that automatically installs the appropriate completion script for the user's shell.
+Implement a 'devkit completion install' command that automatically installs the appropriate completion script for the user's shell.
 
 The command should:
 - Detect the current shell (bash, zsh, fish)
@@ -31,7 +31,7 @@ The command should:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 'backlog completion install' command implemented
+- [x] #1 'devkit completion install' command implemented
 - [x] #2 Shell detection works for bash, zsh, fish
 - [x] #3 Completion script installed to correct location
 - [x] #4 User receives clear instructions after installation
@@ -54,9 +54,9 @@ Implemented comprehensive installation command in `/src/commands/completion.ts`:
 - Graceful error handling with manual installation fallback
 
 **Installation Paths:**
-- Bash: `~/.local/share/bash-completion/completions/backlog`
-- Zsh: `~/.zsh/completions/_backlog`
-- Fish: `~/.config/fish/completions/backlog.fish`
+- Bash: `~/.local/share/bash-completion/completions/devkit`
+- Zsh: `~/.zsh/completions/_devkit`
+- Fish: `~/.config/fish/completions/devkit.fish`
 
 **Shell Detection:**
 - Checks `$SHELL` environment variable

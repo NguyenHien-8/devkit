@@ -18,10 +18,10 @@ parent_task_id: task-308
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Implement dynamic completion support that queries the backlog system for context-aware suggestions.
+Implement dynamic completion support that queries the devkit system for context-aware suggestions.
 
 Dynamic completions should include:
-- Task IDs when relevant (e.g., 'backlog task edit [TAB]' shows actual task IDs)
+- Task IDs when relevant (e.g., 'devkit task edit [TAB]' shows actual task IDs)
 - Status values from config (e.g., '--status [TAB]' shows configured statuses)
 - Priority values (high, medium, low)
 - Label values from existing tasks
@@ -32,7 +32,7 @@ This requires the CLI to provide a completion helper command that shells can inv
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 CLI provides completion helper command (e.g., 'backlog __complete')
+- [x] #1 CLI provides completion helper command (e.g., 'devkit __complete')
 - [x] #2 Task IDs complete when editing tasks
 - [x] #3 Status values complete from actual config
 - [x] #4 Priority values complete correctly
@@ -54,11 +54,11 @@ Dynamic completions are already implemented through the completion helper system
 - `getDocumentIds()`: Returns actual document IDs from Core API
 
 The completion helper automatically provides these dynamic completions based on context:
-- Task IDs when completing commands like `backlog task edit <TAB>`
+- Task IDs when completing commands like `devkit task edit <TAB>`
 - Status values when completing `--status <TAB>`
 - Priority values when completing `--priority <TAB>`
 - Labels when completing `--labels <TAB>`
 - Assignees when completing `--assignee <TAB>`
 
-All three shell scripts (bash, zsh, fish) call the `backlog completion __complete` command which uses these data providers to return context-aware, dynamic completions.
+All three shell scripts (bash, zsh, fish) call the `devkit completion __complete` command which uses these data providers to return context-aware, dynamic completions.
 <!-- SECTION:NOTES:END -->

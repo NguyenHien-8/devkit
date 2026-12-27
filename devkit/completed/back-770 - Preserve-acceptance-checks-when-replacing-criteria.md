@@ -10,7 +10,7 @@ labels: []
 dependencies: []
 references:
   - 'https://github.com/MrLesk/Backlog.md/issues/1050'
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/task-edit-builder.ts
   - src/cli.ts
   - src/mcp/utils/schema-generators.ts
@@ -21,7 +21,7 @@ references:
   - src/test/server-acceptance-criteria.test.ts
 modified_files:
   - src/test/acceptance-criteria.test.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/task-edit-builder.ts
   - src/test/mcp-tasks.test.ts
   - src/test/server-acceptance-criteria.test.ts
@@ -74,7 +74,7 @@ The shared core replacement path now consumes matching old entries by trimmed te
 
 Validation (Bun 1.4.3): the new CLI regression first failed on unchanged-text replacement against the original code, then passed with this change. Focused suite passed: 130 tests, 0 failures, 828 assertions across acceptance-criteria, mcp-tasks, server-acceptance-criteria, atomic-task-edit, task-edit-preservation, mcp-server, and agent-instructions. bun run check:types passed for 566 files. bun run check . passed for 461 files with no fixes. bun run build and git diff --check passed. The initial browser-test attempt could not bind a local socket under the sandbox; the same suite passed with test socket access.
 
-Compiled CLI evidence: /private/tmp/back-770-cli-evidence.json records dist/backlog preserving [true,true,false,true,true] through identical trimmed replacement, then producing [true,true,false,false,false] after reordering, one extra duplicate, rewording, and omission. Every edit exited 0 with empty stderr. /private/tmp/back-770-cli-evidence-published.json records the same commands against the installed published v1.54.0 binary: unchanged replacement resets all five checks. The proof uses CLI init/create/edit/view only, in separate temporary projects.
+Compiled CLI evidence: /private/tmp/back-770-cli-evidence.json records dist/devkit preserving [true,true,false,true,true] through identical trimmed replacement, then producing [true,true,false,false,false] after reordering, one extra duplicate, rewording, and omission. Every edit exited 0 with empty stderr. /private/tmp/back-770-cli-evidence-published.json records the same commands against the installed published v1.54.0 binary: unchanged replacement resets all five checks. The proof uses CLI init/create/edit/view only, in separate temporary projects.
 
 Simplification review: one existing shared mutation owner is sufficient; no new helper, layer, API, flag, or policy is needed. Full-context architecture review and final task/commit handling remain pending. The unrelated tasks/back-767-parallel-workflows ref still points to a017677fbb65daf954f9453b1320926d70604a25.
 

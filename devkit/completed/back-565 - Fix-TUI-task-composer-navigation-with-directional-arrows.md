@@ -31,14 +31,14 @@ ordinal: 208000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Emergency production repair for the v1.49 TUI task composer. The current failure is broader than Tab handling: the composer does not match established Backlog.md TUI interaction patterns. The rendered screen shows weak field and control affordances, excessive empty space, unclear focus and action states, disconnected labels and values, and a Tab-based focus model that conflicts with text entry and the rest of the TUI. Before implementation, audit the closest existing filter, search, move, help, and list navigation surfaces, then redesign this first-slice composer to feel native to Backlog.md while preserving canonical task and draft creation semantics.
+Emergency production repair for the v1.49 TUI task composer. The current failure is broader than Tab handling: the composer does not match established DevKit TUI interaction patterns. The rendered screen shows weak field and control affordances, excessive empty space, unclear focus and action states, disconnected labels and values, and a Tab-based focus model that conflicts with text entry and the rest of the TUI. Before implementation, audit the closest existing filter, search, move, help, and list navigation surfaces, then redesign this first-slice composer to feel native to DevKit while preserving canonical task and draft creation semantics.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 The implementation plan records the closest existing Backlog.md TUI patterns, the observed mismatches, and the chosen navigation and layout model before code changes.
+- [x] #1 The implementation plan records the closest existing DevKit TUI patterns, the observed mismatches, and the chosen navigation and layout model before code changes.
 - [x] #2 The composer has a clear, compact, visually coherent hierarchy for Title, Description, Status, Type, Priority, Create, and Cancel, with visible focus and action affordances at normal and narrow terminal sizes.
-- [x] #3 Directional arrow keys provide predictable navigation consistent with existing Backlog.md TUI conventions without breaking caret movement or multiline editing.
+- [x] #3 Directional arrow keys provide predictable navigation consistent with existing DevKit TUI conventions without breaking caret movement or multiline editing.
 - [x] #4 Tab no longer advances composer focus or inserts an unexpected tab character into title or description input.
 - [x] #5 Status, Type, and Priority controls visibly behave as selectors, remain discoverable, and open with the established picker interaction; default status and Draft semantics remain unchanged.
 - [x] #6 Create and Cancel are clearly differentiated, reachable, and explicit; Esc cancels without writing.

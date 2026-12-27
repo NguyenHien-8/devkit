@@ -16,8 +16,8 @@ dependencies: []
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Two introduction screens should appear:
-1. When launching Backlog for the first time in a folder without initialization.
-2. When launching Backlog again in an already initialized folder.
+1. When launching DevKit for the first time in a folder without initialization.
+2. When launching DevKit again in an already initialized folder.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

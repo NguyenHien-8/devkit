@@ -13,7 +13,7 @@ parent_task_id: task-4
 Implement detection of the latest task ID across all remote branches when creating a new task. The CLI should fetch branch references and inspect task files, similar to the kanban board remote status check, to determine the highest available ID before assigning the next one.
 
 ## Acceptance Criteria
- - [x] `backlog task create` checks all remote branches for task files and chooses the next sequential ID.
+ - [x] `devkit task create` checks all remote branches for task files and chooses the next sequential ID.
  - [x] New tasks always use an ID higher than any found across branches to avoid conflicts.
 
 ## Implementation Notes
@@ -26,7 +26,7 @@ Implement detection of the latest task ID across all remote branches when creati
 **Enhanced ID Generation (src/cli.ts:74-128):**
 - Modified `generateNextId()` to scan all remote branches for existing task IDs before assignment
 - Fetches latest remote branch information via `git fetch origin`
-- Iterates through all remote branches and scans `.backlog/tasks` directory for task files
+- Iterates through all remote branches and scans `.devkit/tasks` directory for task files
 - Extracts task IDs using regex `/task-([\d.]+)/` pattern matching
 - Prevents ID collisions for both main tasks (`task-N`) and subtasks (`task-N.M`)
 - Gracefully handles git failures with try-catch, falling back to local-only ID generation
@@ -40,7 +40,7 @@ Implement detection of the latest task ID across all remote branches when creati
 **Test Coverage (src/test/remote-id-conflict.test.ts):**
 - Creates comprehensive test scenario with bare git repository and remote branches
 - Sets up feature branch with task-1, then tests main branch task creation
-- Verifies that `backlog task create` correctly assigns task-2 (avoiding conflict with remote task-1)
+- Verifies that `devkit task create` correctly assigns task-2 (avoiding conflict with remote task-1)
 - Confirms CLI properly detects and respects remote task IDs during ID assignment
 - Test passes successfully, validating cross-branch ID conflict prevention
 

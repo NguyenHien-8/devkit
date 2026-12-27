@@ -13,7 +13,7 @@ dependencies:
   - BACK-900
 references:
   - src/core/task-detail.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/server/project.ts
   - src/web/components/TaskDetails.tsx
   - src/web/components/DraftsList.tsx
@@ -22,7 +22,7 @@ modified_files:
   - src/core/task-lifecycle.ts
   - src/core/task-detail.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/superproject-queries.ts
   - src/commands/subproject-read.ts
   - src/cli.ts

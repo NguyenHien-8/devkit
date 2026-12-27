@@ -31,7 +31,7 @@ ordinal: 513000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog task details show an element ID as ordinary text. A person working in Kanban or Tasks should be able to inspect the saved architecture in the selected project without leaving the terminal or installing another CLI.
+DevKit task details show an element ID as ordinary text. A person working in Kanban or Tasks should be able to inspect the saved architecture in the selected project without leaving the terminal or installing another CLI.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

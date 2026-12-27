@@ -11,11 +11,11 @@ dependencies: []
 
 ## Description
 
-Enable NixOS users to install backlog.md through the NixOS package manager by creating Nix flake packaging
+Enable NixOS users to install devkit through the NixOS package manager by creating Nix flake packaging
 
 ## Acceptance Criteria
 
-- [x] Create flake.nix with proper derivation for building backlog.md
+- [x] Create flake.nix with proper derivation for building devkit
 - [x] Package builds successfully in NixOS environment using nix build
 - [x] CLI tool works correctly when run via nix run
 - [x] Documentation includes NixOS installation instructions

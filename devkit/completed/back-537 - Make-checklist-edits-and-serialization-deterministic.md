@@ -32,7 +32,7 @@ Acceptance-criteria replacement currently appends only the final repeated value,
 
 <!-- SECTION:PLAN:BEGIN -->
 1. Keep --ac additive; wire repeated --acceptance-criteria to atomic replacement, add --clear-ac, preserve commas, and reject ambiguous replacement/clear combinations with incremental mutations.
-2. Normalize to LF once, tokenize known Backlog sentinel families, mask balanced foreign ranges, and strictly resolve visible AC/DoD target markers.
+2. Normalize to LF once, tokenize known DevKit sentinel families, mask balanced foreign ranges, and strictly resolve visible AC/DoD target markers.
 3. Route checklist parse, discovery, replacement, composition, anchors, and migration through the shared resolver while preserving masked foreign bytes.
 4. Unify zero-item and nonzero rewrites: compose the existing body with an empty queue, remove visible checkbox rows, preserve all non-checkbox residual content in place, retain a canonical marked shell when residual content remains, and remove only whitespace-only shells.
 5. Canonicalize only section-boundary blank lines, preserve residual interior bytes and CRLF, keep duplicate consolidation, and prove deterministic AC/DoD clear and re-add cycles with cross-target isolation.

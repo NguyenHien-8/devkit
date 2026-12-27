@@ -246,7 +246,7 @@ compdef _devkit devkit
 
 # Helper function to get completions from the CLI
 # This delegates all completion logic to the TypeScript implementation
-function __backlog_complete
+function __devkit_complete
 	# Get the current command line and cursor position
 	# -cp: get the command line with cursor position preserved
 	set -l line (commandline -cp)
@@ -268,7 +268,7 @@ end
 # -c: specify the command to complete
 # -f: disable file completion (we handle all completions dynamically)
 # -a: add completion candidates from the function output
-complete -c devkit -f -a '(__backlog_complete)'
+complete -c devkit -f -a '(__devkit_complete)'
 `,
 		pwsh: `# PowerShell completion script for devkit CLI
 #
@@ -279,7 +279,7 @@ complete -c devkit -f -a '(__backlog_complete)'
 # Requirements:
 #   - PowerShell 7+ recommended
 
-$__backlogCompletionScriptBlock = {
+$__devkitCompletionScriptBlock = {
 	param($wordToComplete, $commandAst, $cursorPosition)
 
 	$line = $commandAst.ToString()
@@ -309,7 +309,7 @@ $__backlogCompletionScriptBlock = {
 	}
 }
 
-Register-ArgumentCompleter -Native -CommandName @("devkit", "devkit.exe") -ScriptBlock $__backlogCompletionScriptBlock
+Register-ArgumentCompleter -Native -CommandName @("devkit", "devkit.exe") -ScriptBlock $__devkitCompletionScriptBlock
 `,
 	};
 

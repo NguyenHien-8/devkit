@@ -28,7 +28,7 @@ ordinal: 113000
 <!-- SECTION:PLAN:BEGIN -->
 1. Centralize updated_date stamping in Core.updateTask so ordinal-only saves restore the prior updatedDate instead of stamping now.
 2. Add focused regression coverage for direct ordinal edits, direct ordinal plus content edits, updateTasksBulk ordinal-only saves, and reorderTask same-column reorders.
-3. Run targeted tests, typecheck, and Biome checks for touched files; update Backlog task status/acceptance criteria before commit/PR.
+3. Run targeted tests, typecheck, and Biome checks for touched files; update DevKit task status/acceptance criteria before commit/PR.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes

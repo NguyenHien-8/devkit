@@ -19,8 +19,8 @@ dependencies:
 Develop GUI sections for:
 
 - Viewing and managing the drafts (promoting to active board).
-- Viewing and editing documentation files (`.backlog/docs/`).
-- Viewing and editing decision logs (`.backlog/decisions/`).
+- Viewing and editing documentation files (`.devkit/docs/`).
+- Viewing and editing decision logs (`.devkit/decisions/`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

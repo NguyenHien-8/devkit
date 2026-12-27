@@ -18,7 +18,7 @@ modified_files:
   - scripts/benchmark-task-loading.ts
   - src/test/atomic-task-create.test.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/content-store.ts
   - src/types/proper-lockfile.d.ts
   - src/test/worktree-refresh.test.ts
@@ -218,7 +218,7 @@ Traced the five-writer timeout with 50 ms added to every Git process. Batched st
 
 CI on f844c594 passed all three previously failing Windows checks, including the actual open-file replacement and all five concurrent Git commits in 6.85 seconds. The new status burst regression took longer than ten seconds on Windows. The local Git trace showed 282 Git launches because its second writer invoked a full cross-branch read and auto-commit inside every read of the first writer.
 
-The status burst fixture now saves the other checkout through Backlog and commits the file with Git, so it avoids recursively scanning every branch while the first checkout is reading. It still makes five separate status changes and now also verifies the five Git commits. The revised test failed on 64d64ae3 with the original unstable snapshot error. On the fix, Git launches fell from 282 to 109 and the test took 6.98 seconds with Windows line endings and 50 ms added to every Git process. All 532 local platform checks passed. The application code is unchanged from f844c594.
+The status burst fixture now saves the other checkout through DevKit and commits the file with Git, so it avoids recursively scanning every branch while the first checkout is reading. It still makes five separate status changes and now also verifies the five Git commits. The revised test failed on 64d64ae3 with the original unstable snapshot error. On the fix, Git launches fell from 282 to 109 and the test took 6.98 seconds with Windows line endings and 50 ms added to every Git process. All 532 local platform checks passed. The application code is unchanged from f844c594.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
@@ -228,7 +228,7 @@ The CLI, terminal and browser now share a project view of Markdown files across 
 
 Type checks, Biome, compiled CLI checks and both reviews passed after fixes. The full CI runner passed 1,828 tests. All 12 interactive cases skipped there passed separately, with six also checked against the compiled binary. Stress checks passed across 10,000 tasks, 500 branches and three worktrees, including cache removal and 18 overlapping commands. The 32-project workspace returned all 1,696 records. Verified 4,352 field values, 84 reads during rapid switches, 24 concurrent creates, 16 concurrent commits and one winner among 12 claim attempts. The follow-up also verified Windows line endings, slow Git commands and 16 concurrent commits split across two worktrees. Tested disabled, offline and incomplete remotes and competing document adoptions.
 
-Separate clones see changes after a push and fetch. Existing branch age settings are respected. Review existing documents once with `backlog doc adopt --all` before enabling automatic ID assignment. See the branch visibility and concurrent edits section in CLI-INSTRUCTIONS.md.
+Separate clones see changes after a push and fetch. Existing branch age settings are respected. Review existing documents once with `devkit doc adopt --all` before enabling automatic ID assignment. See the branch visibility and concurrent edits section in CLI-INSTRUCTIONS.md.
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers

@@ -19,7 +19,7 @@ Expose the actual list of child tasks when viewing a task in plain text so agent
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Plain task output for a parent task includes a subtask list derived from tasks whose `parent_task_id` matches the viewed task ID, with each entry showing subtask ID and title in a stable order.
-- [x] #2 CLI `backlog task view <id> --plain` and `backlog task <id> --plain` include the subtask list when present.
+- [x] #2 CLI `devkit task view <id> --plain` and `devkit task <id> --plain` include the subtask list when present.
 - [x] #3 MCP `task_view` tool output includes the same subtask list when present.
 - [x] #4 Automated tests cover a parent task with subtasks and a task with no subtasks for both CLI plain output and MCP `task_view` behavior.
 - [x] #5 TUI task viewer and kanban task popup display documentation entries when present.

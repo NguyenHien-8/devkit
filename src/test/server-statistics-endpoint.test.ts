@@ -29,7 +29,7 @@ const createTask = (partial: Partial<Task>): Task => ({
 function rootConfig(projectName: string, devkitDirectory: string): string {
 	return [
 		`project_name: "${projectName}"`,
-		`backlog_directory: "${devkitDirectory}"`,
+		`devkit_directory: "${devkitDirectory}"`,
 		'statuses: ["Queued", "Done"]',
 		"labels: []",
 		'priorities: ["Urgent", "Low"]',

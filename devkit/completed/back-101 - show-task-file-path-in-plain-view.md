@@ -11,11 +11,11 @@ dependencies: []
 
 ## Description
 
-Update the backlog task <id> --plain and backlog draft <id> --plain commands to include the full file path of the markdown file being viewed. This allows AI agents and automation scripts to locate the actual task or draft file in the repository for further processing or editing. When using these commands with the --plain flag, the file path should be included in the output to help with automation and AI agent workflows.
+Update the devkit task <id> --plain and devkit draft <id> --plain commands to include the full file path of the markdown file being viewed. This allows AI agents and automation scripts to locate the actual task or draft file in the repository for further processing or editing. When using these commands with the --plain flag, the file path should be included in the output to help with automation and AI agent workflows.
 ## Acceptance Criteria
 
-- [x] backlog task <id> --plain outputs the markdown file path
-- [x] backlog draft <id> --plain outputs the markdown file path
+- [x] devkit task <id> --plain outputs the markdown file path
+- [x] devkit draft <id> --plain outputs the markdown file path
 - [x] File path is absolute and correctly formatted
 - [x] Path is included as the first line or clearly marked section
 - [x] Maintain backward compatibility with existing plain output format

@@ -17,7 +17,7 @@ ordinal: 269000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The `modifiedFiles` field shipped in BACK-412 (#607) and is wired through the markdown parser/serializer, `backlog task edit --modified-files`, plain and JSON output, the TUI task viewer, the MCP tools, and web search. The web task details modal is the one surface that never adopted it: a task found in the browser by a `modifiedfiles:` search query opened with no trace of the files that matched it, and there was no way to add or remove a path from the browser.
+The `modifiedFiles` field shipped in BACK-412 (#607) and is wired through the markdown parser/serializer, `devkit task edit --modified-files`, plain and JSON output, the TUI task viewer, the MCP tools, and web search. The web task details modal is the one surface that never adopted it: a task found in the browser by a `modifiedfiles:` search query opened with no trace of the files that matched it, and there was no way to add or remove a path from the browser.
 
 Closing this parity gap means the browser shows the same task model the CLI and TUI already show, and edits go through the existing `PUT /api/tasks/:id` path that already accepts `modifiedFiles`.
 
@@ -58,7 +58,7 @@ Contributed by @ivan812205 in PR #913.
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Took over @ivan812205's PR #913 and kept their commit as the base. Their diff was already correct on the parts that are easy to get wrong: the state hook, the form-state snapshot, the dirty-preserving refresh, the task-switch reset, the external-update sync, and routing both mutations through handleInlineMetaUpdate. No server change was needed - PUT /api/tasks/:id already applies modifiedFiles (src/server/index.ts) and core normalizes it (src/core/backlog.ts resolveModifiedFiles). handleSave deliberately does not send modifiedFiles, exactly like references, so a Save in edit mode cannot clobber inline edits.
+Took over @ivan812205's PR #913 and kept their commit as the base. Their diff was already correct on the parts that are easy to get wrong: the state hook, the form-state snapshot, the dirty-preserving refresh, the task-switch reset, the external-update sync, and routing both mutations through handleInlineMetaUpdate. No server change was needed - PUT /api/tasks/:id already applies modifiedFiles (src/server/index.ts) and core normalizes it (src/core/devkit.ts resolveModifiedFiles). handleSave deliberately does not send modifiedFiles, exactly like references, so a Save in edit mode cannot clobber inline edits.
 
 Hardening added on top, for the many-files case:
 - The paths list is capped at max-h-64 with overflow-y-auto and overscroll-contain, following the CleanupModal/DuplicateIdRepairModal bounded-list pattern. Measured against a seeded task with 130 long paths: the list content is 10392px but renders in a 256px box, so the section is 372px instead of 10508px and the modal is 1339px instead of 11475px (8.6x). Every path stays in the DOM and the last one is reachable by scrolling; overscroll-contain keeps the inner wheel from scrolling the modal behind it. The cap is inert for ordinary tasks: a 3-path task measures an 88px list with no scrollbar.

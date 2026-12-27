@@ -39,7 +39,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Teams that squash-merge often update the task in the same commit, for example to set it to Done. Since 2.0.0, Backlog then counts two tasks with the same ID until the feature branch is deleted, also when only the remote branch is left. Viewing and editing the ID is refused, and tasks that depend on it leave the ready list. Amending the commit that created a task after a push has the same effect. Documents and decisions are affected too. Reported in GitHub issue 1372.
+Teams that squash-merge often update the task in the same commit, for example to set it to Done. Since 2.0.0, DevKit then counts two tasks with the same ID until the feature branch is deleted, also when only the remote branch is left. Viewing and editing the ID is refused, and tasks that depend on it leave the ready list. Amending the commit that created a task after a push has the same effect. Documents and decisions are affected too. Reported in GitHub issue 1372.
 
 BACK-956 links two branch copies only when they share one exact file version, so that separate tasks with the same ID are never mixed. A commit that merges and edits at once leaves no shared version. BACK-813 already treats the same ID and the same creation second as one task for renamed files.
 <!-- SECTION:DESCRIPTION:END -->
@@ -79,7 +79,7 @@ Linking copies by creation time alone was not enough. When someone edits a file 
 
 That tie-break alone would have refused text edits on a copy that is identical on another branch. The editable local copy is therefore preferred when it has the same value and time. This also removes a wrong refusal that existed before: after a clean squash in the same second, a text edit on the feature branch was refused although both files were identical.
 
-Remaining limit: two separate clones can create the same ID in the same second. Backlog then shows one record until the branches meet. Merging them gives a Git conflict or the duplicate ID error, and both files stay on disk.
+Remaining limit: two separate clones can create the same ID in the same second. DevKit then shows one record until the branches meet. Merging them gives a Git conflict or the duplicate ID error, and both files stay on disk.
 
 Checked with a compiled build in scratch projects: squash with edit, title change, finish and archive, amend after a push with only the remote branch left, documents, decisions, dependents in the ready list, hand edits (18 runs), separate creations one second apart, date without a time, and a copied document in one branch.
 <!-- SECTION:NOTES:END -->

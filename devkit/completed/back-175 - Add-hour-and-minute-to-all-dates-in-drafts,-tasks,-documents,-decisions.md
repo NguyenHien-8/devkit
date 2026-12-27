@@ -23,7 +23,7 @@ Currently all dates use YYYY-MM-DD format (created_date, updated_date, decision 
 - [x] Modify markdown serialization/parsing for datetime fields
 - [x] Update all UI components (CLI and web) to display time appropriately
 - [x] Handle timezone complexity and configuration
-- [x] Update backlog/config.yml date_format from "yyyy-mm-dd" to include time
+- [x] Update devkit/config.yml date_format from "yyyy-mm-dd" to include time
 - [x] Create migration script for existing data
 - [x] Update type definitions to support datetime
 - [x] Test thoroughly with existing data
@@ -48,7 +48,7 @@ Currently all dates use YYYY-MM-DD format (created_date, updated_date, decision 
 ### Phase 2: Core Implementation
 3. **Update Type Definitions** (src/types/index.ts):
    - Keep date fields as strings but document new format support
-   - Add optional `timezonePreference?: string` to BacklogConfig
+   - Add optional `timezonePreference?: string` to DevKitConfig
 
 4. **Enhance normalizeDate() Function** (src/markdown/parser.ts):
    - Accept and preserve time components when present
@@ -78,7 +78,7 @@ Currently all dates use YYYY-MM-DD format (created_date, updated_date, decision 
    - Create backup before migration
 
 9. **Configuration Updates**:
-   - Update backlog/config.yml date_format to support new format
+   - Update devkit/config.yml date_format to support new format
    - Add timezone preference option
    - Document configuration changes
 
@@ -102,7 +102,7 @@ Successfully implemented datetime precision for all date fields (tasks, document
 - Enhanced normalizeDate() function to preserve time components when present
 - Updated date generation from YYYY-MM-DD to YYYY-MM-DD HH:mm format in UTC
 - Modified UI components (CLI and web) to display time when available
-- Added timezone configuration options to BacklogConfig type
+- Added timezone configuration options to DevKitConfig type
 - Created optional migration script for existing data
 
 **Technical Decisions:**
@@ -113,7 +113,7 @@ Successfully implemented datetime precision for all date fields (tasks, document
 
 **Files Modified:**
 - src/markdown/parser.ts (normalizeDate enhancement)
-- src/core/backlog.ts (date generation updates)
+- src/core/devkit.ts (date generation updates)
 - src/types/index.ts (config type extensions)
 - src/web/components/TaskCard.tsx (UI datetime display)
-- backlog/config.yml (timezone and format options)
+- devkit/config.yml (timezone and format options)

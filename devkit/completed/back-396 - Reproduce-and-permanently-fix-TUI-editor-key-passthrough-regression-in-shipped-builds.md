@@ -71,9 +71,9 @@ Verification executed:
 - `bunx tsc --noEmit`
 - `bun run check .`
 - `bun run build`
-- `RUN_INTERACTIVE_TUI_TESTS=1 TUI_TEST_CLI_RUNTIME= TUI_TEST_CLI_PATH="$PWD/dist/backlog" bun test src/test/tui-interactive-editor-handoff.test.ts --timeout=30000`
+- `RUN_INTERACTIVE_TUI_TESTS=1 TUI_TEST_CLI_RUNTIME= TUI_TEST_CLI_PATH="$PWD/dist/devkit" bun test src/test/tui-interactive-editor-handoff.test.ts --timeout=30000`
 
-Validated release-equivalent artifact context: `backlog.md@1.39.0` npm platform binary contains Bun `1.2.23` strings, matching workflow pinning prior to this fix.
+Validated release-equivalent artifact context: `devkit@1.39.0` npm platform binary contains Bun `1.2.23` strings, matching workflow pinning prior to this fix.
 
 Ran interactive PTY handoff scenarios against source CLI and compiled binaries; captured transcripts under `tmp/tui-interactive-transcripts` and repro directories during investigation.
 
@@ -81,7 +81,7 @@ Implemented stronger interactive regression checks to assert editor key-byte pas
 
 Updated CI and release workflows to Bun `1.3.9` and synchronized cache keys/comments to remove obsolete 1.2.x pin rationale.
 
-Validated `bun run build` output (`dist/backlog`) and executed interactive PTY handoff tests directly against that compiled binary path.
+Validated `bun run build` output (`dist/devkit`) and executed interactive PTY handoff tests directly against that compiled binary path.
 
 Post-fix merge gate run: full `bun test` now passes on this branch after normalizing `runtime-cwd` assertions to canonical real paths on macOS (`/var` vs `/private/var` symlink differences).
 
@@ -100,7 +100,7 @@ What changed:
 - `src/test/tui-interactive-editor-handoff.test.ts`: now verifies arrow-key byte passthrough into the editor process and can run against either source CLI or compiled binary via env overrides.
 
 Verification highlights:
-- Interactive handoff tests pass in source mode and compiled-binary mode (`dist/backlog`).
+- Interactive handoff tests pass in source mode and compiled-binary mode (`dist/devkit`).
 - `bun run build` succeeds and compiled artifact was validated via interactive test flow.
 - Typecheck and lint/check pass.
 

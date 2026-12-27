@@ -13,9 +13,9 @@ dependencies: []
 references:
   - 'https://github.com/MrLesk/Backlog.md/issues/711'
 modified_files:
-  - backlog/tasks/back-516 - Detect-and-warn-about-duplicate-task-IDs.md
+  - devkit/tasks/back-516 - Detect-and-warn-about-duplicate-task-IDs.md
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/duplicate-task-repair.ts
   - src/file-system/operations.ts
   - src/mcp/errors/mcp-errors.ts
@@ -96,7 +96,7 @@ Integrated exact main c18bc44e by a normal merge. The composed result preserves 
 
 Independent review of freeze 4e271fc found a P1 rollback ownership defect. Deterministic red tests reproduced both losses: a recreated original source was overwritten after source-to-backup rename, and an externally edited installed target was deleted after a later failure. Rollback now records each staged file identity as device, inode, and byte-level SHA-256; moves installed targets into unique same-directory recovery storage before checking identity; deletes only transaction-owned content; restores changed targets and original backups with hard-link no-replace semantics; preserves conflicting content and backup paths; and returns actionable recovery errors. The source-winner test keeps external source bytes plus the original .bak, and the target-edit test keeps external target bytes at the original target. Successful and ordinary rollback paths leave no transaction artifacts.
 
-Validation is clean: the composed focused matrix passes 248 tests with 1429 assertions; the authoritative suite passes 1643 tests with 2 intentional interactive skips, 0 failures, and 6700 assertions across 189 files. TypeScript, Biome over 324 files, build, and diff-check pass. Compiled CLI preview reports one group across three files, deterministic TASK-2 and TASK-3 changes, and two manual references. Compiled Chrome QA passes at 1920px and 390px with the task-type filter and two-row controls intact, correct Cancel then Repair focus, no document or dialog horizontal overflow, visible confirmation actions and overlay, zero console warnings or errors, successful repair refresh, TASK-1/TASK-2/TASK-3 post-doctor verification, unchanged ambiguous references, and no backlog-doctor artifacts.
+Validation is clean: the composed focused matrix passes 248 tests with 1429 assertions; the authoritative suite passes 1643 tests with 2 intentional interactive skips, 0 failures, and 6700 assertions across 189 files. TypeScript, Biome over 324 files, build, and diff-check pass. Compiled CLI preview reports one group across three files, deterministic TASK-2 and TASK-3 changes, and two manual references. Compiled Chrome QA passes at 1920px and 390px with the task-type filter and two-row controls intact, correct Cancel then Repair focus, no document or dialog horizontal overflow, visible confirmation actions and overlay, zero console warnings or errors, successful repair refresh, TASK-1/TASK-2/TASK-3 post-doctor verification, unchanged ambiguous references, and no devkit-doctor artifacts.
 
 The local merge commit remains intentionally unpushed pending independent code, specification, and UX review. Scope remains recovery-only; PR relationship wording must be neutral and must not close #711.
 <!-- SECTION:NOTES:END -->

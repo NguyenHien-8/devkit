@@ -40,7 +40,7 @@ GitHub issue #915: creating a draft and then editing it from the web Drafts page
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Root cause confirmed: src/server/index.ts handleGetTask (line 934) and handleUpdateTask (line 1065) resolve only tasks through the content store, so a DRAFT id 404s on GET and 400s on PUT with 'Task not found: DRAFT-2' thrown by Core.updateTaskFromInput (src/core/backlog.ts:2337).
+1. Root cause confirmed: src/server/index.ts handleGetTask (line 934) and handleUpdateTask (line 1065) resolve only tasks through the content store, so a DRAFT id 404s on GET and 400s on PUT with 'Task not found: DRAFT-2' thrown by Core.updateTaskFromInput (src/core/devkit.ts:2337).
 2. Simplify Core.editTaskOrDraft so the non-draft branch delegates straight to updateTaskFromInput instead of pre-loading with fs.loadTask and duplicating the demote branch. This keeps ambiguous-id detection and the task lock on the task path and removes duplicated logic.
 3. Point the browser PUT /api/tasks/:id at Core.editTaskOrDraft so drafts are edited, promoted on a non-draft status, and tasks keep today's behavior.
 4. Make handleGetTask fall back to the draft store when the id is not a task, matching MCP viewTask.
@@ -52,9 +52,9 @@ GitHub issue #915: creating a draft and then editing it from the web Drafts page
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Root cause: the browser task routes only ever resolved tasks. src/server/index.ts handleGetTask went straight to Core.getTask (task content store) and handleUpdateTask to Core.updateTaskFromInput, whose loadTaskForMutation resolves against the same task-only store, so DRAFT-2 fell through to the throw at src/core/backlog.ts:2337 ("Task not found: DRAFT-2") and the handler mapped it to HTTP 400. GET returned 404 for the same reason.
+Root cause: the browser task routes only ever resolved tasks. src/server/index.ts handleGetTask went straight to Core.getTask (task content store) and handleUpdateTask to Core.updateTaskFromInput, whose loadTaskForMutation resolves against the same task-only store, so DRAFT-2 fell through to the throw at src/core/devkit.ts:2337 ("Task not found: DRAFT-2") and the handler mapped it to HTTP 400. GET returned 404 for the same reason.
 
-Not a v1.50.x regression. git log -S"loadDraft" -- src/server/index.ts has no hits in the whole history, and the same repro reproduces byte-identically on published v1.49.3 and v1.50.0 (GET 404, PUT 400 "Task not found: DRAFT-2"). The web Drafts page has offered click-to-edit since the drafts UI landed in #225, and saving never worked. backlog task edit DRAFT-2 also fails on 1.49.3, 1.50.0 and 1.50.1, so the canonical CLI never edited drafts either; only the not-found wording changed in 1.50.1.
+Not a v1.50.x regression. git log -S"loadDraft" -- src/server/index.ts has no hits in the whole history, and the same repro reproduces byte-identically on published v1.49.3 and v1.50.0 (GET 404, PUT 400 "Task not found: DRAFT-2"). The web Drafts page has offered click-to-edit since the drafts UI landed in #225, and saving never worked. devkit task edit DRAFT-2 also fails on 1.49.3, 1.50.0 and 1.50.1, so the canonical CLI never edited drafts either; only the not-found wording changed in 1.50.1.
 
 Changes:
 - Core.editTaskOrDraft now delegates its non-draft branch to updateTaskFromInput instead of pre-loading with fs.loadTask and repeating the demote branch. updateTaskFromInput already demotes on a Draft status, resolves through the mutation index (identical record set to fs.loadTask: working-copy active tasks) and raises AmbiguousTaskIdError, so this removes duplicated logic without changing MCP behavior. It also takes TaskReadOptions so callers can pass read options through.

@@ -12,7 +12,7 @@ dependencies: []
 
 ## Description
 
-Add 'Do not add instructions (danger, this will make backlog not usable with ai agents)' option and enforce selection; mention multi-selection; ignore contradictory 'do not add instructions' when other agent instructions selected
+Add 'Do not add instructions (danger, this will make devkit not usable with ai agents)' option and enforce selection; mention multi-selection; ignore contradictory 'do not add instructions' when other agent instructions selected
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->

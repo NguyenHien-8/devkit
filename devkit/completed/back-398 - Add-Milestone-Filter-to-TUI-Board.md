@@ -17,12 +17,12 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Added milestone filtering capability to the TUI board (accessed via `backlog board`). The filter header now includes a milestone dropdown between priority and labels. Users can press `m` to activate the milestone filter, which filters tasks by their milestone assignment.
+Added milestone filtering capability to the TUI board (accessed via `devkit board`). The filter header now includes a milestone dropdown between priority and labels. Users can press `m` to activate the milestone filter, which filters tasks by their milestone assignment.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Run `backlog board` and press Tab to switch to board view
+- [x] #1 Run `devkit board` and press Tab to switch to board view
 - [x] #2 Press `m` to test milestone filter - dropdown should appear with all milestones
 - [x] #3 Select a milestone and verify tasks are filtered correctly
 - [x] #4 Press Tab to verify milestone filter is in the rotation

@@ -15,7 +15,7 @@ Currently the repository maintains three separate files for agent instructions: 
 ## Acceptance Criteria
 
 - [ ] New canonical `AGENT_GUIDELINES.md` (name can vary) created as the single source of truth.
-- [ ] Script or process copies this source to `AGENTS.md`, `CLAUDE.md`, and `.cursorrules` depending on what user selected during backlog init.
+- [ ] Script or process copies this source to `AGENTS.md`, `CLAUDE.md`, and `.cursorrules` depending on what user selected during devkit init.
 - [ ] Documentation updated to explain the new workflow.
 - [ ] Content of the three final files matches the canonical source after the copy step.
 

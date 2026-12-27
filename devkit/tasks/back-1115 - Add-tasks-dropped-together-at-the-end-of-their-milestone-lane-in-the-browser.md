@@ -14,7 +14,7 @@ labels:
 dependencies:
   - BACK-1114
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/core-move-tasks-to-status.test.ts
 priority: medium
 type: bug

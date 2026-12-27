@@ -12,12 +12,12 @@ dependencies: []
 references:
   - 'https://github.com/MrLesk/Backlog.md/issues/1068'
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/guidelines/agent-guidelines.md
 modified_files:
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - CLI-INSTRUCTIONS.md
   - src/test/cli-decision-status.test.ts
@@ -29,16 +29,16 @@ ordinal: 345000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Decisions can be created and listed from the CLI, but their status cannot be changed afterwards. When a decision is replaced by a newer one, the old one keeps listing as accepted, so `backlog decision list` reports two contradictory decisions as both in force (issue #1068). The shipped guidance says never to edit decision files by hand, which leaves no supported way to retire a replaced decision. The issue also notes that the browser's decision save can set a status but rewrites the whole record, so it is not a safe way to change one field.
+Decisions can be created and listed from the CLI, but their status cannot be changed afterwards. When a decision is replaced by a newer one, the old one keeps listing as accepted, so `devkit decision list` reports two contradictory decisions as both in force (issue #1068). The shipped guidance says never to edit decision files by hand, which leaves no supported way to retire a replaced decision. The issue also notes that the browser's decision save can set a status but rewrites the whole record, so it is not a safe way to change one field.
 
 A decision's content stays immutable; only its status changes. The exact command name and flags are settled during plan review. Not part of this task: a superseded-by link between decisions, editing decision content, MCP decision tools, and web changes.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 A documented `backlog decision` command, listed in `backlog decision --help` with its own help text, changes the status of an existing decision.
+- [x] #1 A documented `devkit decision` command, listed in `devkit decision --help` with its own help text, changes the status of an existing decision.
 - [x] #2 The command changes only the status in the decision's frontmatter; the rest of the file is byte-for-byte unchanged.
-- [x] #3 After the change, `backlog decision list --plain` shows the decision with its new status, so a replaced decision no longer lists as accepted.
+- [x] #3 After the change, `devkit decision list --plain` shows the decision with its new status, so a replaced decision no longer lists as accepted.
 - [x] #4 Running the command for a decision that does not exist exits non-zero with a clear message and changes no file.
 <!-- AC:END -->
 
@@ -63,7 +63,7 @@ A decision's content stays immutable; only its status changes. The exact command
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Implemented `backlog decision edit <decisionId> -s <status>` on branch tasks/back-727-decision-status: one storage operation (`FileSystem.updateDecisionStatus` with the private text helper `replaceDecisionStatus`), one core operation (`Core.updateDecisionStatus`, which adds the not-found error and the auto-commit), and a thin CLI adapter. No new exports, config keys or dependencies.
+Implemented `devkit decision edit <decisionId> -s <status>` on branch tasks/back-727-decision-status: one storage operation (`FileSystem.updateDecisionStatus` with the private text helper `replaceDecisionStatus`), one core operation (`Core.updateDecisionStatus`, which adds the not-found error and the auto-commit), and a thin CLI adapter. No new exports, config keys or dependencies.
 
 Research findings that shaped it:
 - Reproduced #1068 on origin/main: `decision edit` is an unknown command and both decisions list as accepted.
@@ -92,9 +92,9 @@ Current-main integration proof (2026-10-16):
 - Merged main a854082e6607a802aa4a02349429c3916c435781 into original PR head 0d65e2768dacc36bd2a671b0d35e1e228729f726 without rewriting either ancestry. Kept decision archive/restore/delete commands and documentation.
 - Added two focused cases before the repair. They reproduced an archived ID incorrectly reporting not found and an active/archive duplicate being edited. Core now resolves once through getDecision, raises ContentRecordArchivedError, and passes that resolved record to the status writer. Storage uses contentRecordFilePath and returns only the written path.
 - Existing status replacement helper and CLI adapter are byte-identical to the original PR. Existing missing-ID wording, free-form status, UTF-8/plain-entry refusal boundary, direct write, and link behavior stay as accepted. No new locking or recovery guarantee.
-- 20 focused status cases passed. Seven focused/related files passed 127 tests; filesystem.test.ts passed all 53 cases on an isolated allowed-access rerun. The initial sandboxed run had five unrelated draft-promotion timeouts; direct diagnosis showed EPERM at .git/backlog.md/locks/create. No source change was needed for that environment failure.
+- 20 focused status cases passed. Seven focused/related files passed 127 tests; filesystem.test.ts passed all 53 cases on an isolated allowed-access rerun. The initial sandboxed run had five unrelated draft-promotion timeouts; direct diagnosis showed EPERM at .git/devkit/locks/create. No source change was needed for that environment failure.
 - bun run check:types passed (564 files); bun run check . passed (459 files); bun run build passed. A formatter line-wrap failure was fixed before the clean check.
-- Compiled dist/backlog smoke passed status update/listing, BOM and CRLF preservation with unknown frontmatter and nested/body sections, missing ID/status, archived read-only and restore-then-edit, active/archive ambiguity, missing plain entry, invalid UTF-8, and help. The unchanged bytes outside the status entry had SHA-256 87725db3869e2d98075f2e9e08fb5d75fc1d6d09df9ca66582b7eb56470172f8 before and after. An initial incompatible init flag combination was corrected in the smoke invocation only.
+- Compiled dist/devkit smoke passed status update/listing, BOM and CRLF preservation with unknown frontmatter and nested/body sections, missing ID/status, archived read-only and restore-then-edit, active/archive ambiguity, missing plain entry, invalid UTF-8, and help. The unchanged bytes outside the status entry had SHA-256 87725db3869e2d98075f2e9e08fb5d75fc1d6d09df9ca66582b7eb56470172f8 before and after. An initial incompatible init flag combination was corrected in the smoke invocation only.
 - Compiled linked-file smoke kept the symbolic link, committed only notes/decision.md after status editing through it, and left unrelated.txt staged.
 - Subtraction review: only the five expected source/test/docs paths and this task differ from main. Original status helper and CLI text are unchanged; no extra abstraction is needed. Both PR and current main remain ancestors. Stable review diff is /private/tmp/back-727-reviewed.diff (SHA-256 4b271f181a50e3f0b261facc1c4134d967ad65f056aefea3808fa1f59e4b620b). Waiting for coordinator architecture review before finalization or push.
 
@@ -114,7 +114,7 @@ Second-round proof (2026-10-16):
 Second contextual review returned KEEP on exact round-two source/test/docs hashes with no new product choice or source recommendation. Both compiled smokes passed, all subprocesses completed, and temporary smoke projects were cleaned up. AC #2 now also has red/green proof for the existing spaced separator forms and compiled equality outside the intended value/continuation replacement; AC #1/#3/#4 remain proven by the focused help/list/missing-ID cases and compiled smoke. This round is 45 passing cases (22 status + 23 archive/identity), separate from the earlier 180 distinct integration cases; counts are not summed across overlapping rounds. Finalization and protected push were authorized against a743fcb52933329665d64a0f80b65a1eeba69c29.
 
 Mechanical source-reference guidance proof (2026-10-16):
-- Updated only the existing Decision Management paragraph and added one short backlog decision edit decision-1 -s superseded example. All create/list/archive/restore/delete examples and archived read-only rules remain.
+- Updated only the existing Decision Management paragraph and added one short devkit decision edit decision-1 -s superseded example. All create/list/archive/restore/delete examples and archived read-only rules remain.
 - Direct AGENT_GUIDELINES import contains the exact new status-only sentence and example, all lifecycle commands, and archived read-only guidance. bun run build passed. No broad local test suite was repeated for this Markdown-only change.
 - Distribution limitation: compiled init --defaults --no-git --agent-instructions agents --integration-mode cli exited 0 and generated the current short CLI nudge in AGENTS.md, without a Decision Management section or the new example. src/agent-instructions.ts maps these files to CLI_AGENT_NUDGE; the MCP path uses MCP_AGENT_NUDGE. The full-guide sentence is not present in the compiled binary. The review finding distribution premise was not verified; importing the source text does not establish a compiled or generated consumer.
 - Coordinator accepted source-reference alignment, exact unchanged runtime proof, and build as sufficient. No runtime/test code, consumer, generator, or product behavior changed.
@@ -126,11 +126,11 @@ Mechanical guidance review returned KEEP on exact guide/diff hashes; prior whole
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Prepared PR #1088 against current main and repaired the verified separator-byte regression. backlog decision edit <id> -s/--status <free-form status> now keeps an existing status key/separator prefix, including valid spacing before and after the colon, while replacing the status value and its existing entry continuations/comments. Unknown frontmatter, other body content, BOM, and line endings stay unchanged.
+Prepared PR #1088 against current main and repaired the verified separator-byte regression. devkit decision edit <id> -s/--status <free-form status> now keeps an existing status key/separator prefix, including valid spacing before and after the colon, while replacing the status value and its existing entry continuations/comments. Unknown frontmatter, other body content, BOM, and line endings stay unchanged.
 
 Current identity/archive checks, shared guarded path, semantic frontmatter read-back, UTF-8/plain-entry refusals, failure wording, direct writes, symbolic links, and scoped commit behavior are preserved. No new YAML formats, locks, APIs, configuration, content editing, MCP tools, or web changes were added.
 
 Second-round verification: the two new separator cases failed before the correction; 22 status and 23 archive/identity cases passed after it. Current type checks, Biome, build, compiled byte/listing/refusal/archive smoke, and compiled linked-file scoped-commit smoke passed. Three compiled fixtures preserved all bytes outside the intended replacement. Earlier integration proof covered 180 distinct cases and is recorded separately. Both contextual reviews returned KEEP on their exact reviewed hashes.
 
-Mechanical guidance alignment: the existing AGENT_GUIDELINES source-reference Decision Management paragraph now describes status-only editing and includes backlog decision edit decision-1 -s superseded. Lifecycle and archived read-only guidance remain. The source import and build pass; all five reviewed runtime/test/docs hashes are unchanged. Current init writes the existing short nudge, and the full guide text is not embedded in the compiled binary; the finding distribution premise was not verified. The coordinator accepted this documentation-only scope and validation, and the narrow guidance review returned KEEP.
+Mechanical guidance alignment: the existing AGENT_GUIDELINES source-reference Decision Management paragraph now describes status-only editing and includes devkit decision edit decision-1 -s superseded. Lifecycle and archived read-only guidance remain. The source import and build pass; all five reviewed runtime/test/docs hashes are unchanged. Current init writes the existing short nudge, and the full guide text is not embedded in the compiled binary; the finding distribution premise was not verified. The coordinator accepted this documentation-only scope and validation, and the narrow guidance review returned KEEP.
 <!-- SECTION:FINAL_SUMMARY:END -->

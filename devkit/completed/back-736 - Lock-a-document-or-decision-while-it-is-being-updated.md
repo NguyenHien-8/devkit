@@ -13,11 +13,11 @@ dependencies:
 references:
   - 'https://github.com/MrLesk/Backlog.md/issues/1065'
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/server/index.ts
 modified_files:
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/server/index.ts
   - src/types/index.ts

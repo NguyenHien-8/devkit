@@ -11,7 +11,7 @@ dependencies: []
 references:
   - 'https://github.com/MrLesk/Backlog.md/issues/1040'
   - src/markdown/structured-sections.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/web/components/AcceptanceCriteriaEditor.tsx
   - src/utils/task-builders.ts
@@ -24,7 +24,7 @@ modified_files:
   - src/test/mcp-tasks.test.ts
   - src/test/acceptance-criteria-manager.test.ts
   - src/utils/acceptance-criteria.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/task-edit-builder.ts
   - src/mcp/tools/tasks/handlers.ts
   - src/server/index.ts

@@ -30,7 +30,7 @@ Scope: local tasks folder.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Use Bun.watch to watch only backlog/tasks (no extra deps)
+- [x] #1 Use Bun.watch to watch only devkit/tasks (no extra deps)
 - [x] #2 On new task file: appears in task list/board without losing current filters
 - [x] #3 On task edit: updates the affected task in task list/board without resetting filters
 - [x] #4 On task removal (moved out of tasks): disappears from task list/board; selection remains sensible

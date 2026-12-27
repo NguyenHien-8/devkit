@@ -31,7 +31,7 @@ This will improve workflow efficiency and make it easier to track which tasks ar
 7. Add comprehensive tests for the new functionality
 8. Update documentation:
    - README.md: Add examples in CLI usage section showing --dep parameter
-   - CLAUDE.md: Update Backlog.md Tool - CLI usage table with dependency examples
+   - CLAUDE.md: Update DevKit Tool - CLI usage table with dependency examples
    - .cursorrules: Add dependency parameter to relevant sections
    - src/guidelines/: Update all agent instruction files with consistent information
 9. Update CLI help text in commander configuration

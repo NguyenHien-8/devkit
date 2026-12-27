@@ -33,7 +33,7 @@ async function createProject(folder: string, name: string, options: { projects?:
 	const { projects = [], lastStatus = "Done" } = options;
 	const config = [
 		`project_name: ${name}`,
-		`backlog_data_version: ${DEVKIT_DATA_VERSION}`,
+		`devkit_data_version: ${DEVKIT_DATA_VERSION}`,
 		`statuses: ["To Do", "${lastStatus}"]`,
 		"auto_commit: true",
 		"remote_operations: false",

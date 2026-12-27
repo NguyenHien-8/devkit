@@ -79,7 +79,7 @@ The Drafts page kept the layout it had before the redesign and only took the new
 9. Checks: bun run check:types, bun run check ., the focused tests, then bun run test. Build, serve a scratch project, and look at the page with drafts, without drafts and with a failed request, at desktop width and 390 px, light and dark. codehygiene on the changed files.
 
 Decisions asked before implementation:
-Q1. Order. backlog draft list and the terminal's drafts list order drafts by priority, then ID; the page shows them by ID. Recommended: sortTasks(drafts, "priority", priorities), as backlog draft list does, with a test. Otherwise the server's order by ID stays.
+Q1. Order. devkit draft list and the terminal's drafts list order drafts by priority, then ID; the page shows them by ID. Recommended: sortTasks(drafts, "priority", priorities), as devkit draft list does, with a test. Otherwise the server's order by ID stays.
 Q2. The create dialog's Priority choices start with "No Priority" (TaskDetails.tsx), which AC #6 covers but the brief keeps out of scope. Recommended: "No priority", the spelling PriorityBars uses.
 Q3. New draft as PRIMARY_BUTTON is 26 px with 12 px text; New task is 32 px and New doc and New decision are 30 px. Recommended as written, since PRIMARY_BUTTON is the shared compact primary button; the alternative is the look of the record pages' New.
 Q4. BACK-863 also needs flat rows in the Tasks look. This plan needs no shared row; if one is wanted for both pages, decide it before either page builds its row.
@@ -97,7 +97,7 @@ Revised after review, replacing the matching parts above:
 
 <!-- SECTION:NOTES:BEGIN -->
 Built as planned, with the answers to Q1 to Q4:
-- Q1. The rows follow `backlog draft list`: sortTasks(drafts, "priority", priorities), so priority, then ID. Test added.
+- Q1. The rows follow `devkit draft list`: sortTasks(drafts, "priority", priorities), so priority, then ID. Test added.
 - Q2. The priority choice without a value reads "No priority" (TaskDetails.tsx). Two tests that found the priority select by its old option text now find it by its name, Task priority (web-task-details-final-summary, web-app-open-detail-refresh).
 - Q3. The look of New task moved out of TaskToolbar into NEW_BUTTON and NewButtonIcon, next to PRIMARY_BUTTON in TaskPageLayout.tsx. New task and New draft use both; the plus is part of that look, so it is defined there too.
 - Q4. No shared row. DraftRow and DraftRowDetails (split as TaskRow and TaskRowDetails are) use only PriorityBars, StatusMark, TaskLink with taskLinkLabel, TaskTags, StoredDate, isTaskOpeningClick and useOpenTask.
@@ -132,7 +132,7 @@ Review round:
 The Drafts page now reads as the Tasks list.
 - The header shows Drafts, the count and New draft, a NewButton that New task shares.
 - Each draft is a row in the Tasks row grid (ROW_LAYOUTS and ROW_PADDING from TaskList). It shows priority bars, the ID, the dashed ring of the Draft status, the title link, tags, the first assignee, the last change (TaskLastChange), and a quiet Promote to task that screen readers name after its draft.
-- Rows follow `backlog draft list` (priority, then ID). A row opens its draft in the panel; the title opens the draft's own page in a new tab.
+- Rows follow `devkit draft list` (priority, then ID). A row opens its draft in the panel; the title opens the draft's own page in a new tab.
 - Promotion sends the same request as before, one at a time. When it fails, the rows stay and an alert shows the reason. Afterwards keyboard focus moves to the next row's Promote to task, or to New draft when no draft is left.
 - The page applies only its newest read, so a late read cannot bring a promoted draft back.
 - Empty, loading and failed-read states keep the header and New draft.

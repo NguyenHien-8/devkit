@@ -212,7 +212,7 @@ export function parseDocument(content: string, path?: string): Document {
 		return { revision, ...readMarkdownFile(content.replace(/^\uFEFF/, ""), path, "") };
 	}
 	const { frontmatter, content: rawContent } = parseMarkdown(content, ["created_date", "updated_date"]);
-	const exclusion = frontmatter[DOCUMENT_EXCLUSION_FIELD] === true ? { excludedFromBacklog: true } : {};
+	const exclusion = frontmatter[DOCUMENT_EXCLUSION_FIELD] === true ? { excludedFromDevKit: true } : {};
 	if (path !== undefined && !Object.hasOwn(frontmatter, "id")) {
 		return {
 			revision,

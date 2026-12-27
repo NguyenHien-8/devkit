@@ -14,12 +14,12 @@ dependencies: []
 
 ## Description
 
-When running the Backlog CLI installed from npm, the compiled executable fails if `blessed` isn't available in the current project. This prevents usage in non‑JavaScript repositories. Update the build process so that the standalone binary bundles `blessed` and other npm dependencies directly.
+When running the DevKit CLI installed from npm, the compiled executable fails if `blessed` isn't available in the current project. This prevents usage in non‑JavaScript repositories. Update the build process so that the standalone binary bundles `blessed` and other npm dependencies directly.
 
 ## Acceptance Criteria
 - [x] Build scripts compile without `--external blessed`
 - [x] CI and release workflows build binaries that include dependencies
-- [x] `backlog` runs globally without installing blessed locally
+- [x] `devkit` runs globally without installing blessed locally
 
 ## Implementation Notes
 

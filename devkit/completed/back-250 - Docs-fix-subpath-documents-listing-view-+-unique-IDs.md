@@ -16,15 +16,15 @@ priority: medium
 
 ## Description
 
-Follow-up to GitHub issue #318. Documents created under subdirectories of backlog/docs are not included in `backlog doc list`, and `backlog doc view` cannot open them. Also, when remote operations are disabled or there is no git remote history, ID generation ignores subdirectories and may create duplicate doc IDs.
+Follow-up to GitHub issue #318. Documents created under subdirectories of devkit/docs are not included in `devkit doc list`, and `devkit doc view` cannot open them. Also, when remote operations are disabled or there is no git remote history, ID generation ignores subdirectories and may create duplicate doc IDs.
 
 Goal: Support documents stored in subdirectories end-to-end (list, view, ID generation) with global, sequential IDs across the entire docs tree, both online and offline.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 backlog doc list --plain includes documents from all subdirectories under backlog/docs (recursive) and lists them consistently.
-- [x] #2 backlog doc view (by ID) opens a document correctly even when it resides in a subdirectory.
-- [x] #3 Creating docs with backlog doc create -p <path> produces globally unique, sequential IDs across the entire docs tree, including when remoteOperations=false/offline.
+- [x] #1 devkit doc list --plain includes documents from all subdirectories under devkit/docs (recursive) and lists them consistently.
+- [x] #2 devkit doc view (by ID) opens a document correctly even when it resides in a subdirectory.
+- [x] #3 Creating docs with devkit doc create -p <path> produces globally unique, sequential IDs across the entire docs tree, including when remoteOperations=false/offline.
 - [x] #4 Use recursive traversal for docs in: filesystem listDocuments, CLI doc list (interactive and plain), and CLI doc view.
 - [x] #5 Add tests covering: (a) recursive listing with subdirectories, (b) ID generation offline with subdir docs present, (c) view by id for a subdir doc.
 - [x] #6 Update docs explaining that document IDs are global across subdirectories and provide examples with -p and nested paths.

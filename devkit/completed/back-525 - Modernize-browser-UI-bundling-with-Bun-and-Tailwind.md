@@ -28,12 +28,12 @@ ordinal: 167000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Replace the browser UI build path with a Bun-native full-stack build so the compiled Backlog binary embeds the React app, Tailwind CSS, JavaScript, and static assets directly from source. Remove obsolete generated CSS and favicon fallback workarounds, and refresh stale Bun runtime guidance now that the upstream socket CPU issue has been fixed.
+Replace the browser UI build path with a Bun-native full-stack build so the compiled DevKit binary embeds the React app, Tailwind CSS, JavaScript, and static assets directly from source. Remove obsolete generated CSS and favicon fallback workarounds, and refresh stale Bun runtime guidance now that the upstream socket CPU issue has been fixed.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 The production build compiles a single Backlog binary with the browser UI assets embedded from source CSS, without relying on committed generated CSS.
+- [x] #1 The production build compiles a single DevKit binary with the browser UI assets embedded from source CSS, without relying on committed generated CSS.
 - [x] #2 The browser shell references the source Tailwind CSS entry and Bun serves hashed JavaScript, CSS, and favicon assets from the HTML bundle.
 - [x] #3 Obsolete favicon serving fallback and stale Bun 1.2.23 runtime guidance are removed or updated.
 - [x] #4 Regression coverage and build smoke checks verify browser asset serving, no-store HTML headers, and compiled binary behavior.
@@ -54,7 +54,7 @@ Replace the browser UI build path with a Bun-native full-stack build so the comp
 <!-- SECTION:NOTES:BEGIN -->
 Validation passed on 2026-07-08: bun install --frozen-lockfile --linker=isolated; bun run build; bunx tsc --noEmit; bun run check .; bun test (1434 pass, 2 skipped interactive TUI tests, 0 fail). Manual smoke tests served the compiled binary on port 17625 and development source mode on port 17626; the compiled HTML returned no-store and hashed CSS, JS, and favicon assets with 200 responses, while /favicon.png returned 404 after removing the fallback.
 
-CI follow-up: fixed Windows baseline build failure when BACKLOG_BUILD_OUTFILE is a bare filename by skipping parent directory creation for dirname('.'). Verified with a local bun-windows-x64-baseline compile using backlog-test.exe plus build, typecheck, Biome, and packaging test.
+CI follow-up: fixed Windows baseline build failure when DEVKIT_BUILD_OUTFILE is a bare filename by skipping parent directory creation for dirname('.'). Verified with a local bun-windows-x64-baseline compile using devkit-test.exe plus build, typecheck, Biome, and packaging test.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

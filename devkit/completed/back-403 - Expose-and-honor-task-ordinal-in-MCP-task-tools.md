@@ -15,7 +15,7 @@ references:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Expose the existing task ordering field to MCP clients so agents can manage fine-grained backlog order using the current task_create and task_edit tools. Reuse the existing persisted ordinal model that already powers task ordering in the web/UI layers, and update MCP read paths so clients can observe both the stored ordinal and list ordering derived from it.
+Expose the existing task ordering field to MCP clients so agents can manage fine-grained devkit order using the current task_create and task_edit tools. Reuse the existing persisted ordinal model that already powers task ordering in the web/UI layers, and update MCP read paths so clients can observe both the stored ordinal and list ordering derived from it.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -42,7 +42,7 @@ Expose the existing task ordering field to MCP clients so agents can manage fine
 
 8. Clarify ordinal guidance in the MCP field descriptions so external agents know to prefer spaced integers like 1000, 2000, 3000 from the public interface alone.
 
-9. Update AGENTS.md to state that Backlog.md ships as a reusable binary/MCP for other projects and that agent-facing guidance must be written from the public consumer point of view, not from source-code knowledge.
+9. Update AGENTS.md to state that DevKit ships as a reusable binary/MCP for other projects and that agent-facing guidance must be written from the public consumer point of view, not from source-code knowledge.
 
 10. Replace CLAUDE.md with a symlink to AGENTS.md and remove GEMINI.md so AGENTS.md is the single maintained instruction file.
 <!-- SECTION:PLAN:END -->
@@ -64,7 +64,7 @@ Addressed PR feedback: task_create now rejects explicit null ordinal values inst
 
 Clarified the public MCP ordinal field descriptions so external agents are told to use spaced integers like 1000, 2000, 3000 from the public interface itself.
 
-Updated AGENTS.md to state that Backlog.md should be treated as a shipped CLI/MCP binary and that agent guidance must be written from the public consumer point of view, not from source-code visibility.
+Updated AGENTS.md to state that DevKit should be treated as a shipped CLI/MCP binary and that agent guidance must be written from the public consumer point of view, not from source-code visibility.
 
 Replaced CLAUDE.md with a symlink to AGENTS.md and removed GEMINI.md so AGENTS.md is the single maintained instruction source.
 

@@ -14,7 +14,7 @@ references:
   - src/mcp/tools/tasks/index.ts
   - src/mcp/tools/tasks/handlers.ts
   - src/mcp/utils/schema-generators.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/mcp/README.md
   - src/guidelines/mcp/overview.md
 priority: high
@@ -40,7 +40,7 @@ Extend existing MCP task tools to support draft creation, edits, transitions, li
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1) Core: add draft-aware edit path in `src/core/backlog.ts` (new edit helper + updateDraft/updateDraftFromInput, plus ID-returning promote/demote helpers).
+1) Core: add draft-aware edit path in `src/core/devkit.ts` (new edit helper + updateDraft/updateDraftFromInput, plus ID-returning promote/demote helpers).
 2) MCP task tools: update task_edit to use draft-aware helper; make task_view/task_archive draft-aware; include drafts in task_list/task_search only when status is Draft.
 3) Schemas: prepend Draft into task_create/task_edit status enums (no config required).
 4) Docs: update MCP workflow overview + tools overview to mention Draft status and filtering.

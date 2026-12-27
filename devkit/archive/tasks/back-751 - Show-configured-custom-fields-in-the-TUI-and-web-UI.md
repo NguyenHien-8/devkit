@@ -21,7 +21,7 @@ ordinal: 369000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A configured custom key that Backlog keeps in a file is not visible in the TUI or the web UI. Both show only the fields Backlog knows, so someone working there cannot tell that a task carries an `approval` state, or a document a `depends_on` list, without opening the file.
+A configured custom key that DevKit keeps in a file is not visible in the TUI or the web UI. Both show only the fields DevKit knows, so someone working there cannot tell that a task carries an `approval` state, or a document a `depends_on` list, without opening the file.
 
 The maintainer's ruling on issues #918 and #1091 is that configured keys are returned on every read surface: plain output, the versioned `--json` output, MCP results, the TUI detail view and the web UI. This task covers the TUI detail view and the web UI; plain, JSON and MCP output are a separate task. Both views take the keys from the same core read as every other surface and add no logic of their own.
 

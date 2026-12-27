@@ -4,7 +4,7 @@ import { link, lstat, mkdir, open, readdir, readFile, realpath, rename, stat, un
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import lockfile from "proper-lockfile";
 import { isMap, isScalar, parseDocument as parseYamlDocument } from "yaml";
-import { DEFAULT_DIRECTORIES, DEFAULT_FILES, DEFAULT_STATUSES } from "../constants/index.ts";
+import { DEFAULT_DIRECTORIES, DEFAULT_FILES, DEFAULT_STATUSES, LEGACY_CONFIG_KEYS } from "../constants/index.ts";
 import { moveWithoutReplacing } from "../core/archived-task-move.ts";
 import { findMilestoneRestoreConflict } from "../core/milestone-lifecycle.ts";
 import { attachMutationState } from "../core/mutation-state.ts";
@@ -2306,10 +2306,10 @@ export class FileSystem {
 		const current = parseDocument(before, document.path);
 		if (current.kind !== document.kind || current.id !== document.id)
 			throw new Error("The document identity changed. Review it before editing.");
-		if (Boolean(current.excludedFromBacklog) === excluded) return current;
+		if (Boolean(current.excludedFromDevKit) === excluded) return current;
 		const after = setDocumentExclusion(before, excluded);
 		const updated = parseDocument(after, document.path);
-		if (Boolean(updated.excludedFromBacklog) !== excluded || (await this.readDocumentSource(document)) !== before)
+		if (Boolean(updated.excludedFromDevKit) !== excluded || (await this.readDocumentSource(document)) !== before)
 			throw new Error("The document changed. Review it before editing.");
 		await this.writeRecordFile(path, after, path);
 		return updated;
@@ -2378,7 +2378,7 @@ export class FileSystem {
 	 * {@link listArchivedDocuments}.
 	 */
 	async listDocuments(unreadable?: string[]): Promise<Document[]> {
-		return (await this.readDocumentsUnder(this.docsDir, unreadable)).filter((doc) => !doc.excludedFromBacklog);
+		return (await this.readDocumentsUnder(this.docsDir, unreadable)).filter((doc) => !doc.excludedFromDevKit);
 	}
 
 	/**
@@ -2386,7 +2386,7 @@ export class FileSystem {
 	 * collected in `unreadable` are relative to the archive folder for documents.
 	 */
 	async listArchivedDocuments(unreadable?: string[]): Promise<Document[]> {
-		return (await this.readDocumentsUnder(this.archiveDocsDir, unreadable)).filter((doc) => !doc.excludedFromBacklog);
+		return (await this.readDocumentsUnder(this.archiveDocsDir, unreadable)).filter((doc) => !doc.excludedFromDevKit);
 	}
 
 	/** Include excluded files for identity checks and selecting versions across branches. */
@@ -3250,11 +3250,15 @@ ${description || `Milestone: ${title}`}`,
 		if (taskPrefix !== undefined) {
 			config.prefixes = { task: taskPrefix };
 		}
-		config.devkitDirectory = readString(parsedMap.has("devkit_directory") ? "devkit_directory" : "backlog_directory");
+		config.devkitDirectory = readString(
+			parsedMap.has("devkit_directory") ? "devkit_directory" : LEGACY_CONFIG_KEYS.devkit_directory,
+		);
 
 		return {
 			projectName: config.projectName || (config.projects?.length ? basename(this.projectRoot) : ""),
-			dataVersion: readString(parsedMap.has("devkit_data_version") ? "devkit_data_version" : "backlog_data_version"),
+			dataVersion: readString(
+				parsedMap.has("devkit_data_version") ? "devkit_data_version" : LEGACY_CONFIG_KEYS.devkit_data_version,
+			),
 			defaultAssignee: config.defaultAssignee,
 			defaultReporter: config.defaultReporter,
 			statuses: config.statuses || [...DEFAULT_STATUSES],

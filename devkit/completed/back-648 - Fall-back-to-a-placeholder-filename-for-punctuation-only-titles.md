@@ -17,7 +17,7 @@ ordinal: 281000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-backlog task create '!!!' produces a file named 'task-42 - .md' because sanitizeFilename strips all punctuation. The empty segment is cosmetic (it round-trips through every parser), but contributor PR #897's id-only-filename fix breaks three subsystems that require the ' - ' segment (task watcher, doc save dedup, duplicate repair). Take over PR #897 rewritten to the invariant-preserving fix: sanitizeFilename falls back to a placeholder (e.g. untitled) when the sanitized result is empty, fixing all call sites in one place.
+devkit task create '!!!' produces a file named 'task-42 - .md' because sanitizeFilename strips all punctuation. The empty segment is cosmetic (it round-trips through every parser), but contributor PR #897's id-only-filename fix breaks three subsystems that require the ' - ' segment (task watcher, doc save dedup, duplicate repair). Take over PR #897 rewritten to the invariant-preserving fix: sanitizeFilename falls back to a placeholder (e.g. untitled) when the sanitized result is empty, fixing all call sites in one place.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

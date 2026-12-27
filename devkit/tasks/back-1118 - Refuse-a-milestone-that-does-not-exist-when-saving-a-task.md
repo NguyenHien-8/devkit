@@ -15,7 +15,7 @@ references:
   - https://github.com/MrLesk/Backlog.md/issues/919
 modified_files:
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/milestone-lifecycle.ts
   - src/core/milestones.ts
   - src/server/project.ts
@@ -24,7 +24,7 @@ modified_files:
   - src/test/cli-milestone-management.test.ts
   - src/test/server-search-endpoint.test.ts
   - src/test/tui-app-shell.test.ts
-  - groma/systems/backlog-md/containers/backlog-cli/components/milestones.md
+  - groma/systems/devkit-md/containers/devkit-cli/components/milestones.md
 type: bug
 ordinal: 687000
 workflow_history:
@@ -42,14 +42,14 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GitHub issue #919: `backlog task create "x" -m m-77` succeeds when there is no milestone `m-77`. A typo is stored in the task file. Then `milestone list` shows a milestone without a file and `milestone rename` says that it does not exist. The mistake is easy to make and is usually found much later, when several tasks already carry the wrong value.
+GitHub issue #919: `devkit task create "x" -m m-77` succeeds when there is no milestone `m-77`. A typo is stored in the task file. Then `milestone list` shows a milestone without a file and `milestone rename` says that it does not exist. The mistake is easy to make and is usually found much later, when several tasks already carry the wrong value.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Creating or editing a task or a draft with a milestone that does not name exactly one existing milestone is refused, and nothing is written
 - [x] #2 IDs, numeric aliases and titles are matched as before, active milestones first, and archived milestones are still accepted
-- [x] #3 The error names the value and points to `backlog milestone list` and `backlog milestone add`; for a title that several milestones share it lists their IDs
+- [x] #3 The error names the value and points to `devkit milestone list` and `devkit milestone add`; for a title that several milestones share it lists their IDs
 - [x] #4 The CLI, the terminal UI and the browser follow one rule in core, and the browser API answers with a client error and the same message
 - [x] #5 A task that already stores an unknown milestone is shown as stored, its other fields can be edited, and its milestone can be cleared or changed to an existing one
 <!-- AC:END -->
@@ -91,11 +91,11 @@ Old tests that changed:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-A task or draft can no longer be created or edited with a milestone that does not exist. The error names the value and points to `backlog milestone list` and `backlog milestone add`. When several milestones share the title, it lists their IDs. The CLI, the terminal UI and the browser use one rule in core, `requireMilestoneId`; the separate lookups in the CLI and the server are gone. IDs, numbers and titles match as before, and archived milestones are still accepted.
+A task or draft can no longer be created or edited with a milestone that does not exist. The error names the value and points to `devkit milestone list` and `devkit milestone add`. When several milestones share the title, it lists their IDs. The CLI, the terminal UI and the browser use one rule in core, `requireMilestoneId`; the separate lookups in the CLI and the server are gone. IDs, numbers and titles match as before, and archived milestones are still accepted.
 
 Tasks that already store an unknown milestone are shown as before. Their other fields can be edited, and the milestone can be cleared or replaced.
 
-This can break scripts that pass a milestone title without a milestone file. They get an error now and need `backlog milestone add` first.
+This can break scripts that pass a milestone title without a milestone file. They get an error now and need `devkit milestone add` first.
 
 Verified with the type check, Biome, new tests that fail without the change, and a compiled build in scratch projects (CLI and browser API). CI runs the full suite.
 

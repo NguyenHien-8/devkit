@@ -40,7 +40,7 @@ Plan:
 Implementation Notes:
 
 - Added `runSequencesView` in `src/ui/sequences.ts` using blessed; read-only, scrollable, exits with `q`/`Esc`.
-- Wired CLI interactive path (`backlog sequence list`) to call the new view; `--plain` output unchanged.
+- Wired CLI interactive path (`devkit sequence list`) to call the new view; `--plain` output unchanged.
 - Uses `computeSequences` from core to populate groups; no duplicate logic.
 - Renders lines as `Sequence <n>:` followed by `task-<id> - <title>`.
 - Designed for large lists: scrollable container with `alwaysScroll` and minimal reflow.

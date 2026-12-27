@@ -29,7 +29,7 @@ Tests intermittently fail on Windows CI. Suspect parallel execution causing inte
 ## Implementation Notes
 
 **Root Cause Analysis:**
-The intermittent Windows test failures were caused by parallel test execution leading to race conditions in file system operations. Multiple tests were using similar directory names (`test-core`, `test-cli`, `test-backlog`) which could conflict when running simultaneously, especially on Windows where file locking is more aggressive.
+The intermittent Windows test failures were caused by parallel test execution leading to race conditions in file system operations. Multiple tests were using similar directory names (`test-core`, `test-cli`, `test-devkit`) which could conflict when running simultaneously, especially on Windows where file locking is more aggressive.
 
 **Solution Implemented:**
 1. **Created test utilities** (`src/test/test-utils.ts`) with:

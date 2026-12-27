@@ -45,7 +45,7 @@ Review issues #1024 and #1141 and PRs #1143/#1144 together as the bounded branch
 <!-- AC:BEGIN -->
 - [x] #1 Under most_progressed, cross-branch reads show the furthest configured status for the same task identity even when a local edit or another branch copy is newer; equal statuses prefer the working copy.
 - [x] #2 A local edit after a branch copy was initially identical produces the same selected status in an existing session and a fresh session.
-- [x] #3 Branch task loading works from nested projects and custom backlog paths while preserving identity ambiguity and archive rules.
+- [x] #3 Branch task loading works from nested projects and custom devkit paths while preserving identity ambiguity and archive rules.
 - [x] #4 Local-only CLI reads and mutation targets remain local, and the approved cross-branch display behavior is covered by regressions.
 <!-- AC:END -->
 
@@ -62,7 +62,7 @@ Review issues #1024 and #1141 and PRs #1143/#1144 together as the bounded branch
 Approved by Alex on 2026-10-29, including the winning branch version remaining read-only in the browser.
 1. Keep this correction inside the existing cross-branch read model. Under most_progressed, compare configured status rank before preferring the working copy; keep the local copy on equal status. A winning branch version keeps its branch source and existing read-only UI behavior. Plain CLI task reads and mutation targets stay local. Leave most_recent and the larger BACK-760 sharing model unchanged.
 2. Reuse the branch loader and identity index. Read each relevant distinct branch version regardless of the local update date or a newer less-progressed branch. Retain enough immutable branch data for later local edits to produce the same result in a warm session and a fresh one; do not discard a branch candidate merely because it initially matches the local file. Keep caching bounded to retained branch snapshots.
-3. Normalize Git read paths for nested projects and custom backlog directories. Preserve lifecycle selection, ambiguity detection and occupied IDs. Adopt only reviewed source changes from PRs #1143/#1144; do not import their conflicting BACK-790/BACK-791 records.
+3. Normalize Git read paths for nested projects and custom devkit directories. Preserve lifecycle selection, ambiguity detection and occupied IDs. Adopt only reviewed source changes from PRs #1143/#1144; do not import their conflicting BACK-790/BACK-791 records.
 4. Add focused regressions for both issue examples, local/remote branch competition, warm reads after local edits, nested paths and local mutation targeting. Check relevant load costs, types and Biome. Obtain required simplicity/complexity reviews and Codex PR review, address supported findings, and merge only after required checks pass and no relevant Codex code comments remain.
 <!-- SECTION:PLAN:END -->
 
@@ -71,7 +71,7 @@ Approved by Alex on 2026-10-29, including the winning branch version remaining r
 <!-- SECTION:NOTES:BEGIN -->
 Implemented the approved correction using the existing branch loader and identity index. Under most_progressed, configured status order is compared before working-copy preference; equal statuses still select the working copy. The loader reads each distinct branch version without using dates to guess its status. Git blob IDs share content reads across branches and commits. Initially identical branch versions remain available after local edits, and the existing snapshot retention bounds the cache. No new dependencies or state layer were added.
 
-Tree listings, history paths and content reads now use the same project-relative paths, including nested projects with a custom backlog directory. Lifecycle/ambiguity resolution and local-only mutation resolution remain with their existing owners. The most_recent strategy is unchanged.
+Tree listings, history paths and content reads now use the same project-relative paths, including nested projects with a custom devkit directory. Lifecycle/ambiguity resolution and local-only mutation resolution remain with their existing owners. The most_recent strategy is unchanged.
 
 Reviewed PR #1143 at 7cfb5eef and #1144 at 6a73504b against main 1d732cb5. Their combined source changes fix the reported examples but skip initially identical branch payloads: changing local In Progress to To Do then gives different warm and fresh results. Their nested-project read also fails. These reproduced cases are covered in the final correction. Their BACK-790/BACK-791 records were not imported because those IDs already identify unrelated tasks on main. The separate BACK-760 shared-metadata model and BACK-625 local-read scope remain outside this fix.
 
@@ -100,7 +100,7 @@ Alex approved the BACK-798 plan on 2026-10-29 (Europe/Vienna), including keeping
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Corrected most_progressed selection across active branches, including newer local edits and newer less-progressed remote copies. Equal statuses keep the working copy. Initially identical branch versions remain available after local edits, and nested/custom backlog paths load correctly. Winning branch versions retain their browser read-only state; local-only reads and mutations stay local.
+Corrected most_progressed selection across active branches, including newer local edits and newer less-progressed remote copies. Equal statuses keep the working copy. Initially identical branch versions remain available after local edits, and nested/custom devkit paths load correctly. Winning branch versions retain their browser read-only state; local-only reads and mutations stay local.
 
 Verified the reproduced failures, focused regression suites, TypeScript, Biome and the browser flow. Both required independent reviews found no blocking findings. The PR remains gated on required CI and relevant Codex review findings before merge.
 

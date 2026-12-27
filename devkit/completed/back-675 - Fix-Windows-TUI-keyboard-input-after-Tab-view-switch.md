@@ -56,7 +56,7 @@ Verification:
 - Biome passed for all four changed TypeScript files.
 - bun test --timeout=10000 src/test/tui-input-lifecycle.test.ts src/test/tab-switching.test.ts passed (4 tests, 41 assertions).
 - bun run build passed.
-- The freshly compiled dist/backlog.exe completed board -> list -> board, accepted j/right navigation, opened and exited / search, and quit with q (exit 0).
+- The freshly compiled dist/devkit.exe completed board -> list -> board, accepted j/right navigation, opened and exited / search, and quit with q (exit 0).
 
 Repository-wide caveats unrelated to this change:
 - bun run check . reports 326 existing CRLF formatting diagnostics across untouched files on this Windows checkout; changed-file checks pass.

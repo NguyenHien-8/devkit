@@ -15,12 +15,12 @@ dependencies:
   - BACK-1059
   - BACK-1021
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/task-links.ts
 modified_files:
   - src/test/cli-task-delete.test.ts
   - src/utils/task-links.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/guidelines/cli-instructions/records.md
   - src/test/server-drafts-endpoint.test.ts

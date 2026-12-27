@@ -34,7 +34,7 @@ Track GitHub issue #557: allow users and agents to list tasks with no assignee.
 
 <!-- SECTION:PLAN:BEGIN -->
 1. Add unassigned?: boolean to TaskListFilter (src/types/index.ts)
-2. Implement the filter once in Core.applyTaskFilters (src/core/backlog.ts) so both the plain-list and search paths of queryTasks share it (covers CLI plain, CLI interactive, MCP)
+2. Implement the filter once in Core.applyTaskFilters (src/core/devkit.ts) so both the plain-list and search paths of queryTasks share it (covers CLI plain, CLI interactive, MCP)
 3. CLI: add --unassigned flag to task list, mutually exclusive with --assignee (clear error), update help schema and interactive filter title
 4. MCP: add unassigned boolean to taskListSchema with description, validate assignee+unassigned conflict in TaskHandlers.listTasks, support draft status path, clarify task_list tool description
 5. Tests: cli.test.ts (--unassigned filtering + conflict error), mcp-tasks.test.ts (unassigned filtering incl. drafts + conflict rejection)
@@ -51,7 +51,7 @@ Validation: bunx tsc --noEmit clean; biome check clean; full bun test run 1382 p
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Added unassigned task filtering to CLI and MCP (issue #557). TaskListFilter gained an unassigned flag implemented once in Core.applyTaskFilters, shared by CLI plain output, CLI interactive view, and MCP task_list. CLI: new --unassigned flag on backlog task list, mutually exclusive with --assignee (clear error), documented in help schema. MCP: task_list accepts unassigned: true (boolean schema with description), rejects combining it with assignee, and applies the filter in the Draft status path too; tool description now enumerates filters. Shipped instruction guides mention the new filter. Verified with new tests in cli.test.ts and mcp-tasks.test.ts plus full suite (1382 pass; single failure is a pre-existing cli-priority-filtering timeout flake reproduced on pristine main).
+Added unassigned task filtering to CLI and MCP (issue #557). TaskListFilter gained an unassigned flag implemented once in Core.applyTaskFilters, shared by CLI plain output, CLI interactive view, and MCP task_list. CLI: new --unassigned flag on devkit task list, mutually exclusive with --assignee (clear error), documented in help schema. MCP: task_list accepts unassigned: true (boolean schema with description), rejects combining it with assignee, and applies the filter in the Draft status path too; tool description now enumerates filters. Shipped instruction guides mention the new filter. Verified with new tests in cli.test.ts and mcp-tasks.test.ts plus full suite (1382 pass; single failure is a pre-existing cli-priority-filtering timeout flake reproduced on pristine main).
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Definition of Done

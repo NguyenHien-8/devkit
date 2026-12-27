@@ -16,10 +16,10 @@ ordinal: 24000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 ### Why
-Agents using the Backlog.md MCP server can’t currently manage milestones (config) or set a task’s `milestone` when creating/editing tasks, which forces people back to the web UI or manual config/task editing.
+Agents using the DevKit MCP server can’t currently manage milestones (config) or set a task’s `milestone` when creating/editing tasks, which forces people back to the web UI or manual config/task editing.
 
 ### What
-- Add MCP tools to manage milestones in `backlog/config.json`: `milestone_list`, `milestone_add`, `milestone_rename`, `milestone_remove`.
+- Add MCP tools to manage milestones in `devkit/config.json`: `milestone_list`, `milestone_add`, `milestone_rename`, `milestone_remove`.
 - Extend `task_create` + `task_edit` to accept a `milestone` field so agents can assign/clear milestones on tasks.
 - For rename/remove, update local tasks that reference the milestone (skip cross-branch tasks) and return a clear summary of what changed.
 - Add tests covering the new tools and milestone edits via MCP.

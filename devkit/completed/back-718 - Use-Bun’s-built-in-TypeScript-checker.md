@@ -16,13 +16,13 @@ references:
   - CLAUDE.md
   - .github/copilot-instructions.md
   - DEVELOPMENT.md
-  - backlog/config.yml
+  - devkit/config.yml
 modified_files:
   - package.json
   - AGENTS.md
   - .github/copilot-instructions.md
   - DEVELOPMENT.md
-  - backlog/config.yml
+  - devkit/config.yml
 type: chore
 ordinal: 338000
 ---

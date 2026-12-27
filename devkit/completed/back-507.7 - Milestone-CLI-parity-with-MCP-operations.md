@@ -28,9 +28,9 @@ Add non-interactive CLI commands for milestone add, rename, and remove so CLI us
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 backlog milestone add <name> creates a milestone file with optional description and validates duplicates consistently with MCP milestone_add.
-- [x] #2 backlog milestone rename <from> <to> supports the MCP updateTasks behavior, defaults to updating local tasks, and exposes a clear CLI flag for disabling task updates.
-- [x] #3 backlog milestone remove <name> supports clear, keep, and reassign task-handling modes, including validation for required reassign targets.
+- [x] #1 devkit milestone add <name> creates a milestone file with optional description and validates duplicates consistently with MCP milestone_add.
+- [x] #2 devkit milestone rename <from> <to> supports the MCP updateTasks behavior, defaults to updating local tasks, and exposes a clear CLI flag for disabling task updates.
+- [x] #3 devkit milestone remove <name> supports clear, keep, and reassign task-handling modes, including validation for required reassign targets.
 - [x] #4 Milestone command help includes input schema sections, read/write behavior, outputs, and examples for add, rename, remove, list, and archive.
 - [x] #5 Tests cover CLI add/rename/remove success paths, validation failures, task reference updates, and parity with MCP milestone handler behavior.
 - [x] #6 README or CLI reference docs mention the new milestone commands where milestone management is documented.
@@ -54,13 +54,13 @@ Started implementation for BACK-507.7. The task is already In Progress and assig
 
 Discovery: CLI milestone list/archive are in src/cli.ts; MCP add/rename/remove behavior is centralized in src/mcp/tools/milestones/handlers.ts with the needed alias, archived milestone, task update, and auto-commit handling. Chosen approach is to delegate new CLI mutation commands to MilestoneHandlers rather than duplicate that logic.
 
-Implemented milestone CLI parity by routing `backlog milestone add`, `rename`, `remove`, and `archive` through the existing MilestoneHandlers so duplicate/alias validation, task update behavior, archived milestone handling, auto-commit staging, and error text stay aligned with MCP behavior. Added focused CLI tests and public docs. Verification passed: `bun test src/test/cli-milestone-management.test.ts`; `bun test src/test/cli-milestone-management.test.ts src/test/cli-task-milestone.test.ts src/test/cli-milestone-filter.test.ts src/test/mcp-milestones.test.ts`; `bunx tsc --noEmit`; `bun run check .`.
+Implemented milestone CLI parity by routing `devkit milestone add`, `rename`, `remove`, and `archive` through the existing MilestoneHandlers so duplicate/alias validation, task update behavior, archived milestone handling, auto-commit staging, and error text stay aligned with MCP behavior. Added focused CLI tests and public docs. Verification passed: `bun test src/test/cli-milestone-management.test.ts`; `bun test src/test/cli-milestone-management.test.ts src/test/cli-task-milestone.test.ts src/test/cli-milestone-filter.test.ts src/test/mcp-milestones.test.ts`; `bunx tsc --noEmit`; `bun run check .`.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Implemented non-interactive CLI milestone management parity with the existing MCP milestone operations. `backlog milestone add`, `rename`, and `remove` now exist under the milestone command group, with rename defaulting to local task updates and `--no-update-tasks` available, and remove supporting `--task-handling clear|keep|reassign` plus `--reassign-to` validation. The commands delegate to the existing milestone handler logic to keep validation, task reference updates, archived milestone behavior, and output aligned with MCP.
+Implemented non-interactive CLI milestone management parity with the existing MCP milestone operations. `devkit milestone add`, `rename`, and `remove` now exist under the milestone command group, with rename defaulting to local task updates and `--no-update-tasks` available, and remove supporting `--task-handling clear|keep|reassign` plus `--reassign-to` validation. The commands delegate to the existing milestone handler logic to keep validation, task reference updates, archived milestone behavior, and output aligned with MCP.
 
 Updated milestone help schemas, CLI reference docs, README quick examples, and CLI workflow overview guidance. Added a focused CLI milestone management test suite covering add/rename/remove success paths, validation failures, task updates, help schema output, and direct MCP handler output parity. Also applied a small Biome regex lint fix in `src/test/cli-doc-search.test.ts` required for `bun run check .`.
 

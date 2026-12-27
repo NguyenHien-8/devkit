@@ -36,12 +36,12 @@ ordinal: 397000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog currently replaces native Git certificate policy and rejects valid HTTPS proxies during task reads and ID allocation. Its Nix development shell also replaces Git/npm trust for unrelated commands. Restore ownership to the user environment while retaining protections for project-controlled builds and releases.
+DevKit currently replaces native Git certificate policy and rejects valid HTTPS proxies during task reads and ID allocation. Its Nix development shell also replaces Git/npm trust for unrelated commands. Restore ownership to the user environment while retaining protections for project-controlled builds and releases.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Runtime Git fetches inherit the user certificate, proxy and verification configuration without a Backlog certificate wrapper.
+- [x] #1 Runtime Git fetches inherit the user certificate, proxy and verification configuration without a DevKit certificate wrapper.
 - [x] #2 The Nix development shell does not override host Git/npm certificate configuration; project network build commands keep their explicit trust settings.
 - [x] #3 Existing non-interactive fetch behavior, timeout, coalescing and parent-only ref synchronization remain intact.
 - [x] #4 Focused regression checks and platform CI verify the supported Git and Nix flows.
@@ -59,7 +59,7 @@ Backlog currently replaces native Git certificate policy and rejects valid HTTPS
 <!-- SECTION:PLAN:BEGIN -->
 1. Remove the runtime certificate wrapper and its policy-specific tests; keep the existing native Git fetch command and lifecycle. 2. Scope filtered certificate settings to the explicit dependency-build commands instead of the entire Nix development shell; keep CI/release protections. 3. Cover the reproduced valid HTTPS proxy regression with an isolated test and verify existing fetch and Nix behavior. 4. Run checks, review scope and simplicity, and open the bottom PR of the requested GitHub stack.
 
-Regression authority: Alex approved native Git ownership after the loopback probe showed a valid private HTTPS proxy accepted by Git and blocked by Backlog. Existing tests freeze the removed incident policy instead of user configuration. Replace that policy suite with a concurrent isolated real-Git HTTPS-proxy test and a small command-boundary test preserving existing fetch arguments and inherited options. Keep existing timeout/coalescing coverage.
+Regression authority: Alex approved native Git ownership after the loopback probe showed a valid private HTTPS proxy accepted by Git and blocked by DevKit. Existing tests freeze the removed incident policy instead of user configuration. Replace that policy suite with a concurrent isolated real-Git HTTPS-proxy test and a small command-boundary test preserving existing fetch arguments and inherited options. Keep existing timeout/coalescing coverage.
 
 Nix environment regression authority: the approved request requires the development shell to preserve user Git/npm trust. Existing Nix checks validate pinned tools and build trust, not inherited shell settings. Add one actual nix develop command in CI comparing inherited Git and npm CA paths; the old shell overrides both paths and must fail this check.
 

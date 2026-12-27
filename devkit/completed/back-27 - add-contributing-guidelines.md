@@ -13,7 +13,7 @@ dependencies: []
 
 ## Description
 
-Create CONTRIBUTING.md with guidelines for contributing to Backlog.md.
+Create CONTRIBUTING.md with guidelines for contributing to DevKit.
 
 ## Acceptance Criteria
 - [x] CONTRIBUTING.md explains how to open issues and PRs

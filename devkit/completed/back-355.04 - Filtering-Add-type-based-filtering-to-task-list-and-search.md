@@ -17,7 +17,7 @@ modified_files:
   - src/commands/help-schema.ts
   - src/completions/helper.ts
   - src/types/index.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/content-store.ts
   - src/core/search-service.ts
   - src/file-system/operations.ts

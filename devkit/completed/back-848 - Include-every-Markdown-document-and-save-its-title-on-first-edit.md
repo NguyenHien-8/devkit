@@ -26,7 +26,7 @@ modified_files:
   - src/test/cli-doc-view.test.ts
   - src/ui/tui.ts
   - src/ui/markdown-document.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
 ordinal: 441000
 ---

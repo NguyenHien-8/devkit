@@ -23,7 +23,7 @@ ordinal: 411000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The Statistics page and backlog overview treat the literal status Done as finished even when a project puts another status last. A board with one open task depending on one closed task showed 0% complete and listed the open task as blocked.
+The Statistics page and devkit overview treat the literal status Done as finished even when a project puts another status last. A board with one open task depending on one closed task showed 0% complete and listed the open task as blocked.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -44,13 +44,13 @@ The Statistics page and backlog overview treat the literal status Done as finish
 <!-- SECTION:PLAN:BEGIN -->
 1. Extend the existing statistics tests with a custom final column and reproduce the wrong progress and health results.
 2. Reuse the project’s terminal-status check wherever statistics need to know whether a task or dependency is finished.
-3. Verify the Statistics page and backlog overview on the same sample project and run the relevant checks.
+3. Verify the Statistics page and devkit overview on the same sample project and run the relevant checks.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Before the fix, the tests counted one finished task where there were two and reported average task age as 13 days instead of seven. After the fix, all 21 focused tests, the type check and Biome passed. In a project with one OPEN task depending on one CLOSED task, Chrome, the statistics API and the compiled backlog overview command showed 50% completion and zero blocked tasks. The results stayed the same after archiving the CLOSED task.
+Before the fix, the tests counted one finished task where there were two and reported average task age as 13 days instead of seven. After the fix, all 21 focused tests, the type check and Biome passed. In a project with one OPEN task depending on one CLOSED task, Chrome, the statistics API and the compiled devkit overview command showed 50% completion and zero blocked tasks. The results stayed the same after archiving the CLOSED task.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

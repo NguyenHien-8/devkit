@@ -36,7 +36,7 @@ ordinal: 521000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-When a user opens Architecture with an older Groma executable, Backlog tries to start a map that the CLI cannot serve. Check the available features and let the user upgrade and return to the requested map.
+When a user opens Architecture with an older Groma executable, DevKit tries to start a map that the CLI cannot serve. Check the available features and let the user upgrade and return to the requested map.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -75,5 +75,5 @@ Used the published CLI and a Bun-linked development build in disposable projects
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Backlog checks groma web --help for --no-scan before opening a map. Architecture now offers an upgrade when this option is missing, checks the active command after installation and preserves the selected project and element. An active viewer can be reused without another check.
+DevKit checks groma web --help for --no-scan before opening a map. Architecture now offers an upgrade when this option is missing, checks the active command after installation and preserves the selected project and element. An active viewer can be reused without another check.
 <!-- SECTION:FINAL_SUMMARY:END -->

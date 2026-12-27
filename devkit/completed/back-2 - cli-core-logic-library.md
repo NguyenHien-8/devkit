@@ -14,7 +14,7 @@ dependencies: ["task-1"]
 
 Develop the central TypeScript library that handles:
 
-- File system operations within the `.backlog` directory.
+- File system operations within the `.devkit` directory.
 - Markdown parsing (reading frontmatter and content).
 - Markdown serialization (writing task files).
 - Basic Git interaction wrappers (e.g., add, commit specific files).
@@ -23,6 +23,6 @@ Develop the central TypeScript library that handles:
 ## Acceptance Criteria
 
 - [x] Clear interface for file operations.
-- [x] Robust Markdown parsing/serialization for Backlog task files.
+- [x] Robust Markdown parsing/serialization for DevKit task files.
 - [x] Wrapper functions for essential Git commands (e.g., commit changes to a task file).
 - [x] Core data models (Task, DecisionLog, Document) defined.

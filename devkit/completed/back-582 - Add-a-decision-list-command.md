@@ -19,16 +19,16 @@ ordinal: 223000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GitHub issue #845. `backlog decision` exposes only `create` (src/cli.ts:4132-4155), so decisions can be written and searched but never enumerated. There is no way to answer "what decisions exist" from the CLI. `decision create --plain` also errors, even though the shipped agent guidance tells agents to always use --plain.
+GitHub issue #845. `devkit decision` exposes only `create` (src/cli.ts:4132-4155), so decisions can be written and searched but never enumerated. There is no way to answer "what decisions exist" from the CLI. `decision create --plain` also errors, even though the shipped agent guidance tells agents to always use --plain.
 
 Maintainer direction to respect: bring docs and decisions operations toward task parity carefully and CLI-first. Do NOT add new MCP tools for this - MCP tools consume agent context windows - unless a tool is truly trivial.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog decision list` enumerates decisions
-- [x] #2 `backlog decision list --plain` produces AI-friendly text output
-- [x] #3 `backlog decision list --json` produces stable JSON output
+- [x] #1 `devkit decision list` enumerates decisions
+- [x] #2 `devkit decision list --plain` produces AI-friendly text output
+- [x] #3 `devkit decision list --json` produces stable JSON output
 - [x] #4 Listed output shows at least id, title, and status for each decision
 - [x] #5 The new command is described in the CLI help schema
 - [x] #6 Tests cover the new command
@@ -57,7 +57,7 @@ Maintainer direction to respect: bring docs and decisions operations toward task
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Added `backlog decision list` in src/cli.ts next to `decision create`, plus `decisionListJson()` in src/formatters/json-output.ts.
+Added `devkit decision list` in src/cli.ts next to `decision create`, plus `decisionListJson()` in src/formatters/json-output.ts.
 
 Design choices:
 - JSON reuses the existing `toDecisionSummaryJson` helper already used by `search --json`, so a decision has one public JSON shape (id, title, status, date) across commands. Envelope is { schemaVersion: 1, kind: "decision-list", decisions: [...] }, matching taskListJson/searchJson.
@@ -74,11 +74,11 @@ Scope guards honored:
 
 Left unchanged: `decision create --plain` still errors on the unknown option. That is outside this task's acceptance criteria (scope is list).
 
-Follow-up accepted by the coordinator as AC-adjacent in-scope work (issue #845 reported it as the sharp edge): `backlog decision create` now accepts `--plain` instead of failing with "error: unknown option '--plain'". Shipped agent guidance tells agents to always pass --plain, so the error was a guidance/CLI contradiction.
+Follow-up accepted by the coordinator as AC-adjacent in-scope work (issue #845 reported it as the sharp edge): `devkit decision create` now accepts `--plain` instead of failing with "error: unknown option '--plain'". Shipped agent guidance tells agents to always pass --plain, so the error was a guidance/CLI contradiction.
 
 - Mirrors the `task create --plain` shape: a plain output-mode flag on the create command, declared with `.option("--plain", ...)` and listed in the command's help schema.
 - Behavior is accept-and-proceed rather than a second output format. `decision create` already prints one plain line ('Created decision decision-1') with no color or interactive UI, and there is no `decision view`/`formatDecisionPlainText` to render a created record with, so inventing a decision detail format here would have added surface the task did not ask for. A code comment records why the flag is accepted.
-- `decision create` also gained the help schema and descriptions it never had (title, status, plain, writes, output, example); previously `backlog decision create --help` showed a bare undescribed `-s, --status`.
+- `decision create` also gained the help schema and descriptions it never had (title, status, plain, writes, output, example); previously `devkit decision create --help` showed a bare undescribed `-s, --status`.
 
 Test added in src/test/cli-doc-decision-board.test.ts: create with --plain exits 0, writes no stderr, prints exactly 'Created decision decision-1' with no ANSI escapes, and the decision is persisted.
 
@@ -88,7 +88,7 @@ Re-verified after this change: bunx tsc --noEmit clean, bun run check . clean, c
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Added `backlog decision list` so decisions are enumerable from the CLI, not just writable and searchable, and made `backlog decision create` accept `--plain` instead of erroring on it (issue #845's sharp edge, accepted by the coordinator as AC-adjacent).
+Added `devkit decision list` so decisions are enumerable from the CLI, not just writable and searchable, and made `devkit decision create` accept `--plain` instead of erroring on it (issue #845's sharp edge, accepted by the coordinator as AC-adjacent).
 
 decision list: text mode prints 'decision-1 - Title (status)' rows (doc list row shape plus task list's status suffix, statuses shown exactly as stored since decisions are free-form) and 'No decisions found.' when empty; --json prints { schemaVersion: 1, kind: "decision-list", decisions: [...] } built from the same toDecisionSummaryJson helper that search --json already uses. Output mode resolution reuses getReadOutputMode, so --json --plain is rejected identically to task list/view and search. decision create: --plain is accepted as an output-mode flag mirroring task create; create output was already a single plain line, so the flag ends the guidance/CLI contradiction without inventing a decision detail format. Both commands are now described in the CLI help schema. Scope stayed on list plus that accepted create fix: no MCP tools, no status filter, no identity changes (BACK-580 owns that).
 

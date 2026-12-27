@@ -1338,7 +1338,7 @@ export class ContentStore {
 					return false;
 				}
 				const next = parseDocument(await file.text(), path);
-				if (next.excludedFromBacklog) {
+				if (next.excludedFromDevKit) {
 					this.removeDocument(path);
 					return false;
 				}

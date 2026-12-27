@@ -21,7 +21,7 @@ dependencies: []
 
 ## Context
 - Bun 1.3.0 introduces a regression that causes 100% CPU usage for websocket workloads ([oven-sh/bun#23536](https://github.com/oven-sh/bun/issues/23536))
-- Our project reproduces similar symptoms per [MrLesk/Backlog.md#417](https://github.com/MrLesk/Backlog.md/issues/417)
+- Our project reproduces similar symptoms per [MrLesk/DevKit#417](https://github.com/MrLesk/Backlog.md/issues/417)
 
 ## Proposed Approach
 - Locate all CI configuration files and tooling scripts that install or depend on Bun

@@ -37,7 +37,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-From a workspace root, `backlog --project commerce decision view decision-1` answers that decision-1 exists in several projects and suggests selectors that lead back to the same answer, while `decision edit` with the same selector changes commerce's own record. Documents behave the same way. Since BACK-1009, tasks do too: `task view` and bare `backlog task <id>` with `--project <parent>` look across the parent and its mounted projects, while `task edit` changes only the parent's own task. Every mismatch fails closed, but projects often share a task prefix, so a person or agent cannot read a parent project's own record with the selector they use to edit it, and a read and an edit with the same selector address different records.
+From a workspace root, `devkit --project commerce decision view decision-1` answers that decision-1 exists in several projects and suggests selectors that lead back to the same answer, while `decision edit` with the same selector changes commerce's own record. Documents behave the same way. Since BACK-1009, tasks do too: `task view` and bare `devkit task <id>` with `--project <parent>` look across the parent and its mounted projects, while `task edit` changes only the parent's own task. Every mismatch fails closed, but projects often share a task prefix, so a person or agent cannot read a parent project's own record with the selector they use to edit it, and a read and an edit with the same selector address different records.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

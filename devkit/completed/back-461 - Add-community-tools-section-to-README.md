@@ -20,13 +20,13 @@ priority: low
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Track PR #515, which adds a small Community Tools section to the main README so users can discover community-maintained integrations without treating them as official core features. The current contribution links the vscode-backlog-md extension and its source repository.
+Track PR #515, which adds a small Community Tools section to the main README so users can discover community-maintained integrations without treating them as official core features. The current contribution links the vscode-devkit-md extension and its source repository.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 README includes a Community Tools section near the existing documentation/footer area.
-- [x] #2 The vscode-backlog-md entry links both the Visual Studio Marketplace listing and source repository.
+- [x] #2 The vscode-devkit-md entry links both the Visual Studio Marketplace listing and source repository.
 - [x] #3 The PR title/body/task references use this new task ID instead of the conflicting BACK-451 ID.
 <!-- AC:END -->
 
@@ -41,7 +41,7 @@ Track PR #515, which adds a small Community Tools section to the main README so 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Merged PR #515 after rebasing it onto current main, removing the conflicting BACK-451 task file from the contributor branch, updating the PR title/body to BACK-461, approving and waiting for fork CI, and receiving Codex no-major-issues approval. The merged diff adds a Community Tools README section with links to vscode-backlog-md on the Visual Studio Marketplace and GitHub.
+Merged PR #515 after rebasing it onto current main, removing the conflicting BACK-451 task file from the contributor branch, updating the PR title/body to BACK-461, approving and waiting for fork CI, and receiving Codex no-major-issues approval. The merged diff adds a Community Tools README section with links to vscode-devkit-md on the Visual Studio Marketplace and GitHub.
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Definition of Done

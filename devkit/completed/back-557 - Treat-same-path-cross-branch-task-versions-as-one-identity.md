@@ -14,7 +14,7 @@ references:
   - 'https://github.com/MrLesk/Backlog.md/issues/818'
   - 'https://github.com/MrLesk/Backlog.md/issues/783'
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/task-identity-index.ts
   - src/core/task-loader.ts
   - src/git/operations.ts
@@ -48,7 +48,7 @@ Cross-branch task loading currently folds display selection, lifecycle state, co
 - [x] #9 Padded IDs at distinct paths fail closed consistently across supported surfaces.
 - [x] #10 Allocation compares IDs without padding while preserving the configured or existing output spelling.
 - [x] #11 Core getTask applies collision safety without requiring a stale prior load.
-- [x] #12 Nested project and backlog directories normalize local and Git paths into one repository-relative logical path.
+- [x] #12 Nested project and devkit directories normalize local and Git paths into one repository-relative logical path.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -65,7 +65,7 @@ Cross-branch task loading currently folds display selection, lifecycle state, co
 2. Add one internal task identity index keyed by canonical ID and normalized repository-relative logical task path. Each record carries lifecycle state, provenance, timestamp, working-copy authority, and optional hydrated task content; define deterministic tie rules and monotone occupancy there.
 3. Adapt branch record collection so hydrated versions stay attached to the indexed path, then replace the separate canonical maps and lifecycle filters in loadTasks, statistics loading, allocation, direct Core getTask, and active-branch collision checks with projections from the shared index.
 4. Route browser task detail through Core identity resolution and preserve local upsert behavior; verify MCP reads and mutations use the same Core result without weakening duplicate protection.
-5. Complete the 12-case proof matrix, including padded IDs, all-archived reuse, direct getTask, and a nested project/custom backlog path; rebase safely onto current origin/main and preserve BACK-560 loopback behavior.
+5. Complete the 12-case proof matrix, including padded IDs, all-archived reuse, direct getTask, and a nested project/custom devkit path; rebase safely onto current origin/main and preserve BACK-560 loopback behavior.
 6. Run focused identity, Core, MCP, server, Web, lifecycle, allocation, and remote suites, then full bun test, TypeScript, Biome, and git diff checks. Simplify duplicate folds, finalize BACK-557 through the CLI, obtain one fresh exact-head review, and only then publish the corrected regular PR head.
 <!-- SECTION:PLAN:END -->
 
@@ -90,5 +90,5 @@ Final review-cycle-1 verification on 571fc63f: bun test passed 1,808 tests with 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Introduced one shared task identity index keyed by padding-insensitive canonical ID plus normalized repository-relative logical path. Local, branch, worktree, completed, and archive records share deterministic working-copy/lifecycle/display rules; distinct live paths fail closed; any live variant occupies the ID and all-archived identities are reusable. Core freshness is checked at the central resolver for long-lived CLI, MCP, and browser reads/mutations, while branch hydration preserves one candidate per logical identity so includeCompleted and statistics cannot omit same-spelling distinct paths. Regression coverage spans late ref changes, branch-only and padded collisions, lifecycle shadows, equal timestamps, direct reads, mutation safety, allocation, and nested custom backlog paths.
+Introduced one shared task identity index keyed by padding-insensitive canonical ID plus normalized repository-relative logical path. Local, branch, worktree, completed, and archive records share deterministic working-copy/lifecycle/display rules; distinct live paths fail closed; any live variant occupies the ID and all-archived identities are reusable. Core freshness is checked at the central resolver for long-lived CLI, MCP, and browser reads/mutations, while branch hydration preserves one candidate per logical identity so includeCompleted and statistics cannot omit same-spelling distinct paths. Regression coverage spans late ref changes, branch-only and padded collisions, lifecycle shadows, equal timestamps, direct reads, mutation safety, allocation, and nested custom devkit paths.
 <!-- SECTION:FINAL_SUMMARY:END -->

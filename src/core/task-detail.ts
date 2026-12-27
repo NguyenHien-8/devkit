@@ -194,7 +194,7 @@ async function linkedProjects(core: Core, task: Task): Promise<Library> {
 			owner.fs.listArchivedDecisions(),
 		]);
 		for (const doc of docs) {
-			if (doc.kind !== "file" && !doc.excludedFromBacklog)
+			if (doc.kind !== "file" && !doc.excludedFromDevKit)
 				records.documents.push({ ...doc, id: projectReference(project, doc.id) });
 		}
 		for (const decision of [...active, ...archived]) {

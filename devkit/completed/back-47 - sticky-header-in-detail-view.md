@@ -30,7 +30,7 @@ Successfully implemented a sticky header in the task detail view by restructurin
 - **Unified Content**: Combined all task details into a single scrollable body that flows seamlessly while keeping the most important metadata always visible
 
 ### Technical Implementation:
-- Modified `refreshDetailPane()` function in `/Users/agavr/projects/Backlog.md/src/ui/task-viewer.ts`
+- Modified `refreshDetailPane()` function in `/Users/agavr/projects/DevKit/src/ui/task-viewer.ts`
 - Header box has `scrollable: false` ensuring it never moves
 - Body container starts at `top: 3` and fills remaining space with `height: "100%-4"`
 - Updated focus management to handle the new two-pane structure (task list + body)

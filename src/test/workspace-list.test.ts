@@ -256,7 +256,7 @@ describe("workspace list and recursive discovery", () => {
 		await mkdir(join(root, "commerce", "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "commerce", "devkit", "config.yml"),
-			`project_name: Commerce\nbacklog_data_version: ${DEVKIT_DATA_VERSION}\nprojects:\n  - ./shop-fe\n  - ./shop-be\n`,
+			`project_name: Commerce\ndevkit_data_version: ${DEVKIT_DATA_VERSION}\nprojects:\n  - ./shop-fe\n  - ./shop-be\n`,
 		);
 		await mkdir(join(root, "identity", "devkit"), { recursive: true });
 		await writeFile(
@@ -266,7 +266,7 @@ describe("workspace list and recursive discovery", () => {
 		await mkdir(join(root, "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "devkit", "config.yml"),
-			`project_name: Acme Platform\nbacklog_data_version: ${DEVKIT_DATA_VERSION}\nmilestones: ["Legacy release"]\nprojects:\n  - ./commerce\n  - ./identity\n`,
+			`project_name: Acme Platform\ndevkit_data_version: ${DEVKIT_DATA_VERSION}\nmilestones: ["Legacy release"]\nprojects:\n  - ./commerce\n  - ./identity\n`,
 		);
 
 		await new Core(root).createTaskFromInput({ title: "Coordinate launch", status: "To Do" });

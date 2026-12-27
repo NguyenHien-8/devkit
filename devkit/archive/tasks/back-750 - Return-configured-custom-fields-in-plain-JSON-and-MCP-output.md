@@ -22,7 +22,7 @@ ordinal: 368000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Once BACK-747, BACK-748 and BACK-749 are in place, a configured custom key is kept in the file, but no command output shows it. `backlog task view --plain`, the `--json` output and MCP results print only the fields Backlog knows, so a person or a tool has to open the file to see a value Backlog is keeping. The one exception is `backlog doc view --plain`, which prints the file as stored.
+Once BACK-747, BACK-748 and BACK-749 are in place, a configured custom key is kept in the file, but no command output shows it. `devkit task view --plain`, the `--json` output and MCP results print only the fields DevKit knows, so a person or a tool has to open the file to see a value DevKit is keeping. The one exception is `devkit doc view --plain`, which prints the file as stored.
 
 The maintainer's ruling on issues #918 and #1091 is that configured keys are returned on every read surface: plain output, the versioned `--json` output, MCP results, the TUI detail view and the web UI. This task covers the first three; the TUI and the web UI are a separate task. Every surface takes the keys from the same core read and adds no logic of its own. Custom keys are shown only: nothing here sets, clears, filters or searches by them.
 
@@ -30,13 +30,13 @@ In `--json` output the keys are carried in a `customFields` object on task, docu
 
 Settled during plan review: how a value is represented in `customFields`. Plain output shows a value as it is written in the file. The parsed form of some values differs from what was written (a bare date becomes a timestamp, `1.10` becomes `1.1`), so it has to be decided whether JSON carries parsed data or the written text.
 
-Depends on BACK-747, BACK-748 and BACK-749 (which make the keys available on tasks, drafts, documents and decisions) and on BACK-739 (which adds `backlog decision view`).
+Depends on BACK-747, BACK-748 and BACK-749 (which make the keys available on tasks, drafts, documents and decisions) and on BACK-739 (which adds `devkit decision view`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Plain detail output for a task or draft (`backlog task view <id> --plain`, `backlog task <id> --plain` and the draft equivalent) lists each configured key the record carries with its value as written in the file; a record that carries none shows nothing extra.
-- [ ] #2 `backlog decision view <id> --plain` lists the configured keys of the decision the same way.
+- [ ] #1 Plain detail output for a task or draft (`devkit task view <id> --plain`, `devkit task <id> --plain` and the draft equivalent) lists each configured key the record carries with its value as written in the file; a record that carries none shows nothing extra.
+- [ ] #2 `devkit decision view <id> --plain` lists the configured keys of the decision the same way.
 - [ ] #3 Task data in `task list --json`, `task view --json` and `search --json` carries a `customFields` object with the configured keys the record carries. It is always present and is `{}` when there are none.
 - [ ] #4 Document data in `search --json` and decision data in `decision list --json`, `decision view --json` and `search --json` carry the same `customFields` object.
 - [ ] #5 `schemaVersion` stays 1: `customFields` is added as a backward-compatible field, no existing field changes, and the documented field list in `CLI-INSTRUCTIONS.md` is extended to name it for task, document and decision data.

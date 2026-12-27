@@ -92,7 +92,7 @@ modified_files:
   - src/test/web-side-navigation-loading.test.tsx
   - src/test/readiness-surface-agreement.test.ts
   - src/test/web-statistics-task-links.test.tsx
-  - groma/systems/backlog-md/containers/web-ui/components/task-details.md
+  - groma/systems/devkit-md/containers/web-ui/components/task-details.md
   - src/web/lib/app-pages.ts
 priority: medium
 type: enhancement
@@ -242,7 +242,7 @@ Reviews
 - Second round (2026-11-25): a direct task link with a query the Tasks page tidies closed the task (the page beneath wrote the address bar); disabled checkboxes looked live; the focus rule took focus the person had moved out of the page; the title field stuck out of the narrow gutter; the properties column at 240 px; the field frame written four times; the page names written twice; two tests of whether a task is open; the two focus comments. All applied.
 
 Verification
-- bun run check:types, bun run check, the full suite through scripts/run-ci-tests.ts with the CI flags (3146 pass in the parallel pass, 455 pass in the serial DOM pass, 0 fail), bun run build and scripts/smoke-compiled-build.ts on dist/backlog.
+- bun run check:types, bun run check, the full suite through scripts/run-ci-tests.ts with the CI flags (3146 pass in the parallel pass, 455 pass in the serial DOM pass, 0 fail), bun run build and scripts/smoke-compiled-build.ts on dist/devkit.
 - Regression tests shown failing before their fix and passing after: the Milestones round trip (search, open list and focus kept), More actions focus after a cancelled action, the dependency suggestions taking their Escape, Statistics keeping its task links through a render, the new-tab rule on List rows and page subtask rows, direct task links with a query the Tasks page tidies (/tasks/ID?labels=a,b, /board/ID/x?status=to%20do, /board/ID?priority=HIGH) staying open, and focus left where the person moved it when the page changes.
 - Second round in Chrome: direct links with labels=bug,docs, status=to%20do, type=story, type=Feature and priority=HIGH stay open on /tasks and /board, and closing one tidies the query of the Tasks page (/tasks?label=bug&label=docs); disabled checkboxes of an archived task dimmed in light and dark with a not-allowed cursor; after focus left the page, a CLI edit updated it without taking focus, and Escape left the task open; the title field at 390 px in edit mode keeps its text in place with no sideways scroll; the properties column is 260 px at 640, 700, 1024 and 1080 px, with the status, the dates and the labels on one line each; every field of the create dialog lines up at 1440 and 768 px.
 - The compiled binary on a temporary project in headless Chrome:

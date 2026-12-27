@@ -15,16 +15,16 @@ priority: high
 
 ## Description
 
-Backlog.md currently performs git fetch operations silently in the background when loading remote tasks and generating task IDs. When network connectivity is unavailable, these operations fail silently with errors only visible in debug mode. Users working offline need better visibility into connectivity issues and explicit control over when remote operations are attempted.
+DevKit currently performs git fetch operations silently in the background when loading remote tasks and generating task IDs. When network connectivity is unavailable, these operations fail silently with errors only visible in debug mode. Users working offline need better visibility into connectivity issues and explicit control over when remote operations are attempted.
 
 ## Acceptance Criteria
 
 - [x] Add a `remoteOperations` config option (default: true) to enable/disable remote git operations
 - [x] Display informative warnings when remote fetch fails due to network connectivity (not just in debug mode)
 - [x] Implement graceful fallback messaging when remote tasks cannot be loaded
-- [x] Ensure `backlog board`, `backlog board view`, and `backlog board export` commands work seamlessly when remote operations are disabled
+- [x] Ensure `devkit board`, `devkit board view`, and `devkit board export` commands work seamlessly when remote operations are disabled
 - [x] Task ID generation continues to work when remote operations are disabled (using only local branches)
-- [x] Config can be set via `backlog config set remoteOperations false`
+- [x] Config can be set via `devkit config set remoteOperations false`
 
 ## Technical Notes
 
@@ -42,7 +42,7 @@ Backlog.md currently performs git fetch operations silently in the background wh
 
 ## Implementation Plan
 
-1. **Add config schema field** - Update `BacklogConfig` interface to include `remoteOperations?: boolean`
+1. **Add config schema field** - Update `DevKitConfig` interface to include `remoteOperations?: boolean`
 2. **Update migration logic** - Add default value `true` in `config-migration.ts` and check for field in `needsMigration()`
 3. **Enhance GitOperations** - Modify `fetch()` to check config and add network error detection
 4. **Update core functions** - Modify `loadRemoteTasks()` and `generateNextId()` to respect config

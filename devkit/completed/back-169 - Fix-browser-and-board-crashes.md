@@ -12,7 +12,7 @@ dependencies: []
 
 ## Description
 
-Users are experiencing crashes when running 'backlog browser' and 'backlog board' commands. The browser command fails with TypeError: null is not an object (evaluating 'Z.autoOpenBrowser') and board command shows 'No tasks found' but still crashes. This appears to be related to config loading or initialization issues.
+Users are experiencing crashes when running 'devkit browser' and 'devkit board' commands. The browser command fails with TypeError: null is not an object (evaluating 'Z.autoOpenBrowser') and board command shows 'No tasks found' but still crashes. This appears to be related to config loading or initialization issues.
 
 ## Acceptance Criteria
 

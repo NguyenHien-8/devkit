@@ -28,7 +28,7 @@ When loading a project config that doesn't have a `prefixes:` section, run a one
 
 ### Key Files
 - **New:** `src/core/prefix-migration.ts` - Migration logic (separate file)
-- **Modify:** `src/core/backlog.ts` - Call migration on config load
+- **Modify:** `src/core/devkit.ts` - Call migration on config load
 
 ### Implementation
 1. Create `migrateDraftPrefixes(fs: FileSystem)` function in separate file

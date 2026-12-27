@@ -34,7 +34,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Backlog scans for checklists, comments, questions and text sections even when there is no body to read. This slows down title-only task lists and workspace link checks, which parse just the header. Preserve the existing task data and revision while avoiding that work.
+DevKit scans for checklists, comments, questions and text sections even when there is no body to read. This slows down title-only task lists and workspace link checks, which parse just the header. Preserve the existing task data and revision while avoiding that work.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -74,5 +74,5 @@ Bun 1.5.0 on macOS ARM64, compiled binaries, ten alternating runs per build. Med
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Backlog now skips all task body readers when the Markdown body is empty. Header validation and revision tracking still run, and each read produces independent lists. This speeds up title-only tasks and link checks during document and decision moves without changing task data.
+DevKit now skips all task body readers when the Markdown body is empty. Header validation and revision tracking still run, and each read produces independent lists. This speeds up title-only tasks and link checks during document and decision moves without changing task data.
 <!-- SECTION:FINAL_SUMMARY:END -->

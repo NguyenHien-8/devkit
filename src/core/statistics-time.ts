@@ -476,7 +476,7 @@ export function reportActivity(rows: readonly StatisticsTask[], now: Date, windo
 	const blockedTasks: Task[] = [];
 	const leadTimeHours: number[] = [];
 	const activeWipAgeHours: number[] = [];
-	const backlogAgeHours: number[] = [];
+	const devkitAgeHours: number[] = [];
 	let totalAgeDays = 0;
 	let datedTasks = 0;
 	for (const row of rows) {
@@ -491,7 +491,7 @@ export function reportActivity(rows: readonly StatisticsTask[], now: Date, windo
 		if (completed) continue;
 		const hours = createdDate ? diffHoursExact(now, createdDate) : 0;
 		if (inProgress) activeWipAgeHours.push(hours);
-		else backlogAgeHours.push(hours);
+		else devkitAgeHours.push(hours);
 		// The original health fields preserve input order, unlike the ranked action lists.
 		const lastActivity = updatedDate ?? createdDate;
 		if (lastActivity && lastActivity < staleCutoff) staleTasks.push(task);
@@ -503,7 +503,7 @@ export function reportActivity(rows: readonly StatisticsTask[], now: Date, windo
 		timings: {
 			leadTime: buildAgeDistributionFromHours(leadTimeHours),
 			activeWipAge: buildAgeDistributionFromHours(activeWipAgeHours),
-			backlogAge: buildAgeDistributionFromHours(backlogAgeHours),
+			devkitAge: buildAgeDistributionFromHours(devkitAgeHours),
 		},
 		recentRefs: {
 			created: created.slice(0, 8).map((row) => row.ref),

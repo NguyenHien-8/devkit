@@ -24,18 +24,18 @@ ordinal: 197000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Add repeatable `--append-plan` support to the canonical `backlog task edit` command so humans and agents can extend an implementation plan without replacing existing content or opening an editor, closing the current parity gap with MCP planAppend while preserving existing edit behavior.
+Add repeatable `--append-plan` support to the canonical `devkit task edit` command so humans and agents can extend an implementation plan without replacing existing content or opening an editor, closing the current parity gap with MCP planAppend while preserving existing edit behavior.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog task edit --append-plan <text>` is a public repeatable option
+- [x] #1 `devkit task edit --append-plan <text>` is a public repeatable option
 - [x] #2 Multiple append values are applied in CLI order, with each addition separated from existing or previously appended plan text by exactly one blank line
 - [x] #3 Each append preserves internal newlines and whitespace-only values are ignored, consistent with the shared plan append pipeline
 - [x] #4 The first nonblank append creates the plan section when the task has no implementation plan
 - [x] #5 When `--plan` and `--append-plan` are used together, `--plan` replaces the plan first and append values are then applied in CLI order
 - [x] #6 Real CLI tests cover noninteractive and PTY no-editor behavior, including a missing plan and combined replacement plus append
-- [x] #7 `backlog task edit --help` and the canonical task-execution guidance document `--append-plan` and its ordering relative to `--plan`
+- [x] #7 `devkit task edit --help` and the canonical task-execution guidance document `--append-plan` and its ordering relative to `--plan`
 - [x] #8 Existing `--plan`, `--append-notes`, MCP planAppend, and unrelated task edit fields retain their current behavior
 - [x] #9 The full test suite, `bunx tsc --noEmit`, `bun run check .`, and `bun run build` pass
 <!-- AC:END -->
@@ -67,5 +67,5 @@ Full verification passed: bun test (1729 pass, 4 skip, 0 fail), bunx tsc --noEmi
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Added the canonical repeatable `backlog task edit --append-plan` option by wiring the CLI into the existing shared plan-append pipeline. The option preserves ordered blank-line-separated appends, ignores blank input, creates a missing plan, and applies after `--plan` replacement. Updated task edit help and the canonical task-execution guide, with noninteractive and real PTY regression coverage. Verified with 1729 passing tests, type-check, Biome, and the production build.
+Added the canonical repeatable `devkit task edit --append-plan` option by wiring the CLI into the existing shared plan-append pipeline. The option preserves ordered blank-line-separated appends, ignores blank input, creates a missing plan, and applies after `--plan` replacement. Updated task edit help and the canonical task-execution guide, with noninteractive and real PTY regression coverage. Verified with 1729 passing tests, type-check, Biome, and the production build.
 <!-- SECTION:FINAL_SUMMARY:END -->

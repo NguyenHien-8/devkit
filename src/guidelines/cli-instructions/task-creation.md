@@ -12,7 +12,7 @@ Look for existing tasks, relevant docs and project decisions before defining sco
 - `devkit task list --completed --search "desktop app"` (or `--archived` for parked unfinished tasks)
 - `devkit task view {{TASK_ID:123}}`
 
-Filter large backlogs with `--status`, `--exclude-status` (repeatable or comma-separated), `--type` (repeatable or comma-separated), `--assignee`, `--unassigned`, `--parent`, `--priority`, `--labels`, `--search`, `--ready`, `--needs-feedback`, `--completed`, `--archived`, or `--limit`, or check totals first with `--count`.
+Filter large task lists with `--status`, `--exclude-status` (repeatable or comma-separated), `--type` (repeatable or comma-separated), `--assignee`, `--unassigned`, `--parent`, `--priority`, `--labels`, `--search`, `--ready`, `--needs-feedback`, `--completed`, `--archived`, or `--limit`, or check totals first with `--count`.
 
 ### 2. Scope and Structure
 

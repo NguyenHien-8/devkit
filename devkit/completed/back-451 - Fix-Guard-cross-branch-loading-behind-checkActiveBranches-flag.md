@@ -26,7 +26,7 @@ The current implementation of loadTasks and loadTasksForKanban calls loadRemoteT
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Guarded `loadRemoteTasks` and `loadLocalBranchTasks` calls behind `checkActiveBranches !== false` in both `loadTasks` and `loadTasksForKanban` methods in `src/core/backlog.ts`. This prevents tasks from other branches from being loaded (and stamped with a `.branch` property) when cross-branch scanning is disabled, ensuring they don't trigger read-only behavior in the UI. Added a verification test case in `src/test/board-loading.test.ts`.
+Guarded `loadRemoteTasks` and `loadLocalBranchTasks` calls behind `checkActiveBranches !== false` in both `loadTasks` and `loadTasksForKanban` methods in `src/core/devkit.ts`. This prevents tasks from other branches from being loaded (and stamped with a `.branch` property) when cross-branch scanning is disabled, ensuring they don't trigger read-only behavior in the UI. Added a verification test case in `src/test/board-loading.test.ts`.
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Definition of Done

@@ -146,8 +146,8 @@ capture_pairing() {
 	local out="${dir}/${key}"
 	mkdir -p "$out"
 
-	local title="backlogshot-$$-${key}"
-	local sock="backlogshot_$$_${key//-/_}"
+	local title="devkitshot-$$-${key}"
+	local sock="devkitshot_$$_${key//-/_}"
 	local launcher="${TMPDIR:-/tmp}/${sock}.sh"
 
 	# The TUI runs inside an isolated tmux server (-L <sock>) so navigation is

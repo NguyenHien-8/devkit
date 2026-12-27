@@ -15,7 +15,7 @@ Tests protect shipped behavior and should fail for the same reasons users would 
 - Never use a shared fixed path such as `/tmp/test-project`.
 - Do not pre-delete a path returned by `createUniqueTestDir()`; uniqueness is the isolation guarantee.
 - Initialize Git only when the behavior under test requires Git.
-- Do not read or mutate the repository backlog as fixture data.
+- Do not read or mutate the repository’s own task records as fixture data.
 
 ```typescript
 let testDir: string;

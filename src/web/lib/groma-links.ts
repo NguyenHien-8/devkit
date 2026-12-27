@@ -37,7 +37,7 @@ export function gromaMapSelection(search: string, links: GromaProjectLink[] = []
 			continue;
 		}
 		const projectId = id.slice(0, separator);
-		const link = links.find((item) => item.backlogId === projectId);
+		const link = links.find((item) => item.devkitId === projectId);
 		if (!link) return undefined;
 		selection.set(parameter, link.gromaKey + id.slice(separator));
 	}

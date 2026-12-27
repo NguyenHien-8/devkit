@@ -53,7 +53,7 @@ Each list field on `task edit` got its flags after a separate issue, so no page 
 - [x] #1 `task edit --help` and `draft edit --help` state in one note that the plain flag replaces the list and `""` clears it, `--add-*` and `--remove-*` change single entries, and `--clear-*` empties it.
 - [x] #2 The same note names the exceptions: checklists append with `--ac` and `--dod` and address items by index, and `-a` replaces the whole assignee list.
 - [x] #3 `task create --help` no longer describes `--acceptance-criteria` as an alias for `--ac`.
-- [x] #4 `backlog agent-instructions records` states the rule once for every task and draft list field instead of only for docs and decisions.
+- [x] #4 `devkit agent-instructions records` states the rule once for every task and draft list field instead of only for docs and decisions.
 - [x] #5 The public CLI reference labels every replacing example as replace or set, and shows the add flags for dependencies and modified files.
 - [x] #6 The contributor instructions state the rule and its exceptions for new commands.
 - [x] #7 `task create`, `draft create`, `doc create` and `doc adopt` accept `--label` as the edit commands do, `--labels` keeps working on them, and help and guides spell the option `--label` or `-l`.

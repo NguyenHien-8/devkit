@@ -19,7 +19,7 @@ Enable drag-and-drop task reordering within columns in the web UI. When a user d
 - [x] Add ordinal field to task frontmatter schema
 - [x] Implement drag-and-drop reordering within same column in web UI
 - [x] Create server API endpoint to handle task reordering requests
-- [x] Add CLI command 'backlog task edit --ordinal <number>' for manual ordinal setting
+- [x] Add CLI command 'devkit task edit --ordinal <number>' for manual ordinal setting
 - [x] Automatically assign ordinal values to all tasks in column when drag occurs
 - [x] Update task sorting logic: ordinal first then fallback to current ordering
 - [x] Save ordinal values to task markdown files via CLI from server

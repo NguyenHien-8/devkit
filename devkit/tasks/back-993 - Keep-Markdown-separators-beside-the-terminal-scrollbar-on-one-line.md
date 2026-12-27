@@ -30,7 +30,7 @@ A separator rendered to the full widget width wraps its last character onto the 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Backlog installs neo-neo-bblessed 2.0.1 from the registry on a clean checkout.
+- [x] #1 DevKit installs neo-neo-bblessed 2.0.1 from the registry on a clean checkout.
 - [x] #2 A Markdown rule fits the available text width with a scrollbar and the body follows on the next line.
 <!-- AC:END -->
 
@@ -46,7 +46,7 @@ A separator rendered to the full widget width wraps its last character onto the 
 <!-- SECTION:PLAN:BEGIN -->
 1. Reproduce and correct the widget in the fork and verify publication.
 2. Pin the released package and update the lockfile.
-3. Check a clean install and terminal rendering with Backlog.
+3. Check a clean install and terminal rendering with DevKit.
 
 4. Regenerate the Nix dependency file with the same package version and integrity as Bun, then check the Linux package build.
 <!-- SECTION:PLAN:END -->
@@ -54,7 +54,7 @@ A separator rendered to the full widget width wraps its last character onto the 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-In a 40-column pane the final rule character occupied the body row. The regression test failed before the widget fix. All 447 tests and both runtime smoke checks passed in the fork after it. GitHub published neo-neo-bblessed 2.0.1 from 1e3a59f. Verified the package integrity against npm, a fresh frozen install, and rendering with and without a scrollbar at 34, 40, 81 and 110 columns. Backlog passed types, Biome, 118 focused and 11 interactive tests.
+In a 40-column pane the final rule character occupied the body row. The regression test failed before the widget fix. All 447 tests and both runtime smoke checks passed in the fork after it. GitHub published neo-neo-bblessed 2.0.1 from 1e3a59f. Verified the package integrity against npm, a fresh frozen install, and rendering with and without a scrollbar at 34, 40, 81 and 110 columns. DevKit passed types, Biome, 118 focused and 11 interactive tests.
 
 The first push passed the Bun install and terminal tests but the Nix build and lock check failed because bun.nix still pointed at 2.0.0.
 
@@ -64,5 +64,5 @@ Regenerated bun.nix with the repository script. The diff changes only the neo-ne
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Backlog now uses neo-neo-bblessed 2.0.1 in the Bun and Nix builds. Markdown separators fit beside the terminal scrollbar and leave the following line for the body.
+DevKit now uses neo-neo-bblessed 2.0.1 in the Bun and Nix builds. Markdown separators fit beside the terminal scrollbar and leave the following line for the body.
 <!-- SECTION:FINAL_SUMMARY:END -->

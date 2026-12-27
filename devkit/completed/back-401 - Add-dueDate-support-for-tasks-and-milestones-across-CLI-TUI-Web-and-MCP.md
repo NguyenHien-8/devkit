@@ -14,7 +14,7 @@ modified_files:
   - CLI-INSTRUCTIONS.md
   - src/cli.ts
   - src/commands/task-wizard.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/formatters/json-output.ts
   - src/formatters/task-plain-text.ts

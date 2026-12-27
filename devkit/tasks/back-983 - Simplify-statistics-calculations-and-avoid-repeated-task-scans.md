@@ -35,7 +35,7 @@ Statistics in a published browser snapshot sends the same tasks back through dep
 <!-- AC:BEGIN -->
 - [x] #1 Use indexed task identity and milestone matching so a published site can open Statistics without a board scan for each task or milestone. Keep the existing identity, blocker and milestone rules.
 - [x] #2 Keep the project and workspace calculations easy to trace from inputs to report sections, with one definition of common rules. Preserve live queues, windowed history, project ownership and the existing output format.
-- [x] #3 Compare complete reports before and after the change on Backlog, Groma and nested Orbit data, including different date windows. Verify published statistics with archived dependencies, compare timings, and run the relevant CLI, server, web and TUI checks.
+- [x] #3 Compare complete reports before and after the change on DevKit, Groma and nested Orbit data, including different date windows. Verify published statistics with archived dependencies, compare timings, and run the relevant CLI, server, web and TUI checks.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -56,7 +56,7 @@ Statistics in a published browser snapshot sends the same tasks back through dep
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Compared full serialized reports at a fixed time in six windows for Backlog, Groma, five Orbit scopes and three edge cases. All 60 matched. Both published sites matched in 12 additional cases, as did 320 generated projects and 320 workspaces. Median time for the 2,489-task, 250-milestone published calculation dropped from 1,720 ms to about 8 ms locally. Real exported reports for Backlog and Groma dropped from 11 to 1.3 ms and 30 to 3.1 ms. These are calculation times only.
+Compared full serialized reports at a fixed time in six windows for DevKit, Groma, five Orbit scopes and three edge cases. All 60 matched. Both published sites matched in 12 additional cases, as did 320 generated projects and 320 workspaces. Median time for the 2,489-task, 250-milestone published calculation dropped from 1,720 ms to about 8 ms locally. Real exported reports for DevKit and Groma dropped from 11 to 1.3 ms and 30 to 3.1 ms. These are calculation times only.
 
 Passed 53 focused tests, 3 browser tests, 11 interactive terminal tests, Bun type checks, tsc, Biome, the CLI build and code hygiene. Rechecked affected suites after both reviews. Consolidated the stalling threshold and waiting summaries. Removed a redundant workspace lookup by project ID. The earlier workspace pace calculation still gives an incorrect median and range when projects alternate completions. That correction is separate from this refactor.
 <!-- SECTION:NOTES:END -->

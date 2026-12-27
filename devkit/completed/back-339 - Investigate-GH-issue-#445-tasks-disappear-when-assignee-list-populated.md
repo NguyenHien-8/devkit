@@ -13,7 +13,7 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Check GitHub issue https://github.com/MrLesk/Backlog.md/issues/445 where adding an entry to `assignee: []` in a task markdown file causes `backlog task list` to show no tasks. Reproduce locally and capture observations.
+Check GitHub issue https://github.com/MrLesk/Backlog.md/issues/445 where adding an entry to `assignee: []` in a task markdown file causes `devkit task list` to show no tasks. Reproduce locally and capture observations.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

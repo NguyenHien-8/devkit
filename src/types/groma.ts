@@ -13,7 +13,7 @@ export interface GromaInstallerInfo {
 }
 
 export interface GromaProjectLink {
-	backlogId: string;
+	devkitId: string;
 	gromaKey: string;
 }
 

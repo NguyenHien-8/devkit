@@ -13,13 +13,13 @@ dependencies: []
 
 ## Description
 
-Global install via `bun add -g backlog.md` results in a runtime error:
+Global install via `bun add -g devkit` results in a runtime error:
 `TypeError: blessed.screen is not a function`. The init command fails
 because the optional blessed dependency does not load correctly when the
 CLI is executed with Bun.
 
 ## Acceptance Criteria
-- [x] Installing the package globally with Bun runs `backlog init` without errors
+- [x] Installing the package globally with Bun runs `devkit init` without errors
 - [x] Tests cover Bun execution path for loading blessed
 - [x] Documentation explains Bun global install support
 

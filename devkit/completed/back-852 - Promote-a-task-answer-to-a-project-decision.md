@@ -9,7 +9,7 @@ updated_date: '2026-11-30T21:30:00Z'
 labels: []
 dependencies: []
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/web/components/DecisionReader.tsx
   - src/mcp/tools/tasks/index.ts
 modified_files:
@@ -27,7 +27,7 @@ modified_files:
   - src/web/App.tsx
   - src/web/components/DecisionDetail.tsx
   - src/web/components/DecisionReader.tsx
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/mcp/tools/tasks/schemas.ts
   - src/mcp/tools/tasks/index.ts

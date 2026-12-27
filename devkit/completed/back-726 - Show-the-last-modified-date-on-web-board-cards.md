@@ -85,7 +85,7 @@ Why one grouped item instead of one more footer item
 - Added as a sibling of the created date, like `Due:`, the row's justify-between put the updated date in the centre on cards with an assignee and at the far right on cards without one. Grouped with the created date it sits in the same place on every card and still wraps item by item when a column is very narrow.
 
 Footer wrapping, measured before and after the move to the shared renderer
-- Measured in a browser on a scratch copy of this repository's backlog folder outside the repository: 105 cards, 70 with an updated date, 69 with an assignee, 57 with both, none with a due date. Both measurements were taken on the same day.
+- Measured in a browser on a scratch copy of this repository's devkit folder outside the repository: 105 cards, 70 with an updated date, 69 with an assignee, 57 with both, none with a due date. Both measurements were taken on the same day.
 - Minimum column width (16rem columns, footer 193px): 9 of 105 footers wrapped before, 56 of 105 wrap now. In every case it is the assignee that moves to a second footer line; 56 of the 57 cards with both an updated date and an assignee do this (the exception reads `2026-08-15` `Updated: 5d ago` with a short assignee). The created and updated dates stay together on one line on all 70 cards; the widest pair is 177px.
 - Normal width (1440px window, three columns, footer 285px): 0 of 105 wrapped before, 0 wrap now.
 - A card with both a due date and an assignee still wraps the assignee to a second line at a normal width (seen on a scratch fixture at a 276px footer), as it did before the move.
@@ -129,6 +129,6 @@ Verification
 - Checked in a browser in light and dark themes on scratch projects outside the repository, at the minimum and normal column widths.
 
 Risks and choices to confirm
-- Footer wrapping at the minimum column width (16rem): on a scratch copy of this repository's backlog, 56 of 105 cards now wrap the assignee to a second footer line, up from 9 of 105 with the card's own formatter, because an absolute date is wider than "3w ago". The created and updated dates stay together on one line on every card. At a normal three-column width nothing wraps, except a card that has both a due date and an assignee.
+- Footer wrapping at the minimum column width (16rem): on a scratch copy of this repository's devkit, 56 of 105 cards now wrap the assignee to a second footer line, up from 9 of 105 with the card's own formatter, because an absolute date is wider than "3w ago". The created and updated dates stay together on one line on every card. At a normal three-column width nothing wraps, except a card that has both a due date and an assignee.
 - The label is `Updated:`, not the issue's "Last modified". It matches the task detail, drafts list and statistics wording.
 <!-- SECTION:FINAL_SUMMARY:END -->

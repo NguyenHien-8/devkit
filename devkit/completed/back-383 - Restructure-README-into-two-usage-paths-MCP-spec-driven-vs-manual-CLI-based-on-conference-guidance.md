@@ -12,13 +12,13 @@ labels: []
 dependencies: []
 references:
   - README.md
-  - /Users/alex/projects/mrlesk.com/talks/voxxed/backlog-presentation/pages
+  - /Users/alex/projects/mrlesk.com/talks/voxxed/devkit-presentation/pages
 priority: medium
 ---
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Use the Voxxed backlog presentation slide content to simplify README guidance after the main project introduction/features section. Introduce two explicit use cases: (1) Spec-driven development with AI agents via MCP and (2) Manual CLI mode, with concise step-by-step flows aligned with presenter guidance.
+Use the Voxxed devkit presentation slide content to simplify README guidance after the main project introduction/features section. Introduce two explicit use cases: (1) Spec-driven development with AI agents via MCP and (2) Manual CLI mode, with concise step-by-step flows aligned with presenter guidance.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -32,7 +32,7 @@ Use the Voxxed backlog presentation slide content to simplify README guidance af
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Read all slide markdown files under `/Users/alex/projects/mrlesk.com/talks/voxxed/backlog-presentation/pages` to extract the intended user story and usage narrative.
+1. Read all slide markdown files under `/Users/alex/projects/mrlesk.com/talks/voxxed/devkit-presentation/pages` to extract the intended user story and usage narrative.
 2. Inspect current `README.md` structure and identify the insertion point after core intro/features.
 3. Rewrite the workflow portion into two explicit tracks: (a) Spec-driven development via MCP agents and (b) Manual CLI mode.
 4. Keep examples concise and action-oriented, emphasizing plan timing guidance and restart loop when output does not match expectations.
@@ -42,9 +42,9 @@ Use the Voxxed backlog presentation slide content to simplify README guidance af
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Read all slide pages in `/Users/alex/projects/mrlesk.com/talks/voxxed/backlog-presentation/pages` and aligned README workflow language with the conference narrative (spec-driven loop, one task at a time, plan timing, review checkpoints, restart loop).
+Read all slide pages in `/Users/alex/projects/mrlesk.com/talks/voxxed/devkit-presentation/pages` and aligned README workflow language with the conference narrative (spec-driven loop, one task at a time, plan timing, review checkpoints, restart loop).
 
-Replaced the previous 'Five-minute tour' section with a clearer 'Two ways to use Backlog.md' section: MCP spec-driven flow and manual CLI flow.
+Replaced the previous 'Five-minute tour' section with a clearer 'Two ways to use DevKit' section: MCP spec-driven flow and manual CLI flow.
 
 Validation run: `bun run check README.md`.
 

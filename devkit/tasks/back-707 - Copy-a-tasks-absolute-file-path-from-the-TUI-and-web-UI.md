@@ -40,7 +40,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-When working across repositories that each have their own backlog, task IDs alone may not be enough to locate a task file in another checkout. The TUI already copies a task ID with Y. Add a menu on Shift+Y that copies the task ID, a path relative to the repository root, the machine-local absolute path, or a GitHub file URL when the repository has a GitHub remote. The GitHub URL should target the current branch. Keep this feature scoped to the TUI.
+When working across repositories that each have their own devkit, task IDs alone may not be enough to locate a task file in another checkout. The TUI already copies a task ID with Y. Add a menu on Shift+Y that copies the task ID, a path relative to the repository root, the machine-local absolute path, or a GitHub file URL when the repository has a GitHub remote. The GitHub URL should target the current branch. Keep this feature scoped to the TUI.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -89,7 +89,7 @@ Moved the menu from Y to Shift+Y, so Y keeps copying the ID at once, as it does 
 
 Validation after the move to Shift+Y: types, Biome, the full CI test profile (2,093 passed, 13 skipped) and the 12 interactive TUI tests pass. Checked in the running terminal UI with scripted key presses: the board, a task opened from the board, the task list, a workspace project, a monorepo subfolder, a project without Git, a task from another branch, a GitLab remote and a detached commit. A capital Y typed into search, a new task, a comment, a question or the command palette does not open the menu.
 
-The menu's paths follow symlinks. A project opened through a symlink got a path like ../link/backlog/tasks/... and no GitHub URL. The menu now looks up its own paths, so the board and the task list only pass the task. Validation: a new Git test opens a repository through a symlink; types, Biome, the full CI test profile (2,094 passed, 13 skipped) and the 12 interactive TUI tests pass.
+The menu's paths follow symlinks. A project opened through a symlink got a path like ../link/devkit/tasks/... and no GitHub URL. The menu now looks up its own paths, so the board and the task list only pass the task. Validation: a new Git test opens a repository through a symlink; types, Biome, the full CI test profile (2,094 passed, 13 skipped) and the 12 interactive TUI tests pass.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

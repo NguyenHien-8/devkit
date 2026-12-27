@@ -13,10 +13,10 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Allow tasks to define shell command callbacks that run automatically when task status changes. Commands execute from the project repository root when status updates are triggered through Backlog.md workflows.
+Allow tasks to define shell command callbacks that run automatically when task status changes. Commands execute from the project repository root when status updates are triggered through DevKit workflows.
 
 **Configuration levels:**
-1. **Global** (in backlog config): `onStatusChange` setting applies to all tasks
+1. **Global** (in devkit config): `onStatusChange` setting applies to all tasks
 2. **Per-task** (in frontmatter): `onStatusChange` overrides global setting for that task
 
 **Variable injection:**
@@ -56,8 +56,8 @@ onStatusChange: 'claude "Task $TASK_ID has been moved to $NEW_STATUS from $OLD_S
 ## Implementation Plan
 
 ### Phase 1: Extend Configuration Schema
-1. **Add `onStatusChange` to `BacklogConfig` interface** (`src/types/index.ts`)
-   - Add optional `onStatusChange?: string` field to `BacklogConfig`
+1. **Add `onStatusChange` to `DevKitConfig` interface** (`src/types/index.ts`)
+   - Add optional `onStatusChange?: string` field to `DevKitConfig`
 
 2. **Add optional `onStatusChange` to task frontmatter** (`src/markdown/parser.ts` + `src/markdown/serializer.ts`)
    - Allow optional `onStatusChange?: string` field in `Task` interface
@@ -73,7 +73,7 @@ onStatusChange: 'claude "Task $TASK_ID has been moved to $NEW_STATUS from $OLD_S
    - Non-blocking: errors are reported but don't fail the status change
 
 ### Phase 3: Hook into Status Change Flow
-4. **Modify `Core.updateTaskFromInput`** (`src/core/backlog.ts`)
+4. **Modify `Core.updateTaskFromInput`** (`src/core/devkit.ts`)
    - Detect when `status` field changes (compare old vs new)
    - After successful save, call callback if configured
    - Priority: per-task `onStatusChange` > global config `onStatusChange`
@@ -99,11 +99,11 @@ onStatusChange: 'claude "Task $TASK_ID has been moved to $NEW_STATUS from $OLD_S
 ### Key Files to Modify
 | File | Change |
 |------|--------|
-| `src/types/index.ts` | Add `onStatusChange?: string` to `BacklogConfig` and `Task` |
+| `src/types/index.ts` | Add `onStatusChange?: string` to `DevKitConfig` and `Task` |
 | `src/markdown/parser.ts` | Parse optional `onStatusChange` from task frontmatter |
 | `src/markdown/serializer.ts` | Serialize `onStatusChange` in task frontmatter when present |
 | `src/utils/status-callback.ts` | **New file** - callback execution logic |
-| `src/core/backlog.ts` | Hook callback execution into `updateTaskFromInput` |
+| `src/core/devkit.ts` | Hook callback execution into `updateTaskFromInput` |
 | `src/test/status-callback.test.ts` | **New file** - tests |
 
 ---
@@ -120,11 +120,11 @@ onStatusChange: 'claude "Task $TASK_ID has been moved to $NEW_STATUS from $OLD_S
 ## Implementation Complete
 
 ### Files Modified
-- `src/types/index.ts` - Added `onStatusChange?: string` to both `Task` and `BacklogConfig` interfaces
+- `src/types/index.ts` - Added `onStatusChange?: string` to both `Task` and `DevKitConfig` interfaces
 - `src/markdown/parser.ts` - Parse `onStatusChange` from task frontmatter
 - `src/markdown/serializer.ts` - Serialize `onStatusChange` to task frontmatter when present
 - `src/file-system/operations.ts` - Added config parsing/serialization for `onStatusChange`, added `rootDir` getter
-- `src/core/backlog.ts` - Added callback execution in `updateTaskFromInput` and new `executeStatusChangeCallback` method
+- `src/core/devkit.ts` - Added callback execution in `updateTaskFromInput` and new `executeStatusChangeCallback` method
 
 ### Files Created
 - `src/utils/status-callback.ts` - Callback execution utility with environment variable injection
@@ -148,7 +148,7 @@ onStatusChange: 'claude "Task $TASK_ID has been moved to $NEW_STATUS from $OLD_S
 Fixed P1 issue where callbacks were not firing when status changed via board drag (reorderTask).
 
 **Changes:**
-- `src/core/backlog.ts`: Added status change tracking in `reorderTask` method
+- `src/core/devkit.ts`: Added status change tracking in `reorderTask` method
 - After `updateTasksBulk`, now iterates through tasks with status changes and fires `executeStatusChangeCallback` for each
 - Added test case "triggers callback when reorderTask changes status"
 

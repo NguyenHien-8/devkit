@@ -42,13 +42,13 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-backlog init offers the folder name, or the existing name when init runs again, as the default project name (BACK-1024). The browser setup screen offers the same folder name but works it out itself, and board export applies the same name-or-folder rule a third time. Init runs through one core for the CLI, the prompts and the browser (decision of 2026-12-02), so the default belongs there too. The browser part edits a file that the web motion work in progress (BACK-920) is changing, so start after that lands.
+devkit init offers the folder name, or the existing name when init runs again, as the default project name (BACK-1024). The browser setup screen offers the same folder name but works it out itself, and board export applies the same name-or-folder rule a third time. Init runs through one core for the CLI, the prompts and the browser (decision of 2026-12-02), so the default belongs there too. The browser part edits a file that the web motion work in progress (BACK-920) is changing, so start after that lands.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 One core function returns the default project name for a folder: the existing project name when the folder already has a project, otherwise the folder name.
-- [x] #2 backlog init, board export and the browser setup screen use that function; the browser receives the value from the server instead of working it out.
+- [x] #2 devkit init, board export and the browser setup screen use that function; the browser receives the value from the server instead of working it out.
 - [x] #3 The default each of them shows is unchanged.
 <!-- AC:END -->
 

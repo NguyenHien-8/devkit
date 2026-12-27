@@ -33,13 +33,13 @@ Track GitHub issue #232: provide a public CLI path for creating milestones, usin
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Already implemented on main as of commit d0f3cff; closing with evidence instead of re-implementing. Evidence: 'backlog milestone add <name>' with -d/--description exists in src/cli.ts (~line 3261, with help schema and examples) and creates a milestone markdown file in the active milestones directory via the shared MilestoneHandlers.addMilestone (src/mcp/tools/milestones/handlers.ts ~line 343), which rejects duplicate names/alias conflicts with a clear error ('Milestone alias conflict: ...', ~line 358). Created milestones use the current milestone file storage model and appear in 'backlog milestone list' and milestone-aware views. Documented in CLI-INSTRUCTIONS.md milestone table. Tests: src/test/cli-milestone-management.test.ts covers 'adds milestone files with descriptions and rejects duplicate aliases', auto-commit behavior, and CLI/MCP handler parity. DoD: no code touched for this closure; tsc/biome/tests verified passing on main during triage.
+Already implemented on main as of commit d0f3cff; closing with evidence instead of re-implementing. Evidence: 'devkit milestone add <name>' with -d/--description exists in src/cli.ts (~line 3261, with help schema and examples) and creates a milestone markdown file in the active milestones directory via the shared MilestoneHandlers.addMilestone (src/mcp/tools/milestones/handlers.ts ~line 343), which rejects duplicate names/alias conflicts with a clear error ('Milestone alias conflict: ...', ~line 358). Created milestones use the current milestone file storage model and appear in 'devkit milestone list' and milestone-aware views. Documented in CLI-INSTRUCTIONS.md milestone table. Tests: src/test/cli-milestone-management.test.ts covers 'adds milestone files with descriptions and rejects duplicate aliases', auto-commit behavior, and CLI/MCP handler parity. DoD: no code touched for this closure; tsc/biome/tests verified passing on main during triage.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-No code change needed: 'backlog milestone add' already exists with duplicate/alias validation, milestone-file storage, list integration, and test coverage. Closed as already implemented on main (d0f3cff). Tracks GitHub issue #232.
+No code change needed: 'devkit milestone add' already exists with duplicate/alias validation, milestone-file storage, list integration, and test coverage. Closed as already implemented on main (d0f3cff). Tracks GitHub issue #232.
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Definition of Done

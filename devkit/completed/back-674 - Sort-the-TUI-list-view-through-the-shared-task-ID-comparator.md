@@ -42,7 +42,7 @@ The reporter also asked for a configurable and persisted sort order. That is out
 
 <!-- SECTION:PLAN:BEGIN -->
 1. Reproduce on a scratch project (custom prefix, parent + 11 subtasks) and compare every surface: CLI plain/JSON, TUI board, TUI list, web list.
-2. Confirmed root cause: TaskIdentityIndex.getTasks() (src/core/task-identity-index.ts) orders identity groups with left.id.localeCompare(right.id), an ad-hoc alphabetical ID comparator. ContentStore masks it by re-sorting with sortByTaskId, but Core.loadTasks() returns getTasks() order verbatim, and backlog board feeds that corpus straight into the TUI list, which renders it in array order.
+2. Confirmed root cause: TaskIdentityIndex.getTasks() (src/core/task-identity-index.ts) orders identity groups with left.id.localeCompare(right.id), an ad-hoc alphabetical ID comparator. ContentStore masks it by re-sorting with sortByTaskId, but Core.loadTasks() returns getTasks() order verbatim, and devkit board feeds that corpus straight into the TUI list, which renders it in array order.
 3. Replace the localeCompare with the shared compareTaskIds from src/utils/task-sorting.ts so the one comparator decides, removing the duplicate implementation instead of adding one.
 4. Leave every deliberate ordering untouched: board ordinal ordering and parent/subtask grouping, task list --sort and its priority default, web list descending default.
 5. Regression tests: assert Core.loadTasks() and TaskIdentityIndex.getTasks() put 1.2 before 1.11 for a 1.1-1.11 subtask corpus, and assert the board corpus, TUI list corpus, CLI list, and web comparator agree on the same corpus.
@@ -56,7 +56,7 @@ Reproduced #953 on a scratch project (custom ABC prefix, parent + 11 subtasks cr
 
 Findings, which move the defect off the surface the task description named:
 - CLI plain and JSON, the web task list, the TUI board, filesystem.listTasks() and Core.queryTasks() were all already correct (ABC-1.9 before ABC-1.10).
-- Core.loadTasks() returned ABC-1.1, ABC-1.10, ABC-1.11, ABC-1.2, ... That is the corpus 'backlog board' hands to the unified view, and the TUI list renders its array as given, so pressing Tab from the board showed the alphabetical order the reporter screenshotted. That matches the issue title, 'Sort order in task view of the backlog board'.
+- Core.loadTasks() returned ABC-1.1, ABC-1.10, ABC-1.11, ABC-1.2, ... That is the corpus 'devkit board' hands to the unified view, and the TUI list renders its array as given, so pressing Tab from the board showed the alphabetical order the reporter screenshotted. That matches the issue title, 'Sort order in task view of the devkit board'.
 - The TUI list view itself is not the defect. Every other entry point into it (task list, draft list, search, task view) already hands it a deliberately sorted array, and task list --sort / its priority default live there, so sorting inside the view would have overridden intentional orderings.
 - Root cause: TaskIdentityIndex.getTasks() ordered identity groups with left.id.localeCompare(right.id), a second ad-hoc ID comparator. ContentStore hid it by re-sorting with sortByTaskId; Core.loadTasks() returns getTasks() order verbatim.
 
@@ -68,7 +68,7 @@ Out of scope as directed: no configurable or persisted sort order (task list --s
 
 Validation: bunx tsc --noEmit clean, bun run check . clean, bun run test green at 2810 pass / 8 skip / 0 fail across 281 files. An earlier run of the same commit reported one failure while three agents' suites ran concurrently on this machine; re-running the full suite on the same tree was green, and the eight files that could be sensitive to corpus ordering (core, board-loading, core-task-corpus-regressions, shared-branch-task-loader, content-store, readme-board, board, no-remote-preflight) pass on their own, so it was a timing flake rather than this change.
 
-Also observed: backlog board export reads the same corpus, so exported markdown boards now list subtasks numerically too. Verified on the reproduction project.
+Also observed: devkit board export reads the same corpus, so exported markdown boards now list subtasks numerically too. Verified on the reproduction project.
 
 PR: https://github.com/MrLesk/Backlog.md/pull/985
 
@@ -78,5 +78,5 @@ Accepted behavior (maintainer decision, 2026-09-01): a task created while the TU
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Fixed the alphabetical subtask ordering reported in issue #953. The divergence was not in the TUI list view itself but in TaskIdentityIndex.getTasks(), which ordered identity groups with left.id.localeCompare(right.id); ContentStore masked it by re-sorting, while Core.loadTasks() (the corpus 'backlog board' hands to the unified view) returned that alphabetical order straight into the TUI task list, which renders its array as given. getTasks() now uses the shared compareTaskIds, removing the duplicate comparator instead of adding a sort, and leaving board ordinal ordering, task list --sort and its priority default, and the web list's descending default untouched. Verified by reproducing on a scratch project across every surface, by src/test/subtask-ordering-consistency.test.ts (subtasks 1.1-1.11 plus two-digit top-level ids; board corpus, corpus readers, TUI board columns, the web list comparator, and CLI plain and JSON all assert one identical order) and a TaskIdentityIndex unit test, both confirmed to fail against the old comparator, with tsc, biome, and the full suite green.
+Fixed the alphabetical subtask ordering reported in issue #953. The divergence was not in the TUI list view itself but in TaskIdentityIndex.getTasks(), which ordered identity groups with left.id.localeCompare(right.id); ContentStore masked it by re-sorting, while Core.loadTasks() (the corpus 'devkit board' hands to the unified view) returned that alphabetical order straight into the TUI task list, which renders its array as given. getTasks() now uses the shared compareTaskIds, removing the duplicate comparator instead of adding a sort, and leaving board ordinal ordering, task list --sort and its priority default, and the web list's descending default untouched. Verified by reproducing on a scratch project across every surface, by src/test/subtask-ordering-consistency.test.ts (subtasks 1.1-1.11 plus two-digit top-level ids; board corpus, corpus readers, TUI board columns, the web list comparator, and CLI plain and JSON all assert one identical order) and a TaskIdentityIndex unit test, both confirmed to fail against the old comparator, with tsc, biome, and the full suite green.
 <!-- SECTION:FINAL_SUMMARY:END -->

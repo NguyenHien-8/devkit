@@ -23,12 +23,12 @@ ordinal: 206000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Make backlog browser honor a non-empty BROWSER executable when opening the web UI, so VS Code devcontainers can forward the URL to the host browser while platform fallbacks remain intact.
+Make devkit browser honor a non-empty BROWSER executable when opening the web UI, so VS Code devcontainers can forward the URL to the host browser while platform fallbacks remain intact.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 When BROWSER is non-empty, backlog browser launches that executable with the web UI URL as a separate argument.
+- [x] #1 When BROWSER is non-empty, devkit browser launches that executable with the web UI URL as a separate argument.
 - [x] #2 When BROWSER is unset or empty, macOS, Windows, and Linux use their existing platform browser-launch fallbacks.
 - [x] #3 If automatic opening fails, browser output still gives users a URL and clear manual-open guidance.
 - [x] #4 Focused browser-launch tests cover the override and fallback behavior.

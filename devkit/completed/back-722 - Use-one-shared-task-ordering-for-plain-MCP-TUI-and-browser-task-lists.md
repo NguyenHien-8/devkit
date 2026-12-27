@@ -47,7 +47,7 @@ ordinal: 340000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The interactive `backlog task list` orders tasks with its own logic. A user who orders work with priority and `--ordinal` sees `backlog task list --plain --sort ordinal` print that order, while the interactive list groups by priority and then sorts by task ID, so the order set from the CLI and the order shown in the terminal UI disagree (issue #1071, 1.53.0). The maintainer confirmed that the TUI list has separate ordering logic and that list ordering belongs in one common handler used by every interface: plain, MCP, TUI, and browser.
+The interactive `devkit task list` orders tasks with its own logic. A user who orders work with priority and `--ordinal` sees `devkit task list --plain --sort ordinal` print that order, while the interactive list groups by priority and then sorts by task ID, so the order set from the CLI and the order shown in the terminal UI disagree (issue #1071, 1.53.0). The maintainer confirmed that the TUI list has separate ordering logic and that list ordering belongs in one common handler used by every interface: plain, MCP, TUI, and browser.
 
 Decided for this task: without a sort, every task list uses one default order, ordinal then priority then ID, which is the order MCP `task_list` already uses. The TUI task list groups its rows by status the way plain output does. TUI list rows show each task's priority as a 2-column arrow before the title, which the issue also asks for. The browser All Tasks table takes the three sorts it has in common with the CLI from the shared ordering and keeps its own default order and its other column sorts.
 
@@ -56,11 +56,11 @@ Depends on BACK-721, which corrects how plain output selects tasks after sorting
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 For the same filters and sort options, the interactive `backlog task list` shows the tasks `backlog task list --plain` prints, in the same order, grouped by status the way plain output groups them (one flat list for `--sort priority`).
+- [x] #1 For the same filters and sort options, the interactive `devkit task list` shows the tasks `devkit task list --plain` prints, in the same order, grouped by status the way plain output groups them (one flat list for `--sort priority`).
 - [x] #2 One function decides task list order, including the order used when no sort is given, and one function builds the status sections. Plain, JSON, MCP `task_list` and the TUI task list call them, and no interface keeps a copy of its own.
-- [x] #3 Without a sort, plain, JSON, MCP `task_list` and the TUI task list order tasks by ordinal, then priority, then ID. MCP output does not change; `backlog task list` without `--sort` changes in plain, JSON and the TUI.
-- [x] #4 The order printed by `backlog task list --plain` and `--json` does not change for any `--sort` value.
-- [x] #5 The TUI task list reached by Tab from the board, from a task view or from search shows the same rows in the same order as `backlog task list` without `--sort`. A list left open while tasks change on disk keeps its rows in sorted order and its selection on the same task.
+- [x] #3 Without a sort, plain, JSON, MCP `task_list` and the TUI task list order tasks by ordinal, then priority, then ID. MCP output does not change; `devkit task list` without `--sort` changes in plain, JSON and the TUI.
+- [x] #4 The order printed by `devkit task list --plain` and `--json` does not change for any `--sort` value.
+- [x] #5 The TUI task list reached by Tab from the board, from a task view or from search shows the same rows in the same order as `devkit task list` without `--sort`. A list left open while tasks change on disk keeps its rows in sorted order and its selection on the same task.
 - [x] #6 TUI task list rows show a 2-column arrow before the title for a task whose priority is in the configured priority list: a Unicode arrow, or an ASCII arrow on a terminal without Unicode. The arrow's direction comes from the priority's position in the configured order, up toward the top and down toward the bottom, for a list of any length.
 - [x] #7 In the browser All Tasks table, sorting by ID ascending, by priority with the highest first and by ordinal ascending gives the order of `--sort id`, `--sort priority` and `--sort ordinal`. Its default order (newest first) and its other column sorts do not change.
 - [x] #8 Help text, CLI-INSTRUCTIONS.md and shipped guides that state the default task list order describe the new default.
@@ -91,8 +91,8 @@ Both live in src/utils/task-sorting.ts.
 | Plain `task list --plain` | Calls `sortTasks` with the sort as given and prints the sections of `sectionTasks`; the local status grouping, the local flat check and the sort value list are deleted | Without `--sort`: ordinal, priority, ID inside each status (was priority, ID). Each `--sort` value: unchanged |
 | JSON, `--json --watch` | Same `sortTasks` call | Without `--sort`: ordinal, priority, ID (was priority, ID). Shape and each `--sort` value: unchanged |
 | MCP `task_list` | Sorts once with `sortTasks`, sections with `sectionTasks`; its inline copy of the grouping is deleted; the `limit` loop stays | None |
-| TUI list from `backlog task list` | The list view computes its rows in one function (`listRows`) on the first render and on every refresh: filters, readiness, `sortTasks`, `--limit`, `sectionTasks`. The loader in src/cli.ts stops sorting | Rows are grouped by status in configured order, flat for `--sort priority`; default order is ordinal, priority, ID; rows move to their sorted place when tasks change on disk; the highlighted task stays highlighted |
-| TUI list from the board (Tab), a task view, or search | Same row function, no sort given | Same rows and order as `backlog task list` without `--sort` (was ID order) |
+| TUI list from `devkit task list` | The list view computes its rows in one function (`listRows`) on the first render and on every refresh: filters, readiness, `sortTasks`, `--limit`, `sectionTasks`. The loader in src/cli.ts stops sorting | Rows are grouped by status in configured order, flat for `--sort priority`; default order is ordinal, priority, ID; rows move to their sorted place when tasks change on disk; the highlighted task stays highlighted |
+| TUI list from the board (Tab), a task view, or search | Same row function, no sort given | Same rows and order as `devkit task list` without `--sort` (was ID order) |
 | Browser All Tasks | ID ascending, Priority highest first and Ordinal ascending call `sortTasks` | Priority highest first breaks ties by ID ascending (was descending). Default order and other sorts unchanged |
 | Boards, `draft list`, `search`, `board export`, browser Drafts and Milestones | Not changed. The TUI board still cuts `--limit` from the sorted list by calling `sortTasks` before the cut, and the interactive draft list hands its sort to the view | None |
 
@@ -188,7 +188,7 @@ Settled since comment 1: rows show the priority as a 2-column arrow before the t
 Task lists now take their order from one function and their layout from another, both in src/utils/task-sorting.ts: `sortTasks` orders a list, including the order used when no sort is given, and `sectionTasks` splits the ordered list into status sections, or one flat section for an explicit priority sort. Plain, JSON, MCP `task_list` and the TUI task list call them. The CLI-local status grouping and flat check, the MCP copy of the grouping, the sort in the interactive loader, the helper `filterTasksForKanban` and the name-based priority dot are deleted.
 
 What users see
-- Without `--sort`, `backlog task list` orders by ordinal, then priority, then ID in plain, JSON and the TUI. MCP `task_list` already did. Every explicit `--sort` value prints byte-identical plain and JSON output, and MCP output is byte-identical.
+- Without `--sort`, `devkit task list` orders by ordinal, then priority, then ID in plain, JSON and the TUI. MCP `task_list` already did. Every explicit `--sort` value prints byte-identical plain and JSON output, and MCP output is byte-identical.
 - The TUI task list shows the rows `--plain` prints, in the same order and status groups, however it is opened (task list, Tab from the board, a task view, search). An open list re-sorts when tasks change on disk and keeps the same task selected.
 - TUI rows and task details show the priority as an arrow taken from the configured priority order: up above the middle of the list, down below it, right for the middle entry of an odd list. On a terminal without Unicode arrows are drawn as `^`, `>`, `v`, which also applies to the arrow hints in footers.
 - In the browser All Tasks table, ID ascending, Priority highest first and Ordinal ascending give the CLI's order for the same sort; equal priorities now break ties by ID ascending. Its default order and other column sorts are unchanged.

@@ -27,7 +27,7 @@ The filters should be accessible from the task list pane and update the list imm
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Status filter is available in the task list and lists statuses from backlog/config.yml
+- [x] #1 Status filter is available in the task list and lists statuses from devkit/config.yml
 - [x] #2 Priority filter is available in the task list and lists: high, medium, low
 - [x] #3 Applying a filter updates the task list immediately and can be cleared to show all tasks
 - [x] #4 Filters persist during the current TUI session and reset on exit

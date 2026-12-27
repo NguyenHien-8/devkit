@@ -30,14 +30,14 @@ ordinal: 561000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Opening Groma in Backlog transfers 6,921,908 bytes per initial search and refresh. The optional raw task body accounts for 3,201,013 bytes even though these views read the parsed fields. Projects on the workspace overview and the completed and archived lists have the same duplication.
+Opening Groma in DevKit transfers 6,921,908 bytes per initial search and refresh. The optional raw task body accounts for 3,201,013 bytes even though these views read the parsed fields. Projects on the workspace overview and the completed and archived lists have the same duplication.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 The live browser requests task rows without the second copy of their Markdown on search, list and project overview reads. Keep parsed fields, matching, readiness, revision, document bodies and decision bodies intact.
 - [x] #2 The ordinary API, individual detail reads, CLI, saved Markdown and static exports keep their existing data. Do not change the in-memory task corpus. Reordering should use the same row shape as refreshing.
-- [x] #3 Compare the response sizes and records on Backlog and Groma and exercise browser search, overview and task details.
+- [x] #3 Compare the response sizes and records on DevKit and Groma and exercise browser search, overview and task details.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -58,8 +58,8 @@ Opening Groma in Backlog transfers 6,921,908 bytes per initial search and refres
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-The browser collection test failed before the change because rawContent was still present. It passed after projecting task fields at the response boundary. On both builds of the change, 18 pairs of local responses on Backlog, Groma and Storefront matched after excluding only raw task bodies. The initial search shrank from 6,921,908 to 3,720,895 bytes on Groma and from 1,490,998 to 853,441 on Backlog. The ordinary responses stayed intact on a repeat read.
-Chrome retained 323 Groma tasks, exact search and full details. Backlog showed its overview, 755 completed, 54 archived and 166 active tasks. The 78 CLI and server tests, 148 browser tests, type checks, Biome and build passed. Code Hygiene found no issues on the changed lines.
+The browser collection test failed before the change because rawContent was still present. It passed after projecting task fields at the response boundary. On both builds of the change, 18 pairs of local responses on DevKit, Groma and Storefront matched after excluding only raw task bodies. The initial search shrank from 6,921,908 to 3,720,895 bytes on Groma and from 1,490,998 to 853,441 on DevKit. The ordinary responses stayed intact on a repeat read.
+Chrome retained 323 Groma tasks, exact search and full details. DevKit showed its overview, 755 completed, 54 archived and 166 active tasks. The 78 CLI and server tests, 148 browser tests, type checks, Biome and build passed. Code Hygiene found no issues on the changed lines.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

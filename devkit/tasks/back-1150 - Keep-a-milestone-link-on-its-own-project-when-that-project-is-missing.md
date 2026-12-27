@@ -76,7 +76,7 @@ These links are new and not in a release yet, so their stored form can still cha
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Stored form: `formatMilestoneLink` in src/core/milestone-links.ts writes an entry of `project_milestones`, and `parseMilestoneLink` next to it reads one. No other code builds or splits an entry. An entry has the project's `treePath` in the workspace that owns the milestone, as in `backlog workspace list --json`. This is not a folder path: the project in `./apps/web` is `web`. `splitProjectReference` is unchanged, because document and decision references share it.
+Stored form: `formatMilestoneLink` in src/core/milestone-links.ts writes an entry of `project_milestones`, and `parseMilestoneLink` next to it reads one. No other code builds or splits an entry. An entry has the project's `treePath` in the workspace that owns the milestone, as in `devkit workspace list --json`. This is not a folder path: the project in `./apps/web` is `web`. `splitProjectReference` is unchanged, because document and decision references share it.
 
 Which project a link belongs to: only `findLinkedProject` in src/utils/milestone-projects.ts decides this, for reading, linking and unlinking and for the edit forms in the browser and the terminal UI. It takes the first project with exactly this tree path, also when that project cannot be read. The old version took any project with the same folder name.
 
@@ -109,10 +109,10 @@ Tests: with the source of main, 8 of 16 tests in src/test/workspace-milestones.t
 
 Limits:
 - A link follows the tree path. When a project gets another place in the workspace, the list shows its link as broken. Unlink the old name and link the project again.
-- When a project is removed and a new one with the same folder name gets its place, for example `../other/web` instead of `./web`, the new project gets the link. Backlog.md cannot know that it is another project.
-- While the nested workspace `shop` is missing, the link to `shop/pay` only says that the workspace cannot find this project. `backlog milestone list` also prints an error that names `shop`.
-- `backlog workspace remove ./web` also removes `../repos/web`, because it compares the folder names. This is an older bug and not part of this task. So the message for a refused link names the configuration and not this command.
-- A link to a nested project from an unreleased build (`pay::m-0` in the workspace root) is shown as broken. `backlog milestone unlink "Release 1" pay` removes it.
+- When a project is removed and a new one with the same folder name gets its place, for example `../other/web` instead of `./web`, the new project gets the link. DevKit cannot know that it is another project.
+- While the nested workspace `shop` is missing, the link to `shop/pay` only says that the workspace cannot find this project. `devkit milestone list` also prints an error that names `shop`.
+- `devkit workspace remove ./web` also removes `../repos/web`, because it compares the folder names. This is an older bug and not part of this task. So the message for a refused link names the configuration and not this command.
+- A link to a nested project from an unreleased build (`pay::m-0` in the workspace root) is shown as broken. `devkit milestone unlink "Release 1" pay` removes it.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

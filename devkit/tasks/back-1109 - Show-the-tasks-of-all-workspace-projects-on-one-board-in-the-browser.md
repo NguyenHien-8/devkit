@@ -87,5 +87,5 @@ BoardColumn.tsx holds the column frame that the board of one project and the sha
 
 When projects share no middle status, the middle columns of the first project all come before those of the next one, so the order of the projects in the workspace decides the order of the columns.
 
-Verified in a browser with five demo projects with different statuses and equal task IDs, in a nested workspace, in light and dark, at 390px to 1600px, and with copies of the Backlog.md and Groma repositories (646 tasks).
+Verified in a browser with five demo projects with different statuses and equal task IDs, in a nested workspace, in light and dark, at 390px to 1600px, and with copies of the DevKit and Groma repositories (646 tasks).
 <!-- SECTION:FINAL_SUMMARY:END -->

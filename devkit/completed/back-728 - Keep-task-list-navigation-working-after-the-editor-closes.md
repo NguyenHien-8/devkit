@@ -12,11 +12,11 @@ dependencies: []
 references:
   - 'https://github.com/MrLesk/Backlog.md/issues/1070'
   - src/ui/task-viewer-with-search.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 modified_files:
   - src/ui/task-viewer-with-search.ts
   - src/types/neo-neo-bblessed.d.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/tui-task-viewer-focus.test.ts
   - src/test/tui-edit-session.test.ts
   - src/test/tui-interactive-editor-handoff.test.ts
@@ -27,14 +27,14 @@ ordinal: 346000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-In the interactive `backlog task list`, pressing `E` opens the selected task in the editor. After the editor is closed, the list stops responding to navigation: j, k, and the arrow keys do not move the selection and clicking a row does not select it, while search, the filters, and the other hotkeys keep working (issue #1070, 1.53.0 on macOS; the same in Warp, Terminal.app, and iTerm2, with vim and nvim).
+In the interactive `devkit task list`, pressing `E` opens the selected task in the editor. After the editor is closed, the list stops responding to navigation: j, k, and the arrow keys do not move the selection and clicking a row does not select it, while search, the filters, and the other hotkeys keep working (issue #1070, 1.53.0 on macOS; the same in Warp, Terminal.app, and iTerm2, with vim and nvim).
 
 The reporter's workaround is to open search with `/` and leave it, after which navigation works again. That suggests the list does not get keyboard focus back when the editor closes, which is a lead to verify, not a confirmed cause.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 In the interactive `backlog task list`, after opening a task in the editor with `E` and quitting the editor, j, k, and the arrow keys move the selection again without any workaround.
+- [x] #1 In the interactive `devkit task list`, after opening a task in the editor with `E` and quitting the editor, j, k, and the arrow keys move the selection again without any workaround.
 - [x] #2 After the editor closes, clicking a row with the mouse selects it again.
 - [x] #3 Navigation keeps working when the edit cycle is repeated several times in one session.
 - [x] #4 Search, the filters, and the other hotkeys keep working after the editor closes, as they do today.
@@ -54,7 +54,7 @@ Root cause (reproduced in a real pseudo-terminal: tmux + vim `:q`, and equally w
 
 A. Keyboard. `applyFilters()` in `src/ui/task-viewer-with-search.ts` destroys the list widget and builds a new one on every refresh. When the destroyed widget holds keyboard focus, blessed (`Node.remove` -> `screen.rewindFocus()`) hands focus to whichever widget held it earlier, never to the replacement: nothing on a fresh session (j, k and the arrows go nowhere), the search input once search has been used (the keys get typed into Search). The guess in the issue is right about the symptom, but the editor is only one trigger: the same `applyFilters()` path also breaks navigation after archive/complete and after a live update from disk. The detail pane goes through the same path (`applyFilters()` -> `refreshDetailPane()`); its `setImmediate` re-focus hides the problem on a fresh session, but focus still lands in the search input once search has been used.
 
-B. Mouse. `Core.openEditor` in `src/core/backlog.ts` calls `screen.leave()`, which turns mouse reporting off, before `program.pause()` snapshots the mouse state, so `resume()` has nothing to restore and `screen.enter()` does not turn it back on. Every view that edits through `Core.editTaskInTui` shares this (task list, task detail, board). Keyboard navigation on the board is unaffected because it uses screen-level keys.
+B. Mouse. `Core.openEditor` in `src/core/devkit.ts` calls `screen.leave()`, which turns mouse reporting off, before `program.pause()` snapshots the mouse state, so `resume()` has nothing to restore and `screen.enter()` does not turn it back on. Every view that edits through `Core.editTaskInTui` shares this (task list, task detail, board). Keyboard navigation on the board is unaffected because it uses screen-level keys.
 
 Plan:
 
@@ -73,7 +73,7 @@ Implemented on branch `tasks/back-728-list-focus-after-editor`.
 
 Focus (`src/ui/task-viewer-with-search.ts`): every list rebuild now goes through `replaceTaskList()`, and `refreshDetailPane()` has the same shape. Each notes whether its widget holds keyboard focus, builds the replacement, hands focus over through the existing `focusTaskList()` / `focusDetailPane()`, and only then destroys the old widget, so blessed never rewinds focus to an older widget. `createTaskList()` no longer assigns `taskList` itself, and the `setImmediate` re-focus in the detail pane is gone. Because the fix sits in `applyFilters()`, it also covers the same loss of navigation after archive/complete and after a live update from disk.
 
-Mouse (`src/core/backlog.ts`): `Core.openEditor` remembers whether mouse reporting was on before `screen.leave()` and turns it back on after `screen.enter()`. This is the shared editor path, so the board and the task detail view get it too.
+Mouse (`src/core/devkit.ts`): `Core.openEditor` remembers whether mouse reporting was on before `screen.leave()` and turns it back on after `screen.enter()`. This is the shared editor path, so the board and the task detail view get it too.
 
 Tests:
 - `src/test/tui-task-viewer-focus.test.ts` drives the real viewer in-process and routes keys through blessed (two editor sessions, search used before editing, detail pane, live update). It needed an optional `screen` option on `viewTaskEnhanced`, mirroring the one `renderBoardTui` already has. On the unmodified code all four tests time out, because the old viewer ignores the `screen` option and draws on a screen the test cannot reach. With only that option added to the old code, all four fail on the selection assertions. The detail pane test also fails if the list replacement is changed to always take focus.
@@ -96,7 +96,7 @@ What was wrong:
 
 What changed:
 - `src/ui/task-viewer-with-search.ts`: every list rebuild goes through `replaceTaskList()`, and `refreshDetailPane()` follows the same order: build the replacement, hand focus over through the existing `focusTaskList()` / `focusDetailPane()`, then destroy the old widget. The `setImmediate` re-focus in the detail pane is removed.
-- `src/core/backlog.ts`: `Core.openEditor` restores mouse reporting after the editor closes.
+- `src/core/devkit.ts`: `Core.openEditor` restores mouse reporting after the editor closes.
 
 Because both fixes sit in shared paths, they also restore navigation after archiving or completing a task and after an outside edit while the list is open, keep focus in the task detail view, and restore mouse reporting on the board after the editor.
 

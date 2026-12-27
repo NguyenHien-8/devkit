@@ -14,14 +14,14 @@ dependencies: []
 ---
 
 ## Description
-`backlog board view` fails on Windows with:
+`devkit board view` fails on Windows with:
 ```
 Binary package not installed for win32-x64.
 ```
-The CLI wrapper computes the package name using `process.platform` directly, producing `backlog.md-win32-x64`. However the published package for Windows is `backlog.md-windows-x64`. Add a mapping so Windows uses the correct package name.
+The CLI wrapper computes the package name using `process.platform` directly, producing `devkit-win32-x64`. However the published package for Windows is `devkit-windows-x64`. Add a mapping so Windows uses the correct package name.
 
 ## Acceptance Criteria
-- [x] CLI resolves `backlog.md-windows-x64` on Windows and spawns the binary successfully.
+- [x] CLI resolves `devkit-windows-x64` on Windows and spawns the binary successfully.
 - [x] Tests cover the platform mapping logic.
 - [x] Release workflow includes any new script files.
 

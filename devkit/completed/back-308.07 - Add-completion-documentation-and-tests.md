@@ -72,6 +72,6 @@ Documentation and testing completed:
 
 **Testing:**
 - Unit tests: 14/14 passing
-- Manual completion tests verified with `backlog completion __complete`
+- Manual completion tests verified with `devkit completion __complete`
 - All shell scripts (bash, zsh, fish) tested and working
 <!-- SECTION:NOTES:END -->

@@ -19,7 +19,7 @@ Add core support for a per-project Definition of Done checklist that is inherite
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 `backlog/config.yml` supports a `definition_of_done` array (like `statuses`) and config load/save preserves it.
+- [x] #1 `devkit/config.yml` supports a `definition_of_done` array (like `statuses`) and config load/save preserves it.
 - [x] #2 Core applies DoD defaults to new tasks as a distinct `Definition of Done` checklist section with unchecked items by default.
 - [x] #3 Task creation supports defaults/replace/append/disable behavior for DoD items.
 - [x] #4 DoD checklist items persist with checked state separate from acceptance criteria; tasks without DoD remain unchanged on load/save.
@@ -32,7 +32,7 @@ Add core support for a per-project Definition of Done checklist that is inherite
 
 <!-- SECTION:PLAN:BEGIN -->
 Plan:
-1) Add `definition_of_done` to config parse/serialize and `BacklogConfig` type.
+1) Add `definition_of_done` to config parse/serialize and `DevKitConfig` type.
 2) Implement DoD markdown persistence using AC-style markers (`<!-- DOD:BEGIN/END -->`) and parser/serializer hooks; ensure tasks without DoD unchanged.
 3) Add DoD fields to task domain + inputs, apply defaults on create, and support add/remove/check/uncheck in `updateTaskFromInput` (no replace).
 4) Add core tests for config + create defaults + update operations.

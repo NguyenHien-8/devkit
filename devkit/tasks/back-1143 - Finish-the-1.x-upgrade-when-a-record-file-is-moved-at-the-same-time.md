@@ -51,7 +51,7 @@ The report suggests to skip the missing file. That would lose data: the project 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 A task, draft or document that moves to another backlog folder while the upgrade reads the files no longer stops the command
+- [x] #1 A task, draft or document that moves to another devkit folder while the upgrade reads the files no longer stops the command
 - [x] #2 The moved record is upgraded at its new place
 - [x] #3 A file that stays unreadable, for example without read permission or with invalid text, still stops the upgrade, and the message names the file
 - [x] #4 The upgrade never records its completion while a record still has its 1.x fields because it moved

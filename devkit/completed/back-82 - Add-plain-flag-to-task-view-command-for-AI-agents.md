@@ -16,8 +16,8 @@ Add --plain flag to task view command to output plain text format suitable for A
 
 ## Acceptance Criteria
 
-- [x] Add --plain flag to `backlog task view <id>` command
-- [x] Add --plain flag to `backlog task <id>` shortcut command  
+- [x] Add --plain flag to `devkit task view <id>` command
+- [x] Add --plain flag to `devkit task <id>` shortcut command
 - [x] Plain output shows task metadata (ID, title, status, assignee, labels, dates)
 - [x] Plain output shows full markdown content of the task
 - [x] No TUI escape codes in plain output
@@ -26,9 +26,9 @@ Add --plain flag to task view command to output plain text format suitable for A
 ## Implementation Notes
 
 Added `--plain` flag support to task commands:
-- `backlog task view <id> --plain` - Outputs raw markdown content
-- `backlog task <id> --plain` - Outputs raw markdown content  
-- `backlog task list --plain` - Outputs plain text task list
+- `devkit task view <id> --plain` - Outputs raw markdown content
+- `devkit task <id> --plain` - Outputs raw markdown content
+- `devkit task list --plain` - Outputs plain text task list
 
 The implementation simplifies the output to just show the raw markdown file content for task view commands, avoiding duplication of frontmatter data. For the list command, it shows a simple text-based list grouped by status.
 

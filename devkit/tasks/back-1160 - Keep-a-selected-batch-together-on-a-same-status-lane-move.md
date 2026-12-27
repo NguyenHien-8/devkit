@@ -15,7 +15,7 @@ references:
   - src/test/core-move-tasks-to-status.test.ts
   - src/web/components/Board.tsx
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/test/core-move-tasks-to-status.test.ts
 type: bug
 ordinal: 700000

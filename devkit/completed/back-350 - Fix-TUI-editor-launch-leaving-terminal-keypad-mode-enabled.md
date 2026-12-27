@@ -14,12 +14,12 @@ priority: high
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Users report that opening an editor from `backlog board` leaves the terminal in a mode where arrow keys are not interpreted correctly inside the editor. Update the board/editor handoff so interactive editors receive normal cursor key input and the TUI returns cleanly after closing the editor.
+Users report that opening an editor from `devkit board` leaves the terminal in a mode where arrow keys are not interpreted correctly inside the editor. Update the board/editor handoff so interactive editors receive normal cursor key input and the TUI returns cleanly after closing the editor.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Opening a task from `backlog board` with E allows arrow-key navigation in common terminal editors the same way as launching the editor directly.
+- [x] #1 Opening a task from `devkit board` with E allows arrow-key navigation in common terminal editors the same way as launching the editor directly.
 - [x] #2 The board UI restores correctly after the editor exits and continues to accept input.
 - [x] #3 The terminal is not left in an application cursor/keypad mode after launching an editor from the board.
 <!-- AC:END -->
@@ -40,7 +40,7 @@ Add a raw escape-sequence fallback to disable/restore application cursor mode wh
 <!-- SECTION:NOTES:BEGIN -->
 Repro: run `TERM=screen-256color ARROW_DUMP_FILE=tmp/arrow-board.txt EDITOR=./tmp/arrow-dump.sh bun run cli board` inside tmux, press E then an arrow key. Before fix the sequence captured was `1b4f41` (application mode); after fix it is `1b5b41` (normal mode).
 
-**Final fix (2026-01-01):** Added SGR reset and cursor visibility sequences to `Core.openEditor` in `src/core/backlog.ts`:
+**Final fix (2026-01-01):** Added SGR reset and cursor visibility sequences to `Core.openEditor` in `src/core/devkit.ts`:
 - `\u001b[0m` - Reset all SGR attributes (fixes white background issue in nano)
 - `\u001b[?25h` - Show cursor (ensure cursor is visible)
 - `\u001b[?1l` - Reset DECCKM (cursor keys send CSI sequences)

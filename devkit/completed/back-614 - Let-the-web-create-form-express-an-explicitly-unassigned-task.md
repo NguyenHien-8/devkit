@@ -35,7 +35,7 @@ Approved by Alex 2026-08-09. Since BACK-604, the web create modal omits the assi
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Verify the mechanism is feasible: /api/config already returns the whole BacklogConfig (server handleGetConfig), App.tsx already holds it in state and passes config-derived props to TaskDetailsModal (availablePriorities, definitionOfDoneDefaults, dateFormat), so defaultAssignee reaches the modal as one more prop - no new endpoint.
+1. Verify the mechanism is feasible: /api/config already returns the whole DevKitConfig (server handleGetConfig), App.tsx already holds it in state and passes config-derived props to TaskDetailsModal (availablePriorities, definitionOfDoneDefaults, dateFormat), so defaultAssignee reaches the modal as one more prop - no new endpoint.
 2. Add a defaultAssignee?: string[] prop to TaskDetailsModal and pass defaultAssignee={config?.defaultAssignee} from App.tsx (same shape as availablePriorities, so the prop identity stays stable across renders instead of a fresh [] each time).
 3. Prefill create mode: buildTaskDetailsFormState returns the configured default for assignee when isCreateMode and there is no task; feed the memoized default into the existing reset effect so a config that loads after the modal opens still prefills, while the existing preserveDirtyRefreshValue keeps a user edit (including a removal) untouched. No new UI: the existing ChipInput renders the prefilled values as its normal removable chips.
 4. Payload shape: in create mode send assignee explicitly whenever a default was prefilled or the field has values; omit it only when no default is configured and the field is blank. Rationale: with the prefill the field is a faithful statement of intent, so [] means unassigned, [x] means explicit, and absent only happens for projects with no default - the three states stay unambiguous, and sending the prefilled values explicitly makes the created task match what the form showed. Edit mode keeps sending the field always.
@@ -47,7 +47,7 @@ Approved by Alex 2026-08-09. Since BACK-604, the web create modal omits the assi
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Mechanism confirmed feasible as suggested: GET /api/config already returns the whole BacklogConfig (server handleGetConfig), App.tsx holds it in state and already derives modal props from it, so defaultAssignee reaches the create form as one more prop - no new endpoint, no new UI, no new copy. The existing assignee ChipInput renders the prefilled values as its ordinary removable chips.
+Mechanism confirmed feasible as suggested: GET /api/config already returns the whole DevKitConfig (server handleGetConfig), App.tsx holds it in state and already derives modal props from it, so defaultAssignee reaches the create form as one more prop - no new endpoint, no new UI, no new copy. The existing assignee ChipInput renders the prefilled values as its ordinary removable chips.
 
 Payload shape decision: create sends the assignee list explicitly whenever a default was prefilled or the user typed something, and omits the field only when no default is configured and the field is blank. Sending the prefilled values rather than omitting them keeps the three create states unambiguous at the payload level ([] = unassigned, [names] = explicit, absent = project has no default) and makes the created task match exactly what the form showed, even if the config changed between page load and submit. Absent-vs-[] is already honored by core createTaskFromInput, so no server or core change was needed.
 

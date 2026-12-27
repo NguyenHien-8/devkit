@@ -83,8 +83,8 @@ Verification:
 - The extended test in src/test/web-records-2-0.test.tsx failed on main for both lists (filtered to api, New still led to /projects/commerce/...) and passes after the fix.
 - bun run check:types and bun run check . pass. The DOM files web-records-2-0 (15 pass) and web-ui-library (2 pass) were run on their own.
 - Live walk with the source browser in a scratch workspace (root Commerce, children storefront-web and api-service):
-  - Decisions filtered to Storefront Web led to /projects/storefront-web/decisions/new. Breadcrumb: Storefront Web, Decisions, New decision. Create wrote storefront-web/backlog/decisions/Filtered-walk-decision.md.
-  - Docs filtered to API Service led to /projects/api-service/documentation/new. Breadcrumb: API Service, Docs, New doc. Create wrote api-service/backlog/docs/Filtered-walk-guide.md.
+  - Decisions filtered to Storefront Web led to /projects/storefront-web/decisions/new. Breadcrumb: Storefront Web, Decisions, New decision. Create wrote storefront-web/devkit/decisions/Filtered-walk-decision.md.
+  - Docs filtered to API Service led to /projects/api-service/documentation/new. Breadcrumb: API Service, Docs, New doc. Create wrote api-service/devkit/docs/Filtered-walk-guide.md.
   - Unfiltered, and filtered to the workspace's own project, New decision kept /workspace/decisions/new.
 <!-- SECTION:NOTES:END -->
 

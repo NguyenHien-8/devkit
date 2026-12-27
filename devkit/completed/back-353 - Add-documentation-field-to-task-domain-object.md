@@ -49,7 +49,7 @@ Follow the exact pattern established by BACK-356 (references field).
 
 3. **`src/markdown/serializer.ts`** - Include `documentation` in frontmatter output (1-line addition)
 
-4. **`src/core/backlog.ts`** - Handle documentation in create/update operations:
+4. **`src/core/devkit.ts`** - Handle documentation in create/update operations:
    - Normalize in `createTaskFromInput` (around line 658)
    - Handle set/add/remove in `updateTaskFromInput` (around line 952)
 
@@ -98,7 +98,7 @@ Added `documentation` field to tasks following the exact pattern established by 
 - Parse documentation from frontmatter in parser.ts
 - Include documentation in frontmatter output in serializer.ts
 
-**Core (`src/core/backlog.ts`):**
+**Core (`src/core/devkit.ts`):**
 - Normalize and store documentation in createTaskFromInput
 - Handle set/add/remove operations in updateTaskFromInput (same pattern as references)
 

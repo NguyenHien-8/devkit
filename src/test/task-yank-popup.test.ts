@@ -49,7 +49,7 @@ describe("task yank popup", () => {
 		["y", "TASK-7"],
 		["r", "devkit/tasks/back-7 - Task.md"],
 		["S-r", "devkit/tasks/back-7 - Task.md"],
-		["a", "/workspace/repo/devkit/tasks/back-7 - Task.md"],
+		["a", resolve("/workspace/repo/devkit/tasks/back-7 - Task.md")],
 	])("copies the %s option", async (key, expected) => {
 		const screen = createScreen({ smartCSR: false });
 		const copied: string[] = [];
@@ -104,7 +104,7 @@ describe("task yank popup", () => {
 	});
 
 	it("copies the GitHub URL", async () => {
-		const githubUrl = "https://github.com/example/project/blob/feature/task/backlog/tasks/back-7%20-%20Task.md";
+		const githubUrl = "https://github.com/example/project/blob/feature/task/devkit/tasks/back-7%20-%20Task.md";
 		const screen = createScreen({ smartCSR: false });
 		const copied: string[] = [];
 		try {

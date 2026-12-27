@@ -148,6 +148,8 @@ describe("CLI statistics command and workspace HTTP endpoints", () => {
 		expect(wsEnvelope.summary.totalTasks).toBe(4);
 		expect(wsEnvelope.summary.completedTasks).toBe(1);
 		expect(wsEnvelope.summary.blockedCount).toBe(1);
+		expect(wsEnvelope.summary.staleDevKitCount).toBe(wsEnvelope.bottlenecks.staleDevKitTasks.total);
+		expect(wsEnvelope.timings.devkitAge.count).toBeGreaterThan(0);
 		expect(wsEnvelope.portfolio?.nodes.some((n) => n.id === "platform" && n.isSuperproject)).toBe(true);
 
 		// 2. Workspace plain-text contract (0 drafts -> Drafts to Triage section omitted)

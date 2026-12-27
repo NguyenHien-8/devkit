@@ -21,7 +21,7 @@ references:
   - src/markdown/frontmatter.ts
   - src/markdown/parser.ts
   - src/markdown/serializer.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/server/index.ts
   - src/web/lib/api.ts
@@ -29,7 +29,7 @@ references:
 modified_files:
   - CLI-INSTRUCTIONS.md
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/guidelines/agent-guidelines.md
   - src/markdown/frontmatter.ts
@@ -75,14 +75,14 @@ Depends on BACK-734 (one create function, which writes new decisions in the mark
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 After `backlog decision create`, and after any update, each of the sections Context, Decision, Consequences and Alternatives that the file contains has its content between `<!-- SECTION:<NAME>:BEGIN -->` and `<!-- SECTION:<NAME>:END -->` markers under its `##` heading.
+- [x] #1 After `devkit decision create`, and after any update, each of the sections Context, Decision, Consequences and Alternatives that the file contains has its content between `<!-- SECTION:<NAME>:BEGIN -->` and `<!-- SECTION:<NAME>:END -->` markers under its `##` heading.
 - [x] #2 The first update of a decision file without markers adds marker lines around each known section where it stands and applies the requested change; every other original line is still present in its original order.
 - [x] #3 Text outside the four sections, including a preamble and unknown level-two sections such as `## Revisit trigger` or `## References`, is unchanged after every update, including a later replacement of the section that precedes it.
 - [x] #4 An update replaces only the sections it names: a section sent as empty text is cleared, a section left out keeps its content, and headings nested inside a section stay inside it.
 - [x] #5 `PUT /api/decisions/:id` accepts a JSON object with any of title, status, context, decision, consequences and alternatives, applies it through the shared core update and answers with JSON.
 - [x] #6 The endpoint answers 400 with a JSON `error` for a body that is not a JSON object of that shape, including a plain text body, and for section text that contains a section marker line; 404 for an unknown ID; 409 for an ambiguous ID or a record locked by another update. In each of these cases no file is changed.
 - [x] #7 The reproduction from issue #1065 no longer loses content: a decision file that contains `## Revisit trigger` still contains it with its text after an update, and a JSON body is never written into the file literally.
-- [x] #8 `GET /api/decisions` and `GET /api/decisions/:id` still return the four section fields with no marker lines in their values, `backlog decision list` output is unchanged, the web decision page still displays decisions, and no web control sends a text body to the endpoint.
+- [x] #8 `GET /api/decisions` and `GET /api/decisions/:id` still return the four section fields with no marker lines in their values, `devkit decision list` output is unchanged, the web decision page still displays decisions, and no web control sends a text body to the endpoint.
 - [x] #9 Task files are read and written exactly as before, and the existing task section tests pass unchanged.
 - [x] #10 Tests cover a new decision, a file without markers that has a preamble and unknown sections before, between and after the known ones, clearing and omitting sections, and each HTTP error case.
 <!-- AC:END -->

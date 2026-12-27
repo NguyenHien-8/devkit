@@ -14,13 +14,13 @@ parent_task_id: task-6
 
 ## Description
 
-Allow installing Backlog.md locally in JS projects so agents can run bunx/npx backlog create when global install isn't available.
+Allow installing DevKit locally in JS projects so agents can run bunx/npx devkit create when global install isn't available.
 
 ## Acceptance Criteria
 
 - [x] Remove `"private": true` from package.json to allow publishing
 - [x] Configure proper package name/scope for npm registry
-- [x] Test and verify `npx backlog` and `bunx backlog` work from any project directory
+- [x] Test and verify `npx devkit` and `bunx devkit` work from any project directory
 - [x] Update documentation with local installation instructions
 
 ## Implementation Notes
@@ -31,8 +31,8 @@ Allow installing Backlog.md locally in JS projects so agents can run bunx/npx ba
 - Build script creates both Node.js bundle and compiled binary for distribution flexibility
 
 **Local Installation Support:**
-- Package installable via `npm install backlog.md --save-dev` or `bun add -d backlog.md`
-- CLI accessible through `npx backlog` and `bunx backlog` commands
+- Package installable via `npm install devkit --save-dev` or `bun add -d devkit`
+- CLI accessible through `npx devkit` and `bunx devkit` commands
 - Works from any directory within the project after local installation
 
 **Documentation:**
@@ -43,7 +43,7 @@ Allow installing Backlog.md locally in JS projects so agents can run bunx/npx ba
 **Test Coverage:**
 - `local-install.test.ts` automatically tests both execution methods
 - Creates temporary project, builds tarball, installs locally, and verifies CLI functionality
-- Tests confirm `--help` output contains expected "Backlog project management CLI" text
+- Tests confirm `--help` output contains expected "DevKit project management CLI" text
 - Both npx and bunx execution paths validated in isolated environment
 
 The implementation ensures seamless local installation for projects where global CLI installation isn't available, particularly useful for AI agents working in constrained environments.

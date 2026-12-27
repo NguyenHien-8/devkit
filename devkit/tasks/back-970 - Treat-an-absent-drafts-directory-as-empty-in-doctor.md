@@ -24,7 +24,7 @@ ordinal: 549000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Running backlog doctor on a fresh checkout of Groma reports unreadable drafts even though the project has no drafts. Git omits empty folders. Match the other optional record directories while continuing to report real scan failures.
+Running devkit doctor on a fresh checkout of Groma reports unreadable drafts even though the project has no drafts. Git omits empty folders. Match the other optional record directories while continuing to report real scan failures.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -33,7 +33,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-In projects with zero-padded IDs, `backlog doctor --fix` and the repair in the browser give a duplicate subtask a new ID without the leading zeros of its parent. With four digits, the second `TASK-0001.01` becomes `TASK-1.02` instead of `TASK-0001.02`. Links and commands still work, because IDs are compared without leading zeros. But the file name no longer matches its siblings, and new subtasks and dependencies copy the wrong spelling. Reported in GitHub issue 1377.
+In projects with zero-padded IDs, `devkit doctor --fix` and the repair in the browser give a duplicate subtask a new ID without the leading zeros of its parent. With four digits, the second `TASK-0001.01` becomes `TASK-1.02` instead of `TASK-0001.02`. Links and commands still work, because IDs are compared without leading zeros. But the file name no longer matches its siblings, and new subtasks and dependencies copy the wrong spelling. Reported in GitHub issue 1377.
 
 BACK-559 caused this. It made the repair take new IDs from one task snapshot, and the lookup of how the parent ID is stored was lost. v1.49.0 is the first release with the problem.
 <!-- SECTION:DESCRIPTION:END -->

@@ -27,7 +27,7 @@ modified_files:
   - src/core/duplicate-task-repair.ts
   - src/file-system/operations.ts
   - src/web/lib/api.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/server/project.ts
   - src/cli.ts
   - src/web/i18n/locales/en.ts
@@ -73,7 +73,7 @@ Configuration parsing, mutability tiers, and filesystemOnly cascade logic are du
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Create pure browser-safe src/core/config-schema.ts unifying BacklogConfig descriptors, mutability tiers, CLI parsing, display formatting, validation, and the filesystemOnly cascade across CLI, HTTP server, and Web Settings.
+1. Create pure browser-safe src/core/config-schema.ts unifying DevKitConfig descriptors, mutability tiers, CLI parsing, display formatting, validation, and the filesystemOnly cascade across CLI, HTTP server, and Web Settings.
 2. Create pure browser-safe src/core/mutation-state.ts and src/core/search-filters.ts replacing untyped Error property mutations/casts and duplicated search query filter parsing across Core, Server, and Web.
 3. Extend duplicate-ID repair plan/execution and Web DuplicateIdWarning + DuplicateIdRepairModal so duplicate doc-N and decision-N IDs surface and repair atomically alongside duplicate task IDs.
 4. Verify with focused config, search, mutation-state, duplicate-repair, and i18n tests plus full check:types, Biome, codehygiene, and build.

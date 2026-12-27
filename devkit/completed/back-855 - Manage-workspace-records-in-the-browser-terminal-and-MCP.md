@@ -16,7 +16,7 @@ references:
 modified_files:
   - src/cli.ts
   - src/commands/workspace.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/task-detail.ts
   - src/core/workspace-records.ts
   - src/file-system/watch-project-records.ts

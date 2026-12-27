@@ -15,8 +15,8 @@ parent_task_id: task-4
 
 Add commands to browse tasks:
 
-- `backlog task list` / `backlog tasks list` to show tasks.
-- `backlog task view <task-id>` or `backlog task <task-id>` to show a specific task.
+- `devkit task list` / `devkit tasks list` to show tasks.
+- `devkit task view <task-id>` or `devkit task <task-id>` to show a specific task.
 
 ## Acceptance Criteria
 

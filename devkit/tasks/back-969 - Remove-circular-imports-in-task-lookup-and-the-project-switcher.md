@@ -19,7 +19,7 @@ references:
 modified_files:
   - src/utils/task-path.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/utils/status.ts
   - src/core/assets.ts
   - src/ui/superproject-overview-model.ts

@@ -17,7 +17,7 @@ parent_task_id: task-4
 
 Add 'Definition of Done' section to AGENTS.md, CLAUDE.md and .cursorrules.
 
-The Definition of done should be about verifying that all acceptance criteria are met, tests are implemented (when necessary) and checked, documentation is updated. Finally the task should be marked as done using the same Backlog CLI tool commands.
+The Definition of done should be about verifying that all acceptance criteria are met, tests are implemented (when necessary) and checked, documentation is updated. Finally the task should be marked as done using the same DevKit CLI tool commands.
 
 ## Acceptance Criteria
 - [x] Each file includes a Definition of Done

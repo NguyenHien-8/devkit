@@ -30,15 +30,15 @@ ordinal: 37000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Turn the CLI documentation entry points into plain-text instruction surfaces. The bare `backlog` command and `backlog instructions` should print plain text by default: no TTY UI, no rich terminal rendering, and no `--plain` requirement for documentation discovery.
+Turn the CLI documentation entry points into plain-text instruction surfaces. The bare `devkit` command and `devkit instructions` should print plain text by default: no TTY UI, no rich terminal rendering, and no `--plain` requirement for documentation discovery.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Bare `backlog` output is always plain text and no longer presents `https://backlog.md` as the primary docs path.
-- [x] #2 Bare `backlog` output points to local instruction commands, especially `backlog instructions`, guide-specific commands, and command-specific `--help`.
-- [x] #3 `backlog instructions` prints a plain text guide index for overview, task creation, task execution, task finalization, and initialization guidance by default.
-- [x] #4 Guide-specific `backlog instructions <guide>` output prints guide markdown by default, without requiring `--plain`.
+- [x] #1 Bare `devkit` output is always plain text and no longer presents `https://github.com/NguyenHien-8/devkit` as the primary docs path.
+- [x] #2 Bare `devkit` output points to local instruction commands, especially `devkit instructions`, guide-specific commands, and command-specific `--help`.
+- [x] #3 `devkit instructions` prints a plain text guide index for overview, task creation, task execution, task finalization, and initialization guidance by default.
+- [x] #4 Guide-specific `devkit instructions <guide>` output prints guide markdown by default, without requiring `--plain`.
 - [x] #5 The documentation entry points reuse the same workflow guide content as the instruction commands instead of stale online docs.
 - [x] #6 Tests cover root plain-text behavior, instruction-list behavior, guide-specific output, and removal of the old online docs pointer.
 <!-- AC:END -->
@@ -57,24 +57,24 @@ Copy audit plan:
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Implemented the plain-text documentation surface. Bare `backlog` prints a local entry point with setup/common workflow commands, instruction guide commands, command help, and the text logo. `backlog instructions` prints a plain guide index by default, while `backlog instructions <guide>` prints guide markdown directly.
+Implemented the plain-text documentation surface. Bare `devkit` prints a local entry point with setup/common workflow commands, instruction guide commands, command help, and the text logo. `devkit instructions` prints a plain guide index by default, while `devkit instructions <guide>` prints guide markdown directly.
 
 Review corrections completed:
-- Restored the printed Backlog.md text logo at the top of bare `backlog` output.
+- Restored the printed DevKit text logo at the top of bare `devkit` output.
 - Removed explanatory implementation wording from command output, root command help copy, generated agent nudge, CLI guide markdown, README, CLI-INSTRUCTIONS, and task copy.
 - Kept the root command non-interactive with no ANSI styling, OSC hyperlinks, or online docs pointer.
 
-Refined `backlog instructions` index copy after review: removed the self-referential `backlog instructions` start-here row, quoted command examples, added `->` guide descriptions, and made `overview` the required first read in both the index and local instruction summary.
+Refined `devkit instructions` index copy after review: removed the self-referential `devkit instructions` start-here row, quoted command examples, added `->` guide descriptions, and made `overview` the required first read in both the index and local instruction summary.
 
-Enriched the overview guide's detailed-guide list so each `backlog instructions ...` command includes the same concise description style used by the instruction index.
+Enriched the overview guide's detailed-guide list so each `devkit instructions ...` command includes the same concise description style used by the instruction index.
 
-Strengthened the overview guide's direct-edit warning with an `Important:` prefix and the reason: Backlog commands keep automatic metadata complete.
+Strengthened the overview guide's direct-edit warning with an `Important:` prefix and the reason: DevKit commands keep automatic metadata complete.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Implemented plain-text local documentation entry points: bare `backlog` now prints a local command guide instead of the old online docs URL, and `backlog instructions` lists guides by default with guide-specific markdown available through `backlog instructions <guide>`. Updated agent nudge/docs/tests for the default plain-text instruction workflow, restored the text logo, and completed a copy audit of user-facing surfaces. Verification passed: focused root-entry/instructions tests, `bunx tsc --noEmit`, and `bun run check .`; full `bun test` passed before the final copy-only corrections.
+Implemented plain-text local documentation entry points: bare `devkit` now prints a local command guide instead of the old online docs URL, and `devkit instructions` lists guides by default with guide-specific markdown available through `devkit instructions <guide>`. Updated agent nudge/docs/tests for the default plain-text instruction workflow, restored the text logo, and completed a copy audit of user-facing surfaces. Verification passed: focused root-entry/instructions tests, `bunx tsc --noEmit`, and `bun run check .`; full `bun test` passed before the final copy-only corrections.
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Definition of Done

@@ -16,7 +16,7 @@ Replace the current task list UI with the same detailed view used by 'task view 
 
 ## Acceptance Criteria
 
-- [x] Task list command (`backlog task list`) uses the same enhanced UI as the individual task viewer
+- [x] Task list command (`devkit task list`) uses the same enhanced UI as the individual task viewer
 - [x] Left pane shows task list with same navigation functionality as current implementation
 - [x] Right pane shows detailed task view with all sections (header, metadata, description, acceptance criteria)
 - [x] Task selection in left pane updates the detail view in right pane
@@ -29,14 +29,14 @@ Replace the current task list UI with the same detailed view used by 'task view 
 
 Successfully unified the task list view to use the same enhanced UI as the task viewer component. The implementation involved:
 
-1. **Created `viewTaskEnhancedWithFilteredTasks` function** in `/Users/agavr/projects/Backlog.md/src/ui/task-viewer.ts` - A variant of `viewTaskEnhanced` that accepts filtered tasks instead of loading all tasks.
+1. **Created `viewTaskEnhancedWithFilteredTasks` function** in `/Users/agavr/projects/DevKit/src/ui/task-viewer.ts` - A variant of `viewTaskEnhanced` that accepts filtered tasks instead of loading all tasks.
 
-2. **Updated task list command** in `/Users/agavr/projects/Backlog.md/src/cli.ts` - Replaced the `selectList` approach with direct use of the enhanced viewer for consistent presentation.
+2. **Updated task list command** in `/Users/agavr/projects/DevKit/src/cli.ts` - Replaced the `selectList` approach with direct use of the enhanced viewer for consistent presentation.
 
 3. **Code reuse achieved** - The implementation leverages the existing `generateDetailContent` function and all related formatting utilities from the task viewer, ensuring consistency.
 
 **Key benefits:**
-- Unified user experience between `backlog task list` and `backlog task view <id>`
+- Unified user experience between `devkit task list` and `devkit task view <id>`
 - Enhanced detail view with proper sections (metadata, description, acceptance criteria)
 - Preserved all existing functionality including filtering and keyboard navigation
 - Clean code reuse with no duplication

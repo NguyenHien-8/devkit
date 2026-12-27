@@ -16,11 +16,11 @@ references:
   - content-store
 modified_files:
   - CLI-INSTRUCTIONS.md
-  - backlog/docs/readme.md
+  - devkit/docs/readme.md
   - src/cli.ts
   - src/completions/helper.ts
   - src/completions/helper.test.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/content-reader.ts
   - src/core/content-store.ts
   - src/core/record-ids.ts
@@ -41,12 +41,12 @@ ordinal: 537000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The docs folder can contain a directory guide such as backlog/docs/readme.md. Showing it as project documentation adds noise and makes it eligible for automatic ID assignment. A filename rule would also hide real guides.
+The docs folder can contain a directory guide such as devkit/docs/readme.md. Showing it as project documentation adds noise and makes it eligible for automatic ID assignment. A filename rule would also hide real guides.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 A file with exclude-from-backlog: true stays on disk and out of Docs, search and ID assignment, regardless of its filename.
+- [x] #1 A file with exclude-from-devkit: true stays on disk and out of Docs, search and ID assignment, regardless of its filename.
 - [x] #2 Local reads, live updates and branch reads apply the same rule. Other READMEs remain eligible.
 - [x] #3 Mark the existing directory guide in this project and explain the reversible opt-out in shipped instructions.
 - [x] #4 An excluded numbered document keeps its existing ID reserved.
@@ -76,7 +76,7 @@ Verified unmarked READMEs remain visible, the marked directory guide is absent f
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Use exclude-from-backlog: true in a Markdown file’s YAML header to leave it out of Docs and automatic ID assignment. The doc exclude command sets the marker and --undo removes it. Backlog applies the flag to the selected document version and keeps its ID reserved. Marked the directory guide and documented the workflow in CLI help and the human and agent guides.
+Use exclude-from-devkit: true in a Markdown file’s YAML header to leave it out of Docs and automatic ID assignment. The doc exclude command sets the marker and --undo removes it. DevKit applies the flag to the selected document version and keeps its ID reserved. Marked the directory guide and documented the workflow in CLI help and the human and agent guides.
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers

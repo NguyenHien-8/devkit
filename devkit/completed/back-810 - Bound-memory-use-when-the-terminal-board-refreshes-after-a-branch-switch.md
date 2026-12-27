@@ -28,12 +28,12 @@ ordinal: 410000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Switching Git branches while backlog board is open can update hundreds of task files together. The watcher reads all active and archived tasks separately for each file. On the native Mac board a switch changing 1,353 tasks crossed 1 GiB before the updates finished. The original contribution and Windows measurements are in PR #1173.
+Switching Git branches while devkit board is open can update hundreds of task files together. The watcher reads all active and archived tasks separately for each file. On the native Mac board a switch changing 1,353 tasks crossed 1 GiB before the updates finished. The original contribution and Windows measurements are in PR #1173.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 A burst of file changes shares full-backlog reads and publishes the updated status for every changed task.
+- [x] #1 A burst of file changes shares full-devkit reads and publishes the updated status for every changed task.
 - [x] #2 A change received during a read is checked against fresh task data. Existing rules for ambiguous, archived and partially written tasks still apply.
 - [x] #3 The native board finishes the 1,353-task branch switch that crossed 1 GiB on the same Mac. A portable watcher regression test can be run on Windows.
 <!-- AC:END -->

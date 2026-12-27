@@ -60,7 +60,7 @@ TUI changes:
 - Headless fallback and --plain: unchanged, prints friendly text output
 
 CLI integration:
-- backlog sequence list: interactive by default; --plain unchanged; headless env falls back to text
+- devkit sequence list: interactive by default; --plain unchanged; headless env falls back to text
 
 Tests (added/covered):
 - src/test/sequences-insert-between.test.ts: insert-between behavior and sequence shifting

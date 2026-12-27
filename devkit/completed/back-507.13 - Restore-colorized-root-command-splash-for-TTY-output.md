@@ -19,13 +19,13 @@ ordinal: 44000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Restore color to the bare `backlog` root command without making it a TUI. ANSI color should be emitted only for interactive terminal output, while non-TTY output, pipes, tests, redirects, CI-style runs, and `NO_COLOR` remain plain text without escape sequences.
+Restore color to the bare `devkit` root command without making it a TUI. ANSI color should be emitted only for interactive terminal output, while non-TTY output, pipes, tests, redirects, CI-style runs, and `NO_COLOR` remain plain text without escape sequences.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Bare `backlog` root output can render the ASCII splash and section labels with ANSI color when color is explicitly enabled or stdout is an interactive TTY.
-- [x] #2 Bare `backlog` root output remains plain text with no ANSI escape sequences for non-TTY output and when `NO_COLOR` is set.
+- [x] #1 Bare `devkit` root output can render the ASCII splash and section labels with ANSI color when color is explicitly enabled or stdout is an interactive TTY.
+- [x] #2 Bare `devkit` root output remains plain text with no ANSI escape sequences for non-TTY output and when `NO_COLOR` is set.
 - [x] #3 Tests cover color-enabled formatter output and preserve existing non-TTY root command behavior.
 - [x] #4 No TUI or interactive dependency is introduced for the root command.
 <!-- AC:END -->
@@ -48,7 +48,7 @@ Restored ANSI color as a presentation-only option for root command output. `prin
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Restored color for the bare `backlog` root entry without turning it into a TUI.
+Restored color for the bare `devkit` root entry without turning it into a TUI.
 
 Changes:
 - Added optional color rendering for the ASCII logo, title, and section headings.

@@ -47,7 +47,7 @@ These baseline builds are slightly slower but will work on CPUs from 2008-2013 t
 <!-- AC:BEGIN -->
 - [x] #1 Release workflow builds both standard and baseline binaries for Windows and Linux x64
 - [x] #2 CI workflow tests both standard and baseline builds to ensure they work
-- [x] #3 Baseline binaries are published as separate npm packages (e.g., backlog.md-windows-x64-baseline)
+- [x] #3 Baseline binaries are published as separate npm packages (e.g., devkit-windows-x64-baseline)
 - [x] #4 GitHub releases include baseline binaries alongside standard ones
 - [x] #5 Smoke tests in CI verify both standard and baseline binaries work
 - [x] #6 Documentation updated to mention baseline builds for older CPUs

@@ -15,7 +15,7 @@ dependencies:
   - BACK-754
   - BACK-719
 references:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/file-system/operations.ts
   - src/utils/task-path.ts
   - commands
@@ -23,7 +23,7 @@ references:
 modified_files:
   - src/test/cli-task-state.test.ts
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/file-system/stable-read.ts
   - src/core/task-identity-index.ts

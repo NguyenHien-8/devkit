@@ -4,13 +4,13 @@ scripts/
 test-npm-package/
 
 # Build artifacts
-backlog
+devkit
 *.bun-build
 .*.bun-build
 
 # Development files
 .github/
-.backlog/
+.devkit/
 .claude/
 .git/
 .gitignore

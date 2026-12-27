@@ -19,7 +19,7 @@ The 6 tests in src/test/cli-commit-behaviour.test.ts always fail. The test helpe
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 autoCommit: true config causes a new git commit when running 'backlog task create',autoCommit: true config causes a new git commit when running 'backlog doc create',autoCommit: true config causes a new git commit when running 'backlog decision create',All three cli-commit-behaviour.test.ts autoCommit:true tests pass,bun test shows no new test failures
+- [x] #1 autoCommit: true config causes a new git commit when running 'devkit task create',autoCommit: true config causes a new git commit when running 'devkit doc create',autoCommit: true config causes a new git commit when running 'devkit decision create',All three cli-commit-behaviour.test.ts autoCommit:true tests pass,bun test shows no new test failures
 - [x] #2 All 6 tests in src/test/cli-commit-behaviour.test.ts pass,bun test shows no new test failures vs pre-existing baseline,bunx tsc --noEmit passes,bun run check . passes
 <!-- AC:END -->
 

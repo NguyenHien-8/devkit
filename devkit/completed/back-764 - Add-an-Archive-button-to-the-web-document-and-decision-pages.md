@@ -19,7 +19,7 @@ references:
   - src/web/components/DecisionDetail.tsx
   - src/test/web-record-archive.test.tsx
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/server/index.ts
   - src/web/lib/api.ts
   - src/web/components/RecordArchive.tsx
@@ -58,9 +58,9 @@ This is the last of four stacked tasks for issue #1101. Each is one branch and o
 <!-- AC:BEGIN -->
 - [x] #1 The document page shows an `Archive` button in its header while a saved document is open in view mode. The button is not shown while the document is being edited and not on the new document page.
 - [x] #2 The decision page shows an `Archive` button in its header while a saved decision is open in view mode. The button is not shown while the decision is being edited and not on the new decision page.
-- [x] #3 Clicking `Archive` asks for confirmation with the same kind of dialog the task Archive button uses. The question names the record's title, says that the record leaves the sidebar and search, and names the CLI command that restores it (`backlog doc restore <id>` or `backlog decision restore <id>`).
+- [x] #3 Clicking `Archive` asks for confirmation with the same kind of dialog the task Archive button uses. The question names the record's title, says that the record leaves the sidebar and search, and names the CLI command that restores it (`devkit doc restore <id>` or `devkit decision restore <id>`).
 - [x] #4 Cancelling the confirmation sends no request and changes nothing.
-- [x] #5 Confirming archives the record through the server: `POST /api/docs/<id>/archive` for a document and `POST /api/decisions/<id>/archive` for a decision. The result on disk is the same as after `backlog doc archive` or `backlog decision archive`, including what auto-commit does.
+- [x] #5 Confirming archives the record through the server: `POST /api/docs/<id>/archive` for a document and `POST /api/decisions/<id>/archive` for a decision. The result on disk is the same as after `devkit doc archive` or `devkit decision archive`, including what auto-commit does.
 - [x] #6 After a successful archive the record is gone from the sidebar and from web search without a page reload, and the page navigates to `/documentation` for a document or `/decisions` for a decision.
 - [x] #7 When the archive is refused, for example because the archive folder already has a file of that name, the page stays on the record, shows the message the server returned, and the record stays in the sidebar.
 - [x] #8 The two routes answer 404 for an ID that no record claims, 409 for an ambiguous ID, and 400 with a JSON `error` holding the core message for any other refusal.
@@ -116,7 +116,7 @@ Web: src/web/components/RecordArchive.tsx holds the hook and the three pieces (A
 
 Header wrap (base change, both pages): found in the browser check. The metadata row never wrapped, so its full width was the title column's minimum and the header buttons were pushed past main, which has overflow-x hidden. With Archive beside Edit, Archive was cut off at a 920px window with the sidebar open (right edge 988) while Edit alone fitted. The header row now wraps (gap-x-6 replaces ml-6 on the buttons) and the metadata row wraps (gap-x-6 gap-y-2 replaces space-x-6). Measured: the header needs 380px of main width with Archive, against 562px for Edit alone before. Where everything fits on one line the page is unchanged.
 
-Browser check (criterion 15), against a binary built from the branch in a mktemp project: 1280, 920 with the sidebar open, 768 and 375 wide; light and dark; Tab from the title reaches Archive with a focus ring and Enter archives (decision-1 left the sidebar, the page went to /decisions, commit 'backlog: Archive decision decision-1', R100). Refusal for doc-3 shows core's message; archived doc-2 and decision-2 by URL show the Archived label and no buttons; edit mode at 375 fits. The browser pane dismisses native dialogs on its own, so window.confirm was replaced by a function that records its text and answers yes; the native dialog's look was not seen. Screenshots: scratchpad/back-764/ (01 to 28). HTTP and CLI transcript: scratchpad/back-764/http-transcript.txt.
+Browser check (criterion 15), against a binary built from the branch in a mktemp project: 1280, 920 with the sidebar open, 768 and 375 wide; light and dark; Tab from the title reaches Archive with a focus ring and Enter archives (decision-1 left the sidebar, the page went to /decisions, commit 'devkit: Archive decision decision-1', R100). Refusal for doc-3 shows core's message; archived doc-2 and decision-2 by URL show the Archived label and no buttons; edit mode at 375 fits. The browser pane dismisses native dialogs on its own, so window.confirm was replaced by a function that records its text and answers yes; the native dialog's look was not seen. Screenshots: scratchpad/back-764/ (01 to 28). HTTP and CLI transcript: scratchpad/back-764/http-transcript.txt.
 
 Review fixes. A: `?edit=true` opened the editor of an archived record (the document page then showed it without Save or Cancel). Both pages now keep the request in `editRequested` and derive `isEditing = editRequested && !isArchived`. A line in the loader (the reviewer's suggestion) would miss a URL that asks again while the record is open, because no new load runs; the page test shows it, failing on that second request. B: the alert for a record that moved while only the commit failed is now the task button's short sentence with the record noun; the Git error stays in the server log.
 

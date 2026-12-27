@@ -45,9 +45,9 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`backlog task list --status Bogus` and `backlog search --status Bogus` end with exit code 0 and list no task (issues #1181 and #1415). A person who types a wrong status cannot tell this from a status without tasks. `--exclude-status`, `--priority` and the task type filter (`--type` in `task list`, `--task-type` in `search`) already refuse unknown values.
+`devkit task list --status Bogus` and `devkit search --status Bogus` end with exit code 0 and list no task (issues #1181 and #1415). A person who types a wrong status cannot tell this from a status without tasks. `--exclude-status`, `--priority` and the task type filter (`--type` in `task list`, `--task-type` in `search`) already refuse unknown values.
 
-The projects of a workspace can have different statuses. The maintainer decided on 2026-12-25 that Backlog refuses a status only when no project has it. So `task list --status "In Review"` works at a workspace root when only one project uses "In Review". This replaces the rule of BACK-1053 only for the two status filters. A task type or a priority that only some projects have is still refused.
+The projects of a workspace can have different statuses. The maintainer decided on 2026-12-25 that DevKit refuses a status only when no project has it. So `task list --status "In Review"` works at a workspace root when only one project uses "In Review". This replaces the rule of BACK-1053 only for the two status filters. A task type or a priority that only some projects have is still refused.
 
 The search dialog of the browser finds nothing for an unknown status and shows no error, because it searches while a person types.
 <!-- SECTION:DESCRIPTION:END -->

@@ -20,7 +20,7 @@ priority: low
 <!-- SECTION:DESCRIPTION:BEGIN -->
 MCP Inspector shows a "List Templates" button which calls `resources/templates/list` method. Currently this returns error -32601 (Method not found) because the MCP server doesn't implement this handler.
 
-Since Backlog.md doesn't use resource templates, we should implement the handler to return an empty list instead of throwing an error. This will improve the user experience in MCP Inspector and other MCP clients.
+Since DevKit doesn't use resource templates, we should implement the handler to return an empty list instead of throwing an error. This will improve the user experience in MCP Inspector and other MCP clients.
 
 Related to GitHub issue #399 - the "List Templates" error shown in screenshots.
 <!-- SECTION:DESCRIPTION:END -->

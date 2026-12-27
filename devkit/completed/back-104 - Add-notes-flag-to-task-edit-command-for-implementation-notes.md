@@ -17,7 +17,7 @@ dependencies: []
 - [x] Users can add implementation notes when marking task as done
 - [x] --notes flag accepts multi-line text
 - [x] Implementation notes are saved to task file under ## Implementation Notes section
-- [x] Command works with status update: backlog task edit <id> -s Done --notes 'notes here'
+- [x] Command works with status update: devkit task edit <id> -s Done --notes 'notes here'
 - [x] Notes are appended if section already exists
 
 ## Implementation Plan

@@ -45,7 +45,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-When a person edits a task in their editor from the terminal and the save is refused, for example because the title was removed, Backlog keeps the edit in a recovery file and reports it in the footer. The footer line starts with the recovery path, which is about 130 characters on macOS. In an 80-column terminal the line is cut inside the path, so the reason never appears. The person cannot tell what to fix on the next try.
+When a person edits a task in their editor from the terminal and the save is refused, for example because the title was removed, DevKit keeps the edit in a recovery file and reports it in the footer. The footer line starts with the recovery path, which is about 130 characters on macOS. In an 80-column terminal the line is cut inside the path, so the reason never appears. The person cannot tell what to fix on the next try.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -78,7 +78,7 @@ When a person edits a task in their editor from the terminal and the save is ref
 <!-- SECTION:NOTES:BEGIN -->
 Dropped the "Not saved: " prefix proposed in the scoping notes. With the footer indent, the concurrent-change reason ("Task TASK-1 has changed. Refresh and discard your edits before saving.") is 71 columns and the invalid-status reason with the 3 default statuses is 70; the prefix takes both past 80. The bare reason is terser, matches criterion 4, and keeps the no-recovery notice exactly as before.
 
-Which reasons are wider than an 80-column footer (corrected after review): every draft parse refusal (DraftParseError's fixed text is 79 characters before the file name, about 112 to 133 columns in all), a draft whose frontmatter id no longer matches its file name (about 200), an invalid status once the project has more statuses (85 with Backlog, To Do, In Progress, In Review, Done), and a YAML parse error, whose message spans several lines. The first commit only reordered the notice; for these reasons the wrapped reason took the path's row and "Edit kept in" disappeared, in Drafts with broken YAML worse than before. Cause: formatFooterContent set the height from its " | " lines while the footer boxes wrap long lines without adding rows.
+Which reasons are wider than an 80-column footer (corrected after review): every draft parse refusal (DraftParseError's fixed text is 79 characters before the file name, about 112 to 133 columns in all), a draft whose frontmatter id no longer matches its file name (about 200), an invalid status once the project has more statuses (85 with DevKit, To Do, In Progress, In Review, Done), and a YAML parse error, whose message spans several lines. The first commit only reordered the notice; for these reasons the wrapped reason took the path's row and "Edit kept in" disappeared, in Drafts with broken YAML worse than before. Cause: formatFooterContent set the height from its " | " lines while the footer boxes wrap long lines without adding rows.
 
 Fix in formatFooterContent (src/ui/footer-content.ts): a packed line still wider than the footer, or one with line breaks, is wrapped into rows (between words; inside a word only when the word alone is too wide; never inside a blessed tag), continuation rows keep the indent, and every row counts in the height. The kept copy's path wraps too, so it is now shown whole instead of cut at 80 columns. Lines that fit are returned unchanged. With no column left for text (the 1-column headless screen in board-tui-move.test.ts) lines are left whole, as before.
 

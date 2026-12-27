@@ -2222,12 +2222,12 @@ export class Core {
 	/** Filter after selecting a version so an older copy cannot replace a hidden document. */
 	async readLibrary(): Promise<Library> {
 		const library = await this.readLibraryRecords();
-		return { ...library, documents: library.documents.filter((doc) => !doc.excludedFromBacklog) };
+		return { ...library, documents: library.documents.filter((doc) => !doc.excludedFromDevKit) };
 	}
 
 	async readRelatedRecords(source?: NonNullable<Task["fieldSources"]>["content"]) {
 		const records = await this.contentReader.related(source);
-		return { ...records, documents: records.documents.filter((doc) => !doc.excludedFromBacklog) };
+		return { ...records, documents: records.documents.filter((doc) => !doc.excludedFromDevKit) };
 	}
 
 	async listDecisions(): Promise<Decision[]> {
@@ -2264,7 +2264,7 @@ export class Core {
 					: this.fs.contentRecordProjectPath("document", doc),
 			kind,
 		);
-		if (item?.excludedFromBacklog && access !== "exclusion") return null;
+		if (item?.excludedFromDevKit && access !== "exclusion") return null;
 		if (access !== "read" && item?.recordSource)
 			throw new RecordRefusedError(`Document ${documentId} is read-only here. Edit it on ${item.recordSource.branch}.`);
 		return item;
@@ -5756,7 +5756,7 @@ export class Core {
 				selector,
 				async () => {
 					const existing = await this.getStoredDocument(selector, trimmed.startsWith("./") ? "file" : undefined);
-					if (!existing || existing.excludedFromBacklog)
+					if (!existing || existing.excludedFromDevKit)
 						throw new DocumentNotFoundError(documentNotFoundMessage(selector));
 					if (existing.archived) throw new ContentRecordArchivedError("document", existing.id);
 					if (existing.kind !== "file") {
@@ -5821,7 +5821,7 @@ export class Core {
 
 	async setDocumentExcluded(identifier: string, excluded: boolean): Promise<Document> {
 		return this.withEditableDocument(identifier, undefined, "exclusion", async (document) => {
-			if (Boolean(document.excludedFromBacklog) === excluded) return document;
+			if (Boolean(document.excludedFromDevKit) === excluded) return document;
 			const commit = await this.shouldAutoCommit();
 			const updated = await this.fs.setDocumentExcluded(document, excluded).catch(refuseBrokenFrontmatterReference);
 			if (excluded && document.path) this.contentStore?.removeDocument(document.path);

@@ -34,7 +34,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A team creates records on a feature branch and merges the branch with a squash. Both branches then hold exactly the same files. On the feature branch, Backlog still refuses to edit them: "Task TASK-1 has different text here" for a task, "is read-only here" for a document or decision. Only a task that was edited with a command before the merge stays editable.
+A team creates records on a feature branch and merges the branch with a squash. Both branches then hold exactly the same files. On the feature branch, DevKit still refuses to edit them: "Task TASK-1 has different text here" for a task, "is read-only here" for a document or decision. Only a task that was edited with a command before the merge stays editable.
 
 A record without its own edit time takes the time of its last commit. The squash commit is newer than the commits on the feature branch, so the copy on main looks newer although it is the same. BACK-1116 promised that an identical copy stays editable, but it covers only copies with the same time. Version 2.0.6 has the problem too.
 <!-- SECTION:DESCRIPTION:END -->
@@ -67,7 +67,7 @@ A record without its own edit time takes the time of its last commit. The squash
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-**What changed.** When the newest copy of a record has the same value as the copy in this checkout, Backlog shows the copy in this checkout, so it can be edited. The two times no longer have to be equal. The rule is in `resolveTaskFields()` (`src/core/task-fields.ts`) for each field of a task, and in `selectVersions()` (`src/core/content-reader.ts`) for whole documents and decisions. The shown edit time of a task field stays the newest one. The next task edit here gets a time after it and is therefore the newest version on every branch.
+**What changed.** When the newest copy of a record has the same value as the copy in this checkout, DevKit shows the copy in this checkout, so it can be edited. The two times no longer have to be equal. The rule is in `resolveTaskFields()` (`src/core/task-fields.ts`) for each field of a task, and in `selectVersions()` (`src/core/content-reader.ts`) for whole documents and decisions. The shown edit time of a task field stays the newest one. The next task edit here gets a time after it and is therefore the newest version on every branch.
 
 **A squash commit dated in the future.** An edit of a document or decision gets the time of this computer. When the clock of another computer is ahead, the squash commit can have a later time. The edit would then be older than the copy on main and stay hidden. So `selectVersions()` keeps showing the copy on main, and the edit is refused with the name of the branch, as before this change. The edit works as soon as the clock here has passed the time of that copy.
 

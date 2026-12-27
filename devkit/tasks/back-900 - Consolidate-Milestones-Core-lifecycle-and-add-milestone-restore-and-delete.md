@@ -20,7 +20,7 @@ modified_files:
   - src/web/utils/milestones.ts
   - src/web/components/TaskDetails.tsx
   - src/file-system/operations.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/milestones.ts
   - src/cli.ts
   - src/server/project.ts

@@ -11,7 +11,7 @@ parent_task_id: task-100
 
 ## Description
 
-Initialize React project with TypeScript, Tailwind CSS, and shadcn/ui. This will be the foundation for the web UI that users will interact with when running `backlog browser`.
+Initialize React project with TypeScript, Tailwind CSS, and shadcn/ui. This will be the foundation for the web UI that users will interact with when running `devkit browser`.
 
 ## Project Structure
 
@@ -78,7 +78,7 @@ src/web/
 
 ## ⚠️ CRITICAL: Tailwind CSS v4 Instructions
 
-**See decision-1 for complete Tailwind v4 setup guidelines:** `.backlog/decisions/decision-decision-1 - Use-Tailwind-CSS-v4-for-web-UI-development.md`
+**See decision-1 for complete Tailwind v4 setup guidelines:** `.devkit/decisions/decision-decision-1 - Use-Tailwind-CSS-v4-for-web-UI-development.md`
 
 **DO NOT use Tailwind v3 setup instructions!** This project uses Tailwind CSS v4 which has breaking changes from v3.
 
@@ -104,7 +104,7 @@ src/web/
 ## Reference
 
 For complete Tailwind v4 setup instructions, migration notes, and troubleshooting, refer to:
-**decision-1**: `.backlog/decisions/decision-decision-1 - Use-Tailwind-CSS-v4-for-web-UI-development.md`
+**decision-1**: `.devkit/decisions/decision-decision-1 - Use-Tailwind-CSS-v4-for-web-UI-development.md`
 
 ## Acceptance Criteria
 

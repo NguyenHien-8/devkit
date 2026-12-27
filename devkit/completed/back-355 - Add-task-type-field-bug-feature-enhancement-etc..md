@@ -53,5 +53,5 @@ Final reconciliation on origin/main 22a091b5. Focused verification passed 103/10
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Completed the parent task after all six task-type children landed. Backlog.md now supports project-configured optional task types with validated YAML persistence, CLI and MCP create/edit/output, list and search filtering, and distinct TUI and Web display/edit flows while existing tasks remain untyped. Verified on origin/main 22a091b5 with 103 focused tests, 0 failures, typecheck, Biome, and build.
+Completed the parent task after all six task-type children landed. DevKit now supports project-configured optional task types with validated YAML persistence, CLI and MCP create/edit/output, list and search filtering, and distinct TUI and Web display/edit flows while existing tasks remain untyped. Verified on origin/main 22a091b5 with 103 focused tests, 0 failures, typecheck, Biome, and build.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -28,13 +28,13 @@ What: migrate the init wizard’s interactive prompt flow to clack while preserv
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-## BACK-366.01 Plan: Migrate `backlog init` Interactive Prompts to Clack
+## BACK-366.01 Plan: Migrate `devkit init` Interactive Prompts to Clack
 
 ### Summary
 Migrate the `init` command’s interactive prompt flow in `src/cli.ts` from `prompts`/readline-style inputs to `@clack/prompts`, while preserving current question text, choice content, defaults, and cancellation behavior. Keep scope limited to `BACK-366.01` (init flow only), leaving advanced-config wizard internals and other CLI prompt flows for `BACK-366.02` / `BACK-366.03`.
 
 ### Execution Setup
-1. Update Backlog task to `In Progress`, assign `@codex`, and record this plan.
+1. Update DevKit task to `In Progress`, assign `@codex`, and record this plan.
 2. Create branch from `main`: `tasks/back-366-01-init-wizard-clack`.
 3. Run `context-hunter` workflow (`L1`) before edits and capture a micro-brief.
 
@@ -124,5 +124,5 @@ Fixed cancel flow bug in `clackPromptRunner` (`src/commands/advanced-config-wiza
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Migrated the `backlog init` interactive flow to `@clack/prompts` with behavior parity and improved UX stability. Replaced init questions (project name, task prefix, integration selection, MCP/CLI selections, advanced settings gate) and preserved cancellation semantics while tightening validation. Added Clack-styled initialization summaries, TTY-safe color formatting, and shell completion note rendering. Enforced non-empty MCP client selection and updated obsolete copy. Verified end-to-end behavior with interactive TTY repros (including default value rendering and back-navigation paths). Validation run: `bunx tsc --noEmit`, `bun run check .`, `bun test`, `bun run build`.
+Migrated the `devkit init` interactive flow to `@clack/prompts` with behavior parity and improved UX stability. Replaced init questions (project name, task prefix, integration selection, MCP/CLI selections, advanced settings gate) and preserved cancellation semantics while tightening validation. Added Clack-styled initialization summaries, TTY-safe color formatting, and shell completion note rendering. Enforced non-empty MCP client selection and updated obsolete copy. Verified end-to-end behavior with interactive TTY repros (including default value rendering and back-navigation paths). Validation run: `bunx tsc --noEmit`, `bun run check .`, `bun test`, `bun run build`.
 <!-- SECTION:FINAL_SUMMARY:END -->

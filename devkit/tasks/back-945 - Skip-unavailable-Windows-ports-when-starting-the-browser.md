@@ -21,7 +21,7 @@ ordinal: 525000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-During the Windows browser CLI check, probing a local port threw EACCES and ended startup. Windows can use this code when another process has exclusive use of a port. A user starting Backlog on a busy port should still get the next available one.
+During the Windows browser CLI check, probing a local port threw EACCES and ended startup. Windows can use this code when another process has exclusive use of a port. A user starting DevKit on a busy port should still get the next available one.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

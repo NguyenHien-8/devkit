@@ -19,8 +19,8 @@ The command should handle edge cases gracefully and provide clear feedback to us
 ## Acceptance Criteria
 
 ### Core Functionality
-- [x] CLI command `backlog board export [file]` successfully creates a markdown file
-- [x] Default export path is `Backlog.md` when no file argument is given
+- [x] CLI command `devkit board export [file]` successfully creates a markdown file
+- [x] Default export path is `DevKit` when no file argument is given
 - [x] Command completes successfully and shows confirmation message with file path
 
 ### Markdown Format
@@ -44,7 +44,7 @@ The command should handle edge cases gracefully and provide clear feedback to us
 
 Example expected output format:
 ```markdown
-# Kanban Board Export (powered by Backlog.md)
+# Kanban Board Export (powered by DevKit)
 Generated on: 2025-07-12 14:30:25
 Project: MyProject
 
@@ -65,4 +65,4 @@ Project: MyProject
 
 ## Implementation Notes
 
-Successfully enhanced the existing board export command to meet all acceptance criteria. Modified the CLI command to use Backlog.md as default instead of README.md, added --force flag for overwrite confirmation, and completely rewrote the markdown generation to include proper headers with timestamp and project name. Updated the task format to use **task-ID** - Title with assignees and labels metadata. All tests updated and passing. The export now overwrites files instead of appending for cleaner output.
+Successfully enhanced the existing board export command to meet all acceptance criteria. Modified the CLI command to use DevKit as default instead of README.md, added --force flag for overwrite confirmation, and completely rewrote the markdown generation to include proper headers with timestamp and project name. Updated the task format to use **task-ID** - Title with assignees and labels metadata. All tests updated and passing. The export now overwrites files instead of appending for cleaner output.

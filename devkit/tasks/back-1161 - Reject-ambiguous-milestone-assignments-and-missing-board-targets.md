@@ -13,9 +13,9 @@ labels: []
 dependencies: []
 references:
   - src/core/milestone-lifecycle.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
 modified_files:
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/milestone-lifecycle.ts
   - src/server/project.ts
   - src/test/cli-milestone-management.test.ts

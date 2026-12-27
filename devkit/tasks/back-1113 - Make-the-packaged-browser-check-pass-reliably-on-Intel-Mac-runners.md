@@ -62,7 +62,7 @@ CI and release builds open the packaged browser pages in WebKit on macOS and wai
 <!-- SECTION:NOTES:BEGIN -->
 Measured on 10 fresh Intel runners with the old check and a longer limit, first run on each machine. WebKit needed 2.2 to 5.4 seconds (median 2.6) before it began to load the first page. The page then needed 1.2 to 3.3 seconds (median 1.6) to show the task. Together they took 3.6 to 8.3 seconds. The run at 8.3 seconds would have failed the old check although the page worked: WebKit took 5.1 seconds and the page 3.3 seconds.
 
-Strictness check on macOS ARM64: a Backlog build with an emptied page script fails after 8000 ms with the same message before and after the change, on the live page and on the exported page.
+Strictness check on macOS ARM64: a DevKit build with an emptied page script fails after 8000 ms with the same message before and after the change, on the live page and on the exported page.
 
 Ran the changed check on 20 fresh Intel runners with a temporary workflow, now removed: all 20 passed. WebKit needed 1.3 to 6.8 seconds to start, the live page 1.2 to 4.1 seconds and the exported page 0.6 to 2.2 seconds. In 2 of the 20 runs the start and the live page together took over 8 seconds (8.4 and 10.9), so the old check would have failed there. One job first hung in the cache download, before the check, and was repeated.
 <!-- SECTION:NOTES:END -->

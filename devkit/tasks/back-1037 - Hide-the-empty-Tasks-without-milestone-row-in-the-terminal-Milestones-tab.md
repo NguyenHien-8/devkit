@@ -72,7 +72,7 @@ When every task has a milestone, the terminal Milestones tab still lists 'Tasks 
 
 <!-- SECTION:NOTES:BEGIN -->
 The rule lives in one core function, listsNoMilestoneBucket in src/core/milestone-lifecycle.ts. The terminal Active view and the browser Milestones page (outside search) both call it. The browser search branch keeps its own rule (only groups with matching unfinished tasks). Completed and Archived views never listed the row and are unchanged.
-CLI: `backlog milestone list` never lists a no-milestone group, and its Active count and the browser header count cover milestones only. The terminal pane title counts the rows it lists, as criterion 3 asks, so it still includes the row while it is shown. Not changed here.
+CLI: `devkit milestone list` never lists a no-milestone group, and its Active count and the browser header count cover milestones only. The terminal pane title counts the rows it lists, as criterion 3 asks, so it still includes the row while it is shown. Not changed here.
 Regression test failed before the fix (pane read Milestones (2) with the empty row selected) and passes after it.
 <!-- SECTION:NOTES:END -->
 

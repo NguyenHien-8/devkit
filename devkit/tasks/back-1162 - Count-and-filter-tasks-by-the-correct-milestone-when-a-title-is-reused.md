@@ -17,7 +17,7 @@ references:
 modified_files:
   - CLI-INSTRUCTIONS.md
   - src/cli.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/core/statistics.ts
   - src/core/workspace-milestone-filter.ts
   - src/server/browser-export.ts

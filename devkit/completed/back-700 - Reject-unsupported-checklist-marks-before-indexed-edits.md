@@ -52,7 +52,7 @@ When a task contains an unsupported checkbox mark such as [~] inside an acceptan
 <!-- SECTION:NOTES:BEGIN -->
 Research: parseAllChecklistItems currently skips unsupported marks and assigns new sequential indices to the remaining rows. CLI and MCP share Core.applyTaskUpdateInput; browser DoD also uses indexed fields, while browser AC toggles send acceptanceCriteria replacement arrays. Parent reviewed this boundary and chose one shared validator at explicit mutation entry points, avoiding unconditional serializer validation. No source files have been edited for BACK-700.
 
-Implementation ready for review; source edits are frozen. Changed only src/core/backlog.ts, src/markdown/structured-sections.ts, and new src/test/malformed-checklist-marks.test.ts.
+Implementation ready for review; source edits are frozen. Changed only src/core/devkit.ts, src/markdown/structured-sections.ts, and new src/test/malformed-checklist-marks.test.ts.
 
 One assertValidChecklistMarks validator uses existing checklist section ranges, foreign sentinel masks, and fence/HTML helpers. Explicit Core AC/DoD indexed requests, Core AC replacement input used by browser toggles, indexed manager methods, and legacy Core indexed AC helpers reuse it. Reads, parser semantics, additions, serializer, and generic updateContent are unchanged.
 

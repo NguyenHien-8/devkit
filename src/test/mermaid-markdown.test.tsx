@@ -216,7 +216,7 @@ describe("MermaidMarkdown", () => {
 	});
 
 	it("does not auto-link task IDs inside fenced code blocks", () => {
-		const html = renderMarkdown("Run this:\n\n```bash\nbacklog task view TASK-100\n```\n\nThen open BACK-123.");
+		const html = renderMarkdown("Run this:\n\n```bash\ndevkit task view TASK-100\n```\n\nThen open BACK-123.");
 
 		expect(taskLinks(html)).toEqual(["/tasks/BACK-123/task-back-123"]);
 	});

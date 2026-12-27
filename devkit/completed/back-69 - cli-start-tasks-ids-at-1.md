@@ -19,7 +19,7 @@ first task which can be confusing.
 ## Acceptance Criteria
 
 - [x] `generateNextId()` returns `task-1` when no tasks exist
-- [x] `backlog init` followed by `backlog task create` produces a file named
+- [x] `devkit init` followed by `devkit task create` produces a file named
   `task-1 - <title>.md`
 - [x] Unit test verifies ID generation starts at 1
 

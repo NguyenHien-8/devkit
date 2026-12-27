@@ -17,7 +17,7 @@ priority: high
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Implement Model Context Protocol (MCP) support to expose backlog.md functionality to AI agents through a standardized protocol. Enables agents (Claude Code, Claude Desktop, Google Gemini CLI, OpenAI Codex) to manage tasks, projects, and documentation through MCP tools, resources, and prompts.
+Implement Model Context Protocol (MCP) support to expose devkit functionality to AI agents through a standardized protocol. Enables agents (Claude Code, Claude Desktop, Google Gemini CLI, OpenAI Codex) to manage tasks, projects, and documentation through MCP tools, resources, and prompts.
 
 ## Architecture
 
@@ -25,7 +25,7 @@ MCP server extends Core class, providing:
 - **30+ Tools**: CLI parity (tasks, drafts, docs, notes, board, config, dependencies, sequences)
 - **10+ Resources**: Read-only data access (tasks, board state, metrics, docs)
 - **Transport**: stdio-only (recommended; safest for local assistants)
-- **CLI Command**: `backlog mcp start`
+- **CLI Command**: `devkit mcp start`
 
 ## Key Principles
 
@@ -58,7 +58,7 @@ MCP server extends Core class, providing:
 ### Deliverables
 
 - MCP server (`src/mcp/server.ts`) extends `Core`, exposes 30+ tools and 10 resources via stdio transport
-- CLI command group now exposes `backlog mcp start`
+- CLI command group now exposes `devkit mcp start`
 
 ### Security & Architecture
 

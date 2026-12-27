@@ -23,7 +23,7 @@ ordinal: 418000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GitHub will enforce its default event policy for affected public repositories on December 2, 2026. Backlog.md production Pages currently relies on the event that policy blocks.
+GitHub will enforce its default event policy for affected public repositories on December 2, 2026. DevKit production Pages currently relies on the event that policy blocks.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -57,7 +57,7 @@ After a file moves, the task should keep its original modified files and referen
 <!-- SECTION:NOTES:BEGIN -->
 The first terminal regression lost both owners after a move. The Tasks and Kanban reader now checks exact IDs and source files in the selected project, then consults read-only local Git for missing paths. Reading still works with filesystem-only settings. No Git lookup runs when the browser requests IDs alone.
 Cold and complexity reviews caught deleted destinations that reappeared, destinations that had moved before being reused, and extensionless root files. Reproduced each in a real checkout and verified the fixes. Git records are read newest first so a move can only lead to later moves. A deleted or ambiguous source cannot point to an unrelated owner.
-The focused CLI, search, server and terminal suites passed 61 tests. The saved task stayed byte-identical through Ctrl+G. A real Backlog history check returned the two known renamed tests and skipped a deleted test and an unknown path. The compiled instructions include the lookup and search rule. Six compiled interactive terminal tests, types and Biome passed. Code Hygiene reported no findings in changed lines.
+The focused CLI, search, server and terminal suites passed 61 tests. The saved task stayed byte-identical through Ctrl+G. A real DevKit history check returned the two known renamed tests and skipped a deleted test and an unknown path. The compiled instructions include the lookup and search rule. Six compiled interactive terminal tests, types and Biome passed. Code Hygiene reported no findings in changed lines.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

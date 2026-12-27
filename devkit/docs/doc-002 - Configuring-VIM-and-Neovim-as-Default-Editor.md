@@ -7,7 +7,7 @@ created_date: '2025-11-18 06:05'
 
 # Configuring VIM and Neovim as Default Editor
 
-This guide explains how to configure VIM or Neovim as your default editor for Backlog.md, including troubleshooting common issues.
+This guide explains how to configure VIM or Neovim as your default editor for DevKit, including troubleshooting common issues.
 
 ## Quick Start
 
@@ -36,29 +36,29 @@ After adding, reload your shell:
 source ~/.zshrc  # or ~/.bashrc
 ```
 
-### Option 2: Backlog.md Configuration
+### Option 2: DevKit Configuration
 
-Set the editor directly in Backlog.md's config:
+Set the editor directly in DevKit's config:
 
 ```bash
-backlog config set defaultEditor "nvim"
+devkit config set defaultEditor "nvim"
 ```
 
-This stores the setting in `backlog/config.yml` and validates that the editor is available.
+This stores the setting in `devkit/config.yml` and validates that the editor is available.
 
 ### Option 3: During Initial Setup
 
-When running `backlog init`, the configuration wizard will prompt:
+When running `devkit init`, the configuration wizard will prompt:
 ```
 Default editor command (leave blank to use system default): nvim
 ```
 
 ## Editor Priority
 
-Backlog.md resolves the editor in this order:
+DevKit resolves the editor in this order:
 
 1. **`EDITOR` environment variable** (highest priority)
-2. **`config.defaultEditor`** from `backlog/config.yml`
+2. **`config.defaultEditor`** from `devkit/config.yml`
 3. **Platform default** (nano on macOS/Linux, notepad on Windows)
 
 This means if you have `EDITOR=nvim` set, it will override any `defaultEditor` in your config.
@@ -81,7 +81,7 @@ export EDITOR="nvim -c 'set noshowmode'"
 export EDITOR="nvim -c 'set noshowmode' -c 'set noruler'"
 
 # Or create an alias
-alias bv='EDITOR=nvim backlog'
+alias bv='EDITOR=nvim devkit'
 ```
 
 ### VIM with Specific Settings
@@ -96,10 +96,10 @@ export EDITOR="vim +startinsert"
 
 **Symptoms**: You can see part of the VIM interface but it's corrupted or only shows the bottom portion.
 
-**Cause**: Prior to task-318, Backlog.md used Bun's `$` shell template which didn't properly inherit stdio streams. This prevented interactive editors from having full terminal control.
+**Cause**: Prior to task-318, DevKit used Bun's `$` shell template which didn't properly inherit stdio streams. This prevented interactive editors from having full terminal control.
 
 **Solution**:
-- Ensure you're using Backlog.md v1.21.0 (or later)
+- Ensure you're using DevKit v1.21.0 (or later)
 - The fix uses `Bun.spawn()` with explicit `stdio: "inherit"` configuration
 - If still experiencing issues, try setting `TERM` explicitly:
   ```bash
@@ -113,11 +113,11 @@ export EDITOR="vim +startinsert"
 **Cause**: Terminal not in raw mode or stdin not properly inherited.
 
 **Solution**:
-- Update to latest version of Backlog.md (includes stdio inheritance fix)
+- Update to latest version of DevKit (includes stdio inheritance fix)
 - Check if another process is holding the terminal
 - Try using the full path to your editor:
   ```bash
-  backlog config set defaultEditor "$(which nvim)"
+  devkit config set defaultEditor "$(which nvim)"
   ```
 
 ### Issue: Colors Not Working Properly
@@ -144,7 +144,7 @@ export EDITOR="nvim -c 'set termguicolors'"
 - Verify the file path is valid
 - Try with a minimal configuration:
   ```bash
-  EDITOR=vim backlog task edit 123
+  EDITOR=vim devkit task edit 123
   ```
 
 ## Best Practices
@@ -180,7 +180,7 @@ Consider installing these plugins for better Markdown editing:
 
 ### 4. Quick Exit Commands
 
-Remember these VIM commands for Backlog.md editing:
+Remember these VIM commands for DevKit editing:
 - `:wq` - Save and quit
 - `:x` - Save and quit (only if changes made)
 - `:q!` - Quit without saving
@@ -202,13 +202,13 @@ Verify your editor setup works:
 
 ```bash
 # Check which editor will be used
-backlog config get defaultEditor
+devkit config get defaultEditor
 
 # Test by viewing a task (press 'E' in the viewer to edit)
-backlog task 1
+devkit task 1
 
 # Test by editing directly
-backlog task edit 1
+devkit task edit 1
 ```
 
 ## Advanced: Context-Aware Editor Selection
@@ -220,14 +220,14 @@ You can use different editors for different contexts:
 export EDITOR=nvim
 
 # Create aliases for specific tools
-alias bt='backlog task'
-alias bv='EDITOR=vim backlog'  # Use vim specifically for backlog
-alias bn='EDITOR=nano backlog'  # Or nano for quick edits
+alias bt='devkit task'
+alias bv='EDITOR=vim devkit'  # Use vim specifically for devkit
+alias bn='EDITOR=nano devkit'  # Or nano for quick edits
 ```
 
 ## Integration with TUI (Terminal User Interface)
 
-When using Backlog.md's interactive board view (`backlog board`):
+When using DevKit's interactive board view (`devkit board`):
 
 1. Press `E` to edit the selected task
 2. The TUI properly suspends and hands control to your editor
@@ -258,7 +258,7 @@ This ensures interactive editors like VIM/Neovim have full terminal control.
 
 ### Terminal State Management
 
-When editing from the TUI (board view), Backlog.md:
+When editing from the TUI (board view), DevKit:
 1. Pauses the blessed screen program
 2. Exits the alternate screen buffer
 3. Launches the editor with inherited stdio
@@ -269,19 +269,19 @@ When editing from the TUI (board view), Backlog.md:
 
 If you encounter issues not covered here:
 
-1. Check the GitHub issues: https://github.com/MrLesk/Backlog.md/issues
+1. Check the GitHub issues: https://github.com/NguyenHien-8/devkit/issues
 2. Create a new issue with:
    - Your editor command (`echo $EDITOR`)
-   - Backlog.md version (`backlog --version`)
+   - DevKit version (`devkit --version`)
    - Terminal type (`echo $TERM`)
    - Operating system and version
    - Description of the problem
 
 ## Related Configuration
 
-- See `backlog config list` for all available settings
-- Check `backlog config get defaultEditor` to see current value
-- Use `backlog help config` for configuration command help
+- See `devkit config list` for all available settings
+- Check `devkit config get defaultEditor` to see current value
+- Use `devkit help config` for configuration command help
 
 ## Version History
 

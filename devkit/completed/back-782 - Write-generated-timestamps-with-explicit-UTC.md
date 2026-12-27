@@ -10,7 +10,7 @@ labels: []
 dependencies: []
 references:
   - 'https://github.com/MrLesk/Backlog.md/issues/1123'
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/markdown/frontmatter.ts
   - src/markdown/parser.ts
@@ -41,7 +41,7 @@ references:
   - src/utils/utc-date-display.ts
 modified_files:
   - src/utils/utc-timestamp.ts
-  - src/core/backlog.ts
+  - src/core/devkit.ts
   - src/cli.ts
   - src/markdown/frontmatter.ts
   - src/markdown/parser.ts

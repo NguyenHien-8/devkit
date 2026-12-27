@@ -15,7 +15,7 @@ parent_task_id: task-100
 
 ## Description
 
-Configure build process to embed React app in CLI executable. This is crucial for distributing Backlog as a single binary that contains both the CLI and web UI.
+Configure build process to embed React app in CLI executable. This is crucial for distributing DevKit as a single binary that contains both the CLI and web UI.
 
 ## Build Process Overview
 
@@ -34,7 +34,7 @@ Configure build process to embed React app in CLI executable. This is crucial fo
 
 **Native Directory Embedding:**
 
-- Use `bun build --compile ./src/cli.ts ./src/web/dist/**/*.* --outfile=backlog`
+- Use `bun build --compile ./src/cli.ts ./src/web/dist/**/*.* --outfile=devkit`
 - Access embedded files via `Bun.embeddedFiles` array of Blob objects
 - Automatically handles asset discovery and embedding
 
@@ -56,7 +56,7 @@ Configure build process to embed React app in CLI executable. This is crucial fo
 **Package Scripts Integration:**
 
 - Simplify build process using native embedding
-- Build script: `bun build --compile ./src/cli.ts ./src/web/dist/**/*.* --outfile=backlog`
+- Build script: `bun build --compile ./src/cli.ts ./src/web/dist/**/*.* --outfile=devkit`
 - Eliminate need for separate asset embedding step
 - Support both development and production builds
 

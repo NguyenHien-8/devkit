@@ -14,7 +14,7 @@ dependencies: []
 
 Background
 
-Current `backlog task edit <id> --notes` replaces the entire Implementation Notes section. In practice, we often want to append notes incrementally (e.g., while progressing a task or after each significant change), without overwriting the prior notes.
+Current `devkit task edit <id> --notes` replaces the entire Implementation Notes section. In practice, we often want to append notes incrementally (e.g., while progressing a task or after each significant change), without overwriting the prior notes.
 
 Goal
 
@@ -22,13 +22,13 @@ Introduce a dedicated, ergonomic way to append to the Implementation Notes secti
 
 Proposed UX
 
-- Primary: `backlog task notes append <id> --notes "..."`
+- Primary: `devkit task notes append <id> --notes "..."`
   - Appends the provided text to the Implementation Notes section.
   - Creates the section if missing and positions it after Implementation Plan (if present), otherwise after Acceptance Criteria, otherwise after Description, otherwise at the end.
   - Preserves literal newlines, spacing, and does not inject timestamps or auto bullets.
 - Aliases for ergonomics:
-  - `backlog task notes add <id> --notes "..."` (alias of `append`)
-  - `backlog task edit <id> --append-notes "..."` (flag variant for consistency with existing `edit` usage)
+  - `devkit task notes add <id> --notes "..."` (alias of `append`)
+  - `devkit task edit <id> --append-notes "..."` (flag variant for consistency with existing `edit` usage)
 - Multi-append support:
   - Accept multiple `--notes` flags in a single call; append in order.
   - Multiple invocations append again and again, never replacing.
@@ -49,7 +49,7 @@ Non-goals
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Add edit alias: backlog task edit <id> --append-notes "..."
+- [x] #1 Add edit alias: devkit task edit <id> --append-notes "..."
 - [x] #2 If Implementation Notes exists, append with a single blank line between chunks (normalize spacing)
 - [x] #3 If missing, create Implementation Notes section at correct position (after Plan, else AC, else Description, else end)
 - [x] #4 Preserve literal newlines and spacing; do not add timestamps or bullets
