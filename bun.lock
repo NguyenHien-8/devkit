@@ -42,14 +42,6 @@
         "typescript": "7.0.2",
         "yaml": "2.9.1",
       },
-      "optionalDependencies": {
-        "devkit-darwin-arm64": "*",
-        "devkit-darwin-x64": "*",
-        "devkit-linux-arm64": "*",
-        "devkit-linux-x64": "*",
-        "devkit-windows-arm64": "*",
-        "devkit-windows-x64": "*",
-      },
     },
   },
   "trustedDependencies": [
@@ -311,18 +303,6 @@
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.0", "", {}, "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="],
 
     "argparse": ["argparse@2.0.1", "", {}, "sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q=="],
-
-    "devkit-darwin-arm64": ["devkit-darwin-arm64@1.57.4", "", { "os": "darwin", "cpu": "arm64" }, "sha512-roYON7NIWMLnVzxIMG8O7A9E5nx9Sk7VINQ2fdlNsOoYW2I9ykQfwvptWwSa7z5Q6odLSPZT77VXNRJkeq2gfg=="],
-
-    "devkit-darwin-x64": ["devkit-darwin-x64@1.57.4", "", { "os": "darwin", "cpu": "x64" }, "sha512-/YeaB1WzsZYVJw/2FYvGtxkRf0bG16RSoNCO784Qv/cnp4DWssDuQYjey0HSPvrEsWcocQwDHrWg9P6JzXlYlg=="],
-
-    "devkit-linux-arm64": ["devkit-linux-arm64@1.57.4", "", { "os": "linux", "cpu": "arm64" }, "sha512-nO865UkuU/pDlKA+e0Jj4dEnKps8zOHaZCS1sJe6YyTx41a0jSxU+URqiKSveDFLqgqFeTIDSCNBlTDWjVDgaw=="],
-
-    "devkit-linux-x64": ["devkit-linux-x64@1.57.4", "", { "os": "linux", "cpu": "x64" }, "sha512-HngZXajSA83Fmzg32J+U18t1h/xcCkWur2x5g3HPlOHFATveXJFbpP2vXiP8lYvV/MGrfkzpxuI9+phFlhRTkg=="],
-
-    "devkit-windows-arm64": ["devkit-windows-arm64@1.57.4", "", { "os": "win32", "cpu": "arm64" }, "sha512-txS56lZ9aRRLBVcCiIT4nm/QdFiGNjSZAM8cAyGNzHQrcBIRkMGJkKDhlW1ETLN2Nnosv+UZzWHO+oQEgVn55A=="],
-
-    "devkit-windows-x64": ["devkit-windows-x64@1.57.4", "", { "os": "win32", "cpu": "x64" }, "sha512-t8g/hmweO92R2dZvtjxqsTSExkoFMQ8+Rbffnb6GBI7fWUZ5NO8HofMmKUCWQtiDVhuUtyyBRhAVs7A2VqUppQ=="],
 
     "bail": ["bail@2.0.2", "", {}, "sha512-0xO6mYd7JB2YesxDKplafRpsiOzPt9V02ddPCLbY1xYGPOX24NTyN50qnUxgCPcSoYMhKpAuBTjQoRZCAkUDRw=="],
 
