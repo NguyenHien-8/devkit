@@ -3959,6 +3959,27 @@ function chromeButton(label, options = {}) {
   return button;
 }
 
+// shared/markdown.ts
+function markdownTableLines(bodyRows, columns, cell) {
+  const length = Math.max(1, Math.min(8, columns));
+  const row = (value) => "| " + Array.from({ length }, (_, i) => value(i)).join(" | ") + " |";
+  return [
+    row((i) => "Column " + (i + 1)),
+    row(() => "---"),
+    ...Array.from({ length: bodyRows }, () => row(() => cell))
+  ];
+}
+function basicTokenKind(token, lineComment, keywords) {
+  if (token.startsWith(lineComment) || lineComment === "//" && token.startsWith("/*"))
+    return "comment";
+  if (/^['"`]/.test(token))
+    return "string";
+  if (/^\d/.test(token))
+    return "number";
+  if (keywords.has(token))
+    return "keyword";
+}
+
 // engines/groma/src/viewers/source/highlight.ts
 var keywords = new Set([
   "as",
@@ -4020,14 +4041,9 @@ var keywords = new Set([
 ]);
 var tokenPattern = /\/\/.*|\/\*.*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][\w$]*\b/g;
 function tokenKind(token, rest) {
-  if (token.startsWith("//") || token.startsWith("/*"))
-    return "comment";
-  if (/^['"`]/.test(token))
-    return "string";
-  if (/^\d/.test(token))
-    return "number";
-  if (keywords.has(token))
-    return "keyword";
+  const basic = basicTokenKind(token, "//", keywords);
+  if (basic)
+    return basic;
   if (/^[A-Z]/.test(token))
     return "type";
   return /^\s*\(/.test(rest) ? "function" : undefined;
@@ -17447,12 +17463,8 @@ function insertCodeFenceSpec(state, language) {
 \`\`\``, open.length + sample.length);
 }
 function insertTableSpec(state, rows, cols) {
-  const safeCols = Math.max(1, Math.min(8, cols));
-  const safeRows = Math.max(1, Math.min(12, rows));
-  const header = `| ${Array.from({ length: safeCols }, (_, col) => `Column ${col + 1}`).join(" | ")} |`;
-  const divider = `| ${Array.from({ length: safeCols }, () => "---").join(" | ")} |`;
-  const body = Array.from({ length: safeRows }, () => `| ${Array.from({ length: safeCols }, () => "   ").join(" | ")} |`);
-  return insertBlockSpec(state, [header, divider, ...body].join(`
+  const lines = markdownTableLines(Math.max(1, Math.min(12, rows)), cols, "   ");
+  return insertBlockSpec(state, lines.join(`
 `));
 }
 function insertDividerSpec(state) {
@@ -17461,6 +17473,20 @@ function insertDividerSpec(state) {
 function runSpec(view, build) {
   view.dispatch(build(view.state));
   view.focus();
+}
+
+// shared/editor-decorations.ts
+function viewportDecorations(build) {
+  return ViewPlugin.fromClass(class {
+    decorations;
+    constructor(view) {
+      this.decorations = build(view);
+    }
+    update(update) {
+      if (update.docChanged || update.viewportChanged)
+        this.decorations = build(update.view);
+    }
+  }, { decorations: (plugin) => plugin.decorations });
 }
 
 // node_modules/.bun/@lezer+common@1.5.7/node_modules/@lezer/common/dist/index.js
@@ -29112,17 +29138,7 @@ function buildEditorDecorations(view, lookup) {
   return builder.finish();
 }
 function createDecorationPlugin(getLookup) {
-  return ViewPlugin.fromClass(class {
-    decorations;
-    constructor(view) {
-      this.decorations = buildEditorDecorations(view, getLookup());
-    }
-    update(update) {
-      if (update.docChanged || update.viewportChanged) {
-        this.decorations = buildEditorDecorations(update.view, getLookup());
-      }
-    }
-  }, { decorations: (instance) => instance.decorations });
+  return viewportDecorations((view) => buildEditorDecorations(view, getLookup()));
 }
 function extractMediaFiles(files) {
   if (!files || files.length === 0)
@@ -50907,33 +50923,20 @@ var overlapX = (a, b) => a.gx < b.gx + b.w && b.gx < a.gx + a.w;
 var overlapY = (a, b) => a.gy < b.gy + b.d && b.gy < a.gy + a.d;
 var across = (x0, x1, y) => ({ gx: Math.min(x0, x1), gy: y - 0.5, w: Math.abs(x1 - x0), d: 1 });
 var along = (x, y0, y1) => ({ gx: x - 0.5, gy: Math.min(y0, y1), w: 1, d: Math.abs(y1 - y0) });
-function horizontalPaths(a, b, link) {
-  const [west, east] = a.gx <= b.gx ? [a, b] : [b, a];
-  const x0 = west.gx + west.w;
-  const x1 = east.gx;
-  const [cw, ce] = a === west ? [endpoint2(a, link.own), endpoint2(b, link.other)] : [endpoint2(b, link.other), endpoint2(a, link.own)];
-  return [x0 + 0.5, (x0 + x1) / 2, x1 - 0.5].map((x) => [
-    across(x0, x, cw.y),
-    along(x, cw.y, ce.y),
-    across(x, x1, ce.y)
-  ]);
-}
-function verticalPaths(a, b, link) {
-  const [north, south] = a.gy <= b.gy ? [a, b] : [b, a];
-  const y0 = north.gy + north.d;
-  const y1 = south.gy;
-  const [cn, cs] = a === north ? [endpoint2(a, link.own), endpoint2(b, link.other)] : [endpoint2(b, link.other), endpoint2(a, link.own)];
-  return [y0 + 0.5, (y0 + y1) / 2, y1 - 0.5].map((y) => [
-    along(cn.x, y0, y),
-    across(cn.x, cs.x, y),
-    along(cs.x, y, y1)
-  ]);
+function facingPaths(a, b, link, horizontal) {
+  const first = horizontal ? a.gx <= b.gx : a.gy <= b.gy;
+  const [near, far] = first ? [a, b] : [b, a];
+  const start = horizontal ? near.gx + near.w : near.gy + near.d;
+  const end = horizontal ? far.gx : far.gy;
+  const from = endpoint2(near, first ? link.own : link.other);
+  const to = endpoint2(far, first ? link.other : link.own);
+  return [start + 0.5, (start + end) / 2, end - 0.5].map((bend) => horizontal ? [across(start, bend, from.y), along(bend, from.y, to.y), across(bend, end, to.y)] : [along(from.x, start, bend), across(from.x, to.x, bend), along(to.x, bend, end)]);
 }
 function paths(a, b, link) {
   if (overlapY(a, b))
-    return horizontalPaths(a, b, link);
+    return facingPaths(a, b, link, true);
   if (overlapX(a, b))
-    return verticalPaths(a, b, link);
+    return facingPaths(a, b, link, false);
   const ca = endpoint2(a, link.own);
   const cb = endpoint2(b, link.other);
   const ax = ca.x < cb.x ? a.gx + a.w : a.gx;
