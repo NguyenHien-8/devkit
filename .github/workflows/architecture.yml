@@ -99,7 +99,8 @@ jobs:
           NODE
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
+          # The main export reads just this revision. Avoid downloading the Pages archive and all PR refs.
+          fetch-depth: 1
           persist-credentials: false
 
       - uses: actions/setup-node@v7.1.0

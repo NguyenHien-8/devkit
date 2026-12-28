@@ -3,13 +3,13 @@
  * Designed to handle Windows-specific file system quirks and prevent parallel test interference
  */
 
-import type { ChildProcess } from "node:child_process";
+import { type ChildProcess, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { chmod, copyFile, mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, toNamespacedPath } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { $ } from "bun";
 import type { Core } from "../core/devkit.ts";
@@ -281,31 +281,21 @@ export function isWindows(): boolean {
 	return process.platform === "win32";
 }
 
-/** Windows ignores POSIX read bits. Hold only this test file open with sharing disabled. */
+/** Deny content reads on a fresh test file while keeping it visible to directory scans. */
 export async function preventRead(path: string) {
 	if (!isWindows()) {
 		await chmod(path, 0o000);
 		return () => chmod(path, 0o600);
 	}
-	// Own the handle in this process. A child waiting on stdin can release it early on a CI runner.
-	const { dlopen } = await import("bun:ffi");
-	const kernel = dlopen("kernel32.dll", {
-		CreateFileW: { args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"], returns: "u64" },
-		CloseHandle: { args: ["u64"], returns: "i32" },
-	});
-	const name = Buffer.from(`${toNamespacedPath(path)}\0`, "utf16le");
-	// GENERIC_READ, no sharing, OPEN_EXISTING.
-	const handle = kernel.symbols.CreateFileW(name, 0x80000000, 0, null, 3, 0, null);
-	if (handle === 0xffffffffffffffffn) {
-		kernel.close();
-		throw new Error("Could not lock the reference fixture");
-	}
+	// Sharing modes depend on the runner's filesystem. Deny only FILE_READ_DATA
+	// to this user's SID so both Bun and the spawned CLI see an access error.
+	const identity = execFileSync("whoami.exe", ["/user", "/fo", "csv", "/nh"], { encoding: "utf8" });
+	const sid = identity.match(/S-1-\d+(?:-\d+)+/)?.[0];
+	if (!sid) throw new Error("Could not determine the Windows test user's SID");
+	const principal = `*${sid}`;
+	execFileSync("icacls.exe", [path, "/deny", `${principal}:(RD)`]);
 	return () => {
-		try {
-			if (!kernel.symbols.CloseHandle(handle)) throw new Error("Could not release the reference fixture");
-		} finally {
-			kernel.close();
-		}
+		execFileSync("icacls.exe", [path, "/remove:d", principal]);
 	};
 }
 
