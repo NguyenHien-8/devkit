@@ -50,12 +50,7 @@
       ]
     }
   ],
-  "workSources": [
-    {
-      "id": "devkit",
-      "version": "1.54.0"
-    }
-  ],
+  "workSources": [],
   "exclude": [
     "/scripts/",
     "/src/test/"

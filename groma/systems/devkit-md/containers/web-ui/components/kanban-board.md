@@ -40,6 +40,14 @@ groma:
     - scanner: typescript
       file: src/web/lib/use-milestone-lanes.ts
       symbol: useMilestoneLanes
+    - scanner: react
+      file: src/web/components/MilestoneLanes.tsx
+    - scanner: typescript
+      file: src/web/components/MilestoneLanes.tsx
+      symbol: MilestoneLanes
+    - scanner: typescript
+      file: src/web/lib/use-lane-mode.ts
+      symbol: useLaneMode
 description: Drag-and-drop board with status columns and milestone lanes
 ---
 
@@ -54,3 +62,9 @@ The Board layout of the Tasks page: a column per status and optional milestone l
 | [src/web/components/TaskCard.tsx](../../../../../../src/web/components/TaskCard.tsx) | [src/web/components/SubtaskTree.tsx](../../../../../../src/web/components/SubtaskTree.tsx) | Nests subtasks | In-process call |
 | [src/web/components/TaskCard.tsx](../../../../../../src/web/components/TaskCard.tsx) | [src/web/components/PriorityBars.tsx](../../../../../../src/web/components/PriorityBars.tsx) | Shows task marks | In-process call |
 | [src/web/components/Board.tsx](../../../../../../src/web/components/Board.tsx) | [src/core/task-completion.ts](../../../../../../src/core/task-completion.ts) | Checks open criteria | Shared code |
+
+## Derived relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/web/components/MilestoneLanes.tsx](../../../../../../src/web/components/MilestoneLanes.tsx) | [src/web/components/WorkspaceBoard.tsx](../../../../../../src/web/components/WorkspaceBoard.tsx) | Invokes supplied callbacks: projectOf, renderColumns | react |

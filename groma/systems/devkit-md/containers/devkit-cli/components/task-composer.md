@@ -22,3 +22,11 @@ A keyboard-driven form for a new task or draft: title, description, due date, st
 | --- | --- | --- | --- |
 | [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | [src/utils/task-type-config.ts](../../../../../../src/utils/task-type-config.ts) | Reads field choices | In-process call |
 | [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | Uses shared popups | In-process call |
+
+## Derived relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | Invokes supplied callback: persist | typescript |
+| [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | [src/ui/views/drafts-view.ts](../../../../../../src/ui/views/drafts-view.ts) | Invokes supplied callback: persist | typescript |
+| [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | [src/ui/views/overview-view.ts](../../../../../../src/ui/views/overview-view.ts) | Invokes supplied callback: persist | typescript |

@@ -1,6 +1,6 @@
 ---
 type: C4 Component
-title: Groma map
+title: Architecture host
 status: stable
 groma:
   id: groma-map
@@ -12,16 +12,15 @@ groma:
       file: src/server/groma-themes.ts
     - scanner: typescript
       file: src/types/groma.ts
-  technology: groma CLI, HTTP
-description: Runs Groma's map viewer for the browser app
+  technology: Bun, TypeScript
+description: Mounts the engine in the DevKit web server
 ---
 
-The Architecture page needs the Groma command line tool. This part finds it, can install it with bun or npm when only this machine can reach the server, and starts `groma web` on a local port when the map is first opened. It passes the page's requests on to that process, gives Groma DevKit's light and dark colors and stops it with the server. Groma asks it for the project's tasks, using a token made for that run, so the map can show which work touches which part.
+The server mounts the project router under /plugins/groma/ on first use. It matches workspace projects by checkout path, passes theme files and supplies the work source for each project. Shutdown closes the router and its watchers and releases temporary theme files.
 
 ## Relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/server/groma-plugin.ts](../../../../../../src/server/groma-plugin.ts) | [Groma](../../../../../externals/groma.md "groma") | Runs the map viewer | groma CLI, HTTP |
-| [src/server/groma-plugin.ts](../../../../../../src/server/groma-plugin.ts) | [src/core/workspace.ts](../../../../../../src/core/workspace.ts) | Loads project tasks | In-process call |
-| [src/server/groma-plugin.ts](../../../../../../src/server/groma-plugin.ts) | [src/file-system/watch-project-records.ts](../../../../../../src/file-system/watch-project-records.ts) | Watches for task changes | In-process call |
+| [src/server/groma-plugin.ts](../../../../../../src/server/groma-plugin.ts) | [engines/groma/index.ts](../../../../../../engines/groma/index.ts) | Creates the embedded architecture router | In-process call |
+| [src/server/groma-plugin.ts](../../../../../../src/server/groma-plugin.ts) | [src/core/architecture-work.ts](../../../../../../src/core/architecture-work.ts) | Creates a work source for each mounted project | In-process call |

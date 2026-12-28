@@ -16,3 +16,4 @@ description: Reads, watches, searches and measures project data for every interf
 - [Statistics](../systems/devkit-md/containers/devkit-cli/components/statistics.md "statistics")
 - [Change watching](../systems/devkit-md/containers/devkit-cli/components/change-watching.md "change-watching")
 - [Project overview](../systems/devkit-md/containers/devkit-cli/components/overview.md "overview")
+- [Architecture work source](../systems/devkit-md/containers/devkit-cli/components/architecture-work.md "architecture-work")

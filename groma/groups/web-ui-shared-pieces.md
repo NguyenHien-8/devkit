@@ -15,3 +15,4 @@ description: Controls, marks, charts, editors and texts that several pages use
 - [Markdown editor](../systems/devkit-md/containers/web-ui/components/markdown-editor.md "markdown-editor")
 - [Charts](../systems/devkit-md/containers/web-ui/components/charts.md "charts")
 - [Translations](../systems/devkit-md/containers/web-ui/components/translations.md "translations")
+- [Task motion](../systems/devkit-md/containers/web-ui/components/task-motion.md "task-motion")

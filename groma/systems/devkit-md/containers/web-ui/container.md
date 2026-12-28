@@ -6,7 +6,7 @@ groma:
   id: web-ui
   parent: devkit-md
   technology: React, React Router, Tailwind CSS
-description: Browser app for the board, task editing, milestones, docs and settings
+description: Browser app for tasks, milestones, documentation, architecture and settings
 ---
 
-A single-page app bundled into the executable and served by `devkit browser`. It talks only to the local web server: JSON over HTTP for reads and changes, and a WebSocket that says when tasks, milestones or config changed so views refresh in place. The same app can be exported as a read-only site that needs no server. Desktop first, with best-effort narrow-screen layouts.
+The React application shares navigation, search, project selection and theme across pages. It reads and edits project records over HTTP and receives updates over WebSocket. The Architecture page embeds the map on the same origin and exchanges task navigation with the renderer. A read-only project snapshot can also be exported.

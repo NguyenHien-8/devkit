@@ -10,4 +10,4 @@ description: Serves the web app, its static export and the Groma map
 
 - [Web server](../systems/devkit-md/containers/devkit-cli/components/web-server.md "web-server")
 - [Site export](../systems/devkit-md/containers/devkit-cli/components/site-export.md "site-export")
-- [Groma map](../systems/devkit-md/containers/devkit-cli/components/groma-map.md "groma-map")
+- [Architecture host](../systems/devkit-md/containers/devkit-cli/components/groma-map.md "groma-map")

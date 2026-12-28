@@ -35,7 +35,7 @@ groma:
 description: Parses devkit commands and runs them against the core
 ---
 
-`src/cli.ts` registers the commands for tasks, drafts, docs, decisions, milestones, the board, search, config, doctor, cleanup, the browser, statistics and instructions. It finds the project or workspace, checks the flags and calls the core. In a terminal it opens the terminal app; with `--plain` or `--json`, or in a pipe, it prints text. It also handles structured help, paging, the interactive create and edit wizards, the landing text and shell completion.
+The CLI resolves the active project, validates flags and dispatches task, draft, milestone, document, decision, workspace and architecture commands. It also starts the terminal and browser, handles command help and completion, and supports plain text and JSON output for automation.
 
 ## Relationships
 
@@ -63,3 +63,5 @@ description: Parses devkit commands and runs them against the core
 | [src/cli.ts](../../../../../../src/cli.ts) | [src/board.ts](../../../../../../src/board.ts) | Exports the board | devkit board export |
 | [src/cli.ts](../../../../../../src/cli.ts) | [src/ui/markdown-document.ts](../../../../../../src/ui/markdown-document.ts) | Opens a Markdown file | devkit doc view |
 | [src/cli.ts](../../../../../../src/cli.ts) | [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | Opens one task | devkit task view |
+| [src/cli.ts](../../../../../../src/cli.ts) | [engines/groma/index.ts](../../../../../../engines/groma/index.ts) | Runs devkit architecture commands | In-process call |
+| [src/cli.ts](../../../../../../src/cli.ts) | [src/core/architecture-work.ts](../../../../../../src/core/architecture-work.ts) | Provides task data for terminal maps | In-process call |

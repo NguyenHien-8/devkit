@@ -68,6 +68,7 @@ The Tasks page keeps its layout, search and filters in the address, so a link sh
 | [src/web/components/TaskList.tsx](../../../../../../src/web/components/TaskList.tsx) | [src/web/components/StatusMark.tsx](../../../../../../src/web/components/StatusMark.tsx) | Shows task marks | In-process call |
 | [src/web/components/TaskFilterPanel.tsx](../../../../../../src/web/components/TaskFilterPanel.tsx) | [src/web/components/ui/SelectPopover.tsx](../../../../../../src/web/components/ui/SelectPopover.tsx) | Picks filter values | In-process call |
 | [src/web/components/TasksPage.tsx](../../../../../../src/web/components/TasksPage.tsx) | [src/utils/task-search.ts](../../../../../../src/utils/task-search.ts) | Filters tasks | Shared code |
+| [src/web/components/TasksPage.tsx](../../../../../../src/web/components/TasksPage.tsx) | [src/web/components/TaskMotion.tsx](../../../../../../src/web/components/TaskMotion.tsx) | Animates task status changes | React |
 
 ## Derived relationships
 

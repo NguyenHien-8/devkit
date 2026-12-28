@@ -66,6 +66,9 @@ groma:
       symbol: openTextPopup
     - scanner: typescript
       file: src/ui/milestone-title.ts
+    - scanner: typescript
+      file: src/ui/components/completion-prompt.ts
+      symbol: saveWithCompletionPrompt
   technology: neo-neo-bblessed
 description: Shared screens, lists, popups and formatting for the terminal UI
 ---
@@ -83,4 +86,3 @@ Building blocks the terminal views share: screen setup and input handling, the c
 | [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | Invokes supplied callback: onDismiss | typescript |
 | [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/task-flow.ts](../../../../../../src/ui/components/task-flow.ts) | Invokes supplied callbacks: onDismiss, onHelpClick | typescript |
 | [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/task-questions.ts](../../../../../../src/ui/components/task-questions.ts) | Invokes supplied callbacks: onDismiss, onHelpClick | typescript |
-| [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/text-popup.ts](../../../../../../src/ui/components/text-popup.ts) | Invokes supplied callback: onDismiss | typescript |

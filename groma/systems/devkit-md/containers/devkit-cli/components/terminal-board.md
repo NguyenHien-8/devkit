@@ -15,6 +15,10 @@ groma:
       symbol: updateReadmeWithBoard
     - scanner: typescript
       file: src/ui/components/board-column.ts
+    - scanner: typescript
+      file: src/ui/components/board-lanes.ts
+    - scanner: typescript
+      file: src/ui/components/lane-rows.ts
   technology: neo-neo-bblessed
 description: Kanban board in the terminal, plus its Markdown export
 ---
@@ -38,4 +42,4 @@ The Kanban tab, which `devkit board` opens directly: status columns, optional mi
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | Invokes supplied callbacks: createTask, onFilterChange, onQuit, onTaskSelect, subscribeUpdates | typescript |
+| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | Invokes supplied callbacks: createTask, onFilterChange, onTaskSelect, subscribeUpdates | typescript |

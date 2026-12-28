@@ -9,4 +9,4 @@ groma:
 description: DevKit commands, terminal interface and local web server
 ---
 
-One executable supports commands, a terminal interface and a local web server. A command such as `devkit task create` runs and exits. `devkit board` opens the interactive board. `devkit browser` starts the HTTP and WebSocket server that serves the bundled web app, and `devkit browser export` writes that app as a static site. Each entry point uses the project core for validation, identity and Markdown storage.
+One executable runs commands, the terminal board and the local web server. The devkit architecture command group and the browser share the embedded Groma engine. Language scanners are optional plugins pinned by the project. The browser and architecture export commands create read-only sites.

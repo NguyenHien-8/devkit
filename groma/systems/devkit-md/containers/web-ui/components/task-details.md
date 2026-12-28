@@ -69,6 +69,9 @@ groma:
       symbol: TaskFileViewer
     - scanner: typescript
       file: src/web/lib/code-tokens.ts
+    - scanner: typescript
+      file: src/web/lib/completion-prompt.ts
+      symbol: saveWithCompletionPrompt
 description: One task reader and editor for the panel and full page
 ---
 

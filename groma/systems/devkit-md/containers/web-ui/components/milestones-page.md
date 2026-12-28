@@ -30,6 +30,11 @@ groma:
       file: src/web/hooks/useMilestoneActions.tsx
     - scanner: typescript
       file: src/web/hooks/useMilestoneActions.tsx
+    - scanner: typescript
+      file: src/web/lib/workspace-milestones.ts
+    - scanner: typescript
+      file: src/web/lib/use-workspace-milestones.ts
+      symbol: useWorkspaceMilestones
 description: Plan milestones and move tasks between them
 ---
 
@@ -49,5 +54,4 @@ Lists active, completed and archived milestones with their due date, progress an
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/MilestoneDialog.tsx](../../../../../../src/web/components/MilestoneDialog.tsx) | [src/web/hooks/useMilestoneActions.tsx](../../../../../../src/web/hooks/useMilestoneActions.tsx) | Invokes supplied callback: onSave | react |
 | [src/web/components/MilestonesPage.tsx](../../../../../../src/web/components/MilestonesPage.tsx) | [src/web/App.tsx](../../../../../../src/web/App.tsx) | Invokes supplied callback: onRefreshData | react |
