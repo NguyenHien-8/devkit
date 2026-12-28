@@ -9,7 +9,7 @@ import { realpathSync } from "node:fs";
 import { chmod, copyFile, mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { $ } from "bun";
 import type { Core } from "../core/devkit.ts";
@@ -287,15 +287,21 @@ export async function preventRead(path: string) {
 		await chmod(path, 0o000);
 		return () => chmod(path, 0o600);
 	}
+	// Git Bash puts GNU whoami ahead of Windows whoami on PATH. Only the latter supports /user.
+	const systemRoot = process.env.SystemRoot ?? process.env.SYSTEMROOT ?? process.env.WINDIR;
+	if (!systemRoot || !isAbsolute(systemRoot)) throw new Error("Cannot locate the Windows system directory");
+	const system32 = join(systemRoot, "System32");
+	const icacls = join(system32, "icacls.exe");
+
 	// Sharing modes depend on the runner's filesystem. Deny only FILE_READ_DATA
 	// to this user's SID so both Bun and the spawned CLI see an access error.
-	const identity = execFileSync("whoami.exe", ["/user", "/fo", "csv", "/nh"], { encoding: "utf8" });
+	const identity = execFileSync(join(system32, "whoami.exe"), ["/user", "/fo", "csv", "/nh"], { encoding: "utf8" });
 	const sid = identity.match(/S-1-\d+(?:-\d+)+/)?.[0];
 	if (!sid) throw new Error("Could not determine the Windows test user's SID");
 	const principal = `*${sid}`;
-	execFileSync("icacls.exe", [path, "/deny", `${principal}:(RD)`]);
+	execFileSync(icacls, [path, "/deny", `${principal}:(RD)`]);
 	return () => {
-		execFileSync("icacls.exe", [path, "/remove:d", principal]);
+		execFileSync(icacls, [path, "/remove:d", principal]);
 	};
 }
 
