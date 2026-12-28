@@ -288,7 +288,7 @@ jobs:
 
       - name: Export read-only DevKit 2.0 site
         shell: bash
-        run: bun src/cli.ts browser export devkit-site
+        run: bun src/cli.ts browser export devkit-site --architecture-map "../architecture/$GROMA_THEME/"
 
       - uses: actions/upload-artifact@v7.0.2
         with:

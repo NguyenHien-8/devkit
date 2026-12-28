@@ -35,9 +35,7 @@ interface TaskFileListProps {
 	/**
 	 * Present while the task is being read on a live server. Each path is then a link that shows the file in the
 	 * viewer in place of the task text, the row of `viewedFile` (the file the viewer shows) is marked, and each path
-	 * has an Open in editor button. Each architecture element and flow links to the map. Without it, paths, elements
-	 * and flows are plain text: while editing or creating a task and in a static export, which has no server to read
-	 * files from.
+	 * has an Open in editor button. Published maps can link elements and flows without file access.
 	 */
 	fileViewer?: { viewedFile: string | null };
 }
@@ -55,7 +53,7 @@ function linkedRecord(item: string, documents: LinkedDocumentSummary[] = []) {
 }
 
 /**
- * Each entry is displayed by its kind. A record, a URL and, on a live read, a file or an architecture element or flow
+ * Each entry is displayed by its kind. A record, a URL, an available file or a published architecture element or flow
  * are links; text never is. Only files can open in an editor.
  */
 export default function TaskFileList({
@@ -70,7 +68,7 @@ export default function TaskFileList({
 	scrolls = false,
 	fileViewer,
 }: TaskFileListProps) {
-	const { apiClient, sections } = useBrowserAccess();
+	const { apiClient, sections, snapshot } = useBrowserAccess();
 	const { t } = useI18n();
 	const editor = useOpenInEditor();
 
@@ -93,7 +91,7 @@ export default function TaskFileList({
 						const item = entry.value;
 						const record = entry.kind === "record" ? linkedRecord(item, documents) : undefined;
 						const file = fileViewer !== undefined && entry.kind === "path";
-						const onMap = fileViewer !== undefined && (entry.kind === "element" || entry.kind === "flow");
+						const onMap = (fileViewer !== undefined || Boolean(snapshot?.architectureMap && !onAdd && !onRemove)) && (entry.kind === "element" || entry.kind === "flow");
 						const isViewed = file && fileViewer.viewedFile === item;
 						return (
 							<li

@@ -14,6 +14,7 @@ import { BrowserAccessProvider } from "../web/contexts/BrowserAccessContext.tsx"
 import { I18nProvider } from "../web/contexts/I18nContext.tsx";
 import { ThemeProvider } from "../web/contexts/ThemeContext.tsx";
 import { WorkspaceProvider } from "../web/contexts/WorkspaceContext.tsx";
+import type { BrowserSnapshot } from "../web/lib/browser-snapshot.ts";
 import { overviewTaskProject } from "../web/lib/task-links.ts";
 
 const originalFetch = globalThis.fetch;
@@ -404,6 +405,45 @@ describe("Architecture navigation and Groma onboarding states", () => {
 		);
 		expect(document.querySelector("iframe")).toBeNull();
 		expect(document.querySelector('[role="alert"]')).not.toBeNull();
+	});
+
+	it("embeds a published map with task pins and flow links without a server", async () => {
+		const snapshot = {
+			version: "1", architectureMap: "../architecture/auto/", config: { statuses: ["Open", "Done"] },
+			tasks: [{ id: "DEV-1", title: "Example", status: "Open", references: ["flow:signup"] }],
+		} as BrowserSnapshot;
+		const requests: string[] = [];
+		globalThis.fetch = (async (input) => {
+			requests.push(String(input));
+			return Response.json({});
+		}) as typeof fetch;
+		await renderWithProviders(
+			<BrowserAccessProvider snapshot={snapshot}>
+				<SideNavigation />
+				<TaskFileList title="References" items={[{ value: "signup", kind: "flow" }]} emptyText="" entryName="reference" />
+				<ArchitecturePage />
+			</BrowserAccessProvider>, "light", "/architecture?component=api",
+		);
+		expect(document.querySelector('a[href="/architecture"]')).not.toBeNull();
+		expect(document.querySelector('a[href="/architecture?flow=signup"]')).not.toBeNull();
+		const frame = document.querySelector("iframe")!;
+		expect(frame.getAttribute("src")).toContain("../architecture/auto/?embed=devkit");
+		expect(frame.src).toContain("theme=light");
+		expect(frame.src).toContain("component=api");
+		const messages: unknown[] = [];
+		frame.contentWindow!.postMessage = (value: unknown) => { messages.push(value); };
+		await act(async () => { frame.dispatchEvent(new window.Event("load")); });
+		expect(messages).toContainEqual(expect.objectContaining({ devkitPublishedWork: expect.objectContaining({
+			items: [expect.objectContaining({ id: "DEV-1" })],
+		}) }));
+		expect(requests.some(url => url.includes("/api/groma"))).toBe(false);
+	});
+
+	it("hides Architecture for snapshots without a map", async () => {
+		await renderWithProviders(<BrowserAccessProvider snapshot={{ version: "1", tasks: [], config: { projectName: "Demo", statuses: [], labels: [], dateFormat: "yyyy-mm-dd" } }}>
+			<SideNavigation />
+		</BrowserAccessProvider>);
+		expect(document.querySelector('a[href="/architecture"]')).toBeNull();
 	});
 
 	it("always shows Architecture in SideNavigation on live sessions", async () => {

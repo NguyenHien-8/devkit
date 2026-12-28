@@ -5887,16 +5887,24 @@ addHelpSchema(browserCmd.command("export <directory>"), {
 	examples: ["devkit browser export public/devkit", "devkit browser export public/devkit --tasks --milestones"],
 })
 	.description("export the browser as a read-only static site")
+	.option("--architecture-map <directory>", "embed a separately published map at a relative directory URL")
 	.option("--tasks", "include tasks and task statistics")
 	.option("--docs", "include documents")
 	.option("--decisions", "include decisions")
 	.option("--milestones", "include milestones")
 	.action(async (directory: string, options: BrowserExportSections) => {
 		try {
+			const { architectureMap } = options;
+			if (
+				architectureMap !== undefined &&
+				!/^(?:\.\.?\/)*(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\/?$/.test(architectureMap)
+			)
+				throw new Error("--architecture-map requires a relative directory such as ../architecture/auto/");
 			const sections =
 				options.tasks || options.docs || options.decisions || options.milestones
 					? options
-					: { tasks: true, docs: true, decisions: true, milestones: true };
+					: { tasks: true, docs: true, decisions: true, milestones: true, architectureMap };
+			if (architectureMap && !sections.tasks) throw new Error("--architecture-map requires tasks");
 			const cwd = await requireProjectRoot();
 			const core = new Core(cwd);
 			if (sections.tasks && (await printTaskIntegrityWarnings(core))) return;

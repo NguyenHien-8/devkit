@@ -3,7 +3,7 @@ import { createComparisonControl } from './comparison/control.ts'
 import { createProjectSettings } from './settings/control.ts'
 import { createProjectReview } from './review/control.ts'
 import type { AnnotatedElement, ArchitectureDraft, WorkItem } from '../../types.ts'
-import { elementWorkGroups, touchedElements, type WorkPin } from '../../work/pins.ts'
+import { pinsOf, elementWorkGroups, touchedElements, type WorkPin } from '../../work/pins.ts'
 import type { FlowRef } from '../flows.ts'
 import { createAddControl } from './chrome/add.ts'
 import { createEmptyState } from './chrome/empty.ts'
@@ -493,6 +493,14 @@ function paintWorld(): void {
 }
 const embedBridge = bindEmbeddedHost(window, {
   camera, savedCamera: reload?.camera, openView,
+  publishedWork(snapshot) {
+    if (boot.delivery.kind !== 'published' || boot.comparison) return
+    applyWork({
+      workGeneration: boot.workGeneration + 1,
+      work: snapshot,
+      pins: pinsOf(snapshot.items, world, snapshot.statuses.at(-1), snapshot.defaultStatus),
+    })
+  },
   clearTask: () => { activeTaskIds = []; paintViewState() }, setTheme: mode => themeControl.select(mode, false),
 })
 paintWorld()

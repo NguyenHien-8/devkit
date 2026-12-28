@@ -1,5 +1,5 @@
 import { localTaskId } from '../../supergraph-id.ts'
-import type { WorkItem } from '../../types.ts'
+import type { WorkItem, WorkSnapshot } from '../../types.ts'
 import type { Camera } from './iso/camera/camera.ts'
 import type { createCameraSession } from './iso/camera/session.ts'
 import { devkitOwnsSearch } from './url.ts'
@@ -86,12 +86,15 @@ export function bindEmbeddedHost(
     camera: MapCamera
     savedCamera?: Camera
     openView: (search: string) => void
+    publishedWork?: (work: WorkSnapshot) => void
     clearTask: () => void
     setTheme?: (mode: string) => void
   },
 ): EmbeddedHostBridge {
   listenForEmbeddedViews(page, options.openView)
   if (!isDevKitMap(page)) return { openTask: () => false }
+  // Static HTML is shared by the standalone URL and the embedded board.
+  if (page.document?.body) page.document.body.dataset.embed = 'devkit'
   if (options.savedCamera) {
     options.camera.track(options.savedCamera)
     options.camera.touched = true
@@ -100,7 +103,8 @@ export function bindEmbeddedHost(
 
   page.addEventListener('message', event => {
     if (event.source !== page.parent || event.origin !== page.location.origin) return
-    const data = event.data as { gromaTheme?: unknown; gromaClearTask?: unknown } | null
+    const data = event.data as { devkitPublishedWork?: WorkSnapshot; gromaTheme?: unknown; gromaClearTask?: unknown } | null
+    if (data?.devkitPublishedWork) options.publishedWork?.(data.devkitPublishedWork)
     if (typeof data?.gromaTheme === 'string') {
       options.setTheme?.(data.gromaTheme)
       for (const anchor of page.document.querySelectorAll<HTMLAnchorElement>('.header-home[href]')) {

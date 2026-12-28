@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { architectureSnapshot } from "../../core/architecture-snapshot";
 import type { GromaProjectLink, GromaStatusResponse } from "../../types/groma";
 import { subtreeProjectsOfScope } from "../../utils/subproject-tree";
 import { useAddressBarLocation } from "../contexts/AddressBarLocationContext";
@@ -16,7 +17,9 @@ import { ArchitectureIcon } from "./ui/icons";
 
 const GROMA_PLUGIN_PREFIX = "/plugins/groma";
 
-function gromaThemeId(theme: "light" | "dark"): string {
+function gromaThemeId(theme: "light" | "dark", published: boolean): string {
+	// Only the live server supplies the custom DevKit themes.
+	if (published) return theme;
 	return theme === "dark" ? "devkit-dark" : "devkit-light";
 }
 
@@ -116,7 +119,7 @@ function useGromaTaskDock(iframeRef: RefObject<HTMLIFrameElement | null>, dock: 
 export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	const { theme } = useTheme();
 	const { t } = useI18n();
-	const { canSearch } = useBrowserAccess();
+	const { canSearch, snapshot } = useBrowserAccess();
 	const workspace = useWorkspace();
 	const location = useAddressBarLocation();
 	const navigate = useNavigate();
@@ -131,7 +134,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	const mapPage = openTask ? pageBeneath(location, overviewProject) : location;
 
 	const [status, setStatus] = useState<GromaStatusResponse | null>(null);
-	const [loadingStatus, setLoadingStatus] = useState(true);
+	const [loadingStatus, setLoadingStatus] = useState(!snapshot);
 	const [setupStarted, setSetupStarted] = useState(false);
 
 	const loadStatus = useCallback(async () => {
@@ -148,8 +151,8 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 	useEffect(() => {
 		setSetupStarted(false);
-		void loadStatus();
-	}, [loadStatus]);
+		if (!snapshot) void loadStatus();
+	}, [loadStatus, snapshot]);
 
 	const handleStartSetup = () => {
 		initialThemeRef.current = theme;
@@ -165,24 +168,24 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	const shouldShowIframe = !loading && !missingProject && !needsSetup;
 
 	const iframeSrc = useMemo(() => {
-		const path = mountKey
+		const path = snapshot?.architectureMap?.replace(/\/?$/, "/") ?? (mountKey
 			? `${GROMA_PLUGIN_PREFIX}/projects/${encodeURIComponent(mountKey)}/`
-			: `${GROMA_PLUGIN_PREFIX}/`;
+			: `${GROMA_PLUGIN_PREFIX}/`);
 		const params = new URLSearchParams({
 			embed: "devkit",
 			...(canSearch && { search: "devkit" }),
-			theme: gromaThemeId(initialThemeRef.current),
+			theme: gromaThemeId(initialThemeRef.current, Boolean(snapshot)),
 		});
 		return `${path}?${params}${mapSelection ? `&${mapSelection}` : ""}`;
-	}, [mountKey, setupStarted, mapSelection, canSearch]);
+	}, [snapshot, mountKey, setupStarted, mapSelection, canSearch]);
 
 	// Safari paints the iframe white before its styles arrive. Keep the themed panel visible and the map sized.
 	const frameReady = loadedFrame?.src === iframeSrc;
 	useGromaTaskDock(iframeRef, frameReady ? loadedFrame.dock : null, openTask?.presentation === "panel");
 
 	const syncIframeTheme = useCallback(() => {
-		iframeRef.current?.contentWindow?.postMessage({ gromaTheme: gromaThemeId(theme) }, window.location.origin);
-	}, [theme]);
+		iframeRef.current?.contentWindow?.postMessage({ gromaTheme: gromaThemeId(theme, Boolean(snapshot)) }, window.location.origin);
+	}, [theme, snapshot]);
 
 	useEffect(() => {
 		if (!shouldShowIframe) {
@@ -204,7 +207,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 	useEffect(() => {
 		const handleMessage = (event: MessageEvent<GromaOpenTaskMessage>) => {
-			if (event.origin !== window.location.origin || !event.data || typeof event.data !== "object") return;
+			if (event.origin !== window.location.origin || event.source !== iframeRef.current?.contentWindow || !event.data || typeof event.data !== "object") return;
 
 			if (event.data.gromaOpenTask) {
 				const { taskId, projectKey } = event.data.gromaOpenTask;
@@ -265,7 +268,11 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 			src={iframeSrc}
 			style={{ visibility: frameReady ? "visible" : "hidden" }}
 			onLoad={({ currentTarget }) => {
-				const dock = currentTarget.contentDocument?.getElementById("details-dock") ?? null;
+				if (snapshot?.architectureMap && snapshot.tasks) {
+					const devkitPublishedWork = architectureSnapshot({ tasks: snapshot.tasks, config: snapshot.config });
+					currentTarget.contentWindow?.postMessage({ devkitPublishedWork }, window.location.origin);
+				}
+ const dock = currentTarget.contentDocument?.getElementById("details-dock") ?? null;
 				setLoadedFrame({ src: iframeSrc, dock });
 				syncIframeTheme();
 			}}

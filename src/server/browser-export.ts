@@ -18,7 +18,9 @@ import browserBundle from "../web/index.html";
 import { BROWSER_SNAPSHOT_ID, type BrowserSnapshot, type PublishedTaskLinks } from "../web/lib/browser-snapshot.ts";
 import { copyBrowserAttachments } from "./browser-export-assets.ts";
 
-export type BrowserExportSections = Partial<Record<"tasks" | "docs" | "decisions" | "milestones", boolean>>;
+export type BrowserExportSections = Partial<Record<"tasks" | "docs" | "decisions" | "milestones", boolean>> & {
+	architectureMap?: string;
+};
 
 function publishedConfig(config: DevKitConfig, sections: BrowserExportSections): DevKitConfig {
 	return {
@@ -142,6 +144,7 @@ async function loadBrowserSnapshot(
 	return {
 		version,
 		config: publishedConfig(config, sections),
+		architectureMap: sections.architectureMap,
 		tasks: taskData?.tasks,
 		archivedDependencyStatuses: taskData?.archivedDependencyStatuses,
 		taskLinks: taskData && (await publishedTaskLinks(core, taskData.activeTasks, config.statuses, docs, decisions)),

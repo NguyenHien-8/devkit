@@ -5,6 +5,7 @@ import { type BrowserSnapshot, browserSnapshot } from "../lib/browser-snapshot.t
 const fullSections = { tasks: true, docs: true, decisions: true, milestones: true };
 const BrowserAccessContext = createContext({
 	canWrite: true,
+ snapshot: undefined as BrowserSnapshot | undefined,
 	workspaceRecords: false,
 	sections: fullSections,
 	projectId: undefined as string | undefined,
@@ -37,7 +38,7 @@ export function BrowserAccessProvider({
 				milestones: snapshot.milestones !== undefined,
 			}
 		: workspaceRecords ? { tasks: false, docs: true, decisions: true, milestones: false } : fullSections;
-	const access = { canWrite: !snapshot, workspaceRecords, sections, projectId, apiClient: client };
+	const access = { snapshot, canWrite: !snapshot, workspaceRecords, sections, projectId, apiClient: client };
 	return <BrowserAccessContext.Provider value={access}>{children}</BrowserAccessContext.Provider>;
 }
 

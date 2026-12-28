@@ -17,6 +17,7 @@ export type PublishedTaskLinks = Partial<
 
 export interface BrowserSnapshot {
 	version: string;
+	architectureMap?: string;
 	config: DevKitConfig;
 	tasks?: Task[];
 	taskLinks?: Record<string, PublishedTaskLinks>;

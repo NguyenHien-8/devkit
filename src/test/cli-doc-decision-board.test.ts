@@ -54,8 +54,11 @@ describe("CLI Integration", () => {
 			expect(data).not.toContain(TEST_DIR);
 			return JSON.parse(data);
 		};
-		await $`bun ${CLI_PATH} browser export ${output} --tasks --docs --decisions`.cwd(TEST_DIR).quiet();
+		await $`bun ${CLI_PATH} browser export ${output} --tasks --docs --decisions --architecture-map ../architecture/auto/`
+			.cwd(TEST_DIR)
+			.quiet();
 		const published = await snapshot();
+		expect(published.architectureMap).toBe("../architecture/auto/");
 		expect(published.decisions[0].title).toBe("Main rule");
 		const detail = await new ApiClient({}, published).fetchTask("TASK-2");
 		expect(detail.readiness.isBlocked).toBe(true);
@@ -68,6 +71,7 @@ describe("CLI Integration", () => {
 		expect(detail.resolvedDocuments?.[0]?.title).toBe("Original guide");
 		await $`bun ${CLI_PATH} browser export ${output} --tasks`.cwd(TEST_DIR).quiet();
 		const tasksOnly = JSON.stringify(await snapshot());
+		expect(tasksOnly).not.toContain("architectureMap");
 		expect(tasksOnly).not.toMatch(/(Original|Main) (guide|rule)/);
 		core.disposeContentStore();
 	});

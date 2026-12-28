@@ -131,7 +131,7 @@ const SideNavigation = memo(function SideNavigation({
 	const workspace = useWorkspace();
 	const inWorkspace = workspace !== null;
 	const selectedProject = workspace?.projects.find(project => project.id === workspace.selectedId);
-	const { canWrite, sections, canSearch } = useBrowserAccess();
+	const { canWrite, sections, canSearch, snapshot } = useBrowserAccess();
 	const { t } = useI18n();
 	const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
 		const saved = localStorage.getItem('sideNavCollapsed');
@@ -202,7 +202,7 @@ const SideNavigation = memo(function SideNavigation({
 		path: APP_PAGES.drafts.path, label: t(APP_PAGES.drafts.labelKey), Icon: Icons.Draft, visible: canWrite,
 		count: inWorkspace ? countBadge(selectedProject?.draftCount, t('nav.nounDraft')) : null,
 	};
-	const showArchitecture = canWrite;
+	const showArchitecture = canWrite || Boolean(snapshot?.architectureMap);
 	const pageLinks: Array<{ path: string; label: string; Icon: ComponentType; visible: boolean; end?: boolean; count?: ReactNode }> = [
 		{ path: APP_PAGES.overview.path, label: t(APP_PAGES.overview.labelKey), Icon: Icons.Overview, visible: canWrite && sections.tasks, end: true, count: overviewCount },
 		{ path: tasksPath, label: t(APP_PAGES.tasks.labelKey), Icon: Icons.Tasks, visible: sections.tasks, count: countBadge(taskCount, t('nav.nounTask')) },
