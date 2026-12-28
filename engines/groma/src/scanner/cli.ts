@@ -1,4 +1,6 @@
 import type { Command } from 'commander'
+import { readGromaConfig } from '../config.ts'
+import { parseScannerSource } from './modules/package.ts'
 import { updateNpmScanners } from './modules/inventory.ts'
 import { scanRepository } from '../scanner.ts'
 import { parseListWindow, printListPage, withListWindowOptions, type ListWindowInput } from '../list-window.ts'
@@ -7,6 +9,19 @@ import { discoverScanners, discoveryItems, discoveryNote } from './modules/disco
 import { createClackInitUi } from '../init-command-ui.ts'
 import { setupScanners } from './modules/setup.ts'
 import { checkScannerReadiness, formatReadiness, requireScannerReadiness } from './modules/readiness.ts'
+
+/** A one-shot scan must not wait for the registry. Watch sessions own their update checks. */
+export async function startBackgroundScannerUpdates(root: string): Promise<void> {
+  const config = await readGromaConfig(root)
+  if (config.automaticUpdates !== true) return
+  if (!config.scanners.some(scanner => parseScannerSource(root, scanner.source).kind === 'npm')) return
+  const entry = Bun.isStandaloneExecutable ? [] : [Bun.main]
+  const child = Bun.spawn([process.execPath, ...entry, 'architecture', 'scanner', 'refresh'], {
+    cwd: root, env: { ...process.env, DEVKIT_CWD: root },
+    stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', detached: true,
+  })
+  child.unref()
+}
 
 export function registerScannerCommands(program: Command, cliArgs: readonly string[]): void {
   const scanner = program

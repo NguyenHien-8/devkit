@@ -1,4 +1,4 @@
-# Import runtime, assets and selected compatibility tests. Keep upstream project records and tooling local.
+# Import runtime, assets and selected compatibility tests. Keep upstream records and tooling in the separate upstream checkout.
 /*
 !/.gitignore
 !/LICENSE
@@ -17,9 +17,9 @@
 !/scripts/
 /scripts/*
 !/scripts/build.ts
+!/scripts/check-modules.ts
 /src/work/backlog-cli.ts
 node_modules/
-!/THIRD_PARTY_NOTICES
 !/references.d.ts
 !/tests/
 !/test/

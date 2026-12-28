@@ -19,7 +19,7 @@ import type { ScanSummary, StaleRelationship } from './types.ts'
 import { registerLintCommand } from './lint-command.ts'
 import { registerPluginCommands } from './plugins/cli.ts'
 import { registerProjectCommands, resolveCommandRoot } from './project-cli.ts'
-import { registerScannerCommands } from './scanner/cli.ts'
+import { registerScannerCommands, startBackgroundScannerUpdates } from './scanner/cli.ts'
 import { formatScanReport, scanRepository, watchScan } from './scanner.ts'
 import { superprojectTreeIfConfigured } from './supergraph.ts'
 import { parseTags } from './tags.ts'
@@ -150,22 +150,31 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     return { root, key: label ?? 'root', rawElements: model.elements }
   }
 
+  async function scanProject(root: string, label?: string): Promise<SupergraphSliceElements> {
+    const slice = await reportScan(root, await scanRepository(root), label)
+    try {
+      await startBackgroundScannerUpdates(root)
+    } catch (error) {
+      console.warn('Could not start automatic scanner updates for ' + root, error)
+    }
+    return slice
+  }
+
   async function scanOnce(): Promise<void> {
     const root = await resolveCommandRoot(process.cwd(), selectedInOption())
     const superTree = await superprojectTreeIfConfigured(root)
     if (superTree !== undefined) {
       const slices: SupergraphSliceElements[] = []
-      if (superTree.hasBundle) slices.push(await reportScan(root, await scanRepository(root), 'root'))
+      if (superTree.hasBundle) slices.push(await scanProject(root, 'root'))
       for (const project of superTree.architectureProjects) {
-        slices.push(await reportScan(project.root, await scanRepository(project.root), project.key))
+        slices.push(await scanProject(project.root, project.key))
       }
       const links = await crossProjectDrift(root, slices)
       if (links.length) console.log('[superproject]')
       reportStaleLinks(links)
       return
     }
-    await reportScan(root, await scanRepository(root))
-
+    await scanProject(root)
   }
 
   async function runScan(watchEnabled: boolean): Promise<void> {

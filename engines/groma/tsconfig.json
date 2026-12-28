@@ -23,7 +23,7 @@
     "index.ts",
     "src/**/*.ts",
     "scripts/build.ts",
+    "scripts/check-modules.ts",
     "packages/**/*.ts"
-  ],
-  "exclude": ["src/work/backlog-cli.ts"]
+  ]
 }

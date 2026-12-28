@@ -7,9 +7,6 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: engines/groma/src/scanner/background-updates.ts
-      symbol: startBackgroundScannerUpdates
-    - scanner: typescript
       file: engines/groma/src/scanner/modules/catalog.ts
     - scanner: typescript
       file: engines/groma/src/scanner/modules/discovery-rules.ts
@@ -78,7 +75,7 @@ groma:
 description: Loads selected language plugins and watches project sources
 ---
 
-The registry checks configured scanners and runs them in workers. It collects source observations and monitors changes. The project pins scanner releases independently of the DevKit executable.
+The registry checks configured scanners, runs them in workers and collects source observations. DevKit keeps scanner versions pinned unless automatic updates are enabled. After a one-shot scan, DevKit checks installed npm scanners in the background and rescans only when the selection changes. Watch sessions manage their own update checks.
 
 ## Relationships
 
