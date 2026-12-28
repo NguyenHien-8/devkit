@@ -129,8 +129,15 @@ jobs:
           - name: Bundle CLI for integration tests
             run: DEVKIT_BUILD_OUTDIR="$RUNNER_TEMP/devkit-test-cli" bun scripts/build.ts
             shell: bash
+      - name: Install Expect for interactive terminal tests
+        if: matrix.test_profile == 'full'
+        run: &install-expect |
+          sudo apt-get update
+          sudo apt-get install -y expect
+          expect -v
       - name: Run tests
         env:
+          RUN_INTERACTIVE_TUI_TESTS: ${{ matrix.test_profile == 'full' && '1' || '0' }}
           DEVKIT_TEST_CLI_BUNDLE: ${{ runner.temp }}/devkit-test-cli/cli.js
         run: |
           # Ubuntu owns complete behavioral coverage. macOS and Windows focus on OS-sensitive contracts.
@@ -144,10 +151,6 @@ jobs:
           # The full profile writes a second JUnit file for the serial DOM pass.
           path: test-results*.xml
           if-no-files-found: error
-      - name: Run interactive TUI regression tests
-        if: matrix.os == 'ubuntu-latest'
-        # Supplemental PTY coverage requires a Unix-like environment and `expect`.
-        run: bash scripts/run-tui-interactive-tests.sh
       - name: Upload interactive TUI transcripts on failure
         if: failure() && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v7.0.2
@@ -212,14 +215,13 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: bash scripts/smoke-macos-signing.sh "devkit-test"
+      - name: Install Expect for compiled terminal tests
+        if: matrix.target == 'bun-linux-x64'
+        run: *install-expect
       - name: Run interactive TUI tests against compiled binary
         if: matrix.target == 'bun-linux-x64'
         shell: bash
-        run: |
-          RUN_INTERACTIVE_TUI_TESTS=1 \
-          TUI_TEST_CLI_RUNTIME= \
-          TUI_TEST_CLI_PATH="$PWD/devkit-test" \
-          bun test src/test/tui-interactive-editor-handoff.test.ts src/test/tui-ready-filter-pty.test.ts --timeout=30000
+        run: TUI_TEST_CLI_RUNTIME= TUI_TEST_CLI_PATH="$PWD/devkit-test" bash scripts/run-tui-interactive-tests.sh
       - name: Upload compiled-binary interactive transcripts on failure
         if: failure() && matrix.target == 'bun-linux-x64'
         uses: actions/upload-artifact@v7.0.2
