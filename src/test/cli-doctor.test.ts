@@ -5,8 +5,9 @@ import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
 import { serializeDecision, serializeDocument, serializeTask } from "../markdown/serializer.ts";
 import { EntityType, type Task } from "../types/index.ts";
+import { withUnreadableReference } from "./fixtures/unreadable-reference.ts";
 import { getTestCliPath } from "./test-cli.ts";
-import { createUniqueTestDir, preventRead, safeCleanup } from "./test-utils.ts";
+import { createUniqueTestDir, safeCleanup } from "./test-utils.ts";
 
 const cliPath = getTestCliPath();
 let testDir: string;
@@ -233,19 +234,17 @@ describe("devkit doctor", () => {
 		const unreadablePath = join(docsDir, "unreadable.md");
 		await mkdir(docsDir, { recursive: true });
 		await Bun.write(unreadablePath, "See TASK-1");
-		const release = await preventRead(unreadablePath);
-
-		const result = await (async () => {
-			try {
-				return await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
-			} finally {
-				await release();
-			}
-		})();
+		const result = await withUnreadableReference(
+			unreadablePath,
+			(args) => $`bun ${args} ${cliPath} doctor`.cwd(testDir).quiet().nothrow(),
+			join(testDir, "deny-reference.ts"),
+		);
+		expect(await Bun.file(unreadablePath).text()).toBe("See TASK-1");
 
 		const output = `${result.stdout}${result.stderr}`;
 		expect(result.exitCode).toBe(1);
 		expect(output).toContain("Reference scan incomplete; repair is blocked");
+		expect(output).toContain("Gamma content with TASK-1 reference.");
 		expect(output).toContain("Reference scan could not read devkit/docs/unreadable.md");
 		expect(output).not.toContain("No textual references");
 		expect(output).toContain("Resolve the blocked reasons above");

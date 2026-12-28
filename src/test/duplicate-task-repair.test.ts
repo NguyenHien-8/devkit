@@ -11,15 +11,9 @@ import {
 import { serializeTask } from "../markdown/serializer.ts";
 import type { Task } from "../types/index.ts";
 import { AmbiguousTaskIdError } from "../utils/task-path.ts";
+import { withUnreadableReference } from "./fixtures/unreadable-reference.ts";
 import { getTestCliPath } from "./test-cli.ts";
-import {
-	createUniqueTestDir,
-	getPlatformTimeout,
-	isWindows,
-	preventRead,
-	safeCleanup,
-	waitUntil,
-} from "./test-utils.ts";
+import { createUniqueTestDir, getPlatformTimeout, isWindows, safeCleanup, waitUntil } from "./test-utils.ts";
 
 let testDir: string;
 let core: Core;
@@ -739,16 +733,10 @@ describe("duplicate task repair", () => {
 		const unreadablePath = join(docsDir, "unreadable.md");
 		await mkdir(docsDir, { recursive: true });
 		await Bun.write(unreadablePath, "See TASK-1");
-		const release = await preventRead(unreadablePath);
-
-		const plan = await (async () => {
-			try {
-				await expect(Bun.file(unreadablePath).text()).rejects.toThrow();
-				return await core.previewDuplicateTaskIdRepair();
-			} finally {
-				await release();
-			}
-		})();
+		const plan = await withUnreadableReference(unreadablePath, async () => {
+			await expect(Bun.file(unreadablePath).text()).rejects.toThrow();
+			return core.previewDuplicateTaskIdRepair();
+		});
 
 		expect(plan.referenceScanComplete).toBe(false);
 		expect(plan.repairable).toBe(false);
