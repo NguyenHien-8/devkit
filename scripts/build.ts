@@ -54,8 +54,9 @@ try {
 		},
 		plugins: [tailwind],
 		features: ["embedded-browser"],
+		// Keep architecture and terminal modules lazy for JS bundles used by Nix and CLI tests.
 		...(outdir
-			? { outdir }
+			? { outdir, splitting: true }
 			: {
 					format: "esm",
 					bytecode: true,

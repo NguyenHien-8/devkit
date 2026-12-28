@@ -8,7 +8,7 @@ import { createClackInitUi } from '../init-command-ui.ts'
 import { setupScanners } from './modules/setup.ts'
 import { checkScannerReadiness, formatReadiness, requireScannerReadiness } from './modules/readiness.ts'
 
-export function registerScannerCommands(program: Command): void {
+export function registerScannerCommands(program: Command, cliArgs: readonly string[]): void {
   const scanner = program
     .command('scanner')
     .description('Set up and check the scanners of this project; devkit architecture plugin adds, updates and removes them')
@@ -53,7 +53,7 @@ export function registerScannerCommands(program: Command): void {
     .option('--json', 'Print the discovery result as JSON'))
     .action(async (options: ListWindowInput & { json?: boolean }) => {
       await runPluginCommand(async () => {
-        const window = parseListWindow(options, process.argv.slice(2))
+        const window = parseListWindow(options, cliArgs)
         const result = await discoverScanners(process.cwd())
         if (options.json) {
           console.log(JSON.stringify(result, null, 2))

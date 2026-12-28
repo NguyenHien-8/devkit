@@ -99,7 +99,7 @@ function nextPageCommand(command: readonly string[], nextSkip: number): string {
     if (argument.startsWith('--skip=')) continue
     kept.push(argument)
   }
-  return ['groma', ...kept, '--skip', String(nextSkip)].map(quoted).join(' ')
+  return ['devkit', 'architecture', ...kept, '--skip', String(nextSkip)].map(quoted).join(' ')
 }
 
 /** Names the printed range, the total and the command for the following items; nothing for a complete list. */

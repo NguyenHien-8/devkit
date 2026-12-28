@@ -23,7 +23,7 @@ function selectionLine(plugin: PluginSelection): string {
   return pluginLine([plugin.kind, plugin.id, plugin.selection])
 }
 
-export function registerPluginCommands(program: Command): void {
+export function registerPluginCommands(program: Command, cliArgs: readonly string[]): void {
   const plugin = program
     .command('plugin')
     .description('Manage the plugins config.json lists for this project')
@@ -89,7 +89,7 @@ export function registerPluginCommands(program: Command): void {
           const themes = (await enabledThemes(root)).map(theme => selectionLine(themeSelection(theme)))
           return [...plugins, ...themes]
         })
-        printListPage(lines, parseListWindow(options, process.argv.slice(2)))
+        printListPage(lines, parseListWindow(options, cliArgs))
       })
     })
 

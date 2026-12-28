@@ -285,6 +285,11 @@ try {
 	await writeFile(join(smokeRoot, "groma/config.json"), '{"scanners":[]}');
 	const map = await run([executable, "architecture", "view", "--plain"], smokeRoot);
 	assert(map.includes("Compiled Map"), "Architecture CLI failed to read the OKF project");
+	const plugins = await run([executable, "architecture", "plugin", "list", "--max-count", "1"], smokeRoot);
+	assert(
+		plugins.includes("Next: devkit architecture plugin list --max-count 1 --skip 1"),
+		"Invalid architecture pagination",
+	);
 	await run([executable, "architecture", "export", "map"], smokeRoot);
 	assert((await readFile(join(smokeRoot, "map/index.html"), "utf8")).includes("<html"), "Architecture export failed");
 

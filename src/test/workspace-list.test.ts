@@ -1043,7 +1043,7 @@ describe("workspace filters", () => {
 		}
 	});
 
-	it("applies the remaining task list filters and the search filters as each project does", async () => {
+	it("applies task exclusions, labels, text and workflow filters as each project does", async () => {
 		await createFilterWorkspace();
 		for (const filter of [
 			["--exclude-status", "Done"],
@@ -1055,6 +1055,10 @@ describe("workspace filters", () => {
 		]) {
 			await expectRootMatchesProjects(["task", "list", ...filter], "tasks");
 		}
+	});
+
+	it("applies search filters as each project does", async () => {
+		await createFilterWorkspace();
 		for (const filter of [
 			["--priority", "high"],
 			["--task-type", "bug"],

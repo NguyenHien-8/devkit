@@ -29,13 +29,13 @@ async function lintArchitecture(repositoryRoot: string, window: ListWindow): Pro
   return items.length > 0 || failures.length > 0 ? 1 : 0
 }
 
-export function registerLintCommand(program: Command): void {
+export function registerLintCommand(program: Command, cliArgs: readonly string[]): void {
   withListWindowOptions(program.command('lint')
     .description('Report architecture drift and possible duplicate logic'))
     .action(async options => {
       try {
         const root = await resolveCommandRoot(process.cwd(), program.opts().in)
-        const window = parseListWindow(options, process.argv.slice(2))
+        const window = parseListWindow(options, cliArgs)
         const superTree = await superprojectTreeIfConfigured(root)
         if (superTree === undefined) {
           process.exitCode = await lintArchitecture(root, window)
