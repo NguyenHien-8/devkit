@@ -13,6 +13,8 @@ if (!executablePath || !expectedVersion) {
 
 const executable = resolve(executablePath);
 const operationTimeout = process.platform === "win32" ? 16000 : 8000;
+// Export also starts the WASM renderer and rasterizes a PNG per theme on cold runners.
+const architectureExportTimeout = 60000;
 const webKitStartTimeout = 60000;
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -31,8 +33,12 @@ function settle<T>(operation: Promise<T>): Promise<Outcome<T>> {
 	);
 }
 
-async function unwrapOutcome<T>(operation: Promise<Outcome<T>>, label: string): Promise<T> {
-	const outcome = await withTimeout(operation, label, operationTimeout, () => "");
+async function unwrapOutcome<T>(
+	operation: Promise<Outcome<T>>,
+	label: string,
+	timeoutMs = operationTimeout,
+): Promise<T> {
+	const outcome = await withTimeout(operation, label, timeoutMs, () => "");
 	if (!outcome.ok) {
 		throw outcome.error;
 	}
@@ -113,6 +119,7 @@ async function run(
 	executableAndArgs: string[],
 	cwd = process.cwd(),
 	expectedResult: "success" | "failure" = "success",
+	exitTimeout = operationTimeout,
 ): Promise<string> {
 	const child = Bun.spawn(executableAndArgs, {
 		cwd,
@@ -129,7 +136,7 @@ async function run(
 
 	let operationFailure: CapturedFailure | undefined;
 	try {
-		const exitCode = await unwrapOutcome(exited, `${executableAndArgs.join(" ")} exit`);
+		const exitCode = await unwrapOutcome(exited, `${executableAndArgs.join(" ")} exit`, exitTimeout);
 		assert(
 			expectedResult === "success" ? exitCode === 0 : exitCode !== 0,
 			`${executableAndArgs.join(" ")} exited with ${exitCode}.`,
@@ -351,8 +358,14 @@ try {
 		plugins.includes("Next: devkit architecture plugin list --max-count 1 --skip 1"),
 		"Invalid architecture pagination",
 	);
-	await run([executable, "architecture", "export", "map"], smokeRoot);
+	const exportStarted = performance.now();
+	await run([executable, "architecture", "export", "map"], smokeRoot, "success", architectureExportTimeout);
+	console.log(`Architecture export completed in ${Math.round(performance.now() - exportStarted)}ms`);
 	assert((await readFile(join(smokeRoot, "map/index.html"), "utf8")).includes("<html"), "Architecture export failed");
+	for (const theme of ["devkit-light", "devkit-dark"]) {
+		const cover = await readFile(join(smokeRoot, "map", `cover-${theme}.png`));
+		assert(cover.subarray(0, 8).toString("hex") === "89504e470d0a1a0a", `Invalid exported cover for ${theme}`);
+	}
 
 	await run([executable, "browser", "export", "site", "--tasks"], smokeRoot);
 	const snapshot = await readFile(join(smokeRoot, "site", "index.html"), "utf8");

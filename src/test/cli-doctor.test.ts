@@ -14,27 +14,36 @@ let testDir: string;
 let core: Core;
 
 async function doctorWithUnreadableDirectory(directory: string) {
-	// Deny only FILE_LIST_DIRECTORY on this temporary directory, without affecting children.
-	// Windows chmod changes the read-only attribute, not directory access.
-	const windows = process.platform === "win32";
-	// Git Bash also ships whoami.exe, which does not support Windows SID arguments.
-	const system32 = join(process.env.SystemRoot ?? "C:\\Windows", "System32");
-	const icacls = join(system32, "icacls.exe");
-	const sid = windows
-		? (await $`${join(system32, "whoami.exe")} /user /fo csv /nh`.quiet()).text().match(/S-1-[0-9-]+/)?.[0]
-		: undefined;
-	if (windows && !sid) throw new Error("Could not determine the test user's SID");
-	const principal = sid ? `*${sid}` : undefined;
-	if (principal) {
-		const denyList = `${principal}:(RD)`;
-		await $`${icacls} ${directory} /deny ${denyList}`.quiet();
-	} else await chmod(directory, 0o000);
+	if (process.platform === "win32") {
+		// Elevated runners can still list a directory after an ACL change. Deny
+		// sharing on a real directory handle for the lifetime of the CLI probe.
+		const { dlopen } = await import("bun:ffi");
+		const kernel = dlopen("kernel32.dll", {
+			CreateFileW: { args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"], returns: "u64" },
+			CloseHandle: { args: ["u64"], returns: "i32" },
+		});
+		const { CreateFileW, CloseHandle } = kernel.symbols;
+		const name = Buffer.from(`${directory}\0`, "utf16le");
+		// FILE_LIST_DIRECTORY, no sharing, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS.
+		const handle = CreateFileW(name, 1, 0, null, 3, 0x02000000, null);
+		const invalid = 0xffffffffffffffffn;
+		try {
+			expect(handle).not.toBe(invalid);
+			await expect(readdir(directory)).rejects.toMatchObject({ code: "EBUSY" });
+			return await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
+		} finally {
+			if (handle !== invalid) CloseHandle(handle);
+			kernel.close();
+		}
+	}
+
+	await chmod(directory, 0o000);
 	try {
 		const denied = await readdir(directory).then(
 			() => false,
 			(error: NodeJS.ErrnoException) => error.code === "EPERM" || error.code === "EACCES",
 		);
-		if (!denied && !windows && process.getuid?.() === 0) {
+		if (!denied && process.getuid?.() === 0) {
 			// A privileged POSIX process can bypass mode bits.
 			expect((await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow()).exitCode).toBe(0);
 			return;
@@ -42,8 +51,7 @@ async function doctorWithUnreadableDirectory(directory: string) {
 		expect(denied).toBe(true);
 		return await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
 	} finally {
-		if (principal) await $`${icacls} ${directory} /remove:d ${principal}`.quiet();
-		else await chmod(directory, 0o755);
+		await chmod(directory, 0o755);
 	}
 }
 
