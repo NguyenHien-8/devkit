@@ -72,6 +72,9 @@ groma:
     - scanner: typescript
       file: engines/groma/src/scanner/watch-patterns.ts
       symbol: compileWatchPatterns
+    - scanner: typescript
+      file: engines/groma/src/scanner/pool.ts
+      symbol: ScannerPool
 description: Loads selected language plugins and watches project sources
 ---
 
@@ -87,6 +90,5 @@ The registry checks configured scanners and runs them in workers. It collects so
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
+| [engines/groma/src/scanner/session.ts](../../../../../../engines/groma/src/scanner/session.ts) | [engines/groma/src/scanner/pool.ts](../../../../../../engines/groma/src/scanner/pool.ts) | Invokes supplied callbacks: onError, onFold, onPluginsChanged, onProgress, onSettings, watchesFile | typescript |
 | [engines/groma/src/scanner/session.ts](../../../../../../engines/groma/src/scanner/session.ts) | [engines/groma/src/view-host.ts](../../../../../../engines/groma/src/view-host.ts) | Invokes supplied callbacks: onFold, onPluginsChanged, onSettings | typescript |
-| [engines/groma/src/scanner/session.ts](../../../../../../engines/groma/src/scanner/session.ts) | [engines/groma/src/viewers/web/map-session.ts](../../../../../../engines/groma/src/viewers/web/map-session.ts) | Invokes supplied callbacks: onFold, onPluginsChanged, onSettings, watchesFile | typescript |
-| [engines/groma/src/scanner/session.ts](../../../../../../engines/groma/src/scanner/session.ts) | [engines/groma/src/viewers/web/project-site.ts](../../../../../../engines/groma/src/viewers/web/project-site.ts) | Invokes supplied callback: onProgress | typescript |

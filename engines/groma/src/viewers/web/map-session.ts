@@ -5,9 +5,11 @@ import { watchArchitecture } from '../../architecture-watch.ts'
 import { assetGetResponse, assetUploadResponse } from '../../assets.ts'
 import { writes } from '../../authoring.ts'
 import { EditConflict } from '../../authoring-conflict.ts'
-import { GromaBusyError } from '../../groma-filesystem.ts'
+import { GromaBusyError, GromaFileSystem } from '../../groma-filesystem.ts'
 import type { StructuralResult } from '../../curate.ts'
-import { createScannerSession } from '../../scanner/session.ts'
+import { ScannerPool } from '../../scanner/pool.ts'
+import { readGromaConfig } from '../../config.ts'
+import { pluginPresence } from '../../plugins/management.ts'
 import { parsePluginSettingsAction, withPluginUpgrades } from '../../plugins/settings.ts'
 import { pinsOf } from '../../work/pins.ts'
 import { workSourceSession } from '../../work/sources.ts'
@@ -55,6 +57,7 @@ export async function createWebMapSession(
   options: {
     workSource?: WorkSource
     workSourceFor?: (root: string) => Promise<WorkSource>
+    scannerPool?: ScannerPool
     scan?: boolean
     readOnly?: boolean
     onProgress?: (progress: StartupProgress) => void | Promise<void>
@@ -116,7 +119,7 @@ export async function createWebMapSession(
     if (revision === undefined) return new Response('Unknown DevKit Architecture revision', { status: 404 })
     try {
       const snapshot = await loadMap(repositoryRoot, revisions, revision)
-      if (snapshot.project === null) throw new Error('No DevKit Architecture architecture in this commit')
+      if (snapshot.project === null) throw new Error('No DevKit architecture in this commit')
       return {
         generation: map.generation,
         ...snapshot,
@@ -250,8 +253,23 @@ export async function createWebMapSession(
   }
 
   let initialScan = true
-  // A combined superproject map scans nothing itself: each mounted project scans on its own map.
-  const scannerSession = (options.readOnly || superTree !== undefined) ? undefined : await createScannerSession(repositoryRoot, {
+  const pool = options.scannerPool ?? new ScannerPool()
+  const mounted = new Map<string, Awaited<ReturnType<ScannerPool['acquire']>>>()
+  async function syncMounted(root: string) {
+    if (options.readOnly || !superTree?.architectureProjects.some(project => project.root === root)) return
+    const existing = mounted.get(root)
+    if (existing) return existing.reconfigure()
+    // Only run already installed, explicitly configured scanners. Never install on behalf of a combined map.
+    if (!(await readGromaConfig(root)).scanners.length || (await pluginPresence(root)).some(item => !item.present)) return
+    const handle = await pool.acquire(root, {
+      scan: false,
+      onFold: () => initialScan || closed ? undefined : publishWorld(),
+      onError: error => console.warn('Architecture scanner', root, error),
+    })
+    if (closed || mounted.has(root)) await handle.close()
+    else mounted.set(root, handle)
+  }
+  const scannerSession = (options.readOnly || superTree !== undefined) ? undefined : await pool.acquire(repositoryRoot, {
     onPluginsChanged: () => workSource.reconfigure(),
     scan: options.scan,
     watchesFile: file => sourceFiles.has(file),
@@ -259,7 +277,7 @@ export async function createWebMapSession(
     onFold: () => initialScan ? undefined : publishWorld(),
     onSettings: settings => broadcast(encoder.encode(`event: plugin-settings\ndata: ${JSON.stringify(settings)}\n\n`)),
   })
-  await scannerSession?.ready
+
   // Initial folds are included in this map; later folds queue behind its load.
   worldChain = loadMap(repositoryRoot, revisions, null, options.onProgress).then(next => {
     map = { generation: 1, ...next }
@@ -275,9 +293,26 @@ export async function createWebMapSession(
   }
   options.onProgress?.({ phase: 'opening-map' })
   const watchedRoots = [repositoryRoot, ...(superTree?.recordProjects.map(project => project.root) ?? [])]
-  const architectureWatches = await Promise.all(watchedRoots.map(targetRoot => watchArchitecture(targetRoot, {
-    onChange: async () => { await workSource.reconfigure(); await scannerSession?.reconfigure(); await publishWorld() },
-  })))
+  const architectureWatches: Awaited<ReturnType<typeof watchArchitecture>>[] = []
+  try {
+    for (const targetRoot of new Set(watchedRoots)) {
+      if (!GromaFileSystem.find(targetRoot)) continue
+      const refresh = () => syncMounted(targetRoot).catch(error => console.warn('Architecture scanner', targetRoot, error))
+      architectureWatches.push(await watchArchitecture(targetRoot, {
+        onChange: async () => {
+          await workSource.reconfigure()
+          await scannerSession?.reconfigure()
+          await refresh()
+          await publishWorld()
+        },
+      }))
+      await refresh()
+    }
+  } catch (error) {
+    closed = true
+    await Promise.all([...architectureWatches, ...mounted.values(), scannerSession].map(item => item?.close()))
+    throw error
+  }
   const workWatch = workSource.watch(() => {
     void publishWork()
   })
@@ -462,6 +497,7 @@ export async function createWebMapSession(
       await Promise.all([
         workWatch.close(),
         scannerSession?.close(),
+        ...[...mounted.values()].map(handle => handle.close()),
         ...architectureWatches.map(watch => watch.close()),
         worldChain,
         workChain,

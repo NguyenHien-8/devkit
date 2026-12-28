@@ -16,10 +16,7 @@ export function canReadTaskArchitecture(files: FileSystem, task: Task): boolean 
 
 async function architectureMarkdown(files: FileSystem, task: Task): Promise<string> {
 	const references = localReferences(task);
-	const { flows, elements } = await readTaskArchitecture(files, references, [
-		...references,
-		...(task.modifiedFiles ?? []),
-	]);
+	const { flows, elements } = await readTaskArchitecture(files, references, task.modifiedFiles ?? []);
 	if (!flows.length && !elements.length) return "No saved architecture matches this task.";
 
 	// A flow's body holds its overview and its steps under "## Steps". Its headings move one level down, below its title.

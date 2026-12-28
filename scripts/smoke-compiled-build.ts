@@ -219,6 +219,57 @@ assert(
 const versionOutput = (await run([executable, "--version"])).trim();
 assert(versionOutput === expectedVersion, `Expected compiled version ${expectedVersion}, received ${versionOutput}.`);
 
+// Exercise the compiled worker, local package resolution and WASM offline.
+async function verifyScanner(root: string) {
+	await run(["git", "init", "--quiet"], root);
+	const dependency = join(root, "plugin/node_modules/scan-evidence");
+	await mkdir(dependency, { recursive: true });
+	await writeFile(
+		join(dependency, "package.json"),
+		JSON.stringify({
+			name: "scan-evidence",
+			version: "1.0.0",
+			type: "module",
+			exports: "./evidence.js",
+		}),
+	);
+	await writeFile(
+		join(dependency, "evidence.js"),
+		`import 'node:vm'; new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]));
+    export default {
+      schemaVersion: 1,
+      scanner: { id: 'local', technology: 'fixture', engine: 'fixture', engineVersion: '1' },
+      roots: [{ id: 'sample', kind: 'package', name: 'Sample', file: 'package.json' }],
+      files: [{ file: 'probe.local', roots: ['sample'], symbols: [] }], diagnostics: [],
+    }`,
+	);
+	await writeFile(
+		join(root, "plugin/package.json"),
+		JSON.stringify({
+			name: "local-scanner",
+			version: "1.0.0",
+			type: "module",
+			groma: { scanner: { id: "local", entry: "./scanner.js", include: ["*.local"] } },
+		}),
+	);
+	await writeFile(
+		join(root, "plugin/scanner.js"),
+		"import evidence from 'scan-evidence'; export default { id: 'local', async scan() { return evidence } }",
+	);
+	await writeFile(join(root, "package.json"), '{ "name": "sample" }');
+	await writeFile(join(root, "probe.local"), "source for the local scanner");
+
+	const config = join(root, "groma/config.json");
+	await writeFile(config, JSON.stringify({ scanners: [{ id: "local", source: "./plugin", include: ["*.local"] }] }));
+	try {
+		const summary = await run([executable, "architecture", "scan"], root);
+		const owner = await run([executable, "architecture", "view", "probe.local", "--plain"], root);
+		assert(/probe\s+component\s+Probe/.test(owner), `Compiled scanner did not record ownership ${summary} ${owner}`);
+	} finally {
+		await writeFile(config, '{"scanners":[]}');
+	}
+}
+
 const smokeRoot = await mkdtemp(join(tmpdir(), "devkit-compiled-smoke-"));
 let smokeFailure: CapturedFailure | undefined;
 try {
@@ -283,6 +334,11 @@ try {
 		"---\ntype: Groma Project\ntitle: Compiled Map\ngroma:\n  profile: architecture\n---\nSample architecture\n",
 	);
 	await writeFile(join(smokeRoot, "groma/config.json"), '{"scanners":[]}');
+	const scannerRoot = join(smokeRoot, "scanner-fixture");
+	await mkdir(join(scannerRoot, "groma"), { recursive: true });
+	for (const file of ["index.md", "project.md"])
+		await writeFile(join(scannerRoot, "groma", file), await readFile(join(smokeRoot, "groma", file)));
+	await verifyScanner(scannerRoot);
 	const architectureGuide = await run([executable, "architecture", "agent-instructions", "devkit"], smokeRoot);
 	assert(
 		architectureGuide.includes("devkit task edit") && !architectureGuide.includes("backlog task"),

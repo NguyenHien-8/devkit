@@ -7,11 +7,17 @@ import { classifyTaskReference, isBareName, type TaskReference } from "./task-re
 
 export { hasArchitecture as directoryHasGroma } from "@devkit/architecture/references";
 
-export function readTaskArchitecture(files: FileSystem, references: readonly string[], sources?: readonly string[]) {
+export function readTaskArchitecture(
+	files: FileSystem,
+	references: readonly string[],
+	modifiedFiles?: readonly string[],
+) {
 	return queryReferences({
 		root: files.rootDir,
 		ids: references.filter(isBareName),
-		sources,
+		cacheKey: files,
+		modifiedFiles,
+		sources: modifiedFiles ? references : undefined,
 		readText: (path) => files.readProjectFileText(path),
 		renamed: (paths) =>
 			new GitOperations(files.rootDir, null, () => files.loadConfig()).renamedFiles(paths).catch(() => []),

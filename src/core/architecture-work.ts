@@ -2,6 +2,7 @@ import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { EMPTY_WORK_SOURCE, type WorkSource } from "@devkit/work-source";
 import { DEFAULT_STATUSES } from "../constants/index.ts";
+import { FileSystem } from "../file-system/operations.ts";
 import { watchProjectRecords } from "../file-system/watch-project-records.ts";
 import { readWorkspaceProjects, type WorkspaceProject } from "../file-system/workspace.ts";
 import { resolveDevKitDirectory } from "../utils/devkit-directory.ts";
@@ -66,7 +67,10 @@ export function architectureWorkSource(core: Core): WorkSource {
 export async function architectureRegistry(root: string, entries?: readonly WorkspaceProject[]) {
 	if (!entries && !resolveDevKitDirectory(root).configPath) return;
 	const projects = entries ?? (await readWorkspaceProjects(root));
-	if (!projects.length) return;
+	if (!entries && !projects.length) {
+		const config = await new FileSystem(root).loadConfig();
+		if (config?.projects === undefined) return;
+	}
 	const canonical = await realpath(root);
 	const children: WorkspaceProject[] = [];
 	const registry = new Map<string, WorkspaceProject[]>([

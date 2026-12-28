@@ -1,3 +1,4 @@
+import { ScannerPool } from '../../../scanner/pool.ts'
 import path from 'node:path'
 import type { WorkSource } from '@devkit/work-source'
 
@@ -83,6 +84,7 @@ export async function createWebSiteRouter(
   const root = path.resolve(repositoryRoot)
   const resolvedThemeFiles = options.themeFiles?.map(file => path.resolve(root, file))
   const sessionThemes = await loadThemeFiles(resolvedThemeFiles, root)
+  const scannerPool = new ScannerPool()
   const sites = new Map<string, Promise<ProjectSite>>()
 
   const readScopeItems = async (activeKey: string): Promise<readonly WorkspaceScopeItem[]> => {
@@ -91,7 +93,7 @@ export async function createWebSiteRouter(
   }
 
   const rootSite = await createProjectSite(root, {
-    ...options,
+    ...options, scannerPool,
     themeFiles: resolvedThemeFiles,
     mount: { basePath: prefix, readScopeItems: () => readScopeItems('') },
   })
@@ -101,7 +103,7 @@ export async function createWebSiteRouter(
     if (existing === undefined) {
       existing = (async () => {
         try {
-          const site = await createProjectSite(targetRoot, { workSourceFor: options.workSourceFor, scan: options.scan, mount, themeFiles: resolvedThemeFiles })
+          const site = await createProjectSite(targetRoot, { scannerPool, workSourceFor: options.workSourceFor, scan: options.scan, mount, themeFiles: resolvedThemeFiles })
           await site.open()
           return site
         } catch (cause) {

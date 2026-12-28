@@ -1,3 +1,4 @@
+import type { ScannerPool } from '../../scanner/pool.ts'
 import { errorMessage as reasonOf } from '../../../../../shared/text.ts'
 import path from 'node:path'
 import type { WorkSource } from '@devkit/work-source'
@@ -24,6 +25,7 @@ type MapSession = Awaited<ReturnType<typeof createWebMapSession>>
 export interface ProjectSiteOptions {
   workSource?: WorkSource
   workSourceFor?: (root: string) => Promise<WorkSource>
+  scannerPool?: ScannerPool
   scan?: boolean
   initDependencies?: Partial<RepositoryInitDependencies>
   /** Present when a workspace server serves this project beside others. */
@@ -82,7 +84,7 @@ export async function createProjectSite(repositoryRoot: string, options: Project
     error = undefined
     try {
       map = await createWebMapSession(repositoryRoot, {
-        workSource: options.workSource, workSourceFor: options.workSourceFor, mount: options.mount, scan, readOnly, themeFiles: options.themeFiles,
+        scannerPool: options.scannerPool, workSource: options.workSource, workSourceFor: options.workSourceFor, mount: options.mount, scan, readOnly, themeFiles: options.themeFiles,
         onProgress: update => {
           if (map !== undefined) return
           progress.report(update)

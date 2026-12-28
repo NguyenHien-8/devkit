@@ -1,3 +1,4 @@
+import { workspaceChildren } from '../workspace-context.ts'
 import { readGromaConfig, updateGromaConfig } from '../config.ts'
 import { scannerNotice, type ScannerSetting, type PluginSettings, type PluginSettingsAction } from './settings-model.ts'
 export * from './settings-model.ts'
@@ -92,7 +93,7 @@ export async function readPluginSettings(root: string, checks: readonly ProjectR
     const [proposal, modules, config] = await Promise.all([
       discoverScanners(root, options), configuredScannerModules(root, options), readGromaConfig(root),
     ])
-    const mountsProjects = (config.projects ?? []).length > 0
+    const mountsProjects = (workspaceChildren(root) ?? config.projects ?? []).length > 0
     const state = scannerSettingsState(proposal, modules, mountsProjects, checks)
     return { ...state, automaticUpdates: config.automaticUpdates === true }
   } catch (error) {

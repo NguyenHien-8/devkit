@@ -20,6 +20,8 @@ export interface ReferenceQuery {
   root: string
   readText(path: string): Promise<string>
   ids: readonly string[]
+  cacheKey?: object
+  modifiedFiles?: readonly string[]
   sources?: readonly string[]
   renamed?(paths: string[]): Promise<string[]>
 }

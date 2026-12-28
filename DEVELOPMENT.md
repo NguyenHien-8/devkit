@@ -55,6 +55,10 @@ For contribution guidelines, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The root Bun workspace includes `@devkit/architecture` and `@devkit/work-source`. The scanner SDK retains the upstream `@groma/scanner` contract. The OKF 0.3 records retain their `groma` metadata. Use `bun src/cli.ts architecture view --plain` to inspect the map. The full CI profile runs the application and engine tests with `bun scripts/run-ci-tests.ts --isolate --timeout=10000`.
 
+### Updating the embedded architecture engine
+
+Run `bun scripts/sync-architecture.ts ../groma.md` against a local Git checkout to verify the pinned catalog and unmodified test suites. To preview an update, append `--revision=<full-commit-sha>`. Review the upstream runtime diff and scanner host version, then repeat with `--write` to update the selected metadata, tests and pin. Integrate runtime changes separately to preserve DevKit adapters. Run the full CI test profile and compiled smoke checks before committing. The host compatibility version tracks the upstream engine independently of the DevKit release.
+
 ## Standalone Builds
 
 `bun run build` produces a standalone executable. CI and release workflows

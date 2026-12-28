@@ -1,0 +1,41 @@
+{
+  "upstream": "https://github.com/MrLesk/groma.md",
+  "revision": "8cba988fcc95f113dd57ba042fc3e19962853b2a",
+  "scannerHost": "1.0.0",
+  "scanners": [
+    "typescript",
+    "java",
+    "scala",
+    "kotlin",
+    "c",
+    "cpp",
+    "ada",
+    "dart",
+    "mql5",
+    "mojo",
+    "blood",
+    "cobol",
+    "nasm",
+    "angular",
+    "vue",
+    "react",
+    "csharp",
+    "go",
+    "rust",
+    "python",
+    "php",
+    "swift",
+    "javascript",
+    "r",
+    "ruby",
+    "elixir"
+  ],
+  "tests": [
+    "web-task-camera",
+    "web-camera-motion",
+    "web-map-pointer",
+    "web-map-animator",
+    "work-summary",
+    "sheet-port-matching"
+  ]
+}
