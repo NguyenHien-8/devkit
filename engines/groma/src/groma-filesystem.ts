@@ -59,7 +59,7 @@ async function acquire(filename: string, timeoutMs: number): Promise<() => Promi
   }
 }
 
-async function replaceFile(filename: string, source: string): Promise<void> {
+export async function replaceFile(filename: string, source: string | Uint8Array): Promise<void> {
   const temporary = `${filename}.${randomUUID()}.tmp`
   try {
     await writeFile(temporary, source, { flag: 'wx' })

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { GromaFileSystem } from './groma-filesystem.ts'
+import { GromaFileSystem, replaceFile as writeBytesAtomically } from './groma-filesystem.ts'
 
 export const MAX_ASSET_BYTES = 10 * 1024 * 1024
 
@@ -89,18 +89,6 @@ async function chooseAssetFilename(directory: string, stem: string, ext: string,
     }
   }
   return { filename: `${stem}-${randomUUID().slice(0, 8)}${ext}`, exists: false }
-}
-
-async function writeBytesAtomically(filename: string, bytes: Uint8Array): Promise<void> {
-  const temporary = `${filename}.${randomUUID()}.tmp`
-  try {
-    await writeFile(temporary, bytes, { flag: 'wx' })
-    await rename(temporary, filename)
-  } finally {
-    await unlink(temporary).catch(error => {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    })
-  }
 }
 
 function markdownSnippet(filename: string, stem: string, isImage: boolean): string {

@@ -1,3 +1,4 @@
+import { useOutsideDismiss } from "../../hooks/useOutsideDismiss";
 import {
 	type KeyboardEvent,
 	type ReactNode,
@@ -144,16 +145,7 @@ export default function SelectPopover({
 		}
 	};
 
-	useEffect(() => {
-		if (!isOpen) return;
-		const closeOnOutsideMouseDown = (event: MouseEvent) => {
-			if (!wrapperRef.current?.contains(event.target as Node)) {
-				setIsOpen(false);
-			}
-		};
-		document.addEventListener("mousedown", closeOnOutsideMouseDown);
-		return () => document.removeEventListener("mousedown", closeOnOutsideMouseDown);
-	}, [isOpen]);
+	useOutsideDismiss(wrapperRef,isOpen,setIsOpen);
 
 	useEffect(() => {
 		if (!isOpen) return;

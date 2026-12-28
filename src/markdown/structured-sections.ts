@@ -1473,6 +1473,49 @@ export class CommentsManager {
 	}
 }
 
+function checklistEdits(
+	definition: ChecklistSectionDefinition,
+	family: "AC" | "DOD",
+	label: string,
+	normalize: (text: string) => string,
+) {
+	function parse(content: string) {
+		return parseAllChecklistItems(content, definition).map((c, i) => ({ ...c, index: i + 1 }));
+	}
+	function change(content: string, index: number, checked: boolean | "remove") {
+		assertValidChecklistMarks(content, family);
+		const items = parse(content);
+		const item = items[index - 1];
+		if (!item || item.index !== index) throw new Error(`${label} #${index} not found`);
+		if (checked === "remove") {
+			items.splice(index - 1, 1);
+			items.forEach((c, i) => {
+				c.index = i + 1;
+			});
+		} else item.checked = checked;
+		return updateChecklistContent(content, items, definition);
+	}
+	return {
+		parse,
+		add(content: string, texts: string[]) {
+			const items = parse(content);
+			for (const text of texts) items.push({ checked: false, text: normalize(text), index: items.length + 1 });
+			return updateChecklistContent(content, items, definition);
+		},
+		remove: (content: string, index: number) => change(content, index, "remove"),
+		check: (content: string, index: number, checked: boolean) => change(content, index, checked),
+	};
+}
+const criteriaEdits = checklistEdits(
+	ACCEPTANCE_CRITERIA_DEFINITION,
+	"AC",
+	"Acceptance criterion",
+	normalizeAcceptanceCriterionText,
+);
+const doneEdits = checklistEdits(DEFINITION_OF_DONE_DEFINITION, "DOD", "Definition of Done item", (text) =>
+	text.trim(),
+);
+
 /* biome-ignore lint/complexity/noStaticOnlyClass: Utility methods grouped for clarity */
 export class AcceptanceCriteriaManager {
 	static readonly BEGIN_MARKER = ACCEPTANCE_CRITERIA_BEGIN_MARKER;
@@ -1491,41 +1534,10 @@ export class AcceptanceCriteriaManager {
 		return updateChecklistContent(content, criteria, ACCEPTANCE_CRITERIA_DEFINITION);
 	}
 
-	static parseAllCriteria(content: string): AcceptanceCriterion[] {
-		const list = parseAllChecklistItems(content, ACCEPTANCE_CRITERIA_DEFINITION);
-		return list.map((c, i) => ({ ...c, index: i + 1 }));
-	}
-
-	static addCriteria(content: string, newCriteria: string[]): string {
-		const existing = AcceptanceCriteriaManager.parseAllCriteria(content);
-		let nextIndex = existing.length > 0 ? Math.max(...existing.map((c) => c.index)) + 1 : 1;
-		for (const text of newCriteria) {
-			existing.push({ checked: false, text: normalizeAcceptanceCriterionText(text), index: nextIndex++ });
-		}
-		return AcceptanceCriteriaManager.updateContent(content, existing);
-	}
-
-	static removeCriterionByIndex(content: string, index: number): string {
-		assertValidChecklistMarks(content, "AC");
-		const criteria = AcceptanceCriteriaManager.parseAllCriteria(content);
-		const filtered = criteria.filter((c) => c.index !== index);
-		if (filtered.length === criteria.length) {
-			throw new Error(`Acceptance criterion #${index} not found`);
-		}
-		const renumbered = filtered.map((c, i) => ({ ...c, index: i + 1 }));
-		return AcceptanceCriteriaManager.updateContent(content, renumbered);
-	}
-
-	static checkCriterionByIndex(content: string, index: number, checked: boolean): string {
-		assertValidChecklistMarks(content, "AC");
-		const criteria = AcceptanceCriteriaManager.parseAllCriteria(content);
-		const criterion = criteria.find((c) => c.index === index);
-		if (!criterion) {
-			throw new Error(`Acceptance criterion #${index} not found`);
-		}
-		criterion.checked = checked;
-		return AcceptanceCriteriaManager.updateContent(content, criteria);
-	}
+	static readonly parseAllCriteria = criteriaEdits.parse;
+	static readonly addCriteria = criteriaEdits.add;
+	static readonly removeCriterionByIndex = criteriaEdits.remove;
+	static readonly checkCriterionByIndex = criteriaEdits.check;
 
 	static migrateToStableFormat(content: string): string {
 		return migrateChecklistToStableFormat(content, ACCEPTANCE_CRITERIA_DEFINITION);
@@ -1550,41 +1562,10 @@ export class DefinitionOfDoneManager {
 		return updateChecklistContent(content, criteria, DEFINITION_OF_DONE_DEFINITION);
 	}
 
-	static parseAllCriteria(content: string): AcceptanceCriterion[] {
-		const list = parseAllChecklistItems(content, DEFINITION_OF_DONE_DEFINITION);
-		return list.map((c, i) => ({ ...c, index: i + 1 }));
-	}
-
-	static addCriteria(content: string, newCriteria: string[]): string {
-		const existing = DefinitionOfDoneManager.parseAllCriteria(content);
-		let nextIndex = existing.length > 0 ? Math.max(...existing.map((c) => c.index)) + 1 : 1;
-		for (const text of newCriteria) {
-			existing.push({ checked: false, text: text.trim(), index: nextIndex++ });
-		}
-		return DefinitionOfDoneManager.updateContent(content, existing);
-	}
-
-	static removeCriterionByIndex(content: string, index: number): string {
-		assertValidChecklistMarks(content, "DOD");
-		const criteria = DefinitionOfDoneManager.parseAllCriteria(content);
-		const filtered = criteria.filter((c) => c.index !== index);
-		if (filtered.length === criteria.length) {
-			throw new Error(`Definition of Done item #${index} not found`);
-		}
-		const renumbered = filtered.map((c, i) => ({ ...c, index: i + 1 }));
-		return DefinitionOfDoneManager.updateContent(content, renumbered);
-	}
-
-	static checkCriterionByIndex(content: string, index: number, checked: boolean): string {
-		assertValidChecklistMarks(content, "DOD");
-		const criteria = DefinitionOfDoneManager.parseAllCriteria(content);
-		const criterion = criteria.find((c) => c.index === index);
-		if (!criterion) {
-			throw new Error(`Definition of Done item #${index} not found`);
-		}
-		criterion.checked = checked;
-		return DefinitionOfDoneManager.updateContent(content, criteria);
-	}
+	static readonly parseAllCriteria = doneEdits.parse;
+	static readonly addCriteria = doneEdits.add;
+	static readonly removeCriterionByIndex = doneEdits.remove;
+	static readonly checkCriterionByIndex = doneEdits.check;
 
 	static migrateToStableFormat(content: string): string {
 		return migrateChecklistToStableFormat(content, DEFINITION_OF_DONE_DEFINITION);

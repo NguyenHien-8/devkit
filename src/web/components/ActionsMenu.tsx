@@ -1,4 +1,5 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useOutsideDismiss } from "../hooks/useOutsideDismiss";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { type ButtonVariant, type ControlSize, IconButton, MoreHorizontalIcon, POPOVER_ITEM, POPOVER_MENU, usePresence } from "./ui";
 
 export interface MenuAction {
@@ -33,14 +34,7 @@ export default function ActionsMenu({ label, actions, menuClassName, disabled = 
 	const menuId = useId();
 	const menuPresence = usePresence<HTMLDivElement>(isOpen, 140);
 
-	useEffect(() => {
-		if (!isOpen) return;
-		const closeOnOutsideClick = (event: MouseEvent) => {
-			if (!wrapperRef.current?.contains(event.target as Node)) setIsOpen(false);
-		};
-		document.addEventListener("mousedown", closeOnOutsideClick);
-		return () => document.removeEventListener("mousedown", closeOnOutsideClick);
-	}, [isOpen]);
+	useOutsideDismiss(wrapperRef,isOpen,setIsOpen);
 
 	// The key stops here, so whatever the menu sits in (a page that closes on Escape, say) does not see it too.
 	const closeOnEscape = (event: KeyboardEvent) => {

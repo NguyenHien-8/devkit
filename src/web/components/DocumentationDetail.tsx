@@ -1,4 +1,4 @@
-import { useLinkExitGuard } from "../hooks/useLinkExitGuard";
+import { useDiscardGuard } from "../hooks/useLinkExitGuard";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { resolveDocumentCapabilities } from "../../core/record-lifecycle";
@@ -237,8 +237,7 @@ function DocumentSession({
 	}
 	if (changes?.path !== undefined && editingPath.trim() !== folder) input.path = editingPath.trim();
 	const dirty = editing && (Object.keys(input).length > 0 || (creating && newLabels.length > 0));
-	const mayDiscard = () => !dirty || window.confirm(t("taskDetails.discardUnsaved"));
-	useLinkExitGuard(mayDiscard);
+	const mayDiscard = useDiscardGuard(dirty,t("taskDetails.discardUnsaved"));
 	// During a save the live update can bring this page's own change before the answer arrives.
 	const outdated = !busy && changes?.expectedRevision !== undefined && changes.expectedRevision !== record?.revision;
 

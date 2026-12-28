@@ -654,22 +654,47 @@ export class ApiClient {
 		});
 	}
 
-	async fetchStatuses(): Promise<string[]> {
-		if (this.snapshot) return publishedStatuses(this.snapshot.config);
-		const response = await this.fetchLive(`${API_BASE}/statuses`);
+	private async readLive<T>(path: string, message: string): Promise<T> {
+		const response = await this.fetchLive(`${API_BASE}/${path}`);
+		if (!response.ok) throw new Error(message);
+		return response.json();
+	}
+
+	private async readRecords<T>(kind: "docs" | "decisions", archived?: boolean): Promise<T[]> {
+		const query = archived ? "?archived=true" : "";
+		const response = await this.fetchLive(`${API_BASE}/${kind}${query}`);
+		if (!response.ok)
+			throw await toApiError(response, kind === "docs" ? "Failed to fetch documents" : "Failed to fetch decisions");
+		return response.json();
+	}
+
+	private async writeMilestone<T>(
+		path: string,
+		method: "POST" | "PUT" | "DELETE",
+		action: string,
+		payload?: object,
+	): Promise<T> {
+		const response = await this.fetchLive(`${API_BASE}/milestones${path}`, {
+			method,
+			...(payload === undefined
+				? {}
+				: { headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
+		});
 		if (!response.ok) {
-			throw new Error("Failed to fetch statuses");
+			const data = await response.json().catch(() => ({}));
+			throw new Error(data.error || `Failed to ${action} milestone`);
 		}
 		return response.json();
 	}
 
+	async fetchStatuses(): Promise<string[]> {
+		if (this.snapshot) return publishedStatuses(this.snapshot.config);
+		return this.readLive("statuses", "Failed to fetch statuses");
+	}
+
 	async fetchConfig(): Promise<DevKitConfig> {
 		if (this.snapshot) return this.snapshot.config;
-		const response = await this.fetchLive(`${API_BASE}/config`);
-		if (!response.ok) {
-			throw new Error("Failed to fetch config");
-		}
-		return response.json();
+		return this.readLive("config", "Failed to fetch config");
 	}
 
 	async updateConfig(config: DevKitConfig): Promise<DevKitConfig> {
@@ -690,12 +715,7 @@ export class ApiClient {
 		if (this.snapshot) {
 			return options?.archived ? [] : (this.snapshot.docs ?? []);
 		}
-		const query = options?.archived ? "?archived=true" : "";
-		const response = await this.fetchLive(`${API_BASE}/docs${query}`);
-		if (!response.ok) {
-			throw await toApiError(response, "Failed to fetch documents");
-		}
-		return response.json();
+		return this.readRecords("docs", options?.archived);
 	}
 
 	async fetchDoc(selector: string, kind: DocumentSelectorKind = "managed"): Promise<DocumentWithDetail> {
@@ -851,12 +871,7 @@ export class ApiClient {
 		if (this.snapshot) {
 			return options?.archived ? [] : (this.snapshot.decisions ?? []);
 		}
-		const query = options?.archived ? "?archived=true" : "";
-		const response = await this.fetchLive(`${API_BASE}/decisions${query}`);
-		if (!response.ok) {
-			throw await toApiError(response, "Failed to fetch decisions");
-		}
-		return response.json();
+		return this.readRecords("decisions", options?.archived);
 	}
 
 	async fetchDecision(id: string): Promise<DecisionWithDetail> {
@@ -972,20 +987,12 @@ export class ApiClient {
 
 	async fetchMilestones(): Promise<Milestone[]> {
 		if (this.snapshot) return this.snapshot.milestones ?? [];
-		const response = await this.fetchLive(`${API_BASE}/milestones`);
-		if (!response.ok) {
-			throw new Error("Failed to fetch milestones");
-		}
-		return response.json();
+		return this.readLive("milestones", "Failed to fetch milestones");
 	}
 
 	async fetchArchivedMilestones(): Promise<Milestone[]> {
 		if (this.snapshot) return [];
-		const response = await this.fetchLive(`${API_BASE}/milestones/archived`);
-		if (!response.ok) {
-			throw new Error("Failed to fetch archived milestones");
-		}
-		return response.json();
+		return this.readLive("milestones/archived", "Failed to fetch archived milestones");
 	}
 
 	/** `linkedProjects` are the choices of the field "Projects", see `projectField` (workspace-milestones.ts). */
@@ -995,18 +1002,7 @@ export class ApiClient {
 		dueDate?: string,
 		linkedProjects?: string[],
 	): Promise<Milestone> {
-		const response = await this.fetchLive(`${API_BASE}/milestones`, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify({ title, description, dueDate, linkedProjects }),
-		});
-		if (!response.ok) {
-			const data = await response.json().catch(() => ({}));
-			throw new Error(data.error || "Failed to create milestone");
-		}
-		return response.json();
+		return this.writeMilestone("", "POST", "create", { title, description, dueDate, linkedProjects });
 	}
 
 	/** Without `linkedProjects`, the milestone keeps its links. */
@@ -1016,69 +1012,26 @@ export class ApiClient {
 		dueDate?: string | null,
 		linkedProjects?: string[],
 	): Promise<{ success: boolean; milestone?: Milestone | null; message?: string }> {
-		const response = await this.fetchLive(`${API_BASE}/milestones/${encodeURIComponent(id)}`, {
-			method: "PUT",
-			headers: {
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify({ title, dueDate, linkedProjects }),
-		});
-		if (!response.ok) {
-			const data = await response.json().catch(() => ({}));
-			throw new Error(data.error || "Failed to update milestone");
-		}
-		return response.json();
+		return this.writeMilestone(`/${encodeURIComponent(id)}`, "PUT", "update", { title, dueDate, linkedProjects });
 	}
 
 	async removeMilestone(
 		id: string,
 		options: { taskHandling?: "clear" | "keep" | "reassign"; reassignTo?: string } = {},
 	): Promise<{ success: boolean; message?: string }> {
-		const response = await this.fetchLive(`${API_BASE}/milestones/${encodeURIComponent(id)}`, {
-			method: "DELETE",
-			headers: {
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(options),
-		});
-		if (!response.ok) {
-			const data = await response.json().catch(() => ({}));
-			throw new Error(data.error || "Failed to remove milestone");
-		}
-		return response.json();
+		return this.writeMilestone(`/${encodeURIComponent(id)}`, "DELETE", "remove", options);
 	}
 
 	async archiveMilestone(id: string): Promise<{ success: boolean; milestone?: Milestone | null; message?: string }> {
-		const response = await this.fetchLive(`${API_BASE}/milestones/${encodeURIComponent(id)}/archive`, {
-			method: "POST",
-		});
-		if (!response.ok) {
-			const data = await response.json().catch(() => ({}));
-			throw new Error(data.error || "Failed to archive milestone");
-		}
-		return response.json();
+		return this.writeMilestone(`/${encodeURIComponent(id)}/archive`, "POST", "archive");
 	}
 
 	async restoreMilestone(id: string): Promise<{ success: boolean; milestone?: Milestone | null; message?: string }> {
-		const response = await this.fetchLive(`${API_BASE}/milestones/${encodeURIComponent(id)}/restore`, {
-			method: "POST",
-		});
-		if (!response.ok) {
-			const data = await response.json().catch(() => ({}));
-			throw new Error(data.error || "Failed to restore milestone");
-		}
-		return response.json();
+		return this.writeMilestone(`/${encodeURIComponent(id)}/restore`, "POST", "restore");
 	}
 
 	async deleteMilestone(id: string): Promise<MilestoneDeleteResponse> {
-		const response = await this.fetchLive(`${API_BASE}/milestones/${encodeURIComponent(id)}/delete`, {
-			method: "POST",
-		});
-		if (!response.ok) {
-			const data = await response.json().catch(() => ({}));
-			throw new Error(data.error || "Failed to delete milestone");
-		}
-		return response.json();
+		return this.writeMilestone(`/${encodeURIComponent(id)}/delete`, "POST", "delete");
 	}
 
 	async fetchStatistics(windowDays?: number | "all" | null): Promise<BrowserStatistics> {

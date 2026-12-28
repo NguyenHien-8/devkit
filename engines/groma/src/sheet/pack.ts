@@ -1,3 +1,4 @@
+import { centre } from './grid.ts'
 import { FOLD_ASPECT, GAP } from './forces.ts'
 import { EMPTY, PAD, unionRects } from './grid.ts'
 import { PackingPaths } from './pack-paths.ts'
@@ -61,7 +62,6 @@ interface Partner {
   links: readonly PartnerLink[]
 }
 
-const centre = (rect: CellRect): { x: number; y: number } => ({ x: rect.gx + rect.w / 2, y: rect.gy + rect.d / 2 })
 const longer = (rect: CellRect): number => Math.max(rect.w, rect.d)
 /** The item centre that aligns its endpoints with this partner's endpoints. */
 function alignment(partner: Partner): { x: number; y: number } {

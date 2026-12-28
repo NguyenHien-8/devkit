@@ -1,3 +1,4 @@
+import { shortcutLabel } from "../theme.ts";
 /**
  * The Kanban of a workspace: one board with the tasks of all its projects. The board only reads. A task is changed in
  * its own project, which Enter or a click opens. The Kanban of one project is board.ts.
@@ -219,7 +220,7 @@ export function mountWorkspaceBoardTab(
 	};
 
 	const showFooter = () => {
-		const key = (keys: string, label: string) => `${tuiFg(`[${keys}]`, theme.accentText)}${label}`;
+		const key = shortcutLabel(theme.accentText);
 		const parts: string[] = [];
 		const { first, count } = currentView().getShownColumns();
 		if (count < columns.length) {

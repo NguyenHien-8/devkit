@@ -1,3 +1,4 @@
+import { isMapping as isRecord } from '../values.ts'
 import { COLOR_NAMES, type ColorName } from '../colors.ts'
 
 /** Every colour the page and the map use; the map's level tints mix paper and ink in its stylesheet. */
@@ -58,10 +59,6 @@ const paletteFields = {
 } satisfies Record<Exclude<keyof Palette, 'colors'>, true>
 
 const hex = /^#[0-9a-fA-F]{6}$/
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 /** Covers mix these values by channel, so each is a six-digit hex colour; hover alone is free CSS. */
 function colour(value: unknown, field: string, source: string): string {

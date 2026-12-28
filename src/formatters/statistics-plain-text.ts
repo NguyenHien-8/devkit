@@ -4,6 +4,7 @@ import {
 	type StatisticsSection,
 	type StatisticsSnapshot,
 	type StatisticsTaskRef,
+	statisticsSectionFilter,
 	type UnblockerItem,
 } from "../core/statistics.ts";
 
@@ -422,9 +423,7 @@ export function formatStatisticsPlainText(
 	options?: FormatStatisticsPlainTextOptions,
 ): string {
 	const { scope } = snapshot;
-	const selectedSections = options?.sections && options.sections.length > 0 ? new Set(options.sections) : null;
-	const includeSection = (section: StatisticsSection): boolean =>
-		selectedSections === null || selectedSections.has(section);
+	const includeSection = statisticsSectionFilter(options?.sections);
 
 	const lines: string[] = [];
 	const scopeKindLabel =

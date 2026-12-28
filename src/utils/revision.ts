@@ -1,5 +1,9 @@
 import { RecordRefusedError } from "./entity-id.ts";
 
+export function sha256Hex(value: string | Uint8Array): string {
+	return new Bun.CryptoHasher("sha256").update(value).digest("hex");
+}
+
 /**
  * A short fingerprint of a text: the same text always has the same revision, and a changed text has another one.
  * People and agents copy revisions from one command to the next, so they have only 12 characters. Every revision that
@@ -8,7 +12,7 @@ import { RecordRefusedError } from "./entity-id.ts";
 export function getRevision(text: string): string {
 	// The browser bundle contains this file through task-detail.ts, but only the server and the CLI call this function.
 	// An import of `node:crypto` would add 500 KB to the bundle.
-	return new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 12);
+	return sha256Hex(text).slice(0, 12);
 }
 
 /** The record changed after the caller read it. Saving the caller's edit could remove the newer text. */

@@ -2,11 +2,6 @@ import { box, commandpalette } from "neo-neo-bblessed";
 import { Core } from "../core/devkit.ts";
 import { countWaiting } from "../core/overview.ts";
 import type { StatisticsSnapshot } from "../core/statistics.ts";
-import {
-	computeStatisticsFromLoadedInput,
-	readProjectStatisticsInput,
-	readWorkspaceStatisticsInput,
-} from "../core/statistics-loader.ts";
 import { readWorkspaceProjects } from "../file-system/workspace.ts";
 import type { Milestone, Task } from "../types/index.ts";
 import { collectAvailableLabels } from "../utils/label-filter.ts";
@@ -29,11 +24,9 @@ import {
 	applyDevKitTheme,
 	cycleTuiColorMode,
 	getTuiTheme,
-	ROUNDED_BORDER,
 	setTuiColorMode,
 	type TuiColorMode,
 	toBlessedWidgetTheme,
-	tuiFg,
 } from "./theme.ts";
 import { type BoxInterface, createScreen, formatTuiTitle, keepTuiInputAlive, type ScreenInterface } from "./tui.ts";
 import {
@@ -161,120 +154,6 @@ const THEME_MODES: ReadonlyArray<{ mode: TuiColorMode; label: string }> = [
 	{ mode: "ansi", label: "ANSI 16-Color" },
 	{ mode: "none", label: "Monochrome (No Color)" },
 ];
-
-const SHELL_SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"] as const;
-
-async function mountStatisticsWithLoader(
-	ctx: ShellTabContext,
-	options: { initialSnapshot?: StatisticsSnapshot; initialWindowDays?: number | null },
-): Promise<MountedTabController> {
-	if (options.initialSnapshot) {
-		return mountStatisticsTab(ctx, options);
-	}
-
-	const theme = getTuiTheme();
-	let cancelled = false;
-	let frameIdx = 0;
-	let progressMessage =
-		ctx.workspaceRoot && !ctx.activeProjectId ? "Loading workspace statistics..." : "Loading project statistics...";
-	let innerController: MountedTabController | null = null;
-
-	const renderContent = () => {
-		const curTheme = getTuiTheme();
-		const glyph = tuiFg(SHELL_SPINNER_FRAMES[frameIdx % SHELL_SPINNER_FRAMES.length] ?? "⠋", curTheme.accentText, {
-			bold: true,
-		});
-		return `\n  ${glyph} ${progressMessage}`;
-	};
-
-	let loadingBox: BoxInterface | null = box({
-		parent: ctx.viewport,
-		top: 1,
-		left: 2,
-		right: 2,
-		height: 5,
-		border: ROUNDED_BORDER,
-		tags: true,
-		label: " Statistics ",
-		style: { bg: "default", border: { fg: theme.borderFocus } },
-		content: renderContent(),
-	}) as BoxInterface;
-
-	let spinnerTimer: ReturnType<typeof setInterval> | null = setInterval(() => {
-		if (cancelled || !loadingBox) return;
-		frameIdx += 1;
-		loadingBox.setContent(renderContent());
-		ctx.screen.render();
-	}, 90);
-
-	const clearLoadingUi = () => {
-		if (spinnerTimer) {
-			clearInterval(spinnerTimer);
-			spinnerTimer = null;
-		}
-		loadingBox?.destroy();
-		loadingBox = null;
-	};
-
-	const onProgress = (msg: string) => {
-		progressMessage = msg;
-		if (loadingBox && !cancelled) {
-			loadingBox.setContent(renderContent());
-			ctx.screen.render();
-		}
-	};
-
-	void (async () => {
-		try {
-			const loaded =
-				ctx.workspaceRoot && !ctx.activeProjectId
-					? await readWorkspaceStatisticsInput(ctx.workspaceRoot, { progressCallback: onProgress })
-					: {
-							kind: "project" as const,
-							input: await readProjectStatisticsInput(ctx.core, {
-								includeCrossBranch: true,
-								progressCallback: onProgress,
-							}),
-						};
-			if (cancelled) return;
-			const snapshot = computeStatisticsFromLoadedInput(loaded, options.initialWindowDays ?? null);
-			clearLoadingUi();
-			const mounted = await mountStatisticsTab(ctx, {
-				initialSnapshot: snapshot,
-				initialWindowDays: options.initialWindowDays,
-			});
-			if (cancelled) {
-				mounted.destroy();
-				return;
-			}
-			innerController = mounted;
-			if (!ctx.isOverlayOpen?.()) innerController.focus();
-			ctx.screen.render();
-		} catch (error) {
-			if (cancelled || !loadingBox) return;
-			if (spinnerTimer) {
-				clearInterval(spinnerTimer);
-				spinnerTimer = null;
-			}
-			const curTheme = getTuiTheme();
-			const msg = error instanceof Error ? error.message : String(error);
-			loadingBox.setContent(`\n  ${tuiFg("Failed to load statistics:", curTheme.danger, { bold: true })} ${msg}`);
-			ctx.screen.render();
-		}
-	})();
-
-	return {
-		isModalActive: () => Boolean(innerController?.isModalActive()),
-		focus: () => innerController?.focus(),
-		onResize: () => innerController?.onResize?.(),
-		destroy: () => {
-			cancelled = true;
-			clearLoadingUi();
-			innerController?.destroy();
-			innerController = null;
-		},
-	};
-}
 
 async function computeShellBadges(
 	core: Core,
@@ -1096,7 +975,8 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 				statistics: () => {
 					const useInitialStats = !initialStatsConsumed && options.initialStatisticsSnapshot;
 					initialStatsConsumed = true;
-					return mountStatisticsWithLoader(ctx, {
+					return mountStatisticsTab(ctx, {
+						focusAfterLoad: true,
 						initialSnapshot: useInitialStats ? options.initialStatisticsSnapshot : undefined,
 						initialWindowDays: options.initialStatisticsWindowDays,
 					});

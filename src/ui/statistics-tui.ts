@@ -1484,7 +1484,7 @@ const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", 
 
 export async function mountStatisticsTab(
 	ctx: ShellTabContext,
-	options: { initialSnapshot?: StatisticsSnapshot; initialWindowDays?: number | null } = {},
+	options: { initialSnapshot?: StatisticsSnapshot; initialWindowDays?: number | null; focusAfterLoad?: boolean } = {},
 ): Promise<MountedTabController> {
 	let progressMessage =
 		ctx.workspaceRoot && !ctx.activeProjectId ? "Loading workspace statistics..." : "Loading project statistics...";
@@ -1568,7 +1568,12 @@ export async function mountStatisticsTab(
 
 		void loadForDays(options.initialWindowDays ?? null)
 			.then((snapshot) => {
-				if (!cancelled) mountInner(snapshot);
+				if (cancelled) return;
+				mountInner(snapshot);
+				if (options.focusAfterLoad) {
+					if (!ctx.isOverlayOpen?.()) innerController?.focus();
+					ctx.screen.render();
+				}
 			})
 			.catch((err) => {
 				if (cancelled || !loadingBox) return;

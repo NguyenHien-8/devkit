@@ -1,3 +1,4 @@
+import { isMapping } from '../values.ts'
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
 
 import { inlineLinkTarget, sectionOfEachLine } from '../architecture-markdown.ts'
@@ -103,10 +104,6 @@ interface ListItem {
 }
 
 const PART_FORMS = '**Reviews** (component): What it does, for a new part, or [Reviews](reviews), for one that exists'
-
-function isMapping(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 /** The frontmatter and where the text below it starts. YAML that cannot be read leaves one problem: a title stands in for it, and no line below is read. */
 function readFrontmatter(source: string, problems: PageProblem[]): { fields: Record<string, unknown>; content: string; lineBefore: number } {

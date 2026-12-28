@@ -44,47 +44,26 @@ export function resolveTaskReference(index: TaskIdIndex, reference: string): Tas
 	return index.get(canonicalTaskId(reference));
 }
 
-export function buildDocumentIdIndex(docs: readonly Document[]): {
-	index: DocumentIdIndex;
-	ambiguousKeys: Set<string>;
-} {
-	const index: DocumentIdIndex = new Map();
-	const seen = new Set<string>();
+function uniqueRecordIndex<T>(records: readonly T[], keyOf: (record: T) => string | null | undefined) {
+	const index = new Map<string, T>();
 	const ambiguousKeys = new Set<string>();
-	for (const doc of docs) {
-		if (doc.kind === "file") continue;
-		const key = documentIdKey(doc.id);
-		if (!key) continue;
-		if (seen.has(key)) {
+	for (const record of records) {
+		const key = keyOf(record);
+		if (!key || ambiguousKeys.has(key)) continue;
+		if (index.has(key)) {
 			index.delete(key);
 			ambiguousKeys.add(key);
-			continue;
-		}
-		seen.add(key);
-		index.set(key, doc);
+		} else index.set(key, record);
 	}
 	return { index, ambiguousKeys };
 }
 
-export function buildDecisionIdIndex(decisions: readonly Decision[]): {
-	index: DecisionIdIndex;
-	ambiguousKeys: Set<string>;
-} {
-	const index: DecisionIdIndex = new Map();
-	const seen = new Set<string>();
-	const ambiguousKeys = new Set<string>();
-	for (const decision of decisions) {
-		const key = decisionIdKey(decision.id);
-		if (!key) continue;
-		if (seen.has(key)) {
-			index.delete(key);
-			ambiguousKeys.add(key);
-			continue;
-		}
-		seen.add(key);
-		index.set(key, decision);
-	}
-	return { index, ambiguousKeys };
+export function buildDocumentIdIndex(docs: readonly Document[]) {
+	return uniqueRecordIndex(docs, (doc) => (doc.kind === "file" ? undefined : documentIdKey(doc.id)));
+}
+
+export function buildDecisionIdIndex(decisions: readonly Decision[]) {
+	return uniqueRecordIndex(decisions, (decision) => decisionIdKey(decision.id));
 }
 
 /** Minimal mdast shape: only the fields this transform reads or writes. */

@@ -1,5 +1,8 @@
 import type { Command } from "commander";
+import { quoteShellArgument } from "../../shared/text.ts";
 import { RecordRefusedError } from "./entity-id.ts";
+
+export { quoteShellArgument };
 
 /**
  * Paging for CLI lists, named after options agents already know: `git log --max-count --skip`
@@ -147,10 +150,6 @@ export function milestoneSectionsInWindow(
 		active: page.items.some((item) => !item.isCompleted) || (activeCount === 0 && firstWindow),
 		completed: page.items.some((item) => item.isCompleted) || (!listsCompleted && page.nextSkip === null),
 	};
-}
-
-export function quoteShellArgument(argument: string): string {
-	return /^[\w@+:,./-]+$/.test(argument) ? argument : `'${argument.replaceAll("'", "'\\''")}'`;
 }
 
 /**

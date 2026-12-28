@@ -248,24 +248,18 @@ export class FilterHeader {
 		return this.currentFocus;
 	}
 
-	cycleNext(): void {
+	private cycleFocus(direction: 1 | -1): void {
 		const order = this.visibleFilterIds;
-		const currentIndex = this.currentFocus ? order.indexOf(this.currentFocus) : -1;
-		const nextIndex = (currentIndex + 1) % order.length;
-		const nextFocus = order[nextIndex];
-		if (nextFocus) {
-			this.focus(nextFocus);
-		}
+		if (!order.length) return;
+		const current = this.currentFocus ? order.indexOf(this.currentFocus) : direction === 1 ? -1 : 0;
+		const next = order[(current + direction + order.length) % order.length];
+		if (next) this.focus(next);
 	}
-
+	cycleNext(): void {
+		this.cycleFocus(1);
+	}
 	cyclePrev(): void {
-		const order = this.visibleFilterIds;
-		const currentIndex = this.currentFocus ? order.indexOf(this.currentFocus) : 0;
-		const prevIndex = (currentIndex - 1 + order.length) % order.length;
-		const prevFocus = order[prevIndex];
-		if (prevFocus) {
-			this.focus(prevFocus);
-		}
+		this.cycleFocus(-1);
 	}
 
 	destroy(): void {

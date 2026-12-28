@@ -75,6 +75,9 @@ groma:
     - scanner: typescript
       file: src/web/components/NewerVersionNotice.tsx
       symbol: NewerVersionNotice
+    - scanner: typescript
+      file: src/web/hooks/useOutsideDismiss.ts
+      symbol: useOutsideDismiss
 description: Buttons, menus, drawers, dialogs and fields used on every page
 ---
 

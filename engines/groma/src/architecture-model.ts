@@ -1,3 +1,4 @@
+import { deepFreeze, compareStrings } from './values.ts'
 import path from 'node:path'
 import { elementOverview } from './architecture-markdown.ts'
 import { isExternalPath } from './architecture-path.ts'
@@ -36,23 +37,6 @@ export class ArchitectureModelError extends Error {
     this.detail = detail
   }
 }
-function deepFreeze<T>(value: T): T {
-  if (value === null || typeof value !== 'object' || Object.isFrozen(value)) {
-    return value
-  }
-
-  Object.freeze(value)
-  for (const child of Object.values(value as Record<string, unknown>)) {
-    deepFreeze(child)
-  }
-
-  return value
-}
-
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
 function invalidElement(sourceFilename: string, message: string): never {
   throw new ArchitectureModelError('INVALID_ELEMENT', sourceFilename, message)
 }

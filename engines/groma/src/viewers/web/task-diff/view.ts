@@ -3,18 +3,11 @@ import { splitSupergraphId } from '../../../supergraph-id.ts'
 import { resolveTaskFlow, resolveTaskReference } from '../../../work/pins.ts'
 import { updateTaskSummary, updateTaskText } from './updates.ts'
 import { kindGlyph } from '../../atoms/kind.ts'
-import { showIdOnHover } from '../atoms/text.ts'
+import { heading, showIdOnHover } from '../atoms/text.ts'
 import { markdownBlock } from '../markdown/render-markdown.ts'
 import { fileDiffRow, leaveFileDiff, paintFileDiff } from '../source/diff-view.ts'
 import type { TaskFileDiff } from '../../source/diff.ts'
 import type { TaskDiffPayload } from '../../source/diff.ts'
-
-function heading(label: string): HTMLElement {
-  const row = document.createElement('h2')
-  row.className = 'section'
-  row.textContent = label
-  return row
-}
 
 function marked(kind: C4Kind, external: boolean, text: string): HTMLElement {
   const row = document.createElement('span')

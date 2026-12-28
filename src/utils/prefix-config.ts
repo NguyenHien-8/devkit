@@ -188,7 +188,7 @@ export function buildIdRegex(prefix: string): RegExp {
  * "task-123 - Some Title.md".match(regex) // => ["task-123", "123"]
  */
 export function buildFilenameIdRegex(prefix: string): RegExp {
-	return new RegExp(`^${escapeRegex(prefix)}-(\\d+(?:\\.\\d+)*)`, "i");
+	return buildIdRegex(prefix);
 }
 
 /**

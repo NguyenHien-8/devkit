@@ -1,4 +1,5 @@
 import blessed, { stripBlessedTags, truncateTaggedText, visibleWidth } from "neo-neo-bblessed";
+import { clipTitle as fitText } from "./task-row.ts";
 import { tuiFg } from "./theme.ts";
 
 export type OverviewLabel =
@@ -11,12 +12,6 @@ export type OverviewLabel =
 			shortNote?: string;
 			noteColor?: string;
 	  };
-
-function fitText(text: string, width: number): string {
-	if (width <= 0) return "";
-	if (blessed.unicode.stringDisplayWidth(text) <= width) return text;
-	return `${blessed.unicode.sliceByDisplayWidth(text, width - 1).text.trimEnd()}…`;
-}
 
 export function plainOverviewLabel(label: OverviewLabel): string {
 	if (typeof label === "string") return stripBlessedTags(label);

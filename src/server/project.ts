@@ -358,10 +358,12 @@ export class BrowserProject {
 					await this.handleRemoveMilestone(req, req.params.id),
 			},
 			"/api/milestones/:id/archive": {
-				POST: async (req: Request & { params: { id: string } }) => await this.handleArchiveMilestone(req.params.id),
+				POST: async (req: Request & { params: { id: string } }) =>
+					await this.changeMilestoneArchiveState(req.params.id, "archive"),
 			},
 			"/api/milestones/:id/restore": {
-				POST: async (req: Request & { params: { id: string } }) => await this.handleRestoreMilestone(req.params.id),
+				POST: async (req: Request & { params: { id: string } }) =>
+					await this.changeMilestoneArchiveState(req.params.id, "restore"),
 			},
 			"/api/milestones/:id/delete": {
 				POST: async (req: Request & { params: { id: string } }) => await this.handleDeleteMilestone(req.params.id),
@@ -1089,23 +1091,19 @@ export class BrowserProject {
 		}
 	}
 
-	private async handleArchiveMilestone(milestoneId: string): Promise<Response> {
+	private async changeMilestoneArchiveState(milestoneId: string, action: "archive" | "restore"): Promise<Response> {
 		try {
-			const result = await new MilestoneHandlers(this.core).archiveMilestone({ name: milestoneId });
+			const handlers = new MilestoneHandlers(this.core);
+			const result = await handlers[action === "archive" ? "archiveMilestone" : "restoreMilestone"]({
+				name: milestoneId,
+			});
 			this.broadcastDataUpdated("milestones");
 			return Response.json({ success: true, milestone: result.milestone, message: result.message });
 		} catch (error) {
-			return this.milestoneMutationErrorResponse(error, "Error archiving milestone");
-		}
-	}
-
-	private async handleRestoreMilestone(milestoneId: string): Promise<Response> {
-		try {
-			const result = await new MilestoneHandlers(this.core).restoreMilestone({ name: milestoneId });
-			this.broadcastDataUpdated("milestones");
-			return Response.json({ success: true, milestone: result.milestone, message: result.message });
-		} catch (error) {
-			return this.milestoneMutationErrorResponse(error, "Error restoring milestone");
+			return this.milestoneMutationErrorResponse(
+				error,
+				action === "archive" ? "Error archiving milestone" : "Error restoring milestone",
+			);
 		}
 	}
 

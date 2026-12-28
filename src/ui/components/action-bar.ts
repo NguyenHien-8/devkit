@@ -302,3 +302,29 @@ export function createInlineActionStrip(options: {
 		destroy: () => stripBox.destroy(),
 	};
 }
+
+/** Serialize modal actions and return focus to the list even after a failed action. */
+export function createListModal(
+	actionBar: ActionBar,
+	danger: string,
+	list: { focus(): void },
+	screen: Pick<ScreenInterface, "render">,
+) {
+	let active = false;
+	return {
+		isActive: () => active,
+		async run(fn: () => Promise<void>) {
+			if (active) return;
+			active = true;
+			try {
+				await fn();
+			} catch (error) {
+				actionBar.showNotice(` ${tuiFg(error instanceof Error ? error.message : String(error), danger)}`);
+			} finally {
+				active = false;
+				list.focus();
+				screen.render();
+			}
+		},
+	};
+}

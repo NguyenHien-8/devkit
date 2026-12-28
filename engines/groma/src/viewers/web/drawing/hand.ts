@@ -1,3 +1,4 @@
+import { clamp as within } from '../../../sheet/grid.ts'
 import { plannedPart, withSurface } from '../../../drafts/edit.ts'
 import { EXTERNAL_ISLAND, PEOPLE_ISLAND } from '../../../shared-islands.ts'
 import { boxesOf, type Box } from '../../../sheet/drafts/boxes.ts'
@@ -30,10 +31,6 @@ export interface Hand {
   part: PlannedPart
   isNew: boolean
   over(cell: RoutePoint): Landing
-}
-
-function within(value: number, low: number, high: number): number {
-  return Math.max(low, Math.min(value, high))
 }
 
 /** The place of each thing in a chain, on the one before it. The first one stands where the person wants it. */

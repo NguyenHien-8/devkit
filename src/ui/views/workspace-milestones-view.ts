@@ -1,3 +1,4 @@
+import { shortcutLabel } from "../theme.ts";
 /**
  * The Milestones tab of a workspace: the rows of `devkit milestone list` for all its projects. Only the milestones of
  * the workspace itself are changed here. Those of another project are changed in that project, and a task opens in its
@@ -222,7 +223,7 @@ export function mountWorkspaceMilestonesTab(ctx: ShellTabContext, workspaceRoot:
 	};
 
 	const showFooter = () => {
-		const key = (keys: string, label: string) => `${tuiFg(`[${keys}]`, theme.accentText)}${label}`;
+		const key = shortcutLabel(theme.accentText);
 		const milestoneActions = currentActions();
 		const parts = [key("Tab", "Next Tab")];
 		if (!milestoneActions.some(({ shortcut }) => shortcut === "R")) parts.push(key("R", "Project"));

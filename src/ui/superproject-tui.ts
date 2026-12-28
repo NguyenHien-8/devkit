@@ -208,27 +208,21 @@ export async function runSuperprojectTasksTui(
 			taskList.select(0);
 		};
 
-		let previewToken = 0;
-		const syncDetail = () => {
-			const token = ++previewToken;
-			const current = rows[taskList.selected ?? 0];
-			if (!current) {
-				rightPane.setContent("{gray-fg}No matching task selected.{/gray-fg}");
-				screen.render();
-				return;
-			}
-			void formatScopedTaskPreview(current, superprojectRoot).then((text) => {
-				if (token !== previewToken) return;
-				rightPane.setContent(text);
-				screen.render();
-			});
-		};
+		const session = createPreviewSession<NextRoute, ScopedTask>(
+			screen,
+			rightPane,
+			resolve,
+			formatScopedTaskPreview,
+			superprojectRoot,
+			"task",
+		);
+		const syncDetail = () => session.preview(rows[taskList.selected ?? 0]);
 
 		let generation = 0;
 		const reloadAll = async (keepSelection = false) => {
 			const version = ++generation;
 			const next = await backgroundRefresh.run(true, loadRows);
-			if (settled || generation !== version) return;
+			if (session.settled || generation !== version) return;
 			const current = rows[taskList.selected ?? 0];
 			rows = next;
 			renderHeader();
@@ -251,20 +245,12 @@ export async function runSuperprojectTasksTui(
 		syncDetail();
 		taskList.focus();
 
-		let settled = false;
 		const stopWatching = watchTerminalWorkspace(superprojectRoot, async () => {
 			filterChoices = await buildSubtreeFilterChoices(superprojectRoot);
 			if (!filterChoices.some((item) => item.value === subprojectFilter)) subprojectFilter = "";
 			await reloadAll(true);
 		});
-		const finish = (route: NextRoute) => {
-			if (settled) return;
-			settled = true;
-			stopWatching();
-			previewToken++;
-			screen.destroy();
-			resolve(route);
-		};
+		const finish = (route: NextRoute) => session.finish(stopWatching, route);
 
 		let modalOpen = false;
 		screen.key(["q", "escape", "C-c"], () => {
@@ -432,32 +418,25 @@ export async function runSuperprojectSearchTui(
 			hitList.select(0);
 		};
 
-		let previewToken = 0;
-		const syncPreview = () => {
-			const token = ++previewToken;
-			const current = hits[hitList.selected ?? 0];
-			if (!current) {
-				rightPane.setContent("{gray-fg}No matching result selected.{/gray-fg}");
-				screen.render();
-				return;
-			}
-			void formatSearchHitPreview(current, superprojectRoot).then((text) => {
-				if (token !== previewToken) return;
-				rightPane.setContent(text);
-				screen.render();
-			});
-		};
+		const session = createPreviewSession<SearchRoute, ScopedSearchHit>(
+			screen,
+			rightPane,
+			resolve,
+			formatSearchHitPreview,
+			superprojectRoot,
+			"result",
+		);
+		const syncPreview = () => session.preview(hits[hitList.selected ?? 0]);
 
 		renderAll();
 		hitList.on("select item", syncPreview);
 		syncPreview();
 		hitList.focus();
 
-		let settled = false;
 		const stopWatching = watchTerminalWorkspace(superprojectRoot, async () => {
 			const text = queryText;
 			const next = await collectSuperprojectSearchHits(workspace, text, options, types);
-			if (settled || text !== queryText) return;
+			if (session.settled || text !== queryText) return;
 			const selected = hits[hitList.selected ?? 0];
 			hits = next;
 			renderAll();
@@ -470,14 +449,7 @@ export async function runSuperprojectSearchTui(
 				);
 			syncPreview();
 		});
-		const finish = (next: SearchRoute) => {
-			if (settled) return;
-			settled = true;
-			stopWatching();
-			previewToken++;
-			screen.destroy();
-			resolve(next);
-		};
+		const finish = (next: SearchRoute) => session.finish(stopWatching, next);
 
 		let editing = false;
 		screen.key(["q", "escape", "C-c"], () => {
@@ -537,4 +509,42 @@ export async function runSuperprojectSearchTui(
 	} finally {
 		releaseTuiInput();
 	}
+}
+
+function createPreviewSession<Route, Item>(
+	screen: Pick<ScreenInterface, "render" | "destroy">,
+	pane: { setContent(value: string): void },
+	resolve: (route: Route) => void,
+	format: (item: Item, root: string) => Promise<string>,
+	root: string,
+	kind: "task" | "result",
+) {
+	let token = 0;
+	let settled = false;
+	return {
+		get settled() {
+			return settled;
+		},
+		preview(item: Item | undefined) {
+			const version = ++token;
+			if (!item) {
+				pane.setContent(`{gray-fg}No matching ${kind} selected.{/gray-fg}`);
+				screen.render();
+				return;
+			}
+			void format(item, root).then((text) => {
+				if (version !== token) return;
+				pane.setContent(text);
+				screen.render();
+			});
+		},
+		finish(stopWatching: () => void, route: Route) {
+			if (settled) return;
+			settled = true;
+			stopWatching();
+			token++;
+			screen.destroy();
+			resolve(route);
+		},
+	};
 }

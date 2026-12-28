@@ -1,3 +1,4 @@
+import { clamp as inside } from '../../../../sheet/grid.ts'
 import type { ArchitectureGraph, Bounds, Point } from '../../../../types.ts'
 import { ancestorIds, parentOfElements } from '../../../relationship-text.ts'
 import type { LayeredScene } from '../projection/separation.ts'
@@ -155,7 +156,6 @@ export interface Room {
 /** The camera moved just far enough that a frame shows a point of the map with room around it. */
 export function reveal(camera: Camera, point: Point, frame: Bounds, room: Room): Camera {
   const { x, y } = toPane(point, camera)
-  const inside = (at: number, low: number, high: number): number => Math.max(low, Math.min(at, high))
   return pan(
     camera,
     inside(x, frame.x + room.left, frame.x + frame.width - room.right) - x,

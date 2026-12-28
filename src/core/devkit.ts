@@ -3370,11 +3370,17 @@ export class Core {
 			rebuildIndices();
 		}
 
-		const toggleCriteria = (indices: number[] | undefined, checked: boolean) => {
+		const toggleItems = (
+			items: typeof acceptanceCriteria,
+			name: string,
+			empty: string,
+			indices: number[] | undefined,
+			checked: boolean,
+		) => {
 			if (!indices || indices.length === 0) return;
 			const missing: number[] = [];
 			for (const index of indices) {
-				const criterion = acceptanceCriteria.find((item) => item.index === index);
+				const criterion = items.find((item) => item.index === index);
 				if (!criterion) {
 					missing.push(index);
 					continue;
@@ -3386,17 +3392,24 @@ export class Core {
 			}
 			if (missing.length > 0) {
 				const label = missing.map((index) => `#${index}`).join(", ");
-				throw new Error(
-					`Acceptance criterion ${label} not found. ${formatAvailableIndexHint(
-						acceptanceCriteria,
-						"No acceptance criteria are defined.",
-					)}`,
-				);
+				throw new Error(`${name} ${label} not found. ${formatAvailableIndexHint(items, empty)}`);
 			}
 		};
 
-		toggleCriteria(input.checkAcceptanceCriteria, true);
-		toggleCriteria(input.uncheckAcceptanceCriteria, false);
+		toggleItems(
+			acceptanceCriteria,
+			"Acceptance criterion",
+			"No acceptance criteria are defined.",
+			input.checkAcceptanceCriteria,
+			true,
+		);
+		toggleItems(
+			acceptanceCriteria,
+			"Acceptance criterion",
+			"No acceptance criteria are defined.",
+			input.uncheckAcceptanceCriteria,
+			false,
+		);
 
 		task.acceptanceCriteriaItems = acceptanceCriteria;
 
@@ -3428,33 +3441,20 @@ export class Core {
 			}
 		}
 
-		const toggleDefinitionItems = (indices: number[] | undefined, checked: boolean) => {
-			if (!indices || indices.length === 0) return;
-			const missing: number[] = [];
-			for (const index of indices) {
-				const criterion = definitionOfDone.find((item) => item.index === index);
-				if (!criterion) {
-					missing.push(index);
-					continue;
-				}
-				if (criterion.checked !== checked) {
-					criterion.checked = checked;
-					mutated = true;
-				}
-			}
-			if (missing.length > 0) {
-				const label = missing.map((index) => `#${index}`).join(", ");
-				throw new Error(
-					`Definition of Done item ${label} not found. ${formatAvailableIndexHint(
-						definitionOfDone,
-						"No Definition of Done items are defined.",
-					)}`,
-				);
-			}
-		};
-
-		toggleDefinitionItems(input.checkDefinitionOfDone, true);
-		toggleDefinitionItems(input.uncheckDefinitionOfDone, false);
+		toggleItems(
+			definitionOfDone,
+			"Definition of Done item",
+			"No Definition of Done items are defined.",
+			input.checkDefinitionOfDone,
+			true,
+		);
+		toggleItems(
+			definitionOfDone,
+			"Definition of Done item",
+			"No Definition of Done items are defined.",
+			input.uncheckDefinitionOfDone,
+			false,
+		);
 
 		if (input.removeDefinitionOfDone && input.removeDefinitionOfDone.length > 0) {
 			const removalSet = new Set(input.removeDefinitionOfDone);
@@ -4579,21 +4579,16 @@ export class Core {
 		});
 	}
 
-	async archiveMilestone(
-		identifier: string,
-		autoCommit?: boolean,
-	): Promise<{ success: boolean; sourcePath?: string; targetPath?: string; milestone?: Milestone }> {
-		// Read the config before the move, so a config DevKit refuses to read aborts the command
-		// while the milestone is still active rather than after it has been archived.
-		const autoCommitEnabled = await this.shouldAutoCommit(autoCommit);
-		const result = await this.fs.archiveMilestone(identifier);
-
-		if (result.success && result.sourcePath && result.targetPath && autoCommitEnabled) {
+	private async commitMilestoneMove(
+		action: "Archive" | "Restore",
+		result: { success: boolean; sourcePath?: string; targetPath?: string; milestone?: Milestone },
+	): Promise<void> {
+		if (result.success && result.sourcePath && result.targetPath) {
 			const repoRoot = await this.git.stageFileMove(result.sourcePath, result.targetPath);
 			const label = result.milestone?.id ? ` ${result.milestone.id}` : "";
 			const commitPaths = [result.sourcePath, result.targetPath];
 			try {
-				await this.git.commitFiles(`devkit: Archive milestone${label}`, commitPaths, repoRoot);
+				await this.git.commitFiles(`devkit: ${action} milestone${label}`, commitPaths, repoRoot);
 			} catch (error) {
 				await this.git.resetPaths(commitPaths, repoRoot);
 				try {
@@ -4604,7 +4599,18 @@ export class Core {
 				throw error;
 			}
 		}
+	}
 
+	async archiveMilestone(
+		identifier: string,
+		autoCommit?: boolean,
+	): Promise<{ success: boolean; sourcePath?: string; targetPath?: string; milestone?: Milestone }> {
+		// Read the config before the move, so a config DevKit refuses to read aborts the command
+		// while the milestone is still active rather than after it has been archived.
+		const autoCommitEnabled = await this.shouldAutoCommit(autoCommit);
+		const result = await this.fs.archiveMilestone(identifier);
+
+		if (autoCommitEnabled) await this.commitMilestoneMove("Archive", result);
 		return {
 			success: result.success,
 			sourcePath: result.sourcePath,
@@ -4629,23 +4635,7 @@ export class Core {
 		// and drafts before it deletes the file, never runs while the milestone comes back.
 		const result = await this.withCreateLock(() => this.fs.restoreMilestone(identifier));
 
-		if (result.success && result.sourcePath && result.targetPath && autoCommitEnabled) {
-			const repoRoot = await this.git.stageFileMove(result.sourcePath, result.targetPath);
-			const label = result.milestone?.id ? ` ${result.milestone.id}` : "";
-			const commitPaths = [result.sourcePath, result.targetPath];
-			try {
-				await this.git.commitFiles(`devkit: Restore milestone${label}`, commitPaths, repoRoot);
-			} catch (error) {
-				await this.git.resetPaths(commitPaths, repoRoot);
-				try {
-					await moveFile(result.targetPath, result.sourcePath);
-				} catch {
-					// Ignore rollback failure and propagate original commit error.
-				}
-				throw error;
-			}
-		}
-
+		if (autoCommitEnabled) await this.commitMilestoneMove("Restore", result);
 		return result;
 	}
 
@@ -5305,42 +5295,36 @@ export class Core {
 		});
 	}
 
-	async acceptDecision(decisionId: string, autoCommit?: boolean): Promise<Decision> {
+	private async transitionDecision(
+		decisionId: string,
+		outcome: "accepted" | "rejected",
+		autoCommit?: boolean,
+	): Promise<Decision> {
 		const statuses = await this.getDecisionStatuses();
 		const existing = await this.getDecision(decisionId, "edit");
 		if (!existing) throw new DecisionNotFoundError(decisionNotFoundMessage(decisionId));
 		if (existing.archived) throw new ContentRecordArchivedError("decision", existing.id);
 		const capabilities = resolveDecisionCapabilities(existing, statuses);
-		if (!capabilities.acceptedStatus) {
+		const status = outcome === "accepted" ? capabilities.acceptedStatus : capabilities.rejectedStatus;
+		if (!status) {
 			throw new RecordRefusedError(
-				`Decision status "accepted" is not configured. Configured statuses: ${statuses.join(", ")}.`,
+				`Decision status "${outcome}" is not configured. Configured statuses: ${statuses.join(", ")}.`,
 			);
 		}
 		if (existing.status.trim().toLowerCase() === "superseded" || existing.supersededBy) {
 			throw new RecordRefusedError(
-				`Decision ${existing.id} is superseded${existing.supersededBy ? ` by ${existing.supersededBy}` : ""} and cannot be accepted.`,
+				`Decision ${existing.id} is superseded${existing.supersededBy ? ` by ${existing.supersededBy}` : ""} and cannot be ${outcome}.`,
 			);
 		}
-		return await this.updateDecisionFromInput(existing.id, { status: capabilities.acceptedStatus }, autoCommit);
+		return await this.updateDecisionFromInput(existing.id, { status }, autoCommit);
+	}
+
+	async acceptDecision(decisionId: string, autoCommit?: boolean): Promise<Decision> {
+		return this.transitionDecision(decisionId, "accepted", autoCommit);
 	}
 
 	async rejectDecision(decisionId: string, autoCommit?: boolean): Promise<Decision> {
-		const statuses = await this.getDecisionStatuses();
-		const existing = await this.getDecision(decisionId, "edit");
-		if (!existing) throw new DecisionNotFoundError(decisionNotFoundMessage(decisionId));
-		if (existing.archived) throw new ContentRecordArchivedError("decision", existing.id);
-		const capabilities = resolveDecisionCapabilities(existing, statuses);
-		if (!capabilities.rejectedStatus) {
-			throw new RecordRefusedError(
-				`Decision status "rejected" is not configured. Configured statuses: ${statuses.join(", ")}.`,
-			);
-		}
-		if (existing.status.trim().toLowerCase() === "superseded" || existing.supersededBy) {
-			throw new RecordRefusedError(
-				`Decision ${existing.id} is superseded${existing.supersededBy ? ` by ${existing.supersededBy}` : ""} and cannot be rejected.`,
-			);
-		}
-		return await this.updateDecisionFromInput(existing.id, { status: capabilities.rejectedStatus }, autoCommit);
+		return this.transitionDecision(decisionId, "rejected", autoCommit);
 	}
 
 	async supersedeDecision(

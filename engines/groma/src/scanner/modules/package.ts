@@ -1,3 +1,4 @@
+import { requireObject as object } from '@groma/scanner'
 import { parseScannerDiscovery, type ScannerDiscoveryMetadata } from '@groma/scanner'
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -94,13 +95,6 @@ function installDirectory(cacheRoot: string, source: string): string {
 
 function npmPackageRoot(cacheRoot: string, source: NpmScannerSource): string {
   return path.join(installDirectory(cacheRoot, source.source), 'node_modules', ...source.name.split('/'))
-}
-
-function object(value: unknown, label: string): Record<string, unknown> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${label} must be an object`)
-  }
-  return value as Record<string, unknown>
 }
 
 async function scannerEntry(packageRoot: string, value: unknown): Promise<string | undefined> {

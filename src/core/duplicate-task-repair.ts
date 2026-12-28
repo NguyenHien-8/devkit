@@ -1,5 +1,6 @@
 import { link, lstat, mkdtemp, rename, rmdir, unlink } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { errorMessage } from "../../shared/text.ts";
 import { DEFAULT_DIRECTORIES } from "../constants/index.ts";
 import type { WorkingCopyTaskLists } from "../file-system/operations.ts";
 import { type ContentRecordKind, EntityType, type Task } from "../types/index.ts";
@@ -7,6 +8,7 @@ import { decisionIdKey } from "../utils/decision-id.ts";
 import { documentIdKey } from "../utils/document-id.ts";
 import { type DuplicateGroup, detectDuplicateTaskIds } from "../utils/duplicate-detection.ts";
 import { escapeRegex, generateNextId, generateNextSubtaskId, idForFilename } from "../utils/prefix-config.ts";
+import { sha256Hex as sha256 } from "../utils/revision.ts";
 import { canonicalTaskId, isNumericTaskId, taskIdsEqual } from "../utils/task-id.ts";
 import type { TaskCorpusSnapshot } from "./content-store.ts";
 import type { Core } from "./devkit.ts";
@@ -99,10 +101,6 @@ export interface ContentDuplicateRepairResult {
 
 function normalizeRelativePath(rootDir: string, path: string): string {
 	return relative(rootDir, path).split(sep).join("/");
-}
-
-function sha256(value: string | Uint8Array): string {
-	return new Bun.CryptoHasher("sha256").update(value).digest("hex");
 }
 
 interface FileOwnershipIdentity {
@@ -334,10 +332,6 @@ function replaceFrontmatterTaskId(content: string, expectedId: string, newId: st
 interface DuplicateReferenceScanResult {
 	references: DuplicateReferenceReview[];
 	failures: string[];
-}
-
-function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
 }
 
 async function findReferenceReviews(core: Core, groupIds: string[]): Promise<DuplicateReferenceScanResult> {

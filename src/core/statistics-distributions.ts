@@ -97,38 +97,27 @@ function countWork(row: TypeBreakdownRow | AssigneeWorkloadRow, { completed, inP
 	}
 }
 
-function countAssignees(assignees: Map<string, AssigneeWorkloadRow>, item: StatisticsTask) {
-	for (const value of item.ref.assignees) {
+function countNames<Row>(
+	rows: Map<string, Row>,
+	values: readonly string[],
+	create: (name: string) => Row,
+	count: (row: Row) => void,
+) {
+	for (const value of values) {
 		const name = value.trim();
 		if (!name) continue;
 		const key = name.toLowerCase();
-		const row = assignees.get(key) ?? assigneeRow(name);
-		countWork(row, item);
-		assignees.set(key, row);
+		const row = rows.get(key) ?? create(name);
+		count(row);
+		rows.set(key, row);
 	}
 }
 
-function countLabels(labels: Map<string, LabelBreakdownRow>, item: StatisticsTask) {
-	for (const value of item.ref.labels) {
-		const name = value.trim();
-		if (!name) continue;
-		const key = name.toLowerCase();
-		const row = labels.get(key) ?? labelRow(name);
-		row.total++;
-		if (item.completed) row.done++;
-		else row.open++;
-		labels.set(key, row);
-	}
-}
-
-function sortedAssignees(assignees: Map<string, AssigneeWorkloadRow>) {
-	return [...assignees.values()].sort(
-		(a, b) => b.open - a.open || b.total - a.total || a.assignee.localeCompare(b.assignee),
-	);
-}
-
-function sortedLabels(labels: Map<string, LabelBreakdownRow>) {
-	return [...labels.values()].sort((a, b) => b.open - a.open || b.total - a.total || a.label.localeCompare(b.label));
+function sortedWorkload<Row extends { open: number; total: number }>(
+	rows: Map<string, Row>,
+	name: (row: Row) => string,
+) {
+	return [...rows.values()].sort((a, b) => b.open - a.open || b.total - a.total || name(a).localeCompare(name(b)));
 }
 
 export function projectDistributions(
@@ -182,8 +171,12 @@ export function projectDistributions(
 			countWork(row, item);
 			byType.set(key, row);
 		} else countWork(untyped, item);
-		countAssignees(assignees, item);
-		countLabels(labels, item);
+		countNames(assignees, item.ref.assignees, assigneeRow, (row) => countWork(row, item));
+		countNames(labels, item.ref.labels, labelRow, (row) => {
+			row.total++;
+			if (item.completed) row.done++;
+			else row.open++;
+		});
 	}
 	const distributions: StatisticsSnapshot["distributions"] = {
 		stages,
@@ -194,8 +187,8 @@ export function projectDistributions(
 		noPriorityCount: noPriority.total,
 		statusByPriority: [...byPriority.values(), noPriority].filter((row) => row.total > 0),
 		types: [...byType.values(), untyped].filter((row) => row.total > 0).sort((a, b) => b.total - a.total),
-		assignees: sortedAssignees(assignees),
-		labels: sortedLabels(labels),
+		assignees: sortedWorkload(assignees, (row) => row.assignee),
+		labels: sortedWorkload(labels, (row) => row.label),
 	};
 	return { totalTasks, liveStages, distributions };
 }
@@ -281,8 +274,8 @@ export function workspaceDistributions(snapshots: readonly StatisticsSnapshot[])
 		noPriorityCount,
 		statusByPriority: [...byPriority.values()].filter((r) => r.total > 0),
 		types: [...byType.values()].sort((a, b) => b.total - a.total),
-		assignees: sortedAssignees(assignees),
-		labels: sortedLabels(labels),
+		assignees: sortedWorkload(assignees, (row) => row.assignee),
+		labels: sortedWorkload(labels, (row) => row.label),
 	};
 	return { distributions, types: [...byType.values()].map((item) => item.type) };
 }

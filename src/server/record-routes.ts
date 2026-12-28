@@ -479,6 +479,10 @@ export class BrowserRecords {
 	}
 
 	routes() {
+		const lifecycle =
+			(kind: "document" | "decision", action: "archive" | "restore" | "delete") =>
+			(req: Request & { params: { id: string } }) =>
+				this.handleContentRecordLifecycle(kind, action, req.params.id);
 		return {
 			"/api/assets": {
 				POST: async (req: Request) => await this.handleUploadAsset(req),
@@ -512,20 +516,16 @@ export class BrowserRecords {
 			"/api/docs/:id": {
 				GET: async (req: Request & { params: { id: string } }) => await this.handleGetDoc(req.params.id),
 				PUT: async (req: Request & { params: { id: string } }) => await this.handleUpdateDoc(req, req.params.id),
-				DELETE: async (req: Request & { params: { id: string } }) =>
-					await this.handleContentRecordLifecycle("document", "delete", req.params.id),
+				DELETE: lifecycle("document", "delete"),
 			},
 			"/api/docs/:id/archive": {
-				POST: async (req: Request & { params: { id: string } }) =>
-					await this.handleContentRecordLifecycle("document", "archive", req.params.id),
+				POST: lifecycle("document", "archive"),
 			},
 			"/api/docs/:id/restore": {
-				POST: async (req: Request & { params: { id: string } }) =>
-					await this.handleContentRecordLifecycle("document", "restore", req.params.id),
+				POST: lifecycle("document", "restore"),
 			},
 			"/api/docs/:id/delete": {
-				POST: async (req: Request & { params: { id: string } }) =>
-					await this.handleContentRecordLifecycle("document", "delete", req.params.id),
+				POST: lifecycle("document", "delete"),
 			},
 			"/api/docs/:id/open-in-editor": {
 				POST: async (req: Request & { params: { id: string } }) =>
@@ -541,8 +541,7 @@ export class BrowserRecords {
 			"/api/decisions/:id": {
 				GET: async (req: Request & { params: { id: string } }) => await this.handleGetDecision(req.params.id),
 				PUT: async (req: Request & { params: { id: string } }) => await this.handleUpdateDecision(req, req.params.id),
-				DELETE: async (req: Request & { params: { id: string } }) =>
-					await this.handleContentRecordLifecycle("decision", "delete", req.params.id),
+				DELETE: lifecycle("decision", "delete"),
 			},
 			"/api/decisions/:id/accept": {
 				POST: async (req: Request & { params: { id: string } }) =>
@@ -557,16 +556,13 @@ export class BrowserRecords {
 					await this.handleSupersedeDecision(req, req.params.id),
 			},
 			"/api/decisions/:id/archive": {
-				POST: async (req: Request & { params: { id: string } }) =>
-					await this.handleContentRecordLifecycle("decision", "archive", req.params.id),
+				POST: lifecycle("decision", "archive"),
 			},
 			"/api/decisions/:id/restore": {
-				POST: async (req: Request & { params: { id: string } }) =>
-					await this.handleContentRecordLifecycle("decision", "restore", req.params.id),
+				POST: lifecycle("decision", "restore"),
 			},
 			"/api/decisions/:id/delete": {
-				POST: async (req: Request & { params: { id: string } }) =>
-					await this.handleContentRecordLifecycle("decision", "delete", req.params.id),
+				POST: lifecycle("decision", "delete"),
 			},
 			"/api/decisions/:id/open-in-editor": {
 				POST: async (req: Request & { params: { id: string } }) =>

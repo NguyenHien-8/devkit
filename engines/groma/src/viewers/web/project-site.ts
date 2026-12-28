@@ -1,3 +1,4 @@
+import { errorMessage as reasonOf } from '../../../../../shared/text.ts'
 import path from 'node:path'
 import type { WorkSource } from '@groma/work-source'
 
@@ -40,11 +41,6 @@ export interface ProjectSite {
    */
   open(): Promise<void>
   close(): Promise<void>
-}
-
-/** What a page says about a failure: its message. */
-function reasonOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
 }
 
 /** A setup page is never stored by the browser: the next request may find the next step. */

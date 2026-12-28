@@ -22,3 +22,9 @@ export function useLinkExitGuard(mayLeaveEdits: () => boolean, editor?: RefObjec
 		return () => document.removeEventListener("click", askBeforeLeaving, true);
 	}, [mayLeaveEdits, editor]);
 }
+
+export function useDiscardGuard(dirty: boolean, message: string) {
+	const mayDiscard = () => !dirty || window.confirm(message);
+	useLinkExitGuard(mayDiscard);
+	return mayDiscard;
+}

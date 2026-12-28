@@ -4,8 +4,13 @@ import { resolveDocumentCapabilities } from "../../core/record-lifecycle.ts";
 import { documentBodyForDisplay } from "../../markdown/document-title.ts";
 import type { Document } from "../../types/index.ts";
 import { copyToClipboard } from "../../utils/clipboard.ts";
-import { documentNotFoundMessage } from "../../utils/document-id.ts";
-import { ActionBar, createInlineActionStrip, type InlineActionPill } from "../components/action-bar.ts";
+import { documentKey as docSelector, documentNotFoundMessage } from "../../utils/document-id.ts";
+import {
+	ActionBar,
+	createInlineActionStrip,
+	createListModal,
+	type InlineActionPill,
+} from "../components/action-bar.ts";
 import { openConfirmPopup } from "../components/confirm-popup.ts";
 import { openMultiSelectFilterPopup, textChoices } from "../components/filter-popup.ts";
 import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
@@ -14,10 +19,6 @@ import { formatDeletionNotice } from "../task-lifecycle.ts";
 import { getTuiTheme, ROUNDED_BORDER, tuiFg } from "../theme.ts";
 import { addScrollKeys, type BoxInterface, type ListInterface, type MarkdownViewInterface } from "../tui.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
-
-function docSelector(doc: Document): string {
-	return doc.kind === "file" ? doc.path : doc.id;
-}
 
 function docMatchesSearch(doc: Document, needle: string): boolean {
 	const text = [docSelector(doc), doc.title, doc.path ?? "", ...(doc.labels ?? []), doc.rawContent ?? ""].join(" ");
@@ -42,7 +43,7 @@ export async function mountDocsTab(
 ): Promise<MountedTabController> {
 	const theme = getTuiTheme();
 	const keys = createScopedKeyBinder(ctx.screen, ctx.isOverlayOpen);
-	let modalOpen = false;
+
 	let showArchived = false;
 	let searchQuery = "";
 	let labelFilter: string[] = [];
@@ -253,19 +254,7 @@ export async function mountDocsTab(
 		syncReader();
 	};
 
-	const runModal = async (fn: () => Promise<void>) => {
-		if (modalOpen) return;
-		modalOpen = true;
-		try {
-			await fn();
-		} catch (error) {
-			actionBar.showNotice(` ${tuiFg(error instanceof Error ? error.message : String(error), theme.danger)}`);
-		} finally {
-			modalOpen = false;
-			docList.focus();
-			ctx.screen.render();
-		}
-	};
+	const { run: runModal, isActive: modalActive } = createListModal(actionBar, theme.danger, docList, ctx.screen);
 
 	const handleSearch = () =>
 		runModal(async () => {
@@ -412,7 +401,7 @@ export async function mountDocsTab(
 	reader.key(["left", "h", "escape"], () => docList.focus());
 
 	keys.bind(["v", "V"], () => {
-		if (modalOpen) return;
+		if (modalActive()) return;
 		showArchived = !showArchived;
 		void reload();
 	});
@@ -440,7 +429,7 @@ export async function mountDocsTab(
 	docList.focus();
 
 	return {
-		isModalActive: () => modalOpen,
+		isModalActive: modalActive,
 		focus: () => docList.focus(),
 		onResize: () => actionBar.refresh(),
 		destroy: () => {

@@ -44,6 +44,8 @@ groma:
       file: src/utils/utc-timestamp.ts
     - scanner: typescript
       file: src/utils/revision.ts
+    - scanner: typescript
+      file: shared/text.ts
 description: Shared domain API every surface uses to read and change DevKit data
 ---
 

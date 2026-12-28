@@ -1,3 +1,4 @@
+import { compareStrings as compareIds } from './values.ts'
 import { normalizeRepositoryPath } from './architecture-markdown.ts'
 import { sourceIndex } from './source-index.ts'
 import { annotateArchitecture } from './core.ts'
@@ -29,10 +30,6 @@ import type {
 
 /** What one relationship line names. */
 export type PlainRelationship = Pick<AnnotatedRelationship, 'source' | 'target' | 'description' | 'technology' | 'draft'>
-
-function compareIds(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
 
 function byId(left: { id: string }, right: { id: string }): number {
   return compareIds(left.id, right.id)

@@ -40,11 +40,5 @@ Loads the tasks of a project or workspace and calculates its numbers for a chose
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
 | [src/core/statistics-loader.ts](../../../../../../src/core/statistics-loader.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Loads tasks | In-process call |
-| [src/core/statistics-loader.ts](../../../../../../src/core/statistics-loader.ts) | [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | Reports loading progress | Callback |
 | [src/core/statistics-loader.ts](../../../../../../src/core/statistics-loader.ts) | [src/file-system/workspace.ts](../../../../../../src/file-system/workspace.ts) | Finds workspace projects | In-process call |
-
-## Derived relationships
-
-| Source | Target | Description | Technology |
-| --- | --- | --- | --- |
-| [src/core/statistics-loader.ts](../../../../../../src/core/statistics-loader.ts) | [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | Invokes supplied callback: progressCallback | typescript |
+| [src/core/statistics-loader.ts](../../../../../../src/core/statistics-loader.ts) | [src/ui/statistics-tui.ts](../../../../../../src/ui/statistics-tui.ts) | Reports loading progress | Callback |

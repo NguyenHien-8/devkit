@@ -1,3 +1,4 @@
+import { clamp } from './grid.ts'
 import { PEOPLE_ISLAND } from '../shared-islands.ts'
 import type { AnnotatedRelationship } from '../types.ts'
 import { MARGIN, translate, unionRects } from './grid.ts'
@@ -204,10 +205,6 @@ function connectedCentreY(
     weight += connection.weight
   }
   return { total, weight }
-}
-
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.max(minimum, Math.min(value, maximum))
 }
 
 function applyPositions(

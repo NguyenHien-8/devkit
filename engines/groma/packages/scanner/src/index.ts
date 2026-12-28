@@ -470,3 +470,5 @@ function sourcePosition(position: unknown): { position?: number } {
   if (!Number.isInteger(position) || Number(position) < 0) throw new Error('source position must be a non-negative integer')
   return { position: Number(position) }
 }
+
+export { object as requireObject } from './values.ts'

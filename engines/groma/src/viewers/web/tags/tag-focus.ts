@@ -22,15 +22,18 @@ function tagsButton(): HTMLButtonElement {
 }
 
 /** A row preview and a click both ask what would happen after the same toggle. */
-function toggleFocusedTag(focus: TagFocus, tag: string): TagFocus {
-  const focused = focus.focused.includes(tag) ? focus.focused.filter(name => name !== tag) : [...focus.focused, tag]
-  return { ...focus, focused, excluded: focus.excluded.filter(name => name !== tag) }
+function toggleTag(focus: TagFocus, tag: string, field: 'focused' | 'excluded'): TagFocus {
+  const other = field === 'focused' ? 'excluded' : 'focused'
+  const selected = focus[field]
+  return {
+    ...focus,
+    [field]: selected.includes(tag) ? selected.filter(name => name !== tag) : [...selected, tag],
+    [other]: focus[other].filter(name => name !== tag),
+  }
 }
 
-function toggleExcludedTag(focus: TagFocus, tag: string): TagFocus {
-  const excluded = focus.excluded.includes(tag) ? focus.excluded.filter(name => name !== tag) : [...focus.excluded, tag]
-  return { ...focus, excluded, focused: focus.focused.filter(name => name !== tag) }
-}
+const toggleFocusedTag = (focus: TagFocus, tag: string) => toggleTag(focus, tag, 'focused')
+const toggleExcludedTag = (focus: TagFocus, tag: string) => toggleTag(focus, tag, 'excluded')
 
 function removableChip(tag: string, excluded: boolean, remove: () => void): HTMLButtonElement {
   const chip = tagChip(excluded ? `not ${tag}` : tag, remove)

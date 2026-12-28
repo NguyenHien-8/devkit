@@ -1,3 +1,4 @@
+import { deepFreeze } from './values.ts'
 import path from 'node:path'
 
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
@@ -46,19 +47,6 @@ export class ArchitectureReadError extends Error {
     this.sourceFilename = sourceFilename
     this.stage = stage
   }
-}
-
-function deepFreeze<T>(value: T): T {
-  if (value === null || typeof value !== 'object' || Object.isFrozen(value)) {
-    return value
-  }
-
-  Object.freeze(value)
-  for (const child of Object.values(value as Record<string, unknown>)) {
-    deepFreeze(child)
-  }
-
-  return value
 }
 
 function recordFilesystemAccess(

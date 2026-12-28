@@ -6,7 +6,12 @@ import { getDecisionStatusValues } from "../../utils/decision-status.ts";
 import { isEditorAvailable } from "../../utils/editor.ts";
 import { getPriorityOptions } from "../../utils/priority-config.ts";
 import { getTaskTypeValues } from "../../utils/task-type-config.ts";
-import { ActionBar, createInlineActionStrip, type InlineActionPill } from "../components/action-bar.ts";
+import {
+	ActionBar,
+	createInlineActionStrip,
+	createListModal,
+	type InlineActionPill,
+} from "../components/action-bar.ts";
 import { openConfirmPopup } from "../components/confirm-popup.ts";
 import { openSingleSelectFilterPopup } from "../components/filter-popup.ts";
 import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
@@ -203,7 +208,7 @@ function formatSummaryMarkdown(
 export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTabController> {
 	let theme = getTuiTheme();
 	const keys = createScopedKeyBinder(ctx.screen, ctx.isOverlayOpen);
-	let modalOpen = false;
+
 	let config: DevKitConfig = (await ctx.core.filesystem.loadConfig()) ?? {
 		projectName: "DevKit",
 		statuses: ["To Do", "In Progress", "Done"],
@@ -351,19 +356,7 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 		actionBar.showNotice(` ${tuiFg(message, theme.success)}`);
 	};
 
-	const runModal = async (fn: () => Promise<void>) => {
-		if (modalOpen) return;
-		modalOpen = true;
-		try {
-			await fn();
-		} catch (error) {
-			actionBar.showNotice(` ${tuiFg(error instanceof Error ? error.message : String(error), theme.danger)}`);
-		} finally {
-			modalOpen = false;
-			settingsList.focus();
-			ctx.screen.render();
-		}
-	};
+	const { run: runModal, isActive: modalActive } = createListModal(actionBar, theme.danger, settingsList, ctx.screen);
 
 	const pickThemeModal = () =>
 		runModal(async () => {
@@ -382,7 +375,7 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 		});
 
 	const cycleThemeQuick = () => {
-		if (modalOpen) return;
+		if (modalActive()) return;
 		const idx = settingsList.selected ?? 0;
 		theme = cycleTuiColorMode();
 		ctx.onThemeChanged?.();
@@ -482,7 +475,7 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 		});
 
 	const toggleBooleanSetting = async (row: Extract<SettingRow, { kind: "boolean" }>) => {
-		if (modalOpen) return;
+		if (modalActive()) return;
 		const nextBool = !readBooleanValue(config, row.key);
 		const applied = applyCliConfigSet(config, row.key, String(nextBool));
 		if (!applied.ok) {
@@ -509,7 +502,7 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 
 	const activateSelectedRow = async () => {
 		const row = currentRow();
-		if (!row || modalOpen) return;
+		if (!row || modalActive()) return;
 		switch (row.kind) {
 			case "section":
 				return;
@@ -570,7 +563,7 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 	settingsList.focus();
 
 	return {
-		isModalActive: () => modalOpen,
+		isModalActive: modalActive,
 		focus: () => settingsList.focus(),
 		onResize: () => actionBar.refresh(),
 		destroy: () => {

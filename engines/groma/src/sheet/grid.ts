@@ -61,3 +61,9 @@ export function unionRects(rects: readonly CellRect[]): CellRect | null {
   }
   return { gx: minX, gy: minY, w: maxX - minX, d: maxY - minY }
 }
+
+export function clamp(value: number, minimum: number, maximum: number): number {
+  return Math.max(minimum, Math.min(value, maximum))
+}
+
+export const centre = (rect: CellRect) => ({ x: rect.gx + rect.w / 2, y: rect.gy + rect.d / 2 })

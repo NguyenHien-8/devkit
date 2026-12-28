@@ -104,6 +104,8 @@ groma:
       file: engines/groma/src/tag-selection.ts
     - scanner: typescript
       file: engines/groma/src/tags.ts
+    - scanner: typescript
+      file: engines/groma/src/values.ts
 description: Reads and edits C4 elements, relationships and flows in OKF Markdown
 ---
 

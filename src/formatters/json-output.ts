@@ -1,6 +1,7 @@
 import { isAbsolute, join, relative } from "node:path";
 import type { ArchivedMilestoneRow, LinkedMilestoneRow, MilestoneRow } from "../core/milestone-progress.ts";
 import type { RankedTaskGroup, StatisticsSection, StatisticsSnapshot } from "../core/statistics.ts";
+import { statisticsSectionFilter } from "../core/statistics.ts";
 import {
 	getAcceptanceCriteriaProgressCounts,
 	type SearchListItem,
@@ -514,9 +515,7 @@ export function statisticsJson(snapshot: StatisticsSnapshot, options?: Statistic
 	const skip = options?.skip ?? 0;
 	const maxCount = options?.maxCount;
 	const hasSlice = skip > 0 || maxCount !== undefined;
-	const selectedSections = options?.sections && options.sections.length > 0 ? new Set(options.sections) : null;
-	const includeSection = (section: StatisticsSection): boolean =>
-		selectedSections === null || selectedSections.has(section);
+	const includeSection = statisticsSectionFilter(options?.sections);
 
 	const waiting = hasSlice
 		? {

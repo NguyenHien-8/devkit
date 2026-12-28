@@ -710,11 +710,15 @@ export default function TaskDetails({
     return payload;
   };
 
-  const handleRefreshTask = async () => {
-    if (!task || refreshing) return;
+  const captureEditSession = () => {
     const identity = recordIdentityRef.current;
     const session = editSessionRef.current;
-    const isCurrent = () => recordIdentityRef.current === identity && editSessionRef.current === session;
+    return () => recordIdentityRef.current === identity && editSessionRef.current === session;
+  };
+
+  const handleRefreshTask = async () => {
+    if (!task || refreshing) return;
+    const isCurrent = captureEditSession();
     const incomingAtStart = lastIncomingVersionRef.current;
     setRefreshing(true);
     setError(null);
@@ -751,9 +755,7 @@ export default function TaskDetails({
       refreshAfterCommentChange();
       return;
     }
-    const identity = recordIdentityRef.current;
-    const session = editSessionRef.current;
-    const isCurrent = () => recordIdentityRef.current === identity && editSessionRef.current === session;
+    const isCurrent = captureEditSession();
     saveInFlightRef.current = true;
     setSaving(true);
     setError(null);

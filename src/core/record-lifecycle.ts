@@ -7,11 +7,11 @@ import type {
 	DocumentCapabilities,
 	DocumentCreateInput,
 	DocumentUpdateInput,
-	LinkedDecisionSummary,
 } from "../types/index.ts";
 import { decisionIdKey, decisionIdsEqual } from "../utils/decision-id.ts";
 import { normalizeDocumentSubPath } from "../utils/document-path.ts";
 import { RecordRefusedError } from "../utils/entity-id.ts";
+import { toLinkedDecisionSummary as toDecisionSummary } from "./record-links.ts";
 
 function findConfiguredStatus(statuses: readonly string[], targetLower: string): string | undefined {
 	return statuses.find((item) => item.trim().toLowerCase() === targetLower);
@@ -152,15 +152,6 @@ export function assertNoDecisionSupersessionCycle(
 		visited.add(nextKey);
 		cursor = successor(nextKey);
 	}
-}
-
-function toDecisionSummary(decision: Decision): LinkedDecisionSummary {
-	return {
-		id: decision.id,
-		title: decision.title,
-		status: decision.status,
-		...(decision.archived && { archived: true }),
-	};
 }
 
 export function buildDecisionLineage(decision: Decision, allDecisions: readonly Decision[]): DecisionLineage {

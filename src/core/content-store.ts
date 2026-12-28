@@ -1305,7 +1305,7 @@ export class ContentStore {
 					}
 					const next = { ...parseDecision(await file.text()), path };
 					if (!decisionIdKey(next.id)) return true;
-					if (current && !this.hasDecisionChanged(current, next)) return event === "change";
+					if (current && !this.hasRecordChanged(current, next)) return event === "change";
 					if (current && current.id !== next.id) this.removeDecision(current.id);
 					this.publishWatchedDecision(next);
 					return false;
@@ -1342,7 +1342,7 @@ export class ContentStore {
 					this.removeDocument(path);
 					return false;
 				}
-				if (current && !this.hasDocumentChanged(current, next)) return event === "change";
+				if (current && !this.hasRecordChanged(current, next)) return event === "change";
 				if (this.publishWatchedDocument(next, path)) await this.refreshDocumentsFromDisk(undefined, epoch);
 				return false;
 			});
@@ -1489,11 +1489,7 @@ export class ContentStore {
 		});
 	}
 
-	private hasDocumentChanged(previous: Document, next: Document): boolean {
-		return JSON.stringify(previous) !== JSON.stringify(next);
-	}
-
-	private hasDecisionChanged(previous: Decision, next: Decision): boolean {
+	private hasRecordChanged<T extends Document | Decision>(previous: T, next: T): boolean {
 		return JSON.stringify(previous) !== JSON.stringify(next);
 	}
 
@@ -1699,8 +1695,7 @@ export class ContentStore {
 				targetRoot,
 			);
 			const sorted = [...merged].sort((a, b) => a.title.localeCompare(b.title));
-			if (!this.hasCollectionChanged(this.cachedDocuments, sorted, (a, b) => this.hasDocumentChanged(a, b)))
-				return false;
+			if (!this.hasCollectionChanged(this.cachedDocuments, sorted, (a, b) => this.hasRecordChanged(a, b))) return false;
 			this.replaceDocuments(merged);
 			this.notify("documents");
 			return false;
@@ -1736,8 +1731,7 @@ export class ContentStore {
 				targetRoot,
 			);
 			const sorted = sortByTaskId(merged);
-			if (!this.hasCollectionChanged(this.cachedDecisions, sorted, (a, b) => this.hasDecisionChanged(a, b)))
-				return false;
+			if (!this.hasCollectionChanged(this.cachedDecisions, sorted, (a, b) => this.hasRecordChanged(a, b))) return false;
 			this.replaceDecisions(merged);
 			this.notify("decisions");
 			return false;
@@ -1918,7 +1912,7 @@ export class ContentStore {
 				return true;
 			}
 			const previous = this.documents.get(key);
-			if (previous && !this.hasDocumentChanged(previous, document)) return false;
+			if (previous && !this.hasRecordChanged(previous, document)) return false;
 			if (!this.isPublicationOwnerCurrent(owner) || !this.isContentItemGenerationCurrent("documents", key, generation))
 				return false;
 			this.nextContentItemVersion("documents", key, owner.root);
@@ -1949,7 +1943,7 @@ export class ContentStore {
 			}
 			if (!decision || decision.id !== decisionId) return true;
 			const previous = this.decisions.get(decisionId);
-			if (previous && !this.hasDecisionChanged(previous, decision)) return false;
+			if (previous && !this.hasRecordChanged(previous, decision)) return false;
 			if (
 				!this.isPublicationOwnerCurrent(owner) ||
 				!this.isContentItemGenerationCurrent("decisions", decisionId, generation)

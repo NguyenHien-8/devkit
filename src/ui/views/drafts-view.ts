@@ -3,7 +3,7 @@ import type { Task } from "../../types/index.ts";
 import { copyToClipboard } from "../../utils/clipboard.ts";
 import { formatVacatedIdCleanupMessage } from "../../utils/task-links.ts";
 import { sortTasks } from "../../utils/task-sorting.ts";
-import { ActionBar, createInlineActionStrip } from "../components/action-bar.ts";
+import { ActionBar, createInlineActionStrip, createListModal } from "../components/action-bar.ts";
 import { saveWithCompletionPrompt } from "../components/completion-prompt.ts";
 import { openConfirmPopup } from "../components/confirm-popup.ts";
 import { openTaskComposer } from "../components/task-composer.ts";
@@ -46,7 +46,7 @@ export async function mountDraftsTab(
 ): Promise<MountedTabController> {
 	const theme = getTuiTheme();
 	const keys = createScopedKeyBinder(ctx.screen, ctx.isOverlayOpen);
-	let modalOpen = false;
+
 	let showArchived = false;
 	let searchQuery = "";
 	let preferredId = options.initialDraftId;
@@ -223,19 +223,7 @@ export async function mountDraftsTab(
 		syncPreview();
 	};
 
-	const runModal = async (fn: () => Promise<void>) => {
-		if (modalOpen) return;
-		modalOpen = true;
-		try {
-			await fn();
-		} catch (error) {
-			actionBar.showNotice(` ${tuiFg(error instanceof Error ? error.message : String(error), theme.danger)}`);
-		} finally {
-			modalOpen = false;
-			draftList.focus();
-			ctx.screen.render();
-		}
-	};
+	const { run: runModal, isActive: modalActive } = createListModal(actionBar, theme.danger, draftList, ctx.screen);
 
 	const handleSearch = () =>
 		runModal(async () => {
@@ -362,7 +350,7 @@ export async function mountDraftsTab(
 	reader.key(["left", "h", "escape"], () => draftList.focus());
 
 	keys.bind(["v", "V"], () => {
-		if (modalOpen) return;
+		if (modalActive()) return;
 		showArchived = !showArchived;
 		void reload();
 	});
@@ -379,7 +367,7 @@ export async function mountDraftsTab(
 	draftList.focus();
 
 	return {
-		isModalActive: () => modalOpen,
+		isModalActive: modalActive,
 		focus: () => draftList.focus(),
 		onResize: () => actionBar.refresh(),
 		destroy: () => {

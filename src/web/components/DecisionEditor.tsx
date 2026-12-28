@@ -1,4 +1,4 @@
-import { useLinkExitGuard } from "../hooks/useLinkExitGuard";
+import { useDiscardGuard } from "../hooks/useLinkExitGuard";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { DECISION_SECTION_KEYS } from "../../markdown/structured-sections";
 import type { Decision, DecisionUpdateInput } from "../../types";
@@ -76,8 +76,7 @@ export default function DecisionEditor({ record, dateFormat, onCancel, onSaved, 
 	// During a save the live update can bring this page's own change before the answer arrives.
 	const outdated = !saving && record?.revision !== opened?.revision;
 	const canSave = Boolean(fields.title.trim()) && dirty && !saving && !outdated;
-	const mayDiscard = () => !dirty || window.confirm(t("taskDetails.discardUnsaved"));
-	useLinkExitGuard(mayDiscard);
+	const mayDiscard = useDiscardGuard(dirty,t("taskDetails.discardUnsaved"));
 	function cancel() {
 		if (mayDiscard()) onCancel();
 	}

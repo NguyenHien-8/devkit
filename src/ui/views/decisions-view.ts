@@ -6,7 +6,12 @@ import { copyToClipboard } from "../../utils/clipboard.ts";
 import { decisionNotFoundMessage } from "../../utils/decision-id.ts";
 import { getDecisionStatusValues } from "../../utils/decision-status.ts";
 import { formatUtcDateForDisplay } from "../../utils/utc-date-display.ts";
-import { ActionBar, createInlineActionStrip, type InlineActionPill } from "../components/action-bar.ts";
+import {
+	ActionBar,
+	createInlineActionStrip,
+	createListModal,
+	type InlineActionPill,
+} from "../components/action-bar.ts";
 import { openConfirmPopup } from "../components/confirm-popup.ts";
 import { openSingleSelectFilterPopup } from "../components/filter-popup.ts";
 import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
@@ -89,7 +94,7 @@ export async function mountDecisionsTab(
 ): Promise<MountedTabController> {
 	const theme = getTuiTheme();
 	const keys = createScopedKeyBinder(ctx.screen, ctx.isOverlayOpen);
-	let modalOpen = false;
+
 	let showArchived = false;
 	let statusFilter = "";
 	let searchQuery = "";
@@ -316,19 +321,7 @@ export async function mountDecisionsTab(
 		syncReader();
 	};
 
-	const runModal = async (fn: () => Promise<void>) => {
-		if (modalOpen) return;
-		modalOpen = true;
-		try {
-			await fn();
-		} catch (error) {
-			actionBar.showNotice(` ${tuiFg(error instanceof Error ? error.message : String(error), theme.danger)}`);
-		} finally {
-			modalOpen = false;
-			decisionList.focus();
-			ctx.screen.render();
-		}
-	};
+	const { run: runModal, isActive: modalActive } = createListModal(actionBar, theme.danger, decisionList, ctx.screen);
 
 	const handleStatusFilter = () =>
 		runModal(async () => {
@@ -490,7 +483,7 @@ export async function mountDecisionsTab(
 	reader.key(["left", "h", "escape"], () => decisionList.focus());
 
 	keys.bind(["v", "V"], () => {
-		if (modalOpen) return;
+		if (modalActive()) return;
 		showArchived = !showArchived;
 		void reload();
 	});
@@ -518,7 +511,7 @@ export async function mountDecisionsTab(
 	decisionList.focus();
 
 	return {
-		isModalActive: () => modalOpen,
+		isModalActive: modalActive,
 		focus: () => decisionList.focus(),
 		onResize: () => actionBar.refresh(),
 		destroy: () => {

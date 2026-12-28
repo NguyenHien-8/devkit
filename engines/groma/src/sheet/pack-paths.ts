@@ -1,3 +1,4 @@
+import { centre } from './grid.ts'
 import { GAP, SPOT_BEND, SPOT_DETOUR } from './forces.ts'
 import { overlaps } from './grid.ts'
 import type { Partnered, PartnerLink } from './pack.ts'
@@ -40,7 +41,6 @@ class Buckets<T extends StripEntry> {
   }
 }
 
-const centre = (rect: CellRect) => ({ x: rect.gx + rect.w / 2, y: rect.gy + rect.d / 2 })
 const endpoint = (rect: CellRect, offset: PartnerLink['own']) => ({ x: centre(rect).x + offset.x, y: centre(rect).y + offset.y })
 const overlapX = (a: CellRect, b: CellRect) => a.gx < b.gx + b.w && b.gx < a.gx + a.w
 const overlapY = (a: CellRect, b: CellRect) => a.gy < b.gy + b.d && b.gy < a.gy + a.d

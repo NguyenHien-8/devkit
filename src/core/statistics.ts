@@ -1344,3 +1344,8 @@ export function computeBrowserSnapshotStatistics(options: {
 		windowDays: options.windowDays,
 	});
 }
+
+export function statisticsSectionFilter(sections?: readonly StatisticsSection[] | null) {
+	const selected = sections?.length ? new Set(sections) : null;
+	return (section: StatisticsSection) => selected === null || selected.has(section);
+}

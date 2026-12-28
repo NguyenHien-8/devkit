@@ -6,6 +6,7 @@ import type { AcceptanceCriterion, Task, TaskCreateInput, TaskUpdateInput } from
 import { normalizeDueDate } from "../utils/due-date.ts";
 import { normalizeStringList } from "../utils/list-values.ts";
 import { getPriorityOptions, normalizePriorityValue } from "../utils/priority-config.ts";
+import { stringArraysEqual as areStringArraysEqual } from "../utils/task-builders.ts";
 import { getTaskTypeValues, resolveTaskTypeValue } from "../utils/task-type-config.ts";
 
 interface TaskWizardValues {
@@ -236,11 +237,6 @@ function formatChecklistInput(values?: AcceptanceCriterion[]): string {
 		.sort((a, b) => a.index - b.index)
 		.map((entry) => `[${entry.checked ? "x" : " "}] ${entry.text}`)
 		.join(", ");
-}
-
-function areStringArraysEqual(a: string[], b: string[]): boolean {
-	if (a.length !== b.length) return false;
-	return a.every((value, index) => value === b[index]);
 }
 
 function areChecklistEntriesEqual(existing: ChecklistEntry[], next: ChecklistEntry[]): boolean {

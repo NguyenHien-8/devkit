@@ -263,22 +263,18 @@ export class GenericList<T extends GenericListItem> implements GenericListContro
 		if (!this.listBox) return;
 		const keys = this.options.keys || {};
 
-		const moveUp = (key: BoundaryNavigationKey) => {
+		const move = (direction: "up" | "down", key: BoundaryNavigationKey) => {
 			const total = this.items.length;
-			if (total === 0) return;
+			if (!total) return;
 			const sel = typeof this.selectedIndex === "number" ? this.selectedIndex : 0;
-			if (sel <= 0 && this.options.onBoundaryNavigation?.("up", sel, total, key)) return;
-			this.setHighlightedIndex(sel > 0 ? sel - 1 : total - 1, { render: true });
+			const up = direction === "up";
+			const atEdge = up ? sel <= 0 : sel >= total - 1;
+			if (atEdge && this.options.onBoundaryNavigation?.(direction, sel, total, key)) return;
+			const next = atEdge ? (up ? total - 1 : 0) : sel + (up ? -1 : 1);
+			this.setHighlightedIndex(next, { render: true });
 		};
-
-		const moveDown = (key: BoundaryNavigationKey) => {
-			const total = this.items.length;
-			if (total === 0) return;
-			const sel = typeof this.selectedIndex === "number" ? this.selectedIndex : 0;
-			if (sel >= total - 1 && this.options.onBoundaryNavigation?.("down", sel, total, key)) return;
-			this.setHighlightedIndex(sel < total - 1 ? sel + 1 : 0, { render: true });
-		};
-
+		const moveUp = (key: BoundaryNavigationKey) => move("up", key);
+		const moveDown = (key: BoundaryNavigationKey) => move("down", key);
 		const moveTo = (nextIndex: number) => {
 			const total = this.items.length;
 			if (total === 0) return;

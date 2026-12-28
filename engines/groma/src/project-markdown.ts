@@ -1,3 +1,4 @@
+import { isElement } from './values.ts'
 import type { ElementNode as ComarkElement, Node as ComarkNode } from 'comark'
 
 import { parseArchitectureMarkdown } from './architecture-markdown.ts'
@@ -12,10 +13,6 @@ export interface MarkdownSpan {
 export interface MarkdownBlock {
   marker?: string
   spans: MarkdownSpan[]
-}
-
-function isElement(node: ComarkNode): node is ComarkElement {
-  return Array.isArray(node) && typeof node[0] === 'string'
 }
 
 const childrenOf = (node: ComarkElement): ComarkNode[] => node.slice(2) as ComarkNode[]

@@ -339,6 +339,29 @@ describe("CLI draft edit", () => {
 		expect(afterDamage[0]?.id).toBe(healthy.id);
 	});
 
+	it("preserves draft bytes and reports the correct source across archive and restore", async () => {
+		const { id } = await createDraft("Archive round trip");
+		const { filesystem } = new Core(TEST_DIR);
+		const active = await filesystem.loadDraft(id);
+		if (!active?.filePath) throw new Error("Missing active draft");
+		const original = await Bun.file(active.filePath).bytes();
+
+		const archived = await filesystem.archiveDraft(id);
+		expect(await filesystem.loadDraft(id)).toBeNull();
+		expect(await filesystem.loadArchivedDraft(id)).toMatchObject({
+			id,
+			source: "archived",
+			filePath: archived?.targetPath,
+		});
+		expect(await filesystem.listArchivedDrafts()).toMatchObject([{ id, source: "archived" }]);
+
+		const restored = await filesystem.restoreDraft(id);
+		expect(restored?.targetPath).toBe(active.filePath);
+		expect(await Bun.file(active.filePath).bytes()).toEqual(original);
+		expect(await filesystem.loadArchivedDraft(id)).toBeNull();
+		expect((await filesystem.loadDraft(id))?.source).toBe(active.source);
+	});
+
 	it("points recovery guidance at the draft commands", async () => {
 		const draft = await createDraft("Guidance target");
 

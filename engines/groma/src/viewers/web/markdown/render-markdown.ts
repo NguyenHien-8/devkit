@@ -1,3 +1,4 @@
+import { isElement as isElementNode } from '../../../values.ts'
 import { createHtmlRenderer } from '@comark/html'
 import type { ComarkPlugin, ElementNode, Node } from 'comark'
 import security from 'comark/plugins/security'
@@ -27,10 +28,6 @@ const ALLOWED_TAGS = [
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
   'hr', 'br', 'input', 'label', 'span', 'div',
 ]
-
-function isElementNode(node: Node): node is ElementNode {
-  return Array.isArray(node) && typeof node[0] === 'string'
-}
 
 function normalizeAssetUrl(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined

@@ -1,3 +1,4 @@
+import { clamp as within } from '../grid.ts'
 import { MARGIN, unionRects } from '../grid.ts'
 import type { CellRect, RoutePoint } from '../types.ts'
 import { shadeBehind, type Box } from './boxes.ts'
@@ -33,7 +34,6 @@ function amidPartners(holder: Box, box: Box, partners: readonly RoutePoint[]): R
   const shade = shadeBehind(box)
   const aim = partners.length === 0 ? { gx: inner.gx + inner.w, gy: inner.gy } : averageOf(partners)
   if (isColumn(holder)) aim.gx = middleOf(inner).gx
-  const within = (value: number, low: number, high: number): number => Math.max(low, Math.min(value, high))
   return {
     gx: within(aim.gx - w / 2, inner.gx + shade, inner.gx + inner.w - w),
     gy: within(aim.gy - d / 2, inner.gy + shade, inner.gy + inner.d - d),

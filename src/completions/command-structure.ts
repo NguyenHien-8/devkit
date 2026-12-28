@@ -45,21 +45,8 @@ export function extractCommandStructure(program: Command): CommandInfo {
 		name: program.name(),
 		aliases: program.aliases(),
 		arguments: extractArguments(program),
-		subcommands: visibleSubcommands(program).map((cmd) => extractCommandInfo(cmd)),
+		subcommands: visibleSubcommands(program).map(extractCommandStructure),
 		options: visibleOptions(program).map((opt) => extractOptionInfo(opt)),
-	};
-}
-
-/**
- * Extract info from a single command
- */
-function extractCommandInfo(command: Command): CommandInfo {
-	return {
-		name: command.name(),
-		aliases: command.aliases(),
-		arguments: extractArguments(command),
-		subcommands: visibleSubcommands(command).map((cmd) => extractCommandInfo(cmd)),
-		options: visibleOptions(command).map((opt) => extractOptionInfo(opt)),
 	};
 }
 

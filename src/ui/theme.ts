@@ -252,3 +252,7 @@ export function applyDevKitTheme(screen: unknown, theme: DevKitTuiTheme = getTui
 		// Mocked screens in unit tests may omit widget children arrays.
 	}
 }
+
+export function shortcutLabel(accent: string) {
+	return (keys: string, label: string) => tuiFg(`[${keys}]`, accent) + label;
+}

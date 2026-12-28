@@ -1,3 +1,4 @@
+import { quoteShellArgument as quoted } from '../../../shared/text.ts'
 import type { Command } from 'commander'
 
 /**
@@ -40,17 +41,14 @@ export function withListWindowOptions(command: Command): Command {
     .option('--count', 'print only the number of items')
 }
 
-function positiveInteger(value: string | undefined, option: string): number | undefined {
+function windowInteger(value: string | undefined, option: '--max-count' | '--skip'): number | undefined {
   if (value === undefined) return undefined
   const text = value.trim()
-  if (!/^[1-9]\d*$/.test(text)) throw new Error(`${option} must be a positive integer (1 or greater).`)
-  return Number(text)
-}
-
-function countingInteger(value: string | undefined, option: string): number | undefined {
-  if (value === undefined) return undefined
-  const text = value.trim()
-  if (!/^\d+$/.test(text)) throw new Error(`${option} must be a non-negative integer (0 or greater).`)
+  const positive = option === '--max-count'
+  if (!(positive ? /^[1-9]\d*$/ : /^\d+$/).test(text)) {
+    const expected = positive ? 'positive integer (1 or greater)' : 'non-negative integer (0 or greater)'
+    throw new Error(`${option} must be a ${expected}.`)
+  }
   return Number(text)
 }
 
@@ -62,11 +60,11 @@ export function listWindowRequested(input: ListWindowInput): boolean {
 /** Reads the window of one command run; the typed arguments name the command for the following items. */
 export function parseListWindow(input: ListWindowInput, command: readonly string[]): ListWindow {
   if (input.count === true && input.json === true) throw new Error('--count cannot be combined with --json.')
-  const chosen = positiveInteger(input.maxCount, '--max-count')
+  const chosen = windowInteger(input.maxCount, '--max-count')
   const count = input.count === true
   const maxCount = count ? chosen : chosen ?? defaultPageSize
   return {
-    skip: countingInteger(input.skip, '--skip') ?? 0,
+    skip: windowInteger(input.skip, '--skip') ?? 0,
     ...(maxCount === undefined ? {} : { maxCount }),
     count,
     command,
@@ -81,10 +79,6 @@ export function listPage<Item>(items: readonly Item[], window: ListWindow): List
     total: items.length,
     nextSkip: end < items.length ? end : null,
   }
-}
-
-function quoted(argument: string): string {
-  return /^[\w@+:,./-]+$/.test(argument) ? argument : `'${argument.replaceAll("'", "'\\''")}'`
 }
 
 /** The typed command with its `--skip` replaced, so running it prints the following items. */

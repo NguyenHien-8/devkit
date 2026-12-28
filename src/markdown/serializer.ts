@@ -213,34 +213,29 @@ export function updateTaskAcceptanceCriteria(content: string, criteria: string[]
 	return useCRLF ? out.replace(/\n/g, "\r\n") : out;
 }
 
+function updateTaskSection(
+	content: string,
+	key: "implementationPlan" | "implementationNotes" | "finalSummary",
+	value: string,
+): string {
+	const sections = getStructuredSections(content);
+	return updateStructuredSections(content, {
+		description: sections.description ?? "",
+		implementationPlan: sections.implementationPlan ?? "",
+		implementationNotes: sections.implementationNotes ?? "",
+		finalSummary: sections.finalSummary ?? "",
+		[key]: value,
+	});
+}
+
 export function updateTaskImplementationPlan(content: string, plan: string): string {
-	const sections = getStructuredSections(content);
-	return updateStructuredSections(content, {
-		description: sections.description ?? "",
-		implementationPlan: plan,
-		implementationNotes: sections.implementationNotes ?? "",
-		finalSummary: sections.finalSummary ?? "",
-	});
+	return updateTaskSection(content, "implementationPlan", plan);
 }
-
 export function updateTaskImplementationNotes(content: string, notes: string): string {
-	const sections = getStructuredSections(content);
-	return updateStructuredSections(content, {
-		description: sections.description ?? "",
-		implementationPlan: sections.implementationPlan ?? "",
-		implementationNotes: notes,
-		finalSummary: sections.finalSummary ?? "",
-	});
+	return updateTaskSection(content, "implementationNotes", notes);
 }
-
 export function updateTaskFinalSummary(content: string, summary: string): string {
-	const sections = getStructuredSections(content);
-	return updateStructuredSections(content, {
-		description: sections.description ?? "",
-		implementationPlan: sections.implementationPlan ?? "",
-		implementationNotes: sections.implementationNotes ?? "",
-		finalSummary: summary,
-	});
+	return updateTaskSection(content, "finalSummary", summary);
 }
 
 export function updateTaskComments(content: string, comments: NonNullable<Task["comments"]>): string {

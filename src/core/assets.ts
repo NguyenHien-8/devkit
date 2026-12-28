@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import type { AssetSaveInput, SavedAsset } from "../types/index.ts";
 import { RecordRefusedError } from "../utils/entity-id.ts";
+import { sha256Hex } from "../utils/revision.ts";
 
 type MarkdownRoot = ReturnType<typeof fromMarkdown>;
 type MarkdownNode = MarkdownRoot | MarkdownRoot["children"][number];
@@ -21,10 +22,6 @@ export const ASSET_MIME_TYPES: Record<string, string> = {
 };
 
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "avif", "svg"]);
-
-function sha256Hex(bytes: Uint8Array): string {
-	return new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
-}
 
 function inferExtensionFromMime(mimeType: string | undefined): string | undefined {
 	if (!mimeType) return undefined;
