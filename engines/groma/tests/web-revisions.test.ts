@@ -8,7 +8,27 @@ import { addThing } from '../src/add.ts'
 import { addRelation } from '../src/relation.ts'
 import { createWebMapSession } from '../src/viewers/web/map-session.ts'
 import type { WebPayload, WebRevision } from '../src/viewers/web/payload.ts'
-import { listGromaRevisions } from '../src/history/revisions.ts'
+import { listGromaRevisions, readGitRevision } from '../src/history/revisions.ts'
+
+test('a shallow Pages checkout labels only actual tags as releases', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'devkit-pages-revision-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args], { cwd: root })
+    git('init', '--quiet')
+    git('commit', '--quiet', '--allow-empty', '-m', 'Previous revision')
+    git('commit', '--quiet', '--allow-empty', '-m', 'Published revision')
+    git('clone', '--quiet', '--no-local', '--depth=1', '.', 'site')
+    const site = path.join(root, 'site')
+    const revision = await readGitRevision(site, 'HEAD')
+    expect(revision.tag).toBeUndefined()
+    git('-C', site, 'tag', 'v1.0.0')
+    expect((await readGitRevision(site, 'HEAD')).tag).toBe('v1.0.0')
+    git('-C', site, 'tag', 'grafted')
+    expect((await readGitRevision(site, 'HEAD')).tag).toBe('grafted')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
 
 test.concurrent('web history includes source-only commits and reads the selected snapshot without changing checkout', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-web-revisions-'))

@@ -110,7 +110,9 @@ export async function listGitRevisions(repositoryRoot: string): Promise<GitRevis
   return readRevisionLog(repositoryRoot, [])
 }
 
-const REVISION_FORMAT = '--format=%H%x00%h%x00%cI%x00%s%x00%b%x00%(decorate:prefix=,suffix=,separator=%x1f,tag=)%x00'
+// Git also decorates a shallow boundary as "grafted", even with --decorate-refs=refs/tags/*.
+const TAG_PREFIX = 'tag:'
+const REVISION_FORMAT = `--format=%H%x00%h%x00%cI%x00%s%x00%b%x00%(decorate:prefix=,suffix=,separator=%x1f,tag=${TAG_PREFIX})%x00`
 
 /**
  * Two commits from older to newer, the order every comparison runs in, for an export, which has no history list to
@@ -149,7 +151,10 @@ function parseRevisions(output: string): GitRevision[] {
   for (let index = 0; index + 5 < fields.length; index += 6) {
     const id = fields[index]!.trimStart()
     if (id === '') continue
-    const tags = fields[index + 5]!.split('\x1f').map(tag => tag.trim()).filter(Boolean).sort()
+    const tags = fields[index + 5]!.split('\x1f')
+      .filter(ref => ref.startsWith(TAG_PREFIX))
+      .map(ref => ref.slice(TAG_PREFIX.length))
+      .sort()
     revisions.push({
       id,
       shortId: fields[index + 1]!,
