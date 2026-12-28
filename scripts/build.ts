@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { link, lstat, mkdir, mkdtemp, readdir, rename, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import tailwind from "bun-plugin-tailwind";
@@ -25,6 +26,8 @@ if (outputDirectory !== ".") {
 	await mkdir(outputDirectory, { recursive: true });
 }
 
+const localWindows = !outdir && !target && process.platform === "win32" && outfile === "dist/devkit";
+const staged = localWindows ? join(outputDirectory, `devkit-${randomUUID()}.exe`) : undefined;
 const packed = outdir ?? (await mkdtemp(join(tmpdir(), "devkit-build-")));
 try {
 	const assets = await architectureAssets(packed);
@@ -63,7 +66,7 @@ try {
 					compile: {
 						assets,
 						trim: { allow: ["cli"], remove: ["aot", "check", "fmt", "lint"] },
-						outfile,
+						outfile: staged ?? outfile,
 						autoloadBunfig: false,
 						autoloadDotenv: false,
 						autoloadPackageJson: true,
@@ -81,9 +84,46 @@ try {
 		}
 		throw new Error("DevKit build failed");
 	}
+	if (staged) await publishWindowsBuild(staged, "dist/devkit.exe");
 	if (!outdir) {
 		console.log(`Built ${outfile} for ${target ?? hostTarget} with bytecode and scanner runtime`);
 	}
 } finally {
+	if (staged) await rm(staged, { force: true });
 	if (!outdir) await rm(packed, { recursive: true, force: true });
+}
+
+// Windows can rename a running executable but cannot replace or delete its image.
+// Keep the previous image until its process exits. Only retire our default local build.
+async function publishWindowsBuild(staged: string, destination: string) {
+	try {
+		await rename(staged, destination);
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code;
+		if (code !== "EPERM" && code !== "EACCES") throw error;
+		const current = await lstat(destination);
+		if (!current.isFile() || !(current.mode & 0o200)) throw error;
+
+		const previous = `${destination}.${randomUUID()}.backup`;
+		await rename(destination, previous);
+		try {
+			// Claim the vacated name without overwriting another concurrent build.
+			await link(staged, destination);
+		} catch (publishError) {
+			await link(previous, destination).catch(() => console.error(`Previous executable preserved at ${previous}`));
+			throw publishError;
+		}
+		await rename(previous, `${previous}.retired`).catch(() =>
+			console.warn(`Previous executable preserved at ${previous}`),
+		);
+		console.log("Restart running DevKit instances to use the new build.");
+	}
+
+	// A mapped image may still be locked. Reclaim it on a later successful build.
+	for (const name of await readdir(dirname(destination))) {
+		if (!/^devkit\.exe\.[0-9a-f-]{36}\.backup\.retired$/.test(name)) continue;
+		await unlink(join(dirname(destination), name)).catch((error: NodeJS.ErrnoException) => {
+			if (error.code !== "EPERM" && error.code !== "EACCES" && error.code !== "ENOENT") console.warn(error);
+		});
+	}
 }

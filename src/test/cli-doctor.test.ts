@@ -17,12 +17,17 @@ async function doctorWithUnreadableDirectory(directory: string) {
 	// Deny only FILE_LIST_DIRECTORY on this temporary directory, without affecting children.
 	// Windows chmod changes the read-only attribute, not directory access.
 	const windows = process.platform === "win32";
-	const sid = windows ? (await $`whoami.exe /user /fo csv /nh`.quiet()).text().match(/S-1-[0-9-]+/)?.[0] : undefined;
+	// Git Bash also ships whoami.exe, which does not support Windows SID arguments.
+	const system32 = join(process.env.SystemRoot ?? "C:\\Windows", "System32");
+	const icacls = join(system32, "icacls.exe");
+	const sid = windows
+		? (await $`${join(system32, "whoami.exe")} /user /fo csv /nh`.quiet()).text().match(/S-1-[0-9-]+/)?.[0]
+		: undefined;
 	if (windows && !sid) throw new Error("Could not determine the test user's SID");
 	const principal = sid ? `*${sid}` : undefined;
 	if (principal) {
 		const denyList = `${principal}:(RD)`;
-		await $`icacls.exe ${directory} /deny ${denyList}`.quiet();
+		await $`${icacls} ${directory} /deny ${denyList}`.quiet();
 	} else await chmod(directory, 0o000);
 	try {
 		const denied = await readdir(directory).then(
@@ -37,7 +42,7 @@ async function doctorWithUnreadableDirectory(directory: string) {
 		expect(denied).toBe(true);
 		return await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
 	} finally {
-		if (principal) await $`icacls.exe ${directory} /remove:d ${principal}`.quiet();
+		if (principal) await $`${icacls} ${directory} /remove:d ${principal}`.quiet();
 		else await chmod(directory, 0o755);
 	}
 }
