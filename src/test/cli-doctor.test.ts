@@ -6,7 +6,7 @@ import { Core } from "../core/devkit.ts";
 import { serializeDecision, serializeDocument, serializeTask } from "../markdown/serializer.ts";
 import { EntityType, type Task } from "../types/index.ts";
 import { getTestCliPath } from "./test-cli.ts";
-import { createUniqueTestDir, safeCleanup } from "./test-utils.ts";
+import { createUniqueTestDir, preventRead, safeCleanup } from "./test-utils.ts";
 
 const cliPath = getTestCliPath();
 let testDir: string;
@@ -228,32 +228,29 @@ describe("devkit doctor", () => {
 		expect(output).toContain("will not edit another branch");
 	});
 
-	it.skipIf(process.platform === "win32")(
-		"reports an incomplete reference scan instead of claiming no references",
-		async () => {
-			const docsDir = join(core.filesystem.devkitDir, "docs");
-			const unreadablePath = join(docsDir, "unreadable.md");
-			await mkdir(docsDir, { recursive: true });
-			await Bun.write(unreadablePath, "See TASK-1");
-			await chmod(unreadablePath, 0o000);
+	it("reports an incomplete reference scan instead of claiming no references", async () => {
+		const docsDir = join(core.filesystem.devkitDir, "docs");
+		const unreadablePath = join(docsDir, "unreadable.md");
+		await mkdir(docsDir, { recursive: true });
+		await Bun.write(unreadablePath, "See TASK-1");
+		const release = await preventRead(unreadablePath);
 
-			const result = await (async () => {
-				try {
-					return await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
-				} finally {
-					await chmod(unreadablePath, 0o600);
-				}
-			})();
+		const result = await (async () => {
+			try {
+				return await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
+			} finally {
+				await release();
+			}
+		})();
 
-			const output = `${result.stdout}${result.stderr}`;
-			expect(result.exitCode).toBe(1);
-			expect(output).toContain("Reference scan incomplete; repair is blocked");
-			expect(output).toContain("Reference scan could not read devkit/docs/unreadable.md");
-			expect(output).not.toContain("No textual references");
-			expect(output).toContain("Resolve the blocked reasons above");
-			expect(output).not.toContain("devkit doctor --fix");
-		},
-	);
+		const output = `${result.stdout}${result.stderr}`;
+		expect(result.exitCode).toBe(1);
+		expect(output).toContain("Reference scan incomplete; repair is blocked");
+		expect(output).toContain("Reference scan could not read devkit/docs/unreadable.md");
+		expect(output).not.toContain("No textual references");
+		expect(output).toContain("Resolve the blocked reasons above");
+		expect(output).not.toContain("devkit doctor --fix");
+	});
 
 	it("mentions a task prefix that collides with a reserved system prefix", async () => {
 		await removeDuplicateTasks();

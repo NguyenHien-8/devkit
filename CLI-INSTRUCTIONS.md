@@ -27,9 +27,38 @@ You can rerun the wizard anytime with `devkit config`. Scripted setups can pass 
 
 Scripted runs install instructions by default. Use `devkit init "Shop" --defaults --no-agent-instructions` to skip new sections. Only `devkit init` can add them. Existing outdated sections are refreshed on init, during a data upgrade and when you open the terminal or web interface.
 
-**Upgrading from 1.x?** Read the [2.0 upgrade guide](MIGRATING-TO-2.0.md) first. The first project command automatically upgrades task categories, document tags and completed archives. Then run `devkit init` to install any missing agent instructions.
-
 Humans can run `devkit instructions` (or `devkit instructions authoring`) to read the shipped human guides, and AI agents run `devkit agent-instructions` to read the agent workflow guides.
+
+## Opening an existing project
+
+DevKit 1.0.0 reads legacy project data. The executable version comes from `devkit --version`. The configuration field `devkit_data_version: v2.0.2` tracks data upgrades independently. JSON consumers should check [schemaVersion and kind](#stable-json-output).
+
+**Commit or back up the project before its first use.** Leave the configuration file in place. Run `devkit doctor` to inspect the project before migration. If old categories trigger a project prompt, use `devkit --project . doctor`.
+
+The first `devkit task list` upgrades eligible files automatically, without asking for confirmation. Review the results before resuming work.
+
+```bash
+devkit task list
+devkit task list --completed
+devkit task list --archived
+devkit doctor
+```
+
+- Existing task IDs and links are preserved. When saving configuration, DevKit writes `devkit_directory` and `devkit_data_version`. These keys take precedence over their legacy aliases.
+- Task and draft categories and document tags become labels. Existing labels are retained. For example, use `devkit task list --labels Storefront` to find records formerly grouped by `project: Storefront`.
+- DevKit keeps explicit paths, existing directories and ambiguous entries in `projects`. Check `devkit workspace list` and the [workspace commands](#work-with-several-projects) if you see unexpected projects.
+- Finished tasks in `archive/tasks/` move to `completed/`. Unfinished archived tasks stay in place. If an ID conflicts or a filename is already taken, DevKit preserves both records. Listing and search can report an error until you resolve the conflict. Check file names against frontmatter IDs and review the repair preview in `devkit doctor` before using `devkit doctor --fix`.
+- For an unreadable file or malformed YAML header, correct the permissions or metadata and retry the command. DevKit retries pending upgrades.
+
+### Agent setup for existing projects
+
+Run `devkit init` in the project to install missing instructions. Keep the existing project name and review the [setup options](#project-setup). DevKit refreshes managed sections in `AGENTS.md` and an existing `CLAUDE.md`, preserving surrounding text. To manage the instructions yourself, remove the entire marked section and decline installation on later setup runs.
+
+If your agent previously used MCP, remove the old server entry from its settings, add the DevKit executable to its `PATH` and run `devkit agent-instructions` from the project root. Replace old MCP instructions in custom agent files. The legacy `devkit mcp start` command prints a removal notice and exits.
+
+### Updating legacy scripts
+
+Use `devkit doc edit` for document changes and `--label` for writing labels. On edit, supply a full replacement list, use `--add-label` or `--remove-label`, or clear it with `--clear-labels`. Empty list values stop the edit. Use `--clear-assignees` to unassign an existing record. See [task management](#task-management) for takeover rules and [JSON output](#stable-json-output) for schema changes.
 
 ## Work with several projects
 
@@ -309,7 +338,7 @@ All JSON commands report `schemaVersion: 3`. In task view, read `questions[].ans
 
 ### JSON changes in version 2
 
-DevKit 1.x printed `schemaVersion: 1` from `task list`, `task view`, `task <id>`, `draft list`, `decision list`, `decision view`, and `search`. In version 2 these commands change as follows:
+The previous JSON format used `schemaVersion: 1` from `task list`, `task view`, `task <id>`, `draft list`, `decision list`, `decision view`, and `search`. In version 2 these commands change as follows:
 
 - Tasks and drafts no longer carry `project`, which reported the task's `project:` frontmatter.
 - `isReady`, on task entries and in `readiness`, is `true` only for a task in the first configured status. In version 1, a started task whose dependencies were completed was also ready.

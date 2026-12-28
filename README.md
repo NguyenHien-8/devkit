@@ -82,12 +82,14 @@ Use `--json` with `task list`, `task flow`, `task view` (and `task <id>`), `draf
 
 ### 1. Install
 
-Download the executable for your OS and CPU from [GitHub Releases](https://github.com/NguyenHien-8/devkit/releases).
+Download the DevKit executable for your OS and CPU from [GitHub Releases](https://github.com/NguyenHien-8/devkit/releases).
 Verify its SHA-256 against the release's `SHA256SUMS` file. Rename it to `devkit` (Windows uses `devkit.exe`),
 make it executable with `chmod +x devkit` on Linux or macOS, and put it on your `PATH`.
 
 You can also [build from source](DEVELOPMENT.md) with `bun install --linker=isolated` and `bun run build`.
-The executable is in `dist/`. With Nix, try `nix run github:NguyenHien-8/devkit#devkit -- --version`.
+The executable is in `dist/`. On macOS, choose `devkit-bun-darwin-arm64` for Apple Silicon or `devkit-bun-darwin-x64` for Intel. For [Nix](DEVELOPMENT.md#nix-packaging), try `nix run github:NguyenHien-8/devkit#devkit -- --version`.
+
+Run `devkit --version` to check the installed version. DevKit 1.0.0 tracks the project data format separately.
 
 ### 2. Initialize
 
@@ -102,7 +104,7 @@ devkit browser
 devkit init "Personal Planning" --no-git
 ```
 
-After [upgrading from 1.x](MIGRATING-TO-2.0.md), run `devkit init` to install any missing agent instructions. It asks before adding a DevKit section to `AGENTS.md` and an existing `CLAUDE.md`. Scripted runs install by default. Use `--no-agent-instructions` to skip new sections.
+For an existing project, [back up and review the data upgrade steps](CLI-INSTRUCTIONS.md#opening-an-existing-project) before the first project command. Then run `devkit init` to install any missing agent instructions. It asks before adding a DevKit section to `AGENTS.md` and an existing `CLAUDE.md`. Scripted runs install by default. Use `--no-agent-instructions` to skip new sections.
 
 DevKit refreshes outdated sections during a data upgrade, when you open the terminal or web interface, and on `devkit init`. If you manage your own instructions, you can remove the section. Only `devkit init` can add it back. Humans can run `devkit instructions` to read the built-in guides.
 
@@ -234,7 +236,6 @@ Every new task inherits these checks by default (add more with `--dod` or skip d
 | --- | --- |
 | **[CLI-INSTRUCTIONS.md](CLI-INSTRUCTIONS.md)** | Full CLI command reference, JSON output, document adoption, and cross-branch rules |
 | **[ADVANCED-CONFIG.md](ADVANCED-CONFIG.md)** | All configuration keys, defaults, custom folders, and workflow options |
-| **[MIGRATING-TO-2.0.md](MIGRATING-TO-2.0.md)** | Upgrading from 1.x, MCP removal, completed vs. archived tasks, Nix, and Apple Silicon tips |
 | **[MANIFESTO.md](MANIFESTO.md)** | Why task management belongs in Git as plain Markdown |
 | **[DEVELOPMENT.md](DEVELOPMENT.md)** | Building from source, running tests, and contributing to DevKit |
 | **[Running as a Service](devkit/docs/doc-003%20-%20Running-DevKit-Browser-as-a-Service.md)** | Keeping `devkit browser` running automatically in the background |

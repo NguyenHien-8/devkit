@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { chmod, mkdir, readdir, rename, rmdir, symlink, unlink } from "node:fs/promises";
+import { mkdir, readdir, rename, rmdir, symlink, unlink } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
@@ -12,7 +12,14 @@ import { serializeTask } from "../markdown/serializer.ts";
 import type { Task } from "../types/index.ts";
 import { AmbiguousTaskIdError } from "../utils/task-path.ts";
 import { getTestCliPath } from "./test-cli.ts";
-import { createUniqueTestDir, getPlatformTimeout, isWindows, safeCleanup, waitUntil } from "./test-utils.ts";
+import {
+	createUniqueTestDir,
+	getPlatformTimeout,
+	isWindows,
+	preventRead,
+	safeCleanup,
+	waitUntil,
+} from "./test-utils.ts";
 
 let testDir: string;
 let core: Core;
@@ -736,6 +743,7 @@ describe("duplicate task repair", () => {
 
 		const plan = await (async () => {
 			try {
+				await expect(Bun.file(unreadablePath).text()).rejects.toThrow();
 				return await core.previewDuplicateTaskIdRepair();
 			} finally {
 				await release();
@@ -745,42 +753,6 @@ describe("duplicate task repair", () => {
 		expect(plan.referenceScanComplete).toBe(false);
 		expect(plan.repairable).toBe(false);
 		expect(plan.blockedReasons.join("\n")).toContain("Reference scan could not read devkit/docs/unreadable.md");
+		expect(await Bun.file(unreadablePath).text()).toBe("See TASK-1");
 	});
 });
-
-/** Windows ignores POSIX read bits. Hold only this test file open with sharing disabled. */
-async function preventRead(path: string) {
-	if (!isWindows()) {
-		await chmod(path, 0o000);
-		return () => chmod(path, 0o600);
-	}
-	const lock = Bun.spawn(
-		[
-			"powershell.exe",
-			"-NoProfile",
-			"-NonInteractive",
-			"-Command",
-			"$ErrorActionPreference = 'Stop'; $file = [IO.File]::Open($env:DEVKIT_LOCK_FIXTURE, 'Open', 'Read', 'None'); try { [Console]::WriteLine('locked'); [Console]::ReadLine() | Out-Null } finally { $file.Dispose() }",
-		],
-		{
-			env: { ...process.env, DEVKIT_LOCK_FIXTURE: path },
-			stdin: "pipe",
-			stdout: "pipe",
-			stderr: "inherit",
-			windowsHide: true,
-		},
-	);
-	const release = async () => {
-		lock.stdin.end();
-		await lock.exited;
-	};
-	try {
-		const ready = await lock.stdout.getReader().read();
-		if (ready.done || !new TextDecoder().decode(ready.value).startsWith("locked"))
-			throw new Error("Could not lock the reference fixture");
-		return release;
-	} catch (error) {
-		await release();
-		throw error;
-	}
-}

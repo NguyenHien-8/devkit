@@ -1,7 +1,7 @@
 name: DevKit Architecture
 
 # Keep the main map, live DevKit snapshot, and individual PR previews on the same Pages site.
-#   /devkit/                    the read-only DevKit 2.0 snapshot of main
+#   /devkit/                    the read-only DevKit snapshot of main
 #   /architecture/auto/          the current DevKit architecture map of main
 #   /comparison/pr-<n>/auto/     the stored comparison for one pull request
 
@@ -201,7 +201,6 @@ jobs:
           name: devkit-comparison
           path: comparison
           retention-days: 1
-
 
   publish-site:
     needs: site

@@ -106,6 +106,8 @@ trimming.
 
 ## Nix Packaging
 
+Install with `nix profile add github:NguyenHien-8/devkit#devkit`. For an existing profile, check the name with `nix profile list` and run `nix profile upgrade devkit` using the installed name. The legacy output `devkit-md` remains an alias. For a pinned flake input named `devkit`, run `nix flake update devkit` and rebuild your environment.
+
 The flake uses bun2nix v2 to turn the repository's `bun.lock` into an offline
 dependency cache. It applies `package.json`'s `patchedDependencies` through
 bun2nix's patch helper, using the same patch files as Bun installation.
@@ -133,7 +135,7 @@ nix flake check
 ```
 
 The package build also checks task creation, reading, listing, editing and failed-write exit status.
-It starts the installed browser server and verifies that the 1.x upgrade protects completed tasks. Lock
+It starts the installed browser server and verifies that the legacy data upgrade protects completed tasks. Lock
 generation does not require Docker and package installation does not rewrite
 Nix files.
 
@@ -162,8 +164,8 @@ pinned AVX2-only Bun 1.3.13 archive before accepting the unified runtime.
 
 ## Agent instructions
 
-DevKit 2.0 removed the MCP server. If your agent still tries to start it,
-follow the [CLI migration steps](MIGRATING-TO-2.0.md#switch-your-agent-to-the-cli).
+DevKit uses the CLI for agent integration. If your agent still tries to start the legacy MCP server,
+follow the [CLI migration steps](CLI-INSTRUCTIONS.md#agent-setup-for-existing-projects).
 
 The agent guides live in `src/guidelines/cli-instructions/`. To check the
 instructions your agent sees, run `devkit agent-instructions` in a test

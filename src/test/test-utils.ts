@@ -9,7 +9,7 @@ import { realpathSync } from "node:fs";
 import { chmod, copyFile, mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative, toNamespacedPath } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { $ } from "bun";
 import type { Core } from "../core/devkit.ts";
@@ -279,6 +279,34 @@ export async function safeCleanup(dir: string): Promise<void> {
  */
 export function isWindows(): boolean {
 	return process.platform === "win32";
+}
+
+/** Windows ignores POSIX read bits. Hold only this test file open with sharing disabled. */
+export async function preventRead(path: string) {
+	if (!isWindows()) {
+		await chmod(path, 0o000);
+		return () => chmod(path, 0o600);
+	}
+	// Own the handle in this process. A child waiting on stdin can release it early on a CI runner.
+	const { dlopen } = await import("bun:ffi");
+	const kernel = dlopen("kernel32.dll", {
+		CreateFileW: { args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"], returns: "u64" },
+		CloseHandle: { args: ["u64"], returns: "i32" },
+	});
+	const name = Buffer.from(`${toNamespacedPath(path)}\0`, "utf16le");
+	// GENERIC_READ, no sharing, OPEN_EXISTING.
+	const handle = kernel.symbols.CreateFileW(name, 0x80000000, 0, null, 3, 0, null);
+	if (handle === 0xffffffffffffffffn) {
+		kernel.close();
+		throw new Error("Could not lock the reference fixture");
+	}
+	return () => {
+		try {
+			if (!kernel.symbols.CloseHandle(handle)) throw new Error("Could not release the reference fixture");
+		} finally {
+			kernel.close();
+		}
+	};
 }
 
 /**
