@@ -12,8 +12,8 @@ export function c4Counts(world: Pick<ArchitectureGraph, 'elements'>): { system: 
 }
 
 /**
- * Names the project from its profile beside the internal C4 counts. The header stays empty only when no Groma
- * package is loaded, because the reader rejects a Groma directory without a valid `project.md`.
+ * Names the project from its profile beside the internal C4 counts. The header stays empty only when no DevKit Architecture
+ * package is loaded, because the reader rejects a DevKit Architecture directory without a valid `project.md`.
  */
 export function paintHeaderSummary(
   host: HTMLElement,

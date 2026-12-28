@@ -1,4 +1,4 @@
-import type { WorkSource } from '@groma/work-source'
+import type { WorkSource } from '@devkit/work-source'
 
 import { defaultWebHost, defaultWebPort, readGromaConfig } from '../../config.ts'
 import type { RepositoryInitDependencies } from '../../init-command.ts'

@@ -16,7 +16,7 @@ export function coverTheme(url: URL | undefined, themes: readonly ThemeDefinitio
 
 /** Emitted in the initial HTML, before any browser script or saved preference. */
 export function sharingMetadata(project: ProjectProfile | null, themes: readonly ThemeDefinition[], url?: URL): string {
-  const title = project?.title ?? 'Groma'
+  const title = project?.title ?? 'DevKit Architecture'
   const file = coverFile(coverTheme(url, themes).id)
   const fields: [string, string][] = [
     ['og:title', title],

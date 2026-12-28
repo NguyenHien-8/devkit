@@ -103,7 +103,7 @@ export function bindDraftList(host: HTMLElement, { open, draw }: DraftListAction
       canDraw = isDrawable
       button.hidden = next.drafts.length === 0
       drawButton.hidden = !isDrawable
-      // A page that Groma cannot read has to be repaired in its text first.
+      // A page that DevKit Architecture cannot read has to be repaired in its text first.
       drawButton.disabled = opened?.problem !== undefined
       host.hidden = button.hidden && drawButton.hidden
       count.textContent = String(next.drafts.length)

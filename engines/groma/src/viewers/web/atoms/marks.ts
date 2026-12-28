@@ -1,5 +1,5 @@
 /**
- * Vendor marks for the agents that work on Groma, by handle without the @,
+ * Vendor marks for the agents that work on DevKit Architecture, by handle without the @,
  * as inline SVG. The Claude mark keeps its brand colour; monochrome marks take
  * the theme ink. Every other handle shows a monogram.
  */

@@ -1,5 +1,5 @@
 import type { ScanDiagnostic, ScannerIdentity } from '@groma/scanner'
-import type { WorkItem as SourceItem, WorkSnapshot as SourceSnapshot } from '@groma/work-source'
+import type { WorkItem as SourceItem, WorkSnapshot as SourceSnapshot } from '@devkit/work-source'
 import type { ColorName } from './colors.ts'
 import type { IconName } from './icons.ts'
 
@@ -95,7 +95,7 @@ export type {
   WorkChecklistItem,
   WorkComment,
   WorkItemDetails,
-} from '@groma/work-source'
+} from '@devkit/work-source'
 
 export interface WorkItem extends SourceItem {
   /** Confirmed current paths for map lookup. The task and its diff keep the recorded paths. */

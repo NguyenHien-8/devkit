@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://nguyenhien-8.github.io/devkit/devkit/"><img src=".github/assets/explore-live-devkit.svg" alt="Explore the live board" width="244" height="48"></a>&nbsp;&nbsp;<a href="https://nguyenhien-8.github.io/devkit/architecture/auto/"><img src=".github/assets/live-groma-architecture.svg" alt="Live Groma architecture map" width="304" height="48"></a>
+  <a href="https://nguyenhien-8.github.io/devkit/devkit/"><img src=".github/assets/explore-live-devkit.svg" alt="Explore the live board" width="244" height="48"></a>&nbsp;&nbsp;<a href="https://nguyenhien-8.github.io/devkit/architecture/auto/"><img src=".github/assets/live-groma-architecture.svg" alt="Live DevKit architecture map" width="304" height="48"></a>
 </p>
 
 DevKit turns any repo or multi-repo workspace into a **self-contained project board** backed by plain Markdown files in Git. Every task, plan, decision, and doc lives next to your code and stays easy to read for you, your team, and any coding agent.
@@ -39,7 +39,7 @@ Afterwards, finished tasks stay in Git as a clear history of what was built and 
 - <img src=".github/assets/features/inbox.svg" width="20" height="20" alt=""> **Waiting for you inbox.** Agent questions (`devkit task ask`), proposed decisions, and drafts show up in one review queue. Turn any answered question into an ADR with `devkit task promote-answer`.
 - <img src=".github/assets/features/flow.svg" width="20" height="20" alt=""> **Dependency Flow & Ready filter.** View open tasks in dependency order in the Web UI (**Tasks &rarr; Flow**), TUI (`V`), or CLI (`devkit task flow`) to see what is ready now and what finishing a task unblocks.
 - <img src=".github/assets/features/workspaces.svg" width="20" height="20" alt=""> **Multi-repo workspaces.** Add child repos in `devkit.config.yml` (or run `devkit workspace add`) for one combined Overview, cross-repo **All tasks**, and `--project` filtering.
-- <img src=".github/assets/features/architecture.svg" width="20" height="20" alt=""> **Embedded Groma architecture map.** View a live C4 map directly inside the Web UI sidebar with two-way links between tasks and the code components they touch.
+- <img src=".github/assets/features/architecture.svg" width="20" height="20" alt=""> **Embedded DevKit architecture map.** View a live C4 map directly inside the Web UI sidebar with two-way links between tasks and the code components they touch.
 - <img src=".github/assets/features/tui.svg" width="20" height="20" alt=""> **Terminal Kanban & 9-tab TUI.** Run `devkit board` or `devkit` for a keyboard-first terminal interface with Overview, Kanban, Tasks, Milestones, Drafts, Docs, ADRs, Statistics, and Settings.
 - <img src=".github/assets/features/statistics.svg" width="20" height="20" alt=""> **Statistics & 9 UI languages.** Track project health, bottlenecks, and open-task breakdowns in Light or Dark mode across EN, ES, FR, DE, PT-BR, IT, JA, ZH-CN, and KO.
 - <img src=".github/assets/features/markdown.svg" width="20" height="20" alt=""> **CLI & JSON output.** Humans, scripts, and agents share one CLI with `--json` output, live `--watch` updates, unchecked-item protection (`--force`), and separate `completed/` and `archive/` folders.
@@ -158,25 +158,25 @@ Opening the workspace finds nested repos automatically and gives you:
 
 <a id="groma-md"></a>
 
-## DevKit + Groma.md
+## DevKit Architecture
 
-DevKit keeps specs, plans, and code easy to review. [Groma.md](https://groma.md) adds the architecture: it scans your repo into a live C4 map saved next to your code as an [Open Knowledge Format 0.2](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md) bundle and reads your DevKit tasks directly.
+DevKit stores a C4 map as OKF 0.3 Markdown in Git. The embedded engine is derived from [Groma.md](https://github.com/MrLesk/groma.md). DevKit supplies tasks and workspace membership.
 
 - **Tasks pinned to components:** link any task to a planned or existing component with `devkit task edit TASK-1 --add-ref checkout-form` to see where the work lands.
-- **Two-way navigation in the Web UI:** click a Groma reference in a task to jump to that component in the **Architecture** tab, and click any task pin on the map to open its task side panel.
+- **Two-way navigation in the Web UI:** click an architecture reference in a task to jump to that component in the **Architecture** tab, and click any task pin on the map to open its task side panel.
 - **See where each agent is working:** when several agents run in parallel, the map shows which part of the system each task touches.
 - **Still plain Markdown:** both tools run locally, need no account, and save everything in Git.
 
-Groma.md is optional and installs separately:
+Use the same executable for tasks and architecture. Select scanners during setup.
 
-```bash
-npm i -g groma.md
-groma web
+```sh
+devkit architecture init
+devkit architecture scan
+devkit architecture view --plain
+devkit browser
 ```
 
-DevKit uses Groma.md on itself: every push to `main` updates its map and every pull request gets a comment showing what changed.
-
-**[Get started at groma.md](https://groma.md)** &middot; **[Explore DevKit's own architecture live](https://nguyenhien-8.github.io/devkit/architecture/auto/)**
+**[Explore DevKit's own architecture live](https://nguyenhien-8.github.io/devkit/architecture/auto/)**
 
 ---
 
@@ -241,4 +241,4 @@ Every new task inherits these checks by default (add more with `--dod` or skip d
 
 ## License
 
-DevKit is released under the **AGPL-3.0 License**: do anything, just give credit. See [LICENSE](LICENSE).
+DevKit is distributed under the [GNU Affero General Public License v3.0](LICENSE).

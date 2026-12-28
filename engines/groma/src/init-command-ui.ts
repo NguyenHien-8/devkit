@@ -20,7 +20,6 @@ import {
   S_STEP_SUBMIT,
   limitOptions,
   multiselect,
-  spinner,
 } from '@clack/prompts'
 import {
   createTerminalPalette,
@@ -191,7 +190,7 @@ export function createClackInitUi(): InitCommandUi {
   return {
     cancel: message => clackCancel(message),
     confirmInit: async () => selected(await confirmPrompt(
-      'Groma is not initialized here. Initialize now? (y/n)',
+      'DevKit Architecture is not initialized here. Initialize now? (y/n)',
       accent,
     )),
     confirmOpenWeb: async () => selected(await confirmPrompt(
@@ -202,12 +201,8 @@ export function createClackInitUi(): InitCommandUi {
       'Run your first architecture scan now?',
       accent,
     )),
-    confirmBacklogInstall: async () => selected(await confirmPrompt(
-      'Backlog.md is not installed. Install it for project tasks?',
-      accent,
-    )),
     directory: async () => selected(await selectPrompt<GromaDirectory>(
-      'Where should Groma store the architecture?',
+      'Where should DevKit store the architecture?',
       [
         { label: 'groma/ (recommended)', value: 'groma', hint: 'Visible beside the source code' },
         { label: '.groma/', value: '.groma', hint: 'Hidden architecture directory' },
@@ -216,18 +211,9 @@ export function createClackInitUi(): InitCommandUi {
       'groma',
     )),
     error: message => output.write(`${styleText('red', S_STEP_ERROR)}  ${message}\n`),
-    install: async (message, operation) => {
-      const progress = spinner({ styleFrame: accent })
-      progress.start(message)
-      const installed = await operation()
-      progress.clear()
-      const result = installed ? 'Backlog.md added' : 'Backlog.md could not be added'
-      output.write(`${installed ? accent(S_STEP_SUBMIT) : styleText('red', S_STEP_ERROR)}  ${result}\n`)
-      return installed
-    },
     intro: async () => {
       accentHex = await detectAccent()
-      output.write(`${styleText('gray', S_BAR_START)}  ${accent('Groma')} setup\n`)
+      output.write(`${styleText('gray', S_BAR_START)}  ${accent('DevKit Architecture')} setup\n`)
     },
     note: (message, title) => note(message, title, accent),
     outro: message => output.write(`${styleText('gray', S_BAR)}\n${accent(S_BAR_END)}  ${message}\n\n`),

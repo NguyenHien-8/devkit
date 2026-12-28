@@ -14,9 +14,9 @@ export interface ConfiguredScanner {
   exclude?: string[]
 }
 
-/** A work source ships inside groma.md, so its entry has no source. */
+/** A work source ships inside DevKit, so its entry has no source. */
 export interface ConfiguredWorkSource {
-  /** The bundled work source, such as `backlog`. */
+  /** The bundled work source, provided by DevKit. */
   id: string
   /** The lowest version of the work source's command-line tool this project uses, raised when someone updates it. */
   version: string
@@ -25,12 +25,12 @@ export interface ConfiguredWorkSource {
 /** A UI theme the project enables: a bundled theme by its id, or a theme file by its repository-relative source. */
 export interface ConfiguredTheme {
   id: string
-  /** The theme's JSON file, relative to the repository root; absent for a theme that ships inside groma.md. */
+  /** The theme's JSON file, relative to the repository root; absent for a theme that ships inside DevKit. */
   source?: string
 }
 
 /**
- * config.json as the application holds it: the project's one groma.md configuration. Every plugin section is present,
+ * config.json as the application holds it: the project's one DevKit configuration. Every plugin section is present,
  * empty when the project uses nothing of that kind.
  */
 export interface GromaConfig {

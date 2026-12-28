@@ -387,7 +387,7 @@ export const zhCN = {
 	"taskDetails.dueDate": "截止日期",
 	"taskDetails.references": "参考引用",
 	"taskDetails.noReferences": "无参考引用",
-	"taskDetails.referencePlaceholder": "Groma ID、URL 或文件路径",
+	"taskDetails.referencePlaceholder": "DevKit Architecture ID、URL 或文件路径",
 	"taskDetails.modifiedFiles": "修改的文件",
 	"taskDetails.noModifiedFiles": "无修改文件",
 	"taskDetails.modifiedFilePlaceholder": "相对于项目根目录的路径",
@@ -752,11 +752,11 @@ export const zhCN = {
 	"onboarding.copyPrompt": "复制智能体提示词",
 	"onboarding.copiedPrompt": "提示词已复制",
 
-	"architecture.loadingStatus": "正在检查 Groma 状态...",
-	"architecture.projectUnavailable": "Groma 找不到匹配的项目。",
+	"architecture.loadingStatus": "正在检查 DevKit Architecture 状态...",
+	"architecture.projectUnavailable": "DevKit Architecture 找不到匹配的项目。",
 	"architecture.checkAgain": "重新检查",
 	"architecture.setupTitle": "设置架构地图",
-	"architecture.setupBody": "在此项目中初始化 Groma 以扫描代码库，并将活跃的 DevKit 任务固定在地图上。",
+	"architecture.setupBody": "在此项目中初始化 DevKit Architecture 以扫描代码库，并将活跃的 DevKit 任务固定在地图上。",
 	"architecture.setupAction": "设置架构地图",
 
 	"common.active": "活跃",

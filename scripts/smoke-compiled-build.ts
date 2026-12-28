@@ -283,6 +283,11 @@ try {
 		"---\ntype: Groma Project\ntitle: Compiled Map\ngroma:\n  profile: architecture\n---\nSample architecture\n",
 	);
 	await writeFile(join(smokeRoot, "groma/config.json"), '{"scanners":[]}');
+	const architectureGuide = await run([executable, "architecture", "agent-instructions", "devkit"], smokeRoot);
+	assert(
+		architectureGuide.includes("devkit task edit") && !architectureGuide.includes("backlog task"),
+		"Missing embedded DevKit task guide",
+	);
 	const map = await run([executable, "architecture", "view", "--plain"], smokeRoot);
 	assert(map.includes("Compiled Map"), "Architecture CLI failed to read the OKF project");
 	const plugins = await run([executable, "architecture", "plugin", "list", "--max-count", "1"], smokeRoot);

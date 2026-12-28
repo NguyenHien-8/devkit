@@ -8,7 +8,7 @@ container.
 ## Derived and authored relationships
 
 Scanners return temporary source and operation evidence. Core applies the
-[shared inference rules](https://github.com/MrLesk/Groma.md/blob/main/docs/relationship-inference.md#current-inference-rule)
+[shared inference rules](https://github.com/MrLesk/DevKit Architecture.md/blob/main/docs/relationship-inference.md#current-inference-rule)
 and writes the interactions it selects under `Derived relationships` in
 the source component document. Authored rows use `Relationships` in the source
 element document. Exact file endpoints let rows follow their source ownership through combine and rescan; a detached
@@ -88,16 +88,16 @@ devkit architecture add flow 'Submit a request' \
 devkit architecture view submit-a-request
 ```
 
-groma.md writes `<groma-root>/flows/submit-a-request.md`. Each step stores From,
+DevKit Architecture writes `<groma-root>/flows/submit-a-request.md`. Each step stores From,
 To, and Action columns and links each endpoint to its C4 Markdown document.
-Type any text for an endpoint link: groma.md stores the element's title as the
+Type any text for an endpoint link: DevKit Architecture stores the element's title as the
 text and its ID as the link title, and keeps both current.
 Links resolve relative to that flow document, not the shell's working
 directory, and work the same under `groma/` and `.groma/`. Table order is
 execution order, and each row must match an existing directed relationship.
 
 An endpoint link may name the element ID instead of the document path, and
-groma.md stores the same link the path gives:
+DevKit Architecture stores the same link the path gives:
 
 ```sh
 devkit architecture edit submit-a-request --steps '| From | To | Action |

@@ -385,7 +385,7 @@ function refuseEditOffOwnMap(
     throw new Error(`${stored} Remove it here with: ${remove}, then add the new relationship here with: ${add}`)
   }
   throw new Error(`${stored} The new relationship can be added here with: ${add}. The existing row stays in `
-    + `${target.key}'s map: Groma has no command that removes a current authored relationship.`)
+    + `${target.key}'s map: DevKit Architecture has no command that removes a current authored relationship.`)
 }
 
 function applyEditedSuperRows(

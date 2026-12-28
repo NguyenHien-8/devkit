@@ -15,7 +15,7 @@ export function atRevision<T>(root: string, revision: GitRevision | null, read: 
 
 export async function readSnapshot(root: string) {
   const [world, project] = await Promise.all([loadAnnotatedArchitecture(root), loadEffectiveProjectProfile(root)])
-  if (project === undefined) throw new Error('No Groma architecture in this revision')
+  if (project === undefined) throw new Error('No DevKit architecture in this revision')
   return { world, project }
 }
 

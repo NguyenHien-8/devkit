@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { mkdir, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { hasArchitecture as detectGromaBundle } from "@devkit/architecture/references";
 import { DEFAULT_DIRECTORIES, DEFAULT_FILES } from "../constants/index.ts";
 import { withRepositoryReads } from "../git/record-reader.ts";
 import { resolveDevKitDirectory } from "../utils/devkit-directory.ts";
@@ -55,15 +56,6 @@ function formatRelativePath(fromRoot: string, targetPath: string): string {
 	const rel = relative(fromRoot, targetPath).replace(/\\/g, "/");
 	if (!rel) return ".";
 	return rel.startsWith(".") ? rel : `./${rel}`;
-}
-
-function detectGromaBundle(projectDir: string): boolean {
-	return (
-		existsSync(join(projectDir, "groma", "config.json")) ||
-		existsSync(join(projectDir, "groma", "index.md")) ||
-		existsSync(join(projectDir, ".groma", "config.json")) ||
-		existsSync(join(projectDir, ".groma", "index.md"))
-	);
 }
 
 function detectOwnDevKitRecords(devkitDir: string | null): boolean {

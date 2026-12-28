@@ -1,4 +1,4 @@
-import type { WorkItem } from '@groma/work-source'
+import type { WorkItem } from '@devkit/work-source'
 
 import type { AnnotatedElement, AnnotatedGroup } from '../../../types.ts'
 import { bindPopover } from '../atoms/popover.ts'
@@ -14,7 +14,7 @@ interface SearchControlOptions {
   onPreview: (result: WebSearchResult | undefined) => void
   onAccept: (result: WebSearchResult) => void
   onCancel: () => void
-  /** Set when Backlog's search owns Cmd/Ctrl+K: either key calls it instead of opening the map's search. */
+  /** Set when DevKit's search owns Cmd/Ctrl+K: either key calls it instead of opening the map's search. */
   openHostSearch?: () => void
 }
 
@@ -40,7 +40,7 @@ function isPlatformCommandK(event: ShortcutEvent, applePlatform: boolean): boole
     && !event.altKey
 }
 
-/** Backlog's search key: Cmd+K or Ctrl+K on any platform, as Backlog's own pages accept. */
+/** DevKit's search key: Cmd+K or Ctrl+K on any platform, as DevKit's own pages accept. */
 function isCmdOrCtrlK(event: ShortcutEvent): boolean {
   return event.key.toLowerCase() === 'k'
     && (event.metaKey || event.ctrlKey)

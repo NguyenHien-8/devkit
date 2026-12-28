@@ -134,7 +134,7 @@ export async function discoverScanners(
     const scanner = installed.find(scanner => scanner.id === candidate.id)
     const required = scanner?.compatibility?.groma
     return required && !Bun.semver.satisfies(packageJson.version, required)
-      ? { ...candidate, status: 'incompatible' as const, reason: `Requires Groma ${required}. Update Groma to use this scanner.` }
+      ? { ...candidate, status: 'incompatible' as const, reason: `Requires Groma scanner host ${required}. Update DevKit to use this scanner.` }
       : candidate
   })
   return {

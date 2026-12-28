@@ -29,10 +29,8 @@ export interface InitCommandUi extends ScannerSetupUi {
   confirmInit(): Promise<boolean | undefined>
   confirmOpenWeb(): Promise<boolean | undefined>
   confirmScan(): Promise<boolean | undefined>
-  confirmBacklogInstall(): Promise<boolean | undefined>
   directory(): Promise<GromaDirectory | undefined>
   error(message: string): void
-  install(message: string, operation: () => Promise<boolean>): Promise<boolean>
   intro(): Promise<void> | void
   note(message: string, title: string): void
   outro(message: string): void
@@ -126,7 +124,7 @@ async function ensureGit(
 ): Promise<void> {
   if (await dependencies.gitInitialized(repositoryRoot)) return
   if (await dependencies.initializeGit(repositoryRoot)) return
-  throw new Error('Could not initialize Git. Groma setup cannot continue.')
+  throw new Error('Could not initialize Git. DevKit Architecture setup cannot continue.')
 }
 
 /** Shared repository setup used by the terminal wizard and browser setup form. */
@@ -146,16 +144,16 @@ function settingsSummary(projectName: string, directory: GromaDirectory): string
 }
 
 function commandReminder(ui: InitCommandUi): void {
-  ui.note('Run devkit browser for the browser map.', 'Open Groma later')
+  ui.note('Run devkit browser for the browser map.', 'Open DevKit Architecture later')
 }
 
 function completionMessage(
   status: 'initialized' | 'unchanged' | 'updated',
   projectName: string,
 ): string {
-  if (status === 'unchanged') return 'Groma settings unchanged'
+  if (status === 'unchanged') return 'DevKit Architecture settings unchanged'
   const verb = status === 'updated' ? 'Updated' : 'Initialized'
-  return `${verb} Groma project: ${projectName}`
+  return `${verb} DevKit Architecture project: ${projectName}`
 }
 
 /** Offer a first scan and the browser map; a caller that opens its own viewer skips both. */
@@ -209,12 +207,12 @@ export async function runInitCommand(
     const completed = completionMessage(result.status, result.projectName)
     if (!input.interactive) {
       dependencies.output(completed)
-      dependencies.output(`Groma folder: ${result.directory}/`)
+      dependencies.output(`architecture folder: ${result.directory}/`)
       await dependencies.setupScanners(input.repositoryRoot, false, ui, dependencies.output)
       return 'completed'
     }
 
-    ui.note(settingsSummary(result.projectName, result.directory), 'Groma settings')
+    ui.note(settingsSummary(result.projectName, result.directory), 'DevKit Architecture settings')
     // Running init again on a finished project keeps its choices: it adds no scanner, and does not scan.
     if (result.status !== 'initialized' && await hasObservedComponents(input.repositoryRoot)) {
       ui.outro(completed)

@@ -69,6 +69,12 @@ if (profile === "platform") {
 	process.exit(await runBunTest(PLATFORM_CONTRACT_FILES, forwardedArguments, { skipDomPreload: true }));
 }
 
+// Bun's default test root is src. Pass explicit engine paths in a separate
+// process so upstream Git and watcher fixtures run without the DOM preload.
+const engineTests = [...new Bun.Glob("engines/groma/tests/**/*.test.{ts,tsx}").scanSync()]
+	.map((file) => `./${file.replaceAll("\\", "/")}`)
+	.sort();
+if (!engineTests.length) throw new Error("No architecture engine tests discovered");
 const allTestFiles = [...new Bun.Glob("src/**/*.test.{ts,tsx}").scanSync()]
 	.map((file) => file.replaceAll("\\", "/"))
 	.sort();
@@ -98,6 +104,13 @@ const domArguments = forwardedArguments
 	.filter((argument) => !argument.startsWith("--parallel"))
 	.map((argument) => (argument.startsWith("--reporter-outfile=") ? argument.replace(/\.xml$/, "-dom.xml") : argument));
 
+const engineExit = await runBunTest(
+	engineTests,
+	domArguments.map((arg) =>
+		arg.startsWith("--reporter-outfile=") ? arg.replace(/-dom\.xml$/, "-architecture.xml") : arg,
+	),
+	{ skipDomPreload: true },
+);
 const parallelExit = await runBunTest(parallelFiles, forwardedArguments, { skipDomPreload: true });
 const domExit = await runBunTest(domFiles, domArguments, { skipDomPreload: false });
-process.exit(parallelExit !== 0 ? parallelExit : domExit);
+process.exit(engineExit || parallelExit || domExit);

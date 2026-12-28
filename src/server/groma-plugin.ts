@@ -1,8 +1,8 @@
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Site } from "@devkit/architecture";
-import { EMPTY_WORK_SOURCE, type WorkSource } from "@groma/work-source";
-import { architectureWorkSource } from "../core/architecture-work.ts";
+import { EMPTY_WORK_SOURCE, type WorkSource } from "@devkit/work-source";
+import { architectureRegistry, architectureWorkSource } from "../core/architecture-work.ts";
 import { directoryHasGroma } from "../core/groma-references.ts";
 import type { WorkspaceProject } from "../file-system/workspace.ts";
 import type { GromaProjectLink, GromaStatusResponse } from "../types/groma.ts";
@@ -16,23 +16,6 @@ export function hasGromaArchitecture(rootDir: string, subprojects?: readonly Wor
 	return Boolean(subprojects?.some((entry) => !entry.error && (entry.hasGroma || directoryHasGroma(entry.path))));
 }
 
-async function listGromaProjects(root: string) {
-	const { listProjects } = await import("@devkit/architecture");
-	return listProjects(root);
-}
-function rewriteGromaHtmlForMount(html: string): string {
-	return html
-		.replaceAll('href="/?', `href="${GROMA_PLUGIN_PREFIX}/?`)
-		.replaceAll('href="/"', `href="${GROMA_PLUGIN_PREFIX}/"`)
-		.replaceAll('href="/projects/', `href="${GROMA_PLUGIN_PREFIX}/projects/`)
-		.replaceAll('href="/linked/', `href="${GROMA_PLUGIN_PREFIX}/linked/`)
-		.replaceAll('"href":"/"', `"href":"${GROMA_PLUGIN_PREFIX}/"`)
-		.replaceAll('"href":"/projects/', `"href":"${GROMA_PLUGIN_PREFIX}/projects/`)
-		.replaceAll('"workspaceUrl":"/"', `"workspaceUrl":"${GROMA_PLUGIN_PREFIX}/"`)
-		.replaceAll('"switchHref":"/projects/', `"switchHref":"${GROMA_PLUGIN_PREFIX}/projects/`)
-		.replaceAll('"switchHref":"/linked/', `"switchHref":"${GROMA_PLUGIN_PREFIX}/linked/`);
-}
-
 /** One lazy, in-process architecture router per DevKit server. */
 export class GromaPluginHost {
 	private site?: Promise<Site>;
@@ -40,6 +23,7 @@ export class GromaPluginHost {
 	constructor(
 		private readonly rootDir: string,
 		private readonly getProjects: () => Iterable<BrowserProject>,
+		private readonly workspace?: () => readonly WorkspaceProject[] | undefined,
 	) {}
 	private isProjectInitialized(projectId?: string): boolean {
 		if (projectId) {
@@ -65,7 +49,9 @@ export class GromaPluginHost {
 		}
 		if (!idsByRoot.size) return {};
 
-		const workspace = await listGromaProjects(this.rootDir);
+		const { listProjects } = await import("@devkit/architecture");
+		const registry = await architectureRegistry(this.rootDir, this.workspace?.());
+		const workspace = await listProjects(this.rootDir, registry);
 		let mountKey: string | undefined;
 		let onMap = workspace;
 		if (projectId && projectId !== ".") {
@@ -74,7 +60,7 @@ export class GromaPluginHost {
 			mountKey = mount.key;
 			// A nested map assigns keys again, without collisions from other branches.
 			const hasChildren = workspace.some((item) => item.treePath.startsWith(`${mount.treePath}/`));
-			onMap = hasChildren ? await listGromaProjects(mount.root) : [];
+			onMap = hasChildren ? await listProjects(mount.root, registry) : [];
 		}
 
 		const projectLinks: GromaProjectLink[] = [];
@@ -116,6 +102,8 @@ export class GromaPluginHost {
 		this.ephemeralThemes = themes;
 		try {
 			const router = await createWebSiteRouter(this.rootDir, {
+				basePath: GROMA_PLUGIN_PREFIX,
+				registry: await architectureRegistry(this.rootDir, this.workspace?.()),
 				scan: false,
 				themeFiles: themes.files,
 				workSourceFor: (root) => this.workSourceFor(root),
@@ -132,34 +120,16 @@ export class GromaPluginHost {
 		const incoming = new URL(req.url);
 		const suffix = incoming.pathname.slice(GROMA_PLUGIN_PREFIX.length);
 		if (suffix.startsWith("//") || suffix.includes("\\")) {
-			return new Response("Invalid Groma path", { status: 400 });
+			return new Response("Invalid architecture path", { status: 400 });
 		}
 		if (suffix === "" || (/^\/(?:projects|linked)\/[^/]+$/.test(suffix) && !suffix.endsWith("/"))) {
 			return Response.redirect(`${incoming.pathname}/${incoming.search}`, 302);
 		}
 
-		const url = new URL(req.url);
-		url.pathname = suffix;
 		if (req.headers.get("accept")?.includes("text/event-stream") || suffix.endsWith("events")) disableTimeout?.(req);
 		this.site ??= this.openSite();
 		const site = await this.site;
-		const upstream = await site.fetch(new Request(url, req));
-		const responseHeaders = new Headers(upstream.headers);
-		const location = responseHeaders.get("location");
-		if (location?.startsWith("/")) {
-			responseHeaders.set("location", `${GROMA_PLUGIN_PREFIX}${location}`);
-		}
-
-		if (responseHeaders.get("content-type")?.includes("text/html")) {
-			const html = rewriteGromaHtmlForMount(await upstream.text());
-			responseHeaders.delete("content-length");
-			return new Response(html, { status: upstream.status, headers: responseHeaders });
-		}
-
-		return new Response(upstream.body, {
-			status: upstream.status,
-			headers: responseHeaders,
-		});
+		return site.fetch(req);
 	}
 
 	async stop() {

@@ -1,6 +1,6 @@
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { EMPTY_WORK_SNAPSHOT } from '@groma/work-source'
+import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
 import { watchArchitecture } from '../../architecture-watch.ts'
 import { collectReferencedAssets, type ExportedAssetFile } from '../../assets.ts'
 import { loadAnnotatedArchitecture } from '../../core.ts'
@@ -57,7 +57,7 @@ async function snapshotView(
   files: string[],
   sliceRevisions?: ReadonlyMap<string, string>,
 ): Promise<PublishedView> {
-  if (map.project === null) throw new Error('No Groma architecture in this snapshot')
+  if (map.project === null) throw new Error('No DevKit Architecture architecture in this snapshot')
   const code = await readSnapshotOutlines(repositoryRoot, root, map.world, revision?.id ?? null, sliceRevisions)
   const texts = await readSourceTexts(root, files)
   const sources = Object.entries(texts).flatMap(([file, source]) => (

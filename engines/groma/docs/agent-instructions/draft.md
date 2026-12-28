@@ -1,7 +1,7 @@
 # Planning with a draft
 
 A draft is one Markdown page that says what to build: new parts, changes to
-parts that exist, their connections and flows. groma.md draws it over the
+parts that exist, their connections and flows. DevKit Architecture draws it over the
 current map with dashed lines, so a person can see the plan before anyone writes
 code. The records of existing parts stay as they are, and a scan never changes
 a draft.
@@ -98,8 +98,8 @@ goes on.
 
 ## Building an approved draft
 
-1. Write the code. With Backlog.md, give each task the drafted parts it
-   builds: `backlog task create "<title>" --ref reviews`.
+1. Write the code. With DevKit, give each task the drafted parts it
+   builds: `devkit task create "<title>" --ref reviews`.
 2. Say which code a drafted part is:
 
    ```sh
@@ -121,6 +121,6 @@ goes on.
 
 Until you accept it, a drafted part stays on the map beside the building that
 the scan found. The first scan of an empty project puts the code on the system
-that an approved draft plans. A project that had no code when groma.md was set
+that an approved draft plans. A project that had no code when DevKit Architecture was set
 up has no scanner yet: `devkit architecture scanner discover` names the ones its code needs,
 and `devkit architecture plugin add <package>` turns one on.

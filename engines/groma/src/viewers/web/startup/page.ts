@@ -1,4 +1,4 @@
-import lockup from '../atoms/lockup.svg' with { type: 'text' }
+import { lockup } from '../atoms/brand.ts'
 import packageJson from '../../../../package.json' with { type: 'json' }
 
 import type { ScannerDiscovery } from '../../../scanner/modules/discovery.ts'
@@ -22,8 +22,6 @@ interface SetupPage {
   progress?: StartupProgress
   error?: string
   proposal?: ScannerDiscovery
-  /** What setup offers about Backlog.md; absent when config.json already lists a work source. */
-  tasks?: { installed: boolean }
   /** The plugins config.json lists that this computer lacks, when devkit browser asks whether to restore them. */
   restore?: readonly RestoreRow[]
   /** The address of the multi-project view, when a workspace serves the project. */
@@ -262,10 +260,10 @@ function setupContent(input: SetupPage): string {
   if (input.restore !== undefined) return restoreContent(input.restore, error)
   if (input.proposal !== undefined) {
     return `<h1>Set up plugins</h1>${error}`
-      + pluginSelection(input.proposal, input.tasks)
+      + pluginSelection(input.proposal)
   }
   if (!input.initialized) {
-    return `<h1>Initialize Groma</h1>${error}<form method="post" action="initialize">`
+    return `<h1>Initialize DevKit Architecture</h1>${error}<form method="post" action="initialize">`
       + `<label class="name">Project name<input type="text" name="projectName" value="${escaped(input.projectName)}" required autofocus></label>`
       + directoryField(input.directory)
       + '<button type="submit">Continue</button></form>'
@@ -318,7 +316,7 @@ export function renderSetupPage(input: SetupPage): string {
   const brand = input.workspaceUrl === undefined ? lockup
     : `<a class="home" href="${escaped(input.workspaceUrl)}" title="Projects">${lockup}<span>Projects</span></a>`
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-    + `<title>${loading ? 'Opening Groma' : 'Groma setup'}</title><style>${setupThemesCss(input.themes)}${style}</style></head><body>`
+    + `<title>${loading ? 'Opening DevKit Architecture' : 'DevKit Architecture setup'}</title><style>${setupThemesCss(input.themes)}${style}</style></head><body>`
     + `<main data-view="${view}" data-first-run="${input.firstRun}"${loading ? ' aria-busy="true"' : ''}><header>`
     + `<div class="brand">${brand}<span class="header-project" title="${escaped(input.projectName)}">${escaped(input.projectName)}</span></div>`
     + `<span class="version">v${escaped(packageJson.version)}</span></header><p id="request-error" class="error" role="alert" hidden></p>`

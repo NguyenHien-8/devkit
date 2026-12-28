@@ -230,7 +230,11 @@ export class DevKitServer {
 				file: project.file,
 				projects: project.projects.map((entry) => ({ ...entry })),
 			};
-			this.gromaPlugin = new GromaPluginHost(rootDir, () => [...this.projects.values()]);
+			this.gromaPlugin = new GromaPluginHost(
+				rootDir,
+				() => [...this.projects.values()],
+				() => this.workspace?.projects,
+			);
 		}
 	}
 
@@ -276,6 +280,7 @@ export class DevKitServer {
 			const retired = [...this.projects].filter(([id, project]) => next.get(id) !== project);
 			this.projects = next;
 			workspace.projects = entries;
+			await this.gromaPlugin.stop();
 			this.rebuildRoutes?.();
 			for (const [, project] of retired) {
 				project.closeSockets();

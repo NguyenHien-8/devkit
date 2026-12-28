@@ -4,7 +4,7 @@ import type { ArchitectureGraph } from '../../../types.ts'
 import { escaped } from '../atoms/escape.ts'
 import type { WebBootPayload } from '../payload.ts'
 
-const curationPrompt = "Curate this repository's architecture with Groma. Run devkit architecture agent-instructions and follow its curation workflow. Describe the architecture as it exists today; do not change application code."
+const curationPrompt = "Curate this repository's architecture with DevKit Architecture. Run devkit architecture agent-instructions and follow its curation workflow. Describe the architecture as it exists today; do not change application code."
 
 export const emptyStateCss = `
   #empty { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; }

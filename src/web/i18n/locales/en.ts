@@ -393,7 +393,7 @@ export const en = {
 	"taskDetails.dueDate": "Due date",
 	"taskDetails.references": "References",
 	"taskDetails.noReferences": "No references",
-	"taskDetails.referencePlaceholder": "Groma ID, URL or file path",
+	"taskDetails.referencePlaceholder": "DevKit Architecture ID, URL or file path",
 	"taskDetails.modifiedFiles": "Modified files",
 	"taskDetails.noModifiedFiles": "No modified files",
 	"taskDetails.modifiedFilePlaceholder": "Path from the project root",
@@ -763,12 +763,12 @@ export const en = {
 	"onboarding.copyPrompt": "Copy agent prompt",
 	"onboarding.copiedPrompt": "Prompt copied",
 
-	"architecture.loadingStatus": "Checking Groma status...",
-	"architecture.projectUnavailable": "Groma couldn’t find the matching project.",
+	"architecture.loadingStatus": "Checking DevKit Architecture status...",
+	"architecture.projectUnavailable": "DevKit Architecture couldn’t find the matching project.",
 	"architecture.checkAgain": "Check again",
 	"architecture.setupTitle": "Set up architecture map",
 	"architecture.setupBody":
-		"Initialize Groma in this project to scan your codebase and pin active DevKit tasks on the map.",
+		"Initialize DevKit Architecture in this project to scan your codebase and pin active DevKit tasks on the map.",
 	"architecture.setupAction": "Set up architecture map",
 
 	"common.active": "Active",

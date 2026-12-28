@@ -155,7 +155,7 @@ export function pendingPairFields(destination: WebRevision | null): string {
 export function snapshotNotice(revision: WebRevision | null): string {
   const metadata = revision === null ? '<strong>Current working tree</strong>'
     : `<strong>${escaped(revision.subject)}</strong><span class="revision-meta"><code>${revision.shortId}</code><time datetime="${revision.date}">${revision.date}</time></span>${revision.body === '' ? '' : `<p>${escaped(revision.body)}</p>`}`
-  return `<div class="revision-snapshot">${metadata}</div><div class="revision-notice">No other revisions are available in this static Groma.</div>`
+  return `<div class="revision-snapshot">${metadata}</div><div class="revision-notice">No other revisions are available in this static DevKit Architecture.</div>`
 }
 
 /** One project the multi-project view offers in its revision field. */

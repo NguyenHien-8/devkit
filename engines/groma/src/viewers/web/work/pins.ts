@@ -97,7 +97,7 @@ export interface PinLayer {
   /** Pan the chosen badge to a viewport point, including its offset from other pins on the same element. */
   cameraForBadge(key: string, target: Point): Camera | undefined
   /**
-   * Shows pins whose Backlog status is enabled; the pins still shown fan out anew. A pin that is finishing stays
+   * Shows pins whose DevKit status is enabled; the pins still shown fan out anew. A pin that is finishing stays
    * for its animation although its new status is not enabled. While `tasksShown` is false, the task island's
    * switch has every task off: no status is enabled and no pin stays, a finishing one included.
    */

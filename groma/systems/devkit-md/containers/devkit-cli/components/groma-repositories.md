@@ -49,6 +49,8 @@ groma:
       file: engines/groma/src/supergraph.ts
     - scanner: typescript
       file: engines/groma/src/viewers/source/highlight.ts
+    - scanner: typescript
+      file: engines/groma/src/workspace-context.ts
 description: Combines repository maps and compares Git revisions
 ---
 

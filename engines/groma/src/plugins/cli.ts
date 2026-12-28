@@ -42,7 +42,7 @@ export function registerPluginCommands(program: Command, cliArgs: readonly strin
 
   plugin
     .command('clone')
-    .description('Copy a theme into the Groma directory as a file you can edit, and enable the copy')
+    .description('Copy a theme into the architecture directory as a file you can edit, and enable the copy')
     .argument('<theme>', 'id of the theme to copy, such as dark')
     .argument('<id>', 'id of the new theme, such as midnight')
     .action(async (theme: string, id: string) => {

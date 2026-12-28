@@ -1,4 +1,4 @@
-import { GROMA_ELEMENT_TYPES, type GromaProjectLink, type GromaReference } from "../../types/groma.ts";
+import type { GromaProjectLink, GromaReference } from "../../types/groma.ts";
 import { projectPageBase } from "./workspace.ts";
 
 /** DevKit URLs keep DevKit project IDs, even when Groma is not installed yet. */
@@ -22,7 +22,7 @@ export function flowLink(flowId: string, overviewProject?: string, scopeId?: str
 }
 
 /** The query parameters that select something on the map: an element of one kind, or a flow. */
-const MAP_SELECTIONS = [...GROMA_ELEMENT_TYPES.values(), "flow"];
+const MAP_SELECTIONS = ["actor", "system", "container", "component", "flow"];
 
 /** Only the map receives Groma keys. An unmatched project must not select a different checkout. */
 export function gromaMapSelection(search: string, links: GromaProjectLink[] = []): string | undefined {

@@ -1,17 +1,20 @@
 {
   "name": "@devkit/architecture",
-  "exports": { "types": "./index.d.ts", "default": "./index.ts" },
+  "exports": {
+    ".": { "types": "./index.d.ts", "default": "./index.ts" },
+    "./references": { "types": "./references.d.ts", "default": "./src/references.ts" }
+  },
   "version": "1.0.0",
   "description": "Your architecture as Markdown in Git, and one C4 map you can walk. Scanned from source, curated by people and agents.",
   "license": "AGPL-3.0",
   "author": "NguyenHien-8",
-  "homepage": "https://groma.md",
+  "homepage": "https://github.com/NguyenHien-8/devkit",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/MrLesk/groma.md.git"
+    "url": "git+https://github.com/NguyenHien-8/devkit.git"
   },
   "bugs": {
-    "url": "https://github.com/MrLesk/groma.md/issues"
+    "url": "https://github.com/NguyenHien-8/devkit/issues"
   },
   "keywords": [
     "architecture",
@@ -26,7 +29,7 @@
     "isometric",
     "okf",
     "coding-agents",
-    "backlog"
+    "devkit"
   ],
   "private": true,
   "type": "module",
@@ -46,7 +49,7 @@
     "@codemirror/view": "^6.44.3",
     "@comark/html": "0.10.1",
     "@groma/scanner": "workspace:*",
-    "@groma/work-source": "workspace:*",
+    "@devkit/work-source": "workspace:*",
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",
     "@opentui/core": "0.8.0",

@@ -27,7 +27,7 @@ export function bindChromeActions(actions: ShortcutActions): void {
   document.getElementById('details-close')!.addEventListener('click', actions.deselect)
   bindPopover(document.getElementById('help')!)
   bindPopover(document.getElementById('credits')!)
-  // Only a workspace map outside Backlog has a project switcher.
+  // Only a workspace map outside DevKit has a project switcher.
   const switcher = document.getElementById('project-switcher')
   if (switcher !== null) bindPopover(switcher)
 }
@@ -196,7 +196,7 @@ export const detailsPanelCss = `
   }
 `
 
-/** The two viewers share a map layout. Only Backlog replaces the contents of the details dock. */
+/** The two viewers share a map layout. Only DevKit replaces the contents of the details dock. */
 export const mobileMapCss = `
   @media ${MOBILE_MAP} {
     body { --panel-top: 74px; }

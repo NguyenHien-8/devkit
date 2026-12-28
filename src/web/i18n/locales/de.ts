@@ -394,7 +394,7 @@ export const de = {
 	"taskDetails.dueDate": "Fälligkeitsdatum",
 	"taskDetails.references": "Referenzen",
 	"taskDetails.noReferences": "Keine Referenzen",
-	"taskDetails.referencePlaceholder": "Groma-ID, URL oder Dateipfad",
+	"taskDetails.referencePlaceholder": "DevKit Architecture-ID, URL oder Dateipfad",
 	"taskDetails.modifiedFiles": "Geänderte Dateien",
 	"taskDetails.noModifiedFiles": "Keine geänderten Dateien",
 	"taskDetails.modifiedFilePlaceholder": "Pfad ab Projektwurzel",
@@ -771,12 +771,12 @@ export const de = {
 	"onboarding.copyPrompt": "Agenten-Prompt kopieren",
 	"onboarding.copiedPrompt": "Prompt kopiert",
 
-	"architecture.loadingStatus": "Groma-Status wird geprüft...",
-	"architecture.projectUnavailable": "Groma konnte das zugehörige Projekt nicht finden.",
+	"architecture.loadingStatus": "DevKit Architecture-Status wird geprüft...",
+	"architecture.projectUnavailable": "DevKit Architecture konnte das zugehörige Projekt nicht finden.",
 	"architecture.checkAgain": "Erneut prüfen",
 	"architecture.setupTitle": "Architekturkarte einrichten",
 	"architecture.setupBody":
-		"Initialisiere Groma in diesem Projekt, um den Code zu scannen und aktive DevKit-Aufgaben auf der Karte anzuheften.",
+		"Initialisiere DevKit Architecture in diesem Projekt, um den Code zu scannen und aktive DevKit-Aufgaben auf der Karte anzuheften.",
 	"architecture.setupAction": "Architekturkarte einrichten",
 
 	"common.active": "Aktiv",

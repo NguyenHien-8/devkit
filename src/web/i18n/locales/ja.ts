@@ -392,7 +392,7 @@ export const ja = {
 	"taskDetails.dueDate": "期限日",
 	"taskDetails.references": "参照",
 	"taskDetails.noReferences": "参照なし",
-	"taskDetails.referencePlaceholder": "Groma ID、URL またはファイルパス",
+	"taskDetails.referencePlaceholder": "DevKit Architecture ID、URL またはファイルパス",
 	"taskDetails.modifiedFiles": "変更ファイル",
 	"taskDetails.noModifiedFiles": "変更ファイルなし",
 	"taskDetails.modifiedFilePlaceholder": "プロジェクトルートからの相対パス",
@@ -769,12 +769,12 @@ export const ja = {
 	"onboarding.copyPrompt": "エージェント用プロンプトをコピー",
 	"onboarding.copiedPrompt": "コピーしました",
 
-	"architecture.loadingStatus": "Groma の状態を確認中...",
-	"architecture.projectUnavailable": "Groma で対応するプロジェクトが見つかりませんでした。",
+	"architecture.loadingStatus": "DevKit Architecture の状態を確認中...",
+	"architecture.projectUnavailable": "DevKit Architecture で対応するプロジェクトが見つかりませんでした。",
 	"architecture.checkAgain": "再確認",
 	"architecture.setupTitle": "アーキテクチャマップをセットアップ",
 	"architecture.setupBody":
-		"このプロジェクトで Groma を初期化してコードをスキャンし、進行中の DevKit タスクをマップにピン留めします。",
+		"このプロジェクトで DevKit Architecture を初期化してコードをスキャンし、進行中の DevKit タスクをマップにピン留めします。",
 	"architecture.setupAction": "アーキテクチャマップをセットアップ",
 
 	"common.active": "有効",

@@ -8,8 +8,8 @@ import { pluginSettingsCss } from './settings/plugins.ts'
 import { projectReviewControl, projectReviewCss } from './review/control.ts'
 import { readFileSync } from 'node:fs'
 
-import lockup from './atoms/lockup.svg' with { type: 'text' }
-import backlogMarkFile from './work/backlog-mark.png' with { type: 'file' }
+import { lockup } from './atoms/brand.ts'
+import devkitMarkFile from '../../../../../src/web/favicon.png' with { type: 'file' }
 
 import type { C4Kind } from '../../types.ts'
 import { chromeCss, chromeFrame, controlIcon, controlIconCss, historyIcon, mapHeaderCss } from './atoms/chrome.ts'
@@ -60,13 +60,13 @@ import { sourceCss } from './source/view.ts'
 import { sharingMetadata } from './sharing/metadata.ts'
 import { devkitOwnsSearch, readTheme } from './url.ts'
 import { taskDiffCss } from './task-diff/view.ts'
-import { backlogMarkCss } from './work/backlog-mark.ts'
+import { devkitMarkCss } from './work/devkit-mark.ts'
 import { workBadgeCss } from './work/badge.ts'
 import { workDetailsCss } from './work/component-tasks.ts'
 import { workCss } from './work/island.ts'
 import { pinsCss } from './work/pins.ts'
 
-const backlogMark = readFileSync(resolveAsset(import.meta.dir, backlogMarkFile)).toString('base64')
+const devkitMark = readFileSync(resolveAsset(import.meta.dir, devkitMarkFile)).toString('base64')
 
 const fitIcon = controlIcon('<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>')
 const moonIcon = controlIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>')
@@ -91,7 +91,7 @@ const style = `
   ${fontCss}
   ${pluginSettingsCss}${duplicatesCss}${projectReviewCss}${settingsCss}${settingsDialogCss}
   :root {
-    --backlog-mark-image: url("data:image/png;base64,${backlogMark}");
+    --devkit-mark-image: url("data:image/png;base64,${devkitMark}");
     --tree-step: 16px;
     --hierarchy-column: clamp(280px, 27vw, 360px);
     --details-column: clamp(360px, 32vw, 420px);
@@ -318,7 +318,7 @@ const style = `
   @media (prefers-reduced-motion: reduce) {
     #hierarchy, #hierarchy-toggle .hierarchy-chevron, #hierarchy-content, #hierarchy-title .pane-label, #details, body.details-hidden #details, body #work, body #map-toolbar, #header > #web-search { transition: none; }
   }
-${floatingBarCss}${chromeCss}${anchoredPopoverCss}${creditsCss}${motionCss}${revisionCss}${searchCss}${highlightCss}${sourceCss}${fileDiffCss}${taskDiffCss}${comparisonDetailsCss}${hierarchyComparisonCss}${comparisonControlCss}${backlogMarkCss}${workBadgeCss}${workDetailsCss}${flowRowCss}${mapCss}${pinsCss}${workCss}${tipCss}${projectEditorCss}
+${floatingBarCss}${chromeCss}${anchoredPopoverCss}${creditsCss}${motionCss}${revisionCss}${searchCss}${highlightCss}${sourceCss}${fileDiffCss}${taskDiffCss}${comparisonDetailsCss}${hierarchyComparisonCss}${comparisonControlCss}${devkitMarkCss}${workBadgeCss}${workDetailsCss}${flowRowCss}${mapCss}${pinsCss}${workCss}${tipCss}${projectEditorCss}
 ${emptyStateCss}
 ${addDialogCss}
 ${relationshipCardCss}${selectionDetailsCss}${writeFormCss}${writeViewCss}${factRowCss}${tagsFieldCss}${mapDebugCss}${detailsPanelCss}${draftListCss}${miniatureCss}${draftPaneCss}${draftTreeCss}${drawingCss}${tagFocusCss}${tagListCss}${mapViewCss}${c4FilterCss}${choiceFieldCss}${colorSwatchesCss}${iconPickerCss}${glyphCss}${mobileMapCss}`
@@ -352,15 +352,15 @@ function themeControl(themes: readonly ThemeDefinition[]): string {
   return `<details id="theme" data-theme-mode="auto"><summary class="anchored-option" aria-label="Theme"><span>Theme</span><span class="label">Auto</span><span class="theme-chevron"></span></summary><div class="anchored-popover theme-menu">${options}</div></details>`
 }
 
-/** When Backlog owns Cmd/Ctrl+K (devkitOwnsSearch), the map's search lists only `/`. */
-function helpControl(backlogSearch: boolean): string {
+/** When DevKit owns Cmd/Ctrl+K (devkitOwnsSearch), the map's search lists only `/`. */
+function helpControl(devkitSearch: boolean): string {
   const guide = '<div><section><h2>Reading the map</h2>'
     + '<p>Islands are systems, slabs are containers, and buildings are components. Round buildings are actors; pills are external systems. Hatched zones group components.</p>'
     + '<p>Solid means existing; dashed means draft. An approved draft stands on a solid foundation. Arrows show relationships from source to target.</p></section>'
     + '<section><h2>Building sizes</h2>'
     + '<p><strong>Floors:</strong> source files, grouped into 1–5 floors.<br><strong>Height:</strong> lines of code.<br><strong>Width:</strong> files that depend on it.<br><strong>Depth:</strong> files it depends on.<br><strong>Patterns:</strong> file extensions.</p>'
     + '<p>Sizes are relative to the project. Shared floors use the largest measurements; lower floors widen to support those above.</p></section>'
-    + '<section><h2>How Groma works</h2>'
+    + '<section><h2>How DevKit Architecture works</h2>'
     + '<p>Architecture lives in Markdown. Scans update code evidence; people and agents curate its meaning. Select a component → How it’s built to inspect its files.</p></section></div>'
   const key = (label: string) => `<kbd>${label}</kbd>`
   const sections: [string, [string, string][]][] = [
@@ -372,7 +372,7 @@ function helpControl(backlogSearch: boolean): string {
       ['Clear selection', key('Esc')],
     ]],
     ['Search', [
-      ['Open search', backlogSearch ? key('/') : `${key('/')} or ${key('Cmd/Ctrl')} ${key('K')}`],
+      ['Open search', devkitSearch ? key('/') : `${key('/')} or ${key('Cmd/Ctrl')} ${key('K')}`],
       ['Preview result', `${key('↑')} ${key('↓')}`],
       ['Open result', key('Enter')],
       ['Cancel search', key('Esc')],
@@ -403,7 +403,7 @@ function chromeInset(url: URL | undefined): string {
 
 /**
  * The embedding page's entries that the map's header links keep. A link opens a new page, so it carries theme too,
- * unlike url.ts embeddingEntries; Backlog, the page that frames the map with these entries, sends no inset.
+ * unlike url.ts embeddingEntries; DevKit, the page that frames the map with these entries, sends no inset.
  */
 function embedQuerySuffix(url: URL | undefined): string {
   const embed = url?.searchParams.get('embed')
@@ -444,14 +444,14 @@ export function renderPage(payload: WebBootPayload, url?: URL): string {
   const inDevKit = url?.searchParams.get('embed') === 'devkit'
   const theme = inDevKit ? readTheme(url, AUTO_THEME, payload.themes) : AUTO_THEME
   const themeAttr = theme === AUTO_THEME ? '' : ` data-theme="${escaped(theme)}"`
-  // Backlog's project sidebar chooses which project its embedded map shows, so that map has no switcher of its own.
+  // DevKit's project sidebar chooses which project its embedded map shows, so that map has no switcher of its own.
   const switcher = inDevKit ? '' : projectSwitcher(payload, url)
   const homeLabel = payload.delivery.kind === 'live' ? (payload.delivery.workspaceLabel ?? 'Projects') : 'Projects'
   // Only a project opened from another project's map links back to it. A workspace project reaches the others through
-  // the switcher, or inside Backlog through Backlog's sidebar.
+  // the switcher, or inside DevKit through DevKit's sidebar.
   const brand = payload.delivery.kind === 'live' && payload.delivery.workspaceUrl !== undefined && !payload.delivery.workspaceProjects?.length
     ? `<a class="header-home" href="${escaped(payload.delivery.workspaceUrl)}${suffix}" title="${escaped(homeLabel)}">${lockup}<span class="header-label">${escaped(homeLabel)}</span></a>` : lockup
-  return `<!doctype html><html${themeAttr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(payload.project?.title ?? 'Groma')}</title>`
+  return `<!doctype html><html${themeAttr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(payload.project?.title ?? 'DevKit Architecture')}</title>`
     + sharingMetadata(payload.project, payload.themes, url)
     + `<style>${style}${themeCss(payload.themes)}</style></head><body data-delivery="${payload.delivery.kind}"${inDevKit ? ' data-embed="devkit"' : ''}${chromeInset(url)}>`
     + `<header id="header"><div class="header-context">${brand}${switcher}<span id="stats"></span>${readOnly}${revisionControl(payload, { history: historyIcon, loader: revisionLoader })}</div>`

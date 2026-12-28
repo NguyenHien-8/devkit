@@ -9,8 +9,6 @@ groma:
     - scanner: typescript
       file: engines/groma/src/viewers/web/editing/appearance-preview.ts
     - scanner: typescript
-      file: engines/groma/src/viewers/web/work/backlog-mark.ts
-    - scanner: typescript
       file: engines/groma/src/viewers/web/work/badge.ts
     - scanner: typescript
       file: engines/groma/src/viewers/web/chrome/c4-filter.ts
@@ -178,6 +176,11 @@ groma:
       file: engines/groma/src/viewers/web/work/pins.ts
     - scanner: typescript
       file: engines/groma/src/viewers/web/work/selection.ts
+    - scanner: typescript
+      file: engines/groma/src/viewers/web/atoms/brand.ts
+      symbol: lockup
+    - scanner: typescript
+      file: engines/groma/src/viewers/web/work/devkit-mark.ts
 description: Coordinates map navigation, search and editing in the browser
 ---
 

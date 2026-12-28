@@ -31,24 +31,24 @@ type MapCamera = Pick<ReturnType<typeof createCameraSession>, 'current' | 'track
 
 const reloadKey = 'groma.devkitCamera'
 
-function isBacklogMap(page: Window): boolean {
+function isDevKitMap(page: Window): boolean {
   return page.parent !== page && new URLSearchParams(page.location.search).get('embed') === 'devkit'
 }
 
 /**
- * The request that asks Backlog to open its search, when the map's address says Backlog handles it (devkitOwnsSearch,
+ * The request that asks DevKit to open its search, when the map's address says DevKit handles it (devkitOwnsSearch,
  * the rule the page builder's Help text follows too). Otherwise there is none, and Cmd/Ctrl+K opens the map's search.
  */
 export function devkitSearchRequest(page: Window): (() => void) | undefined {
-  // No parent check, unlike isBacklogMap: the page builder cannot see a parent, so Help and the keys share this rule.
+  // No parent check, unlike isDevKitMap: the page builder cannot see a parent, so Help and the keys share this rule.
   // In a page opened directly, parent is the page itself, and the message reaches no other page.
   if (!devkitOwnsSearch(page.location)) return undefined
   return () => page.parent.postMessage({ gromaOpenSearch: true }, page.location.origin)
 }
 
-/** A search changes the map URL inside the iframe, while the Backlog page keeps its address. */
-export function readBacklogReload(page: Window) {
-  if (!isBacklogMap(page) || !page.frameElement) return
+/** A search changes the map URL inside the iframe, while the DevKit page keeps its address. */
+export function readDevKitReload(page: Window) {
+  if (!isDevKitMap(page) || !page.frameElement) return
   const { parent, sessionStorage } = page
   const previous = sessionStorage.getItem(reloadKey)
   if (!previous) return
@@ -63,8 +63,8 @@ export function readBacklogReload(page: Window) {
   }
 }
 
-/** Save once when Backlog leaves the page. A different map in the same page still opens at its own focus. */
-function saveOnBacklogExit(page: Window, camera: MapCamera): void {
+/** Save once when DevKit leaves the page. A different map in the same page still opens at its own focus. */
+function saveOnDevKitExit(page: Window, camera: MapCamera): void {
   if (!page.frameElement) return
   const { parent, sessionStorage } = page
   const save = () => {
@@ -79,7 +79,7 @@ function saveOnBacklogExit(page: Window, camera: MapCamera): void {
   page.addEventListener('pagehide', () => parent.removeEventListener('pagehide', save))
 }
 
-/** Connects an embedded `?embed=devkit` map to Backlog for task details, theme sync and camera restoration. */
+/** Connects an embedded `?embed=devkit` map to DevKit for task details, theme sync and camera restoration. */
 export function bindEmbeddedHost(
   page: Window,
   options: {
@@ -91,12 +91,12 @@ export function bindEmbeddedHost(
   },
 ): EmbeddedHostBridge {
   listenForEmbeddedViews(page, options.openView)
-  if (!isBacklogMap(page)) return { openTask: () => false }
+  if (!isDevKitMap(page)) return { openTask: () => false }
   if (options.savedCamera) {
     options.camera.track(options.savedCamera)
     options.camera.touched = true
   }
-  saveOnBacklogExit(page, options.camera)
+  saveOnDevKitExit(page, options.camera)
 
   page.addEventListener('message', event => {
     if (event.source !== page.parent || event.origin !== page.location.origin) return

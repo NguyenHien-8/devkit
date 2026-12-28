@@ -1,4 +1,4 @@
-import type { WorkSource } from '@groma/work-source'
+import type { WorkSource } from '@devkit/work-source'
 import { stopOnSignal } from './cli-lifecycle.ts'
 
 import path from 'node:path'
@@ -31,7 +31,7 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
 
   /**
    * Standard input and standard output are both a terminal, as when a person types the command, so prompts can be
-   * answered and a browser can open. Backlog.md, and agents and scripts that run commands without a terminal, redirect at
+   * answered and a browser can open. DevKit, and agents and scripts that run commands without a terminal, redirect at
    * least one of them.
    */
   function interactiveTerminal(): boolean {
@@ -201,7 +201,7 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
 
   program
     .command('init')
-    .description('Initialize this repository for Groma')
+    .description('Initialize this repository for DevKit Architecture')
     .argument('[project-name]', 'project name')
     .option('--directory <directory>', 'groma or .groma')
     .action(async (projectName: string | undefined, options) => {
@@ -301,7 +301,7 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
 
   program
     .command('agent-instructions')
-    .description('Print the agent guide index or a guide such as backlog')
+    .description('Print the agent guide index or a guide such as devkit')
     .argument('[guide]', agentGuideNames.join(', '))
     .action(async (guide: string | undefined) => {
       const selected = await readAgentGuide(guide)

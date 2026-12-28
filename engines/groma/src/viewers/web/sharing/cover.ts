@@ -1,4 +1,4 @@
-import lockup from '../atoms/lockup.svg' with { type: 'text' }
+import { lockup } from '../atoms/brand.ts'
 import { escaped } from '../atoms/escape.ts'
 import type { ThemeDefinition } from '../../../themes/definition.ts'
 import { webFontFamily } from '../atoms/theme.ts'
@@ -38,7 +38,7 @@ export function renderCover(payload: CoverPayload, { palette }: ThemeDefinition)
     node('g', {}, 'items', buildingsSvg(scene, still)),
   ])
   const definitions = markup([...mapDefs(scene.view), ...facadeDefs(scene)]).replaceAll('var(--map-hatch)', palette.hatch)
-  const title = titleWithin(payload.project?.title ?? 'Groma', 600)
+  const title = titleWithin(payload.project?.title ?? 'DevKit Architecture', 600)
   const brand = lockup.replace('<svg ', '<svg x="86" y="548" width="140" height="35" ')
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
     id="map" width="${COVER_SIZE.width}" height="${COVER_SIZE.height}" viewBox="0 0 1200 630"

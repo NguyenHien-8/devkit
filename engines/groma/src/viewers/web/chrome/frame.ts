@@ -28,7 +28,7 @@ export interface FrameHosts {
   emptyHost: HTMLElement
 }
 
-/** A task opened from the bar will occupy the details dock, even before Backlog has painted its panel. */
+/** A task opened from the bar will occupy the details dock, even before DevKit has painted its panel. */
 export function taskPinTarget(hosts: FrameHosts, barTop: number): Point {
   const width = hosts.host.clientWidth
   const x = width < MOBILE_MAP_WIDTH ? width / 2

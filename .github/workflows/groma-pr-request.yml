@@ -1,4 +1,4 @@
-name: Groma PR request
+name: DevKit Architecture PR request
 
 on:
   pull_request:
@@ -12,4 +12,4 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Requested a Groma comparison."
+      - run: echo "Requested a DevKit Architecture comparison."

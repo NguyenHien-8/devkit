@@ -306,17 +306,17 @@ export function renderProjectCommands(text: string): string {
 	const project = process.env.DEVKIT_ACTIVE_SUBPROJECT;
 	if (!project) return text;
 	const scoped = text.replace(
-		/(^|`)devkit (?!--project\b|init\b|workspace\b|(?:doc|decision) (?:promote|demote)\b)/gm,
+		/(^|`)devkit (?!--project\b|init\b|architecture\b|workspace\b|(?:doc|decision) (?:promote|demote)\b)/gm,
 		`$1devkit --project ${project} `,
 	);
 
-	// Groma and DevKit can name the same checkout differently. Both accept its path.
+	// The map and DevKit can name the same checkout differently. Both accept its path.
 	const workspace = process.env.DEVKIT_SUPERPROJECT_ROOT;
 	if (!workspace || project === ".") return scoped;
 	const checkout = relative(workspace, getRuntimeConfigStartDir()).split(sep).join("/");
 	return scoped.replace(
-		/`groma (?=view |agent-instructions\b)/g,
-		() => `\`groma --in ${quoteShellArgument(checkout)} `,
+		/`devkit architecture (?=view |agent-instructions\b)/g,
+		() => `\`devkit architecture --in ${quoteShellArgument(checkout)} `,
 	);
 }
 

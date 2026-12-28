@@ -57,7 +57,7 @@ function recordFilesystemAccess(
   onFilesystemAccess?.({ operation, filename })
 }
 
-async function listMarkdownFiles(
+export async function listMarkdownFiles(
   filesystem: GromaFileSystem,
   directory: string,
   onFilesystemAccess?: FilesystemAccessHandler,
@@ -135,6 +135,10 @@ async function parseDocument(
 ): Promise<ArchitectureDocument> {
   const sourceFilename = filesystem.sourceFilename(relativeFilename)
   const source = await readMarkdown(filesystem, relativeFilename, onFilesystemAccess)
+  return parseArchitectureDocument(sourceFilename, source)
+}
+
+export async function parseArchitectureDocument(sourceFilename: string, source: string): Promise<ArchitectureDocument> {
   let tree: Awaited<ReturnType<typeof parseArchitectureMarkdown>>
   try {
     tree = await parseArchitectureMarkdown(source)

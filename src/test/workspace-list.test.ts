@@ -649,7 +649,7 @@ describe("workspace list and recursive discovery", () => {
 
 		const childGuide = await cli(root, "--project", "Shop Storefront", "agent-instructions");
 		expect(childGuide.text()).toContain("devkit --project shop-fe task view FE-");
-		expect(childGuide.text()).toContain("groma --in commerce/checkout/shop-fe view ");
+		expect(childGuide.text()).toContain("devkit architecture --in commerce/checkout/shop-fe view ");
 
 		// --project <intermediate> lists that project first, then its descendants, each as the unscoped list prints it.
 		const inCommerceList = await cli(root, "workspace", "list", "--project", "commerce", "--json");

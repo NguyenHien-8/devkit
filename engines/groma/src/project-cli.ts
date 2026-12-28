@@ -93,7 +93,7 @@ export function registerProjectCommands(program: Command): void {
   project
     .command('add')
     .description('Add one or more relative repository paths to config.json')
-    .argument('<paths...>', 'relative folder paths to child Groma projects')
+    .argument('<paths...>', 'relative folder paths to child DevKit Architecture projects')
     .action(async (paths: string[]) => {
       try {
         const cwd = path.resolve(process.cwd())

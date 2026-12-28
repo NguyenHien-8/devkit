@@ -142,12 +142,12 @@ function noticeLine(theme: ViewerTheme, world: TerminalViewModel, width: number)
   return tasksLine(theme, world, width)
 }
 
-/** How many Backlog tasks have each status, or how many there are when the row is too short for that. */
+/** How many DevKit tasks have each status, or how many there are when the row is too short for that. */
 function tasksLine(theme: ViewerTheme, { work }: TerminalViewModel, width: number): Line {
   const groups = workGroups(work)
   if (groups.length === 0) return []
-  const counts = ` Backlog · ${groups.map(group => `${group.items.length} ${group.status}`).join(' · ')}`
-  return [bold(theme, 'w'), quietText(theme, textWidth(counts) < width ? counts : ` Backlog · ${countOf(work!.items.length, 'task')}`)]
+  const counts = ` DevKit · ${groups.map(group => `${group.items.length} ${group.status}`).join(' · ')}`
+  return [bold(theme, 'w'), quietText(theme, textWidth(counts) < width ? counts : ` DevKit · ${countOf(work!.items.length, 'task')}`)]
 }
 
 function noticeColor(theme: ViewerTheme, tone: string): ViewerTheme['foreground'] {

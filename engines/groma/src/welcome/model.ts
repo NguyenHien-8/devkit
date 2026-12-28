@@ -1,21 +1,21 @@
 import { homedir } from 'node:os'
 import path from 'node:path'
 
-import packageJson from '../../package.json' with { type: 'json' }
+import packageJson from '../../../../package.json' with { type: 'json' }
 
 import { humanInstructionGuides } from '../instructions.ts'
 import { pluginPresence } from '../plugins/management.ts'
 import { readPluginSettings, type PluginSettings } from '../plugins/settings.ts'
 import { loadProjectProfile } from '../project-profile.ts'
 
-export const documentationUrl = 'https://groma.md'
+export const documentationUrl = 'https://github.com/NguyenHien-8/devkit'
 export const welcomeVersion = packageJson.version
 
 export const welcomeActions = [
   {
     id: 'web',
     command: 'devkit browser',
-    description: 'scan and open the browser map',
+    description: 'open the browser workspace',
   },
   {
     id: 'scan',
@@ -27,7 +27,7 @@ export const welcomeActions = [
 
 export const instructionsAction = {
   command: 'devkit architecture instructions',
-  description: 'read how Groma works',
+  description: 'read how DevKit Architecture works',
 } as const
 
 export const advancedCommands = [
@@ -44,12 +44,12 @@ export const advancedCommands = [
   {
     command: 'devkit architecture plugin add <plugin>',
     description: 'bundled id, exact npm/Git source or ./path',
-    content: 'Adds a plugin to config.json: a bundled plugin by its id, such as backlog, or a scanner from an exact npm package version, Git source or local directory.',
+    content: 'Adds a plugin to config.json: a scanner from an exact npm package version, Git source or local directory.',
   },
   {
     command: 'devkit architecture plugin install',
     description: 'restore missing plugins',
-    content: 'Restores the plugins config.json lists that this computer lacks: downloads scanner packages and installs the Backlog.md CLI.',
+    content: 'Restores the plugins config.json lists that this computer lacks: downloads scanner packages.',
   },
   {
     command: 'devkit architecture plugin list',
@@ -216,7 +216,7 @@ export async function renderPlainWelcome(repositoryRoot: string): Promise<string
   const model = await loadWelcomeModel(repositoryRoot)
   const missing = missingPluginsSummary(model)
   return [
-    `groma.md v${welcomeVersion}`,
+    `DevKit v${welcomeVersion}`,
     'architecture in Git',
     `docs: ${documentationUrl}`,
     '',

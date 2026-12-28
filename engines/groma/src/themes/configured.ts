@@ -12,7 +12,7 @@ export function themeEntries(config: GromaConfig): readonly ConfiguredTheme[] {
   return config.themes ?? defaultThemes
 }
 
-/** Derives a theme id from a `*.theme.json` or `*.json` path (`./backlog-dark.theme.json` is `backlog-dark`). */
+/** Derives a theme id from a `*.theme.json` or `*.json` path (`./devkit-dark.theme.json` is `devkit-dark`). */
 export function themeIdFromFile(filename: string): string {
   if (!filename.endsWith('.json')) throw new Error(`theme file must end with .json: ${filename}`)
   const id = path.basename(filename, '.json').replace(/\.theme$/, '')
@@ -50,7 +50,7 @@ export async function loadThemeFiles(
 export async function loadTheme(repositoryRoot: string, entry: ConfiguredTheme): Promise<ThemeDefinition> {
   if (entry.source === undefined) {
     const bundled = bundledTheme(entry.id)
-    if (bundled === undefined) throw new Error(`config.json lists the theme ${entry.id} without a source, and groma.md bundles no theme of that id`)
+    if (bundled === undefined) throw new Error(`config.json lists the theme ${entry.id} without a source, and DevKit bundles no theme of that id`)
     return bundled
   }
   let text: string

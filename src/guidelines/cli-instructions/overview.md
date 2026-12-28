@@ -19,7 +19,7 @@ Use your judgment to create or update docs and propose project decisions when us
 - `devkit task flow --json` shows ready work, blockers and dependency steps. Add `-m m-1` for a milestone.
 - `devkit task list --status "{{STATUS_ACTIVE}}" --search "login"`
 - `devkit task view {{TASK_ID:123}}`
-- If the project uses Groma, run `groma agent-instructions devkit` for architecture links. Use `groma view <id-or-path> --plain` to read a saved element or find a file's owner without scanning.
+- If the project uses DevKit Architecture, run `devkit architecture agent-instructions devkit` for architecture links. Use `devkit architecture view <id-or-path> --plain` to read a saved element or find a file's owner without scanning.
 
 ### CLI Rules
 

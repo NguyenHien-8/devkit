@@ -71,7 +71,7 @@ const bundledThemeIds = JSON.stringify(bundledThemes.map(theme => theme.id))
 
 /**
  * Page script for setup pages: applies an explicit `?theme=<id>` query parameter first (without touching localStorage),
- * else the saved bundled theme, and listens for live `{ gromaTheme }` updates when embedded inside Backlog.
+ * else the saved bundled theme, and listens for live `{ gromaTheme }` updates when embedded inside DevKit.
  */
 export function setupThemeScript(extraThemes: readonly ThemeDefinition[] = []): string {
   const allowedThemeIds = JSON.stringify(mergedSetupThemes(extraThemes).map(theme => theme.id))

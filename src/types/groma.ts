@@ -17,14 +17,3 @@ export interface GromaStatusResponse {
 	projectLinks?: GromaProjectLink[];
 	running: boolean;
 }
-
-/** The type of a saved flow, a scenario walked through on the map. Groma stores each one at flows/<id>.md. */
-export const GROMA_FLOW_TYPE = "Groma Flow";
-
-/** Groma stores C4 types in Markdown and uses the corresponding kind as the map query parameter. */
-export const GROMA_ELEMENT_TYPES = new Map<string, GromaReference["kind"]>([
-	["C4 Actor", "actor"],
-	["C4 System", "system"],
-	["C4 Container", "container"],
-	["C4 Component", "component"],
-]);

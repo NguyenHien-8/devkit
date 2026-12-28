@@ -1,7 +1,7 @@
 import type { WorkPin } from '../../../work/pins.ts'
 import type { WorkSnapshot } from '../../../types.ts'
 import type { Tip } from '../organisms/tip.ts'
-import { BACKLOG_MARK } from './backlog-mark.ts'
+import { DEVKIT_MARK } from './devkit-mark.ts'
 import { fillWorkBadge, finishingWorkKeys, WORK_BADGE, WORK_BADGE_FINISH_MS } from './badge.ts'
 import { preservedWorkStatuses, shownWorkStatuses, toggleWorkStatus, workStatusFilters } from '../../../work/status-filter.ts'
 import type { WorkStatusFilterState } from '../../../work/status-filter.ts'
@@ -32,21 +32,21 @@ export const workCss = `
   #work .strip:not(:empty) { flex: 1 1 11rem; }
   #work .strip:empty { display: none; }
   #work svg { width: 18px; height: 18px; flex: none; }
-  #work .label .backlog-mark { filter: grayscale(1); }
+  #work .label .devkit-mark { filter: grayscale(1); }
   #work .divider { width: 1px; height: 24px; background: var(--hairline); flex: none; }
   #work button { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 4px; border-radius: 14px; }
   #work .label { display: flex; align-items: center; gap: 8px; padding-left: 4px; font-weight: 600; }
-  #work .label .backlog-mark { width: 29px; height: 36px; }
+  #work .label .devkit-mark { width: 29px; height: 36px; }
   #work .toggle, #work .chip { height: 38px; border-radius: 20px; }
   #work .toggle { padding: 4px 8px; border: 1px solid var(--hairline); color: var(--muted); }
   #work .toggle[aria-pressed="true"] { color: var(--highlight-text); border-color: var(--highlight); }
   #work .toggle:disabled { opacity: 0.5; cursor: default; }
   /*
-   * The tasks switch is the Backlog mark as a button. While tasks are on the mark is lit: its image
+   * The tasks switch is the DevKit mark as a button. While tasks are on the mark is lit: its image
    * only gives the shape, and the theme's highlight colour fills it. While they are off it is the grey image.
    */
   #work .tasks-switch { padding: 0; border-radius: 6px; }
-  #work .tasks-switch[aria-pressed="true"] .backlog-mark { background: var(--highlight); mask: var(--backlog-mark-image) center / contain no-repeat; filter: none; }
+  #work .tasks-switch[aria-pressed="true"] .devkit-mark { background: var(--highlight); mask: var(--devkit-mark-image) center / contain no-repeat; filter: none; }
   #work .strip { display: flex; align-items: flex-start; gap: 8px; overflow-x: auto; overflow-y: hidden; box-sizing: border-box; height: 54px; padding: 5px 0 0; min-width: 0; }
   #work .chip {
     flex: none; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid var(--hairline);
@@ -70,7 +70,7 @@ export const workCss = `
 `
 
 export interface WorkIsland {
-  /** Rebuilds the island for these pins; it stays visible while Backlog has a configured workflow. */
+  /** Rebuilds the island for these pins; it stays visible while DevKit has a configured workflow. */
   paint(pins: readonly WorkPin[], work: WorkSnapshot): void
   /** Colours the chips of the active tasks, greyscale otherwise, marks those of the selected task (always one of the active ones) and scrolls the first into view. */
   activate(active: readonly string[], selected: string | undefined): void
@@ -113,11 +113,11 @@ function chip(pin: WorkPin, finishingAt: number | undefined, onToggle: (pin: Wor
 }
 
 /**
- * The Backlog task island at the map's bottom centre: a pill that unfolds into
+ * The DevKit task island at the map's bottom centre: a pill that unfolds into
  * the label, the configured statuses that have pins and the chip strip. It starts
  * folded with the workflow statuses other than the default and terminal ones
  * shown, and keeps its fold and filters across repaints;
- * clicking a chip toggles its task. The Backlog mark, in the pill and in the
+ * clicking a chip toggles its task. The DevKit mark, in the pill and in the
  * label, is the tasks switch: one click takes every task off the map and the
  * next brings them back with the status filters as they were. The persistent
  * fold control turns while final-size content is clipped out and back in, so
@@ -170,7 +170,7 @@ export function createWorkIsland(host: HTMLElement, map: WorkIslandMap, tip: Tip
     rebuild()
     map.paintTaskHighlights()
   }
-  /** A tasks switch without its mark; foldedSwitch and openLabel put the Backlog mark in. */
+  /** A tasks switch without its mark; foldedSwitch and openLabel put the DevKit mark in. */
   const tasksSwitch = (): HTMLButtonElement => {
     const node = button('tasks-switch', '', toggleTasksShown)
     node.setAttribute('aria-pressed', String(tasksShown))
@@ -182,14 +182,14 @@ export function createWorkIsland(host: HTMLElement, map: WorkIslandMap, tip: Tip
     node.append(summary.element)
     return node
   }
-  /** The open island's label; its Backlog mark is the same switch. */
+  /** The open island's label; its DevKit mark is the same switch. */
   const openLabel = (): HTMLElement => {
     const node = tasksSwitch()
-    node.innerHTML = BACKLOG_MARK
-    node.setAttribute('aria-label', 'Backlog.md Tasks')
+    node.innerHTML = DEVKIT_MARK
+    node.setAttribute('aria-label', 'DevKit Tasks')
     const label = document.createElement('span')
     label.className = 'label'
-    label.innerHTML = '<span>Backlog.md<br>Tasks</span>'
+    label.innerHTML = '<span>DevKit<br>Tasks</span>'
     label.prepend(node)
     return label
   }

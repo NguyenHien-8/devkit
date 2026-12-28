@@ -1,12 +1,12 @@
 import type { WorkItem, WorkSnapshot } from '../../../types.ts'
 import type { WorkPin } from '../../../work/pins.ts'
 import type { Tip } from '../organisms/tip.ts'
-import { BACKLOG_MARK } from './backlog-mark.ts'
+import { DEVKIT_MARK } from './devkit-mark.ts'
 import { WORK_BADGE_FLIP_MS, WORK_BADGE_HOLD_MS, WORK_BADGE_FINISH_MS } from './badge.ts'
 
 export const workSummaryCss = `
   #work .mark { position: relative; display: grid; place-items: center; width: 28px; height: 28px; }
-  #work .mark .backlog-mark { filter: grayscale(1); }
+  #work .mark .devkit-mark { filter: grayscale(1); }
   #work .mark .badge { position: absolute; top: -3px; right: -5px; width: 20px; height: 16px; }
   #work .mark .card { inset: 0; }
   #work .mark .face { border-radius: 8px; font-size: 10px; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
@@ -87,7 +87,7 @@ export function createWorkSummary(tip: Tip) {
   const element = document.createElement('span')
   element.className = 'mark'
   element.setAttribute('role', 'img')
-  element.innerHTML = `${BACKLOG_MARK}<span class="badge"><span class="card"><span class="face front"><span class="count"></span></span><span class="face back">✓</span></span></span>`
+  element.innerHTML = `${DEVKIT_MARK}<span class="badge"><span class="card"><span class="face front"><span class="count"></span></span><span class="face back">✓</span></span></span>`
   tip.attach(element)
   const badge = element.querySelector<HTMLElement>('.badge')!
   const card = element.querySelector<HTMLElement>('.card')!

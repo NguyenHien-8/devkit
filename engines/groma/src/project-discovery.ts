@@ -1,3 +1,4 @@
+import { workspaceChildren } from './workspace-context.ts'
 import { existsSync } from 'node:fs'
 import { mkdir, realpath, stat } from 'node:fs/promises'
 import os from 'node:os'
@@ -85,7 +86,7 @@ export function findGromaRoot(startDir: string): string | undefined {
   const home = path.resolve(os.homedir())
   let current = path.resolve(startDir)
   for (;;) {
-    if (hasInitializedGromaMarker(current)) return current
+    if (workspaceChildren(current)?.length || hasInitializedGromaMarker(current)) return current
     if (existsSync(path.join(current, '.git'))) return undefined
     const parent = path.dirname(current)
     if (parent === current || parent === home) return undefined
@@ -112,7 +113,7 @@ function formatRelative(fromRoot: string, targetRoot: string): string {
 }
 
 function assignUniqueKeys(nodes: MountedProject[]): void {
-  const baseSlug = (node: MountedProject) => kebabCase(path.basename(node.root)) || 'project'
+  const baseSlug = (node: MountedProject) => node.key || kebabCase(path.basename(node.root)) || 'project'
   const counts = new Map<string, number>()
   for (const node of nodes) {
     const slug = baseSlug(node)
@@ -144,6 +145,8 @@ function assignTreePaths(children: MountedProject[], prefix = ''): void {
 }
 
 async function readNodeChildPaths(folder: string): Promise<{ paths: string[]; error?: string }> {
+  const members = workspaceChildren(folder)
+  if (members) return { paths: members.map(member => member.path) }
   if (GromaFileSystem.find(folder) === undefined) return { paths: [] }
   try {
     const config = await readGromaConfig(folder)
@@ -178,7 +181,7 @@ function blockedProjectNode(
 function nodeInitError(hasBundle: boolean, canonicalRoot: string, relativePath: string, childConfig: { paths: string[]; error?: string }): string | undefined {
   if (childConfig.error !== undefined) return childConfig.error
   if (hasBundle || childConfig.paths.length > 0) return undefined
-  return GromaFileSystem.find(canonicalRoot) === undefined ? `Groma is not initialized in ${relativePath}` : undefined
+  return GromaFileSystem.find(canonicalRoot) === undefined ? `DevKit Architecture is not initialized in ${relativePath}` : undefined
 }
 
 function checkVisitGuard(
@@ -203,11 +206,12 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
   const rootDirInfo = await directoryIdentity(root)
   const filesystem = GromaFileSystem.find(root)
   const rootHasBundle = hasArchitectureBundle(filesystem)
-  const rootConfig = filesystem !== undefined ? await readGromaConfig(root) : { projects: undefined }
+  const members = workspaceChildren(root)
+  const projects = members ? members.map(member => member.path) : filesystem ? (await readGromaConfig(root)).projects : undefined
   const visited = new Map<string, MountedProject>()
   const ordered: MountedProject[] = []
 
-  async function visit(targetPath: string, ancestors: ReadonlySet<string>, depth: number): Promise<MountedProject | undefined> {
+  async function visit(targetPath: string, ancestors: ReadonlySet<string>, depth: number, parent: string): Promise<MountedProject | undefined> {
     const resolved = path.resolve(targetPath)
     const relativePath = formatRelative(root, resolved)
     const dirInfo = await directoryIdentity(resolved)
@@ -224,13 +228,14 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
     const childConfig = await readNodeChildPaths(canonicalRoot)
     const uninitializedError = nodeInitError(hasBundle, canonicalRoot, relativePath, childConfig)
 
+    const member = workspaceChildren(parent)?.find(entry => path.resolve(entry.path) === resolved)
     const node: MountedProject = {
-      key: '',
+      key: member ? kebabCase(member.id) : '',
       treePath: '',
       relativePath,
       root: canonicalRoot,
       identity,
-      title: profile?.title ?? path.basename(resolved),
+      title: member?.name ?? profile?.title ?? path.basename(resolved),
       ...(profile?.description === undefined ? {} : { description: profile.description }),
       found: true,
       hasBundle,
@@ -243,7 +248,7 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
 
     const nextAncestors = new Set([...ancestors, identity])
     for (const rel of childConfig.paths) {
-      const child = await visit(path.resolve(canonicalRoot, rel), nextAncestors, depth + 1)
+      const child = await visit(path.resolve(canonicalRoot, rel), nextAncestors, depth + 1, canonicalRoot)
       if (child !== undefined) node.children.push(child)
     }
     return node
@@ -251,8 +256,8 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
 
   const initialAncestors = new Set<string>(rootDirInfo === undefined ? [] : [rootDirInfo.identity])
   const children: MountedProject[] = []
-  for (const rel of rootConfig.projects ?? []) {
-    const child = await visit(path.resolve(root, rel), initialAncestors, 1)
+  for (const rel of projects ?? []) {
+    const child = await visit(path.resolve(root, rel), initialAncestors, 1, root)
     if (child !== undefined) children.push(child)
   }
 
@@ -301,6 +306,7 @@ function normalizeConfiguredPath(root: string, candidate: string): string {
 
 /** Adds one or more relative child project paths to `<groma>/config.json`, creating `groma/config.json` when needed. */
 export async function addConfiguredProjects(repositoryRoot: string, candidates: readonly string[]): Promise<string[]> {
+  if (workspaceChildren(repositoryRoot)) throw new Error('Manage project membership with devkit workspace.')
   const root = path.resolve(repositoryRoot)
   const existingFs = GromaFileSystem.find(root) ?? GromaFileSystem.initialize(root, 'groma')
   const additions = candidates.map(candidate => normalizeConfiguredPath(root, candidate))
@@ -329,6 +335,7 @@ export async function addConfiguredProjects(repositoryRoot: string, candidates: 
 
 /** Removes a child project path (or key) from `<groma>/config.json`. */
 export async function removeConfiguredProject(repositoryRoot: string, target: string): Promise<string[]> {
+  if (workspaceChildren(repositoryRoot)) throw new Error('Manage project membership with devkit workspace.')
   const root = path.resolve(repositoryRoot)
   const targetResolved = path.resolve(root, target)
   let remaining: string[] = []

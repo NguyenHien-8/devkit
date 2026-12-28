@@ -33,7 +33,7 @@ export class GromaBusyError extends Error {
   readonly timeoutMs: number
 
   constructor(timeoutMs: number) {
-    super(`Groma is busy. The project did not become available within ${timeoutMs} ms.`)
+    super(`DevKit Architecture is busy. The project did not become available within ${timeoutMs} ms.`)
     this.timeoutMs = timeoutMs
   }
 }
@@ -132,7 +132,7 @@ function indexFrontmatter(index: string): string {
 export const gromaDirectories = ['groma', '.groma'] as const
 
 /** The one sentence every command prints when the repository has no Groma directory. */
-export const NOT_INITIALIZED = 'Groma is not initialized here. Run devkit architecture init.'
+export const NOT_INITIALIZED = 'DevKit Architecture is not initialized here. Run devkit architecture init.'
 
 export type GromaDirectory = typeof gromaDirectories[number]
 
@@ -145,7 +145,7 @@ function selectedDirectory(repositoryRoot: string): GromaDirectory | undefined {
     return existsSync(path.join(repositoryRoot, directory))
   })
   if (found.length > 1) {
-    throw new Error('Both groma/ and .groma/ exist; keep one Groma directory')
+    throw new Error('Both groma/ and .groma/ exist; keep one architecture directory')
   }
   return found[0]
 }
@@ -182,12 +182,12 @@ export class GromaFileSystem {
     const existing = selectedDirectory(root)
     if (existing !== undefined) {
       if (requestedDirectory !== undefined && requestedDirectory !== existing) {
-        throw new Error(`Groma already uses ${existing}/`)
+        throw new Error(`DevKit Architecture already uses ${existing}/`)
       }
       return new GromaFileSystem(root, existing)
     }
     if (requestedDirectory === undefined || !isGromaDirectory(requestedDirectory)) {
-      throw new Error('Groma directory must be groma or .groma')
+      throw new Error('architecture directory must be groma or .groma')
     }
     return new GromaFileSystem(root, requestedDirectory)
   }
@@ -236,7 +236,7 @@ export class GromaFileSystem {
 
     const existing = held?.get(root)
     if (existing !== undefined) {
-      if (mode === 'write' && existing === 'read') throw new Error('Groma writes require a write operation.')
+      if (mode === 'write' && existing === 'read') throw new Error('DevKit Architecture writes require a write operation.')
       return operation(existing === 'write')
     }
 

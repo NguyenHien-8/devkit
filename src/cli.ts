@@ -1823,7 +1823,7 @@ addHelpSchema(taskCmd.command("create [title]"), {
 	.option("--depends-on <taskIds>", "alias for --dep", createMultiValueAccumulator())
 	.option(
 		"--ref <reference>",
-		"set references: URL, path, Groma element ID or Groma flow ID (repeatable)",
+		"set references: URL, path, architecture element ID or flow ID (repeatable)",
 		createMultiValueAccumulator(),
 	)
 	.option("--doc <documentation>", "link documentation ID, URL, or path (repeatable)", createMultiValueAccumulator())
@@ -3268,7 +3268,7 @@ function configureEditCommand(cmd: Command) {
 		.option("--ref <reference>", "replace all references", createMultiValueAccumulator())
 		.option(
 			"--add-ref <reference>",
-			"add a URL, path, Groma element ID or Groma flow ID",
+			"add a URL, path, architecture element ID or flow ID",
 			createMultiValueAccumulator(),
 		)
 		.option("--remove-ref <reference>", "remove specific references", createMultiValueAccumulator())
@@ -3410,7 +3410,7 @@ async function handleSuperprojectTaskView(
 
 addHelpSchema(taskCmd.command("view <taskId>"), {
 	arguments: [{ name: "taskId", description: "Task ID to display" }],
-	notes: ["In terminal task details, press Ctrl+G to read linked elements from a saved Groma map."],
+	notes: ["In terminal task details, press Ctrl+G to read linked elements from a saved architecture map."],
 	examples: ["devkit task view {{TASK_ID:1}}", "devkit task view {{TASK_ID:1}} --json"],
 })
 	.description("display task details")
@@ -6091,9 +6091,12 @@ program
 		const previous = process.cwd();
 		try {
 			process.chdir(await requireRuntimeCwd());
-			const { architectureWorkSource } = await import("./core/architecture-work.ts");
-			await runArchitecture(args, version, async (root) =>
-				architectureWorkSource(new Core(root, { enableWatchers: false })),
+			const { architectureWorkSource, architectureRegistry } = await import("./core/architecture-work.ts");
+			await runArchitecture(
+				args,
+				version,
+				async (root) => architectureWorkSource(new Core(root, { enableWatchers: false })),
+				await architectureRegistry(process.cwd()),
 			);
 		} finally {
 			process.chdir(previous);

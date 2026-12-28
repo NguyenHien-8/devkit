@@ -118,6 +118,7 @@
     hash = "sha512-R/d+JRQP6qd9gmw3mMYCXG3rAltlRfCCFk2QMbYFPIHok3JekWwqplyr3KqGRiSmumyXTfeP4EOpvMki+rljEg==";
   };
   "@devkit/architecture" = copyPathToStore ./engines/groma;
+  "@devkit/work-source" = copyPathToStore ./engines/groma/packages/work-source;
   "@esbuild/aix-ppc64@0.28.2" = fetchurl {
     url = "https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.28.2.tgz";
     hash = "sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==";
@@ -239,7 +240,6 @@
     hash = "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==";
   };
   "@groma/scanner" = copyPathToStore ./engines/groma/packages/scanner;
-  "@groma/work-source" = copyPathToStore ./engines/groma/packages/work-source;
   "@lezer/common@1.5.7" = fetchurl {
     url = "https://registry.npmjs.org/@lezer/common/-/common-1.5.7.tgz";
     hash = "sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg==";

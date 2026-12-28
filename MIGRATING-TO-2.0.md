@@ -105,11 +105,9 @@ If the filename and the ID inside a task disagree, or the filename is already ta
 
 An unreadable document stays in place. You can still open other documents. Fix the file or its permissions, then run the original command again. DevKit retries the upgrade automatically.
 
-## Groma (optional)
+## DevKit Architecture
 
-If you already use Groma 0.8 to map your code, follow the [Groma 1.0 upgrade guide](https://github.com/MrLesk/groma.md/blob/main/MIGRATING-TO-1.0.md).
-
-DevKit 2.0 adds an **Architecture** view to the browser. It shows your Groma map with tasks pinned to the components they affect.
+Open **Architecture** in `devkit browser`. Run `devkit architecture view --plain` to inspect existing OKF records and `devkit architecture scan` to refresh source ownership. Keep one architecture folder, either `groma/` or `.groma/`.
 
 ## Updating scripts
 

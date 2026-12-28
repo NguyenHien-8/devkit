@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import { EMPTY_WORK_SOURCE, type WorkSource } from '@groma/work-source'
+import { EMPTY_WORK_SOURCE, type WorkSource } from '@devkit/work-source'
 import { taskFileHistory } from '../history/file-renames.ts'
 import type { WorkItem, WorkSnapshot } from '../types.ts'
 import { superprojectTreeIfConfigured } from '../supergraph.ts'

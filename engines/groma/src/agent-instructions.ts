@@ -7,10 +7,10 @@ const instructionFiles = ['AGENTS.md', 'CLAUDE.md'] as const
 const managedBlockPattern = /^<!-- groma:start -->$.*?^<!-- groma:end -->$/gms
 
 // Bump only when the managed instructions change, independently of CLI releases.
-const instructionVersion = '2.1.0'
+const instructionVersion = '2.2.0'
 const managedAgentInstructions = `<!-- groma:start -->
 <!-- groma-instructions-version: ${instructionVersion} -->
-## Architecture map (Groma)
+## DevKit Architecture
 
 This map covers the project's parts, files, connections, and flows. It can be incomplete or out of date; then the code is right.
 
@@ -27,7 +27,7 @@ export const firstScanAgentNote = 'This architecture is still its first scan: no
   + 'Ask the user whether they want you to curate it.'
 
 /** Guides printed by name; running the command without a name prints the index that routes to them. */
-export const agentGuideNames = ['draft', 'inspect', 'structure', 'describe', 'relationships', 'backlog'] as const
+export const agentGuideNames = ['draft', 'inspect', 'structure', 'describe', 'relationships', 'devkit'] as const
 
 function guideSource(name: string): string | URL {
   return compiledAsset('docs', 'agent-instructions', `${name}.md`)
@@ -92,7 +92,7 @@ export async function refreshAgentInstructions(repositoryRoot: string): Promise<
       const updated = content.replace(managedBlockPattern, refreshManagedBlock)
       if (updated !== content) await writeFile(file, updated)
     } catch (error) {
-      if (!missingFile(error)) console.warn(`Could not refresh Groma instructions in ${file}:`, error)
+      if (!missingFile(error)) console.warn(`Could not refresh DevKit Architecture instructions in ${file}:`, error)
     }
   }
 }

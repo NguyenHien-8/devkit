@@ -34,8 +34,8 @@ export interface ViewState extends MapControls {
 }
 
 /**
- * Backlog's architecture page opens the map with `embed=devkit&search=devkit` when Backlog opens its own search for
- * the map's `{ gromaOpenSearch: true }` message. Only then do Cmd+K and Ctrl+K belong to Backlog's search. A Backlog that
+ * DevKit's architecture page opens the map with `embed=devkit&search=devkit` when DevKit opens its own search for
+ * the map's `{ gromaOpenSearch: true }` message. Only then do Cmd+K and Ctrl+K belong to DevKit's search. A DevKit that
  * sends `embed=devkit` alone predates that message, so its map keeps its own Cmd/Ctrl+K search, hint and Help.
  * The page builder and the browser both read this, so the Help text and the keys always agree.
  */

@@ -1,4 +1,4 @@
-/** The command that opens a URL in the default browser: the same platform commands `backlog browser` runs. */
+/** The command that opens a URL in the default browser: the same platform commands `devkit browser` runs. */
 function browserCommand(url: string): string[] {
   switch (process.platform) {
     case 'darwin': return ['open', url]
@@ -9,7 +9,7 @@ function browserCommand(url: string): string[] {
 
 /**
  * Opens the URL in the default browser only for a person: the command was started from an interactive terminal, and
- * without --no-open, which makes `open` false. Backlog.md, and agents and scripts that run commands without a terminal,
+ * without --no-open, which makes `open` false. DevKit.md, and agents and scripts that run commands without a terminal,
  * start Groma without one, so their runs never open a browser. Automation inside a terminal, such as a tmux pane, looks
  * like a person here and needs --no-open.
  *

@@ -1,10 +1,22 @@
-import type { WorkSource } from '@groma/work-source'
+import type { WorkSource } from '@devkit/work-source'
 import { resolveProjectTree } from './src/project-discovery.ts'
-export { createWebSiteRouter } from './src/viewers/web/workspace/server.ts'
-export async function listProjects(root: string) {
-  return (await resolveProjectTree(root)).allProjects.filter(project => project.found)
+import { createWebSiteRouter as createRouter } from './src/viewers/web/workspace/server.ts'
+import { inWorkspace, type WorkspaceRegistry } from './src/workspace-context.ts'
+
+export async function createWebSiteRouter(root: string, options: NonNullable<Parameters<typeof createRouter>[1]> & {registry?: WorkspaceRegistry}) {
+  const {registry, ...settings} = options
+  const site = await inWorkspace(registry, () => createRouter(root, settings))
+  return {
+    open: () => inWorkspace(registry, () => site.open()),
+    close: () => inWorkspace(registry, () => site.close()),
+    fetch: (request: Request) => inWorkspace(registry, () => site.fetch(request)),
+  }
 }
-export async function runArchitecture(args: string[], version: string, sourceFor: (root: string) => Promise<WorkSource>) {
+export async function listProjects(root: string, registry?: WorkspaceRegistry) {
+  return (await inWorkspace(registry, () => resolveProjectTree(root))).allProjects.filter(project => project.found)
+}
+export async function runArchitecture(args: string[], version: string, sourceFor: (root: string) => Promise<WorkSource>, registry?: WorkspaceRegistry) {
   const cli = await import('./src/cli.ts')
-  await cli.runArchitecture(args, version, sourceFor)
+  await inWorkspace(registry, () => cli.runArchitecture(args, version, sourceFor))
 }
+export { applyTopology } from './src/workspace-context.ts'

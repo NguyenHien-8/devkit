@@ -1,5 +1,5 @@
 import { markdownview } from "neo-neo-bblessed";
-import { directoryHasGroma, readGromaElements, readGromaFlows } from "../../core/groma-references.ts";
+import { directoryHasGroma, readTaskArchitecture } from "../../core/groma-references.ts";
 import { isUrlReference } from "../../core/task-references.ts";
 import type { FileSystem } from "../../file-system/operations.ts";
 import type { Task } from "../../types/index.ts";
@@ -16,9 +16,9 @@ export function canReadTaskArchitecture(files: FileSystem, task: Task): boolean 
 
 async function architectureMarkdown(files: FileSystem, task: Task): Promise<string> {
 	const references = localReferences(task);
-	const [flows, elements] = await Promise.all([
-		readGromaFlows(files, references),
-		readGromaElements(files, references, [...references, ...(task.modifiedFiles ?? [])]),
+	const { flows, elements } = await readTaskArchitecture(files, references, [
+		...references,
+		...(task.modifiedFiles ?? []),
 	]);
 	if (!flows.length && !elements.length) return "No saved architecture matches this task.";
 

@@ -100,14 +100,14 @@ function creditSection(title: string, credits: Credit[]): string {
   return `<section><h2>${title}</h2><ul>${credits.map(creditRow).join('')}</ul></section>`
 }
 
-/** Introduces Groma above its manifest-derived third-party credits. */
+/** Introduces DevKit Architecture above its manifest-derived third-party credits. */
 export function creditsControl(infoIcon: string, lockup: string): string {
   const runtime = creditSection('Runtime libraries', thirdPartyCredits.runtime)
   const development = creditSection('Development tools', thirdPartyCredits.development)
   return `<details id="credits"><summary class="chrome-button" aria-label="Info">${infoIcon}<span>Info</span></summary>`
-    + '<div class="anchored-popover credits-menu" role="dialog" aria-label="About Groma">'
-    + `<section aria-label="Groma.md"><div class="about-logo">${lockup}</div>`
-    + '<p>Your software architecture as Markdown in Git, and one C4 map you can explore. Groma connects source evidence with the responsibilities and relationships described by people and coding agents.</p>'
-    + '<a class="credits-repository" href="https://github.com/MrLesk/Groma.md" target="_blank" rel="noreferrer">Groma repository</a>'
+    + '<div class="anchored-popover credits-menu" role="dialog" aria-label="About DevKit Architecture">'
+    + `<section aria-label="DevKit Architecture"><div class="about-logo">${lockup}</div>`
+    + '<p>Your software architecture as Markdown in Git, and one C4 map you can explore. DevKit Architecture connects source evidence with the responsibilities and relationships described by people and coding agents.</p>'
+    + '<a class="credits-repository" href="https://github.com/NguyenHien-8/devkit" target="_blank" rel="noreferrer">DevKit repository</a> · <a href="https://github.com/NguyenHien-8/devkit/blob/main/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0</a>'
     + `</section>${runtime}${development}</div></details>`
 }

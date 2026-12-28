@@ -2,8 +2,8 @@ import {
   createCliRenderer,
 } from '@opentui/core'
 import type { CliRenderer } from '@opentui/core'
-import { EMPTY_WORK_SNAPSHOT } from '@groma/work-source'
-import type { WorkSource } from '@groma/work-source'
+import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
+import type { WorkSource } from '@devkit/work-source'
 
 import { watchArchitecture } from './architecture-watch.ts'
 import { loadAnnotatedArchitecture } from './core.ts'
@@ -37,7 +37,7 @@ export async function loadTerminalModel(repositoryRoot: string): Promise<Termina
 /** The architecture of one commit. It fails when the commit has none, or one that Groma no longer reads. */
 async function loadRevision(repositoryRoot: string, revisionId: string): Promise<TerminalViewModel> {
   const model = await withGitRevision(repositoryRoot, revisionId, loadTerminalModel)
-  if (model.project === undefined) throw new Error('No Groma architecture in this commit')
+  if (model.project === undefined) throw new Error('No DevKit architecture in this commit')
   return { ...model, revision: await readGitRevision(repositoryRoot, revisionId) }
 }
 
@@ -88,7 +88,7 @@ export async function startTerminalViewer(
   }
   const renderer = options.renderer ?? await createCliRenderer({
     clearOnShutdown: true,
-    // A message printed over the map would tear it, such as that of a Backlog watch without a Backlog project.
+    // A message printed over the map would tear it, such as that of a DevKit watch without a DevKit project.
     consoleMode: 'console-overlay',
     exitOnCtrlC: false,
     screenMode: 'alternate-screen',

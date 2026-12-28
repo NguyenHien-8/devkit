@@ -4,7 +4,7 @@ Run devkit architecture instructions for human guides. Run devkit architecture a
 
 export const overview = `# Overview
 
-Groma is this repository's architecture in Git: Markdown that people and agents can read, and one C4 world that its viewers can walk. Solid boxes exist. Dashed boxes are drafts. Groma is the only writer of files in the selected groma/ or .groma/ directory.
+DevKit Architecture is this repository's architecture in Git: Markdown that people and agents can read, and one C4 world that its viewers can walk. Solid boxes exist. Dashed boxes are drafts. DevKit Architecture is the only writer of files in the selected groma/ or .groma/ directory.
 
 ## How it works
 
@@ -16,10 +16,10 @@ source code ──scan──▶ groma|.groma/*.md ──view──▶ maps
 
 ## Workflow
 
-1. devkit browser — scan this repo and open the browser map.
+1. devkit browser — open Architecture in the browser workspace.
 2. devkit architecture view --plain prints the saved map without scanning. Add an ID to see parts and connections or numbered flow steps. Outside an interactive terminal, devkit architecture view and devkit architecture view <id> use plain text automatically. Use devkit architecture view <id> --markdown for the full record, or devkit architecture view <path> for a file's owner and connections.
 3. devkit architecture scan — scan this repo. Prints ok, a short summary and any unresolved file links. Core creates one project-named system if none is declared and preserves existing architecture boundaries. Scanners report execution-entry facts; core uses them to create application containers and complete unidentified placement without changing existing container assignments, IDs, source ownership or authored meaning. Components with no identified container appear in an Unidentified container group inside their known system. Core also derives map connections from supported interactions and their current component owners.
-4. Change the architecture through Groma, not by editing its files.
+4. Change the architecture through DevKit Architecture, not by editing its files.
    - devkit architecture add — declare an actor, an external system, a virtual component, a flow, a relation, or a group; the scanner never sees those.
    - devkit architecture draft <file> — plan what does not exist yet. A draft is one Markdown page with its new parts, changes, connections and flows. devkit architecture view <draft-id> prints it back.
    - devkit architecture edit — retitle, rename an id, update meaning, technology or tags, group scan evidence, move an empty scanned component or a container with its meaning, combine empty scan records including systems, detach files from a component, or change the project record.
@@ -28,19 +28,19 @@ source code ──scan──▶ groma|.groma/*.md ──view──▶ maps
 5. devkit architecture draft --approve <draft-id> — approve a draft as it is stored. devkit architecture accept <part-id> <file...> — once its code is written, say which files are the drafted part.
 6. devkit architecture lint — list broken file links and possible duplicate logic. Check Project review on the live map to repair a link. Saved architecture stays unchanged. Exit code 1 means findings or a scanner failure; 0 means no findings in the available evidence.
 
-## Backlog tasks
+## DevKit tasks
 
-If you use Backlog.md, run \`devkit architecture plugin add backlog\` once in each project where you want tasks on the standalone map. Skip this step if setup already added Backlog.
+DevKit supplies tasks from the selected project automatically.
 
 1. Use \`devkit architecture view <file>\` to find the component that owns a source file. Check its saved description with \`devkit architecture view <id> --plain\`.
-2. Link planned work with \`backlog task create "<title>" --ref <id>\` or \`backlog task edit <task-id> --add-ref <id>\`. You can also use an exact project-relative source path.
-3. Open \`devkit browser --no-scan\`, select the element and open Tasks. To edit the task alongside the map, use Architecture in \`backlog browser\`.
+2. Link planned work with \`devkit task create "<title>" --ref <id>\` or \`devkit task edit <task-id> --add-ref <id>\`. You can also use an exact project-relative source path.
+3. Open Architecture in devkit browser and select the element to inspect its tasks.
 
-In a superproject, match checkout paths in \`devkit architecture project list\` and \`backlog workspace list\`. The keys can differ. Use \`devkit architecture --in <groma-key> view <id> --plain\` and \`backlog --project <backlog-key> task view <task-id> --plain\` for the same child. For root tasks, omit \`--in\` and use \`backlog --project .\`. Store the local element ID in the task.
+In a superproject, match checkout paths in \`devkit architecture project list\` and \`devkit workspace list\`. The keys can differ. Use \`devkit architecture --in <groma-key> view <id> --plain\` and \`devkit --project <devkit-key> task view <task-id> --plain\` for the same child. For root tasks, omit \`--in\` and use \`devkit --project .\`. Store the local element ID in the task.
 
 ## Rules of engagement
 
-- Do not edit files under the selected Groma directory by hand.
+- Do not edit files under the selected DevKit Architecture directory by hand.
 - The architecture id is the kebab-case id in Markdown. Source code is evidence.
 - A scan never changes a draft. A person approves it, and devkit architecture accept says what was built.
 - Every id is unique, and each part has one file. The file moves only when a move, combine, or id rename changes the part's parent or id.
@@ -82,7 +82,7 @@ export const humanInstructionGuides = [
   {
     id: 'overview',
     title: 'Overview',
-    description: 'what Groma is and how it works',
+    description: 'what DevKit Architecture is and how it works',
     content: overview,
   },
   {

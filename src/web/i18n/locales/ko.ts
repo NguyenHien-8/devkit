@@ -390,7 +390,7 @@ export const ko = {
 	"taskDetails.dueDate": "마감일",
 	"taskDetails.references": "참조",
 	"taskDetails.noReferences": "참조 없음",
-	"taskDetails.referencePlaceholder": "Groma ID, URL 또는 파일 경로",
+	"taskDetails.referencePlaceholder": "DevKit Architecture ID, URL 또는 파일 경로",
 	"taskDetails.modifiedFiles": "수정된 파일",
 	"taskDetails.noModifiedFiles": "수정된 파일 없음",
 	"taskDetails.modifiedFilePlaceholder": "프로젝트 루트 기준 경로",
@@ -765,12 +765,12 @@ export const ko = {
 	"onboarding.copyPrompt": "에이전트 프롬프트 복사",
 	"onboarding.copiedPrompt": "프롬프트 복사됨",
 
-	"architecture.loadingStatus": "Groma 상태 확인 중...",
-	"architecture.projectUnavailable": "Groma에서 일치하는 프로젝트를 찾을 수 없습니다.",
+	"architecture.loadingStatus": "DevKit Architecture 상태 확인 중...",
+	"architecture.projectUnavailable": "DevKit Architecture에서 일치하는 프로젝트를 찾을 수 없습니다.",
 	"architecture.checkAgain": "다시 확인",
 	"architecture.setupTitle": "아키텍처 맵 설정",
 	"architecture.setupBody":
-		"이 프로젝트에서 Groma를 초기화하여 코드베이스를 스캔하고 활성 DevKit 작업을 맵에 고정합니다.",
+		"이 프로젝트에서 DevKit Architecture를 초기화하여 코드베이스를 스캔하고 활성 DevKit 작업을 맵에 고정합니다.",
 	"architecture.setupAction": "아키텍처 맵 설정",
 
 	"common.active": "활성",

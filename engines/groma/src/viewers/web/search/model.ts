@@ -1,4 +1,4 @@
-import type { WorkItem } from '@groma/work-source'
+import type { WorkItem } from '@devkit/work-source'
 import Fuse from 'fuse.js/basic'
 
 import {

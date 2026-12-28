@@ -1,4 +1,4 @@
-# Import runtime sources and assets only. Keep upstream project records and tooling local.
+# Import runtime, assets and selected compatibility tests. Keep upstream project records and tooling local.
 /*
 !/.gitignore
 !/LICENSE
@@ -17,11 +17,22 @@
 !/scripts/
 /scripts/*
 !/scripts/build.ts
-!/plugins/
-/plugins/*
 /src/work/backlog-cli.ts
-!/plugins/scanners/
-/plugins/scanners/*.ts
-/plugins/scanners/*/*
-!/plugins/scanners/*/package.json
 node_modules/
+!/THIRD_PARTY_NOTICES
+!/references.d.ts
+!/tests/
+!/test/
+/test/*
+!/test/fixtures/
+/test/fixtures/*
+!/test/fixtures/validate
+!/test/fixtures/drafts-1.0.0
+!/test/fixtures/empty-project
+!/test/fixtures/flows
+!/test/fixtures/revision-comparison.json
+!/test/fixtures/viewer-view
+!/test/fixtures/workspace
+!/test/fixtures/edit
+!/test/fixtures/curation
+!/test/fixtures/source-view

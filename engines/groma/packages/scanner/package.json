@@ -1,6 +1,8 @@
 {
   "name": "@groma/scanner",
   "version": "0.2.5",
+  "private": true,
+  "license": "AGPL-3.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

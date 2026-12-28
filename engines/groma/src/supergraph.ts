@@ -1,3 +1,4 @@
+import { workspaceChildren } from './workspace-context.ts'
 import path from 'node:path'
 
 import { architectureFindingsFor } from './architecture-findings.ts'
@@ -429,6 +430,8 @@ export async function loadSupergraphFromTree(
 
 /** Returns the resolved project tree when `repositoryRoot` lists child projects in config.json, else undefined. */
 export async function superprojectTreeIfConfigured(repositoryRoot: string): Promise<ProjectTree | undefined> {
+  const children = workspaceChildren(repositoryRoot)
+  if (children) return children.length ? resolveProjectTree(repositoryRoot) : undefined
   const filesystem = GromaFileSystem.find(repositoryRoot)
   if (filesystem === undefined || !filesystem.exists('config.json')) return undefined
   try {

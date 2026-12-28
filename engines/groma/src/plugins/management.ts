@@ -18,7 +18,7 @@ export type PluginKind = 'scanner' | 'workSource'
 export interface PluginPresence {
   kind: PluginKind
   id: string
-  /** The scanner id, or the work source's name such as Backlog.md. */
+  /** The scanner id, or the work source's name such as DevKit. */
   name: string
   /** The scanner source last selected, or the lowest tool version of a work source. */
   selection: string

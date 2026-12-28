@@ -51,26 +51,15 @@ defines its own `check` and `lint` scripts. The project's `bun run lint` writes 
 
 For contribution guidelines, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The external Groma map action installs its own Node.js 26.12.1 and npm 12.2.1.
-These versions are fixed in the [action](https://github.com/MrLesk/groma.md-action/blob/v1.2.4/action.yml)
-and its [installer](https://github.com/MrLesk/groma.md-action/blob/v1.2.4/prepare-trust.mjs).
-That npm copy still contains ip-address 10.7.2
-([advisory](https://github.com/advisories/GHSA-rxp7-6hxx-x8q5)) and Undici 6.29.0
-([upstream fix](https://github.com/nodejs/undici/releases/tag/v6.29.1)).
+## Architecture engine
+
+The root Bun workspace includes `@devkit/architecture` and `@devkit/work-source`. The scanner SDK retains the upstream `@groma/scanner` contract. The OKF 0.3 records retain their `groma` metadata. Use `bun src/cli.ts architecture view --plain` to inspect the map. The full CI profile runs the application and engine tests with `bun scripts/run-ci-tests.ts --isolate --timeout=10000`.
 
 ## Standalone Builds
 
 `bun run build` produces a standalone executable. CI and release workflows
 build and test it with Bun 1.5.0 on the target operating system and CPU
-architecture. A build on a matching host uses
-[ahead-of-time compilation](https://bun.com/docs/compiler/aot) (AOT), which
-compiles code before startup. AOT only builds for the platform it runs on, so a
-cross-target build uses ESM bytecode. Every Bun 1.5 build is
-[trimmed](https://bun.com/docs/compiler/size). With AOT, trimming removes the
-runtime features DevKit never calls. With bytecode, it removes only the
-embedded `bun` command line, which DevKit never runs. Builds with Bun older
-than 1.5 use bytecode without trimming. `scripts/build.ts` chooses the mode and
-prints it.
+architecture. The build uses bytecode and retains the JIT for scanner WebAssembly and the embedded Bun CLI for scanner installation. It includes the architecture workers, native bindings, browser renderer and agent guides.
 
 The build embeds the browser files and sets the `embedded-browser` flag.
 Only a source run of `devkit browser export` needs the browser builder.

@@ -227,14 +227,15 @@ This project uses DevKit for tasks (plans, acceptance criteria, Q&A), drafts, mi
 <!-- DEVKIT GUIDELINES END -->
 
 <!-- groma:start -->
-<!-- groma-instructions-version: 2.0.0 -->
-## Architecture map (Groma)
+<!-- groma-instructions-version: 2.2.0 -->
+## DevKit Architecture
 
 This map covers the project's parts, files, connections, and flows. It can be incomplete or out of date; then the code is right.
 
-- Before searching code for structure, flows, or where changes go, use a separate shell call to run alone (no pipe or chain): `groma view --plain`.
-- That starts at the top level; open any listed system, container, group, part, or flow with `groma view <id> --plain`.
-- See a file's part and connections with `groma view <path> --plain`.
+- Before searching code for structure, flows, or where changes go, run `devkit architecture view` alone in a separate shell call (no pipe or chain).
+- Non-interactive calls print plain text by default. In an interactive terminal, add `--plain` to read the map without opening it.
+- Open a listed part, group, or flow with `devkit architecture view <id>`. Use `devkit architecture view <id> --markdown` for the full record.
+- See a file's part and connections with `devkit architecture view <path>`.
 - Skip it for local edits in known files or unrelated work.
-- Change `groma/` only with the `groma` CLI (see `groma agent-instructions`).
+- Change `groma/` only with DevKit architecture commands (see `devkit architecture agent-instructions`).
 <!-- groma:end -->

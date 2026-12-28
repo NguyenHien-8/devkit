@@ -57,7 +57,7 @@ depend on the element.
 These commands validate the complete change before writing. Do not edit
 architecture Markdown with generic file tools. Combine, detach, move, group,
 ungroup, and group add are structural commands: they print the paths
-and IDs they changed, which `devkit architecture agent-instructions backlog` explains how to
+and IDs they changed, which `devkit architecture agent-instructions devkit` explains how to
 record.
 
 ## Development and test tooling
@@ -139,8 +139,8 @@ authoritative one. A taken ID (an element's, a flow's, a group's, a draft's or
 a drafted part's), a reserved document name, and the command word `relation` are
 refused, and the rename is
 its own edit, separate from a combine, move or detach. The result prints
-`replaced: <old-id> -> <new-id>`; record it in the Backlog task as
-`devkit architecture agent-instructions backlog` explains.
+`replaced: <old-id> -> <new-id>`; record it in the DevKit task as
+`devkit architecture agent-instructions devkit` explains.
 
 Scans find elements through the files they own, not through their IDs, so the
 new ID survives every later scan.

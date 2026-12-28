@@ -13,7 +13,7 @@ Follow this order before writing code for non-trivial work:
    - Lists can include work on other branches and in linked checkouts. Edit only the selected project's file here. If the task is read-only, follow the branch named by DevKit.
    - If the task already has an assignee, the first edit stops without changing it. Review the holder, even when the name matches yours. Only when taking over intentionally, repeat the single-task edit with the printed `--take-over` revision. A different holder needs a fresh review.
 4. **Research the current system.** Read linked docs and project decisions. Search for related guidance with `devkit search "exports" --type document,decision` or in the system the team uses. Check which decisions are current and approved. Inspect relevant code, tests, conventions and recent changes.
-   - If the project uses Groma, follow `groma agent-instructions devkit`. Use `groma view src/components/CartDrawer.tsx --plain` to find the owning component. Add a planned link with `devkit task edit {{TASK_ID:123}} --add-ref cartdrawer` to keep existing references.
+   - If the project uses DevKit Architecture, follow `devkit architecture agent-instructions devkit`. Use `devkit architecture view src/components/CartDrawer.tsx --plain` to find the owning component. Add a planned link with `devkit task edit {{TASK_ID:123}} --add-ref cartdrawer` to keep existing references.
 5. **Record the current plan in the task before coding:**
    - `devkit task edit {{TASK_ID:123}} --plan $'1. First step\n2. Second step'`
    - Extend an existing plan with repeatable `--append-plan`, or combine `--plan` and `--append-plan` to replace first and append in CLI order (`devkit task edit {{TASK_ID:123}} --plan "1. Revised approach" --append-plan "2. Verify it"`).
@@ -26,7 +26,7 @@ Work in short verified loops:
 1. Implement a focused slice and run relevant checks/tests.
 2. Record meaningful progress, file links, and collaboration comments:
    - `devkit task edit {{TASK_ID:123}} --append-notes "Implemented parser and added unit tests."` (execution progress)
-   - Record each changed file with `devkit task edit {{TASK_ID:123}} --add-modified-file src/parser.ts`; paths recorded earlier stay in place. `--modified-file` replaces the complete list. Groma links these project-relative paths to their saved owners.
+   - Record each changed file with `devkit task edit {{TASK_ID:123}} --add-modified-file src/parser.ts`; paths recorded earlier stay in place. `--modified-file` replaces the complete list. DevKit Architecture links these project-relative paths to their saved owners.
    - `devkit task edit {{TASK_ID:123}} --comment "Confirmed schema edge case with API team." --author @your-name` (append-only discussion) Use `--author` to label comments and workflow changes with your own name. This is self-reported and leaves the assignee unchanged.
 3. Keep choices about this task in its **Questions and Answers**.
    - `devkit task ask {{TASK_ID:123}} "Which columns should this export include?" --author @your-name`

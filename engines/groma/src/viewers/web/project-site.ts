@@ -1,6 +1,6 @@
 import { errorMessage as reasonOf } from '../../../../../shared/text.ts'
 import path from 'node:path'
-import type { WorkSource } from '@groma/work-source'
+import type { WorkSource } from '@devkit/work-source'
 
 import {
   initializeRepository,

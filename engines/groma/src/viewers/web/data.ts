@@ -165,10 +165,10 @@ function publishedDataSource(boot: WebBootPayload): WebDataSource {
       return found.source
     },
     async readTask() {
-      throw new Error('Tasks are unavailable in static Groma')
+      throw new Error('Tasks are unavailable in static DevKit Architecture')
     },
     async readTaskDiff() {
-      throw new Error('Tasks are unavailable in static Groma')
+      throw new Error('Tasks are unavailable in static DevKit Architecture')
     },
     subscribe(handlers) {
       let checking = false
@@ -219,7 +219,7 @@ function publishedView(boot: WebBootPayload, revision?: string, from?: string) {
   if (boot.delivery.kind !== 'published') throw new Error('Published snapshot unavailable')
   const view = boot.delivery.views.find(({ payload }) => payload.revision?.id === revision
     && (payload.comparison === undefined ? undefined : payload.comparison.from?.id ?? '') === from)
-  if (view === undefined) throw new Error('This revision is not available in this static Groma')
+  if (view === undefined) throw new Error('This revision is not available in this static DevKit Architecture')
   return view
 }
 

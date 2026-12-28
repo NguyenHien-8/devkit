@@ -1,13 +1,13 @@
-# groma.md agent guides
+# DevKit Architecture agent guides
 
 Help a developer new to this project understand who uses it, what its main
 parts do, and how they work together. Read the project's documentation and
 source before curating. A scan supplies evidence and initial placement; it
 does not settle the architecture.
 
-groma.md stores this repository's architecture as Markdown in the selected
+DevKit Architecture stores this repository's architecture as Markdown in the selected
 `groma/` or `.groma/` directory, written `<groma-root>` in these guides. Change
-that architecture only through the `groma` CLI.
+that architecture only through the `devkit architecture` CLI.
 
 Outside an interactive terminal, `devkit architecture view` prints the map as plain text.
 Use `devkit architecture view <id>` for parts and connections or numbered flow steps.
@@ -37,7 +37,7 @@ another provider. If the evidence does not establish a boundary, report that
 uncertainty rather than inventing an application or relationship.
 
 These definitions follow the [C4 model](https://c4model.com/abstractions).
-groma.md adds groups and flows: a group names related sibling components while
+DevKit Architecture adds groups and flows: a group names related sibling components while
 keeping their separate responsibilities; a flow explains one scenario through
 ordered relationships. Neither adds a C4 containment level.
 
@@ -59,7 +59,7 @@ ordered relationships. Neither adds a C4 containment level.
 
 Open Knowledge Format (OKF) 0.3 provides the portable Markdown representation:
 ordinary readers can understand titles, descriptions, body text, and links.
-groma.md interprets its own metadata for containment, source ownership, and map
+DevKit Architecture interprets its own metadata for containment, source ownership, and map
 presentation. Use the CLI to maintain that metadata and source references.
 
 ## Curation workflow and expected result
@@ -86,7 +86,7 @@ Before handing back the map:
 - Check that a new reader can identify the users, system purpose, application
   and data boundaries, major responsibilities, and important interactions.
 - Inspect the rendered map and source links. Actors belong to the west and
-  external systems to the east under groma.md's layout rules, not a C4 requirement.
+  external systems to the east under DevKit Architecture's layout rules, not a C4 requirement.
   Preserve the true relationship direction; report layout defects separately.
 - Follow the structure guide's rescan checks to confirm the curation survives.
   Summarize the changes and any unsupported or uncertain areas. Fewer boxes
@@ -105,7 +105,7 @@ syntax and operation-specific restrictions belong in these guides and
 | Curating structure | decide which elements exist, where they belong, and which files each owns | `devkit architecture agent-instructions structure` |
 | Describing elements | write titles, summaries, responsibilities, or technology, or tag elements, groups, and flows | `devkit architecture agent-instructions describe` |
 | Relationships and flows | record how elements interact or walk through a scenario | `devkit architecture agent-instructions relationships` |
-| Backlog task links | plan a Backlog task, inspect its architecture references or record changed files | `devkit architecture agent-instructions backlog` |
+| DevKit task links | plan a DevKit task, inspect its architecture references or record changed files | `devkit architecture agent-instructions devkit` |
 
 Every command explains its options through `--help`. Run `devkit architecture instructions`
 for the human guides.

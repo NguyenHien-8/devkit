@@ -6,7 +6,7 @@ import { miniature } from '../draft/miniature.ts'
 
 /* The titled rows of a reading pane that lead to another record. */
 
-/** The Groma project behind a system that is a project of its own. */
+/** The DevKit Architecture project behind a system that is a project of its own. */
 export function linkedProjectRow(linked: LinkedGromaProject): HTMLElement {
   const link = document.createElement('a')
   link.className = 'chrome-button'
@@ -14,7 +14,7 @@ export function linkedProjectRow(linked: LinkedGromaProject): HTMLElement {
   link.style.textDecoration = 'none'
   link.style.color = 'var(--ink)'
   link.textContent = `Switch to ${linked.title} (${linked.path})`
-  return factRow('Groma project', [link])
+  return factRow('DevKit Architecture project', [link])
 }
 
 /** The mounted project that an element of a combined map comes from. */

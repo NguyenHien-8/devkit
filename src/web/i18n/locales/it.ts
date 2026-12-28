@@ -393,7 +393,7 @@ export const it = {
 	"taskDetails.dueDate": "Data di scadenza",
 	"taskDetails.references": "Riferimenti",
 	"taskDetails.noReferences": "Nessun riferimento",
-	"taskDetails.referencePlaceholder": "ID Groma, URL o percorso file",
+	"taskDetails.referencePlaceholder": "ID DevKit Architecture, URL o percorso file",
 	"taskDetails.modifiedFiles": "File modificati",
 	"taskDetails.noModifiedFiles": "Nessun file modificato",
 	"taskDetails.modifiedFilePlaceholder": "Percorso dalla radice del progetto",
@@ -768,12 +768,12 @@ export const it = {
 	"onboarding.copyPrompt": "Copia prompt agente",
 	"onboarding.copiedPrompt": "Prompt copiato",
 
-	"architecture.loadingStatus": "Verifica dello stato di Groma...",
-	"architecture.projectUnavailable": "Groma non ha trovato il progetto corrispondente.",
+	"architecture.loadingStatus": "Verifica dello stato di DevKit Architecture...",
+	"architecture.projectUnavailable": "DevKit Architecture non ha trovato il progetto corrispondente.",
 	"architecture.checkAgain": "Controlla di nuovo",
 	"architecture.setupTitle": "Configura mappa dell'architettura",
 	"architecture.setupBody":
-		"Inizializza Groma in questo progetto per analizzare il codice e fissare le attività attive di DevKit sulla mappa.",
+		"Inizializza DevKit Architecture in questo progetto per analizzare il codice e fissare le attività attive di DevKit sulla mappa.",
 	"architecture.setupAction": "Configura mappa dell'architettura",
 
 	"common.active": "Attivi",

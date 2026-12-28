@@ -49,7 +49,7 @@ export function formatRootEntry({ version, initialized, workspace, color = false
 		lines.push(commandLine("devkit workspace list", "List workspace projects and task counts"));
 		lines.push(commandLine("devkit workspace add <path>", "Add a DevKit project to this workspace"));
 		lines.push(commandLine("devkit task list", "Browse or stream tasks across all projects"));
-		lines.push(commandLine("devkit browser", "Open the workspace and optional Groma map"));
+		lines.push(commandLine("devkit browser", "Open the workspace and optional architecture map"));
 		lines.push("");
 	} else if (!initialized) {
 		lines.push("This directory is not initialized for DevKit.", "");
@@ -67,7 +67,7 @@ export function formatRootEntry({ version, initialized, workspace, color = false
 		lines.push(commandLine(renderConfiguredTaskIds("devkit task view {{TASK_ID:123}} --plain"), "Read task context"));
 		lines.push(commandLine('devkit task create "Title" -d "Description"', "Create a task"));
 		lines.push(commandLine("devkit board", "Open the TUI Kanban board"));
-		lines.push(commandLine("devkit browser", "Open the Web UI Kanban board and optional Groma map"));
+		lines.push(commandLine("devkit browser", "Open the Web UI Kanban board and optional architecture map"));
 		lines.push("");
 	}
 

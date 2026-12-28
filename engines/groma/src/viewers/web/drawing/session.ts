@@ -26,7 +26,7 @@ export type DrawingSession = ReturnType<typeof createDrawingSession>
  * stored here. Without `opened` it begins a new draft.
  */
 export function createDrawingSession(stored: StoredMap, opened?: ArchitectureDraft) {
-  // Groma may have arranged an opened draft. From here on every part has a place, so no step moves the others.
+  // DevKit Architecture may have arranged an opened draft. From here on every part has a place, so no step moves the others.
   let now: Version = opened === undefined ? { ...stored, draft: emptyDraft(drawnId(0)) }
     : { ...stored, draft: { ...opened, places: settledPlaces(stored.world, opened.id) } }
   let past: Version[] = []

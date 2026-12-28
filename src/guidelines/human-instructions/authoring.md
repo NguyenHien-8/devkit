@@ -15,12 +15,12 @@ Write tasks so a teammate or future agent can understand why the work matters an
   - Edits save here. Follow the branch named by DevKit to edit a read-only record. A label change preserves the latest status, including a deliberate reopen.
   - If a task is assigned, check the holder. To take it over, repeat the single-task assignment with `--take-over` and the printed revision. If the holder changes, check again.
   - Keep your document and decision filenames. IDs live in the YAML header. Use `devkit doc adopt --all` to review existing Markdown files. Confirm the preview to assign IDs and enable automatic IDs for future files in writable sessions.
-- **Link work to architecture with Groma**
-  - Look up the component that owns a file with `groma view src/components/CartDrawer.tsx --plain`. Use the local ID it returns or the exact project-relative file path.
+- **Link work to architecture with DevKit Architecture**
+  - Look up the component that owns a file with `devkit architecture view src/components/CartDrawer.tsx --plain`. Use the local ID it returns or the exact project-relative file path.
   - For a component called `cartdrawer`, use `devkit task create "Show the cart total" --ref cartdrawer` or `devkit task edit {{TASK_ID:123}} --add-ref cartdrawer` on an existing task.
   - For work across a whole scenario, reference its saved flow by its local ID, such as `--ref complete-a-purchase`. In the browser it opens the flow's walkthrough on the map of the project that owns the task.
   - Record each file you change with `devkit task edit {{TASK_ID:123}} --add-modified-file src/components/CartDrawer.tsx`. Files recorded earlier stay in the list.
-  - In a workspace, match paths in `devkit workspace list` and `groma project list`. Use `devkit --project <devkit-key>` and `groma --in <groma-key>` for that child. Save the local ID without the map's `project::` prefix.
+  - In a workspace, match paths in `devkit workspace list` and `devkit architecture project list`. Use `devkit --project <devkit-key>` and `devkit architecture --in <groma-key>` for that child. Save the local ID without the map's `project::` prefix.
 - **Task Questions and Answers**
   - Keep choices about one task here. For example, `devkit task ask {{TASK_ID:123}} "Which columns should this export include?"` and `devkit task answer {{TASK_ID:123}} 1 "Order ID and total."`. Repeat `task answer` to add another reply. Only the first answer closes the question. Find tasks waiting on answers with `devkit task list --needs-feedback --plain`.
 - **Docs and project decisions**

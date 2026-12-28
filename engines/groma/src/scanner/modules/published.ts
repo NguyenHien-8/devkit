@@ -55,7 +55,7 @@ export async function selectPublishedScanner(
   }
   if (!published) throw new Error(`${name}: no published stable scanner release. Ask the plugin author to publish one, then retry.`)
   if (!supportsComputer) throw new Error(`${name}: no published release supports ${host.os}/${host.cpu}. Ask the plugin author for a build for this computer.`)
-  throw new Error(`${name}: requires Groma ${newestRequirement}; this computer has ${host.groma}. Update Groma, then retry.`)
+  throw new Error(`${name}: requires Groma scanner host ${newestRequirement}; this computer has ${host.groma}. Update DevKit, then retry.`)
 }
 
 export async function publishedScannerSource(name: string, registry?: string, signal?: AbortSignal): Promise<string> {

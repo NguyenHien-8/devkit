@@ -147,6 +147,26 @@ describe("workspace browser server", () => {
 		expect((await lib.core.getTask("TASK-1"))?.questions?.[0]?.decisionId).toBe(decision.id);
 	});
 
+	it("mounts registered projects without a second membership list and keeps links under the viewer", async () => {
+		await Bun.write(join(app.entry.path, "groma/index.md"), '---\nokf_version: "0.3"\n---\n');
+		await Bun.write(
+			join(app.entry.path, "groma/project.md"),
+			"---\ntype: Groma Project\ntitle: App\ngroma:\n  profile: architecture\n---\nApp architecture\n",
+		);
+		await Bun.write(join(app.entry.path, "groma/config.json"), '{"scanners":[]}');
+		const status = await (await fetch(`${origin}/api/groma/status`)).json();
+		expect(status.projectLinks).toEqual([
+			{ devkitId: "app", gromaKey: "app" },
+			{ devkitId: "lib", gromaKey: "lib" },
+		]);
+		const base = `${origin}/plugins/groma/projects/app/`;
+		expect((await fetch(`${base}ready`)).status).toBe(204);
+		const html = await (await fetch(base)).text();
+		expect(html).toContain("/plugins/groma/projects/lib/");
+		expect(html).not.toContain("/plugins/groma/plugins/groma/");
+		expect((await fetch(`${base}world.json`)).ok).toBe(true);
+	});
+
 	it("matches Groma mounts by checkout and uses the selected map's own keys for descendants", async () => {
 		await Bun.write(join(root, "groma/config.json"), JSON.stringify({ projects: ["./app"] }));
 		await Bun.write(join(app.entry.path, "groma/config.json"), JSON.stringify({ projects: ["../lib"] }));

@@ -1,10 +1,14 @@
-import { EMPTY_WORK_SOURCE, type WorkSource } from "@groma/work-source";
+import { realpath } from "node:fs/promises";
+import { resolve } from "node:path";
+import { EMPTY_WORK_SOURCE, type WorkSource } from "@devkit/work-source";
 import { DEFAULT_STATUSES } from "../constants/index.ts";
 import { watchProjectRecords } from "../file-system/watch-project-records.ts";
+import { readWorkspaceProjects, type WorkspaceProject } from "../file-system/workspace.ts";
+import { resolveDevKitDirectory } from "../utils/devkit-directory.ts";
 import { sortTasks } from "../utils/task-sorting.ts";
 import type { Core } from "./devkit.ts";
 import { getAcceptanceCriteriaProgressCounts } from "./task-detail.ts";
-import { readWorkspaceProjectData } from "./workspace.ts";
+import { readProjectTaskList } from "./workspace.ts";
 
 export function architectureWorkSource(core: Core): WorkSource {
 	return {
@@ -35,7 +39,7 @@ export function architectureWorkSource(core: Core): WorkSource {
 			};
 		},
 		async read() {
-			const data = await readWorkspaceProjectData(core).catch(() => null);
+			const data = await readProjectTaskList(core).catch(() => null);
 			if (!data) return EMPTY_WORK_SOURCE.read();
 			const statuses = data.config.statuses?.length ? data.config.statuses : [...DEFAULT_STATUSES];
 			const defaultStatus = data.config.defaultStatus || statuses[0] || "To Do";
@@ -56,4 +60,26 @@ export function architectureWorkSource(core: Core): WorkSource {
 			return { statuses, defaultStatus, items };
 		},
 	};
+}
+
+/** Use architecture-only topology when DevKit has no workspace. */
+export async function architectureRegistry(root: string, entries?: readonly WorkspaceProject[]) {
+	if (!entries && !resolveDevKitDirectory(root).configPath) return;
+	const projects = entries ?? (await readWorkspaceProjects(root));
+	if (!projects.length) return;
+	const canonical = await realpath(root);
+	const children: WorkspaceProject[] = [];
+	const registry = new Map<string, WorkspaceProject[]>([
+		[canonical, children],
+		[resolve(root), children],
+	]);
+	const members = projects.filter((project) => !project.error && project.id !== ".");
+	const paths = new Map(members.map((project) => [project.id, project.path]));
+	for (const project of members) registry.set(project.path, []);
+	for (const project of members) {
+		const parent = project.parentId ? paths.get(project.parentId) : canonical;
+		if (parent) registry.get(parent)?.push(project);
+	}
+	const { applyTopology } = await import("@devkit/architecture");
+	return applyTopology(registry);
 }

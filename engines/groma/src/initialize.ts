@@ -48,7 +48,7 @@ async function requiredProjectName(
     : await prompts.projectName(current))
   const projectName = selected?.trim()
   if (!projectName) {
-    throw new Error('project name is required when Groma is not initialized')
+    throw new Error('project name is required when DevKit Architecture is not initialized')
   }
   return projectName
 }
@@ -59,7 +59,7 @@ async function requiredDirectory(
 ): Promise<string> {
   const directory = (supplied ?? await prompts?.directory())?.trim()
   if (!directory) {
-    throw new Error('--directory is required when Groma is not initialized')
+    throw new Error('--directory is required when DevKit Architecture is not initialized')
   }
   return directory
 }

@@ -80,7 +80,7 @@ export function revisionLines(
   focused: boolean,
 ): PaneLines {
   const lines: Line[] = [[accent(theme, ' History')], []]
-  if (!revisions?.length) return { lines: [...lines, [dim(theme, revisions ? ' No Groma revisions' : ' Reading revisions')]] }
+  if (!revisions?.length) return { lines: [...lines, [dim(theme, revisions ? ' No architecture revisions' : ' Reading revisions')]] }
   /** The date, or what became of the commit when the reader asked for it. The pane has no room for both. */
   const noteOf = ({ id, date }: GitRevision): string => {
     if (unsupported.has(id)) return 'Unsupported'
@@ -114,7 +114,7 @@ export function workListLines(
   focused: boolean,
   title = true,
 ): PaneLines {
-  const lines: Line[] = title ? [[accent(theme, ' Backlog')], []] : []
+  const lines: Line[] = title ? [[accent(theme, ' DevKit')], []] : []
   let cursor: number | undefined
   const task = (item: WorkItem): void => {
     const selected = selection.state === 'selected' && item.id === selection.taskId

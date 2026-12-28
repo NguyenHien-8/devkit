@@ -1,5 +1,5 @@
-import { EMPTY_WORK_SNAPSHOT } from '@groma/work-source'
-import type { WorkSource } from '@groma/work-source'
+import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
+import type { WorkSource } from '@devkit/work-source'
 
 import { watchArchitecture } from '../../architecture-watch.ts'
 import { assetGetResponse, assetUploadResponse } from '../../assets.ts'
@@ -113,10 +113,10 @@ export async function createWebMapSession(
   async function payloadAt(revisionId: string | null): Promise<WebPayload | Response> {
     if (revisionId === null) return payload()
     const revision = (await readRevisions()).find(candidate => candidate.id === revisionId)
-    if (revision === undefined) return new Response('Unknown Groma revision', { status: 404 })
+    if (revision === undefined) return new Response('Unknown DevKit Architecture revision', { status: 404 })
     try {
       const snapshot = await loadMap(repositoryRoot, revisions, revision)
-      if (snapshot.project === null) throw new Error('No Groma architecture in this commit')
+      if (snapshot.project === null) throw new Error('No DevKit Architecture architecture in this commit')
       return {
         generation: map.generation,
         ...snapshot,

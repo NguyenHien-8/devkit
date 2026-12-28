@@ -27,13 +27,11 @@ capture intent -> review scope -> plan -> review -> execute -> verify -> preserv
    - `devkit workspace` mounts child repositories in `devkit/config.yml` (`projects:`) so one workspace aggregates tasks, search, statistics, and boards; pass `--project <project>` to target a specific project.
 6. `devkit cleanup` moves finished tasks off the board to Completed (`devkit task list --completed`) while preserving their IDs and links, and `devkit doctor` diagnoses and repairs duplicate IDs or reports dependency defects.
 
-## Architecture with Groma
+## DevKit Architecture
 
-Open **Architecture** in `devkit browser` to see the map. Choose **Install Groma** if Groma is missing or **Upgrade Groma** if it lacks `--no-scan`. This option lets DevKit open a saved map without scanning the project.
+Run `devkit architecture init` once for a new map, then `devkit architecture scan` to refresh it. Open **Architecture** in `devkit browser`.
 
-After a manual install or upgrade, confirm that `groma web --help` lists `--no-scan`, then choose **Check again**. If the project has no map, choose **Set up architecture map**.
-
-Select an element and open **Tasks** to see related work. From a task, follow a linked element or flow back to the map. In terminal task details, press **Ctrl+G** or click **Architecture** to read saved links even without the Groma executable. **Esc** returns to the task.
+Select an element and open **Tasks** to see related work. From a task, follow a linked element or flow back to the map. In terminal task details, press **Ctrl+G** or click **Architecture** to read saved links. **Esc** returns to the task.
 
 When Git confirms a file rename, Architecture follows the move to the current component. In the browser, opening the file shows the recorded path → current path. **Copy path** and **Open in editor** use the current file. The task keeps its original references and modified files. Search with the recorded path.
 

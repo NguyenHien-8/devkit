@@ -1,3 +1,4 @@
+import { workspaceChildren } from './workspace-context.ts'
 import { readFileSync } from 'node:fs'
 import { GromaFileSystem, type GromaDirectory } from './groma-filesystem.ts'
 
@@ -18,8 +19,9 @@ function hasConfiguredProjects(filesystem: GromaFileSystem | undefined): boolean
 /** A storage folder is initialized when it holds a project bundle or lists child projects in config.json. */
 export function gromaInitialization(repositoryRoot: string): { directory?: GromaDirectory; initialized: boolean } {
   const filesystem = GromaFileSystem.find(repositoryRoot)
+  const children = workspaceChildren(repositoryRoot)
   return {
     directory: filesystem?.directory,
-    initialized: hasArchitectureBundle(filesystem) || hasConfiguredProjects(filesystem),
+    initialized: hasArchitectureBundle(filesystem) || (children ? children.length > 0 : hasConfiguredProjects(filesystem)),
   }
 }

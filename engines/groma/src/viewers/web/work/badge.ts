@@ -1,7 +1,7 @@
 import { monogram } from '../../../work/pins.ts'
 import type { WorkPin } from '../../../work/pins.ts'
 import { MARKS } from '../atoms/marks.ts'
-import { BACKLOG_MARK } from './backlog-mark.ts'
+import { DEVKIT_MARK } from './devkit-mark.ts'
 
 /** The ring's radius in the badge's 40 px box. */
 const RING_RADIUS = 18
@@ -61,7 +61,7 @@ export function fillWorkBadge(host: HTMLElement, pin: WorkPin, finishingAt?: num
   host.classList.toggle('work-done', pin.terminal)
   host.classList.toggle('work-finishing', finishing)
   host.querySelector<HTMLElement>('.face.front')!.innerHTML = pin.assignee === null
-    ? BACKLOG_MARK
+    ? DEVKIT_MARK
     : MARKS[pin.assignee.replace(/^@/, '')] ?? monogram(pin.assignee)
   host.querySelector<SVGCircleElement>('.ring .done')!.style.strokeDasharray =
     `${(pin.total === 0 ? 0 : pin.done / pin.total) * RING_LENGTH} ${RING_LENGTH}`

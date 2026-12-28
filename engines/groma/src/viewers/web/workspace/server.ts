@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type { WorkSource } from '@groma/work-source'
+import type { WorkSource } from '@devkit/work-source'
 
 import { loadAnnotatedArchitecture } from '../../../core.ts'
 import type { RepositoryInitDependencies } from '../../../init-command.ts'
@@ -14,13 +14,13 @@ import type { WorkspaceMount } from './mount.ts'
 const PROJECTS_PATH = '/projects/'
 const LINKED_SEGMENT = 'linked'
 
-function buildScopeItems(rootTitle: string, projects: readonly MountedProject[], activeKey: string): WorkspaceScopeItem[] {
+function buildScopeItems(prefix: string, rootTitle: string, projects: readonly MountedProject[], activeKey: string): WorkspaceScopeItem[] {
   if (projects.length === 0) return []
   return [
     {
       key: '',
       title: `All projects (${rootTitle})`,
-      href: '/',
+      href: prefix + '/',
       active: activeKey === '',
       found: true,
     },
@@ -28,7 +28,7 @@ function buildScopeItems(rootTitle: string, projects: readonly MountedProject[],
       key: project.key,
       title: project.title,
       ...(project.domainTitle === undefined ? {} : { domainTitle: project.domainTitle }),
-      href: `${PROJECTS_PATH}${encodeURIComponent(project.key)}/`,
+      href: `${prefix}${PROJECTS_PATH}${encodeURIComponent(project.key)}/`,
       active: project.key === activeKey,
       found: project.found,
     })),
@@ -65,11 +65,12 @@ export interface WebSiteRouter {
 
 /**
  * Serves a project or recursive superproject at `/`, any mounted subproject under `/projects/<key>/`, and any
- * declared external Groma project under `/linked/<external-id>/` (or `/projects/<key>/linked/<external-id>/`).
+ * declared external DevKit Architecture project under `/linked/<external-id>/` (or `/projects/<key>/linked/<external-id>/`).
  */
 export async function createWebSiteRouter(
   repositoryRoot: string,
   options: {
+    basePath?: string
     workSource?: WorkSource
     workSourceFor?: (root: string) => Promise<WorkSource>
     scan?: boolean
@@ -77,6 +78,8 @@ export async function createWebSiteRouter(
     themeFiles?: readonly string[]
   } = {},
 ): Promise<WebSiteRouter> {
+  const prefix = options.basePath ?? ''
+  if (prefix && !/^\/(?:[\w-]+\/)*[\w-]+$/.test(prefix)) throw new Error('Invalid architecture mount path')
   const root = path.resolve(repositoryRoot)
   const resolvedThemeFiles = options.themeFiles?.map(file => path.resolve(root, file))
   const sessionThemes = await loadThemeFiles(resolvedThemeFiles, root)
@@ -84,13 +87,13 @@ export async function createWebSiteRouter(
 
   const readScopeItems = async (activeKey: string): Promise<readonly WorkspaceScopeItem[]> => {
     const tree = await superprojectTreeIfConfigured(root)
-    return tree === undefined ? [] : buildScopeItems(tree.title, tree.allProjects, activeKey)
+    return tree === undefined ? [] : buildScopeItems(prefix, tree.title, tree.allProjects, activeKey)
   }
 
   const rootSite = await createProjectSite(root, {
     ...options,
     themeFiles: resolvedThemeFiles,
-    mount: { basePath: '', readScopeItems: () => readScopeItems('') },
+    mount: { basePath: prefix, readScopeItems: () => readScopeItems('') },
   })
 
   function cachedSite(cacheKey: string, targetRoot: string, mount: WorkspaceMount): Promise<ProjectSite> {
@@ -143,7 +146,7 @@ export async function createWebSiteRouter(
     const project = tree.allProjects.find(item => item.key === key)
     if (project === undefined) return new Response('Not found', { status: 404 })
     if (!project.found) return new Response(`Folder not found: ${project.root}`, { status: 404 })
-    const basePath = `${PROJECTS_PATH}${encodeURIComponent(project.key)}`
+    const basePath = `${prefix}${PROJECTS_PATH}${encodeURIComponent(project.key)}`
     if (inside.length === 0) {
       return new Response(null, { status: 308, headers: { Location: `${basePath}/${search}` } })
     }
@@ -152,7 +155,7 @@ export async function createWebSiteRouter(
     }
     const site = await cachedSite(`project:${project.key}`, project.root, {
       basePath,
-      workspaceUrl: '/',
+      workspaceUrl: prefix + '/',
       readScopeItems: () => readScopeItems(project.key),
     })
     return site.fetch(request)
@@ -160,9 +163,12 @@ export async function createWebSiteRouter(
 
   return {
     async fetch(request: Request): Promise<Response> {
-      const { pathname, search } = new URL(request.url)
+      const url = new URL(request.url)
+      if (!url.pathname.startsWith(prefix + '/')) return new Response('Not found', { status: 404 })
+      const pathname = url.pathname.slice(prefix.length)
+      const search = url.search
       if (pathname.startsWith(`/${LINKED_SEGMENT}/`)) {
-        return serveLinked(request, root, '/', '', pathname.slice(LINKED_SEGMENT.length + 2).split('/'), search)
+        return serveLinked(request, root, prefix + '/', prefix, pathname.slice(LINKED_SEGMENT.length + 2).split('/'), search)
       }
       if (pathname.startsWith(PROJECTS_PATH)) {
         return serveSubproject(request, pathname, search)

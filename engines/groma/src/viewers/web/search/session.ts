@@ -1,4 +1,4 @@
-import type { WorkItem } from '@groma/work-source'
+import type { WorkItem } from '@devkit/work-source'
 
 import type { AnnotatedElement, AnnotatedGroup, Point } from '../../../types.ts'
 import type { MapFrame } from '../chrome/frame.ts'

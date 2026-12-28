@@ -12,7 +12,7 @@ export function takenIds(records: ArchitectureRecords, model: ArchitectureModel)
 export function idConflict(records: ArchitectureRecords, model: ArchitectureModel, id: string): string | undefined {
   const holder = takenIds(records, model).get(id)
   if (holder !== undefined) return `id "${id}" already exists: it is ${holder}`
-  if (isReservedId(id)) return `"${id}" is reserved for a Groma document or command`
+  if (isReservedId(id)) return `"${id}" is reserved for a DevKit Architecture document or command`
   return undefined
 }
 

@@ -6,7 +6,7 @@ This folder mounts nested DevKit projects recursively via `projects` in `devkit/
 
 - Select a child with `devkit --project <key> agent-instructions` and keep that selector on each command. For example, `devkit --project <key> task list` shows the IDs to use with `devkit --project <key> task view <task-id>`.
 - Use `devkit --project .` for the workspace's own records. If a child also mounts projects, these include its descendants with `--project <key>`: task, draft, milestone, doc and decision lists, `search`, `statistics`, `task flow`, and task, doc and decision `view`. Every other command works on that child's own records.
-- For Groma, match checkout paths in `devkit workspace list` and `groma project list`. The keys can differ. Use `groma --in <groma-key> view <element-id> --plain` for a child and omit `--in` for the root. See `groma agent-instructions devkit` for linking work.
+- For DevKit Architecture, match checkout paths in `devkit workspace list` and `devkit architecture project list`. The keys can differ. Use `devkit architecture --in <groma-key> view <element-id> --plain` for a child and omit `--in` for the root. See `devkit architecture agent-instructions devkit` for linking work.
 - Aggregate reads across all mounted projects from the workspace root:
   - `devkit statistics` (`--section summary|actions|flow|portfolio`, `--days 30`, `--max-count 5`, or `--json`) aggregates pipeline flow, velocity, unblockers, and portfolio health
   - `devkit task flow --json` keeps each project's dependency steps separate.

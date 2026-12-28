@@ -4,7 +4,7 @@ import {
   type WorkItemDetails,
   type WorkSnapshot,
   type WorkSource,
-} from '@groma/work-source'
+} from '@devkit/work-source'
 
 import type { ProjectTree } from '../project-discovery.ts'
 

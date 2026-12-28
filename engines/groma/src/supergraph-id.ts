@@ -1,8 +1,8 @@
-import type { WorkItem } from '@groma/work-source'
+import type { WorkItem } from '@devkit/work-source'
 
 export const SUPERGRAPH_SEPARATOR = '::'
 
-/** Combined maps qualify task IDs with a single colon. Git and Backlog use the local ID. */
+/** Combined maps qualify task IDs with a single colon. Git and DevKit use the local ID. */
 export function localTaskId(id: string, projectKey: string | undefined): string {
   return projectKey && id.startsWith(`${projectKey}:`) ? id.slice(projectKey.length + 1) : id
 }
