@@ -2028,11 +2028,11 @@ var COMPASS_LETTER = 0.44;
 var PROJECT_META = "GROMA  /  ARCHITECTURE MAP";
 var MAX_PLATE_LINE_CHARACTERS = 80;
 var MAX_PLATE_OVERVIEW_LINES = 3;
-var corners = (rect, project) => [
-  project(rect.gx, rect.gy, 0),
-  project(rect.gx + rect.w, rect.gy, 0),
-  project(rect.gx + rect.w, rect.gy + rect.d, 0),
-  project(rect.gx, rect.gy + rect.d, 0)
+var projectedCorners = (rect, project, z = 0) => [
+  project(rect.gx, rect.gy, z),
+  project(rect.gx + rect.w, rect.gy, z),
+  project(rect.gx + rect.w, rect.gy + rect.d, z),
+  project(rect.gx, rect.gy + rect.d, z)
 ];
 function scaleOf(sheet) {
   return Math.min(MAX_SCALE, Math.max(1, Math.min(sheet.w, sheet.d) / 16));
@@ -2182,7 +2182,7 @@ function projectPlate(sheet, scale, profile, project) {
   return {
     rect,
     plate: {
-      polygon: corners(rect, project),
+      polygon: projectedCorners(rect, project),
       title: {
         origin: project(rect.gx + contentInset, rect.gy + titleTop, 0),
         lines: titleLines,
@@ -2205,7 +2205,7 @@ function projectPlate(sheet, scale, profile, project) {
         maxWidth: contentWidth
       },
       edit: {
-        polygon: corners(editRect, project),
+        polygon: projectedCorners(editRect, project),
         pencil: { origin: pencilOrigin, length: pencilLength, thickness: pencilThickness }
       }
     }
@@ -2224,7 +2224,7 @@ function projectBlueprint(sheet, profile, project) {
     w: sheet.gx + sheet.w + margin - west,
     d: sheet.d + margin + south
   };
-  const framePoints = corners(frame, project);
+  const framePoints = projectedCorners(frame, project);
   return {
     frame: framePoints,
     calibrationTicks: calibrationTicks(frame, scale, project),
@@ -2282,17 +2282,12 @@ function planeMatrix(plane, origin = { x: 0, y: 0 }, view = DEFAULT_PROJECTION) 
   const fixed = (value) => String(Math.round(value * 100) / 100);
   return `matrix(${fixed(u.x)} ${fixed(u.y)} ${fixed(v.x)} ${fixed(v.y)} ${fixed(origin.x)} ${fixed(origin.y)})`;
 }
-function corners2(rect, z, view) {
-  return [
-    project(rect.gx, rect.gy, z, view),
-    project(rect.gx + rect.w, rect.gy, z, view),
-    project(rect.gx + rect.w, rect.gy + rect.d, z, view),
-    project(rect.gx, rect.gy + rect.d, z, view)
-  ];
+function corners(rect, z, view) {
+  return projectedCorners(rect, (x, y, height) => project(x, y, height, view), z);
 }
 function boxFaces(rect, z0, z1, view = DEFAULT_PROJECTION) {
-  const [n0, e0, s0, w0] = corners2(rect, z0, view);
-  const [n1, e1, s1, w1] = corners2(rect, z1, view);
+  const [n0, e0, s0, w0] = corners(rect, z0, view);
+  const [n1, e1, s1, w1] = corners(rect, z1, view);
   const yaw = view.yaw * RAD;
   const centre = project(rect.gx + rect.w / 2, rect.gy + rect.d / 2, (z0 + z1) / 2, view);
   const walls = [];
@@ -2462,12 +2457,12 @@ function boundsOf(points) {
 function projectScene(scene, profile, view = DEFAULT_PROJECTION) {
   const islands = scene.islands.map((island) => ({
     island,
-    polygon: corners2(surfaceBody(island.rect, ISLAND_FONT), 0, view),
+    polygon: corners(surfaceBody(island.rect, ISLAND_FONT), 0, view),
     text: bandText(island.rect, [island.name.toUpperCase()], ISLAND_FONT, view, ISLAND_SPACING)
   }));
   const zones = scene.zones.map((zone) => ({
     zone,
-    polygon: corners2(surfaceBody(zone.rect, GROUP_FONT), 0, view),
+    polygon: corners(surfaceBody(zone.rect, GROUP_FONT), 0, view),
     text: bandText(zone.rect, [zone.name], GROUP_FONT, view)
   }));
   const slabs = paintOrder(scene.slabs, view).map((slab) => ({
@@ -2503,7 +2498,7 @@ function projectScene(scene, profile, view = DEFAULT_PROJECTION) {
     buildings,
     bounds: boundsOf([
       ...blueprint.frame,
-      ...[...scene.islands, ...scene.slabs, ...scene.zones].flatMap((item) => corners2(item.rect, 0, view)),
+      ...[...scene.islands, ...scene.slabs, ...scene.zones].flatMap((item) => corners(item.rect, 0, view)),
       ...buildings.flatMap((item) => item.floors.flatMap((floor) => floor.flatMap((face) => face.points)))
     ])
   };
@@ -58429,11 +58424,11 @@ function createAuthoring(data, deps) {
     return { onRead: deps.repaint, onEdit: (changes, original) => edit({ id, ...changes, original }) };
   }
   function groupWrites(id) {
-    if (!deps.live() || edit === undefined || hasNoRecord(id))
+    const writes = flowWrites(id);
+    if (!writes)
       return;
     return {
-      onRead: deps.repaint,
-      onEdit: (changes, original) => edit({ id, ...changes, original }),
+      ...writes,
       ...remove === undefined ? {} : { onRemove: () => remove({ id }) }
     };
   }
