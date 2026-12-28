@@ -57,6 +57,21 @@ export function createMilestoneActions({
 }: MilestoneActionsOptions): MilestoneActions {
 	const { screen } = ctx;
 	const handlers = new MilestoneHandlers(ctx.core);
+	function confirmChange(milestone: MilestoneToChange | undefined, action: "archive" | "delete") {
+		return run(async () => {
+			if (!milestone) return;
+			const archive = action === "archive";
+			const isConfirmed = await openConfirmPopup({
+				screen,
+				title: archive ? "Archive Milestone" : "Delete Archived Milestone",
+				message: `${archive ? "Archive" : "Permanently delete"} "${blessed.helpers.escape(milestone.title)}"?`,
+			});
+			if (!isConfirmed) return;
+			const input = { name: milestone.id };
+			const result = archive ? await handlers.archiveMilestone(input) : await handlers.deleteMilestone(input);
+			return result.message;
+		});
+	}
 	let isRunning = false;
 
 	const run = async (action: () => Promise<string | undefined>) => {
@@ -137,17 +152,7 @@ export function createMilestoneActions({
 				return message;
 			}),
 
-		archive: (milestone) =>
-			run(async () => {
-				if (!milestone) return;
-				const isConfirmed = await openConfirmPopup({
-					screen,
-					title: "Archive Milestone",
-					message: `Archive "${blessed.helpers.escape(milestone.title)}"?`,
-				});
-				if (!isConfirmed) return;
-				return (await handlers.archiveMilestone({ name: milestone.id })).message;
-			}),
+		archive: (milestone) => confirmChange(milestone, "archive"),
 
 		remove: (milestone) =>
 			run(async () => {
@@ -175,16 +180,6 @@ export function createMilestoneActions({
 				return (await handlers.restoreMilestone({ name: milestone.id })).message;
 			}),
 
-		deleteArchived: (milestone) =>
-			run(async () => {
-				if (!milestone) return;
-				const isConfirmed = await openConfirmPopup({
-					screen,
-					title: "Delete Archived Milestone",
-					message: `Permanently delete "${blessed.helpers.escape(milestone.title)}"?`,
-				});
-				if (!isConfirmed) return;
-				return (await handlers.deleteMilestone({ name: milestone.id })).message;
-			}),
+		deleteArchived: (milestone) => confirmChange(milestone, "delete"),
 	};
 }

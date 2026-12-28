@@ -136,18 +136,25 @@ function configuredScanner(
   }
 }
 
+function validatePluginEntry(entry: unknown, filename: string, section: 'themes' | 'workSources'): void {
+  const theme = section === 'themes'
+  const fields = ['id', theme ? 'source' : 'version']
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)
+    || Object.keys(entry).some(key => !fields.includes(key))) {
+    const expected = theme ? 'id, and source for a theme file' : 'only id and version'
+    throw new Error(`${filename} ${section} entries must contain ${expected}`)
+  }
+  if (!('id' in entry) || typeof entry.id !== 'string' || !pluginId.test(entry.id)) {
+    throw new Error(`${filename} ${section} id must be lowercase kebab-case`)
+  }
+}
+
 function configuredWorkSources(value: unknown, filename: string): ConfiguredWorkSource[] {
   if (value === undefined) return []
   if (!Array.isArray(value)) throw new Error(`${filename} workSources must be an array`)
   if (value.length > 1) throw new Error(`${filename} supports at most one work source; remove one before adding another`)
   return value.map(entry => {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)
-      || Object.keys(entry).some(key => !['id', 'version'].includes(key))) {
-      throw new Error(`${filename} workSources entries must contain only id and version`)
-    }
-    if (typeof entry.id !== 'string' || !pluginId.test(entry.id)) {
-      throw new Error(`${filename} workSources id must be lowercase kebab-case`)
-    }
+    validatePluginEntry(entry, filename, 'workSources')
     if (typeof entry.version !== 'string' || !exactVersion.test(entry.version)) {
       throw new Error(`${filename} workSources version must be an exact version such as 1.2.3`)
     }
@@ -159,13 +166,7 @@ function configuredThemes(value: unknown, filename: string): ConfiguredTheme[] |
   if (value === undefined) return undefined
   if (!Array.isArray(value) || value.length === 0) throw new Error(`${filename} themes must be an array with at least one theme`)
   return value.map(entry => {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)
-      || Object.keys(entry).some(key => !['id', 'source'].includes(key))) {
-      throw new Error(`${filename} themes entries must contain id, and source for a theme file`)
-    }
-    if (typeof entry.id !== 'string' || !pluginId.test(entry.id)) {
-      throw new Error(`${filename} themes id must be lowercase kebab-case`)
-    }
+    validatePluginEntry(entry, filename, 'themes')
     if (entry.id === AUTO_THEME) throw new Error(`${filename} themes id ${AUTO_THEME} is reserved for following the system appearance`)
     if (entry.source !== undefined && (typeof entry.source !== 'string' || entry.source.trim() === '')) {
       throw new Error(`${filename} themes source must be non-empty`)

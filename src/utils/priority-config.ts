@@ -1,5 +1,6 @@
 import type { DevKitConfig } from "../types/index.ts";
 import { RecordRefusedError } from "./entity-id.ts";
+import { configuredChoices } from "./list-values.ts";
 
 export const DEFAULT_PRIORITY_OPTIONS = [
 	{ label: "High", value: "high" },
@@ -26,21 +27,10 @@ export function getPriorityOptions(
 	const configuredPriorities: readonly string[] = Array.isArray(configOrPriorities)
 		? configOrPriorities
 		: ((configOrPriorities as Pick<DevKitConfig, "priorities"> | null | undefined)?.priorities ?? []);
-	const options: PriorityOption[] = [];
-	const seen = new Set<string>();
-
-	for (const entry of configuredPriorities) {
-		const label = String(entry ?? "")
-			.trim()
-			.replace(/\s+/g, " ");
-		const value = normalizePriorityValue(label);
-		if (!value || seen.has(value)) {
-			continue;
-		}
-		seen.add(value);
-		options.push({ label, value });
-	}
-
+	const options = Array.from(configuredChoices(configuredPriorities, normalizePriorityValue), ([value, label]) => ({
+		label: label.replace(/\s+/g, " "),
+		value,
+	}));
 	return options.length > 0 ? options : DEFAULT_PRIORITY_OPTIONS.map((option) => ({ ...option }));
 }
 

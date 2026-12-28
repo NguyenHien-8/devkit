@@ -51,7 +51,7 @@ groma:
 description: Reconciles scanner observations and checks for drift
 ---
 
-Reconciliation follows file ownership and Git renames while preserving curated descriptions and relationships. Analysis reports stale links and potential duplicate logic for review.
+Reconciliation follows file ownership and Git renames while preserving curated descriptions and relationships. Analysis reports stale links and potential duplicate logic for review. Identical normalized bodies are grouped directly. For near matches the engine compares both individual tokens and adjacent token pairs in order, so scattered syntax alone does not connect unrelated operations.
 
 ## Relationships
 

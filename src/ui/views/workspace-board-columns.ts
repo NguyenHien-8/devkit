@@ -8,6 +8,7 @@ import {
 	type ShownColumns,
 } from "../components/board-column.ts";
 import type { BoardView } from "../components/board-lanes.ts";
+import { closestColumn } from "../components/lane-rows.ts";
 import { formatProjectHeading } from "../task-row.ts";
 import type { BoxInterface, ElementInterface } from "../tui.ts";
 import {
@@ -80,7 +81,7 @@ function findCard(columns: CardColumn[], id: string): { column: number; card: nu
 /** The column with tasks that is closest to a column, or that column itself when no column has tasks. */
 function closestColumnWithCards(columns: CardColumn[], from: number): number {
 	const candidates = [...columns.keys()].filter((column) => columns[column]?.cards.length);
-	return candidates.sort((a, b) => Math.abs(a - from) - Math.abs(b - from))[0] ?? from;
+	return closestColumn(candidates, from) ?? from;
 }
 
 export function createCardColumnsView(options: {

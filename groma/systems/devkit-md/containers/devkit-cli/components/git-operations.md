@@ -11,6 +11,9 @@ groma:
     - scanner: typescript
       file: src/utils/github-file-url.ts
       symbol: buildGitHubFileUrl
+    - scanner: typescript
+      file: shared/git.ts
+      symbol: gitSucceeded
   technology: git CLI
 description: Runs git for auto-commits and cross-branch reads
 ---

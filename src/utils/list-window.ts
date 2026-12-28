@@ -1,5 +1,5 @@
 import type { Command } from "commander";
-import { quoteShellArgument } from "../../shared/text.ts";
+import { listPageSummary, quoteShellArgument } from "../../shared/text.ts";
 import { RecordRefusedError } from "./entity-id.ts";
 
 export { quoteShellArgument };
@@ -183,10 +183,7 @@ export function nextPageCommand(window: ListWindow, nextSkip: number): string {
 /** Names the printed range, the total, and the command for the following items; null for a complete list. */
 export function formatListWindowFooter(page: ListPage<unknown>, window: ListWindow): string | null {
 	if (!page.cut) return null;
-	const shown = page.items.length;
-	const range = shown > 0 ? `${page.skip + 1}-${page.skip + shown}` : "0";
-	const summary = `Showing ${range} of ${page.total} items.`;
-	return page.nextSkip === null ? summary : `${summary} Next: ${nextPageCommand(window, page.nextSkip)}`;
+	return listPageSummary(page, (skip) => nextPageCommand(window, skip));
 }
 
 /**

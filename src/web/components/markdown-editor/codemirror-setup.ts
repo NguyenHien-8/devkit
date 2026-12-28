@@ -2,17 +2,10 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { markdown } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, type Extension, RangeSetBuilder } from "@codemirror/state";
-import {
-	placeholder as cmPlaceholder,
-	Decoration,
-	type DecorationSet,
-	EditorView,
-	keymap,
-	ViewPlugin,
-	type ViewUpdate,
-} from "@codemirror/view";
+import { placeholder as cmPlaceholder, Decoration, type DecorationSet, EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { GFM } from "@lezer/markdown";
+import { viewportDecorations } from "../../../../shared/editor-decorations.ts";
 import { type ResolvedRecordLink, resolveRecordFromIndices } from "../../lib/record-panel";
 import type { RecordLinkIndices } from "../../utils/task-id-links";
 import { applyInlineFormat, type BlockStyleKey, detectActiveBlockStyle, readCursorPosition } from "./commands";
@@ -158,20 +151,7 @@ function buildMarkdownDecorations(view: EditorView, getContext: () => RecordReso
 }
 
 function createMarkdownDecorationPlugin(getContext: () => RecordResolverContext): Extension {
-	return ViewPlugin.fromClass(
-		class {
-			decorations: DecorationSet;
-			constructor(view: EditorView) {
-				this.decorations = buildMarkdownDecorations(view, getContext);
-			}
-			update(update: ViewUpdate) {
-				if (update.docChanged || update.viewportChanged) {
-					this.decorations = buildMarkdownDecorations(update.view, getContext);
-				}
-			}
-		},
-		{ decorations: (plugin) => plugin.decorations },
-	);
+	return viewportDecorations((view) => buildMarkdownDecorations(view, getContext));
 }
 
 export interface HoverRecordPayload {

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { $ } from "bun";
 import lockfile from "proper-lockfile";
+import { gitSucceeded } from "../../shared/git.ts";
 import type { DevKitConfig } from "../types/index.ts";
 import { buildGitHubFileUrl } from "../utils/github-file-url.ts";
 import { refreshOrigin } from "./refresh.ts";
@@ -1275,18 +1276,7 @@ export class GitOperations {
 }
 
 export async function isGitRepository(projectRoot: string): Promise<boolean> {
-	try {
-		const subprocess = Bun.spawn(["git", "rev-parse", "--git-dir"], {
-			cwd: projectRoot,
-			stdin: "ignore",
-			stdout: "ignore",
-			stderr: "ignore",
-		});
-
-		return (await subprocess.exited) === 0;
-	} catch {
-		return false;
-	}
+	return gitSucceeded(projectRoot, ["rev-parse", "--git-dir"]);
 }
 
 export async function initializeGitRepository(projectRoot: string): Promise<void> {

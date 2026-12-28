@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { mkdir, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { hasArchitecture as detectGromaBundle } from "@devkit/architecture/references";
+import { relativeDisplayPath } from "../../shared/text.ts";
 import { DEFAULT_DIRECTORIES, DEFAULT_FILES } from "../constants/index.ts";
 import { withRepositoryReads } from "../git/record-reader.ts";
 import { resolveDevKitDirectory } from "../utils/devkit-directory.ts";
@@ -54,8 +55,7 @@ function slugifyProjectId(raw: string): string {
 
 function formatRelativePath(fromRoot: string, targetPath: string): string {
 	const rel = relative(fromRoot, targetPath).replace(/\\/g, "/");
-	if (!rel) return ".";
-	return rel.startsWith(".") ? rel : `./${rel}`;
+	return relativeDisplayPath(rel);
 }
 
 function detectOwnDevKitRecords(devkitDir: string | null): boolean {

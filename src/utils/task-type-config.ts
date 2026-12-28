@@ -1,5 +1,6 @@
 import { DEFAULT_TASK_TYPES } from "../constants/index.ts";
 import type { DevKitConfig } from "../types/index.ts";
+import { configuredChoices } from "./list-values.ts";
 
 type TaskTypeConfig = Pick<DevKitConfig, "types"> | readonly string[] | null | undefined;
 
@@ -14,19 +15,7 @@ export function getTaskTypeValues(configOrTypes?: TaskTypeConfig): string[] {
 	const configuredTypes: readonly string[] = Array.isArray(configOrTypes)
 		? configOrTypes
 		: ((configOrTypes as Pick<DevKitConfig, "types"> | null | undefined)?.types ?? []);
-	const values: string[] = [];
-	const seen = new Set<string>();
-
-	for (const entry of configuredTypes) {
-		const value = String(entry ?? "").trim();
-		const normalized = normalizeTaskTypeValue(value);
-		if (!normalized || seen.has(normalized)) {
-			continue;
-		}
-		seen.add(normalized);
-		values.push(value);
-	}
-
+	const values = [...configuredChoices(configuredTypes, normalizeTaskTypeValue).values()];
 	return values.length > 0 ? values : [...DEFAULT_TASK_TYPES];
 }
 

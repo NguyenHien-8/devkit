@@ -164,15 +164,21 @@ function grams(tokens: string[]): string[] {
   return out
 }
 
-function lcsRatio(left: readonly string[], right: readonly string[]): number {
-  const n = left.length
-  const m = right.length
+/**
+ * A subsequence of individual tokens can match disconnected scaffolding (e.g.
+ * "if", "return" and the normalized parameter slots of two unrelated handlers).
+ * Also compare adjacent pairs in order: the operand next to a call, property or
+ * operator matters. Compare by index to avoid allocating a string for each pair.
+ */
+function lcsRatio(left: readonly string[], right: readonly string[], adjacent = false): number {
+  const n = adjacent ? left.length - 1 : left.length
+  const m = adjacent ? right.length - 1 : right.length
   if (n === 0 || m === 0) return 0
   let previous = new Uint16Array(m + 1)
   let current = new Uint16Array(m + 1)
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
-      current[j] = left[i - 1] === right[j - 1]
+      current[j] = left[i - 1] === right[j - 1] && (!adjacent || left[i] === right[j])
         ? previous[j - 1]! + 1
         : Math.max(previous[j]!, current[j - 1]!)
     }
@@ -253,6 +259,7 @@ function nearPair(left: Candidate, right: Candidate, leftCounts: Uint32Array, ri
     if (2 * shared / total >= NEAR_LCS) break
   }
   return lcsRatio(left.tokens, right.tokens) >= NEAR_LCS
+    && lcsRatio(left.tokens, right.tokens, true) >= NEAR_LCS
 }
 
 /** Local token numbers let every peer read the current body's counts without hashing token strings again. */

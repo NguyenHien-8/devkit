@@ -1,10 +1,11 @@
+import { trimmedValues } from "../../shared/text.ts";
 export function normalizeModifiedFileFilters(value?: string | string[]): string[] | undefined {
 	if (!value) {
 		return undefined;
 	}
 
 	const values = Array.isArray(value) ? value : [value];
-	const normalized = values.map((item) => item.trim().toLowerCase()).filter((item) => item.length > 0);
+	const normalized = trimmedValues(values).map((item) => item.toLowerCase());
 
 	return normalized.length > 0 ? normalized : undefined;
 }

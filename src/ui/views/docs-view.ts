@@ -6,16 +6,27 @@ import type { Document } from "../../types/index.ts";
 import { documentKey as docSelector } from "../../utils/document-id.ts";
 import { createListModal, type InlineActionPill } from "../components/action-bar.ts";
 import { openMultiSelectFilterPopup, textChoices } from "../components/filter-popup.ts";
-import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
 import { formatShellKeyHints } from "../footer-content.ts";
 import { getTuiTheme, tuiFg } from "../theme.ts";
-import { archiveFilters, copyRecordId, recordLifecycleActions, searchRecords } from "./record-actions.ts";
+import {
+	archiveFilters,
+	copyRecordId,
+	lifecyclePills,
+	recordIncludes,
+	recordLifecycleActions,
+	searchRecords,
+} from "./record-actions.ts";
 import { createRecordPanes } from "./record-panes.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
 
 function docMatchesSearch(doc: Document, needle: string): boolean {
-	const text = [docSelector(doc), doc.title, doc.path ?? "", ...(doc.labels ?? []), doc.rawContent ?? ""].join(" ");
-	return text.toLowerCase().includes(needle);
+	return recordIncludes(needle, [
+		docSelector(doc),
+		doc.title,
+		doc.path ?? "",
+		...(doc.labels ?? []),
+		doc.rawContent ?? "",
+	]);
 }
 
 function formatDocMarkdown(doc: Document): string {
@@ -49,7 +60,8 @@ export async function mountDocsTab(
 		actionStrip,
 		reader,
 		actionBar,
-		destroy: destroyPanes,
+		beginLoad,
+		mount,
 	} = createRecordPanes(ctx, "docs");
 	actionBar.setContent(
 		` ${tuiFg("[Tab]", theme.accentText)}Next Tab | ${tuiFg("[V]", theme.accentText)}Active/Arch | ${tuiFg("[/]", theme.accentText)}Search | ${tuiFg("[L]", theme.accentText)}Labels | ${tuiFg("[N]", theme.accentText)}New Doc | ${tuiFg("[E]", theme.accentText)}Edit | ${tuiFg("[A/R/X]", theme.accentText)}Lifecycle | ${tuiFg("[Y]", theme.accentText)}Yank | ${formatShellKeyHints(theme)}`,
@@ -98,28 +110,7 @@ export async function mountDocsTab(
 			pills.push({ id: "edit", shortcut: "E", label: "Edit", active: true, onPress: () => void handleEdit() });
 		if (caps.canAdopt)
 			pills.push({ id: "adopt", shortcut: "P", label: "Adopt", tone: "success", onPress: () => void handleAdopt() });
-		if (caps.canArchive) {
-			pills.push({
-				id: "archive",
-				shortcut: "A",
-				label: "Archive",
-				tone: "waiting",
-				onPress: () => void handleArchive(),
-			});
-		}
-		if (caps.canRestore) {
-			pills.push({
-				id: "restore",
-				shortcut: "R",
-				label: "Restore",
-				tone: "success",
-				onPress: () => void handleRestore(),
-			});
-		}
-		if (caps.canDelete) {
-			pills.push({ id: "delete", shortcut: "X", label: "Delete", tone: "danger", onPress: () => void handleDelete() });
-		}
-		pills.push({ id: "yank", shortcut: "Y", label: "Yank", onPress: () => void handleYank() });
+		pills.push(...lifecyclePills(caps, actions, handleYank));
 		actionStrip.update(pills);
 
 		reader.setMarkdown(formatDocMarkdown(selected));
@@ -127,11 +118,10 @@ export async function mountDocsTab(
 		ctx.screen.render();
 	};
 
-	let generation = 0;
 	const reload = async () => {
-		const version = ++generation;
+		const isCurrent = beginLoad();
 		const rawDocs = showArchived ? await ctx.core.listArchivedDocuments() : await ctx.core.listDocuments();
-		if (version !== generation) return;
+		if (!isCurrent()) return;
 		const labelSet = new Set<string>();
 		for (const d of rawDocs) {
 			for (const l of d.labels ?? []) labelSet.add(l);
@@ -205,26 +195,10 @@ export async function mountDocsTab(
 		});
 
 	const handleCreate = () =>
-		runModal(async () => {
-			const title = await openTextPromptPopup({
-				screen: ctx.screen,
-				title: "Create Document",
-				label: "Document title:",
-				placeholder: "Architecture Guide",
-				confirmLabel: "Create",
-			});
-			if (!title) return;
-			const created = await ctx.core.createDocumentFromInput({
-				title,
-				content: `# ${title}\n\n`,
-			});
+		actions.handleCreate((id) => {
 			showArchived = false;
-			preferredSelector = created.id;
-			ctx.onDataChanged?.();
-			await reload();
-			actionBar.showNotice(` ${tuiFg(`Created ${created.id}. Press [E] to edit in your editor.`, theme.success)}`);
+			preferredSelector = id;
 		});
-
 	const handleEdit = () =>
 		runModal(async () => {
 			const selected = currentDoc();
@@ -233,14 +207,9 @@ export async function mountDocsTab(
 				selected.kind === "file"
 					? join(ctx.core.filesystem.docsDir, selected.path)
 					: ctx.core.filesystem.contentRecordFilePath("document", selected);
-			const ok = await ctx.core.openEditor(filePath, ctx.screen);
-			preferredSelector = docSelector(selected);
-			await reload();
-			actionBar.showNotice(
-				ok
-					? ` ${tuiFg(`Saved ${docSelector(selected)}.`, theme.success)}`
-					: ` ${tuiFg("Editor exited with an error.", theme.danger)}`,
-			);
+			await actions.handleEdit(filePath, docSelector(selected), () => {
+				preferredSelector = docSelector(selected);
+			});
 		});
 
 	const handleAdopt = () =>
@@ -254,18 +223,11 @@ export async function mountDocsTab(
 			actionBar.showNotice(` ${tuiFg(`Adopted ${selected.path} as ${adopted.id}.`, theme.success)}`);
 		});
 
-	const { handleArchive, handleRestore, handleDelete } = recordLifecycleActions(
-		ctx,
-		actionBar,
-		runModal,
-		reload,
-		"document",
-		() => {
-			const selected = currentDoc();
-			if (!selected || selected.recordSource || selected.kind === "file") return undefined;
-			return selected;
-		},
-	);
+	const actions = recordLifecycleActions(ctx, actionBar, runModal, reload, "document", () => {
+		const selected = currentDoc();
+		if (!selected || selected.recordSource || selected.kind === "file") return undefined;
+		return selected;
+	});
 
 	const handleYank = async () => {
 		const selected = currentDoc();
@@ -286,6 +248,7 @@ export async function mountDocsTab(
 	keys.bind(["n", "N"], () => void handleCreate());
 	keys.bind(["e", "E"], () => void handleEdit());
 	keys.bind(["p", "P"], () => void handleAdopt());
+	const { handleArchive, handleRestore, handleDelete } = actions;
 	keys.bind(["a", "A"], () => void handleArchive());
 	keys.bind(["r", "R"], () => void handleRestore());
 	keys.bind(["x", "X"], () => void handleDelete());
@@ -302,17 +265,5 @@ export async function mountDocsTab(
 		{ emitCurrent: false },
 	);
 	await reload();
-	docList.focus();
-
-	return {
-		isModalActive: modalActive,
-		focus: () => docList.focus(),
-		onResize: () => actionBar.refresh(),
-		destroy: () => {
-			unsubscribe();
-			generation++;
-			keys.unbindAll();
-			destroyPanes();
-		},
-	};
+	return mount(keys, modalActive, unsubscribe);
 }

@@ -1,3 +1,4 @@
+import { ChevronDownIcon } from "./ui/icons.tsx";
 import type { MouseEvent } from "react";
 import type { Task } from "../../types";
 import type { SubtaskProgress } from "../../utils/task-subtasks.ts";
@@ -80,18 +81,7 @@ function SubtasksIcon() {
 
 /** Points right while closed and down while open. */
 function Chevron({ isOpen }: { isOpen: boolean }) {
-	return (
-		<svg viewBox="0 0 16 16" className="size-3 shrink-0" aria-hidden="true">
-			<path
-				d={isOpen ? "m4 6 4 4 4-4" : "m6 4 4 4-4 4"}
-				fill="none"
-				stroke="currentColor"
-				strokeWidth="1.5"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			/>
-		</svg>
-	);
+	return <ChevronDownIcon className="size-3 shrink-0" expanded={isOpen} />;
 }
 
 /** The marker after a title in the List and in a tree of subtasks: "1/3" with a chevron. */

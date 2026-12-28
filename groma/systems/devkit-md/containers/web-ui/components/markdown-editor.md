@@ -22,6 +22,11 @@ groma:
       file: src/web/components/markdown-editor/html-to-markdown.ts
     - scanner: typescript
       file: src/web/components/markdown-editor/labels.ts
+    - scanner: typescript
+      file: shared/editor-decorations.ts
+      symbol: viewportDecorations
+    - scanner: typescript
+      file: shared/markdown.ts
   technology: CodeMirror
 description: Editor for task, document and decision text with a live preview
 ---

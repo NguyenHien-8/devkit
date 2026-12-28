@@ -1,3 +1,4 @@
+import { commaValues } from '../../../../shared/text.ts'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises'
@@ -193,9 +194,7 @@ export async function readSnapshotOutlines(
 }
 
 function splitSpecTokens(raw: RevisionOptionInput | undefined): string[] {
-  if (raw === undefined) return []
-  const items = typeof raw === 'string' ? [raw] : raw
-  return items.flatMap(item => item.split(',')).map(token => token.trim()).filter(Boolean)
+  return raw === undefined ? [] : commaValues(typeof raw === 'string' ? [raw] : raw)
 }
 
 function parseRevisionSpec(raw: RevisionOptionInput | undefined): ParsedRevisionSpec | undefined {

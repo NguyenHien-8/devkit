@@ -9,13 +9,12 @@ import { formatShellKeyHints } from "../footer-content.ts";
 import { formatPriorityMarker } from "../priority-marker.ts";
 import { formatDeletionNotice, formatEditTaskOutcomeNotice } from "../task-lifecycle.ts";
 import { getTuiTheme, tuiFg } from "../theme.ts";
-import { archiveFilters, copyRecordId, searchRecords } from "./record-actions.ts";
+import { archiveFilters, copyRecordId, recordIncludes, searchRecords } from "./record-actions.ts";
 import { createRecordPanes } from "./record-panes.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
 
 function draftMatchesQuery(draft: Task, needle: string): boolean {
-	const haystack = [draft.id, draft.title, draft.description ?? "", ...(draft.labels ?? [])].join(" ");
-	return haystack.toLowerCase().includes(needle);
+	return recordIncludes(needle, [draft.id, draft.title, draft.description ?? "", ...(draft.labels ?? [])]);
 }
 
 function formatDraftMarkdown(draft: Task, archived: boolean): string {
@@ -56,7 +55,7 @@ export async function mountDraftsTab(
 		actionStrip,
 		reader,
 		actionBar,
-		destroy: destroyPanes,
+		mount,
 	} = createRecordPanes(ctx, "drafts");
 	actionBar.setContent(
 		` ${tuiFg("[Tab]", theme.accentText)}Next Tab | ${tuiFg("[V]", theme.accentText)}Active/Arch | ${tuiFg("[/]", theme.accentText)}Search | ${tuiFg("[N]", theme.accentText)}New Draft | ${tuiFg("[P]", theme.accentText)}Promote | ${tuiFg("[E]", theme.accentText)}Edit | ${tuiFg("[A/R/X]", theme.accentText)}Lifecycle | ${tuiFg("[Y]", theme.accentText)}Yank | ${formatShellKeyHints(theme)}`,
@@ -280,15 +279,5 @@ export async function mountDraftsTab(
 	keys.bind(["y", "Y"], () => void handleYank());
 
 	await reload();
-	draftList.focus();
-
-	return {
-		isModalActive: modalActive,
-		focus: () => draftList.focus(),
-		onResize: () => actionBar.refresh(),
-		destroy: () => {
-			keys.unbindAll();
-			destroyPanes();
-		},
-	};
+	return mount(keys, modalActive);
 }

@@ -1,3 +1,4 @@
+import { trimmedValues } from "../../shared/text.ts";
 import { needsFeedback } from "./task-questions.ts";
 /**
  * Task search: the single owner of the searchable-text builder, the Fuse configuration, and the
@@ -117,9 +118,7 @@ export const TASK_SEARCH_FUSE_OPTIONS: IFuseOptions<TaskSearchFields> = {
 };
 
 function toList(value: string | string[] | undefined): string[] {
-	if (!value) return [];
-	const values = Array.isArray(value) ? value : [value];
-	return values.map((item) => item.trim()).filter((item) => item.length > 0);
+	return value ? trimmedValues(Array.isArray(value) ? value : [value]) : [];
 }
 
 function toLowerList(value: string | string[] | undefined): string[] {

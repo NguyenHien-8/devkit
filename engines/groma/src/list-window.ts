@@ -1,4 +1,4 @@
-import { quoteShellArgument as quoted } from '../../../shared/text.ts'
+import { listPageSummary, quoteShellArgument as quoted } from '../../../shared/text.ts'
 import type { Command } from 'commander'
 
 /**
@@ -99,9 +99,7 @@ function nextPageCommand(command: readonly string[], nextSkip: number): string {
 /** Names the printed range, the total and the command for the following items; nothing for a complete list. */
 export function listWindowFooter(page: ListPage<unknown>, command: readonly string[]): string | undefined {
   if (page.items.length === page.total) return undefined
-  const range = page.items.length > 0 ? `${page.skip + 1}-${page.skip + page.items.length}` : '0'
-  const summary = `Showing ${range} of ${page.total} items.`
-  return page.nextSkip === null ? summary : `${summary} Next: ${nextPageCommand(command, page.nextSkip)}`
+  return listPageSummary(page, skip => nextPageCommand(command, skip))
 }
 
 /** Prints one page of items, then any closing lines, then the footer when items were left out. */

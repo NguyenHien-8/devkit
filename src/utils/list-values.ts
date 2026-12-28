@@ -1,10 +1,11 @@
+import { trimmedValues } from "../../shared/text.ts";
 /**
  * Normalize a list of string values by trimming whitespace, dropping empties, and deduplicating.
  * Returns `undefined` when the resulting list is empty so callers can skip optional updates.
  */
 export function normalizeStringList(values: string[] | undefined): string[] | undefined {
 	if (!values) return undefined;
-	const unique = Array.from(new Set(values.map((value) => String(value).trim()).filter((value) => value.length > 0)));
+	const unique = Array.from(new Set(trimmedValues(values.map(String))));
 	return unique.length > 0 ? unique : undefined;
 }
 
@@ -46,4 +47,15 @@ export function parseClearableStringList(value: unknown): string[] | undefined {
 	if (value === undefined || value === null) return undefined;
 	if (Array.isArray(value) && value.length === 0) return undefined;
 	return parseDelimitedStringList(value) ?? [];
+}
+
+/** First spelling wins, using the identity rules of each configured field. */
+export function configuredChoices(entries: readonly string[], normalize: (label: string) => string | undefined) {
+	const choices = new Map<string, string>();
+	for (const entry of entries) {
+		const label = String(entry ?? "").trim();
+		const key = normalize(label);
+		if (key && !choices.has(key)) choices.set(key, label);
+	}
+	return choices;
 }

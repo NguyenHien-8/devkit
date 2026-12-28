@@ -4,6 +4,7 @@ import { link, lstat, mkdir, open, readdir, readFile, realpath, rename, stat, un
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import lockfile from "proper-lockfile";
 import { isMap, isScalar, parseDocument as parseYamlDocument } from "yaml";
+import { trimmedValues } from "../../shared/text.ts";
 import { DEFAULT_DIRECTORIES, DEFAULT_FILES, DEFAULT_STATUSES, LEGACY_CONFIG_KEYS } from "../constants/index.ts";
 import { moveWithoutReplacing } from "../core/archived-task-move.ts";
 import { findMilestoneRestoreConflict } from "../core/milestone-lifecycle.ts";
@@ -2109,12 +2110,17 @@ export class FileSystem {
 	}
 
 	/** The source removal (and its configured Git commit) have succeeded, so the destination can forget the receipt. */
-	async finishDecisionPromotion(decision: Decision): Promise<Decision> {
-		const target = this.contentRecordFilePath("decision", decision);
+	private async finishRecordPromotion(target: string): Promise<string> {
 		const published = await readFile(target, "utf8");
 		const header = markdownHeader(published);
 		const final = patchFrontmatter(header, { promotion_pending: undefined }) + published.slice(header.length);
 		await this.writeRecordFile(target, final, target);
+		return final;
+	}
+
+	async finishDecisionPromotion(decision: Decision): Promise<Decision> {
+		const target = this.contentRecordFilePath("decision", decision);
+		const final = await this.finishRecordPromotion(target);
 		return { ...parseDecision(final), path: decision.path };
 	}
 
@@ -2217,10 +2223,7 @@ export class FileSystem {
 	/** Clear promotion_pending once source removal (and any configured Git commit) has succeeded. */
 	async finishDocumentPromotion(document: ManagedDocument): Promise<ManagedDocument> {
 		const target = this.contentRecordFilePath("document", document);
-		const published = await readFile(target, "utf8");
-		const header = markdownHeader(published);
-		const final = patchFrontmatter(header, { promotion_pending: undefined }) + published.slice(header.length);
-		await this.writeRecordFile(target, final, target);
+		const final = await this.finishRecordPromotion(target);
 		const parsed = parseDocument(final, document.path);
 		if (parsed.kind === "file") throw new Error(`Document ${document.id} lost its managed identity.`);
 		return { ...parsed, path: document.path };
@@ -3299,9 +3302,6 @@ ${description || `Milestone: ${title}`}`,
 			return undefined;
 		}
 
-		return definitionOfDone
-			.filter((item): item is string => typeof item === "string")
-			.map((item) => item.trim())
-			.filter((item) => item.length > 0);
+		return trimmedValues(definitionOfDone.filter((item): item is string => typeof item === "string"));
 	}
 }

@@ -62,6 +62,14 @@ export function dispatchShortcutToScreen(screen: ScreenInterface, token: string)
 	return true;
 }
 
+/** A transient status replaces the shortcuts, including their click targets. */
+export function renderFooterBox(box: BoxInterface, content: string, width: number, transient: boolean) {
+	const formatted = formatFooterContent(content, width);
+	box.height = formatted.height;
+	box.setContent(formatted.content);
+	return { height: formatted.height, zones: transient ? [] : parseFooterHitZones(formatted.content) };
+}
+
 /** Attach coordinate hit-tested mouse click dispatch to any footer BoxInterface. */
 export function bindClickableFooterBox(
 	footerBox: BoxInterface,
@@ -171,12 +179,10 @@ export class ActionBar {
 
 	private applyFormatted(raw: string): void {
 		const width = typeof this.screen.width === "number" ? this.screen.width : 80;
-		const formatted = formatFooterContent(raw, width);
 		const prevHeight = this.currentHeight;
-		this.currentHeight = formatted.height;
-		this.box.height = formatted.height;
-		this.box.setContent(formatted.content);
-		this.hitZones = this.transientContent ? [] : parseFooterHitZones(formatted.content);
+		const { height, zones } = renderFooterBox(this.box, raw, width, Boolean(this.transientContent));
+		this.currentHeight = height;
+		this.hitZones = zones;
 		if (prevHeight !== this.currentHeight) {
 			this.onLayoutChange?.(this.currentHeight);
 		}

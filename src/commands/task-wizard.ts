@@ -190,16 +190,7 @@ function buildPriorityPromptValues(
 			value: priority.value,
 		})),
 	];
-	if (!normalizedInitial) {
-		return { options, initial: "" };
-	}
-	if (options.some((option) => option.value === normalizedInitial)) {
-		return { options, initial: normalizedInitial };
-	}
-	return {
-		options: [{ label: `${initialPriority} (current)`, value: normalizedInitial }, ...options],
-		initial: normalizedInitial,
-	};
+	return withCurrentChoice(options, normalizedInitial, initialPriority, normalizedInitial);
 }
 
 function buildTaskTypePromptValues(
@@ -214,16 +205,7 @@ function buildTaskTypePromptValues(
 		{ label: "None", value: "", hint: "No task type" },
 		...getTaskTypeValues(types).map((type) => ({ label: type, value: type })),
 	];
-	if (!canonicalInitial) {
-		return { options, initial: "" };
-	}
-	if (options.some((option) => option.value === canonicalInitial)) {
-		return { options, initial: canonicalInitial };
-	}
-	return {
-		options: [{ label: `${initialType} (current)`, value: initialType }, ...options],
-		initial: initialType,
-	};
+	return withCurrentChoice(options, canonicalInitial, initialType, initialType);
 }
 
 function formatListInput(values?: string[]): string {
@@ -791,4 +773,9 @@ export async function runTaskEditWizard(
 	}
 
 	return updateInput;
+}
+
+function withCurrentChoice(options: PromptChoice[], initial: string, label: string, fallback: string) {
+	if (!initial || options.some((option) => option.value === initial)) return { options, initial };
+	return { options: [{ label: `${label} (current)`, value: fallback }, ...options], initial: fallback };
 }

@@ -1,5 +1,6 @@
 import { redo, undo } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
+import { markdownTableLines } from "../../../../shared/markdown.ts";
 
 export type BlockStyleKey = "p" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 export type InlineFormatKey = "bold" | "italic" | "strike" | "code";
@@ -188,14 +189,7 @@ export function insertBlockSnippet(view: EditorView | null, blockLines: string[]
 }
 
 export function buildMarkdownTable(rows: number, cols: number): string[] {
-	const safeCols = Math.max(1, Math.min(8, cols));
-	const safeRows = Math.max(2, Math.min(10, rows));
-	const header = `| ${Array.from({ length: safeCols }, (_, idx) => `Column ${idx + 1}`).join(" | ")} |`;
-	const sep = `| ${Array.from({ length: safeCols }, () => "---").join(" | ")} |`;
-	const body = Array.from({ length: safeRows - 1 }, () => {
-		return `| ${Array.from({ length: safeCols }, () => "Cell").join(" | ")} |`;
-	});
-	return [header, sep, ...body];
+	return markdownTableLines(Math.max(2, Math.min(10, rows)) - 1, cols, "Cell");
 }
 
 export function buildCalloutBlock(kind: CalloutKind): string[] {

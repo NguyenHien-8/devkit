@@ -1,3 +1,4 @@
+import { relativeProjectDirectory as normalizeRelativeDevKitDirectory } from "../../../shared/text.ts";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_INIT_CONFIG } from "../../constants/index.ts";
@@ -29,16 +30,7 @@ const INITIAL_ADVANCED_CONFIG: AdvancedInitConfig = {
 	autoOpenBrowser: DEFAULT_INIT_CONFIG.autoOpenBrowser,
 };
 
-function normalizeRelativeDevKitDirectory(value: string): string | null {
-	const trimmed = value.trim();
-	if (!trimmed) return null;
-	if (/^(?:[a-zA-Z]:)?[\\/]/.test(trimmed)) return null;
-	const normalized = trimmed.replace(/\\/g, "/").replace(/\/+$/g, "");
-	if (!normalized || normalized === "." || normalized === ".." || normalized.startsWith("../")) {
-		return null;
-	}
-	return normalized;
-}
+
 
 const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitialized }) => {
 	const { apiClient } = useBrowserAccess();

@@ -12,7 +12,7 @@ import { editTaskQuestions } from "../ui/components/task-questions.ts";
 import { TUI_TABS } from "../ui/components/top-nav.ts";
 import { getTuiTheme, setTuiColorMode, tuiFg } from "../ui/theme.ts";
 import { createProgram, createScreen, type ScreenInterface } from "../ui/tui.ts";
-import { initializeFilesystemTestProject } from "./test-utils.ts";
+import { initializeFilesystemTestProject, safeCleanup } from "./test-utils.ts";
 
 const KEY_SEQUENCES: Record<"tab" | "S-tab" | "escape" | "enter", string> = {
 	tab: "\t",
@@ -251,7 +251,8 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 
 	afterEach(async () => {
 		setTuiColorMode("auto");
-		await rm(testDir, { recursive: true, force: true });
+		core.disposeContentStore();
+		await safeCleanup(testDir);
 	});
 
 	it("adapts DevKit Teal accents across dark, light, ANSI, and NO_COLOR terminals while keeping default backgrounds", () => {
@@ -1490,9 +1491,10 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 
 			harness.click(targetCol, row);
 			await harness.waitFor(() => !harness.getText().includes("MOVE MODE"));
-			expect((await core.filesystem.loadTask(moving.task.id))?.status).toBe("In Progress");
+			// Closing the board awaits a pending write even if another render has already hidden the move footer.
 			harness.typeText("q");
 			await shell;
+			expect((await core.filesystem.loadTask(moving.task.id))?.status).toBe("In Progress");
 		} finally {
 			harness.destroy();
 		}

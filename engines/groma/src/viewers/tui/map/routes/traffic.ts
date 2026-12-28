@@ -43,14 +43,17 @@ export class Traffic {
 
   /** Whether another route arrives on a cell, and this wire does not arrive with it. */
   hidesArrowhead(cell: number, across: boolean, wire: Wire): boolean {
-    return this.on(cell).some(pass => pass.toTarget === 0
-      && (pass.route.target.key !== wire.target.key || !(across ? pass.across : pass.down)))
+    return this.hidesEndpoint(cell, across, wire, 'target')
   }
 
   /** Whether another route starts on a cell, and this wire does not start with it. */
   hidesStart(cell: number, across: boolean, wire: Wire): boolean {
-    return this.on(cell).some(pass => pass.toSource === 0
-      && (pass.route.source.key !== wire.source.key || !(across ? pass.across : pass.down)))
+    return this.hidesEndpoint(cell, across, wire, 'source')
+  }
+
+  private hidesEndpoint(cell: number, across: boolean, wire: Wire, end: 'source' | 'target'): boolean {
+    return this.on(cell).some(pass => (end === 'source' ? pass.toSource : pass.toTarget) === 0
+      && (pass.route[end].key !== wire[end].key || !(across ? pass.across : pass.down)))
   }
 
   add(route: Route): void {

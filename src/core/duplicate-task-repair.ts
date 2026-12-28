@@ -731,40 +731,11 @@ async function runStagedRepairTransaction(
 export async function applyDuplicateTaskIdRepair(
 	core: Core,
 	expectedFingerprint: string,
-	options: {
-		installFile?: (stagedPath: string, targetPath: string, index: number) => Promise<void>;
-	} = {},
+	options: RepairOptions = {},
 ): Promise<DuplicateRepairResult> {
 	return await core.withCreateLock(async () => {
 		const plan = await previewDuplicateTaskIdRepair(core);
-		if (plan.fingerprint !== expectedFingerprint) {
-			throw new Error("Duplicate task files changed after the preview. Run 'devkit doctor' again before repairing.");
-		}
-		if (!plan.repairable) {
-			throw new Error(plan.blockedReasons.join("\n") || "No duplicate task IDs are available to repair.");
-		}
-
-		const transactionId = `${process.pid}-${Date.now()}`;
-		const prepared = await prepareRepairFiles(core.filesystem.rootDir, plan.changes, transactionId);
-
-		let remainingGroups: DuplicateGroup[] = [];
-		await runStagedRepairTransaction(
-			core.filesystem.rootDir,
-			prepared,
-			async () => {
-				remainingGroups = await findLocalDuplicateTaskIds(core);
-				if (remainingGroups.length > 0) {
-					throw new Error("Repair verification still found duplicate task IDs.");
-				}
-			},
-			options.installFile,
-		);
-		return {
-			repairedFiles: plan.changes.length,
-			changes: plan.changes,
-			references: plan.references,
-			remainingGroups,
-		};
+		return applyRepairPlan(core, plan, expectedFingerprint, options, "task", () => findLocalDuplicateTaskIds(core));
 	});
 }
 
@@ -1026,45 +997,14 @@ export async function previewDuplicateContentIdRepair(core: Core): Promise<Conte
 export async function applyDuplicateContentIdRepair(
 	core: Core,
 	expectedFingerprint: string,
-	options: {
-		installFile?: (stagedPath: string, targetPath: string, index: number) => Promise<void>;
-	} = {},
+	options: RepairOptions = {},
 ): Promise<ContentDuplicateRepairResult> {
 	return await core.withCreateLock(async () => {
 		const plan = await previewDuplicateContentIdRepair(core);
-		if (plan.fingerprint !== expectedFingerprint) {
-			throw new Error(
-				"Duplicate document or decision files changed after the preview. Run 'devkit doctor' again before repairing.",
-			);
-		}
-		if (!plan.repairable) {
-			throw new Error(
-				plan.blockedReasons.join("\n") || "No duplicate document or decision IDs are available to repair.",
-			);
-		}
-
-		const transactionId = `${process.pid}-${Date.now()}-content`;
-		const prepared = await prepareRepairFiles(core.filesystem.rootDir, plan.changes, transactionId);
-
-		let remainingGroups: ContentDuplicateGroup[] = [];
-		await runStagedRepairTransaction(
-			core.filesystem.rootDir,
-			prepared,
-			async () => {
-				const config = await core.filesystem.loadConfig();
-				remainingGroups = (await findLocalDuplicateContentIds(core, config?.zeroPaddedIds)).groups;
-				if (remainingGroups.length > 0) {
-					throw new Error("Repair verification still found duplicate document or decision IDs.");
-				}
-			},
-			options.installFile,
-		);
-		return {
-			repairedFiles: plan.changes.length,
-			changes: plan.changes,
-			references: plan.references,
-			remainingGroups,
-		};
+		return applyRepairPlan(core, plan, expectedFingerprint, options, "document or decision", async () => {
+			const config = await core.filesystem.loadConfig();
+			return (await findLocalDuplicateContentIds(core, config?.zeroPaddedIds)).groups;
+		});
 	});
 }
 
@@ -1116,5 +1056,48 @@ export function combineDuplicateRepairPlans(
 		blockedReasons,
 		repairable: totalGroups > 0 && blockedReasons.length === 0,
 		fingerprint: `${taskPlan.fingerprint}:${contentPlan.fingerprint}`,
+	};
+}
+
+type RepairOptions = {
+	installFile?: (stagedPath: string, targetPath: string, index: number) => Promise<void>;
+};
+async function applyRepairPlan<Change extends DuplicateRepairChange, Group>(
+	core: Core,
+	plan: Pick<DuplicateRepairPlan, "fingerprint" | "repairable" | "blockedReasons" | "references"> & {
+		changes: Change[];
+	},
+	expectedFingerprint: string,
+	options: RepairOptions,
+	kind: "task" | "document or decision",
+	verify: () => Promise<Group[]>,
+) {
+	if (plan.fingerprint !== expectedFingerprint) {
+		throw new Error(`Duplicate ${kind} files changed after the preview. Run 'devkit doctor' again before repairing.`);
+	}
+	if (!plan.repairable) {
+		throw new Error(plan.blockedReasons.join("\n") || `No duplicate ${kind} IDs are available to repair.`);
+	}
+
+	const transactionId = `${process.pid}-${Date.now()}${kind === "task" ? "" : "-content"}`;
+	const prepared = await prepareRepairFiles(core.filesystem.rootDir, plan.changes, transactionId);
+
+	let remainingGroups: Group[] = [];
+	await runStagedRepairTransaction(
+		core.filesystem.rootDir,
+		prepared,
+		async () => {
+			remainingGroups = await verify();
+			if (remainingGroups.length > 0) {
+				throw new Error(`Repair verification still found duplicate ${kind} IDs.`);
+			}
+		},
+		options.installFile,
+	);
+	return {
+		repairedFiles: plan.changes.length,
+		changes: plan.changes,
+		references: plan.references,
+		remainingGroups,
 	};
 }

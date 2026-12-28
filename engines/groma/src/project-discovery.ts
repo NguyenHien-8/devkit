@@ -1,3 +1,4 @@
+import { relativeDisplayPath } from '../../../shared/text.ts'
 import { workspaceChildren } from './workspace-context.ts'
 import { existsSync } from 'node:fs'
 import { mkdir, realpath, stat } from 'node:fs/promises'
@@ -108,8 +109,7 @@ export async function directoryIdentity(folder: string): Promise<{ canonicalRoot
 
 function formatRelative(fromRoot: string, targetRoot: string): string {
   const rel = path.relative(fromRoot, targetRoot).split(path.sep).join('/')
-  if (rel === '') return '.'
-  return rel.startsWith('.') ? rel : `./${rel}`
+  return relativeDisplayPath(rel)
 }
 
 function assignUniqueKeys(nodes: MountedProject[]): void {

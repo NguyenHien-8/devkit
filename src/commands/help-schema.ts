@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { type Argument, type Command, Help, type Option } from "commander";
+import { trimmedValues } from "../../shared/text.ts";
 import { DEFAULT_STATUSES } from "../constants/index.ts";
 import { FileSystem } from "../file-system/operations.ts";
 import { getDecisionStatusValues } from "../utils/decision-status.ts";
@@ -216,20 +217,15 @@ function getRuntimeConfigStartDir(): string {
 	return override ? resolve(override) : process.cwd();
 }
 
-function includeDraftStatus(statuses: string[]): string[] {
-	const normalizedStatuses = normalizeStatusValues(statuses);
+function includeDraftStatus(normalizedStatuses: string[]): string[] {
 	const hasDraft = normalizedStatuses.some((status) => status.toLowerCase() === "draft");
 	return hasDraft ? normalizedStatuses : ["Draft", ...normalizedStatuses];
-}
-
-function normalizeStatusValues(statuses: string[]): string[] {
-	return statuses.map((status) => status.trim()).filter(Boolean);
 }
 
 export function getCliStatusValues(options?: { includeDraft?: boolean }): string[] {
 	const parsed = readHelpConfig(parseStatusesFromConfig);
 	const configuredStatuses = parsed?.length ? parsed : [...DEFAULT_STATUSES];
-	const normalizedStatuses = normalizeStatusValues(configuredStatuses);
+	const normalizedStatuses = trimmedValues(configuredStatuses);
 	return options?.includeDraft ? includeDraftStatus(normalizedStatuses) : normalizedStatuses;
 }
 

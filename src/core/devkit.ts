@@ -1566,28 +1566,21 @@ export class Core {
 		);
 	}
 
-	private async normalizePriority(value: string | undefined): Promise<string | undefined> {
-		if (value === undefined || value.trim() === "") {
-			return undefined;
-		}
+	private async configuredChoice(value: string, kind: "priority" | "type"): Promise<string> {
 		const config = await this.fs.loadConfig();
-		const normalized = resolvePriorityValue(value, config);
-		if (!normalized) {
-			throw new Error(`Invalid priority: ${value}. Valid values are: ${formatValidPriorityValues(config)}`);
-		}
-		return normalized;
+		const resolved = kind === "priority" ? resolvePriorityValue(value, config) : resolveTaskTypeValue(value, config);
+		if (resolved) return resolved;
+		const valid =
+			kind === "priority"
+				? `values are: ${formatValidPriorityValues(config)}`
+				: `types are: ${formatValidTaskTypeValues(config)}`;
+		throw new Error(`Invalid ${kind}: ${value}. Valid ${valid}`);
 	}
-
-	private async normalizeTaskType(value: string | undefined): Promise<string | undefined> {
-		if (value === undefined || value === "") {
-			return undefined;
-		}
-		const config = await this.fs.loadConfig();
-		const canonical = resolveTaskTypeValue(value, config);
-		if (!canonical) {
-			throw new Error(`Invalid type: ${value}. Valid types are: ${formatValidTaskTypeValues(config)}`);
-		}
-		return canonical;
+	private async normalizePriority(value: string | undefined) {
+		return value === undefined || value.trim() === "" ? undefined : this.configuredChoice(value, "priority");
+	}
+	private async normalizeTaskType(value: string | undefined) {
+		return value === undefined || value === "" ? undefined : this.configuredChoice(value, "type");
 	}
 
 	/**

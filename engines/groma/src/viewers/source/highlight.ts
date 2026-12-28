@@ -1,3 +1,4 @@
+import { basicTokenKind } from '../../../../../shared/markdown.ts'
 export type TokenKind = 'comment' | 'function' | 'keyword' | 'number' | 'string' | 'type'
 
 const keywords = new Set([
@@ -12,10 +13,8 @@ const keywords = new Set([
 const tokenPattern = /\/\/.*|\/\*.*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][\w$]*\b/g
 
 function tokenKind(token: string, rest: string): TokenKind | undefined {
-  if (token.startsWith('//') || token.startsWith('/*')) return 'comment'
-  if (/^['"`]/.test(token)) return 'string'
-  if (/^\d/.test(token)) return 'number'
-  if (keywords.has(token)) return 'keyword'
+  const basic = basicTokenKind(token, '//', keywords)
+  if (basic) return basic
   if (/^[A-Z]/.test(token)) return 'type'
   return /^\s*\(/.test(rest) ? 'function' : undefined
 }

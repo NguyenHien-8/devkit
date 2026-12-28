@@ -54,24 +54,37 @@ export function createStartupProgress() {
       for (const client of clients) client.enqueue(event(next))
     },
     response(): Response {
-      let client: ReadableStreamDefaultController<Uint8Array>
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          client = controller
-          clients.add(client)
-          if (current !== undefined) client.enqueue(event(current))
-        },
-        cancel() { clients.delete(client) },
+      return eventStreamResponse(clients, client => {
+        if (current !== undefined) client.enqueue(event(current))
       })
-      return new Response(stream, { headers: {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache',
-        Connection: 'keep-alive',
-      } })
     },
     close() {
       for (const client of clients) client.close()
       clients.clear()
     },
   }
+}
+
+type EventClient = ReadableStreamDefaultController<Uint8Array>
+
+/** Send an initial state on subscription and release the controller on disconnect. */
+export function eventStreamResponse(clients: Set<EventClient>, initialize: (client: EventClient) => void): Response {
+  let controller: ReadableStreamDefaultController<Uint8Array>
+  const stream = new ReadableStream<Uint8Array>({
+    start(next) {
+      controller = next
+      clients.add(next)
+      initialize(next)
+    },
+    cancel() {
+      clients.delete(controller)
+    },
+  })
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    },
+  })
 }

@@ -740,31 +740,31 @@ export class ApiClient {
 		return this.postJsonOnce(documentEndpoint(path, "file", "/adopt"), input);
 	}
 
+	private async writeRecord(url: string, method: "POST" | "PUT", body: unknown, failure: string) {
+		const response = await this.fetchLive(url, {
+			method,
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(body),
+		});
+		if (!response.ok) throw await toApiError(response, failure);
+		return response;
+	}
 	async updateDoc(
 		selector: string,
 		changes: Omit<DocumentUpdateInput, "id" | "selectorKind">,
 		kind: DocumentSelectorKind = "managed",
 	): Promise<Document> {
-		const response = await this.fetchLive(documentEndpoint(selector, kind), {
-			method: "PUT",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(changes),
-		});
-		if (!response.ok) {
-			throw await toApiError(response, "Failed to update document");
-		}
+		const response = await this.writeRecord(
+			documentEndpoint(selector, kind),
+			"PUT",
+			changes,
+			"Failed to update document",
+		);
 		return response.json();
 	}
 
 	async createDoc(input: DocumentCreateInput): Promise<Document> {
-		const response = await this.fetchLive(`${API_BASE}/docs`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(input),
-		});
-		if (!response.ok) {
-			throw await toApiError(response, "Failed to create document");
-		}
+		const response = await this.writeRecord(`${API_BASE}/docs`, "POST", input, "Failed to create document");
 		return response.json();
 	}
 
@@ -889,16 +889,12 @@ export class ApiClient {
 	}
 
 	async updateDecision(id: string, input: DecisionUpdateInput): Promise<void> {
-		const response = await this.fetchLive(`${API_BASE}/decisions/${encodeURIComponent(id)}`, {
-			method: "PUT",
-			headers: {
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(input),
-		});
-		if (!response.ok) {
-			throw await toApiError(response, "Failed to update decision");
-		}
+		await this.writeRecord(
+			`${API_BASE}/decisions/${encodeURIComponent(id)}`,
+			"PUT",
+			input,
+			"Failed to update decision",
+		);
 	}
 
 	async fetchWorkspaceRecordIndex(options?: {
@@ -936,16 +932,7 @@ export class ApiClient {
 	}
 
 	async createDecision(input: DecisionCreateInput): Promise<Decision> {
-		const response = await this.fetchLive(`${API_BASE}/decisions`, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(input),
-		});
-		if (!response.ok) {
-			throw await toApiError(response, "Failed to create decision");
-		}
+		const response = await this.writeRecord(`${API_BASE}/decisions`, "POST", input, "Failed to create decision");
 		return response.json();
 	}
 

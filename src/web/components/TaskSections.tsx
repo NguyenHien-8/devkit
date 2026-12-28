@@ -11,14 +11,23 @@ import MermaidMarkdown from "./MermaidMarkdown";
 import StoredDate from "./StoredDate";
 import { TaskSection } from "./TaskPageLayout";
 
-export function TaskEntryForm({ name, entry, placeholder, onSubmit }: {
+export function TaskEntryForm({ name, entry, placeholder, onAdd, isDuplicate }: {
   name: string;
   entry: string;
   placeholder?: string;
-  onSubmit: FormEventHandler<HTMLFormElement>;
+  onAdd: (value: string) => void;
+  isDuplicate?: (value: string) => boolean;
 }) {
   const { t } = useI18n();
   const inputId = useId();
+  const onSubmit: FormEventHandler<HTMLFormElement> = (event) => {
+    event.preventDefault();
+    const input = event.currentTarget.elements.namedItem(name) as HTMLInputElement;
+    const value = input.value.trim();
+    if (!value || isDuplicate?.(value)) return;
+    onAdd(value);
+    input.value = "";
+  };
   return (
     <form onSubmit={onSubmit} className="flex items-start gap-2">
       <label htmlFor={inputId} className="sr-only">{t("taskDetails.addEntry", { entry })}</label>

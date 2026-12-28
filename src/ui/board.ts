@@ -21,7 +21,7 @@ import { createTaskHierarchy } from "../utils/task-subtasks.ts";
 import { getTaskTypeValues, resolveTaskTypeValues } from "../utils/task-type-config.ts";
 import { sameTaskContent } from "../utils/task-watcher.ts";
 import { isTerminalStatus } from "../utils/terminal-status.ts";
-import { bindClickableFooterBox } from "./components/action-bar.ts";
+import { bindClickableFooterBox, renderFooterBox } from "./components/action-bar.ts";
 import { type BoardColumn, createBoardColumn, orderColumnTasks, selectedRowStyle } from "./components/board-column.ts";
 import {
 	type BoardView,
@@ -46,12 +46,7 @@ import { openTaskComposer, type TaskComposerOptions } from "./components/task-co
 import { openTaskFlow } from "./components/task-flow.ts";
 import { hasRelations, relationPreview, type TaskOutline } from "./components/task-outline.ts";
 import { openTaskYankPopup } from "./components/task-yank-popup.ts";
-import {
-	type FooterHitZone,
-	formatFooterContent,
-	getBoardFooterContent,
-	parseFooterHitZones,
-} from "./footer-content.ts";
+import { type FooterHitZone, getBoardFooterContent } from "./footer-content.ts";
 import { archiveTaskFromTui, formatArchiveNotice, formatEditTaskOutcomeNotice } from "./task-lifecycle.ts";
 import { createTaskRowFormatter } from "./task-row.ts";
 import {
@@ -595,10 +590,7 @@ export async function renderBoardTui(
 		const getTerminalWidth = () => (typeof screen.width === "number" ? screen.width : 80);
 		const getFooterHeight = () => (typeof footerBox.height === "number" ? footerBox.height : 1);
 		const setFooterContent = (content: string) => {
-			const formatted = formatFooterContent(content, getTerminalWidth());
-			footerBox.height = formatted.height;
-			footerBox.setContent(formatted.content);
-			footerZones = transientFooterContent ? [] : parseFooterHitZones(formatted.content);
+			footerZones = renderFooterBox(footerBox, content, getTerminalWidth(), Boolean(transientFooterContent)).zones;
 		};
 		bindClickableFooterBox(footerBox, screen, () => footerZones);
 

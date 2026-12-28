@@ -1,4 +1,5 @@
 import { realpath } from "node:fs/promises";
+import { commaValues } from "../../shared/text.ts";
 import { mapWorkspaceProjects, resolveSubprojectTree, type WorkspaceProject } from "../file-system/workspace.ts";
 import type {
 	Decision,
@@ -118,12 +119,7 @@ function cleanTextOption(raw: unknown): string {
 }
 
 function parseListOption(raw: unknown): string[] {
-	if (!raw) return [];
-	const values = Array.isArray(raw) ? raw : [raw];
-	return values
-		.flatMap((entry) => String(entry).split(","))
-		.map((item) => item.trim())
-		.filter(Boolean);
+	return raw ? commaValues((Array.isArray(raw) ? raw : [raw]).map(String)) : [];
 }
 
 /**
@@ -711,11 +707,9 @@ export async function resolveSuperprojectDocumentForView(
 	workspace: WorkspaceRead,
 	docSelector: string,
 ): Promise<ResolvedSuperprojectDocument> {
-	return resolveWorkspaceRecord(workspace, async (scope, core) => {
+	return resolveProjectRecord(workspace, async (core) => {
 		const document = await core.getDocument(docSelector);
-		if (!document) return null;
-		const config = await core.fs.loadConfig();
-		return { scope, projectName: scope.name ?? config?.projectName ?? scope.id, core, document };
+		return document ? { document } : null;
 	});
 }
 
@@ -734,10 +728,17 @@ export async function resolveSuperprojectDecisionForView(
 	workspace: WorkspaceRead,
 	decisionId: string,
 ): Promise<ResolvedSuperprojectDecision> {
-	return resolveWorkspaceRecord(workspace, async (scope, core) => {
+	return resolveProjectRecord(workspace, async (core) => {
 		const decision = await core.getDecisionForView(decisionId);
-		if (!decision) return null;
+		return decision ? { decision } : null;
+	});
+}
+
+function resolveProjectRecord<T extends object>(workspace: WorkspaceRead, load: (core: Core) => Promise<T | null>) {
+	return resolveWorkspaceRecord(workspace, async (scope, core) => {
+		const record = await load(core);
+		if (!record) return null;
 		const config = await core.fs.loadConfig();
-		return { scope, projectName: scope.name ?? config?.projectName ?? scope.id, core, decision };
+		return { scope, projectName: scope.name ?? config?.projectName ?? scope.id, core, ...record };
 	});
 }

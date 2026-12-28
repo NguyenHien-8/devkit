@@ -1,6 +1,6 @@
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
 
-import { sectionOfEachLine } from '../architecture-markdown.ts'
+import { withoutSections } from '../architecture-markdown.ts'
 import { buildArchitectureModel } from '../architecture-model.ts'
 import { draftRecordPath } from '../architecture-path.ts'
 import { withMovedLinks } from '../curate-rename.ts'
@@ -23,9 +23,7 @@ import { draftPageText } from './write-page.ts'
 export const UNNAMED_DRAFT = { id: 'drafted-parts', title: 'Drafted parts' }
 
 export function withoutDraftRows(source: string): string {
-  const lines = source.replaceAll('\r\n', '\n').split('\n')
-  const sections = sectionOfEachLine(lines)
-  return `${lines.filter((_, index) => sections[index] !== `## ${DRAFT_ROWS}`).join('\n').trimEnd()}\n`
+  return withoutSections(source, new Set([`## ${DRAFT_ROWS}`]))
 }
 
 /** The old records as they lead to pages. */

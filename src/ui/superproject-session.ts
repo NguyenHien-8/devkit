@@ -51,10 +51,17 @@ export async function openSubprojectUnifiedSession(
 }
 
 export async function runSuperprojectBoardTui(workspaceRoot: string, options: { milestones?: boolean }): Promise<void> {
+	await runWorkspaceView(workspaceRoot, "kanban", options.milestones);
+}
+export async function runWorkspaceView(
+	workspaceRoot: string,
+	view: "projects" | "kanban",
+	milestones?: boolean,
+): Promise<void> {
 	if (!process.stdout.isTTY) {
 		const vm = await loadWorkspaceOverviewViewModel(workspaceRoot);
 		printPlainWorkspaceOverview(vm.rootTitle, vm.rows, vm.totalRepos, vm.totalOpen, vm.totalDone, vm.totalTasks);
 		return;
 	}
-	await openSubprojectUnifiedSession(workspaceRoot, undefined, "kanban", undefined, options.milestones);
+	await openSubprojectUnifiedSession(workspaceRoot, undefined, view, undefined, milestones);
 }

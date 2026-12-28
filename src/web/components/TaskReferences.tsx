@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import { useMemo } from "react";
 import { normalizeDecisionReferenceInput } from "../../core/record-links";
 import { classifyTaskReference, type TaskReference } from "../../core/task-references";
 import type { LinkedDecisionSummary, Task } from "../../types";
@@ -119,15 +119,6 @@ function TaskDecisionsPanel({
     return map;
   }, [resolved]);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const input = event.currentTarget.elements.namedItem("decisionEntry") as HTMLInputElement;
-    const raw = input.value.trim();
-    if (!raw) return;
-    onAdd?.(raw);
-    input.value = "";
-  };
-
   function renderDecision(item: string, index: number) {
     const key = decisionReferenceKey(item);
     const summary = key ? resolvedByKey.get(key) ?? recordLinkIndices.decisions.get(key) : undefined;
@@ -180,7 +171,7 @@ function TaskDecisionsPanel({
           name="decisionEntry"
           entry={t("taskDetails.entryDecision")}
           placeholder={t("taskDetails.decisionPlaceholder")}
-          onSubmit={handleSubmit}
+          onAdd={onAdd}
         />
       )}
     </TaskSection>

@@ -127,7 +127,7 @@ export function findCard<Card>(
 function closestCell<Card>(row: LaneRow<Card> | undefined, column: number): number | undefined {
 	if (row?.kind !== "cells") return undefined;
 	const filled = [...row.cells.keys()].filter((cell) => row.cells[cell]);
-	return filled.sort((a, b) => Math.abs(a - column) - Math.abs(b - column))[0];
+	return closestColumn(filled, column);
 }
 
 /**
@@ -165,4 +165,12 @@ export function findCardBeside<Card>(rows: LaneRow<Card>[], from: Place, directi
 	const candidates = inSameLane.length > 0 ? inSameLane : beside;
 	const [closest] = candidates.sort((a, b) => a.columnsAway - b.columnsAway || a.rowsAway - b.rowsAway);
 	return closest && { row: closest.row, column: closest.column };
+}
+
+/** Prefer the first column on ties, preserving left-to-right navigation. */
+export function closestColumn(columns: readonly number[], from: number): number | undefined {
+	let best: number | undefined;
+	for (const column of columns)
+		if (best === undefined || Math.abs(column - from) < Math.abs(best - from)) best = column;
+	return best;
 }

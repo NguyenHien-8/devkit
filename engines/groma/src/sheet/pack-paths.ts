@@ -47,34 +47,23 @@ const overlapY = (a: CellRect, b: CellRect) => a.gy < b.gy + b.d && b.gy < a.gy 
 const across = (x0: number, x1: number, y: number): CellRect => ({ gx: Math.min(x0, x1), gy: y - 0.5, w: Math.abs(x1 - x0), d: 1 })
 const along = (x: number, y0: number, y1: number): CellRect => ({ gx: x - 0.5, gy: Math.min(y0, y1), w: 1, d: Math.abs(y1 - y0) })
 
-function horizontalPaths(a: CellRect, b: CellRect, link: PartnerLink): CellRect[][] {
-  const [west, east] = a.gx <= b.gx ? [a, b] : [b, a]
-  const x0 = west.gx + west.w
-  const x1 = east.gx
-  const [cw, ce] = a === west
-    ? [endpoint(a, link.own), endpoint(b, link.other)]
-    : [endpoint(b, link.other), endpoint(a, link.own)]
-  return [x0 + 0.5, (x0 + x1) / 2, x1 - 0.5].map(x => [
-    across(x0, x, cw.y), along(x, cw.y, ce.y), across(x, x1, ce.y),
-  ])
-}
-
-function verticalPaths(a: CellRect, b: CellRect, link: PartnerLink): CellRect[][] {
-  const [north, south] = a.gy <= b.gy ? [a, b] : [b, a]
-  const y0 = north.gy + north.d
-  const y1 = south.gy
-  const [cn, cs] = a === north
-    ? [endpoint(a, link.own), endpoint(b, link.other)]
-    : [endpoint(b, link.other), endpoint(a, link.own)]
-  return [y0 + 0.5, (y0 + y1) / 2, y1 - 0.5].map(y => [
-    along(cn.x, y0, y), across(cn.x, cs.x, y), along(cs.x, y, y1),
-  ])
+/** The three bends for a pair of facing edges, in the order used to break placement ties. */
+function facingPaths(a: CellRect, b: CellRect, link: PartnerLink, horizontal: boolean): CellRect[][] {
+  const first = horizontal ? a.gx <= b.gx : a.gy <= b.gy
+  const [near, far] = first ? [a, b] : [b, a]
+  const start = horizontal ? near.gx + near.w : near.gy + near.d
+  const end = horizontal ? far.gx : far.gy
+  const from = endpoint(near, first ? link.own : link.other)
+  const to = endpoint(far, first ? link.other : link.own)
+  return [start + 0.5, (start + end) / 2, end - 0.5].map(bend => horizontal
+    ? [across(start, bend, from.y), along(bend, from.y, to.y), across(bend, end, to.y)]
+    : [along(from.x, start, bend), across(from.x, to.x, bend), along(to.x, bend, end)])
 }
 
 /** The existing placement choices: three Z paths for facing siblings, or both L paths. */
 function paths(a: CellRect, b: CellRect, link: PartnerLink): CellRect[][] {
-  if (overlapY(a, b)) return horizontalPaths(a, b, link)
-  if (overlapX(a, b)) return verticalPaths(a, b, link)
+  if (overlapY(a, b)) return facingPaths(a, b, link, true)
+  if (overlapX(a, b)) return facingPaths(a, b, link, false)
   const ca = endpoint(a, link.own)
   const cb = endpoint(b, link.other)
   const ax = ca.x < cb.x ? a.gx + a.w : a.gx

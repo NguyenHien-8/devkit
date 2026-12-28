@@ -2,7 +2,7 @@ import { box, list, markdownview } from "neo-neo-bblessed";
 import { ActionBar, createInlineActionStrip } from "../components/action-bar.ts";
 import { getTuiTheme, ROUNDED_BORDER } from "../theme.ts";
 import { addScrollKeys, type BoxInterface, type ListInterface, type MarkdownViewInterface } from "../tui.ts";
-import type { ShellTabContext } from "./view-types.ts";
+import type { MountedTabController, ScopedKeyBinder, ShellTabContext } from "./view-types.ts";
 
 const layouts = {
 	docs: [" Docs ", " Document Reader ", 40],
@@ -88,6 +88,7 @@ export function createRecordPanes(ctx: ShellTabContext, tab: keyof typeof layout
 			rightPane.height = `100%-${h}`;
 		},
 	});
+	let generation = 0;
 	return {
 		leftPane,
 		filterStrip,
@@ -95,9 +96,28 @@ export function createRecordPanes(ctx: ShellTabContext, tab: keyof typeof layout
 		actionStrip,
 		reader,
 		actionBar,
-		destroy() {
-			for (const widget of [actionBar, filterStrip, actionStrip, reader, recordList, leftPane, rightPane])
-				widget.destroy();
+		beginLoad() {
+			const version = ++generation;
+			return () => version === generation;
+		},
+		mount(
+			keys: ScopedKeyBinder,
+			isModalActive: MountedTabController["isModalActive"],
+			unsubscribe?: () => void,
+		): MountedTabController {
+			recordList.focus();
+			return {
+				isModalActive,
+				focus: () => recordList.focus(),
+				onResize: () => actionBar.refresh(),
+				destroy() {
+					unsubscribe?.();
+					generation++;
+					keys.unbindAll();
+					for (const widget of [actionBar, filterStrip, actionStrip, reader, recordList, leftPane, rightPane])
+						widget.destroy();
+				},
+			};
 		},
 	};
 }

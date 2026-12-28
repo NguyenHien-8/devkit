@@ -1,3 +1,4 @@
+import { basicTokenKind } from "../../../shared/markdown.ts";
 /**
  * The light syntax coloring of the file viewer, taken from Groma's source viewer (groma src/viewers/source/
  * highlight.ts). It colors keywords, YAML field names, strings, numbers and comments. It is not a parser: it colors
@@ -172,9 +173,5 @@ function appendCodeTokens(tokens: CodeToken[], line: string, lineComment: LineCo
 }
 
 function tokenKind(token: string, lineComment: LineComment): TokenKind | undefined {
-	if (token.startsWith(lineComment) || (lineComment === "//" && token.startsWith("/*"))) return "comment";
-	if (/^['"`]/.test(token)) return "string";
-	if (/^\d/.test(token)) return "number";
-	if (KEYWORDS.has(token)) return "keyword";
-	return undefined;
+	return basicTokenKind(token, lineComment, KEYWORDS);
 }

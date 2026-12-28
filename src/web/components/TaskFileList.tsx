@@ -1,4 +1,4 @@
-import type { ComponentType, FormEvent } from "react";
+import type { ComponentType } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 import type { TaskReference } from "../../core/task-references.ts";
 import type { LinkedDocumentSummary } from "../../types";
@@ -72,17 +72,6 @@ export default function TaskFileList({
 	const { t } = useI18n();
 	const editor = useOpenInEditor();
 
-	const addEntry = (event: FormEvent<HTMLFormElement>) => {
-		event.preventDefault();
-		const input = event.currentTarget.elements.namedItem("entry") as HTMLInputElement;
-		const value = input.value.trim();
-		// Only a new entry is a change.
-		if (value && !items.some((item) => item.value === value)) {
-			onAdd?.(value);
-			input.value = "";
-		}
-	};
-
 	return (
 		<TaskSection title={title} detail={items.length > 0 && <span className="section-caption">{items.length}</span>}>
 			{items.length > 0 ? (
@@ -144,7 +133,15 @@ export default function TaskFileList({
 				<p className="text-xs text-ink-3">{emptyText}</p>
 			) : null}
 			{editor.failure && <EditorFailureNotice failure={editor.failure} onDismiss={editor.dismiss} />}
-			{onAdd && <TaskEntryForm name="entry" entry={entryName} placeholder={addPlaceholder} onSubmit={addEntry} />}
+			{onAdd && (
+				<TaskEntryForm
+					name="entry"
+					entry={entryName}
+					placeholder={addPlaceholder}
+					onAdd={onAdd}
+					isDuplicate={(value) => items.some((item) => item.value === value)}
+				/>
+			)}
 		</TaskSection>
 	);
 }

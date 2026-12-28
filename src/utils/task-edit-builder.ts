@@ -1,3 +1,4 @@
+import { trimmedValues } from "../../shared/text.ts";
 import type { TaskUpdateInput } from "../types/index.ts";
 import type { TaskEditArgs } from "../types/task-edit-args.ts";
 import { normalizeAcceptanceCriterionText } from "./acceptance-criteria.ts";
@@ -5,7 +6,7 @@ import { normalizeStringList } from "./list-values.ts";
 
 function sanitizeStringArray(values: string[] | undefined): string[] | undefined {
 	if (!values) return undefined;
-	const trimmed = values.map((value) => String(value).trim()).filter((value) => value.length > 0);
+	const trimmed = trimmedValues(values.map(String));
 	return trimmed.length > 0 ? trimmed : undefined;
 }
 

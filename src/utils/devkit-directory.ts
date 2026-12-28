@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { parseDocument } from "yaml";
+import { relativeProjectDirectory } from "../../shared/text.ts";
 import { DEFAULT_DIRECTORIES, DEFAULT_FILES, LEGACY_CONFIG_KEYS } from "../constants/index.ts";
 
 export type DevKitDirectorySource = "devkit" | ".devkit" | "custom";
@@ -188,22 +189,7 @@ export function resolveDevKitDirectoryFromRootConfig(
 }
 
 export function normalizeProjectDevKitDirectory(value: string | null | undefined): string | null {
-	const trimmed = String(value ?? "").trim();
-	if (!trimmed) {
-		return null;
-	}
-	if (/^(?:[a-zA-Z]:)?[\\/]/.test(trimmed)) {
-		return null;
-	}
-
-	const normalized = normalize(trimmed).replace(/\\/g, "/").replace(/\/+$/g, "");
-	if (!normalized || normalized === ".") {
-		return null;
-	}
-	if (normalized === ".." || normalized.startsWith("../")) {
-		return null;
-	}
-	return normalized;
+	return relativeProjectDirectory(String(value ?? ""), normalize);
 }
 
 /** A root config without a folder choice may select a built-in folder that a workspace is about to create. */

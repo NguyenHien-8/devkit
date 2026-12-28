@@ -1,3 +1,4 @@
+import { eventStreamResponse } from './startup/progress.ts'
 import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
 import type { WorkSource } from '@devkit/work-source'
 
@@ -370,24 +371,9 @@ export async function createWebMapSession(
   }
 
   function eventsResponse(): Response {
-    let controller: ReadableStreamDefaultController<Uint8Array>
-    const stream = new ReadableStream<Uint8Array>({
-      start(next) {
-        controller = next
-        clients.add(next)
-        next.enqueue(worldEvent())
-        if (workState.workGeneration > 0) next.enqueue(workEvent())
-      },
-      cancel() {
-        clients.delete(controller)
-      },
-    })
-    return new Response(stream, {
-      headers: {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache',
-        Connection: 'keep-alive',
-      },
+    return eventStreamResponse(clients, next => {
+      next.enqueue(worldEvent())
+      if (workState.workGeneration > 0) next.enqueue(workEvent())
     })
   }
 

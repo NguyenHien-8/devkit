@@ -1,3 +1,4 @@
+import { ChevronDownIcon } from "./ui/icons.tsx";
 /**
  * What the Milestones page of a project (MilestonesPage) and the page All milestones of a workspace (WorkspaceMilestones)
  * show in the same way: the folded groups for completed and archived milestones, due dates, and the actions.
@@ -60,15 +61,7 @@ export function GroupBar({ name, count, isOpen, onToggle, controls, summary, act
 }
 
 function Chevron({ isOpen }: { isOpen: boolean }) {
-	return (
-		<svg
-			viewBox="0 0 16 16"
-			className={`size-3.5 shrink-0 text-ink-3 transition-transform ${isOpen ? "" : "-rotate-90"}`}
-			aria-hidden="true"
-		>
-			<path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-		</svg>
-	);
+	return <ChevronDownIcon className={`size-3.5 shrink-0 text-ink-3 transition-transform ${isOpen ? "" : "-rotate-90"}`} />;
 }
 
 interface FoldedGroupProps extends Omit<GroupBarProps, "controls" | "summary" | "actions"> {

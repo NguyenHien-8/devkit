@@ -1,3 +1,4 @@
+import { viewportDecorations } from '../../../../../../shared/editor-decorations.ts'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
@@ -5,11 +6,9 @@ import { RangeSetBuilder, type Extension } from '@codemirror/state'
 import {
   Decoration,
   EditorView,
-  ViewPlugin,
   keymap,
   placeholder as cmPlaceholder,
   type DecorationSet,
-  type ViewUpdate,
 } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { GFM } from '@lezer/markdown'
@@ -141,20 +140,7 @@ function buildEditorDecorations(
 }
 
 function createDecorationPlugin(getLookup: () => ReadonlyMap<string, MarkdownRecordTarget>) {
-  return ViewPlugin.fromClass(
-    class {
-      decorations: DecorationSet
-      constructor(view: EditorView) {
-        this.decorations = buildEditorDecorations(view, getLookup())
-      }
-      update(update: ViewUpdate): void {
-        if (update.docChanged || update.viewportChanged) {
-          this.decorations = buildEditorDecorations(update.view, getLookup())
-        }
-      }
-    },
-    { decorations: instance => instance.decorations },
-  )
+  return viewportDecorations(view => buildEditorDecorations(view, getLookup()))
 }
 
 function extractMediaFiles(files: FileList | null | undefined): File[] {

@@ -725,20 +725,20 @@ describe("duplicate task repair", () => {
 		}
 	});
 
-	it.skipIf(process.platform === "win32")("blocks repair when a reference file cannot be read", async () => {
+	it("blocks repair when a reference file cannot be read", async () => {
 		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
 		await writeTask(core.filesystem.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
 		const docsDir = join(core.filesystem.devkitDir, "docs");
 		const unreadablePath = join(docsDir, "unreadable.md");
 		await mkdir(docsDir, { recursive: true });
 		await Bun.write(unreadablePath, "See TASK-1");
-		await chmod(unreadablePath, 0o000);
+		const release = await preventRead(unreadablePath);
 
 		const plan = await (async () => {
 			try {
 				return await core.previewDuplicateTaskIdRepair();
 			} finally {
-				await chmod(unreadablePath, 0o600);
+				await release();
 			}
 		})();
 
@@ -747,3 +747,40 @@ describe("duplicate task repair", () => {
 		expect(plan.blockedReasons.join("\n")).toContain("Reference scan could not read devkit/docs/unreadable.md");
 	});
 });
+
+/** Windows ignores POSIX read bits. Hold only this test file open with sharing disabled. */
+async function preventRead(path: string) {
+	if (!isWindows()) {
+		await chmod(path, 0o000);
+		return () => chmod(path, 0o600);
+	}
+	const lock = Bun.spawn(
+		[
+			"powershell.exe",
+			"-NoProfile",
+			"-NonInteractive",
+			"-Command",
+			"$ErrorActionPreference = 'Stop'; $file = [IO.File]::Open($env:DEVKIT_LOCK_FIXTURE, 'Open', 'Read', 'None'); try { [Console]::WriteLine('locked'); [Console]::ReadLine() | Out-Null } finally { $file.Dispose() }",
+		],
+		{
+			env: { ...process.env, DEVKIT_LOCK_FIXTURE: path },
+			stdin: "pipe",
+			stdout: "pipe",
+			stderr: "inherit",
+			windowsHide: true,
+		},
+	);
+	const release = async () => {
+		lock.stdin.end();
+		await lock.exited;
+	};
+	try {
+		const ready = await lock.stdout.getReader().read();
+		if (ready.done || !new TextDecoder().decode(ready.value).startsWith("locked"))
+			throw new Error("Could not lock the reference fixture");
+		return release;
+	} catch (error) {
+		await release();
+		throw error;
+	}
+}

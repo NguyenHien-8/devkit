@@ -102,48 +102,45 @@ export function useMilestoneActions({ apiClient, milestones, onChanged }: Milest
 		);
 	};
 
-	const archive = async (milestone: EditableMilestone) => {
-		if (!window.confirm(t("milestones.confirmArchive", { name: milestone.title }))) return;
-
-		setArchiving(milestone);
+	async function changeMilestone(
+		milestone: EditableMilestone,
+		action: "archive" | "restore" | "delete",
+		confirmation: string,
+		change: () => Promise<string>,
+	) {
+		if (!window.confirm(confirmation)) return;
+		if (action === "archive") setArchiving(milestone);
+		else setArchivedBusyId(milestone.id);
 		try {
+			await finish(await change());
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Failed to " + action + " milestone.");
+		} finally {
+			if (action === "archive") setArchiving(null);
+			else setArchivedBusyId(null);
+		}
+	}
+
+	const archive = async (milestone: EditableMilestone) =>
+		changeMilestone(milestone, "archive", t("milestones.confirmArchive", { name: milestone.title }), async () => {
 			await apiClient.archiveMilestone(milestone.id);
-			await finish(t("milestones.archivedSuccess", { name: milestone.title }));
-		} catch (err) {
-			setError(err instanceof Error ? err.message : "Failed to archive milestone.");
-		} finally {
-			setArchiving(null);
-		}
-	};
+			return t("milestones.archivedSuccess", { name: milestone.title });
+		});
 
-	const restore = async (milestone: EditableMilestone) => {
-		if (!window.confirm(t("milestones.confirmRestore", { name: milestone.title }))) return;
-		setArchivedBusyId(milestone.id);
-		try {
+	const restore = async (milestone: EditableMilestone) =>
+		changeMilestone(milestone, "restore", t("milestones.confirmRestore", { name: milestone.title }), async () => {
 			await apiClient.restoreMilestone(milestone.id);
-			await finish(t("milestones.restoredSuccess", { name: milestone.title }));
-		} catch (err) {
-			setError(err instanceof Error ? err.message : "Failed to restore milestone.");
-		} finally {
-			setArchivedBusyId(null);
-		}
-	};
+			return t("milestones.restoredSuccess", { name: milestone.title });
+		});
 
-	const deleteArchived = async (milestone: EditableMilestone) => {
-		if (!window.confirm(t("recordArchive.confirmDelete", { title: milestone.title }))) return;
-		setArchivedBusyId(milestone.id);
-		try {
+	const deleteArchived = async (milestone: EditableMilestone) =>
+		changeMilestone(milestone, "delete", t("recordArchive.confirmDelete", { title: milestone.title }), async () => {
 			const report = await apiClient.deleteMilestone(milestone.id);
 			// The tasks and drafts that lost the milestone are named in the same words as the CLI uses.
 			const cleanup = formatVacatedIdCleanupMessage(milestone.id, report);
 			const deleted = t("milestones.deletedSuccess", { name: milestone.title });
-			await finish(cleanup ? `${deleted}\n${cleanup}` : deleted);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : "Failed to delete milestone.");
-		} finally {
-			setArchivedBusyId(null);
-		}
-	};
+			return cleanup ? `${deleted}\n${cleanup}` : deleted;
+		});
 
 	const notices = (
 		<>

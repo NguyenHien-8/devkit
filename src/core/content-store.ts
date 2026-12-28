@@ -213,16 +213,18 @@ export class ContentStore {
 		return this.initialized;
 	}
 
-	async refreshTasks(): Promise<void> {
+	private async refreshRoot(refresh: (epoch: number) => Promise<void>): Promise<void> {
 		this.assertOpen();
 		if (!this.initialized) {
 			await this.ensureInitialized();
 			return;
 		}
 		const epoch = this.rootWatcherEpoch;
-		await this.enqueueRoot(epoch, async () => {
-			await this.refreshTasksFromDisk(undefined, epoch);
-		});
+		await this.enqueueRoot(epoch, () => refresh(epoch));
+	}
+
+	async refreshTasks(): Promise<void> {
+		await this.refreshRoot((epoch) => this.refreshTasksFromDisk(undefined, epoch));
 	}
 
 	/** A branch change can affect the library as well as tasks, even if a task event was already sent. */
@@ -232,13 +234,7 @@ export class ContentStore {
 	}
 
 	async refreshContentRecords(): Promise<void> {
-		this.assertOpen();
-		if (!this.initialized) {
-			await this.ensureInitialized();
-			return;
-		}
-		const epoch = this.rootWatcherEpoch;
-		await this.enqueueRoot(epoch, async () => {
+		await this.refreshRoot(async (epoch) => {
 			await this.refreshDocumentsFromDisk(undefined, epoch);
 			await this.refreshDecisionsFromDisk(undefined, epoch);
 		});
@@ -1465,14 +1461,16 @@ export class ContentStore {
 		this.filesystem.saveDocument = (async (document: Document, subPath = "") => {
 			const owner: PublicationOwner = { root: this.currentRoot() };
 			const result = await originalSaveDocument.call(this.filesystem, document, subPath);
-			await this.handleDocumentWrite(document.id, owner);
+			const id = document.id;
+			await this.handleRecordWrite(owner, () => this.updateDocumentFromDisk(id, owner));
 			return result;
 		}) as FileSystem["saveDocument"];
 
 		this.filesystem.saveDecision = (async (decision: Decision) => {
 			const owner: PublicationOwner = { root: this.currentRoot() };
 			const result = await originalSaveDecision.call(this.filesystem, decision);
-			await this.handleDecisionWrite(decision.id, owner);
+			const id = decision.id;
+			await this.handleRecordWrite(owner, () => this.updateDecisionFromDisk(id, owner));
 			return result;
 		}) as FileSystem["saveDecision"];
 
@@ -1483,13 +1481,9 @@ export class ContentStore {
 		};
 	}
 
-	private async handleDocumentWrite(documentId: string, owner: PublicationOwner): Promise<void> {
-		if (!this.canPublishContent() || !this.isPublicationOwnerCurrent(owner)) {
-			return;
-		}
-		await this.enqueuePublication(owner, async () => {
-			await this.updateDocumentFromDisk(documentId, owner);
-		});
+	private async handleRecordWrite(owner: PublicationOwner, update: () => Promise<void>): Promise<void> {
+		if (!this.canPublishContent() || !this.isPublicationOwnerCurrent(owner)) return;
+		await this.enqueuePublication(owner, update);
 	}
 
 	private hasRecordChanged<T extends Document | Decision>(previous: T, next: T): boolean {
@@ -1862,15 +1856,6 @@ export class ContentStore {
 				)
 				.sort((left, right) => left.localeCompare(right));
 		return JSON.stringify(serialize(this.branchTaskStateEntries)) !== JSON.stringify(serialize(nextEntries));
-	}
-
-	private async handleDecisionWrite(decisionId: string, owner: PublicationOwner): Promise<void> {
-		if (!this.canPublishContent() || !this.isPublicationOwnerCurrent(owner)) {
-			return;
-		}
-		await this.enqueuePublication(owner, async () => {
-			await this.updateDecisionFromDisk(decisionId, owner);
-		});
 	}
 
 	private async updateTaskFromDisk(

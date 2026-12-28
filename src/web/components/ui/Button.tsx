@@ -50,7 +50,7 @@ export function Button({
 	);
 }
 
-export interface ButtonLinkProps extends LinkProps {
+interface LinkStyle {
 	variant?: ButtonVariant;
 	size?: ControlSize;
 	active?: boolean;
@@ -59,7 +59,10 @@ export interface ButtonLinkProps extends LinkProps {
 	ref?: Ref<HTMLAnchorElement>;
 }
 
-export function ButtonLink({
+export type ButtonLinkProps = LinkProps & LinkStyle;
+export type ButtonAnchorProps = AnchorHTMLAttributes<HTMLAnchorElement> & LinkStyle;
+
+function styledLinkProps<T extends ButtonLinkProps | ButtonAnchorProps>({
 	variant = "secondary",
 	size = "md",
 	active = false,
@@ -67,53 +70,21 @@ export function ButtonLink({
 	trailingIcon,
 	className,
 	children,
-	ref,
 	...rest
-}: ButtonLinkProps) {
-	return (
-		<Link
-			ref={ref}
-			className={buttonClass({ variant, size, active, className })}
-			{...rest}
-		>
-			{leadingIcon}
-			{children}
-			{trailingIcon}
-		</Link>
-	);
+}: T) {
+	return {
+		...rest,
+		className: buttonClass({ variant, size, active, className }),
+		children: <>{leadingIcon}{children}{trailingIcon}</>,
+	};
 }
 
-export interface ButtonAnchorProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
-	variant?: ButtonVariant;
-	size?: ControlSize;
-	active?: boolean;
-	leadingIcon?: ReactNode;
-	trailingIcon?: ReactNode;
-	ref?: Ref<HTMLAnchorElement>;
+export function ButtonLink(props: ButtonLinkProps) {
+	return <Link {...styledLinkProps(props)} />;
 }
 
-export function ButtonAnchor({
-	variant = "secondary",
-	size = "md",
-	active = false,
-	leadingIcon,
-	trailingIcon,
-	className,
-	children,
-	ref,
-	...rest
-}: ButtonAnchorProps) {
-	return (
-		<a
-			ref={ref}
-			className={buttonClass({ variant, size, active, className })}
-			{...rest}
-		>
-			{leadingIcon}
-			{children}
-			{trailingIcon}
-		</a>
-	);
+export function ButtonAnchor(props: ButtonAnchorProps) {
+	return <a {...styledLinkProps(props)} />;
 }
 
 export default Button;

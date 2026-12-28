@@ -50,6 +50,7 @@ import {
 	createInlineActionStrip,
 	type InlineActionPill,
 	type InlineActionStrip,
+	renderFooterBox,
 } from "./components/action-bar.ts";
 import { openConfirmPopup } from "./components/confirm-popup.ts";
 import {
@@ -74,12 +75,7 @@ import { openTaskFlow } from "./components/task-flow.ts";
 import { hasRelations, openTaskOutline, relationPreview, type TaskOutline } from "./components/task-outline.ts";
 import { editTaskQuestions } from "./components/task-questions.ts";
 import { openTaskYankPopup } from "./components/task-yank-popup.ts";
-import {
-	type FooterHitZone,
-	formatFooterContent,
-	getTaskListFooterContent,
-	parseFooterHitZones,
-} from "./footer-content.ts";
+import { type FooterHitZone, getTaskListFooterContent } from "./footer-content.ts";
 import { formatHeading } from "./heading.ts";
 import { createLoadingScreen } from "./loading.ts";
 import { formatPriorityMarker } from "./priority-marker.ts";
@@ -708,10 +704,7 @@ export async function viewTaskEnhanced(
 	}
 
 	function setHelpBarContent(content: string) {
-		const formatted = formatFooterContent(content, getTerminalWidth());
-		helpBar.height = formatted.height;
-		helpBar.setContent(formatted.content);
-		helpZones = transientHelpContent ? [] : parseFooterHitZones(formatted.content);
+		helpZones = renderFooterBox(helpBar, content, getTerminalWidth(), Boolean(transientHelpContent)).zones;
 		syncPaneLayout();
 	}
 	bindClickableFooterBox(helpBar, screen, () => helpZones);

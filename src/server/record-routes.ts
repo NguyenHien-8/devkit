@@ -244,21 +244,24 @@ export class BrowserRecords {
 		}
 	}
 
-	private async handleGetDoc(docId: string, selectorKind: DocumentSelectorKind = "managed"): Promise<Response> {
+	private async readRecordDetail(
+		kind: "Document" | "Decision",
+		read: (core: Core) => Promise<object | null>,
+	): Promise<Response> {
 		try {
-			const core = await this.getCore();
-			const detail = await core.getDocumentDetail(docId, selectorKind);
-			if (!detail) {
-				return Response.json({ error: "Document not found" }, { status: 404 });
-			}
-			return Response.json({
-				...detail.document,
-				capabilities: detail.capabilities,
-				referencedBy: detail.referencedBy,
-			});
+			const detail = await read(await this.getCore());
+			return detail ? Response.json(detail) : Response.json({ error: `${kind} not found` }, { status: 404 });
 		} catch (error) {
-			return failedReadResponse(error, "Error loading document");
+			return failedReadResponse(error, `Error loading ${kind.toLowerCase()}`);
 		}
+	}
+	private handleGetDoc(docId: string, selectorKind: DocumentSelectorKind = "managed"): Promise<Response> {
+		return this.readRecordDetail("Document", async (core) => {
+			const detail = await core.getDocumentDetail(docId, selectorKind);
+			return detail
+				? { ...detail.document, capabilities: detail.capabilities, referencedBy: detail.referencedBy }
+				: null;
+		});
 	}
 
 	private async handleCreateDoc(req: Request): Promise<Response> {
@@ -365,22 +368,18 @@ export class BrowserRecords {
 		}
 	}
 
-	private async handleGetDecision(decisionId: string): Promise<Response> {
-		try {
-			const core = await this.getCore();
+	private handleGetDecision(decisionId: string): Promise<Response> {
+		return this.readRecordDetail("Decision", async (core) => {
 			const detail = await core.getDecisionDetail(decisionId);
-			if (!detail) {
-				return Response.json({ error: "Decision not found" }, { status: 404 });
-			}
-			return Response.json({
-				...detail.decision,
-				capabilities: detail.capabilities,
-				lineage: detail.lineage,
-				referencedBy: detail.referencedBy,
-			});
-		} catch (error) {
-			return failedReadResponse(error, "Error loading decision");
-		}
+			return detail
+				? {
+						...detail.decision,
+						capabilities: detail.capabilities,
+						lineage: detail.lineage,
+						referencedBy: detail.referencedBy,
+					}
+				: null;
+		});
 	}
 
 	private async handleCreateDecision(req: Request): Promise<Response> {

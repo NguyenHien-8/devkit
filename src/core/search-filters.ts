@@ -24,10 +24,12 @@ export function configuredWorkflowStatuses(config?: DevKitConfig | null): string
 /** The allowed statuses `values` name, in their configured spelling. */
 function canonicalStatusFilter(allowedStatuses: string[], values: string[], optionName: string): string[] {
 	const { values: canonicalStatuses, invalid, validStatuses } = resolveConfiguredStatuses(values, allowedStatuses);
-	if (invalid.length > 0) {
-		refuse(`Invalid ${optionName}: ${invalid.join(", ")}. Valid statuses are: ${formatValidStatuses(validStatuses)}`);
-	}
-	return canonicalStatuses;
+	return checkedFilter(
+		optionName,
+		canonicalStatuses,
+		invalid,
+		() => `statuses are: ${formatValidStatuses(validStatuses)}`,
+	);
 }
 
 /**
@@ -53,10 +55,7 @@ export function parseStatusFilters(
 /** The configured task types `values` name, in their configured spelling. */
 export function canonicalTaskTypes(config: DevKitConfig | null, values: string[], optionName: string): string[] {
 	const { values: canonicalTypes, invalid } = resolveTaskTypeValues(values, config);
-	if (invalid.length > 0) {
-		refuse(`Invalid ${optionName}: ${invalid.join(", ")}. Valid types are: ${formatValidTaskTypeValues(config)}`);
-	}
-	return canonicalTypes;
+	return checkedFilter(optionName, canonicalTypes, invalid, () => `types are: ${formatValidTaskTypeValues(config)}`);
 }
 
 export interface SearchCommandOptions {
@@ -167,4 +166,9 @@ export function searchQueryForBrowser(
 	const statuses = parseDelimitedStringList(status) ?? [];
 	if (statuses.length > 0) query.filters.status = statuses;
 	return query;
+}
+
+function checkedFilter(name: string, values: string[], invalid: string[], valid: () => string): string[] {
+	if (invalid.length) refuse(`Invalid ${name}: ${invalid.join(", ")}. Valid ${valid()}`);
+	return values;
 }

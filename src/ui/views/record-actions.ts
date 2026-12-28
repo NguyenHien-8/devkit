@@ -59,6 +59,33 @@ export function recordLifecycleActions(
 		await reload();
 	}
 	return {
+		handleEdit: async (filePath: string, id: string, select: () => void) => {
+			const ok = await ctx.core.openEditor(filePath, ctx.screen);
+			select();
+			if (kind === "decision") ctx.onDataChanged?.();
+			await reload();
+			actionBar.showNotice(
+				ok ? ` ${tuiFg(`Saved ${id}.`, theme.success)}` : ` ${tuiFg("Editor exited with an error.", theme.danger)}`,
+			);
+		},
+		handleCreate: (select: (id: string) => void) =>
+			runModal(async () => {
+				const name = await openTextPromptPopup({
+					screen: ctx.screen,
+					title: `Create ${title}`,
+					label: `${title} title:`,
+					placeholder: kind === "document" ? "Architecture Guide" : "Use rounded borders in TUI",
+					confirmLabel: "Create",
+				});
+				if (!name) return;
+				const created =
+					kind === "document"
+						? await ctx.core.createDocumentFromInput({ title: name, content: `# ${name}\n\n` })
+						: await ctx.core.createDecisionFromInput({ title: name });
+				select(created.id);
+				await refresh();
+				actionBar.showNotice(` ${tuiFg(`Created ${created.id}. Press [E] to edit in your editor.`, theme.success)}`);
+			}),
 		handleArchive: () =>
 			runModal(async () => {
 				const selected = selectedRecord();
@@ -100,4 +127,40 @@ export function recordLifecycleActions(
 				);
 			}),
 	};
+}
+
+export function lifecyclePills(
+	caps: { canArchive: boolean; canRestore: boolean; canDelete: boolean },
+	actions: ReturnType<typeof recordLifecycleActions>,
+	handleYank: () => unknown,
+): InlineActionPill[] {
+	const { handleArchive, handleRestore, handleDelete } = actions;
+	const pills: InlineActionPill[] = [];
+	if (caps.canArchive) {
+		pills.push({
+			id: "archive",
+			shortcut: "A",
+			label: "Archive",
+			tone: "waiting",
+			onPress: () => void handleArchive(),
+		});
+	}
+	if (caps.canRestore) {
+		pills.push({
+			id: "restore",
+			shortcut: "R",
+			label: "Restore",
+			tone: "success",
+			onPress: () => void handleRestore(),
+		});
+	}
+	if (caps.canDelete) {
+		pills.push({ id: "delete", shortcut: "X", label: "Delete", tone: "danger", onPress: () => void handleDelete() });
+	}
+	pills.push({ id: "yank", shortcut: "Y", label: "Yank", onPress: () => void handleYank() });
+	return pills;
+}
+
+export function recordIncludes(needle: string, fields: readonly (string | undefined)[]): boolean {
+	return fields.join(" ").toLowerCase().includes(needle);
 }

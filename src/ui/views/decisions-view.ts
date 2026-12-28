@@ -7,15 +7,21 @@ import { formatUtcDateForDisplay } from "../../utils/utc-date-display.ts";
 import { createListModal, type InlineActionPill } from "../components/action-bar.ts";
 import { openConfirmPopup } from "../components/confirm-popup.ts";
 import { openSingleSelectFilterPopup } from "../components/filter-popup.ts";
-import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
 import { formatShellKeyHints } from "../footer-content.ts";
 import { type DevKitTuiTheme, getTuiTheme, tuiFg } from "../theme.ts";
-import { archiveFilters, copyRecordId, recordLifecycleActions, searchRecords } from "./record-actions.ts";
+import {
+	archiveFilters,
+	copyRecordId,
+	lifecyclePills,
+	recordIncludes,
+	recordLifecycleActions,
+	searchRecords,
+} from "./record-actions.ts";
 import { createRecordPanes } from "./record-panes.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
 
 function decisionMatchesSearch(decision: Decision, needle: string): boolean {
-	const haystack = [
+	return recordIncludes(needle, [
 		decision.id,
 		decision.title,
 		decision.status,
@@ -24,8 +30,7 @@ function decisionMatchesSearch(decision: Decision, needle: string): boolean {
 		decision.consequences,
 		decision.alternatives ?? "",
 		decision.rawContent ?? "",
-	].join(" ");
-	return haystack.toLowerCase().includes(needle);
+	]);
 }
 
 function formatDecisionStatusBadge(decision: Decision, theme: DevKitTuiTheme): string {
@@ -100,7 +105,8 @@ export async function mountDecisionsTab(
 		actionStrip,
 		reader,
 		actionBar,
-		destroy: destroyPanes,
+		beginLoad,
+		mount,
 	} = createRecordPanes(ctx, "decisions");
 	const footerParts = [
 		`${tuiFg("[Tab]", theme.accentText)}Next Tab`,
@@ -166,28 +172,7 @@ export async function mountDecisionsTab(
 		if (caps.canReject) {
 			pills.push({ id: "reject", shortcut: "D", label: "Reject", tone: "danger", onPress: () => void handleReject() });
 		}
-		if (caps.canArchive) {
-			pills.push({
-				id: "archive",
-				shortcut: "A",
-				label: "Archive",
-				tone: "waiting",
-				onPress: () => void handleArchive(),
-			});
-		}
-		if (caps.canRestore) {
-			pills.push({
-				id: "restore",
-				shortcut: "R",
-				label: "Restore",
-				tone: "success",
-				onPress: () => void handleRestore(),
-			});
-		}
-		if (caps.canDelete) {
-			pills.push({ id: "delete", shortcut: "X", label: "Delete", tone: "danger", onPress: () => void handleDelete() });
-		}
-		pills.push({ id: "yank", shortcut: "Y", label: "Yank", onPress: () => void handleYank() });
+		pills.push(...lifecyclePills(caps, actions, handleYank));
 		actionStrip.update(pills);
 
 		reader.setMarkdown(formatDecisionMarkdown(selected, allDecisions, dateFormat));
@@ -195,15 +180,14 @@ export async function mountDecisionsTab(
 		ctx.screen.render();
 	};
 
-	let generation = 0;
 	const reload = async () => {
-		const version = ++generation;
+		const isCurrent = beginLoad();
 		const [activeList, archivedList, config] = await Promise.all([
 			ctx.core.listDecisions(),
 			ctx.core.listArchivedDecisions(),
 			ctx.core.filesystem.loadConfig(),
 		]);
-		if (version !== generation) return;
+		if (!isCurrent()) return;
 		allDecisions = [...activeList, ...archivedList];
 		configuredStatuses = getDecisionStatusValues(config ?? undefined);
 		dateFormat = config?.dateFormat;
@@ -272,83 +256,51 @@ export async function mountDecisionsTab(
 		);
 
 	const handleCreate = () =>
-		runModal(async () => {
-			const title = await openTextPromptPopup({
-				screen: ctx.screen,
-				title: "Create Decision",
-				label: "Decision title:",
-				placeholder: "Use rounded borders in TUI",
-				confirmLabel: "Create",
-			});
-			if (!title) return;
-			const created = await ctx.core.createDecisionFromInput({ title });
+		actions.handleCreate((id) => {
 			showArchived = false;
-			preferredId = created.id;
-			ctx.onDataChanged?.();
-			await reload();
-			actionBar.showNotice(` ${tuiFg(`Created ${created.id}. Press [E] to edit in your editor.`, theme.success)}`);
+			preferredId = id;
 		});
-
 	const handleEdit = () =>
 		runModal(async () => {
 			const selected = currentDecision();
 			if (!selected || selected.recordSource || selected.archived) return;
 			const filePath = ctx.core.filesystem.contentRecordFilePath("decision", selected);
-			const ok = await ctx.core.openEditor(filePath, ctx.screen);
-			preferredId = selected.id;
-			ctx.onDataChanged?.();
-			await reload();
-			actionBar.showNotice(
-				ok
-					? ` ${tuiFg(`Saved ${selected.id}.`, theme.success)}`
-					: ` ${tuiFg("Editor exited with an error.", theme.danger)}`,
-			);
-		});
-
-	const handleAccept = () =>
-		runModal(async () => {
-			const selected = currentDecision();
-			if (!selected || selected.recordSource || selected.archived) return;
-			const caps = resolveDecisionCapabilities(selected, configuredStatuses);
-			if (!caps.canAccept) return;
-			const updated = await ctx.core.acceptDecision(selected.id);
-			preferredId = updated.id;
-			ctx.onDataChanged?.();
-			await reload();
-			actionBar.showNotice(` ${tuiFg(`Accepted ${updated.id}.`, theme.success)}`);
-		});
-
-	const handleReject = () =>
-		runModal(async () => {
-			const selected = currentDecision();
-			if (!selected || selected.recordSource || selected.archived) return;
-			const caps = resolveDecisionCapabilities(selected, configuredStatuses);
-			if (!caps.canReject) return;
-			const ok = await openConfirmPopup({
-				screen: ctx.screen,
-				title: "Reject Decision",
-				message: `Mark "${selected.id} - ${selected.title}" as ${caps.rejectedStatus ?? "rejected"}?`,
+			await actions.handleEdit(filePath, selected.id, () => {
+				preferredId = selected.id;
 			});
-			if (!ok) return;
-			const updated = await ctx.core.rejectDecision(selected.id);
+		});
+
+	const changeDecision = (action: "accept" | "reject") =>
+		runModal(async () => {
+			const selected = currentDecision();
+			if (!selected || selected.recordSource || selected.archived) return;
+			const caps = resolveDecisionCapabilities(selected, configuredStatuses);
+			const accept = action === "accept";
+			if (accept ? !caps.canAccept : !caps.canReject) return;
+			if (
+				!accept &&
+				!(await openConfirmPopup({
+					screen: ctx.screen,
+					title: "Reject Decision",
+					message: `Mark "${selected.id} - ${selected.title}" as ${caps.rejectedStatus ?? "rejected"}?`,
+				}))
+			)
+				return;
+			const updated = accept ? await ctx.core.acceptDecision(selected.id) : await ctx.core.rejectDecision(selected.id);
 			preferredId = updated.id;
 			ctx.onDataChanged?.();
 			await reload();
-			actionBar.showNotice(` ${tuiFg(`Rejected ${updated.id}.`, theme.waiting)}`);
+			const verb = accept ? "Accepted" : "Rejected";
+			actionBar.showNotice(` ${tuiFg(`${verb} ${updated.id}.`, accept ? theme.success : theme.waiting)}`);
 		});
+	const handleAccept = () => changeDecision("accept");
+	const handleReject = () => changeDecision("reject");
 
-	const { handleArchive, handleRestore, handleDelete } = recordLifecycleActions(
-		ctx,
-		actionBar,
-		runModal,
-		reload,
-		"decision",
-		() => {
-			const selected = currentDecision();
-			if (!selected || selected.recordSource) return undefined;
-			return selected;
-		},
-	);
+	const actions = recordLifecycleActions(ctx, actionBar, runModal, reload, "decision", () => {
+		const selected = currentDecision();
+		if (!selected || selected.recordSource) return undefined;
+		return selected;
+	});
 
 	const handleYank = async () => {
 		const selected = currentDecision();
@@ -370,6 +322,7 @@ export async function mountDecisionsTab(
 	keys.bind(["e", "E"], () => void handleEdit());
 	keys.bind(["c", "C"], () => void handleAccept());
 	keys.bind(["d", "D"], () => void handleReject());
+	const { handleArchive, handleRestore, handleDelete } = actions;
 	keys.bind(["a", "A"], () => void handleArchive());
 	keys.bind(["r", "R"], () => void handleRestore());
 	keys.bind(["x", "X"], () => void handleDelete());
@@ -385,17 +338,5 @@ export async function mountDecisionsTab(
 		{ emitCurrent: false },
 	);
 	await reload();
-	decisionList.focus();
-
-	return {
-		isModalActive: modalActive,
-		focus: () => decisionList.focus(),
-		onResize: () => actionBar.refresh(),
-		destroy: () => {
-			unsubscribe();
-			generation++;
-			keys.unbindAll();
-			destroyPanes();
-		},
-	};
+	return mount(keys, modalActive, unsubscribe);
 }

@@ -1,3 +1,4 @@
+import { markdownTableLines } from '../../../../../../shared/markdown.ts'
 import { EditorSelection, type ChangeSpec, type EditorState, type TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 
@@ -221,13 +222,8 @@ export function insertCodeFenceSpec(state: EditorState, language: string): Trans
 }
 
 export function insertTableSpec(state: EditorState, rows: number, cols: number): TransactionSpec {
-  const safeCols = Math.max(1, Math.min(8, cols))
-  const safeRows = Math.max(1, Math.min(12, rows))
-  const header = `| ${Array.from({ length: safeCols }, (_, col) => `Column ${col + 1}`).join(' | ')} |`
-  const divider = `| ${Array.from({ length: safeCols }, () => '---').join(' | ')} |`
-  const body = Array.from({ length: safeRows }, () =>
-    `| ${Array.from({ length: safeCols }, () => '   ').join(' | ')} |`)
-  return insertBlockSpec(state, [header, divider, ...body].join('\n'))
+  const lines = markdownTableLines(Math.max(1, Math.min(12, rows)), cols, '   ')
+  return insertBlockSpec(state, lines.join('\n'))
 }
 
 export function insertDividerSpec(state: EditorState): TransactionSpec {

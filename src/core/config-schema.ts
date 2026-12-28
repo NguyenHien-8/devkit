@@ -1,3 +1,4 @@
+import { commaValues } from "../../shared/text.ts";
 import { DEFAULT_INIT_CONFIG } from "../constants/index.ts";
 import type { DevKitConfig } from "../types/index.ts";
 import { getDecisionStatusValues } from "../utils/decision-status.ts";
@@ -269,11 +270,8 @@ function parseCliBoolean(value: string): boolean | null {
 }
 
 function parseDelimitedAssignees(value: string): string[] | undefined {
-	const items = value
-		.split(",")
-		.map((entry) => entry.trim())
-		.filter((entry) => entry.length > 0);
-	return items.length > 0 ? items : undefined;
+	const items = commaValues([value]);
+	return items.length ? items : undefined;
 }
 
 const MANAGED_LIST_KEYS = new Set(["statuses", "decisionStatuses", "labels", "types", "priorities"]);

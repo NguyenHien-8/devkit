@@ -132,3 +132,10 @@ export function markdownHref(fromFilename: string, toFilename: string): string {
   return path.posix.relative(path.posix.dirname(fromFilename), toFilename)
     .split('/').map(encodeURIComponent).join('/').replaceAll('(', '%28').replaceAll(')', '%29')
 }
+
+/** Remove only headings recognized by the OKF reader, preserving fenced examples. */
+export function withoutSections(source: string, headings: ReadonlySet<string>): string {
+  const lines = source.replaceAll('\r\n', '\n').split('\n')
+  const sections = sectionOfEachLine(lines)
+  return lines.filter((_, index) => !headings.has(sections[index] ?? '')).join('\n').trimEnd() + '\n'
+}

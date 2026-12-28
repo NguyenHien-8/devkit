@@ -1,3 +1,4 @@
+import { ArchitectureIcon } from "./ui/icons.tsx";
 import { useWorkspace } from '../contexts/WorkspaceContext';
 import WorkspaceNavigation from './WorkspaceNavigation';
 import { useState, useEffect, useCallback, memo, type ComponentType, type ReactNode } from 'react';
@@ -83,14 +84,7 @@ const Icons = {
 		</svg>
 	),
 	Milestone: MilestoneIcon,
-	Architecture: () => (
-		<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 16 16">
-			<rect x="2" y="2" width="4.5" height="3.5" rx="0.8" strokeWidth={1.5} />
-			<rect x="9.5" y="2" width="4.5" height="3.5" rx="0.8" strokeWidth={1.5} />
-			<rect x="5.75" y="10.5" width="4.5" height="3.5" rx="0.8" strokeWidth={1.5} />
-			<path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4.25 5.5V8h7.5V5.5M8 8v2.5" />
-		</svg>
-	),
+	Architecture: () => <ArchitectureIcon className="w-4 h-4" strokeWidth={1.5} />,
 };
 
 // The look of a sidebar row: its shape, its keyboard focus ring and whether it is the current page, which
