@@ -1227,7 +1227,7 @@ export class FileSystem {
 				return;
 			}
 			if (loadedFromPath === targetPath) {
-				await replaceRecordFile(temp, source);
+				await replaceRecordFile(temp, source, verifyCheckout);
 				return;
 			}
 			await this.withRecordMove(async () => {

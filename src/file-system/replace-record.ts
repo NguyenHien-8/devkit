@@ -1,17 +1,58 @@
-import { rename } from "node:fs/promises";
+import { lstat, rename } from "node:fs/promises";
 import { toNamespacedPath } from "node:path";
 
+function accessDenied(error: unknown) {
+	const code = (error as NodeJS.ErrnoException).code;
+	return code === "EPERM" || code === "EACCES";
+}
+
+async function replacementVersion(path: string) {
+	const file = await lstat(path, { bigint: true });
+	if (!file.isFile() || !(file.mode & 0o200n)) return;
+	return [file.dev, file.ino, file.size, file.mtimeNs, file.ctimeNs].join(":");
+}
+
 /** Publish without deleting the old name or changing the bytes held by a reader. */
-export async function replaceRecordFile(temp: string, destination: string): Promise<void> {
+export async function replaceRecordFile(
+	temp: string,
+	destination: string,
+	verifyCheckout?: () => Promise<void>,
+): Promise<void> {
 	try {
 		await rename(temp, destination);
 	} catch (error) {
-		const code = (error as NodeJS.ErrnoException).code;
-		if (process.platform !== "win32" || (code !== "EPERM" && code !== "EACCES")) throw error;
+		if (process.platform !== "win32" || !accessDenied(error)) throw error;
 		// Windows normally refuses to replace an open destination. FileRenameInfoEx
 		// lets existing readers finish on their original handle in a single rename.
-		if (!(await replaceOpenFile(temp, destination))) throw error;
+		if (await replaceOpenFile(temp, destination)) return;
+
+		// A move is already partway through changing paths and must roll back immediately.
+		if (!verifyCheckout || !(await retryBlockedReplacement(temp, destination, verifyCheckout))) throw error;
 	}
+}
+
+/** Retry an in-place save only while both files and the checkout still match. */
+export async function retryBlockedReplacement(
+	temp: string,
+	destination: string,
+	verifyCheckout: () => Promise<void>,
+): Promise<boolean> {
+	const before = await replacementVersion(destination);
+	const pending = await replacementVersion(temp);
+	if (!before || !pending) return false;
+	for (const delay of [10, 25, 50, 100, 200, 400, 800]) {
+		await Bun.sleep(delay);
+		await verifyCheckout();
+		if (before !== (await replacementVersion(destination)) || pending !== (await replacementVersion(temp)))
+			return false;
+		try {
+			await rename(temp, destination);
+			return true;
+		} catch (retryError) {
+			if (!accessDenied(retryError)) throw retryError;
+		}
+	}
+	return false;
 }
 
 async function replaceOpenFile(temp: string, destination: string): Promise<boolean> {
