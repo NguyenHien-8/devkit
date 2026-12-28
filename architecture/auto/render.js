@@ -5819,9 +5819,11 @@ function splitSupergraphId(id) {
 }
 
 // engines/groma/src/work/pins.ts
+var PIN_COLOURS = ["#E0685E", "#2F9ED6", "#8B5CF6", "#E8A317", "#1BA39C", "#D6409F", "#6B8E23", "#FF7A1A"];
 function monogram(assignee) {
   return assignee.replace(/^@/, "").slice(0, 2).toUpperCase();
 }
+var taskNumber = (item) => Number.parseFloat(localTaskId(item.id, item.projectKey).replace(/^\D+/, ""));
 function mapFile(item, original) {
   const current = item.renamedFiles?.[original];
   const file = typeof current === "string" ? current : original;
@@ -5862,6 +5864,33 @@ function elementWorkGroups(work, elementId, world) {
       grouped[stageOf(work, item)].push(item);
   }
   return ["todo", "progress", "done"].filter((stage) => grouped[stage].length > 0).map((stage) => ({ stage, items: grouped[stage] }));
+}
+function pinsOf(items, world, terminalStatus, defaultStatus) {
+  const pins = [];
+  const labelFor = taskLabelFor(items);
+  for (const item of [...items].sort((a, b) => taskNumber(a) - taskNumber(b))) {
+    const elementId = touchedElements(item, world)[0];
+    if (elementId === undefined)
+      continue;
+    const assignees = item.assignees.length === 0 ? [null] : item.assignees;
+    for (const assignee of assignees) {
+      pins.push({
+        key: `${assignee ?? "task"} ${item.id}`,
+        assignee,
+        taskId: item.id,
+        taskLabel: labelFor(item),
+        title: item.title,
+        status: item.status,
+        draft: item.status === defaultStatus,
+        terminal: item.status === terminalStatus,
+        done: item.acceptanceCriteriaCompleted,
+        total: item.acceptanceCriteriaCount,
+        elementId,
+        colour: PIN_COLOURS[pins.length % PIN_COLOURS.length]
+      });
+    }
+  }
+  return pins;
 }
 
 // engines/groma/src/viewers/atoms/kind.ts
@@ -48564,6 +48593,8 @@ function bindEmbeddedHost(page, options) {
   listenForEmbeddedViews(page, options.openView);
   if (!isDevKitMap(page))
     return { openTask: () => false };
+  if (page.document?.body)
+    page.document.body.dataset.embed = "devkit";
   if (options.savedCamera) {
     options.camera.track(options.savedCamera);
     options.camera.touched = true;
@@ -48573,6 +48604,8 @@ function bindEmbeddedHost(page, options) {
     if (event.source !== page.parent || event.origin !== page.location.origin)
       return;
     const data = event.data;
+    if (data?.devkitPublishedWork)
+      options.publishedWork?.(data.devkitPublishedWork);
     if (typeof data?.gromaTheme === "string") {
       options.setTheme?.(data.gromaTheme);
       for (const anchor of page.document.querySelectorAll(".header-home[href]")) {
@@ -62214,6 +62247,15 @@ var embedBridge = bindEmbeddedHost(window, {
   camera,
   savedCamera: reload?.camera,
   openView,
+  publishedWork(snapshot) {
+    if (boot.delivery.kind !== "published" || boot.comparison)
+      return;
+    applyWork({
+      workGeneration: boot.workGeneration + 1,
+      work: snapshot,
+      pins: pinsOf(snapshot.items, world, snapshot.statuses.at(-1), snapshot.defaultStatus)
+    });
+  },
   clearTask: () => {
     activeTaskIds = [];
     paintViewState();
