@@ -931,34 +931,25 @@ export class GitOperations {
 	 * Returns true if the current repository has any remotes configured
 	 */
 	async hasAnyRemote(): Promise<boolean> {
-		if (!(await this.isRepository())) {
-			return false;
-		}
-		try {
-			const { stdout } = await this.execGit(["remote"], { readOnly: true });
-			return (
-				stdout
-					.split("\n")
-					.map((s) => s.trim())
-					.filter(Boolean).length > 0
-			);
-		} catch {
-			return false;
-		}
+		return (await this.remoteNames()).some(Boolean);
 	}
 
 	/**
 	 * Returns true if a specific remote exists (default: origin)
 	 */
 	async hasRemote(remote = "origin"): Promise<boolean> {
+		return (await this.remoteNames()).includes(remote);
+	}
+
+	private async remoteNames(): Promise<string[]> {
 		if (!(await this.isRepository())) {
-			return false;
+			return [];
 		}
 		try {
 			const { stdout } = await this.execGit(["remote"], { readOnly: true });
-			return stdout.split("\n").some((r) => r.trim() === remote);
+			return stdout.split("\n").map((name) => name.trim());
 		} catch {
-			return false;
+			return [];
 		}
 	}
 

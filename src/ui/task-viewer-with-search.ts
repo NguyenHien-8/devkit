@@ -59,6 +59,7 @@ import {
 	type FilterState,
 } from "./components/filter-header.ts";
 import {
+	applySharedFilterPick,
 	type FilterPopupChoice,
 	openSharedTaskFilterPicker,
 	openSingleSelectFilterPopup,
@@ -145,19 +146,8 @@ function applyTaskListFilterPick(
 			draft.taskTypeFilter = picked.values;
 			header.setFilters({ taskTypes: picked.values });
 			return true;
-		case "labels":
-			draft.labelFilter = picked.values;
-			draft.labelMatch = "any";
-			header.setFilters({ labels: picked.values });
-			return true;
-		case "priority":
-			draft.priorityFilter = picked.value;
-			header.setFilters({ priority: picked.value });
-			return true;
-		case "milestone":
-			draft.milestoneFilter = picked.value;
-			header.setFilters({ milestone: picked.value });
-			return true;
+		default:
+			return applySharedFilterPick(draft, header, picked);
 	}
 }
 
@@ -1082,15 +1072,7 @@ export async function viewTaskEnhanced(
 		const configureDetailBox = (boxInstance: ScrollableTextInterface) => {
 			descriptionBox = boxInstance;
 			const scrollable = boxInstance as unknown as {
-				scroll?: (offset: number) => void;
-				setScroll?: (offset: number) => void;
-				setScrollPerc?: (perc: number) => void;
 				getScroll?: () => number;
-			};
-
-			const pageAmount = () => {
-				const height = typeof boxInstance.height === "number" ? boxInstance.height : 0;
-				return height > 0 ? Math.max(1, height - 3) : 0;
 			};
 
 			// Returning true leaves the key to the built-in scroll handling, which is clamped at the top.
@@ -1106,32 +1088,7 @@ export async function viewTaskEnhanced(
 			boxInstance.key(["up"], () => moveUpFromDetail("arrow"));
 			boxInstance.key(["k"], () => moveUpFromDetail("vim"));
 
-			boxInstance.key(["pageup", "b"], () => {
-				const delta = pageAmount();
-				if (delta > 0) {
-					scrollable.scroll?.(-delta);
-					screen.render();
-				}
-				return false;
-			});
-			boxInstance.key(["pagedown", "space"], () => {
-				const delta = pageAmount();
-				if (delta > 0) {
-					scrollable.scroll?.(delta);
-					screen.render();
-				}
-				return false;
-			});
-			boxInstance.key(["home", "g"], () => {
-				scrollable.setScroll?.(0);
-				screen.render();
-				return false;
-			});
-			boxInstance.key(["end", "G"], () => {
-				scrollable.setScrollPerc?.(100);
-				screen.render();
-				return false;
-			});
+			addScrollKeys(boxInstance, screen, true);
 			boxInstance.on("focus", () => {
 				currentFocus = "detail";
 				setActivePane("detail");

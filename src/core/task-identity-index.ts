@@ -1,4 +1,4 @@
-import { isAbsolute, relative } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { DEFAULT_DIRECTORIES } from "../constants/index.ts";
 import { taskWithDetails } from "../markdown/task-body.ts";
 import type { RecordSource, Task } from "../types/index.ts";
@@ -21,6 +21,32 @@ export interface TaskIdentityRecord {
 	source?: RecordSource;
 	committed?: TaskVersion;
 	head?: TaskVersion;
+}
+
+export function workingCopyRecords(
+	active: Task[],
+	archived: Task[],
+	directories?: { tasksDir: string; archiveTasksDir: string },
+): TaskIdentityRecord[] {
+	const records: TaskIdentityRecord[] = [];
+	function append(tasks: Task[], type: "task" | "archived", directory?: string) {
+		for (const task of tasks) {
+			records.push({
+				id: task.id,
+				type,
+				branch: "local",
+				path: task.filePath ?? (directory === undefined ? task.id : join(directory, task.id)),
+				lastModified:
+					task.lastModified ??
+					(task.updatedDate ? (parseStoredUtcDate(task.updatedDate) ?? new Date(Number.NaN)) : new Date(0)),
+				task: { ...task, source: type === "task" ? "local" : "archived" },
+				workingCopy: true,
+			});
+		}
+	}
+	append(active, "task", directories?.tasksDir);
+	append(archived, "archived", directories?.archiveTasksDir);
+	return records;
 }
 
 interface TaskIdentityPathContext {
@@ -292,33 +318,7 @@ export class TaskIdentityIndex {
 
 	withWorkingCopyCorpus(activeTasks: Task[], archivedTasks: Task[]): TaskIdentityIndex {
 		const records = this.records.filter((record) => !record.workingCopy);
-		for (const task of activeTasks) {
-			records.push({
-				id: task.id,
-				type: "task",
-				branch: "local",
-				path: task.filePath ?? task.id,
-				lastModified:
-					task.lastModified ??
-					(task.updatedDate ? (parseStoredUtcDate(task.updatedDate) ?? new Date(Number.NaN)) : new Date(0)),
-				task: { ...task, source: "local" },
-				workingCopy: true,
-			});
-		}
-		for (const task of archivedTasks) {
-			records.push({
-				id: task.id,
-				type: "archived",
-				branch: "local",
-				path: task.filePath ?? task.id,
-				lastModified:
-					task.lastModified ??
-					(task.updatedDate ? (parseStoredUtcDate(task.updatedDate) ?? new Date(Number.NaN)) : new Date(0)),
-				task: { ...task, source: "archived" },
-				workingCopy: true,
-			});
-		}
-		return new TaskIdentityIndex(records, this.context);
+		return new TaskIdentityIndex(records.concat(workingCopyRecords(activeTasks, archivedTasks)), this.context);
 	}
 
 	withRecord(record: TaskIdentityRecord): TaskIdentityIndex {

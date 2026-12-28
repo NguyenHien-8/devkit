@@ -78,9 +78,8 @@ function selectedLineRange(view: EditorView): { firstLine: number; lastLine: num
 	return { firstLine, lastLine };
 }
 
-export function applyBlockStyle(view: EditorView | null, style: BlockStyleKey): void {
+function transformSelectedLines(view: EditorView | null, transform: (line: string, offset: number) => string): void {
 	if (!view) return;
-	const prefix = BLOCK_PREFIXES[style];
 	const { firstLine, lastLine } = selectedLineRange(view);
 	const startLine = view.state.doc.line(firstLine);
 	const endLine = view.state.doc.line(lastLine);
@@ -88,7 +87,7 @@ export function applyBlockStyle(view: EditorView | null, style: BlockStyleKey): 
 	const updatedLines: string[] = [];
 	for (let num = firstLine; num <= lastLine; num++) {
 		const raw = view.state.doc.line(num).text;
-		updatedLines.push(prefix + raw.replace(/^#{1,6}\s+/, ""));
+		updatedLines.push(transform(raw, num - firstLine));
 	}
 
 	const insert = updatedLines.join("\n");
@@ -97,6 +96,10 @@ export function applyBlockStyle(view: EditorView | null, style: BlockStyleKey): 
 		selection: { anchor: startLine.from + insert.length },
 	});
 	view.focus();
+}
+
+export function applyBlockStyle(view: EditorView | null, style: BlockStyleKey): void {
+	transformSelectedLines(view, (line) => BLOCK_PREFIXES[style] + line.replace(/^#{1,6}\s+/, ""));
 }
 
 export function applyInlineFormat(view: EditorView | null, kind: InlineFormatKey): void {
@@ -137,44 +140,11 @@ function formatPrefixedLine(raw: string, kind: LinePrefixKey, index: number): st
 }
 
 export function applyLinePrefix(view: EditorView | null, kind: LinePrefixKey): void {
-	if (!view) return;
-	const { firstLine, lastLine } = selectedLineRange(view);
-	const startLine = view.state.doc.line(firstLine);
-	const endLine = view.state.doc.line(lastLine);
-
-	const updated: string[] = [];
-	for (let num = firstLine; num <= lastLine; num++) {
-		const raw = view.state.doc.line(num).text;
-		updated.push(formatPrefixedLine(raw, kind, num - firstLine));
-	}
-
-	const insert = updated.join("\n");
-	view.dispatch({
-		changes: { from: startLine.from, to: endLine.to, insert },
-		selection: { anchor: startLine.from + insert.length },
-	});
-	view.focus();
+	transformSelectedLines(view, (raw, offset) => formatPrefixedLine(raw, kind, offset));
 }
 
 export function adjustLineIndent(view: EditorView | null, direction: "in" | "out"): void {
-	if (!view) return;
-	const { firstLine, lastLine } = selectedLineRange(view);
-	const startLine = view.state.doc.line(firstLine);
-	const endLine = view.state.doc.line(lastLine);
-
-	const updated: string[] = [];
-	for (let num = firstLine; num <= lastLine; num++) {
-		const raw = view.state.doc.line(num).text;
-		if (direction === "in") updated.push(`  ${raw}`);
-		else updated.push(raw.replace(/^ {1,2}/, ""));
-	}
-
-	const insert = updated.join("\n");
-	view.dispatch({
-		changes: { from: startLine.from, to: endLine.to, insert },
-		selection: { anchor: startLine.from + insert.length },
-	});
-	view.focus();
+	transformSelectedLines(view, (raw) => (direction === "in" ? `  ${raw}` : raw.replace(/^ {1,2}/, "")));
 }
 
 export function insertMarkdownLink(view: EditorView | null, label: string, url: string): void {

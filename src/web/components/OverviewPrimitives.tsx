@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { firstSummaryLine, type ProjectOverview } from "../../core/overview";
 import type { WorkspaceOverviewTask } from "../../core/workspace";
@@ -295,4 +295,13 @@ export function CompletedTaskRow({
 			</span>
 		</TaskLink>
 	);
+}
+
+/** Preserve native link behavior for modified clicks and alternate mouse buttons. */
+export function reviewOnClick(review: () => void) {
+	return (event: MouseEvent<HTMLAnchorElement>) => {
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+		event.preventDefault();
+		review();
+	};
 }

@@ -1,4 +1,4 @@
-import { type MouseEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { computeProjectOverview, countWaiting, type ProjectOverview as ProjectOverviewModel } from "../../core/overview";
 import type { Decision } from "../../types";
@@ -19,6 +19,7 @@ import {
 	StatusCounts,
 	useOverviewDraftsCollapsed,
 	WaitingCells,
+	reviewOnClick,
 } from "./OverviewPrimitives";
 import { NewButton, PageHeader } from "./PageHeader";
 import { SuccessToast } from "./SuccessToast";
@@ -77,16 +78,11 @@ function ProjectWaitingSection({
 
 	const decisionRows = (overview?.proposed ?? []).map((decision) => {
 		const path = createRecordUrlPath(APP_PAGES.decisions.path, decision);
-		const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
-			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-			event.preventDefault();
-			onReviewDecision(decision);
-		};
 		return (
 			<Link
 				key={decision.id}
 				to={path}
-				onClick={handleClick}
+				onClick={reviewOnClick(() => onReviewDecision(decision))}
 				className="overview-waiting overview-waiting--single focus-ring"
 			>
 				<WaitingCells

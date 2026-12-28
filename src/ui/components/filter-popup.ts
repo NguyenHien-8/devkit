@@ -1,4 +1,5 @@
 import { box, list, scrollablebox, stripBlessedTags, visibleWidth } from "neo-neo-bblessed";
+import type { LabelMatchMode } from "../../types/index.ts";
 import { NO_MILESTONE_FILTER_LABEL, NO_MILESTONE_FILTER_VALUE } from "../../utils/milestone-filter.ts";
 import { getTuiTheme, ROUNDED_BORDER, tuiFg } from "../theme.ts";
 import type {
@@ -9,6 +10,7 @@ import type {
 	ScreenInterface,
 	ScrollableBoxInterface,
 } from "../tui.ts";
+import type { FilterHeader } from "./filter-header.ts";
 import { createGenericList } from "./generic-list.ts";
 
 export interface FilterPopupChoice {
@@ -432,6 +434,25 @@ export type SharedFilterPickerResult =
 	| { kind: "labels"; values: string[] }
 	| { kind: "priority"; value: string }
 	| { kind: "milestone"; value: string };
+
+export function applySharedFilterPick(
+	draft: { labelFilter: string[]; labelMatch?: LabelMatchMode; priorityFilter: string; milestoneFilter: string },
+	header: FilterHeader,
+	picked: Extract<SharedFilterPickerResult, { kind: "labels" | "priority" | "milestone" }>,
+): boolean {
+	if (picked.kind === "labels") {
+		draft.labelFilter = picked.values;
+		draft.labelMatch = "any";
+		header.setFilters({ labels: picked.values });
+	} else if (picked.kind === "priority") {
+		draft.priorityFilter = picked.value;
+		header.setFilters({ priority: picked.value });
+	} else {
+		draft.milestoneFilter = picked.value;
+		header.setFilters({ milestone: picked.value });
+	}
+	return true;
+}
 
 /** Shared filter picker flow across Kanban Board and Tasks List. */
 export async function openSharedTaskFilterPicker(ctx: SharedFilterPickerContext): Promise<SharedFilterPickerResult> {

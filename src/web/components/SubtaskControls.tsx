@@ -43,6 +43,18 @@ interface SubtaskToggleProps {
 	controls: string;
 }
 
+function toggleProps(props: SubtaskToggleProps, t: TranslateFn, tPlural: TranslatePluralFn) {
+	const description = describeSubtasks(props.progress, t, tPlural);
+	return {
+		type: "button" as const,
+		"aria-expanded": props.isOpen,
+		"aria-controls": props.controls,
+		"aria-label": description,
+		title: description,
+		onClick: stopping(props.onToggle),
+	};
+}
+
 function stopping(action: () => void) {
 	return (event: MouseEvent) => {
 		event.stopPropagation();
@@ -83,17 +95,12 @@ function Chevron({ isOpen }: { isOpen: boolean }) {
 }
 
 /** The marker after a title in the List and in a tree of subtasks: "1/3" with a chevron. */
-export function SubtaskMarker({ progress, isOpen, onToggle, controls }: SubtaskToggleProps) {
+export function SubtaskMarker(props: SubtaskToggleProps) {
+	const { progress, isOpen } = props;
 	const { t, tPlural } = useI18n();
-	const description = describeSubtasks(progress, t, tPlural);
 	return (
 		<button
-			type="button"
-			aria-expanded={isOpen}
-			aria-controls={controls}
-			aria-label={description}
-			title={description}
-			onClick={stopping(onToggle)}
+			{...toggleProps(props, t, tPlural)}
 			className={`inline-flex h-5 shrink-0 items-center gap-1 rounded-[6px] border border-line pr-1 pl-1.5 font-mono text-[11.5px] font-medium text-ink-2 transition-colors duration-200 hover:border-ink-3 hover:text-ink focus-ring ${isOpen ? "bg-surface-2" : "bg-surface"}`}
 		>
 			<SubtasksIcon />
@@ -106,17 +113,12 @@ export function SubtaskMarker({ progress, isOpen, onToggle, controls }: SubtaskT
 }
 
 /** The last line of a Board card whose task has subtasks: "3 subtasks" and "1/3". */
-export function SubtaskBar({ progress, isOpen, onToggle, controls }: SubtaskToggleProps) {
+export function SubtaskBar(props: SubtaskToggleProps) {
+	const { progress, isOpen } = props;
 	const { t, tPlural } = useI18n();
-	const description = describeSubtasks(progress, t, tPlural);
 	return (
 		<button
-			type="button"
-			aria-expanded={isOpen}
-			aria-controls={controls}
-			aria-label={description}
-			title={description}
-			onClick={stopping(onToggle)}
+			{...toggleProps(props, t, tPlural)}
 			// Closed, the bar is the card's last line, so its fill follows the card's rounded corners: 9px is TaskCard's
 			// 10px corner radius minus its 1px border, so change the two together.
 			className={`flex h-8 w-full items-center gap-1.5 border-t border-line-soft px-3 text-left text-xs font-medium transition-colors duration-200 focus-ring ${isOpen ? "bg-surface-2 text-ink" : "rounded-b-[9px] text-ink-2 hover:bg-hover hover:text-ink"}`}

@@ -152,3 +152,14 @@ export function storedConnections(
 ): RelationshipConnection[] {
   return storedRelationships(documents, elements, invalid).map(({ document: _document, ...connection }) => connection)
 }
+
+/** Prefer the first authored match over inferred rows without sorting the store. */
+export function findStoredRelationship(rows: readonly StoredRelationship[], source: string, target: string): StoredRelationship | undefined {
+  let inferred: StoredRelationship | undefined
+  for (const row of rows) {
+    if (row.source !== source || row.target !== target) continue
+    if (row.authored) return row
+    inferred ??= row
+  }
+  return inferred
+}

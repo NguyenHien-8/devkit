@@ -108,52 +108,26 @@ export default function DraftsList({
 		}
 	};
 
-	const restoreDraft = async (draft: Task) => {
+	const changeArchivedDraft = async (draft: Task, action: "restore" | "delete") => {
+		const restore = action === "restore";
 		if (mutationInFlight.current) return;
-		if (!window.confirm(t("recordArchive.confirmRestore", { title: draft.title }))) return;
+		if (!window.confirm(t(restore ? "recordArchive.confirmRestore" : "recordArchive.confirmDelete", { title: draft.title }))) return;
 		mutationInFlight.current = true;
 		setIsMutating(true);
 		setMutationError(null);
 		try {
 			try {
-				await apiClient.restoreDraft(draft.id);
+				if (restore) await apiClient.restoreDraft(draft.id);
+				else onDependencyCleanup(draft.id, await apiClient.deleteDraft(draft.id));
 			} catch (error) {
-				if (!readMovedFailureState(error, "restoreState")) {
+				if (!readMovedFailureState(error, restore ? "restoreState" : "deleteState")) {
 					setMutationError(error instanceof Error ? error.message : String(error));
 					return;
 				}
 				try {
-					window.alert(t("recordArchive.commitFailedRestoreTask"));
+					window.alert(t(restore ? "recordArchive.commitFailedRestoreTask" : "recordArchive.commitFailedDeleteTask"));
 				} catch {
-					// Ignore blocked dialog after move succeeded.
-				}
-			}
-			await loadDrafts();
-			focusNeighborAfterRemoval(draft.id);
-		} finally {
-			mutationInFlight.current = false;
-			setIsMutating(false);
-		}
-	};
-
-	const deleteDraft = async (draft: Task) => {
-		if (mutationInFlight.current) return;
-		if (!window.confirm(t("recordArchive.confirmDelete", { title: draft.title }))) return;
-		mutationInFlight.current = true;
-		setIsMutating(true);
-		setMutationError(null);
-		try {
-			try {
-				onDependencyCleanup(draft.id, await apiClient.deleteDraft(draft.id));
-			} catch (error) {
-				if (!readMovedFailureState(error, "deleteState")) {
-					setMutationError(error instanceof Error ? error.message : String(error));
-					return;
-				}
-				try {
-					window.alert(t("recordArchive.commitFailedDeleteTask"));
-				} catch {
-					// Ignore blocked dialog after deletion succeeded.
+					// Ignore blocked dialog after the disk change succeeded.
 				}
 			}
 			await loadDrafts();
@@ -240,8 +214,8 @@ export default function DraftsList({
 									primaryButtonRef={rememberPrimaryButton(draft.id)}
 									onOpen={openDraft}
 									onPromote={promoteDraft}
-									onRestore={restoreDraft}
-									onDelete={deleteDraft}
+									onRestore={(draft) => changeArchivedDraft(draft, "restore")}
+									onDelete={(draft) => changeArchivedDraft(draft, "delete")}
 								/>
 							))}
 						</ul>

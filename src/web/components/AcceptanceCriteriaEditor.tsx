@@ -54,11 +54,15 @@ const AcceptanceCriteriaEditor: React.FC<Props> = ({
     autoResize(newRef.current);
   }, [newCriterion]);
 
-  const handleToggle = (index: number, checked: boolean) => {
-    if (disableToggle) return;
-    const updated = criteria.map((c) => (c.index === index ? { ...c, checked } : c));
+  const updateCriterion = (index: number, change: Pick<AcceptanceCriterion, "checked"> | Pick<AcceptanceCriterion, "text">) => {
+    const updated = criteria.map((c) => (c.index === index ? { ...c, ...change } : c));
     setCriteria(updated);
     onChange(updated);
+  };
+
+  const handleToggle = (index: number, checked: boolean) => {
+    if (disableToggle) return;
+    updateCriterion(index, { checked });
   };
 
   const validateText = (text: string) => {
@@ -78,9 +82,7 @@ const AcceptanceCriteriaEditor: React.FC<Props> = ({
 
   const handleTextChange = (index: number, text: string) => {
     if (!validateText(text)) return;
-    const updated = criteria.map((c) => (c.index === index ? { ...c, text } : c));
-    setCriteria(updated);
-    onChange(updated);
+    updateCriterion(index, { text });
   };
 
   const handleRemove = (index: number) => {

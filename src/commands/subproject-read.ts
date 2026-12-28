@@ -48,7 +48,13 @@ import {
 	formatTaskListRow,
 } from "../formatters/list-row-plain-text.ts";
 import { formatDuplicateTaskIdWarning, formatUnreadableTaskFilesWarning } from "../utils/duplicate-detection.ts";
-import { formatListWindowFooter, type ListWindow, printListWindow, selectListWindow } from "../utils/list-window.ts";
+import {
+	formatListWindowFooter,
+	type ListPage,
+	type ListWindow,
+	printListWindow,
+	selectListWindow,
+} from "../utils/list-window.ts";
 import type { ReadOutputMode } from "../utils/read-output-mode.ts";
 import { reportRefusal } from "./report-refusal.ts";
 import { watchTaskLists } from "./watch-json.ts";
@@ -239,21 +245,47 @@ export async function runSuperprojectDraftList(
 		sortField,
 		Boolean(options.archived),
 	);
-	if (listOutput.outputMode === "json") {
-		const page = selectListWindow(collected, listOutput.listWindow);
-		const entries = page.items.map((entry) => toWorkspaceEntryJson(entry, toCompactTaskJson(entry.draft)));
-		printJson(draftListJson(entries, page));
+	printProjectRecords(
+		collected,
+		listOutput,
+		(entry) => toCompactTaskJson(entry.draft),
+		draftListJson,
+		(entry) => formatDraftListRow(entry.draft),
+		"No drafts found across workspace projects.",
+	);
+}
+
+function printProjectRecords<
+	T extends { subproject: string; treePath: string; projectName: string },
+	Row extends object,
+>(
+	records: T[],
+	output: ListExecutionMode,
+	serialize: (entry: T) => Row,
+	json: (rows: Row[], page: ListPage<unknown>) => unknown,
+	format: (entry: T) => string,
+	empty: string,
+	heading?: string,
+): void {
+	if (output.outputMode === "json") {
+		const page = selectListWindow(records, output.listWindow);
+		printJson(
+			json(
+				page.items.map((entry) => toWorkspaceEntryJson(entry, serialize(entry))),
+				page,
+			),
+		);
 		return;
 	}
-
-	printListWindow(collected, listOutput.listWindow, (windowDrafts) => {
-		if (windowDrafts.length === 0) {
-			console.log("No drafts found across workspace projects.");
+	printListWindow(records, output.listWindow, (items) => {
+		if (!items.length) {
+			console.log(empty);
 			return;
 		}
-		for (const entry of windowDrafts) {
+		if (heading) console.log(heading);
+		for (const entry of items) {
 			const prefix = formatScopeTag({ id: entry.subproject, treePath: entry.treePath });
-			console.log(`${prefix} ${formatDraftListRow(entry.draft)}`);
+			console.log(`${heading ? "  " : ""}${prefix} ${format(entry)}`);
 		}
 	});
 }
@@ -264,25 +296,14 @@ export async function runSuperprojectDocumentList(
 	listOutput: ListExecutionMode,
 ): Promise<void> {
 	const collected = await collectSuperprojectDocuments(commandWorkspaceRead(workspaceRoot), options);
-	if (listOutput.outputMode === "json") {
-		const page = selectListWindow(collected, listOutput.listWindow);
-		const entries = page.items.map((entry) =>
-			toWorkspaceEntryJson(entry, toDocumentSummaryJson(entry.document, entry.root, entry.docsDir)),
-		);
-		printJson(documentListJson(entries, page));
-		return;
-	}
-
-	printListWindow(collected, listOutput.listWindow, (windowDocs) => {
-		if (windowDocs.length === 0) {
-			console.log("No docs found across workspace projects.");
-			return;
-		}
-		for (const entry of windowDocs) {
-			const prefix = formatScopeTag({ id: entry.subproject, treePath: entry.treePath });
-			console.log(`${prefix} ${formatDocumentListRow(entry.document)}`);
-		}
-	});
+	printProjectRecords(
+		collected,
+		listOutput,
+		(entry) => toDocumentSummaryJson(entry.document, entry.root, entry.docsDir),
+		documentListJson,
+		(entry) => formatDocumentListRow(entry.document),
+		"No docs found across workspace projects.",
+	);
 }
 
 export async function runSuperprojectDecisionList(
@@ -291,23 +312,14 @@ export async function runSuperprojectDecisionList(
 	listOutput: ListExecutionMode,
 ): Promise<void> {
 	const collected = await collectSuperprojectDecisions(commandWorkspaceRead(workspaceRoot), options);
-	if (listOutput.outputMode === "json") {
-		const page = selectListWindow(collected, listOutput.listWindow);
-		const entries = page.items.map((entry) => toWorkspaceEntryJson(entry, toDecisionSummaryJson(entry.decision)));
-		printJson(decisionListJson(entries, page));
-		return;
-	}
-
-	printListWindow(collected, listOutput.listWindow, (windowDecisions) => {
-		if (windowDecisions.length === 0) {
-			console.log("No decisions found across workspace projects.");
-			return;
-		}
-		for (const entry of windowDecisions) {
-			const prefix = formatScopeTag({ id: entry.subproject, treePath: entry.treePath });
-			console.log(`${prefix} ${formatDecisionListRow(entry.decision)}`);
-		}
-	});
+	printProjectRecords(
+		collected,
+		listOutput,
+		(entry) => toDecisionSummaryJson(entry.decision),
+		decisionListJson,
+		(entry) => formatDecisionListRow(entry.decision),
+		"No decisions found across workspace projects.",
+	);
 }
 
 export async function runSuperprojectDocumentSearch(
@@ -317,26 +329,15 @@ export async function runSuperprojectDocumentSearch(
 	listOutput: ListExecutionMode,
 ): Promise<void> {
 	const collected = await collectSuperprojectDocumentSearch(commandWorkspaceRead(workspaceRoot), query, options);
-	if (listOutput.outputMode === "json") {
-		const page = selectListWindow(collected, listOutput.listWindow);
-		const entries = page.items.map((entry) =>
-			toWorkspaceEntryJson(entry, toDocumentSearchResultJson(entry.result, entry.root, entry.docsDir)),
-		);
-		printJson(documentSearchJson(entries, page));
-		return;
-	}
-
-	printListWindow(collected, listOutput.listWindow, (windowHits) => {
-		if (windowHits.length === 0) {
-			console.log(`No documents found for "${query}".`);
-			return;
-		}
-		console.log("Documents:");
-		for (const entry of windowHits) {
-			const prefix = formatScopeTag({ id: entry.subproject, treePath: entry.treePath });
-			console.log(`  ${prefix} ${formatDocumentSearchRow(entry.result)}`);
-		}
-	});
+	printProjectRecords(
+		collected,
+		listOutput,
+		(entry) => toDocumentSearchResultJson(entry.result, entry.root, entry.docsDir),
+		documentSearchJson,
+		(entry) => formatDocumentSearchRow(entry.result),
+		`No documents found for "${query}".`,
+		"Documents:",
+	);
 }
 
 export async function runSuperprojectDecisionSearch(
@@ -346,22 +347,13 @@ export async function runSuperprojectDecisionSearch(
 	listOutput: ListExecutionMode,
 ): Promise<void> {
 	const collected = await collectSuperprojectDecisionSearch(commandWorkspaceRead(workspaceRoot), query, options);
-	if (listOutput.outputMode === "json") {
-		const page = selectListWindow(collected, listOutput.listWindow);
-		const entries = page.items.map((entry) => toWorkspaceEntryJson(entry, toDecisionSearchResultJson(entry.result)));
-		printJson(decisionSearchJson(entries, page));
-		return;
-	}
-
-	printListWindow(collected, listOutput.listWindow, (windowHits) => {
-		if (windowHits.length === 0) {
-			console.log(`No decisions found for "${query}".`);
-			return;
-		}
-		console.log("Decisions:");
-		for (const entry of windowHits) {
-			const prefix = formatScopeTag({ id: entry.subproject, treePath: entry.treePath });
-			console.log(`  ${prefix} ${formatDecisionSearchRow(entry.result)}`);
-		}
-	});
+	printProjectRecords(
+		collected,
+		listOutput,
+		(entry) => toDecisionSearchResultJson(entry.result),
+		decisionSearchJson,
+		(entry) => formatDecisionSearchRow(entry.result),
+		`No decisions found for "${query}".`,
+		"Decisions:",
+	);
 }

@@ -1,3 +1,5 @@
+import { EditorView } from "@codemirror/view";
+import { applyBlockStyle, applyLinePrefix, adjustLineIndent } from "../web/components/markdown-editor/commands";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { JSDOM } from "jsdom";
 import { act, type ReactNode, useState } from "react";
@@ -171,6 +173,29 @@ function buttonByText(label: string): HTMLButtonElement {
 }
 
 describe("CodeMirror 6 MarkdownEditor and right-panel Back stack", () => {
+	it("transforms whole selected lines and leaves the next line untouched when the selection ends at its start", () => {
+		Object.assign(window, { requestAnimationFrame, cancelAnimationFrame });
+		const view = new EditorView({ parent: document.body, doc: "intro\nfirst\nsecond\nlast" });
+		try {
+			const select = () =>
+				view.dispatch({ selection: { anchor: view.state.doc.line(2).from, head: view.state.doc.line(4).from } });
+			select();
+			applyLinePrefix(view, "ol");
+			expect(view.state.doc.toString()).toBe("intro\n1. first\n2. second\nlast");
+			expect(view.state.selection.main.head).toBe(view.state.doc.line(3).to);
+			select();
+			adjustLineIndent(view, "in");
+			expect(view.state.doc.toString()).toBe("intro\n  1. first\n  2. second\nlast");
+			select();
+			adjustLineIndent(view, "out");
+			select();
+			applyBlockStyle(view, "h2");
+			expect(view.state.doc.toString()).toBe("intro\n## 1. first\n## 2. second\nlast");
+		} finally {
+			view.destroy();
+		}
+	});
+
 	it("applies Jira/GitHub toolbar formatting with a fixed 140px text-style dropdown and persists Write/Split/Preview mode", async () => {
 		let latest = "Overview line";
 		function Harness({ id }: { id: string }) {

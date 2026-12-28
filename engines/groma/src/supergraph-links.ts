@@ -7,7 +7,7 @@ import { GromaFileSystem } from './groma-filesystem.ts'
 import { parsedDocument } from './markdown-emitter.ts'
 import { requireText } from './naming.ts'
 import { findRecordProject, type ProjectTree } from './project-discovery.ts'
-import { requireAllowedNamedElements, storedRelationships, type StoredRelationship } from './relationship-markdown.ts'
+import { findStoredRelationship, requireAllowedNamedElements, storedRelationships, type StoredRelationship } from './relationship-markdown.ts'
 import { withStoredRelationships } from './relationship-storage.ts'
 import type { RelationInput } from './relation.ts'
 import { sliceQualifiedFile, sliceQualifiedId } from './supergraph-id.ts'
@@ -281,12 +281,6 @@ function storedSuperCandidate(rawInput: string, tree: ProjectTree, root: string,
   return cleaned
 }
 
-function findSuperRow(rows: readonly StoredRelationship[], srcStored: string, tgtStored: string): StoredRelationship | undefined {
-  return [...rows]
-    .sort((a, b) => Number(b.authored) - Number(a.authored))
-    .find(item => item.source === srcStored && item.target === tgtStored)
-}
-
 function storedSuperRow(
   rows: readonly StoredRelationship[],
   input: { source: string; target: string },
@@ -294,7 +288,7 @@ function storedSuperRow(
   root: string,
   index: SuperprojectLinkIndex,
 ): StoredRelationship | undefined {
-  return findSuperRow(rows, storedSuperCandidate(input.source, tree, root, index), storedSuperCandidate(input.target, tree, root, index))
+  return findStoredRelationship(rows, storedSuperCandidate(input.source, tree, root, index), storedSuperCandidate(input.target, tree, root, index))
 }
 
 function requireSuperRow(
@@ -405,7 +399,7 @@ function applyEditedSuperRows(
   const nextTgt = canonicalEndpoint(newTargetInput, 'target', index)
   requireAllowedNamedElements(nextSrc.namedElement, nextTgt.namedElement, file => shownSuperEndpoint(index, file))
   const changed = nextSrc.stored !== current.source || nextTgt.stored !== current.target
-  if (changed && findSuperRow(rows, nextSrc.stored, nextTgt.stored)?.authored) {
+  if (changed && findStoredRelationship(rows, nextSrc.stored, nextTgt.stored)?.authored) {
     throw new Error(`${newSourceInput} already relates to ${newTargetInput}; use devkit architecture edit relation`)
   }
   checkEdit(input.original, current, { description: input.description?.trim(), technology: input.technology?.trim() })
@@ -449,7 +443,7 @@ function computeNextSuperRows(
   const src = canonicalEndpoint(input.source, 'source', index)
   const tgt = canonicalEndpoint(input.target, 'target', index)
   requireAllowedNamedElements(src.namedElement, tgt.namedElement, file => shownSuperEndpoint(index, file))
-  const current = findSuperRow(rows, src.stored, tgt.stored)
+  const current = findStoredRelationship(rows, src.stored, tgt.stored)
   const description = requireText(input.description, '--description')
   const technology = requireText(input.technology, '--technology')
   if (current?.authored) throw new Error(`${input.source} already relates to ${input.target}; use devkit architecture edit relation`)

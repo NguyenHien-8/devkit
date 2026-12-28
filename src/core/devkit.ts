@@ -209,7 +209,7 @@ import {
 	TaskAssignmentConflict,
 	taskRevision,
 } from "./task-fields.ts";
-import { TaskIdentityIndex, type TaskIdentityRecord } from "./task-identity-index.ts";
+import { TaskIdentityIndex, workingCopyRecords } from "./task-identity-index.ts";
 import {
 	BranchTaskLoader,
 	type BranchTaskStateEntry,
@@ -1025,33 +1025,7 @@ export class Core {
 		filesystem = this.fs,
 		git = this.git,
 	): Promise<TaskIdentityIndex> {
-		const records: TaskIdentityRecord[] = [];
-		for (const task of localTasks) {
-			records.push({
-				id: task.id,
-				type: "task",
-				branch: "local",
-				path: task.filePath ?? join(filesystem.tasksDir, task.id),
-				lastModified:
-					task.lastModified ??
-					(task.updatedDate ? (parseStoredUtcDate(task.updatedDate) ?? new Date(Number.NaN)) : new Date(0)),
-				task: { ...task, source: "local" },
-				workingCopy: true,
-			});
-		}
-		for (const task of archivedTasks) {
-			records.push({
-				id: task.id,
-				type: "archived",
-				branch: "local",
-				path: task.filePath ?? join(filesystem.archiveTasksDir, task.id),
-				lastModified:
-					task.lastModified ??
-					(task.updatedDate ? (parseStoredUtcDate(task.updatedDate) ?? new Date(Number.NaN)) : new Date(0)),
-				task: { ...task, source: "archived" },
-				workingCopy: true,
-			});
-		}
+		const records = workingCopyRecords(localTasks, archivedTasks, filesystem);
 		for (const record of branchRecords) records.push(record);
 
 		return new TaskIdentityIndex(records, {

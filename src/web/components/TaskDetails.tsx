@@ -864,38 +864,22 @@ export default function TaskDetails({
     }
   };
 
-  const handleToggleCriterion = async (index: number, checked: boolean) => {
-    if (demoting) return;
-    if (!task) return; // Can't toggle in create mode
-    if (isReadOnly) return; // Can't toggle on a read-only task
-    // Optimistic update
-    const next = (criteria || []).map((c) => (c.index === index ? { ...c, checked } : c));
-    setCriteria(next);
+  const toggleChecklistItem = async (kind: "criterion" | "done", index: number, checked: boolean) => {
+    if (demoting || !task || isReadOnly) return;
+    const [previous, setItems] = kind === "criterion"
+      ? [criteria, setCriteria] as const
+      : [definitionOfDone, setDefinitionOfDone] as const;
+    const next = previous.map((item) => (item.index === index ? { ...item, checked } : item));
+    setItems(next);
     try {
-      await persistTaskUpdates({ acceptanceCriteriaItems: next });
-      if (onSaved) await onSaved();
-    } catch (err) {
-      // rollback
-      setCriteria(criteria);
-      console.error("Failed to update criterion", err);
-    }
-  };
-
-  const handleToggleDefinitionOfDone = async (index: number, checked: boolean) => {
-    if (demoting) return;
-    if (!task) return; // Can't toggle in create mode
-    if (isReadOnly) return; // Can't toggle on a read-only task
-    const next = (definitionOfDone || []).map((c) => (c.index === index ? { ...c, checked } : c));
-    setDefinitionOfDone(next);
-    try {
-      const updates: TaskUpdatePayload = checked
-        ? { definitionOfDoneCheck: [index] }
-        : { definitionOfDoneUncheck: [index] };
+      const updates: TaskUpdatePayload = kind === "criterion"
+        ? { acceptanceCriteriaItems: next }
+        : checked ? { definitionOfDoneCheck: [index] } : { definitionOfDoneUncheck: [index] };
       await persistTaskUpdates(updates);
       if (onSaved) await onSaved();
     } catch (err) {
-      setDefinitionOfDone(definitionOfDone);
-      console.error("Failed to update Definition of Done item", err);
+      setItems(previous);
+      console.error(kind === "criterion" ? "Failed to update criterion" : "Failed to update Definition of Done item", err);
     }
   };
 
@@ -1069,62 +1053,39 @@ export default function TaskDetails({
     }
   };
 
-  const handleRestore = async () => {
-    if (!capabilities?.canRestore || lifecycleMutating || !task) return;
-    if (!window.confirm(t("recordArchive.confirmRestore", { title: task.title }))) return;
+  const changeArchivedTask = async (action: "restore" | "delete") => {
+    const restore = action === "restore";
+    if (!(restore ? capabilities?.canRestore : capabilities?.canDelete) || lifecycleMutating || !task) return;
+    const confirmation = restore
+      ? "recordArchive.confirmRestore"
+      : isCompletedRecord ? "taskDetails.confirmDeleteCompleted" : "recordArchive.confirmDelete";
+    if (!window.confirm(t(confirmation, { title: task.title }))) return;
     setLifecycleMutating(true);
     setError(null);
     try {
       try {
-        if (isOpenDraft) {
-          await apiClient.restoreDraft(task.id);
+        if (restore) {
+          if (isOpenDraft) await apiClient.restoreDraft(task.id);
+          else await apiClient.restoreTask(task.id);
         } else {
-          await apiClient.restoreTask(task.id);
+          const report = isOpenDraft
+            ? await apiClient.deleteDraft(task.id)
+            : await apiClient.deleteTask(task.id, isCompletedRecord ? { force: true } : undefined);
+          onDependencyCleanup?.(task.id, report);
         }
       } catch (err) {
-        if (!readMovedFailureState(err, "restoreState")) {
+        if (!readMovedFailureState(err, restore ? "restoreState" : "deleteState")) {
           setError(err instanceof Error ? err.message : String(err));
           return;
         }
         try {
-          window.alert(t("recordArchive.commitFailedRestoreTask"));
+          window.alert(t(restore ? "recordArchive.commitFailedRestoreTask" : "recordArchive.commitFailedDeleteTask"));
         } catch {
-          // Ignore blocked dialog after record moved on disk.
+          // Ignore blocked dialog after the disk change succeeded.
         }
       }
       await onSaved?.();
-    } finally {
-      setLifecycleMutating(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!capabilities?.canDelete || lifecycleMutating || !task) return;
-    const confirmPrompt = isCompletedRecord
-      ? t("taskDetails.confirmDeleteCompleted", { title: task.title })
-      : t("recordArchive.confirmDelete", { title: task.title });
-    if (!window.confirm(confirmPrompt)) return;
-    setLifecycleMutating(true);
-    setError(null);
-    try {
-      try {
-        const report = isOpenDraft
-          ? await apiClient.deleteDraft(task.id)
-          : await apiClient.deleteTask(task.id, isCompletedRecord ? { force: true } : undefined);
-        onDependencyCleanup?.(task.id, report);
-      } catch (err) {
-        if (!readMovedFailureState(err, "deleteState")) {
-          setError(err instanceof Error ? err.message : String(err));
-          return;
-        }
-        try {
-          window.alert(t("recordArchive.commitFailedDeleteTask"));
-        } catch {
-          // Ignore blocked dialog after record was deleted on disk.
-        }
-      }
-      await onSaved?.();
-      onClose();
+      if (!restore) onClose();
     } finally {
       setLifecycleMutating(false);
     }
@@ -1242,7 +1203,7 @@ export default function TaskDetails({
         isEditing={isEditing}
         canToggle={canEditPreview}
         onChange={setCriteria}
-        onToggle={handleToggleCriterion}
+        onToggle={(index, checked) => toggleChecklistItem("criterion", index, checked)}
       />
 
       {!hasOpenQuestions && questionsBlock}
@@ -1255,7 +1216,7 @@ export default function TaskDetails({
           canToggle={canEditPreview}
           disableToggle={isCreateMode}
           onChange={setDefinitionOfDone}
-          onToggle={handleToggleDefinitionOfDone}
+          onToggle={(index, checked) => toggleChecklistItem("done", index, checked)}
         />
       )}
 
@@ -1346,8 +1307,8 @@ export default function TaskDetails({
       canRestore={canRestore}
       canDelete={canDelete}
       disabled={lifecycleMutating}
-      onRestore={() => void handleRestore()}
-      onDelete={() => void handleDelete()}
+      onRestore={() => void changeArchivedTask("restore")}
+      onDelete={() => void changeArchivedTask("delete")}
     />
   ) : null;
 

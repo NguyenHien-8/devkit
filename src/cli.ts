@@ -2193,16 +2193,18 @@ function parseDocumentSearchLimit(value: unknown): number | undefined | null {
 	return parsed;
 }
 
-function printDocumentSearchResults(results: DocumentSearchResult[], query: string): void {
-	if (results.length === 0) {
-		console.log(`No documents found for "${query}".`);
+function printRecordSearchResults<T>(
+	results: T[],
+	query: string,
+	kind: "Documents" | "Decisions",
+	format: (result: T) => string,
+): void {
+	if (!results.length) {
+		console.log(`No ${kind.toLowerCase()} found for "${query}".`);
 		return;
 	}
-
-	console.log("Documents:");
-	for (const result of results) {
-		console.log(`  ${formatDocumentSearchRow(result)}`);
-	}
+	console.log(`${kind}:`);
+	for (const result of results) console.log(`  ${format(result)}`);
 }
 
 function isTaskSearchResult(result: SearchResult): result is TaskSearchResult {
@@ -2215,18 +2217,6 @@ function isDocumentSearchResult(result: SearchResult): result is DocumentSearchR
 
 function isDecisionSearchResult(result: SearchResult): result is DecisionSearchResult {
 	return result.type === "decision";
-}
-
-function printDecisionSearchResults(results: DecisionSearchResult[], query: string): void {
-	if (results.length === 0) {
-		console.log(`No decisions found for "${query}".`);
-		return;
-	}
-
-	console.log("Decisions:");
-	for (const result of results) {
-		console.log(`  ${formatDecisionSearchRow(result)}`);
-	}
 }
 
 /**
@@ -4828,7 +4818,7 @@ function registerRecordCommands(parent: Command) {
 			}
 
 			printListWindow(results, listWindow, (windowResults) =>
-				printDocumentSearchResults(windowResults, normalizedQuery),
+				printRecordSearchResults(windowResults, normalizedQuery, "Documents", formatDocumentSearchRow),
 			);
 		});
 
@@ -5323,7 +5313,7 @@ function registerRecordCommands(parent: Command) {
 			}
 
 			printListWindow(results, listWindow, (windowResults) =>
-				printDecisionSearchResults(windowResults, normalizedQuery),
+				printRecordSearchResults(windowResults, normalizedQuery, "Decisions", formatDecisionSearchRow),
 			);
 		});
 }

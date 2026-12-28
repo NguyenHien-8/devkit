@@ -333,23 +333,15 @@ export async function createWebMapSession(
     return selected instanceof Response ? selected : Response.json(selected)
   }
 
-  async function taskDiffResponse(_request: Request, url: URL): Promise<Response> {
+  async function taskResponse(url: URL, kind: 'item' | 'diff'): Promise<Response> {
     const taskId = url.searchParams.get('task')
     const item = workState.work.items.find(candidate => candidate.id === taskId)
     if (item === undefined) return new Response('Task not found', { status: 404 })
     try {
-      return Response.json(await readTaskDiff(repositoryRoot, item, workState.work, superTree))
-    } catch (error) {
-      return new Response(error instanceof Error ? error.message : String(error), { status: 404 })
-    }
-  }
-
-  async function taskResponse(_request: Request, url: URL): Promise<Response> {
-    const taskId = url.searchParams.get('task')
-    const item = workState.work.items.find(candidate => candidate.id === taskId)
-    if (item === undefined) return new Response('Task not found', { status: 404 })
-    try {
-      return Response.json(await workSource.readItem(item.id))
+      const data = kind === 'diff'
+        ? await readTaskDiff(repositoryRoot, item, workState.work, superTree)
+        : await workSource.readItem(item.id)
+      return Response.json(data)
     } catch (error) {
       return new Response(error instanceof Error ? error.message : String(error), { status: 404 })
     }
@@ -428,8 +420,8 @@ export async function createWebMapSession(
     ['/world.json', worldResponse],
     ['/code.json', (_request, url) => sourceSelection(url, 'code')],
     ['/source.json', (_request, url) => sourceSelection(url, 'source')],
-    ['/task.json', taskResponse],
-    ['/task-diff.json', taskDiffResponse],
+    ['/task.json', (_request, url) => taskResponse(url, 'item')],
+    ['/task-diff.json', (_request, url) => taskResponse(url, 'diff')],
     ['/events', eventsResponse],
   ])
 

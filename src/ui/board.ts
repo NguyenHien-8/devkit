@@ -33,6 +33,7 @@ import {
 import { openConfirmPopup } from "./components/confirm-popup.ts";
 import { createFilterHeader, type FilterHeader, type FilterState } from "./components/filter-header.ts";
 import {
+	applySharedFilterPick,
 	type FilterPopupChoice,
 	openSharedTaskFilterPicker,
 	openSingleSelectFilterPopup,
@@ -94,20 +95,7 @@ function applyBoardFilterPick(
 		header.setFilters({ taskTypes: picked.values });
 		return true;
 	}
-	if (picked.kind === "labels") {
-		sharedFilters.labelFilter = picked.values;
-		sharedFilters.labelMatch = "any";
-		header.setFilters({ labels: picked.values });
-		return true;
-	}
-	if (picked.kind === "priority") {
-		sharedFilters.priorityFilter = picked.value;
-		header.setFilters({ priority: picked.value });
-		return true;
-	}
-	sharedFilters.milestoneFilter = picked.value;
-	header.setFilters({ milestone: picked.value });
-	return true;
+	return applySharedFilterPick(sharedFilters, header, picked);
 }
 
 export function hasMoveBlockingBoardFilters(filters: BoardSharedFilters): boolean {

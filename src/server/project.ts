@@ -293,6 +293,7 @@ export class BrowserProject {
 
 	/** A route that answers with several tasks or drafts sends each through `taskRow` (src/server/task-rows.ts). */
 	routes() {
+		const restore = (req: Request & { params: { id: string } }) => this.handleArchiveChange(req.params.id, "restore");
 		return {
 			...new BrowserRecords(
 				() => this.core,
@@ -314,10 +315,11 @@ export class BrowserProject {
 				POST: (req: Request & { params: { id: string } }) => this.handlePromoteTaskAnswer(req, req.params.id),
 			},
 			"/api/tasks/:id/archive": {
-				POST: async (req: Request & { params: { id: string } }) => await this.handleArchiveTask(req.params.id),
+				POST: async (req: Request & { params: { id: string } }) =>
+					await this.handleArchiveChange(req.params.id, "archive"),
 			},
 			"/api/tasks/:id/restore": {
-				POST: async (req: Request & { params: { id: string } }) => await this.handleRestoreTask(req.params.id),
+				POST: restore,
 			},
 			"/api/tasks/:id/delete": {
 				POST: async (req: Request & { params: { id: string } }) => await this.handleDeleteTask(req.params.id, req),
@@ -339,7 +341,7 @@ export class BrowserProject {
 				POST: async (req: Request & { params: { id: string } }) => await this.handlePromoteDraft(req.params.id, req),
 			},
 			"/api/drafts/:id/restore": {
-				POST: async (req: Request & { params: { id: string } }) => await this.handleRestoreTask(req.params.id),
+				POST: restore,
 			},
 			"/api/drafts/:id/delete": {
 				POST: async (req: Request & { params: { id: string } }) => await this.handleDeleteTask(req.params.id),
@@ -683,61 +685,35 @@ export class BrowserProject {
 		return Response.json({ ...(await this.taskDetail(task)), ...(report.newId ? { linkChanges: report } : {}) });
 	}
 
-	private async handleArchiveTask(taskId: string): Promise<Response> {
+	private async handleArchiveChange(taskId: string, action: "archive" | "restore"): Promise<Response> {
+		const archive = action === "archive";
 		try {
-			const archived = isDraftId(taskId) ? await this.core.archiveDraft(taskId) : await this.core.archiveTask(taskId);
-			if (!archived) {
-				return Response.json({ error: taskNotFoundMessage(taskId) }, { status: 404 });
-			}
+			const moved = isDraftId(taskId)
+				? await (archive ? this.core.archiveDraft(taskId) : this.core.restoreDraft(taskId))
+				: await (archive ? this.core.archiveTask(taskId) : this.core.restoreTask(taskId));
+			if (!moved) return Response.json({ error: taskNotFoundMessage(taskId) }, { status: 404 });
 			this.broadcastDataUpdated();
 			return Response.json({ success: true });
 		} catch (error) {
-			if (error instanceof RecordRefusedError) {
-				return Response.json({ error: error.message }, { status: 400 });
-			}
-			// The task reached the archive and the commit after that failed. Say so, and refresh:
-			// a client told only "error" would offer to archive a task that is already archived.
-			const archiveState = readMovedState(error, "archiveState");
-			if (archiveState) {
+			if (error instanceof RecordRefusedError) return Response.json({ error: error.message }, { status: 400 });
+			// A commit can fail after the move. Refresh clients and report the completed step.
+			const key = archive ? "archiveState" : "restoreState";
+			const state = readMovedState(error, key);
+			if (state) {
 				this.broadcastDataUpdated();
-				const message = error instanceof Error ? error.message : "Failed to archive task";
-				console.error("Error archiving task after it moved:", error);
-				return Response.json({ error: message, archiveState }, { status: 500 });
-			}
-			if (isAmbiguousIdError(error) || isAmbiguousTaskIdError(error) || isTaskLockError(error)) {
-				return Response.json({ error: error.message }, { status: 409 });
-			}
-			throw error;
-		}
-	}
-
-	private async handleRestoreTask(taskId: string): Promise<Response> {
-		try {
-			const restored = isDraftId(taskId) ? await this.core.restoreDraft(taskId) : await this.core.restoreTask(taskId);
-			if (!restored) {
-				return Response.json({ error: taskNotFoundMessage(taskId) }, { status: 404 });
-			}
-			this.broadcastDataUpdated();
-			return Response.json({ success: true });
-		} catch (error) {
-			if (error instanceof RecordRefusedError) {
-				return Response.json({ error: error.message }, { status: 400 });
-			}
-			const restoreState = readMovedState(error, "restoreState");
-			if (restoreState) {
-				this.broadcastDataUpdated();
-				const message = error instanceof Error ? error.message : "Failed to restore task";
-				console.error("Error restoring task after it moved:", error);
-				return Response.json({ error: message, restoreState }, { status: 500 });
+				const message = error instanceof Error ? error.message : `Failed to ${action} task`;
+				console.error(archive ? "Error archiving task after it moved:" : "Error restoring task after it moved:", error);
+				return Response.json({ error: message, [key]: state }, { status: 500 });
 			}
 			if (
 				isAmbiguousIdError(error) ||
 				isAmbiguousTaskIdError(error) ||
-				isCreateLockError(error) ||
+				(!archive && isCreateLockError(error)) ||
 				isTaskLockError(error)
 			) {
 				return Response.json({ error: error.message }, { status: 409 });
 			}
+			if (archive) throw error;
 			const message = error instanceof Error ? error.message : "Failed to restore task";
 			console.error("Error restoring task:", error);
 			return Response.json({ error: message }, { status: 500 });

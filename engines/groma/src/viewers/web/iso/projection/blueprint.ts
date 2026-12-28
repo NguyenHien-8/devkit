@@ -64,11 +64,11 @@ export interface Blueprint {
   projectPlate?: ProjectPlate
 }
 
-const corners = (rect: CellRect, project: Projector): Point[] => [
-  project(rect.gx, rect.gy, 0),
-  project(rect.gx + rect.w, rect.gy, 0),
-  project(rect.gx + rect.w, rect.gy + rect.d, 0),
-  project(rect.gx, rect.gy + rect.d, 0),
+export const projectedCorners = (rect: CellRect, project: Projector, z = 0): Point[] => [
+  project(rect.gx, rect.gy, z),
+  project(rect.gx + rect.w, rect.gy, z),
+  project(rect.gx + rect.w, rect.gy + rect.d, z),
+  project(rect.gx, rect.gy + rect.d, z),
 ]
 
 function scaleOf(sheet: CellRect): number {
@@ -246,7 +246,7 @@ function projectPlate(
   return {
     rect,
     plate: {
-      polygon: corners(rect, project),
+      polygon: projectedCorners(rect, project),
       title: {
         origin: project(rect.gx + contentInset, rect.gy + titleTop, 0),
         lines: titleLines, fontSize: titleSize, lineHeight: titleLineHeight, maxWidth: contentWidth,
@@ -260,7 +260,7 @@ function projectPlate(
         lines: [PROJECT_META], fontSize: metaSize, lineHeight: metaSize, maxWidth: contentWidth,
       },
       edit: {
-        polygon: corners(editRect, project),
+        polygon: projectedCorners(editRect, project),
         pencil: { origin: pencilOrigin, length: pencilLength, thickness: pencilThickness },
       },
     },
@@ -279,7 +279,7 @@ export function projectBlueprint(sheet: CellRect, profile: ProjectProfile | unde
     gx: west, gy: sheet.gy - margin,
     w: sheet.gx + sheet.w + margin - west, d: sheet.d + margin + south,
   }
-  const framePoints = corners(frame, project)
+  const framePoints = projectedCorners(frame, project)
   return {
     frame: framePoints,
     calibrationTicks: calibrationTicks(frame, scale, project),

@@ -227,74 +227,46 @@ function normalizeStatusValues(statuses: string[]): string[] {
 }
 
 export function getCliStatusValues(options?: { includeDraft?: boolean }): string[] {
-	let configuredStatuses: string[] = [...DEFAULT_STATUSES];
-	const configPath = findDevKitConfigPathSync(getRuntimeConfigStartDir());
-	if (configPath) {
-		try {
-			const parsed = parseStatusesFromConfig(readFileSync(configPath, "utf8"));
-			if (parsed && parsed.length > 0) {
-				configuredStatuses = parsed;
-			}
-		} catch {
-			configuredStatuses = [...DEFAULT_STATUSES];
-		}
-	}
-
+	const parsed = readHelpConfig(parseStatusesFromConfig);
+	const configuredStatuses = parsed?.length ? parsed : [...DEFAULT_STATUSES];
 	const normalizedStatuses = normalizeStatusValues(configuredStatuses);
 	return options?.includeDraft ? includeDraftStatus(normalizedStatuses) : normalizedStatuses;
 }
 
-export function getCliPriorityValues(): string[] {
-	const configPath = findDevKitConfigPathSync(getRuntimeConfigStartDir());
-	if (configPath) {
-		try {
-			const parsed = parsePrioritiesFromConfig(readFileSync(configPath, "utf8"));
-			if (parsed && parsed.length > 0) {
-				return getPriorityLabels(parsed);
-			}
-		} catch {
-			return getPriorityLabels();
-		}
+function readHelpConfig<T>(parse: (content: string, cwd: string) => T): T | undefined {
+	const cwd = getRuntimeConfigStartDir();
+	const configPath = findDevKitConfigPathSync(cwd);
+	if (!configPath) return undefined;
+	try {
+		return parse(readFileSync(configPath, "utf8"), cwd);
+	} catch {
+		// Help still renders when config cannot be parsed. Write commands report validation errors.
+		return undefined;
 	}
-	return getPriorityLabels();
+}
+
+export function getCliPriorityValues(): string[] {
+	return (
+		readHelpConfig((content) => {
+			const parsed = parsePrioritiesFromConfig(content);
+			return parsed?.length ? getPriorityLabels(parsed) : undefined;
+		}) ?? getPriorityLabels()
+	);
 }
 
 export function getCliTaskTypeValues(): string[] {
-	const configPath = findDevKitConfigPathSync(getRuntimeConfigStartDir());
-	if (configPath) {
-		try {
-			const parsed = parseTaskTypesFromConfig(readFileSync(configPath, "utf8"));
-			return getTaskTypeValues(parsed);
-		} catch {
-			return getTaskTypeValues();
-		}
-	}
-	return getTaskTypeValues();
+	return readHelpConfig((content) => getTaskTypeValues(parseTaskTypesFromConfig(content))) ?? getTaskTypeValues();
 }
 
 export function getCliDecisionStatusValues(): string[] {
-	const cwd = getRuntimeConfigStartDir();
-	const configPath = findDevKitConfigPathSync(cwd);
-	if (configPath) {
-		try {
-			return getDecisionStatusValues(new FileSystem(cwd).parseConfig(readFileSync(configPath, "utf8")));
-		} catch {
-			// Help still renders when config cannot be parsed; write commands report validation errors.
-		}
-	}
-	return getDecisionStatusValues();
+	return (
+		readHelpConfig((content, cwd) => getDecisionStatusValues(new FileSystem(cwd).parseConfig(content))) ??
+		getDecisionStatusValues()
+	);
 }
 
 export function getCliTaskPrefix(): string {
-	const configPath = findDevKitConfigPathSync(getRuntimeConfigStartDir());
-	if (configPath) {
-		try {
-			return parseStringValueFromConfig(readFileSync(configPath, "utf8"), ["task_prefix", "taskPrefix"]) ?? "task";
-		} catch {
-			return "task";
-		}
-	}
-	return "task";
+	return readHelpConfig((content) => parseStringValueFromConfig(content, ["task_prefix", "taskPrefix"])) ?? "task";
 }
 
 export function taskIdExample(body: string): string {

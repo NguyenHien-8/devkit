@@ -13,6 +13,7 @@ import {
 	type ListInterface,
 	type ListSelectedStyle,
 	type ScreenInterface,
+	scrollPageAmount,
 } from "../tui.ts";
 import { stripBlessedFgTags } from "../utils/strip-tags.ts";
 
@@ -275,17 +276,9 @@ export class GenericList<T extends GenericListItem> implements GenericListContro
 		};
 		const moveUp = (key: BoundaryNavigationKey) => move("up", key);
 		const moveDown = (key: BoundaryNavigationKey) => move("down", key);
-		const moveTo = (nextIndex: number) => {
-			const total = this.items.length;
-			if (total === 0) return;
-			const clamped = Math.max(0, Math.min(total - 1, nextIndex));
-			this.setHighlightedIndex(clamped, { render: true });
-		};
+		const moveTo = (nextIndex: number) => this.setSelectedIndex(nextIndex);
 
-		const pageAmount = () => {
-			const height = typeof this.listBox.height === "number" ? this.listBox.height : 0;
-			return height > 0 ? Math.max(1, height - 3) : 5;
-		};
+		const pageAmount = () => scrollPageAmount(this.listBox.height, 5);
 
 		this.listBox.key(["up"], () => moveUp("arrow"));
 		this.listBox.key(["k"], () => moveUp("vim"));

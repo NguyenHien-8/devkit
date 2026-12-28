@@ -89,16 +89,17 @@ export function findCommand(info: CommandInfo, commandName: string): CommandInfo
 	return info.subcommands.find((cmd) => cmd.name === commandName || cmd.aliases.includes(commandName)) || null;
 }
 
+function resolveCommand(info: CommandInfo, commandName?: string, subcommandName?: string) {
+	const command = commandName ? findCommand(info, commandName) : info;
+	return command && subcommandName ? findCommand(command, subcommandName) : command;
+}
+
 /**
  * Find a subcommand within a command
  */
 export function findSubcommand(info: CommandInfo, commandName: string, subcommandName: string): CommandInfo | null {
 	const command = findCommand(info, commandName);
-	if (!command) {
-		return null;
-	}
-
-	return command.subcommands.find((sub) => sub.name === subcommandName || sub.aliases.includes(subcommandName)) || null;
+	return command ? findCommand(command, subcommandName) : null;
 }
 
 /**
@@ -132,23 +133,8 @@ export function getSubcommandNames(info: CommandInfo, commandName: string): stri
  * Get all option flags for a specific command/subcommand
  */
 export function getOptionFlags(info: CommandInfo, commandName?: string, subcommandName?: string): string[] {
-	let targetCommand = info;
-
-	if (commandName) {
-		const cmd = findCommand(info, commandName);
-		if (!cmd) {
-			return [];
-		}
-		targetCommand = cmd;
-	}
-
-	if (subcommandName) {
-		const sub = findCommand(targetCommand, subcommandName);
-		if (!sub) {
-			return [];
-		}
-		targetCommand = sub;
-	}
+	const targetCommand = resolveCommand(info, commandName, subcommandName);
+	if (!targetCommand) return [];
 
 	const flags: string[] = [];
 	for (const opt of targetCommand.options) {
@@ -166,23 +152,8 @@ export function getOptionFlags(info: CommandInfo, commandName?: string, subcomma
  * Get expected arguments for a command/subcommand
  */
 export function getExpectedArguments(info: CommandInfo, commandName?: string, subcommandName?: string): ArgumentInfo[] {
-	let targetCommand = info;
-
-	if (commandName) {
-		const cmd = findCommand(info, commandName);
-		if (!cmd) {
-			return [];
-		}
-		targetCommand = cmd;
-	}
-
-	if (subcommandName) {
-		const sub = findCommand(targetCommand, subcommandName);
-		if (!sub) {
-			return [];
-		}
-		targetCommand = sub;
-	}
+	const targetCommand = resolveCommand(info, commandName, subcommandName);
+	if (!targetCommand) return [];
 
 	return targetCommand.arguments;
 }

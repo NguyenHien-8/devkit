@@ -5,7 +5,7 @@ import { checkEdit, type EditValues } from './authoring-conflict.ts'
 import { resolveFlows } from './flow-model.ts'
 import { requireText } from './naming.ts'
 import { isVirtualComponent } from './origin.ts'
-import { requireAllowedNamedElements, storedRelationships, type StoredRelationship } from './relationship-markdown.ts'
+import { findStoredRelationship, requireAllowedNamedElements, storedRelationships, type StoredRelationship } from './relationship-markdown.ts'
 import { placeRelationships, saveRelationships } from './relationship-storage.ts'
 import { hasCheckedOutSourceTree, isStaleRelationshipEndpoint, relationshipRemovalBlocker } from './removable.ts'
 import { sourceIndex } from './source-index.ts'
@@ -69,18 +69,12 @@ function resolveLiveEnds(index: ElementSourceIndex, rawInput: RelationEnds): Liv
   return { input, source, target }
 }
 
-function findRow(rows: readonly StoredRelationship[], ends: RelationEnds): StoredRelationship | undefined {
-  return [...rows]
-    .sort((left, right) => Number(right.authored) - Number(left.authored))
-    .find(item => item.source === ends.source && item.target === ends.target)
-}
-
 function requireStoredRow(store: LoadedRelationStore, rawEnds: RelationEnds): StoredRelationship {
   const normalized = {
     source: normalizeRepositoryPath(rawEnds.source),
     target: normalizeRepositoryPath(rawEnds.target),
   }
-  const found = findRow(store.rows, normalized)
+  const found = findStoredRelationship(store.rows, normalized.source, normalized.target)
   if (found !== undefined) return found
   // Fall back to endpoint lookup so unknown endpoints still report unknown source/target.
   resolveLiveEnds(store.index, rawEnds)
@@ -125,7 +119,7 @@ export async function addRelation(repositoryRoot: string, input: RelationInput):
   const technology = requireText(input.technology, '--technology')
   const store = await loadRelationStore(repositoryRoot)
   const ends = resolveLiveEnds(store.index, input)
-  const existing = findRow(store.rows, ends.input)
+  const existing = findStoredRelationship(store.rows, ends.input.source, ends.input.target)
   if (existing?.authored) throw new Error(`${ends.input.source} already relates to ${ends.input.target}; use devkit architecture edit relation`)
   const nextRows: StoredRelationship[] = [
     ...store.rows.filter(row => row !== existing),
@@ -156,7 +150,7 @@ export async function editRelation(
     target: input.newTarget ?? input.target,
   })
   const endpointChanged = nextEnds.input.source !== current.source || nextEnds.input.target !== current.target
-  const targetCollision = endpointChanged ? findRow(store.rows, nextEnds.input) : undefined
+  const targetCollision = endpointChanged ? findStoredRelationship(store.rows, nextEnds.input.source, nextEnds.input.target) : undefined
   if (targetCollision?.authored) {
     throw new Error(`${nextEnds.input.source} already relates to ${nextEnds.input.target}; use devkit architecture edit relation`)
   }

@@ -612,6 +612,44 @@ async function restoreBackupNoReplace(
 	}
 }
 
+function prepareRepairFiles(
+	root: string,
+	changes: readonly DuplicateRepairChange[],
+	transactionId: string,
+): Promise<PreparedRepairItem[]> {
+	return Promise.all(
+		changes.map(async (change, index) => {
+			const kind = change.kind;
+			const sourcePath = absoluteProjectPath(root, change.sourcePath);
+			const targetPath = absoluteProjectPath(root, change.targetPath);
+			const content = await Bun.file(sourcePath).text();
+			if (sha256(content) !== change.sourceHash) {
+				throw new Error(`${change.sourcePath} changed after the preview.`);
+			}
+			if (await Bun.file(targetPath).exists()) {
+				throw new Error(`${change.targetPath} now exists; no files were changed.`);
+			}
+			return {
+				sourcePath,
+				targetPath,
+				content:
+					kind === "document" || kind === "decision"
+						? replaceFrontmatterRecordId(
+								content,
+								change.oldId,
+								change.newId,
+								(value) => canonicalContentId(kind, value),
+								kind === "document" ? "Document" : "Decision",
+							)
+						: replaceFrontmatterTaskId(content, change.oldId, change.newId),
+				// A valid task filename can already use the filesystem's full filename limit.
+				stagedPath: join(dirname(targetPath), `.devkit-doctor-${transactionId}-${index}.tmp`),
+				backupPath: join(dirname(sourcePath), `.devkit-doctor-${transactionId}-${index}.bak`),
+			};
+		}),
+	);
+}
+
 interface PreparedRepairItem {
 	sourcePath: string;
 	targetPath: string;
@@ -707,27 +745,7 @@ export async function applyDuplicateTaskIdRepair(
 		}
 
 		const transactionId = `${process.pid}-${Date.now()}`;
-		const prepared = await Promise.all(
-			plan.changes.map(async (change, index) => {
-				const sourcePath = absoluteProjectPath(core.filesystem.rootDir, change.sourcePath);
-				const targetPath = absoluteProjectPath(core.filesystem.rootDir, change.targetPath);
-				const content = await Bun.file(sourcePath).text();
-				if (sha256(content) !== change.sourceHash) {
-					throw new Error(`${change.sourcePath} changed after the preview.`);
-				}
-				if (await Bun.file(targetPath).exists()) {
-					throw new Error(`${change.targetPath} now exists; no files were changed.`);
-				}
-				return {
-					sourcePath,
-					targetPath,
-					content: replaceFrontmatterTaskId(content, change.oldId, change.newId),
-					// A valid task filename can already use the filesystem's full filename limit.
-					stagedPath: join(dirname(targetPath), `.devkit-doctor-${transactionId}-${index}.tmp`),
-					backupPath: join(dirname(sourcePath), `.devkit-doctor-${transactionId}-${index}.bak`),
-				};
-			}),
-		);
+		const prepared = await prepareRepairFiles(core.filesystem.rootDir, plan.changes, transactionId);
 
 		let remainingGroups: DuplicateGroup[] = [];
 		await runStagedRepairTransaction(
@@ -1026,33 +1044,7 @@ export async function applyDuplicateContentIdRepair(
 		}
 
 		const transactionId = `${process.pid}-${Date.now()}-content`;
-		const prepared = await Promise.all(
-			plan.changes.map(async (change, index) => {
-				const sourcePath = absoluteProjectPath(core.filesystem.rootDir, change.sourcePath);
-				const targetPath = absoluteProjectPath(core.filesystem.rootDir, change.targetPath);
-				const content = await Bun.file(sourcePath).text();
-				if (sha256(content) !== change.sourceHash) {
-					throw new Error(`${change.sourcePath} changed after the preview.`);
-				}
-				if (await Bun.file(targetPath).exists()) {
-					throw new Error(`${change.targetPath} now exists; no files were changed.`);
-				}
-				const label = change.kind === "document" ? "Document" : "Decision";
-				return {
-					sourcePath,
-					targetPath,
-					content: replaceFrontmatterRecordId(
-						content,
-						change.oldId,
-						change.newId,
-						(value) => canonicalContentId(change.kind, value),
-						label,
-					),
-					stagedPath: join(dirname(targetPath), `.devkit-doctor-${transactionId}-${index}.tmp`),
-					backupPath: join(dirname(sourcePath), `.devkit-doctor-${transactionId}-${index}.bak`),
-				};
-			}),
-		);
+		const prepared = await prepareRepairFiles(core.filesystem.rootDir, plan.changes, transactionId);
 
 		let remainingGroups: ContentDuplicateGroup[] = [];
 		await runStagedRepairTransaction(

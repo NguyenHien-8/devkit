@@ -97,10 +97,10 @@ export function createAuthoring(data: WebDataSource, deps: AuthoringDependencies
 
   /** A group's pane saves the same way. Remove deletes the group's document; the next world update empties the selection. */
   function groupWrites(id: string): GroupWrites | undefined {
-    if (!deps.live() || edit === undefined || hasNoRecord(id)) return undefined
+    const writes = flowWrites(id)
+    if (!writes) return undefined
     return {
-      onRead: deps.repaint,
-      onEdit: (changes, original) => edit({ id, ...changes, original }),
+      ...writes,
       ...(remove === undefined ? {} : { onRemove: () => remove({ id }) }),
     }
   }

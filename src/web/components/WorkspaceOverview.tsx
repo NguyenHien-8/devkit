@@ -1,5 +1,5 @@
 import { countWaiting } from "../../core/overview.ts";
-import { type MouseEvent, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { WorkspaceOverviewTask } from "../../core/workspace";
 import type { Decision } from "../../types";
 import {
@@ -26,6 +26,7 @@ import {
 	StatusCounts,
 	useOverviewDraftsCollapsed,
 	WaitingCells,
+	reviewOnClick,
 } from "./OverviewPrimitives";
 import { ProjectMark, TaskPrefix } from "./ProjectMark";
 import TaskLink from "./TaskLink";
@@ -143,13 +144,8 @@ function buildWaitingRowsForProject(
 
 	const decisions = overview.proposed.map((decision) => {
 		const href = base + createRecordUrlPath(APP_PAGES.decisions.path, decision);
-		const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
-			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-			event.preventDefault();
-			onReviewDecision(decision, project);
-		};
 		return (
-			<a key={href} className="overview-waiting focus-ring" href={href} onClick={handleClick}>
+			<a key={href} className="overview-waiting focus-ring" href={href} onClick={reviewOnClick(() => onReviewDecision(decision, project))}>
 				<WaitingCells
 					mark={<span aria-label={t("overview.proposedDecision")} role="img" className="overview-decision" />}
 					id={decision.id}

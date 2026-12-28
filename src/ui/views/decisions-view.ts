@@ -2,8 +2,6 @@ import blessed, { box, list, markdownview } from "neo-neo-bblessed";
 import { buildDecisionLineage, resolveDecisionCapabilities } from "../../core/record-lifecycle.ts";
 import { getAdditionalDecisionMarkdown } from "../../markdown/structured-sections.ts";
 import type { Decision } from "../../types/index.ts";
-import { copyToClipboard } from "../../utils/clipboard.ts";
-import { decisionNotFoundMessage } from "../../utils/decision-id.ts";
 import { getDecisionStatusValues } from "../../utils/decision-status.ts";
 import { formatUtcDateForDisplay } from "../../utils/utc-date-display.ts";
 import {
@@ -16,9 +14,15 @@ import { openConfirmPopup } from "../components/confirm-popup.ts";
 import { openSingleSelectFilterPopup } from "../components/filter-popup.ts";
 import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
 import { formatShellKeyHints } from "../footer-content.ts";
-import { formatDeletionNotice } from "../task-lifecycle.ts";
 import { type DevKitTuiTheme, getTuiTheme, ROUNDED_BORDER, tuiFg } from "../theme.ts";
 import { addScrollKeys, type BoxInterface, type ListInterface, type MarkdownViewInterface } from "../tui.ts";
+import {
+	archiveFilters,
+	copyRecordId,
+	destroyRecordView,
+	recordLifecycleActions,
+	searchRecords,
+} from "./record-actions.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
 
 function decisionMatchesSearch(decision: Decision, needle: string): boolean {
@@ -194,24 +198,10 @@ export async function mountDecisionsTab(
 
 	const syncReader = () => {
 		filterStrip.update([
-			{
-				id: "active",
-				label: "Active",
-				active: !showArchived,
-				onPress: () => {
-					showArchived = false;
-					void reload();
-				},
-			},
-			{
-				id: "archived",
-				label: "Archived",
-				active: showArchived,
-				onPress: () => {
-					showArchived = true;
-					void reload();
-				},
-			},
+			...archiveFilters(showArchived, (value) => {
+				showArchived = value;
+				void reload();
+			}),
 			{
 				id: "status",
 				shortcut: "S",
@@ -341,19 +331,18 @@ export async function mountDecisionsTab(
 		});
 
 	const handleSearch = () =>
-		runModal(async () => {
-			const next = await openTextPromptPopup({
-				screen: ctx.screen,
-				title: "Search Decisions",
-				label: "Filter by ID, title, status, or ADR text (blank to clear):",
-				initialValue: searchQuery,
-				allowEmpty: true,
-				confirmLabel: "Apply",
-			});
-			if (next === null) return;
-			searchQuery = next;
-			await reload();
-		});
+		runModal(() =>
+			searchRecords(
+				ctx.screen,
+				"Search Decisions",
+				"Filter by ID, title, status, or ADR text (blank to clear):",
+				searchQuery,
+				async (next) => {
+					searchQuery = next;
+					await reload();
+				},
+			),
+		);
 
 	const handleCreate = () =>
 		runModal(async () => {
@@ -421,61 +410,22 @@ export async function mountDecisionsTab(
 			actionBar.showNotice(` ${tuiFg(`Rejected ${updated.id}.`, theme.waiting)}`);
 		});
 
-	const handleArchive = () =>
-		runModal(async () => {
+	const { handleArchive, handleRestore, handleDelete } = recordLifecycleActions(
+		ctx,
+		actionBar,
+		runModal,
+		reload,
+		"decision",
+		() => {
 			const selected = currentDecision();
-			if (!selected || selected.recordSource || selected.archived) return;
-			const ok = await openConfirmPopup({
-				screen: ctx.screen,
-				title: "Archive Decision",
-				message: `Archive "${selected.id} - ${selected.title}"?`,
-			});
-			if (!ok) return;
-			await ctx.core.archiveContentRecord("decision", selected.id);
-			ctx.onDataChanged?.();
-			await reload();
-			actionBar.showNotice(` ${tuiFg(`Archived ${selected.id}.`, theme.success)}`);
-		});
-
-	const handleRestore = () =>
-		runModal(async () => {
-			const selected = currentDecision();
-			if (!selected?.archived || selected.recordSource) return;
-			await ctx.core.restoreContentRecord("decision", selected.id);
-			ctx.onDataChanged?.();
-			await reload();
-			actionBar.showNotice(` ${tuiFg(`Restored ${selected.id}.`, theme.success)}`);
-		});
-
-	const handleDelete = () =>
-		runModal(async () => {
-			const selected = currentDecision();
-			if (!selected?.archived || selected.recordSource) return;
-			const ok = await openConfirmPopup({
-				screen: ctx.screen,
-				title: "Delete Archived Decision",
-				message: `Permanently delete "${selected.id}"?`,
-			});
-			if (!ok) return;
-			const deletion = await ctx.core.deleteContentRecord("decision", selected.id);
-			ctx.onDataChanged?.();
-			await reload();
-			if (!deletion) {
-				actionBar.showNotice(` ${tuiFg(decisionNotFoundMessage(selected.id), theme.danger)}`);
-				return;
-			}
-			actionBar.showNotice(` ${tuiFg(formatDeletionNotice(deletion.id, deletion), theme.success)}`);
-		});
+			if (!selected || selected.recordSource) return undefined;
+			return selected;
+		},
+	);
 
 	const handleYank = async () => {
 		const selected = currentDecision();
-		if (!selected) return;
-		const copied = await copyToClipboard(selected.id, ctx.screen);
-		actionBar.showNotice(
-			copied
-				? ` ${tuiFg(`Copied ${selected.id} to clipboard`, theme.success)}`
-				: ` ${tuiFg("Failed to copy to clipboard", theme.danger)}`,
-		);
+		if (selected) await copyRecordId(ctx.screen, actionBar, selected.id);
 	};
 
 	decisionList.on("select item", syncReader);
@@ -518,13 +468,7 @@ export async function mountDecisionsTab(
 			unsubscribe();
 			generation++;
 			keys.unbindAll();
-			actionBar.destroy();
-			filterStrip.destroy();
-			actionStrip.destroy();
-			reader.destroy();
-			decisionList.destroy();
-			leftPane.destroy();
-			rightPane.destroy();
+			destroyRecordView(actionBar, filterStrip, actionStrip, reader, decisionList, leftPane, rightPane);
 		},
 	};
 }

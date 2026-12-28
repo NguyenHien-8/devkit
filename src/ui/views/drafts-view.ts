@@ -1,18 +1,17 @@
 import { box, list, markdownview } from "neo-neo-bblessed";
 import type { Task } from "../../types/index.ts";
-import { copyToClipboard } from "../../utils/clipboard.ts";
 import { formatVacatedIdCleanupMessage } from "../../utils/task-links.ts";
 import { sortTasks } from "../../utils/task-sorting.ts";
 import { ActionBar, createInlineActionStrip, createListModal } from "../components/action-bar.ts";
 import { saveWithCompletionPrompt } from "../components/completion-prompt.ts";
 import { openConfirmPopup } from "../components/confirm-popup.ts";
 import { openTaskComposer } from "../components/task-composer.ts";
-import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
 import { formatShellKeyHints } from "../footer-content.ts";
 import { formatPriorityMarker } from "../priority-marker.ts";
 import { formatDeletionNotice, formatEditTaskOutcomeNotice } from "../task-lifecycle.ts";
 import { getTuiTheme, ROUNDED_BORDER, tuiFg } from "../theme.ts";
 import { addScrollKeys, type BoxInterface, type ListInterface, type MarkdownViewInterface } from "../tui.ts";
+import { archiveFilters, copyRecordId, destroyRecordView, searchRecords } from "./record-actions.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
 
 function draftMatchesQuery(draft: Task, needle: string): boolean {
@@ -134,24 +133,10 @@ export async function mountDraftsTab(
 
 	const syncPreview = () => {
 		filterStrip.update([
-			{
-				id: "active",
-				label: "Active",
-				active: !showArchived,
-				onPress: () => {
-					showArchived = false;
-					void reload();
-				},
-			},
-			{
-				id: "archived",
-				label: "Archived",
-				active: showArchived,
-				onPress: () => {
-					showArchived = true;
-					void reload();
-				},
-			},
+			...archiveFilters(showArchived, (value) => {
+				showArchived = value;
+				void reload();
+			}),
 			{
 				id: "search",
 				shortcut: "/",
@@ -226,19 +211,18 @@ export async function mountDraftsTab(
 	const { run: runModal, isActive: modalActive } = createListModal(actionBar, theme.danger, draftList, ctx.screen);
 
 	const handleSearch = () =>
-		runModal(async () => {
-			const next = await openTextPromptPopup({
-				screen: ctx.screen,
-				title: "Filter Drafts",
-				label: "Search by ID, title, label, or description (leave blank to clear):",
-				initialValue: searchQuery,
-				allowEmpty: true,
-				confirmLabel: "Apply",
-			});
-			if (next === null) return;
-			searchQuery = next;
-			await reload();
-		});
+		runModal(() =>
+			searchRecords(
+				ctx.screen,
+				"Filter Drafts",
+				"Search by ID, title, label, or description (leave blank to clear):",
+				searchQuery,
+				async (next) => {
+					searchQuery = next;
+					await reload();
+				},
+			),
+		);
 
 	const handleCreateDraft = () =>
 		runModal(async () => {
@@ -335,14 +319,8 @@ export async function mountDraftsTab(
 		});
 
 	const handleYank = async () => {
-		const current = selectedDraft();
-		if (!current) return;
-		const copied = await copyToClipboard(current.id, ctx.screen);
-		actionBar.showNotice(
-			copied
-				? ` ${tuiFg(`Copied ${current.id} to clipboard`, theme.success)}`
-				: ` ${tuiFg("Failed to copy to clipboard", theme.danger)}`,
-		);
+		const selected = selectedDraft();
+		if (selected) await copyRecordId(ctx.screen, actionBar, selected.id);
 	};
 
 	draftList.on("select item", syncPreview);
@@ -372,13 +350,7 @@ export async function mountDraftsTab(
 		onResize: () => actionBar.refresh(),
 		destroy: () => {
 			keys.unbindAll();
-			actionBar.destroy();
-			filterStrip.destroy();
-			actionStrip.destroy();
-			reader.destroy();
-			draftList.destroy();
-			leftPane.destroy();
-			rightPane.destroy();
+			destroyRecordView(actionBar, filterStrip, actionStrip, reader, draftList, leftPane, rightPane);
 		},
 	};
 }

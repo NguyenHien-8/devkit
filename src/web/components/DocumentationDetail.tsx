@@ -310,62 +310,52 @@ function DocumentSession({
 		void write(input, true);
 	}
 
+	async function runDocumentAction(action: () => Promise<void>, reportError: (message: string) => void) {
+		writing.current = true;
+		setBusy(true);
+		reportError("");
+		try {
+			await action();
+		} catch (error) {
+			if (mounted.current) reportError(error instanceof Error ? error.message : String(error));
+		} finally {
+			writing.current = false;
+			if (mounted.current) setBusy(false);
+		}
+	}
+
 	async function adoptCurrentFile() {
 		if (!record || record.kind !== "file" || writing.current) return;
 		if (!window.confirm(t("docs.confirmAdopt", { title: record.title }))) return;
-		writing.current = true;
-		setBusy(true);
-		setSaveError("");
-		try {
+		return runDocumentAction(async () => {
 			const adopted = await apiClient.adoptDocumentFile(record.path);
 			await onRefreshData();
 			if (mounted.current) {
 				navigate(documentUrlPath(adopted), { replace: true, state: location.state });
 			}
-		} catch (error) {
-			if (mounted.current) setSaveError(error instanceof Error ? error.message : String(error));
-		} finally {
-			writing.current = false;
-			if (mounted.current) setBusy(false);
-		}
+		}, setSaveError);
 	}
 
 	async function moveToWorkspace() {
 		if (!record || record.kind === "file" || writing.current) return;
 		if (!window.confirm(t("docs.confirmMoveToWorkspace", { title: record.title }))) return;
-		writing.current = true;
-		setBusy(true);
-		setMoveError("");
-		try {
+		return runDocumentAction(async () => {
 			const moved = await apiClient.moveDocumentToWorkspace(record.id);
 			if (mounted.current) {
 				window.location.assign(`/workspace${documentUrlPath(moved)}`);
 			}
-		} catch (error) {
-			if (mounted.current) setMoveError(error instanceof Error ? error.message : String(error));
-		} finally {
-			writing.current = false;
-			if (mounted.current) setBusy(false);
-		}
+		}, setMoveError);
 	}
 
 	async function demoteToProject(targetProjectId: string) {
 		if (!record || record.kind === "file" || writing.current) return;
-		writing.current = true;
-		setBusy(true);
-		setMoveError("");
-		try {
+		return runDocumentAction(async () => {
 			const result = await apiClient.demoteWorkspaceDocument(record.id, targetProjectId);
 			if (mounted.current) {
 				setDemoteOpen(false);
 				window.location.assign(`${projectPageBase(result.projectId)}${documentUrlPath(result.document)}`);
 			}
-		} catch (error) {
-			if (mounted.current) setMoveError(error instanceof Error ? error.message : String(error));
-		} finally {
-			writing.current = false;
-			if (mounted.current) setBusy(false);
-		}
+		}, setMoveError);
 	}
 
 	const reader = { id, index: localizedAppPage(APP_PAGES.documents, t), closeLabel: t("docs.closeDoc") };

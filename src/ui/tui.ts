@@ -245,6 +245,7 @@ function normalizeToError(value: unknown): Error {
 export function addScrollKeys(
 	widget: { height?: number | string; key: (keys: string[], fn: () => boolean | undefined) => void },
 	screen: ScreenInterface,
+	vimKeys = false,
 ): void {
 	const scrollable = widget as unknown as {
 		scroll?: (offset: number) => void;
@@ -252,12 +253,9 @@ export function addScrollKeys(
 		setScrollPerc?: (perc: number) => void;
 	};
 
-	const pageAmount = () => {
-		const height = typeof widget.height === "number" ? widget.height : 0;
-		return height > 0 ? Math.max(1, height - 3) : 0;
-	};
+	const pageAmount = () => scrollPageAmount(widget.height);
 
-	widget.key(["pageup"], () => {
+	widget.key(vimKeys ? ["pageup", "b"] : ["pageup"], () => {
 		const delta = pageAmount();
 		if (delta > 0) {
 			scrollable.scroll?.(-delta);
@@ -265,7 +263,7 @@ export function addScrollKeys(
 		}
 		return false;
 	});
-	widget.key(["pagedown"], () => {
+	widget.key(vimKeys ? ["pagedown", "space"] : ["pagedown"], () => {
 		const delta = pageAmount();
 		if (delta > 0) {
 			scrollable.scroll?.(delta);
@@ -273,16 +271,20 @@ export function addScrollKeys(
 		}
 		return false;
 	});
-	widget.key(["home"], () => {
+	widget.key(vimKeys ? ["home", "g"] : ["home"], () => {
 		scrollable.setScroll?.(0);
 		screen.render();
 		return false;
 	});
-	widget.key(["end"], () => {
+	widget.key(vimKeys ? ["end", "G"] : ["end"], () => {
 		scrollable.setScrollPerc?.(100);
 		screen.render();
 		return false;
 	});
+}
+
+export function scrollPageAmount(height: unknown, fallback = 0): number {
+	return typeof height === "number" && height > 0 ? Math.max(1, height - 3) : fallback;
 }
 
 /** Remove C0 controls, DEL, and C1 controls so they can never reach the terminal title. */

@@ -508,17 +508,9 @@ export async function collectSuperprojectDrafts(
 	sortField: string,
 	archived: boolean,
 ): Promise<ScopedDraft[]> {
-	const scopes = await loadReadableScopes(workspace);
-	return collectRows(scopes, async (scope) => {
-		const core = new Core(scope.root, { workspaceRoot: workspace.root });
-		const config = await core.filesystem.loadConfig();
+	return collectProjectRecords(workspace, undefined, async (core, { subproject, treePath, projectName }) => {
 		const drafts = await readDraftList(core, archived, sortField);
-		return drafts.map((draft) => ({
-			subproject: scope.id,
-			treePath: scope.treePath,
-			projectName: scope.name ?? config?.projectName ?? scope.id,
-			draft,
-		}));
+		return drafts.map((draft) => ({ subproject, treePath, projectName, draft }));
 	});
 }
 
@@ -595,27 +587,43 @@ function decisionMatchesFilter(decision: Decision, statuses: string[], needle: s
 	return parts.some((part) => part.toLowerCase().includes(needle));
 }
 
+async function collectProjectRecords<T>(
+	workspace: WorkspaceRead,
+	subprojectFilter: string | undefined,
+	read: (core: Core, project: Pick<ScopedDocument, "root" | "subproject" | "treePath" | "projectName">) => Promise<T[]>,
+): Promise<T[]> {
+	const scopes = await loadReadableScopes(workspace, { subprojectFilter });
+	return collectRows<T>(scopes, async (scope) => {
+		const core = new Core(scope.root, { workspaceRoot: workspace.root });
+		const config = await core.fs.loadConfig();
+		return read(core, {
+			subproject: scope.id,
+			treePath: scope.treePath,
+			projectName: scope.name ?? config?.projectName ?? scope.id,
+			root: scope.root,
+		});
+	});
+}
+
+function rankedHits<T extends ScopedDocumentSearchHit | ScopedDecisionSearchHit>(hits: T[], limit?: number): T[] {
+	hits.sort((a, b) => (a.result.score ?? 1) - (b.result.score ?? 1));
+	return limit ? hits.slice(0, limit) : hits;
+}
+
 export async function collectSuperprojectDocuments(
 	workspace: WorkspaceRead,
 	options: { archived?: boolean; labels?: unknown; search?: unknown } = {},
 	subprojectFilter?: string,
 ): Promise<ScopedDocument[]> {
-	const scopes = await loadReadableScopes(workspace, { subprojectFilter });
 	const labels = parseListOption(options.labels);
 	const needle = cleanTextOption(options.search);
-	return collectRows<ScopedDocument>(scopes, async (scope) => {
-		const core = new Core(scope.root, { workspaceRoot: workspace.root });
-		const config = await core.filesystem.loadConfig();
-		const projectName = scope.name ?? config?.projectName ?? scope.id;
+	return collectProjectRecords<ScopedDocument>(workspace, subprojectFilter, async (core, project) => {
 		const docs = options.archived ? await core.listArchivedDocuments() : await core.listDocuments();
 		const docsDir = options.archived ? core.fs.archiveDocsDir : core.fs.docsDir;
 		return docs
 			.filter((doc) => documentMatchesFilter(doc, labels, needle))
 			.map((document) => ({
-				subproject: scope.id,
-				treePath: scope.treePath,
-				projectName,
-				root: scope.root,
+				...project,
 				docsDir,
 				document,
 			}));
@@ -627,21 +635,14 @@ export async function collectSuperprojectDecisions(
 	options: { archived?: boolean; status?: unknown; search?: unknown } = {},
 	subprojectFilter?: string,
 ): Promise<ScopedDecision[]> {
-	const scopes = await loadReadableScopes(workspace, { subprojectFilter });
 	const statuses = parseListOption(options.status);
 	const needle = cleanTextOption(options.search);
-	return collectRows<ScopedDecision>(scopes, async (scope) => {
-		const core = new Core(scope.root, { workspaceRoot: workspace.root });
-		const config = await core.fs.loadConfig();
-		const projectName = scope.name ?? config?.projectName ?? scope.id;
+	return collectProjectRecords<ScopedDecision>(workspace, subprojectFilter, async (core, project) => {
 		const decisions = options.archived ? await core.listArchivedDecisions() : await core.listDecisions();
 		return decisions
 			.filter((decision) => decisionMatchesFilter(decision, statuses, needle))
 			.map((decision) => ({
-				subproject: scope.id,
-				treePath: scope.treePath,
-				projectName,
-				root: scope.root,
+				...project,
 				decision,
 			}));
 	});
@@ -653,26 +654,22 @@ export async function collectSuperprojectDocumentSearch(
 	options: { limit?: number } = {},
 	subprojectFilter?: string,
 ): Promise<ScopedDocumentSearchHit[]> {
-	const scopes = await loadReadableScopes(workspace, { subprojectFilter });
-	const collected = await collectRows<ScopedDocumentSearchHit>(scopes, async (scope) => {
-		const core = new Core(scope.root, { workspaceRoot: workspace.root });
-		const config = await core.filesystem.loadConfig();
-		const projectName = scope.name ?? config?.projectName ?? scope.id;
-		const hits = await core.searchRecords({ query, types: ["document"] });
-		return hits
-			.filter((hit): hit is DocumentSearchResult => hit.type === "document")
-			.map((result) => ({
-				subproject: scope.id,
-				treePath: scope.treePath,
-				projectName,
-				root: scope.root,
-				docsDir: core.fs.docsDir,
-				result,
-			}));
-	});
+	const collected = await collectProjectRecords<ScopedDocumentSearchHit>(
+		workspace,
+		subprojectFilter,
+		async (core, project) => {
+			const hits = await core.searchRecords({ query, types: ["document"] });
+			return hits
+				.filter((hit): hit is DocumentSearchResult => hit.type === "document")
+				.map((result) => ({
+					...project,
+					docsDir: core.fs.docsDir,
+					result,
+				}));
+		},
+	);
 
-	collected.sort((a, b) => (a.result.score ?? 1) - (b.result.score ?? 1));
-	return options.limit ? collected.slice(0, options.limit) : collected;
+	return rankedHits(collected, options.limit);
 }
 
 export async function collectSuperprojectDecisionSearch(
@@ -681,23 +678,22 @@ export async function collectSuperprojectDecisionSearch(
 	options: { limit?: number; status?: unknown } = {},
 	subprojectFilter?: string,
 ): Promise<ScopedDecisionSearchHit[]> {
-	const scopes = await loadReadableScopes(workspace, { subprojectFilter });
 	const statuses = parseListOption(options.status);
-	const collected = await collectRows<ScopedDecisionSearchHit>(scopes, async (scope) => {
-		const core = new Core(scope.root, { workspaceRoot: workspace.root });
-		const config = await core.filesystem.loadConfig();
-		const projectName = scope.name ?? config?.projectName ?? scope.id;
-		const hits = await core.searchRecords({ query, types: ["decision"] });
-		return hits
-			.filter(
-				(hit): hit is DecisionSearchResult =>
-					hit.type === "decision" && matchesCaseInsensitiveList(hit.decision.status, statuses),
-			)
-			.map((result) => ({ subproject: scope.id, treePath: scope.treePath, projectName, root: scope.root, result }));
-	});
+	const collected = await collectProjectRecords<ScopedDecisionSearchHit>(
+		workspace,
+		subprojectFilter,
+		async (core, project) => {
+			const hits = await core.searchRecords({ query, types: ["decision"] });
+			return hits
+				.filter(
+					(hit): hit is DecisionSearchResult =>
+						hit.type === "decision" && matchesCaseInsensitiveList(hit.decision.status, statuses),
+				)
+				.map((result) => ({ ...project, result }));
+		},
+	);
 
-	collected.sort((a, b) => (a.result.score ?? 1) - (b.result.score ?? 1));
-	return options.limit ? collected.slice(0, options.limit) : collected;
+	return rankedHits(collected, options.limit);
 }
 
 export type ResolvedSuperprojectDocument =

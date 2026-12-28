@@ -184,15 +184,16 @@ function DecisionPage({ id, decisions, listedDecision, onRefreshData, onDependen
 		return () => clearTimeout(timer);
 	}, [savedRecord]);
 
-	async function moveToWorkspace(record: Decision) {
-		if (activeMove.current || !window.confirm(t("decisions.confirmMoveToWorkspace", { title: record.title }))) return;
+	async function moveDecision(move: () => Promise<string>, closePicker: boolean) {
 		const request = {};
 		activeMove.current = request;
 		setMoving(true);
 		setMoveError("");
 		try {
-			const moved = await apiClient.moveDecisionToWorkspace(record.id);
-			if (activeMove.current === request) window.location.assign("/workspace" + createRecordUrlPath("/decisions", moved));
+			const url = await move();
+			if (activeMove.current !== request) return;
+			if (closePicker) setDemoteOpen(false);
+			window.location.assign(url);
 		} catch (cause) {
 			if (activeMove.current === request) setMoveError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
@@ -203,26 +204,20 @@ function DecisionPage({ id, decisions, listedDecision, onRefreshData, onDependen
 		}
 	}
 
+	async function moveToWorkspace(record: Decision) {
+		if (activeMove.current || !window.confirm(t("decisions.confirmMoveToWorkspace", { title: record.title }))) return;
+		return moveDecision(async () => {
+			const moved = await apiClient.moveDecisionToWorkspace(record.id);
+			return "/workspace" + createRecordUrlPath("/decisions", moved);
+		}, false);
+	}
+
 	async function demoteToProject(record: Decision, targetProjectId: string) {
 		if (activeMove.current) return;
-		const request = {};
-		activeMove.current = request;
-		setMoving(true);
-		setMoveError("");
-		try {
+		return moveDecision(async () => {
 			const result = await apiClient.demoteWorkspaceDecision(record.id, targetProjectId);
-			if (activeMove.current === request) {
-				setDemoteOpen(false);
-				window.location.assign(projectPageBase(result.projectId) + createRecordUrlPath("/decisions", result.decision));
-			}
-		} catch (cause) {
-			if (activeMove.current === request) setMoveError(cause instanceof Error ? cause.message : String(cause));
-		} finally {
-			if (activeMove.current === request) {
-				activeMove.current = null;
-				setMoving(false);
-			}
-		}
+			return projectPageBase(result.projectId) + createRecordUrlPath("/decisions", result.decision);
+		}, true);
 	}
 
 	/** After a save: reread this decision and refresh the lists that show it, such as the decision log. */

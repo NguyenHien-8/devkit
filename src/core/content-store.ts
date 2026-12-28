@@ -1114,12 +1114,16 @@ export class ContentStore {
 		this.notify("documents");
 	}
 
+	private publishDecisionList(): void {
+		this.cachedDecisions = sortByTaskId(Array.from(this.decisions.values()));
+		this.notify("decisions");
+	}
+
 	private publishWatchedDecision(decision: Decision): void {
 		this.nextContentItemGeneration("decisions", decision.id);
 		this.nextContentItemVersion("decisions", decision.id, this.currentRoot());
 		this.decisions.set(decision.id, decision);
-		this.cachedDecisions = sortByTaskId(Array.from(this.decisions.values()));
-		this.notify("decisions");
+		this.publishDecisionList();
 	}
 
 	/**
@@ -1140,8 +1144,7 @@ export class ContentStore {
 		if (!this.decisions.delete(id)) return;
 		this.nextContentItemGeneration("decisions", id);
 		this.nextContentItemVersion("decisions", id, this.currentRoot());
-		this.cachedDecisions = sortByTaskId(Array.from(this.decisions.values()));
-		this.notify("decisions");
+		this.publishDecisionList();
 	}
 
 	private async readWatchedTask(path: string): Promise<Task> {
@@ -1665,75 +1668,75 @@ export class ContentStore {
 		});
 	}
 
-	private async refreshDocumentsFromDisk(expectedId?: string, epoch = this.rootWatcherEpoch): Promise<void> {
-		await this.reconcileOrSchedule(`document:${expectedId ?? "*"}`, epoch, async () => {
-			const targetRoot = this.currentRoot();
-			const generation = this.nextContentRefreshGeneration("documents");
-			const before = { items: this.cachedDocuments.slice(), versions: new Map(this.contentItemVersions.documents) };
-			let documents: Document[];
-			try {
-				documents = await this.filesystem.listDocuments();
-			} catch {
-				return true;
-			}
-			if (expectedId && !documents.some((document) => document.kind !== "file" && document.id === expectedId))
-				return true;
-			if (
-				!this.isRootWatcherCurrent(epoch) ||
-				targetRoot !== this.currentRoot() ||
-				!this.isContentRefreshCurrent("documents", generation)
-			)
-				return false;
-			const merged = this.mergeConcurrentChanges(
-				documents,
-				before.items,
-				this.cachedDocuments,
-				documentStoreKey,
-				before.versions,
-				this.contentItemVersions.documents,
-				this.contentItemPublicationRoots.documents,
-				targetRoot,
-			);
-			const sorted = [...merged].sort((a, b) => a.title.localeCompare(b.title));
-			if (!this.hasCollectionChanged(this.cachedDocuments, sorted, (a, b) => this.hasRecordChanged(a, b))) return false;
-			this.replaceDocuments(merged);
-			this.notify("documents");
-			return false;
+	private refreshDocumentsFromDisk(expectedId?: string, epoch = this.rootWatcherEpoch): Promise<void> {
+		return this.refreshRecordsFromDisk<Document>("documents", expectedId, epoch, {
+			read: () => this.filesystem.listDocuments(),
+			current: () => this.cachedDocuments,
+			matches: (doc, id) => doc.kind !== "file" && doc.id === id,
+			key: documentStoreKey,
+			sort: (items) => [...items].sort((a, b) => a.title.localeCompare(b.title)),
+			replace: (items) => this.replaceDocuments(items),
 		});
 	}
 
-	private async refreshDecisionsFromDisk(expectedId?: string, epoch = this.rootWatcherEpoch): Promise<void> {
-		await this.reconcileOrSchedule(`decision:${expectedId ?? "*"}`, epoch, async () => {
+	private refreshDecisionsFromDisk(expectedId?: string, epoch = this.rootWatcherEpoch): Promise<void> {
+		return this.refreshRecordsFromDisk<Decision>("decisions", expectedId, epoch, {
+			read: () => this.filesystem.listDecisions(),
+			current: () => this.cachedDecisions,
+			matches: (decision, id) => decision.id === id,
+			key: (decision) => decision.id,
+			sort: (items) => sortByTaskId(items),
+			replace: (items) => this.replaceDecisions(items),
+		});
+	}
+
+	private async refreshRecordsFromDisk<T extends Document | Decision>(
+		collection: "documents" | "decisions",
+		expectedId: string | undefined,
+		epoch: number,
+		records: {
+			read(): Promise<T[]>;
+			current(): T[];
+			matches(item: T, id: string): boolean;
+			key(item: T): string;
+			sort(items: T[]): T[];
+			replace(items: T[]): void;
+		},
+	): Promise<void> {
+		const kind = collection === "documents" ? "document" : "decision";
+		await this.reconcileOrSchedule(`${kind}:${expectedId ?? "*"}`, epoch, async () => {
 			const targetRoot = this.currentRoot();
-			const generation = this.nextContentRefreshGeneration("decisions");
-			const before = { items: this.cachedDecisions.slice(), versions: new Map(this.contentItemVersions.decisions) };
-			let decisions: Decision[];
+			const generation = this.nextContentRefreshGeneration(collection);
+			const before = records.current().slice();
+			const versions = new Map(this.contentItemVersions[collection]);
+			let loaded: T[];
 			try {
-				decisions = await this.filesystem.listDecisions();
+				loaded = await records.read();
 			} catch {
 				return true;
 			}
-			if (expectedId && !decisions.some((decision) => decision.id === expectedId)) return true;
+			if (expectedId && !loaded.some((item) => records.matches(item, expectedId))) return true;
 			if (
 				!this.isRootWatcherCurrent(epoch) ||
 				targetRoot !== this.currentRoot() ||
-				!this.isContentRefreshCurrent("decisions", generation)
+				!this.isContentRefreshCurrent(collection, generation)
 			)
 				return false;
+			const current = records.current();
 			const merged = this.mergeConcurrentChanges(
-				decisions,
-				before.items,
-				this.cachedDecisions,
-				(decision) => decision.id,
-				before.versions,
-				this.contentItemVersions.decisions,
-				this.contentItemPublicationRoots.decisions,
+				loaded,
+				before,
+				current,
+				records.key,
+				versions,
+				this.contentItemVersions[collection],
+				this.contentItemPublicationRoots[collection],
 				targetRoot,
 			);
-			const sorted = sortByTaskId(merged);
-			if (!this.hasCollectionChanged(this.cachedDecisions, sorted, (a, b) => this.hasRecordChanged(a, b))) return false;
-			this.replaceDecisions(merged);
-			this.notify("decisions");
+			if (!this.hasCollectionChanged(current, records.sort(merged), (a, b) => this.hasRecordChanged(a, b)))
+				return false;
+			records.replace(merged);
+			this.notify(collection);
 			return false;
 		});
 	}

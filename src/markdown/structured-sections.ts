@@ -463,24 +463,24 @@ function assertUnambiguousChecklistSentinels(
 	throw new Error(`Malformed ${definition.title} markers: ${detail}.`);
 }
 
-function findSectionEndIndex(content: string, title: string): number | undefined {
+function findSectionRange(content: string, title: string): TextRange | undefined {
 	const normalizedTitle = title.trim();
 	if (normalizedTitle.toLowerCase() === ACCEPTANCE_CRITERIA_TITLE.toLowerCase()) {
-		return findChecklistSectionRanges(content, ACCEPTANCE_CRITERIA_DEFINITION)[0]?.end;
+		return findChecklistSectionRanges(content, ACCEPTANCE_CRITERIA_DEFINITION)[0];
 	}
 	if (normalizedTitle.toLowerCase() === DEFINITION_OF_DONE_TITLE.toLowerCase()) {
-		return findChecklistSectionRanges(content, DEFINITION_OF_DONE_DEFINITION)[0]?.end;
+		return findChecklistSectionRanges(content, DEFINITION_OF_DONE_DEFINITION)[0];
 	}
 	const sentinelRanges = resolveKnownSentinelRanges(tokenizeKnownSentinels(content));
 	if (normalizedTitle.toLowerCase() === COMMENTS_TITLE.toLowerCase()) {
 		const sentinelMatch = commentSections(content)[0];
 		if (sentinelMatch) {
-			return sentinelMatch.index + sentinelMatch[0].length;
+			return { start: sentinelMatch.index, end: sentinelMatch.index + sentinelMatch[0].length };
 		}
 	} else {
 		const block = findSentinelBlockForTitle(content, normalizedTitle, sentinelRanges);
 		if (block) {
-			return block.end;
+			return block;
 		}
 	}
 
@@ -490,7 +490,7 @@ function findSectionEndIndex(content: string, title: string): number | undefined
 			: legacySectionRegex(normalizedTitle, "i");
 	const legacyMatch = findMatchOutsideRanges(legacyRegex, content, sentinelRanges);
 	if (legacyMatch) {
-		return legacyMatch.index + legacyMatch[0].length;
+		return { start: legacyMatch.index, end: legacyMatch.index + legacyMatch[0].length };
 	}
 	return undefined;
 }
@@ -506,35 +506,6 @@ function findSentinelBlockForTitle(
 	if (!keyEntry) return undefined;
 	const key = keyEntry[0] as StructuredSectionKey;
 	return findSentinelBlocks(content, key).find((candidate) => !isIndexWithinRanges(candidate.start, maskedRanges));
-}
-
-function findSectionStartIndex(content: string, title: string): number | undefined {
-	const normalizedTitle = title.trim();
-	if (normalizedTitle.toLowerCase() === ACCEPTANCE_CRITERIA_TITLE.toLowerCase()) {
-		return findChecklistSectionRanges(content, ACCEPTANCE_CRITERIA_DEFINITION)[0]?.start;
-	}
-	if (normalizedTitle.toLowerCase() === DEFINITION_OF_DONE_TITLE.toLowerCase()) {
-		return findChecklistSectionRanges(content, DEFINITION_OF_DONE_DEFINITION)[0]?.start;
-	}
-	const sentinelRanges = resolveKnownSentinelRanges(tokenizeKnownSentinels(content));
-	if (normalizedTitle.toLowerCase() === COMMENTS_TITLE.toLowerCase()) {
-		const sentinelMatch = commentSections(content)[0];
-		if (sentinelMatch) {
-			return sentinelMatch.index;
-		}
-	} else {
-		const block = findSentinelBlockForTitle(content, normalizedTitle, sentinelRanges);
-		if (block) {
-			return block.start;
-		}
-	}
-
-	const legacyRegex =
-		normalizedTitle.toLowerCase() === COMMENTS_TITLE.toLowerCase()
-			? commentsLegacyRegex("i")
-			: legacySectionRegex(normalizedTitle, "i");
-	const legacyMatch = findMatchOutsideRanges(legacyRegex, content, sentinelRanges);
-	return legacyMatch?.index;
 }
 
 interface SentinelBlock {
@@ -848,19 +819,14 @@ function stripSectionInstances(
 	return { content: collapseBlankLines(stripped).trimEnd(), preserveLegacy };
 }
 
-function insertAfterSection(content: string, title: string, block: string): { inserted: boolean; content: string } {
+function insertAtSection(
+	content: string,
+	title: string,
+	block: string,
+	edge: "start" | "end",
+): { inserted: boolean; content: string } {
 	if (!block.trim()) return { inserted: false, content };
-	const insertPos = findSectionEndIndex(content, title);
-	if (insertPos === undefined) return { inserted: false, content };
-	const before = content.slice(0, insertPos).trimEnd();
-	const after = content.slice(insertPos).replace(/^\s+/, "");
-	const newContent = `${before}${before ? "\n\n" : ""}${block}${after ? `\n\n${after}` : ""}`;
-	return { inserted: true, content: newContent };
-}
-
-function insertBeforeSection(content: string, title: string, block: string): { inserted: boolean; content: string } {
-	if (!block.trim()) return { inserted: false, content };
-	const insertPos = findSectionStartIndex(content, title);
+	const insertPos = findSectionRange(content, title)?.[edge];
 	if (insertPos === undefined) return { inserted: false, content };
 	const before = content.slice(0, insertPos).trimEnd();
 	const after = content.slice(insertPos).replace(/^\s+/, "");
@@ -941,12 +907,12 @@ export function updateStructuredSections(content: string, sections: SectionValue
 
 	if (plan) {
 		const planBlock = buildSectionBlock("implementationPlan", plan, legacySections.has("implementationPlan"));
-		let res = insertAfterSection(tail, DEFINITION_OF_DONE_TITLE, planBlock);
+		let res = insertAtSection(tail, DEFINITION_OF_DONE_TITLE, planBlock, "end");
 		if (!res.inserted) {
-			res = insertAfterSection(tail, ACCEPTANCE_CRITERIA_TITLE, planBlock);
+			res = insertAtSection(tail, ACCEPTANCE_CRITERIA_TITLE, planBlock, "end");
 		}
 		if (!res.inserted) {
-			res = insertAfterSection(tail, getConfig("description").title, planBlock);
+			res = insertAtSection(tail, getConfig("description").title, planBlock, "end");
 		}
 		if (!res.inserted) {
 			tail = insertAtStart(tail, planBlock);
@@ -957,18 +923,18 @@ export function updateStructuredSections(content: string, sections: SectionValue
 
 	if (notes) {
 		const notesBlock = buildSectionBlock("implementationNotes", notes, legacySections.has("implementationNotes"));
-		let res = insertAfterSection(tail, getConfig("implementationPlan").title, notesBlock);
+		let res = insertAtSection(tail, getConfig("implementationPlan").title, notesBlock, "end");
 		if (!res.inserted) {
-			res = insertAfterSection(tail, DEFINITION_OF_DONE_TITLE, notesBlock);
+			res = insertAtSection(tail, DEFINITION_OF_DONE_TITLE, notesBlock, "end");
 		}
 		if (!res.inserted) {
-			res = insertAfterSection(tail, ACCEPTANCE_CRITERIA_TITLE, notesBlock);
+			res = insertAtSection(tail, ACCEPTANCE_CRITERIA_TITLE, notesBlock, "end");
 		}
 		if (!res.inserted) {
-			res = insertBeforeSection(tail, COMMENTS_TITLE, notesBlock);
+			res = insertAtSection(tail, COMMENTS_TITLE, notesBlock, "start");
 		}
 		if (!res.inserted) {
-			res = insertBeforeSection(tail, getConfig("finalSummary").title, notesBlock);
+			res = insertAtSection(tail, getConfig("finalSummary").title, notesBlock, "start");
 		}
 		if (!res.inserted) {
 			tail = appendBlock(tail, notesBlock);
@@ -979,18 +945,18 @@ export function updateStructuredSections(content: string, sections: SectionValue
 
 	if (finalSummary) {
 		const finalBlock = buildSectionBlock("finalSummary", finalSummary, legacySections.has("finalSummary"));
-		let res = insertAfterSection(tail, COMMENTS_TITLE, finalBlock);
+		let res = insertAtSection(tail, COMMENTS_TITLE, finalBlock, "end");
 		if (!res.inserted) {
-			res = insertAfterSection(tail, getConfig("implementationNotes").title, finalBlock);
+			res = insertAtSection(tail, getConfig("implementationNotes").title, finalBlock, "end");
 		}
 		if (!res.inserted) {
-			res = insertAfterSection(tail, getConfig("implementationPlan").title, finalBlock);
+			res = insertAtSection(tail, getConfig("implementationPlan").title, finalBlock, "end");
 		}
 		if (!res.inserted) {
-			res = insertAfterSection(tail, DEFINITION_OF_DONE_TITLE, finalBlock);
+			res = insertAtSection(tail, DEFINITION_OF_DONE_TITLE, finalBlock, "end");
 		}
 		if (!res.inserted) {
-			res = insertAfterSection(tail, ACCEPTANCE_CRITERIA_TITLE, finalBlock);
+			res = insertAtSection(tail, ACCEPTANCE_CRITERIA_TITLE, finalBlock, "end");
 		}
 		if (!res.inserted) {
 			tail = appendBlock(tail, finalBlock);
@@ -1157,7 +1123,7 @@ function updateChecklistContent(
 			? [getConfig("description").title]
 			: [ACCEPTANCE_CRITERIA_TITLE, getConfig("description").title];
 	for (const title of precedingTitles) {
-		const result = insertAfterSection(stripped, title, newSection);
+		const result = insertAtSection(stripped, title, newSection, "end");
 		if (result.inserted) {
 			return restoreLineEndings(result.content.trim(), useCRLF);
 		}
@@ -1179,7 +1145,7 @@ function updateChecklistContent(
 					getConfig("finalSummary").title,
 				];
 	for (const title of followingTitles) {
-		const result = insertBeforeSection(stripped, title, newSection);
+		const result = insertAtSection(stripped, title, newSection, "start");
 		if (result.inserted) {
 			return restoreLineEndings(result.content.trim(), useCRLF);
 		}
@@ -1436,21 +1402,21 @@ function updateCommentsContent(content: string, comments: TaskComment[]): string
 		return restoreLineEndings(stripped, useCRLF);
 	}
 
-	let res = insertAfterSection(stripped, getConfig("implementationNotes").title, newSection);
+	let res = insertAtSection(stripped, getConfig("implementationNotes").title, newSection, "end");
 	if (!res.inserted) {
-		res = insertAfterSection(stripped, getConfig("implementationPlan").title, newSection);
+		res = insertAtSection(stripped, getConfig("implementationPlan").title, newSection, "end");
 	}
 	if (!res.inserted) {
-		res = insertBeforeSection(stripped, getConfig("finalSummary").title, newSection);
+		res = insertAtSection(stripped, getConfig("finalSummary").title, newSection, "start");
 	}
 	if (!res.inserted) {
-		res = insertAfterSection(stripped, DEFINITION_OF_DONE_TITLE, newSection);
+		res = insertAtSection(stripped, DEFINITION_OF_DONE_TITLE, newSection, "end");
 	}
 	if (!res.inserted) {
-		res = insertAfterSection(stripped, ACCEPTANCE_CRITERIA_TITLE, newSection);
+		res = insertAtSection(stripped, ACCEPTANCE_CRITERIA_TITLE, newSection, "end");
 	}
 	if (!res.inserted) {
-		res = insertAfterSection(stripped, getConfig("description").title, newSection);
+		res = insertAtSection(stripped, getConfig("description").title, newSection, "end");
 	}
 	const output = res.inserted ? res.content : appendBlock(stripped, newSection);
 	return restoreLineEndings(collapseBlankLines(output).trim(), useCRLF);

@@ -12,7 +12,7 @@ import type {
 } from '../../../../sheet/types.ts'
 import type { ProjectProfile } from '../../../../project-profile.ts'
 import type { Bounds, Point } from '../../../../types.ts'
-import { projectBlueprint } from './blueprint.ts'
+import { projectBlueprint, projectedCorners } from './blueprint.ts'
 import type { Blueprint } from './blueprint.ts'
 
 /** A cell is a 48 × 24 diamond; one height unit is 12 px. */
@@ -162,12 +162,7 @@ export interface ProjectedScene extends Blueprint {
 }
 
 function corners(rect: CellRect, z: number, view: ProjectionView): Point[] {
-  return [
-    project(rect.gx, rect.gy, z, view),
-    project(rect.gx + rect.w, rect.gy, z, view),
-    project(rect.gx + rect.w, rect.gy + rect.d, z, view),
-    project(rect.gx, rect.gy + rect.d, z, view),
-  ]
+  return projectedCorners(rect, (x, y, height) => project(x, y, height, view), z)
 }
 
 /** The three faces the viewer sees of a box standing on `rect` between two heights. */

@@ -3,21 +3,25 @@ import blessed, { box, list, markdownview } from "neo-neo-bblessed";
 import { resolveDocumentCapabilities } from "../../core/record-lifecycle.ts";
 import { documentBodyForDisplay } from "../../markdown/document-title.ts";
 import type { Document } from "../../types/index.ts";
-import { copyToClipboard } from "../../utils/clipboard.ts";
-import { documentKey as docSelector, documentNotFoundMessage } from "../../utils/document-id.ts";
+import { documentKey as docSelector } from "../../utils/document-id.ts";
 import {
 	ActionBar,
 	createInlineActionStrip,
 	createListModal,
 	type InlineActionPill,
 } from "../components/action-bar.ts";
-import { openConfirmPopup } from "../components/confirm-popup.ts";
 import { openMultiSelectFilterPopup, textChoices } from "../components/filter-popup.ts";
 import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
 import { formatShellKeyHints } from "../footer-content.ts";
-import { formatDeletionNotice } from "../task-lifecycle.ts";
 import { getTuiTheme, ROUNDED_BORDER, tuiFg } from "../theme.ts";
 import { addScrollKeys, type BoxInterface, type ListInterface, type MarkdownViewInterface } from "../tui.ts";
+import {
+	archiveFilters,
+	copyRecordId,
+	destroyRecordView,
+	recordLifecycleActions,
+	searchRecords,
+} from "./record-actions.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
 
 function docMatchesSearch(doc: Document, needle: string): boolean {
@@ -131,24 +135,10 @@ export async function mountDocsTab(
 
 	const syncReader = () => {
 		filterStrip.update([
-			{
-				id: "active",
-				label: "Active",
-				active: !showArchived,
-				onPress: () => {
-					showArchived = false;
-					void reload();
-				},
-			},
-			{
-				id: "archived",
-				label: "Archived",
-				active: showArchived,
-				onPress: () => {
-					showArchived = true;
-					void reload();
-				},
-			},
+			...archiveFilters(showArchived, (value) => {
+				showArchived = value;
+				void reload();
+			}),
 			{
 				id: "search",
 				shortcut: "/",
@@ -257,19 +247,18 @@ export async function mountDocsTab(
 	const { run: runModal, isActive: modalActive } = createListModal(actionBar, theme.danger, docList, ctx.screen);
 
 	const handleSearch = () =>
-		runModal(async () => {
-			const next = await openTextPromptPopup({
-				screen: ctx.screen,
-				title: "Search Documents",
-				label: "Filter by ID, path, title, label, or body (blank to clear):",
-				initialValue: searchQuery,
-				allowEmpty: true,
-				confirmLabel: "Apply",
-			});
-			if (next === null) return;
-			searchQuery = next;
-			await reload();
-		});
+		runModal(() =>
+			searchRecords(
+				ctx.screen,
+				"Search Documents",
+				"Filter by ID, path, title, label, or body (blank to clear):",
+				searchQuery,
+				async (next) => {
+					searchQuery = next;
+					await reload();
+				},
+			),
+		);
 
 	const handleLabels = () =>
 		runModal(async () => {
@@ -338,62 +327,22 @@ export async function mountDocsTab(
 			actionBar.showNotice(` ${tuiFg(`Adopted ${selected.path} as ${adopted.id}.`, theme.success)}`);
 		});
 
-	const handleArchive = () =>
-		runModal(async () => {
+	const { handleArchive, handleRestore, handleDelete } = recordLifecycleActions(
+		ctx,
+		actionBar,
+		runModal,
+		reload,
+		"document",
+		() => {
 			const selected = currentDoc();
-			if (!selected || selected.recordSource || selected.kind === "file" || selected.archived) return;
-			const ok = await openConfirmPopup({
-				screen: ctx.screen,
-				title: "Archive Document",
-				message: `Archive "${selected.id} - ${selected.title}"?`,
-			});
-			if (!ok) return;
-			await ctx.core.archiveContentRecord("document", selected.id);
-			ctx.onDataChanged?.();
-			await reload();
-			actionBar.showNotice(` ${tuiFg(`Archived ${selected.id}.`, theme.success)}`);
-		});
-
-	const handleRestore = () =>
-		runModal(async () => {
-			const selected = currentDoc();
-			if (!selected || selected.recordSource || selected.kind === "file" || !selected.archived) return;
-			await ctx.core.restoreContentRecord("document", selected.id);
-			ctx.onDataChanged?.();
-			await reload();
-			actionBar.showNotice(` ${tuiFg(`Restored ${selected.id}.`, theme.success)}`);
-		});
-
-	const handleDelete = () =>
-		runModal(async () => {
-			const selected = currentDoc();
-			if (!selected || selected.recordSource || selected.kind === "file" || !selected.archived) return;
-			const ok = await openConfirmPopup({
-				screen: ctx.screen,
-				title: "Delete Archived Document",
-				message: `Permanently delete "${selected.id}"?`,
-			});
-			if (!ok) return;
-			const deletion = await ctx.core.deleteContentRecord("document", selected.id);
-			ctx.onDataChanged?.();
-			await reload();
-			if (!deletion) {
-				actionBar.showNotice(` ${tuiFg(documentNotFoundMessage(selected.id), theme.danger)}`);
-				return;
-			}
-			actionBar.showNotice(` ${tuiFg(formatDeletionNotice(deletion.id, deletion), theme.success)}`);
-		});
+			if (!selected || selected.recordSource || selected.kind === "file") return undefined;
+			return selected;
+		},
+	);
 
 	const handleYank = async () => {
 		const selected = currentDoc();
-		if (!selected) return;
-		const id = docSelector(selected);
-		const copied = await copyToClipboard(id, ctx.screen);
-		actionBar.showNotice(
-			copied
-				? ` ${tuiFg(`Copied ${id} to clipboard`, theme.success)}`
-				: ` ${tuiFg("Failed to copy to clipboard", theme.danger)}`,
-		);
+		if (selected) await copyRecordId(ctx.screen, actionBar, docSelector(selected));
 	};
 
 	docList.on("select item", syncReader);
@@ -436,13 +385,7 @@ export async function mountDocsTab(
 			unsubscribe();
 			generation++;
 			keys.unbindAll();
-			actionBar.destroy();
-			filterStrip.destroy();
-			actionStrip.destroy();
-			reader.destroy();
-			docList.destroy();
-			leftPane.destroy();
-			rightPane.destroy();
+			destroyRecordView(actionBar, filterStrip, actionStrip, reader, docList, leftPane, rightPane);
 		},
 	};
 }

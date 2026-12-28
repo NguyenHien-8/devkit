@@ -423,6 +423,14 @@ export class ApiClient {
 	}
 
 	// Helper method for JSON responses
+	private async postJsonOnce<T>(url: string, body?: object): Promise<T> {
+		const response = await this.fetchWithoutRetry(url, {
+			method: "POST",
+			...(body === undefined ? {} : { body: JSON.stringify(body) }),
+		});
+		return response.json();
+	}
+
 	private async fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
 		const response = await this.fetchWithRetry(url, options);
 		return response.json();
@@ -565,17 +573,11 @@ export class ApiClient {
 
 	async deleteTask(id: string, options?: { force?: boolean }): Promise<RecordVacancyResponse> {
 		const query = options?.force ? "?force=true" : "";
-		const response = await this.fetchWithoutRetry(`${API_BASE}/tasks/${encodeURIComponent(id)}/delete${query}`, {
-			method: "POST",
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/tasks/${encodeURIComponent(id)}/delete${query}`);
 	}
 
 	async demoteTask(id: string): Promise<RecordVacancyResponse> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/tasks/${encodeURIComponent(id)}/demote`, {
-			method: "POST",
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/tasks/${encodeURIComponent(id)}/demote`);
 	}
 
 	async fetchDrafts(options?: { archived?: boolean }): Promise<Task[]> {
@@ -604,10 +606,7 @@ export class ApiClient {
 	}
 
 	async deleteDraft(id: string): Promise<RecordVacancyResponse> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/drafts/${encodeURIComponent(id)}/delete`, {
-			method: "POST",
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/drafts/${encodeURIComponent(id)}/delete`);
 	}
 
 	async getCleanupPreview(age: number): Promise<{
@@ -738,11 +737,7 @@ export class ApiClient {
 	}
 
 	async adoptDocumentFile(path: string, input: DocumentAdoptInput = {}): Promise<ManagedDocument> {
-		const response = await this.fetchWithoutRetry(documentEndpoint(path, "file", "/adopt"), {
-			method: "POST",
-			body: JSON.stringify(input),
-		});
-		return response.json();
+		return this.postJsonOnce(documentEndpoint(path, "file", "/adopt"), input);
 	}
 
 	async updateDoc(
@@ -784,28 +779,18 @@ export class ApiClient {
 	}
 
 	async deleteDoc(id: string): Promise<RecordVacancyResponse> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/docs/${encodeURIComponent(id)}/delete`, {
-			method: "POST",
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/docs/${encodeURIComponent(id)}/delete`);
 	}
 
 	async moveDocumentToWorkspace(id: string): Promise<ManagedDocument> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/docs/${encodeURIComponent(id)}/move-to-workspace`, {
-			method: "POST",
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/docs/${encodeURIComponent(id)}/move-to-workspace`);
 	}
 
 	async demoteWorkspaceDocument(
 		id: string,
 		projectId?: string,
 	): Promise<{ document: ManagedDocument; projectId: string }> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/docs/${encodeURIComponent(id)}/demote`, {
-			method: "POST",
-			body: JSON.stringify(projectId ? { projectId } : {}),
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/docs/${encodeURIComponent(id)}/demote`, projectId ? { projectId } : {});
 	}
 
 	async archiveDecision(id: string): Promise<void> {
@@ -817,10 +802,7 @@ export class ApiClient {
 	}
 
 	async deleteDecision(id: string): Promise<RecordVacancyResponse> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/decisions/${encodeURIComponent(id)}/delete`, {
-			method: "POST",
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/decisions/${encodeURIComponent(id)}/delete`);
 	}
 
 	async uploadAsset(file: File | Blob, filename?: string): Promise<SavedAsset> {
@@ -895,25 +877,15 @@ export class ApiClient {
 	}
 
 	async acceptDecision(id: string): Promise<Decision> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/decisions/${encodeURIComponent(id)}/accept`, {
-			method: "POST",
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/decisions/${encodeURIComponent(id)}/accept`);
 	}
 
 	async rejectDecision(id: string): Promise<Decision> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/decisions/${encodeURIComponent(id)}/reject`, {
-			method: "POST",
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/decisions/${encodeURIComponent(id)}/reject`);
 	}
 
 	async supersedeDecision(id: string, target: DecisionSupersedeTarget): Promise<DecisionSupersedeResult> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/decisions/${encodeURIComponent(id)}/supersede`, {
-			method: "POST",
-			body: JSON.stringify(target),
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/decisions/${encodeURIComponent(id)}/supersede`, target);
 	}
 
 	async updateDecision(id: string, input: DecisionUpdateInput): Promise<void> {
@@ -940,18 +912,11 @@ export class ApiClient {
 	}
 
 	async moveDecisionToWorkspace(id: string): Promise<Decision> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/decisions/${encodeURIComponent(id)}/move-to-workspace`, {
-			method: "POST",
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/decisions/${encodeURIComponent(id)}/move-to-workspace`);
 	}
 
 	async demoteWorkspaceDecision(id: string, projectId?: string): Promise<{ decision: Decision; projectId: string }> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/decisions/${encodeURIComponent(id)}/demote`, {
-			method: "POST",
-			body: JSON.stringify(projectId ? { projectId } : {}),
-		});
-		return response.json();
+		return this.postJsonOnce(`${API_BASE}/decisions/${encodeURIComponent(id)}/demote`, projectId ? { projectId } : {});
 	}
 
 	async getDecisionStatuses(): Promise<string[]> {
@@ -964,11 +929,10 @@ export class ApiClient {
 		question: number,
 		edits: { title: string; decision: string; answer: number },
 	): Promise<Decision> {
-		const response = await this.fetchWithoutRetry(`${API_BASE}/tasks/${encodeURIComponent(id)}/promote-answer`, {
-			method: "POST",
-			body: JSON.stringify({ index: question, ...edits }),
+		return this.postJsonOnce(`${API_BASE}/tasks/${encodeURIComponent(id)}/promote-answer`, {
+			index: question,
+			...edits,
 		});
-		return response.json();
 	}
 
 	async createDecision(input: DecisionCreateInput): Promise<Decision> {

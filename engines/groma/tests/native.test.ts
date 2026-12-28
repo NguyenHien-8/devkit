@@ -1,3 +1,4 @@
+import { findStoredRelationship } from '../src/relationship-markdown.ts'
 import { cp, readFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { createWebSiteRouter } from '../src/viewers/web/workspace/server.ts'
@@ -75,4 +76,13 @@ test('combined map observes local scanner changes before opening the child, then
     await router?.close()
     await rm(root,{recursive:true,force:true})
   }
+})
+
+test('relationship lookup prefers authored rows without reordering inferred matches or reversing endpoints', () => {
+  const inferred = { source: 'a', target: 'b', description: 'scan', technology: '', authored: false, document: 'a.md' }
+  const authored = { ...inferred, description: 'written', authored: true }
+  const rows = Object.freeze([inferred, authored, { ...authored, description: 'later' }])
+  expect(findStoredRelationship(rows, 'a', 'b')).toBe(authored)
+  expect(findStoredRelationship(rows, 'b', 'a')).toBeUndefined()
+  expect(findStoredRelationship([inferred, { ...inferred }], 'a', 'b')).toBe(inferred)
 })
