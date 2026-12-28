@@ -638,7 +638,7 @@ export function AppContent({
     />
   ) : undefined;
 
-  const indexRouteElement = canWrite && sections.tasks ? (
+  const indexRouteElement = (canWrite || browserSnapshot?.architectureMap) && sections.tasks ? (
     <ProjectOverview
       refreshVersion={dataVersion}
       dateFormat={config?.dateFormat}

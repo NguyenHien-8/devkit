@@ -63,6 +63,7 @@ import { findDocumentBySelector } from "../../utils/document-id.ts";
 import { isAmbiguousIdError, RecordRefusedError } from "../../utils/entity-id.ts";
 import { resolveTaskById } from "../../utils/task-id.ts";
 import type { VacatedIdCleanupReport } from "../../utils/task-links.ts";
+import { overviewTaskCounts } from "../../utils/terminal-status.ts";
 import { type BrowserSnapshot, browserSnapshot } from "./browser-snapshot.ts";
 import { projectPageBase } from "./workspace.ts";
 
@@ -1070,6 +1071,20 @@ export class ApiClient {
 	}
 
 	async fetchProjectOverview(): Promise<WorkspaceProjectData> {
+		if (this.snapshot) {
+			const { config, decisions = [] } = this.snapshot;
+			const corpus = publishedTaskCorpus(this.snapshot);
+			const { statusCounts, openTasks } = overviewTaskCounts(corpus.tasks, config.statuses);
+			return {
+				config,
+				decisions,
+				openTasks,
+				statusCounts: [...statusCounts],
+				tasks: withReadiness(corpus.tasks, corpus),
+				branch: null,
+				drafts: [],
+			};
+		}
 		return this.fetchJson<WorkspaceProjectData>(`${API_BASE}/overview?records=true`);
 	}
 

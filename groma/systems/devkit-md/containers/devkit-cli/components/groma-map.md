@@ -9,8 +9,6 @@ groma:
     - scanner: typescript
       file: src/server/groma-plugin.ts
     - scanner: typescript
-      file: src/server/groma-themes.ts
-    - scanner: typescript
       file: src/types/groma.ts
   technology: Bun, TypeScript
 description: Mounts the engine in the DevKit web server

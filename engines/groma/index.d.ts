@@ -9,7 +9,7 @@ export function createWebSiteRouter(root: string, options: {
   basePath?: string
   registry?: WorkspaceRegistry
   scan: boolean
-  themeFiles: readonly string[]
+  themeFiles?: readonly string[]
   workSourceFor(root: string): Promise<WorkSource>
 }): Promise<Site>
 export function listProjects(root: string, registry?: WorkspaceRegistry): Promise<{ root: string; key: string; treePath: string }[]>

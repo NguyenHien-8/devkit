@@ -29,6 +29,9 @@ export const revisionCss = `
   .revision-field:hover, .revision-field:focus-visible { background: var(--hover); }
   .revision-message, .revision-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .revision-name { display: none; }
+  /* A published commit can have a long subject. Keep space for the same map counts and search as the live header. */
+  body[data-embed="devkit"] .time-machine[data-snapshot] .revision-message { display: none; }
+  body[data-embed="devkit"] .time-machine[data-snapshot] .revision-name { display: inline; }
   .revision-field .chevron { width: 6px; height: 6px; flex: none; margin: -3px 2px 0; border-right: 1px solid var(--muted); border-bottom: 1px solid var(--muted); transform: rotate(45deg); }
   .revision-vs {
     order: 2; flex: none; align-self: stretch; display: inline-flex; align-items: center; margin: 0 2px; padding: 0 10px;
@@ -50,6 +53,9 @@ export const revisionCss = `
   /* The way into a comparison ends the empty browsing search, inside a box with room for it, else just outside. */
   .revision-compare { order: 4; flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; animation: revision-slide-in ${motion} 60ms both; }
   .revision-compare[hidden] { display: none; }
+  @media (min-width: 1000px) {
+    body[data-embed="devkit"] .time-machine[data-snapshot] .revision-name::before { content: "Published · "; }
+  }
   .time-machine > .revision-compare { margin-left: 10px; }
   .revision-compare button {
     height: 24px; border: 0; border-radius: 5px; padding: 0 6px; background: transparent; color: var(--ink); font: inherit; cursor: pointer;

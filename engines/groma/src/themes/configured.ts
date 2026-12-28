@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { isPluginId, readGromaConfig, type ConfiguredTheme, type GromaConfig } from '../config.ts'
 import { bundledTheme, bundledThemes } from './bundled.ts'
+import { devkitThemes } from './devkit.ts'
 import { AUTO_THEME, themeDefinition, type ThemeDefinition } from './definition.ts'
 
 /** What a project enables while config.json has no themes list: every bundled theme. */
@@ -34,14 +35,13 @@ export async function loadThemeFile(filename: string, baseDir = process.cwd()): 
   return themeDefinition(id, parsedThemeFile(text, filename), filename)
 }
 
-/** Reads and validates ephemeral session theme files in order, keeping the last definition for any repeated id. */
+/** Every viewer includes the DevKit palettes. Explicit session files can override them by id. */
 export async function loadThemeFiles(
   themeFiles: readonly string[] | undefined,
   baseDir = process.cwd(),
 ): Promise<ThemeDefinition[]> {
-  if (!themeFiles?.length) return []
-  const loaded = await Promise.all(themeFiles.map(file => loadThemeFile(file, baseDir)))
-  const merged = new Map<string, ThemeDefinition>()
+  const loaded = await Promise.all((themeFiles ?? []).map(file => loadThemeFile(file, baseDir)))
+  const merged = new Map(devkitThemes.map(theme => [theme.id, theme]))
   for (const theme of loaded) merged.set(theme.id, theme)
   return [...merged.values()]
 }
@@ -77,7 +77,6 @@ export async function loadThemes(repositoryRoot: string, themeFiles?: readonly s
     themeEntries(await readGromaConfig(repositoryRoot)).map(entry => loadTheme(repositoryRoot, entry)),
   )
   const extra = await loadThemeFiles(themeFiles, repositoryRoot)
-  if (extra.length === 0) return configured
   const extraIds = new Set(extra.map(theme => theme.id))
   return [...configured.filter(theme => !extraIds.has(theme.id)), ...extra]
 }

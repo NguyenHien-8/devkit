@@ -31,6 +31,14 @@ export function countTasksByStatus(
 	return counts;
 }
 
+/** Count the same workflow columns for live and published overviews. */
+export function overviewTaskCounts(tasks: readonly Pick<Task, "status">[], statuses: readonly string[]) {
+	const statusCounts = countTasksByStatus(tasks, statuses);
+	const terminal = getTerminalStatus(statuses);
+	const openTasks = tasks.length - (terminal ? (statusCounts.get(terminal) ?? 0) : 0);
+	return { statusCounts, openTasks };
+}
+
 /** The first configured column holds work that has not started yet. */
 export function isInitialStatus(status: string, statuses: readonly string[]): boolean {
 	const first = statuses[0];

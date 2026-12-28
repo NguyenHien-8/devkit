@@ -17,6 +17,9 @@ groma:
     - scanner: typescript
       file: engines/groma/src/themes/configured.ts
     - scanner: typescript
+      file: engines/groma/src/themes/devkit.ts
+      symbol: devkitThemes
+    - scanner: typescript
       file: engines/groma/src/sheet/route/costs.ts
     - scanner: typescript
       file: engines/groma/src/themes/definition.ts

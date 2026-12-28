@@ -16,7 +16,7 @@ import { bindChromeActions, cameraActions, createWebShell, pageHosts } from './c
 import { bindThemeControl, readSavedTheme } from './chrome/theme-control.ts'
 import { paintHeaderSummary } from './chrome/stats.ts'
 import { createWebDataSource, openWebBoot } from './data.ts'
-import { devkitSearchRequest, bindEmbeddedHost, readDevKitReload } from './embedding.ts'
+import { devkitSearchRequest, bindEmbeddedHost, isDevKitMap, readDevKitReload } from './embedding.ts'
 import { draftFocus } from './draft/focus.ts'
 import { bindDraftList } from './draft/list.ts'
 import { createDrawing, type Drawing } from './drawing/control.ts'
@@ -49,6 +49,9 @@ import { draftWithId, initialSystem, isKnownArchitecture, noSelection, primarySe
 import { createSourceControl } from './source/control.ts'
 import { createTaskDiffControl } from './task-diff/control.ts'
 import { embeddingEntries, readView, writeView } from './url.ts'
+// Static HTML also serves standalone maps. Apply the embedded layout before the first camera fit.
+const embedded = isDevKitMap(window)
+if (embedded) document.body.dataset.embed = 'devkit'
 const reload = readDevKitReload(window)
 const initialUrl = reload?.url ?? location
 const boot = openWebBoot(JSON.parse(document.getElementById('world')!.textContent!) as WebBootPayload, initialUrl)
@@ -103,7 +106,9 @@ const themeControl = bindThemeControl(document.getElementById('theme') as HTMLDe
 let hudVisible = opened.hudVisible
 shell.setHud(hudVisible)
 let activeFlows: WebFlowRef[] = opened.flows
-const initial = shell.mobile || boot.revision !== null || selection.kind !== 'none' ? undefined : initialSystem(world)
+// A board pinned to one commit opens on the same system as the working tree.
+const boardSnapshot = embedded && boot.delivery.kind === 'published' && boot.delivery.views.length === 1
+const initial = shell.mobile || (boot.revision !== null && !boardSnapshot) || selection.kind !== 'none' ? undefined : initialSystem(world)
 if (initial !== undefined) selection = selectOne(initial.representationId)
 /** Tasks activated from pins or chips, in activation order; selection is independent and this order supplies its deactivation fallback. */
 let activeTaskIds: string[] = selection.kind === 'task' ? [selection.id] : []

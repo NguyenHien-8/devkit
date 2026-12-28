@@ -46,7 +46,7 @@ function ProjectWaitingSection({
 	overview: ProjectOverviewModel | null;
 	loading: boolean;
 	dateFormat?: string;
-	onReviewDecision: (decision: Decision) => void;
+	onReviewDecision?: (decision: Decision) => void;
 }) {
 	const { t } = useI18n();
 	const [draftsCollapsed, toggleDraftsCollapsed] = useOverviewDraftsCollapsed();
@@ -82,7 +82,7 @@ function ProjectWaitingSection({
 			<Link
 				key={decision.id}
 				to={path}
-				onClick={reviewOnClick(() => onReviewDecision(decision))}
+				onClick={onReviewDecision ? reviewOnClick(() => onReviewDecision(decision)) : undefined}
 				className="overview-waiting overview-waiting--single focus-ring"
 			>
 				<WaitingCells
@@ -326,7 +326,7 @@ export default function ProjectOverview({
 						overview={overview}
 						loading={loading}
 						dateFormat={effectiveDateFormat}
-						onReviewDecision={setReviewDecision}
+						onReviewDecision={canWrite ? setReviewDecision : undefined}
 					/>
 
 					{overview && (

@@ -17,10 +17,8 @@ import { ArchitectureIcon } from "./ui/icons";
 
 const GROMA_PLUGIN_PREFIX = "/plugins/groma";
 
-function gromaThemeId(theme: "light" | "dark", published: boolean): string {
-	// Only the live server supplies the custom DevKit themes.
-	if (published) return theme;
-	return theme === "dark" ? "devkit-dark" : "devkit-light";
+function gromaThemeId(theme: "light" | "dark"): string {
+	return `devkit-${theme}`;
 }
 
 interface ArchitecturePageProps {
@@ -174,7 +172,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 		const params = new URLSearchParams({
 			embed: "devkit",
 			...(canSearch && { search: "devkit" }),
-			theme: gromaThemeId(initialThemeRef.current, Boolean(snapshot)),
+			theme: gromaThemeId(initialThemeRef.current),
 		});
 		return `${path}?${params}${mapSelection ? `&${mapSelection}` : ""}`;
 	}, [snapshot, mountKey, setupStarted, mapSelection, canSearch]);
@@ -184,8 +182,8 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	useGromaTaskDock(iframeRef, frameReady ? loadedFrame.dock : null, openTask?.presentation === "panel");
 
 	const syncIframeTheme = useCallback(() => {
-		iframeRef.current?.contentWindow?.postMessage({ gromaTheme: gromaThemeId(theme, Boolean(snapshot)) }, window.location.origin);
-	}, [theme, snapshot]);
+		iframeRef.current?.contentWindow?.postMessage({ gromaTheme: gromaThemeId(theme) }, window.location.origin);
+	}, [theme]);
 
 	useEffect(() => {
 		if (!shouldShowIframe) {

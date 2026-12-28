@@ -31,7 +31,7 @@ type MapCamera = Pick<ReturnType<typeof createCameraSession>, 'current' | 'track
 
 const reloadKey = 'groma.devkitCamera'
 
-function isDevKitMap(page: Window): boolean {
+export function isDevKitMap(page: Window): boolean {
   return page.parent !== page && new URLSearchParams(page.location.search).get('embed') === 'devkit'
 }
 
@@ -93,8 +93,6 @@ export function bindEmbeddedHost(
 ): EmbeddedHostBridge {
   listenForEmbeddedViews(page, options.openView)
   if (!isDevKitMap(page)) return { openTask: () => false }
-  // Static HTML is shared by the standalone URL and the embedded board.
-  if (page.document?.body) page.document.body.dataset.embed = 'devkit'
   if (options.savedCamera) {
     options.camera.track(options.savedCamera)
     options.camera.touched = true

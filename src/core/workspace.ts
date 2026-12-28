@@ -9,7 +9,7 @@ import {
 import { type Decision, type DevKitConfig, EntityType, type Task } from "../types/index.ts";
 import { resolveDevKitDirectory } from "../utils/devkit-directory.ts";
 import { getPrefixForType } from "../utils/prefix-config.ts";
-import { countTasksByStatus, getTerminalStatus } from "../utils/terminal-status.ts";
+import { overviewTaskCounts } from "../utils/terminal-status.ts";
 import { Core } from "./devkit.ts";
 import { type TaskListItem, taskCorpusFromSnapshot, withReadiness } from "./task-detail.ts";
 
@@ -37,9 +37,7 @@ async function readProjectTasks(core: Core) {
 	const { config, identityIndex: index, tasks } = snapshot;
 	if (!config || !index) throw new Error("No readable DevKit project configuration found.");
 	const statuses = config.statuses ?? DEFAULT_STATUSES;
-	const statusCounts = countTasksByStatus(tasks, statuses);
-	const terminal = getTerminalStatus(statuses);
-	const openTasks = tasks.length - (terminal ? (statusCounts.get(terminal) ?? 0) : 0);
+	const { statusCounts, openTasks } = overviewTaskCounts(tasks, statuses);
 	return { config, snapshot, tasks, statusCounts, openTasks };
 }
 

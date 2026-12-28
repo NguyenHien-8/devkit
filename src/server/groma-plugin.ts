@@ -7,7 +7,6 @@ import { directoryHasGroma } from "../core/groma-references.ts";
 import type { WorkspaceProject } from "../file-system/workspace.ts";
 import type { GromaProjectLink, GromaStatusResponse } from "../types/groma.ts";
 import { getVersion } from "../utils/version.ts";
-import { type EphemeralGromaThemes, writeEphemeralGromaThemes } from "./groma-themes.ts";
 import type { BrowserProject } from "./project.ts";
 
 export const GROMA_PLUGIN_PREFIX = "/plugins/groma";
@@ -19,7 +18,6 @@ export function hasGromaArchitecture(rootDir: string, subprojects?: readonly Wor
 /** One lazy, in-process architecture router per DevKit server. */
 export class GromaPluginHost {
 	private site?: Promise<Site>;
-	private ephemeralThemes?: EphemeralGromaThemes;
 	constructor(
 		private readonly rootDir: string,
 		private readonly getProjects: () => Iterable<BrowserProject>,
@@ -98,20 +96,16 @@ export class GromaPluginHost {
 
 	private async openSite() {
 		const { createWebSiteRouter } = await import("@devkit/architecture");
-		const themes = await writeEphemeralGromaThemes();
-		this.ephemeralThemes = themes;
 		try {
 			const router = await createWebSiteRouter(this.rootDir, {
 				basePath: GROMA_PLUGIN_PREFIX,
 				registry: await architectureRegistry(this.rootDir, this.workspace?.()),
 				scan: false,
-				themeFiles: themes.files,
 				workSourceFor: (root) => this.workSourceFor(root),
 			});
 			void router.open();
 			return router;
 		} catch (error) {
-			await themes.cleanup();
 			this.site = undefined;
 			throw error;
 		}
@@ -135,11 +129,6 @@ export class GromaPluginHost {
 	async stop() {
 		const site = await this.site?.catch(() => undefined);
 		this.site = undefined;
-		try {
-			await site?.close();
-		} finally {
-			await this.ephemeralThemes?.cleanup();
-			this.ephemeralThemes = undefined;
-		}
+		await site?.close();
 	}
 }

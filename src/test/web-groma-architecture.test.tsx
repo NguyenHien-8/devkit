@@ -14,6 +14,7 @@ import { BrowserAccessProvider } from "../web/contexts/BrowserAccessContext.tsx"
 import { I18nProvider } from "../web/contexts/I18nContext.tsx";
 import { ThemeProvider } from "../web/contexts/ThemeContext.tsx";
 import { WorkspaceProvider } from "../web/contexts/WorkspaceContext.tsx";
+import { ApiClient } from "../web/lib/api.ts";
 import type { BrowserSnapshot } from "../web/lib/browser-snapshot.ts";
 import { overviewTaskProject } from "../web/lib/task-links.ts";
 
@@ -409,8 +410,8 @@ describe("Architecture navigation and Groma onboarding states", () => {
 
 	it("embeds a published map with task pins and flow links without a server", async () => {
 		const snapshot = {
-			version: "1", architectureMap: "../architecture/auto/", config: { statuses: ["Open", "Done"] },
-			tasks: [{ id: "DEV-1", title: "Example", status: "Open", references: ["flow:signup"] }],
+			version: "1", architectureMap: "../architecture/auto/", config: { projectName: "Demo", labels: [], dateFormat: "yyyy-mm-dd", statuses: ["Open", "Done"] },
+			tasks: [{ id: "DEV-1", title: "Example", status: "Open", dependencies: [], labels: [], assignee: [], createdDate: "2026-01-01", references: ["flow:signup"] }],
 		} as BrowserSnapshot;
 		const requests: string[] = [];
 		globalThis.fetch = (async (input) => {
@@ -426,9 +427,14 @@ describe("Architecture navigation and Groma onboarding states", () => {
 		);
 		expect(document.querySelector('a[href="/architecture"]')).not.toBeNull();
 		expect(document.querySelector('a[href="/architecture?flow=signup"]')).not.toBeNull();
+		expect(document.body.textContent).toContain("Overview");
+		const overview = await new ApiClient({}, snapshot).fetchProjectOverview();
+		expect(overview.openTasks).toBe(1);
+		expect(overview.drafts).toEqual([]);
+		expect(requests.some(url => url.includes("/api/overview"))).toBe(false);
 		const frame = document.querySelector("iframe")!;
 		expect(frame.getAttribute("src")).toContain("../architecture/auto/?embed=devkit");
-		expect(frame.src).toContain("theme=light");
+		expect(frame.src).toContain("theme=devkit-light");
 		expect(frame.src).toContain("component=api");
 		const messages: unknown[] = [];
 		frame.contentWindow!.postMessage = (value: unknown) => { messages.push(value); };

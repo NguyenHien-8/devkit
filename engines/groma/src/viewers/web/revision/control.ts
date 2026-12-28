@@ -94,6 +94,7 @@ export function createRevisionControl(options: RevisionControlOptions) {
   let current: WebPayload = boot
   let revisions = boot.revisions
   const singleSnapshot = boot.delivery.kind === 'published' && revisions.length < 2
+  root.toggleAttribute('data-snapshot', singleSnapshot)
   const workingTree = boot.delivery.kind === 'live' || boot.revision === null
   let editing: RevisionField | undefined
   let paintedFields = ''
