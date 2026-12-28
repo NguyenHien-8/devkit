@@ -1,0 +1,27 @@
+# Import runtime sources and assets only. Keep upstream project records and tooling local.
+/*
+!/.gitignore
+!/LICENSE
+!/package.json
+!/tsconfig.json
+!/index.ts
+!/index.d.ts
+!/src/
+!/packages/
+!/docs/
+/docs/*
+!/docs/agent-instructions/
+!/patches/
+/patches/*
+!/patches/@parcel%2Fwatcher@2.6.0.patch
+!/scripts/
+/scripts/*
+!/scripts/build.ts
+!/plugins/
+/plugins/*
+/src/work/backlog-cli.ts
+!/plugins/scanners/
+/plugins/scanners/*.ts
+/plugins/scanners/*/*
+!/plugins/scanners/*/package.json
+node_modules/

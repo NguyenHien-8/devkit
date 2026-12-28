@@ -773,24 +773,7 @@ export const de = {
 
 	"architecture.loadingStatus": "Groma-Status wird geprüft...",
 	"architecture.projectUnavailable": "Groma konnte das zugehörige Projekt nicht finden.",
-	"architecture.upgradeTitle": "Groma aktualisieren, um die Karte zu öffnen",
-	"architecture.upgradeBody": "Das installierte Groma kann die Karte nur öffnen, wenn es das Projekt erneut scannt.",
-	"architecture.upgradeAction": "Groma aktualisieren",
-	"architecture.upgrading": "Groma wird aktualisiert...",
-	"architecture.upgradeFailed":
-		"DevKit kann Groma noch nicht verwenden. Prüfe, ob groma web --help für die über GROMA_BIN oder PATH gewählte Installation --no-scan auflistet. Wähle dann „Erneut prüfen“.",
-	"architecture.installTitle": "Groma installieren, um die Architektur zu erkunden",
-	"architecture.installBody":
-		"Groma zeigt eine interaktive C4-Architekturkarte deiner Codebasis, verknüpft mit DevKit-Aufgaben.",
-	"architecture.detectedCommand": "Globaler Installationsbefehl ({manager})",
-	"architecture.copyCommand": "Kopieren",
-	"architecture.copiedCommand": "Kopiert",
-	"architecture.installAction": "Groma installieren",
-	"architecture.installing": "Groma wird installiert...",
 	"architecture.checkAgain": "Erneut prüfen",
-	"architecture.downloadRelease": "Eigenständige Programmdatei herunterladen",
-	"architecture.installFailed":
-		"Installation fehlgeschlagen. Führe den obigen Befehl im Terminal aus und klicke dann auf Erneut prüfen.",
 	"architecture.setupTitle": "Architekturkarte einrichten",
 	"architecture.setupBody":
 		"Initialisiere Groma in diesem Projekt, um den Code zu scannen und aktive DevKit-Aufgaben auf der Karte anzuheften.",

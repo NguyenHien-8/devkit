@@ -276,6 +276,18 @@ try {
 		"The task edit did not persist its title and metadata.",
 	);
 
+	await mkdir(join(smokeRoot, "groma"));
+	await writeFile(join(smokeRoot, "groma/index.md"), '---\nokf_version: "0.3"\n---\n');
+	await writeFile(
+		join(smokeRoot, "groma/project.md"),
+		"---\ntype: Groma Project\ntitle: Compiled Map\ngroma:\n  profile: architecture\n---\nSample architecture\n",
+	);
+	await writeFile(join(smokeRoot, "groma/config.json"), '{"scanners":[]}');
+	const map = await run([executable, "architecture", "view", "--plain"], smokeRoot);
+	assert(map.includes("Compiled Map"), "Architecture CLI failed to read the OKF project");
+	await run([executable, "architecture", "export", "map"], smokeRoot);
+	assert((await readFile(join(smokeRoot, "map/index.html"), "utf8")).includes("<html"), "Architecture export failed");
+
 	await run([executable, "browser", "export", "site", "--tasks"], smokeRoot);
 	const snapshot = await readFile(join(smokeRoot, "site", "index.html"), "utf8");
 	assert(snapshot.includes(edited.task.title), "The exported browser is missing the saved task.");
@@ -297,6 +309,13 @@ try {
 	try {
 		const baseUrl = `http://127.0.0.1:${port}`;
 		const htmlResponse = await waitForHttp(`${baseUrl}/`, () => browserServerExited, operationTimeout);
+		const architecture = `${baseUrl}/plugins/groma`;
+		const ready = await fetchWithTimeout(`${architecture}/ready`);
+		assert(ready.status === 204, "Embedded architecture router failed to start");
+		const world = await fetchWithTimeout(`${architecture}/world.json`);
+		assert(world.ok && (await world.json()), "Architecture map unavailable");
+		const renderer = await fetchWithTimeout(`${architecture}/render.js`);
+		assert(renderer.ok && (await renderer.text()).length > 1000, "Missing architecture renderer");
 		assert(
 			htmlResponse.headers.get("cache-control") === "no-store, max-age=0, must-revalidate",
 			"Compiled browser HTML is missing its no-store cache policy.",

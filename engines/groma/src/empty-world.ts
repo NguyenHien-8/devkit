@@ -1,0 +1,38 @@
+import type { ArchitectureGraph, ArchitectureModel, C4Kind } from './types.ts'
+
+/** Nothing to draw yet: a viewer shows scanner setup guidance instead of empty ground. */
+export function isEmptyWorld(world: Pick<ArchitectureGraph | ArchitectureModel, 'elements'>): boolean {
+  return world.elements.length === 0
+}
+
+export function hasComponents({ elements }: { elements: readonly { kind: C4Kind }[] }): boolean {
+  return elements.some(element => element.kind === 'component')
+}
+
+/**
+ * Scans write evidence, never prose: while the map has components and no element has a description or an
+ * overview, nobody has curated it yet and it is still the first scan. The text of what drafts plan says nothing
+ * about the parts that exist.
+ */
+export function awaitsCuration(world: Pick<ArchitectureGraph | ArchitectureModel, 'elements'>): boolean {
+  const elements = world.elements.filter(element => !('origin' in element && element.origin === 'draft'))
+  return hasComponents({ elements }) && elements.every(element => !element.description && element.overview.trim() === '')
+}
+
+export const noComponentsTitle = 'No component found!'
+export const noComponentsHint = 'Run devkit architecture scanner setup to review project coverage.'
+export const scannerSupportNote = 'Source scanning uses the plugins selected for this project.'
+export const firstScanTitle = 'First scan'
+export const firstScanHint = 'Ask your coding agent to curate this architecture.'
+
+/** The shared next steps for an initialized project whose architecture is still empty. */
+export function emptyWorldLines(projectTitle: string): readonly string[] {
+  return [
+    projectTitle,
+    '',
+    noComponentsTitle,
+    noComponentsHint,
+    '',
+    scannerSupportNote,
+  ]
+}

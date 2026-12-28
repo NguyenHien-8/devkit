@@ -765,22 +765,7 @@ export const en = {
 
 	"architecture.loadingStatus": "Checking Groma status...",
 	"architecture.projectUnavailable": "Groma couldn’t find the matching project.",
-	"architecture.upgradeTitle": "Upgrade Groma to open the map",
-	"architecture.upgradeBody": "The installed Groma can’t open the map without scanning your project.",
-	"architecture.upgradeAction": "Upgrade Groma",
-	"architecture.upgrading": "Upgrading Groma...",
-	"architecture.upgradeFailed":
-		"DevKit still can’t use Groma. Check that groma web --help lists --no-scan for the copy selected by GROMA_BIN or PATH, then choose Check again.",
-	"architecture.installTitle": "Install Groma to explore architecture",
-	"architecture.installBody": "Groma renders a live C4 architecture map of your codebase linked to DevKit tasks.",
-	"architecture.detectedCommand": "Global install command ({manager})",
-	"architecture.copyCommand": "Copy",
-	"architecture.copiedCommand": "Copied",
-	"architecture.installAction": "Install Groma",
-	"architecture.installing": "Installing Groma...",
 	"architecture.checkAgain": "Check again",
-	"architecture.downloadRelease": "Download standalone executable",
-	"architecture.installFailed": "Installation failed. Run the command above in your terminal, then click Check again.",
 	"architecture.setupTitle": "Set up architecture map",
 	"architecture.setupBody":
 		"Initialize Groma in this project to scan your codebase and pin active DevKit tasks on the map.",

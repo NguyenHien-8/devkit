@@ -131,15 +131,13 @@ describe("Architecture navigation and Groma onboarding states", () => {
 		expect(form.querySelector<HTMLInputElement>('input[name="configLocation"]:checked')?.value).toBe("folder");
 	});
 
-	it("keeps a child element selected on a nested map after checking for Groma again", async () => {
-		let installed = false;
+	it("keeps a child element selected on a nested map", async () => {
 		globalThis.fetch = (async () =>
 			Response.json({
-				cliInstalled: installed,
+				engineVersion: "1.0.0",
 				mountKey: "shop",
 				projectLinks: [{ devkitId: "storefront_web", gromaKey: "storefront-web" }],
 				architectureInitialized: true,
-				installer: { manager: null, command: null },
 			})) as unknown as typeof fetch;
 		function TaskOrMap() {
 			const { pathname } = useLocation();
@@ -178,11 +176,6 @@ describe("Architecture navigation and Groma onboarding states", () => {
 		const text = [...document.querySelectorAll("li")].find((row) => row.textContent === "complete-a-storefront-purchase");
 		expect(text?.querySelector("button")).toBeNull();
 		await act(async () => element?.click());
-		expect(document.querySelector("iframe")).toBeNull();
-		installed = true;
-		const checkAgain = [...document.querySelectorAll("button")].find((button) => button.textContent === "Check again");
-		expect(checkAgain).toBeDefined();
-		await act(async () => checkAgain?.click());
 		const map = new URL(document.querySelector("iframe")?.src ?? "");
 		expect(map.pathname).toBe("/plugins/groma/projects/shop/");
 		expect(map.searchParams.get("component")).toBe("storefront-web::wishlist");
@@ -193,7 +186,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 			const { pathname, searchParams } = new URL(String(input), window.location.origin);
 			if (pathname !== "/api/groma/status") return Response.json([]);
 			const project = searchParams.get("project");
-			return Response.json({ cliInstalled: true, architectureInitialized: true, ...(project ? { mountKey: project } : {}) });
+			return Response.json({ engineVersion: "1.0.0", architectureInitialized: true, ...(project ? { mountKey: project } : {}) });
 		}) as typeof fetch;
 		const flowReference = (value: string, projectId: string) => (
 			<BrowserAccessProvider projectId={projectId}>
@@ -254,7 +247,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 	it("keeps the live map on Back or Close but focuses an explicit element link", async () => {
 		globalThis.fetch = (async (input: RequestInfo | URL) =>
 			String(input).startsWith("/api/groma/status")
-				? Response.json({ cliInstalled: true, architectureInitialized: true, mountKey: "storefront" })
+				? Response.json({ engineVersion: "1.0.0", architectureInitialized: true, mountKey: "storefront" })
 				: Response.json({ projectName: "Storefront", openTasks: 1 })) as typeof fetch;
 		const storefront = { id: "storefront", path: "./commerce/storefront", treePath: "commerce/storefront" };
 		function ProjectMap() {
@@ -310,7 +303,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 			const path = new URL(String(input), window.location.origin).pathname;
 			if (path === "/api/groma/status") {
 				return Response.json({
-					cliInstalled: true,
+					engineVersion: "1.0.0",
 					architectureInitialized: true,
 					projectLinks: [{ devkitId: "storefront", gromaKey: "sales-storefront" }],
 				});
@@ -361,7 +354,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 			const path = new URL(String(input), window.location.origin).pathname;
 			if (path === "/api/groma/status") {
 				return Response.json({
-					cliInstalled: true,
+					engineVersion: "1.0.0",
 					architectureInitialized: true,
 					mountKey: "commerce",
 					projectLinks: [{ devkitId: "checkout", gromaKey: "checkout-api" }],
@@ -403,7 +396,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 
 	it("does not open a same-named Groma project without a matching checkout", async () => {
 		globalThis.fetch = (async () =>
-			Response.json({ cliInstalled: true, architectureInitialized: true, projectLinks: [] })) as unknown as typeof fetch;
+			Response.json({ engineVersion: "1.0.0", architectureInitialized: true, projectLinks: [] })) as unknown as typeof fetch;
 		await renderWithProviders(
 			<WorkspaceProvider selectedId="checkout" projects={[]}>
 				<ArchitecturePage projectId="checkout" />
@@ -420,54 +413,12 @@ describe("Architecture navigation and Groma onboarding states", () => {
 		expect(links).toContain("Architecture");
 	});
 
-	it("shows the global install card when groma CLI is missing and runs global install on click", async () => {
-		let currentStatus: GromaStatusResponse = {
-			cliInstalled: false,
-			needsUpgrade: false,
-			architectureInitialized: false,
-			running: false,
-			canInstall: true,
-			installer: {
-				detectedSource: "bun",
-				manager: "bun",
-				command: "bun add -g groma.md",
-			},
-			releasesUrl: "https://github.com/MrLesk/groma.md/releases/latest",
-		};
-		let installCalled = false;
-
-		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-			const url = String(input);
-			if (url.startsWith("/api/groma/install") && init?.method === "POST") {
-				installCalled = true;
-				currentStatus = { ...currentStatus, cliInstalled: true };
-				return new Response(
-					JSON.stringify({
-						success: true,
-						command: "bun add -g groma.md",
-						output: "installed groma.md",
-						status: currentStatus,
-					}),
-				);
-			}
-			return new Response(JSON.stringify(currentStatus));
-		}) as unknown as typeof fetch;
-
+	it("offers local setup without calling an installer",async()=>{
+		globalThis.fetch = (async (input) => {
+			expect(String(input)).toBe("/api/groma/status");
+			return Response.json({architectureInitialized:false, engineVersion:"1.0.0"});
+		}) as typeof fetch;
 		await renderWithProviders(<ArchitecturePage />, "dark");
-
-		expect(document.querySelector("iframe")).toBeNull();
-		expect(document.body.textContent).toContain("bun add -g groma.md");
-
-		const installButton = [...document.querySelectorAll("button")].find((btn) =>
-			btn.textContent?.includes("Install Groma"),
-		);
-		expect(installButton).toBeDefined();
-
-		await act(async () => {
-			installButton!.click();
-		});
-		expect(installCalled).toBe(true);
-		// After CLI installation on an uninitialized repo, user sees the Set up architecture map CTA without eager iframe spawn.
 		expect(document.querySelector("iframe")).toBeNull();
 		expect(document.body.textContent).toContain("Set up architecture map");
 
@@ -484,79 +435,8 @@ describe("Architecture navigation and Groma onboarding states", () => {
 		expect(iframe?.getAttribute("src")).toBe("/plugins/groma/?embed=devkit&search=devkit&theme=devkit-dark");
 	});
 
-	it("offers only manual recovery when the server does not allow global upgrades", async () => {
-		globalThis.fetch = (async () =>
-			Response.json({
-				cliInstalled: true,
-				needsUpgrade: true,
-				architectureInitialized: false,
-				canInstall: false,
-				installer: { manager: "npm", command: "npm install -g groma.md@latest" },
-			})) as unknown as typeof fetch;
-		await renderWithProviders(<ArchitecturePage />);
-
-		const buttons = [...document.querySelectorAll("button")].map((button) => button.textContent);
-		expect(buttons).not.toContain("Upgrade Groma");
-		expect(buttons).toContain("Check again");
-		expect(document.querySelector("code")?.textContent).toBe("npm install -g groma.md@latest");
-		expect(document.querySelector("iframe")).toBeNull();
-	});
-
-	it("keeps the requested project and element when an upgrade leaves the old command active", async () => {
-		let needsUpgrade = true;
-		let installUrl = "";
-		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-			const status = {
-				cliInstalled: true,
-				needsUpgrade,
-				mountKey: "storefront",
-				architectureInitialized: true,
-				canInstall: true,
-				installer: { manager: "bun", command: "bun add -g groma.md@latest" },
-			};
-			if (init?.method === "POST") {
-				installUrl = String(input);
-				return Response.json({ success: false, output: "Package installed", status }, { status: 500 });
-			}
-			return Response.json(status);
-		}) as typeof fetch;
-		await renderWithProviders(
-			<WorkspaceProvider scopeId="storefront" projects={[]}>
-				<ArchitecturePage projectId="storefront" />
-			</WorkspaceProvider>,
-			"dark",
-			"/projects/storefront/architecture?component=wishlist",
-		);
-		expect(document.querySelector("iframe")).toBeNull();
-		const upgrade = [...document.querySelectorAll("button")].find((button) => button.textContent === "Upgrade Groma");
-		expect(upgrade).toBeDefined();
-		await act(async () => upgrade?.click());
-		expect(installUrl).toBe("/api/groma/install?project=storefront");
-		expect(document.querySelector('[role="alert"]')?.textContent).toContain("Package installed");
-		expect(document.querySelector("iframe")).toBeNull();
-
-		needsUpgrade = false;
-		const checkAgain = [...document.querySelectorAll("button")].find((button) => button.textContent === "Check again");
-		await act(async () => checkAgain?.click());
-		const map = new URL(document.querySelector("iframe")?.src ?? "");
-		expect(map.pathname).toBe("/plugins/groma/projects/storefront/");
-		expect(map.searchParams.get("component")).toBe("wishlist");
-	});
-
 	it("opens initialized repositories directly with devkit-light when DevKit is in light mode", async () => {
-		const readyStatus: GromaStatusResponse = {
-			cliInstalled: true,
-			needsUpgrade: false,
-			architectureInitialized: true,
-			running: true,
-			canInstall: true,
-			installer: {
-				detectedSource: "npm",
-				manager: "npm",
-				command: "npm install -g groma.md",
-			},
-			releasesUrl: "https://github.com/MrLesk/groma.md/releases/latest",
-		};
+		const readyStatus: GromaStatusResponse = {engineVersion:"1.0.0", architectureInitialized:true,running:true};
 		globalThis.fetch = (async () => new Response(JSON.stringify(readyStatus))) as unknown as typeof fetch;
 
 		await renderWithProviders(<><SideNavigation /><ArchitecturePage /></>, "light");

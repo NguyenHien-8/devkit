@@ -1,0 +1,103 @@
+import type { WorkItem } from '@groma/work-source'
+
+import type { AnnotatedElement, AnnotatedGroup, Point } from '../../../types.ts'
+import type { MapFrame } from '../chrome/frame.ts'
+import { pan, type Camera } from '../iso/camera/camera.ts'
+import { detailsTabAfterSelection, type DetailsTab } from '../organisms/details.ts'
+import { primarySelection, selectOne, type Selection } from '../selection.ts'
+import { createSearchControl } from './control.ts'
+import type { WebSearchResult } from './model.ts'
+
+interface SearchViewState {
+  selection: Selection
+  camera: Camera
+  touched: boolean
+  detailsTab: DetailsTab
+}
+
+interface SearchSessionOptions {
+  root: HTMLElement
+  elements: readonly AnnotatedElement[]
+  groups: readonly AnnotatedGroup[]
+  tasks: readonly WorkItem[]
+  snapshot(): SearchViewState
+  apply(state: SearchViewState, commitUrl: boolean): void
+  previewMap(ids: readonly string[] | undefined, camera?: Camera): void
+  taskElements(task: WorkItem): string[]
+  openTask(id: string): void
+  clearSource(): void
+  anchorOf(id: string): Point | undefined
+  viewport(): MapFrame
+  openHostSearch?: () => void
+}
+
+function reveal(camera: Camera, point: Point | undefined, frame: MapFrame): Camera | undefined {
+  if (point === undefined) return undefined
+  const margin = Math.min(80, frame.width / 4, frame.height / 4)
+  const screen = { x: point.x * camera.k + camera.x, y: point.y * camera.k + camera.y }
+  const dx = screen.x < frame.x + margin
+    ? frame.x + margin - screen.x
+    : screen.x > frame.x + frame.width - margin
+      ? frame.x + frame.width - margin - screen.x
+      : 0
+  const dy = screen.y < frame.y + margin
+    ? frame.y + margin - screen.y
+    : screen.y > frame.y + frame.height - margin
+      ? frame.y + frame.height - margin - screen.y
+      : 0
+  return dx === 0 && dy === 0 ? undefined : pan(camera, dx, dy)
+}
+
+/** The id the map selects for a result that is not a task: an element's or a stored group's. */
+function selectionId(result: Exclude<WebSearchResult, { kind: 'task' }>): string {
+  return result.kind === 'group' ? result.group.id : result.element.representationId
+}
+
+/** Owns transient map preview and the opening snapshot restored on cancel. */
+export function createSearchSession(options: SearchSessionOptions) {
+  let returnState: SearchViewState | undefined
+  return createSearchControl({
+    root: options.root,
+    elements: options.elements,
+    groups: options.groups,
+    tasks: options.tasks,
+    openHostSearch: options.openHostSearch,
+    onOpen() {
+      returnState = options.snapshot()
+    },
+    onPreview(result) {
+      if (result === undefined) {
+        options.previewMap(undefined)
+        return
+      }
+      const ids = result.kind === 'task' ? options.taskElements(result.task) : [selectionId(result)]
+      const current = options.snapshot()
+      const point = ids.length === 0 ? undefined : options.anchorOf(ids[0]!)
+      const camera = reveal(current.camera, point, options.viewport())
+      options.previewMap(ids, camera)
+    },
+    onAccept(result) {
+      const current = options.snapshot()
+      const previous = returnState
+      returnState = undefined
+      options.clearSource()
+      if (result.kind === 'task') {
+        if (previous !== undefined) options.apply(previous, false)
+        options.openTask(result.task.id)
+        return
+      }
+      const id = selectionId(result)
+      options.apply({
+        ...current,
+        selection: selectOne(id),
+        detailsTab: detailsTabAfterSelection(current.detailsTab, primarySelection(current.selection), id),
+      }, true)
+    },
+    onCancel() {
+      const previous = returnState
+      returnState = undefined
+      if (previous === undefined) return
+      options.apply(previous, false)
+    },
+  })
+}

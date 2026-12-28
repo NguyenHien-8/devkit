@@ -1,6 +1,6 @@
 {
   "name": "devkit",
-  "version": "2.1.1",
+  "version": "1.0.0",
   "type": "module",
   "module": "src/cli.ts",
   "files": [
@@ -47,7 +47,9 @@
     "react-tooltip": "6.0.13",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "@groma/work-source": "workspace:*",
+    "@devkit/architecture": "workspace:*"
   },
   "scripts": {
     "test": "bun test --timeout=10000",
@@ -55,7 +57,7 @@
     "format": "biome format --write .",
     "lint": "biome lint --write .",
     "check": "bun lint --no-script --quiet src scripts && biome check .",
-    "check:types": "bun --check",
+    "check:types": "bun --check && bun run --cwd engines/groma typecheck",
     "check:types:incremental": "bun check --no-script --incremental",
     "prepare": "husky",
     "build": "bun scripts/build.ts",
@@ -65,7 +67,7 @@
     "devkit": "bun src/cli.ts"
   },
   "lint-staged": {
-    "package.json": [
+    "./package.json": [
       "biome check --write --files-ignore-unknown=true"
     ],
     "*.json": [
@@ -101,7 +103,8 @@
   ],
   "patchedDependencies": {
     "gray-matter@4.0.3": "patches/gray-matter@4.0.3.patch",
-    "neo-neo-bblessed@2.0.1": "patches/neo-neo-bblessed@2.0.1.patch"
+    "neo-neo-bblessed@2.0.1": "patches/neo-neo-bblessed@2.0.1.patch",
+    "@parcel/watcher@2.6.0": "engines/groma/patches/@parcel%2Fwatcher@2.6.0.patch"
   },
   "overrides": {
     "js-yaml": "4.3.3"
@@ -109,5 +112,9 @@
   "private": true,
   "contributors": [
     "Alex Gavrilescu (https://github.com/NguyenHien-8)"
+  ],
+  "workspaces": [
+    "engines/groma",
+    "engines/groma/packages/*"
   ]
 }

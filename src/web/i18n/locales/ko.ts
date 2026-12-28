@@ -767,22 +767,7 @@ export const ko = {
 
 	"architecture.loadingStatus": "Groma 상태 확인 중...",
 	"architecture.projectUnavailable": "Groma에서 일치하는 프로젝트를 찾을 수 없습니다.",
-	"architecture.upgradeTitle": "지도를 열려면 Groma를 업데이트하세요",
-	"architecture.upgradeBody": "현재 설치된 Groma에서는 프로젝트를 스캔하지 않고 지도를 열 수 없습니다.",
-	"architecture.upgradeAction": "Groma 업데이트",
-	"architecture.upgrading": "Groma 업데이트 중...",
-	"architecture.upgradeFailed":
-		"DevKit에서 아직 Groma를 사용할 수 없습니다. GROMA_BIN 또는 PATH로 선택한 Groma에서 groma web --help를 실행해 --no-scan이 표시되는지 확인한 후 ‘다시 확인’을 선택하세요.",
-	"architecture.installTitle": "아키텍처 탐색을 위해 Groma 설치",
-	"architecture.installBody": "Groma는 DevKit 작업과 연결된 코드베이스의 실시간 C4 아키텍처 맵을 렌더링합니다.",
-	"architecture.detectedCommand": "전역 설치 명령어 ({manager})",
-	"architecture.copyCommand": "복사",
-	"architecture.copiedCommand": "복사됨",
-	"architecture.installAction": "Groma 설치",
-	"architecture.installing": "Groma 설치 중...",
 	"architecture.checkAgain": "다시 확인",
-	"architecture.downloadRelease": "독립 실행 파일 다운로드",
-	"architecture.installFailed": "설치에 실패했습니다. 터미널에서 위의 명령어를 실행한 뒤 다시 확인을 클릭하세요.",
 	"architecture.setupTitle": "아키텍처 맵 설정",
 	"architecture.setupBody":
 		"이 프로젝트에서 Groma를 초기화하여 코드베이스를 스캔하고 활성 DevKit 작업을 맵에 고정합니다.",

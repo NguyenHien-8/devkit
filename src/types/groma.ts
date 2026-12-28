@@ -3,40 +3,19 @@ export interface GromaReference {
 	kind: "actor" | "system" | "container" | "component";
 }
 
-export type DevKitInstallSource = "bun" | "npm" | "brew" | "binary";
-export type GromaPackageManager = "bun" | "npm";
-
-export interface GromaInstallerInfo {
-	detectedSource: DevKitInstallSource;
-	manager: GromaPackageManager | null;
-	command: string | null;
-}
-
 export interface GromaProjectLink {
 	devkitId: string;
 	gromaKey: string;
 }
 
 export interface GromaStatusResponse {
-	cliInstalled: boolean;
-	needsUpgrade: boolean;
+	engineVersion: string;
 	architectureInitialized: boolean;
 	/** The displayed project's key in the workspace viewer's /projects/ route. */
 	mountKey?: string;
 	/** Descendant keys are local to the displayed map. */
 	projectLinks?: GromaProjectLink[];
 	running: boolean;
-	canInstall: boolean;
-	installer: GromaInstallerInfo;
-	releasesUrl: string;
-}
-
-export interface GromaInstallResponse {
-	success: boolean;
-	command: string;
-	output: string;
-	status: GromaStatusResponse;
-	error?: string;
 }
 
 /** The type of a saved flow, a scenario walked through on the map. Groma stores each one at flows/<id>.md. */

@@ -770,24 +770,7 @@ export const fr = {
 
 	"architecture.loadingStatus": "Vérification de Groma...",
 	"architecture.projectUnavailable": "Groma n’a pas trouvé le projet correspondant.",
-	"architecture.upgradeTitle": "Mettre à jour Groma pour ouvrir la carte",
-	"architecture.upgradeBody": "La version installée de Groma ne peut pas ouvrir la carte sans analyser votre projet.",
-	"architecture.upgradeAction": "Mettre à jour Groma",
-	"architecture.upgrading": "Mise à jour de Groma...",
-	"architecture.upgradeFailed":
-		"DevKit ne peut toujours pas utiliser Groma. Vérifiez que groma web --help affiche --no-scan pour l’installation choisie via GROMA_BIN ou PATH, puis sélectionnez « Vérifier à nouveau ».",
-	"architecture.installTitle": "Installer Groma pour explorer l'architecture",
-	"architecture.installBody":
-		"Groma affiche une carte d'architecture C4 interactive de votre code reliée aux tâches DevKit.",
-	"architecture.detectedCommand": "Commande d'installation globale ({manager})",
-	"architecture.copyCommand": "Copier",
-	"architecture.copiedCommand": "Copié",
-	"architecture.installAction": "Installer Groma",
-	"architecture.installing": "Installation de Groma...",
 	"architecture.checkAgain": "Vérifier à nouveau",
-	"architecture.downloadRelease": "Télécharger l'exécutable autonome",
-	"architecture.installFailed":
-		"L'installation a échoué. Exécutez la commande ci-dessus dans votre terminal puis cliquez sur Vérifier à nouveau.",
 	"architecture.setupTitle": "Configurer la carte d'architecture",
 	"architecture.setupBody":
 		"Initialisez Groma dans ce projet pour analyser votre code et épingler les tâches DevKit actives sur la carte.",

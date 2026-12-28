@@ -1,0 +1,71 @@
+{
+  "name": "@groma/scanner-vue",
+  "version": "0.2.10",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "groma": {
+    "scanner": {
+      "id": "vue",
+      "entry": "./src/index.ts",
+      "include": [
+        "**/*.vue",
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mts",
+        "**/*.cts",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.mjs",
+        "**/*.cjs",
+        "**/*.html",
+        "**/*.css",
+        "**/*.scss",
+        "**/*.sass",
+        "**/*.less",
+        "**/*.styl",
+        "**/tsconfig*.json",
+        "**/package.json",
+        "**/project.json",
+        "**/nx.json"
+      ],
+      "exclude": [
+        "node_modules/",
+        "dist/",
+        "build/",
+        "coverage/"
+      ],
+      "discovery": {
+        "technologies": [
+          "vue"
+        ],
+        "rules": [
+          {
+            "type": "dependency",
+            "files": [
+              "**/package.json"
+            ],
+            "technology": "vue",
+            "kind": "framework",
+            "package": "vue"
+          }
+        ],
+        "compatibility": {
+          "groma": ">=0.5.0"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@groma/scanner": "workspace:*",
+    "@volar/typescript": "2.4.33",
+    "@vue/compiler-dom": "3.5.47",
+    "@vue/language-core": "3.4.2",
+    "typescript": "6.0.3"
+  },
+  "devDependencies": {
+    "vue": "3.5.47",
+    "@vue/compiler-sfc": "3.5.47"
+  },
+  "description": "Complementary Vue framework evidence; a dependency declaration does not verify runtime use."
+}

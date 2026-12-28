@@ -7,11 +7,11 @@ import { useBrowserAccess } from "../contexts/BrowserAccessContext";
 import { useI18n } from "../contexts/I18nContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { useWorkspace } from "../contexts/WorkspaceContext";
-import { fetchGromaStatus, installGromaGlobal } from "../lib/api";
+import { fetchGromaStatus } from "../lib/api";
 import { gromaMapSelection } from "../lib/groma-links";
 import { overviewTaskProject, pageBeneath, readTaskRouteState, taskRouteOf } from "../lib/task-links";
 import { useCloseTaskRoute } from "./TaskLink";
-import { PRIMARY_BUTTON, QUIET_CONTROL, SECONDARY_BUTTON } from "./ui/controls";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "./ui/controls";
 import { ArchitectureIcon } from "./ui/icons";
 
 const GROMA_PLUGIN_PREFIX = "/plugins/groma";
@@ -57,97 +57,6 @@ function ArchitectureBadgeIcon() {
 	return (
 		<div className="mb-4 flex size-10 items-center justify-center rounded-control border border-line bg-surface-2 text-accent-text">
 			<ArchitectureIcon className="size-5" />
-		</div>
-	);
-}
-
-function GromaInstallCard({
-	status,
-	canWrite,
-	installing,
-	installFailed,
-	installOutput,
-	onInstall,
-	onCheckAgain,
-}: {
-	status: GromaStatusResponse;
-	canWrite: boolean;
-	installing: boolean;
-	installFailed: boolean;
-	installOutput: string;
-	onInstall: () => void;
-	onCheckAgain: () => void;
-}) {
-	const { t } = useI18n();
-	const [copied, setCopied] = useState(false);
-	const command = status.installer.command;
-
-	const handleCopy = async () => {
-		if (!command) return;
-		await navigator.clipboard?.writeText(command).catch(() => {});
-		setCopied(true);
-		window.setTimeout(() => setCopied(false), 1800);
-	};
-
-	const showInstallButton = canWrite && status.canInstall && Boolean(command);
-	const { needsUpgrade } = status;
-	const action = needsUpgrade ? t("architecture.upgradeAction") : t("architecture.installAction");
-	const progress = needsUpgrade ? t("architecture.upgrading") : t("architecture.installing");
-
-	return (
-		<div className="flex h-full min-h-[calc(100dvh-3rem)] w-full flex-1 items-center justify-center bg-surface p-6">
-			<div className="w-full max-w-lg rounded-panel border border-line bg-surface p-6">
-				<ArchitectureBadgeIcon />
-				<h1 className="text-base font-semibold text-ink">
-					{needsUpgrade ? t("architecture.upgradeTitle") : t("architecture.installTitle")}
-				</h1>
-				<p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
-					{needsUpgrade ? t("architecture.upgradeBody") : t("architecture.installBody")}
-				</p>
-
-				{command && (
-					<div className="mt-4">
-						<div className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-ink-3">
-							{t("architecture.detectedCommand", { manager: status.installer.manager ?? "cli" })}
-						</div>
-						<div className="flex items-center justify-between gap-2 rounded-control border border-line bg-surface-2 px-3 py-1.5">
-							<code className="overflow-x-auto font-mono text-xs text-ink">{command}</code>
-							<button type="button" onClick={handleCopy} className={QUIET_CONTROL}>
-								{copied ? t("architecture.copiedCommand") : t("architecture.copyCommand")}
-							</button>
-						</div>
-					</div>
-				)}
-
-				{installFailed && (
-					<div role="alert" className="mt-4 rounded-control border border-blocked/40 bg-blocked-bg p-3 text-xs text-blocked">
-						<p className="font-medium">
-							{needsUpgrade ? t("architecture.upgradeFailed") : t("architecture.installFailed")}
-						</p>
-						{installOutput && (
-							<pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-ink">
-								{installOutput}
-							</pre>
-						)}
-					</div>
-				)}
-
-				<div className="mt-5 flex flex-wrap items-center gap-2">
-					{showInstallButton && (
-						<button type="button" onClick={onInstall} disabled={installing} className={PRIMARY_BUTTON}>
-							{installing ? progress : action}
-						</button>
-					)}
-					{!command && (
-						<a href={status.releasesUrl} target="_blank" rel="noopener noreferrer" className={PRIMARY_BUTTON}>
-							{t("architecture.downloadRelease")}
-						</a>
-					)}
-					<button type="button" onClick={onCheckAgain} disabled={installing} className={SECONDARY_BUTTON}>
-						{t("architecture.checkAgain")}
-					</button>
-				</div>
-			</div>
 		</div>
 	);
 }
@@ -207,7 +116,7 @@ function useGromaTaskDock(iframeRef: RefObject<HTMLIFrameElement | null>, dock: 
 export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	const { theme } = useTheme();
 	const { t } = useI18n();
-	const { canWrite, canSearch } = useBrowserAccess();
+	const { canSearch } = useBrowserAccess();
 	const workspace = useWorkspace();
 	const location = useAddressBarLocation();
 	const navigate = useNavigate();
@@ -223,9 +132,6 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 	const [status, setStatus] = useState<GromaStatusResponse | null>(null);
 	const [loadingStatus, setLoadingStatus] = useState(true);
-	const [installing, setInstalling] = useState(false);
-	const [installFailed, setInstallFailed] = useState(false);
-	const [installOutput, setInstallOutput] = useState("");
 	const [setupStarted, setSetupStarted] = useState(false);
 
 	const loadStatus = useCallback(async () => {
@@ -242,29 +148,8 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 	useEffect(() => {
 		setSetupStarted(false);
-		setInstallFailed(false);
-		setInstallOutput("");
 		void loadStatus();
 	}, [loadStatus]);
-
-	const handleInstall = async () => {
-		setInstalling(true);
-		setInstallFailed(false);
-		setInstallOutput("");
-		try {
-			const result = await installGromaGlobal(projectId);
-			setStatus(result.status);
-			if (!result.success) {
-				setInstallFailed(true);
-				setInstallOutput(result.output || result.error || "");
-			}
-		} catch (error) {
-			setInstallFailed(true);
-			setInstallOutput(error instanceof Error ? error.message : String(error));
-		} finally {
-			setInstalling(false);
-		}
-	};
 
 	const handleStartSetup = () => {
 		initialThemeRef.current = theme;
@@ -275,10 +160,9 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	const projectLinks = status?.projectLinks;
 	const mapSelection = gromaMapSelection(mapPage.search, projectLinks);
 	const loading = loadingStatus && status === null;
-	const needsInstall = status && (!status.cliInstalled || status.needsUpgrade);
 	const missingProject = (workspace && projectId && projectId !== "." && !mountKey) || mapSelection === undefined;
 	const needsSetup = status && !status.architectureInitialized && !setupStarted;
-	const shouldShowIframe = !loading && !needsInstall && !missingProject && !needsSetup;
+	const shouldShowIframe = !loading && !missingProject && !needsSetup;
 
 	const iframeSrc = useMemo(() => {
 		const path = mountKey
@@ -355,20 +239,6 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 			<div className="flex h-full min-h-[calc(100dvh-3rem)] w-full flex-1 items-center justify-center bg-surface text-xs text-ink-3">
 				{t("architecture.loadingStatus")}
 			</div>
-		);
-	}
-
-	if (status && needsInstall) {
-		return (
-			<GromaInstallCard
-				status={status}
-				canWrite={canWrite}
-				installing={installing}
-				installFailed={installFailed}
-				installOutput={installOutput}
-				onInstall={() => void handleInstall()}
-				onCheckAgain={() => void loadStatus()}
-			/>
 		);
 	}
 

@@ -1118,7 +1118,7 @@ program.hook("preAction", (_root, command) => {
 program.hook("preAction", async (root, command) => {
 	let top = command;
 	while (top.parent && top.parent !== program) top = top.parent;
-	if (skipsProjectLookup(top)) return;
+	if (top.name() === "architecture" || skipsProjectLookup(top)) return;
 	// Doctor must be able to inspect and repair records that block an upgrade.
 	const context = await findDevKitContext(
 		await requireRuntimeCwd(),
@@ -5823,7 +5823,7 @@ async function resolveBrowserTarget(context: DevKitContext | null) {
 
 const browserCmd = program
 	.command("browser")
-	.description("open the web interface with optional Groma architecture (default host 127.0.0.1, Ctrl+C to stop)")
+	.description("open the web interface with built-in architecture (default host 127.0.0.1, Ctrl+C to stop)")
 	.option("-p, --port <port>", "port to run server on (0 uses any free port)")
 	.option(
 		"--host <hostname>",
@@ -5831,10 +5831,7 @@ const browserCmd = program
 	)
 	.option("--no-open", "don't automatically open browser")
 	.option("--non-interactive", "automatically use next free port without asking")
-	.addHelpText(
-		"after",
-		"\nOpen Architecture to set up a map. You can install or upgrade Groma there.\nAfter a manual install or upgrade, choose Check again.\n",
-	)
+	.addHelpText("after", "\nOpen Architecture to set up a map or run devkit architecture --help.\n")
 	.addHelpText("after", `\n${"=".repeat(72)}\n${REMOTE_ACCESS_WARNING}\n${"=".repeat(72)}\n`)
 	.action(async (options) => {
 		try {
@@ -6083,6 +6080,25 @@ addHelpSchema(
 );
 
 registerWorkspaceCommands(program);
+
+program
+	.command("architecture [args...]")
+	.description("manage the built-in OKF architecture map and scanners")
+	.allowUnknownOption()
+	.helpOption(false)
+	.action(async (args: string[]) => {
+		const { runArchitecture } = await import("@devkit/architecture");
+		const previous = process.cwd();
+		try {
+			process.chdir(await requireRuntimeCwd());
+			const { architectureWorkSource } = await import("./core/architecture-work.ts");
+			await runArchitecture(args, version, async (root) =>
+				architectureWorkSource(new Core(root, { enableWatchers: false })),
+			);
+		} finally {
+			process.chdir(previous);
+		}
+	});
 
 // Completion command group
 registerCompletionCommand(program);

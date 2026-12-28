@@ -1,0 +1,191 @@
+import type { WorkItem } from '@groma/work-source'
+
+import type { AnnotatedElement, AnnotatedGroup } from '../../../types.ts'
+import { bindPopover } from '../atoms/popover.ts'
+import { createWebSearch, type WebSearchResult } from './model.ts'
+import { paintSearchResults } from './view.ts'
+
+interface SearchControlOptions {
+  root: HTMLElement
+  elements: readonly AnnotatedElement[]
+  groups: readonly AnnotatedGroup[]
+  tasks: readonly WorkItem[]
+  onOpen: () => void
+  onPreview: (result: WebSearchResult | undefined) => void
+  onAccept: (result: WebSearchResult) => void
+  onCancel: () => void
+  /** Set when Backlog's search owns Cmd/Ctrl+K: either key calls it instead of opening the map's search. */
+  openHostSearch?: () => void
+}
+
+interface ShortcutEvent {
+  key: string
+  altKey: boolean
+  ctrlKey: boolean
+  metaKey: boolean
+}
+
+function editable(target: EventTarget | null): boolean {
+  return target instanceof Element
+    && target.closest('input, textarea, select, [contenteditable="true"]') !== null
+}
+
+/** The map's own search key: Cmd+K on Apple platforms, Ctrl+K elsewhere. */
+function isPlatformCommandK(event: ShortcutEvent, applePlatform: boolean): boolean {
+  const commandKey = applePlatform
+    ? event.metaKey && !event.ctrlKey
+    : event.ctrlKey && !event.metaKey
+  return event.key.toLowerCase() === 'k'
+    && commandKey
+    && !event.altKey
+}
+
+/** Backlog's search key: Cmd+K or Ctrl+K on any platform, as Backlog's own pages accept. */
+function isCmdOrCtrlK(event: ShortcutEvent): boolean {
+  return event.key.toLowerCase() === 'k'
+    && (event.metaKey || event.ctrlKey)
+    && !event.altKey
+}
+
+/** `/` typed outside a text field. */
+function isSlash(event: ShortcutEvent, hasEditableTarget: boolean): boolean {
+  return event.key === '/'
+    && !event.metaKey
+    && !event.ctrlKey
+    && !event.altKey
+    && !hasEditableTarget
+}
+
+export function createSearchControl(options: SearchControlOptions) {
+  const { root, onOpen, onPreview, onAccept, onCancel, openHostSearch } = options
+  const input = root.querySelector<HTMLInputElement>('input')!
+  const clear = root.querySelector<HTMLButtonElement>('.search-clear')!
+  const menu = root.querySelector<HTMLElement>('.search-menu')!
+  const resultsHost = root.querySelector<HTMLElement>('.search-results')!
+  const count = root.querySelector<HTMLElement>('.result-count')!
+  const shortcut = root.querySelector<HTMLElement>('.search-shortcut')!
+  const applePlatform = /Mac|iPhone|iPad/.test(navigator.platform)
+  // The field shows Cmd/Ctrl+K only while the key opens this search.
+  if (openHostSearch) shortcut.remove()
+  else shortcut.textContent = applePlatform ? '⌘K' : 'Ctrl K'
+
+  let search = createWebSearch(options.elements, options.groups, options.tasks)
+  let results = search.find('')
+  let activeIndex = -1
+  let opened = false
+
+  function paint(): void {
+    const hasQuery = input.value.trim().length > 0
+    root.toggleAttribute('data-has-query', hasQuery)
+    menu.hidden = !hasQuery
+    const active = results[activeIndex]
+    if (active === undefined) input.removeAttribute('aria-activedescendant')
+    else input.setAttribute('aria-activedescendant', `web-search-result-${activeIndex}`)
+    input.setAttribute('aria-expanded', String(hasQuery))
+    if (!hasQuery) return
+    paintSearchResults(resultsHost, results, activeIndex)
+    count.textContent = results.length === 1 ? '1 result' : `${results.length} results`
+  }
+
+  function preview(): void {
+    onPreview(results[activeIndex])
+  }
+
+  function query(): void {
+    results = search.find(input.value)
+    activeIndex = -1
+    paint()
+    resultsHost.scrollTop = 0
+    preview()
+  }
+
+  function open(): void {
+    if (opened) {
+      input.focus()
+      return
+    }
+    opened = true
+    root.setAttribute('data-open', '')
+    onOpen()
+    input.focus()
+  }
+
+  function close(accepted: boolean): void {
+    if (!opened) return
+    const result = results[Math.max(0, activeIndex)]
+    opened = false
+    if (accepted && result !== undefined) onAccept(result)
+    else onCancel()
+    root.removeAttribute('data-open')
+    input.value = ''
+    results = []
+    paint()
+    input.blur()
+  }
+
+  function move(step: number): void {
+    if (results.length === 0) return
+    activeIndex = activeIndex < 0
+      ? (step > 0 ? 0 : results.length - 1)
+      : (activeIndex + step + results.length) % results.length
+    paint()
+    resultsHost.querySelector(`[data-search-result="${activeIndex}"]`)?.scrollIntoView({ block: 'nearest' })
+    preview()
+  }
+
+  input.addEventListener('focus', open)
+  input.addEventListener('input', query)
+  // A narrow header folds the field to its icon; a click anywhere on the field still starts a search.
+  input.parentElement!.addEventListener('click', () => input.focus())
+  clear.addEventListener('click', () => {
+    input.value = ''
+    query()
+    input.focus()
+  })
+  resultsHost.addEventListener('click', event => {
+    const row = event.target instanceof Element
+      ? event.target.closest<HTMLElement>('[data-search-result]')
+      : null
+    if (row === null) return
+    activeIndex = Number(row.dataset.searchResult)
+    close(true)
+  })
+  bindPopover(root, { dismiss: () => close(false) })
+
+  function handleOpenedKey(key: string): boolean {
+    if (key === 'ArrowDown') move(1)
+    else if (key === 'ArrowUp') move(-1)
+    else if (key === 'Enter' && results.length > 0) close(true)
+    else if (key === 'Escape') close(false)
+    else return false
+    return true
+  }
+
+  /** Returns whether the key was used, so no other listener acts on it. */
+  function handleKey(event: KeyboardEvent): boolean {
+    if (openHostSearch && isCmdOrCtrlK(event)) {
+      close(false)
+      openHostSearch()
+    } else if (opened) return handleOpenedKey(event.key)
+    else if (isPlatformCommandK(event, applePlatform) || isSlash(event, editable(event.target))) open()
+    else return false
+    return true
+  }
+
+  document.addEventListener('keydown', event => {
+    if (!handleKey(event)) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }, true)
+
+  return {
+    update(elements: readonly AnnotatedElement[], groups: readonly AnnotatedGroup[], tasks: readonly WorkItem[]) {
+      search = createWebSearch(elements, groups, tasks)
+      if (opened && input.value.trim().length > 0) query()
+    },
+    updateTasks(tasks: readonly WorkItem[]) {
+      search.updateTasks(tasks)
+      if (opened && input.value.trim().length > 0) query()
+    },
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "target": "ESNext",
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": [
+      "node",
+      "bun"
+    ]
+  },
+  "include": [
+    "index.ts",
+    "src/**/*.ts",
+    "scripts/build.ts",
+    "packages/**/*.ts"
+  ],
+  "exclude": ["src/work/backlog-cli.ts"]
+}

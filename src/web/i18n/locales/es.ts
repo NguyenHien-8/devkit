@@ -770,23 +770,7 @@ export const es = {
 
 	"architecture.loadingStatus": "Comprobando estado de Groma...",
 	"architecture.projectUnavailable": "Groma no pudo encontrar el proyecto correspondiente.",
-	"architecture.upgradeTitle": "Actualiza Groma para abrir el mapa",
-	"architecture.upgradeBody": "La instalación actual de Groma no puede abrir el mapa sin escanear el proyecto.",
-	"architecture.upgradeAction": "Actualizar Groma",
-	"architecture.upgrading": "Actualizando Groma...",
-	"architecture.upgradeFailed":
-		"DevKit aún no puede usar Groma. Verifica que groma web --help muestre --no-scan en la instalación que usa GROMA_BIN o PATH y selecciona «Comprobar de nuevo».",
-	"architecture.installTitle": "Instala Groma para explorar la arquitectura",
-	"architecture.installBody": "Groma muestra un mapa C4 interactivo de tu código conectado con las tareas de DevKit.",
-	"architecture.detectedCommand": "Comando de instalación global ({manager})",
-	"architecture.copyCommand": "Copiar",
-	"architecture.copiedCommand": "Copiado",
-	"architecture.installAction": "Instalar Groma",
-	"architecture.installing": "Instalando Groma...",
 	"architecture.checkAgain": "Comprobar de nuevo",
-	"architecture.downloadRelease": "Descargar ejecutable independiente",
-	"architecture.installFailed":
-		"La instalación falló. Ejecuta el comando anterior en tu terminal y pulsa Comprobar de nuevo.",
 	"architecture.setupTitle": "Configurar mapa de arquitectura",
 	"architecture.setupBody":
 		"Inicializa Groma en este proyecto para escanear tu código y fijar las tareas activas de DevKit en el mapa.",

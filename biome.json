@@ -7,7 +7,16 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["src/**/*.ts", "scripts/**/*.ts", "scripts/**/*.cjs", "*.json", "**/*.json", "!.claude", "!groma"]
+		"includes": [
+			"src/**/*.ts",
+			"scripts/**/*.ts",
+			"scripts/**/*.cjs",
+			"*.json",
+			"**/*.json",
+			"!.claude",
+			"!groma",
+			"!!engines"
+		]
 	},
 	"formatter": {
 		"enabled": true,

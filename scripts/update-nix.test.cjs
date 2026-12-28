@@ -22,11 +22,26 @@ async function run(root, env = {}, args = [script]) {
 		(error) => error,
 	);
 }
+async function executableFixture(root, name, source) {
+	if (process.platform !== "win32") {
+		await writeFile(path.join(root, name), `#!${process.execPath}\n${source}`, { mode: 0o755 });
+		return;
+	}
+	// Windows cannot execute a shebang. Exercise the same .exe / .cmd lookup as the real tools.
+	const entry = path.join(root, `${name}.cjs`);
+	await writeFile(entry, source);
+	if (name === "npm") {
+		await writeFile(path.join(root, "npm.cmd"), `@"${process.execPath}" "%~dp0npm.cjs" %*\r\n`);
+		return;
+	}
+	await execute("bun", ["build", "--compile", entry, "--outfile", path.join(root, `${name}.exe`)]);
+}
+
 async function localGenerator(root, version) {
-	await writeFile(
-		path.join(root, "bun2nix"),
-		`#!${process.execPath}\nconst fs=require('node:fs'); if(process.argv.includes('--version')) console.log(${JSON.stringify(version)}); else { fs.writeFileSync('bun.nix','{}'); fs.writeFileSync('generated.json',JSON.stringify({args:process.argv.slice(2),bypass:process.env.GIT_SSL_NO_VERIFY})); }`,
-		{ mode: 0o755 },
+	await executableFixture(
+		root,
+		"bun2nix",
+		`const fs=require('node:fs'); if(process.argv.includes('--version')) console.log(${JSON.stringify(version)}); else { fs.writeFileSync('bun.nix','{}'); fs.writeFileSync('generated.json',JSON.stringify({args:process.argv.slice(2),bypass:process.env.GIT_SSL_NO_VERIFY})); }`,
 	);
 }
 
@@ -71,9 +86,7 @@ it("runs pinned npm resolution on the same Node with strict TLS while retaining 
 	const root = await temporary(t);
 	const globalRoot = path.join(root, "modules");
 	await mkdir(path.join(globalRoot, "npm/bin"), { recursive: true });
-	await writeFile(path.join(root, "npm"), `#!${process.execPath}\nconsole.log(${JSON.stringify(globalRoot)});`, {
-		mode: 0o755,
-	});
+	await executableFixture(root, "npm", `console.log(${JSON.stringify(globalRoot)});`);
 	await writeFile(
 		path.join(globalRoot, "npm/bin/npm-cli.js"),
 		`const fs=require('node:fs');if(process.argv.includes('--version'))console.log('12.2.0');else fs.writeFileSync('npm.json',JSON.stringify({node:process.execPath,args:process.argv.slice(2),auth:process.env.FIXTURE_AUTH,proxy:process.env.HTTPS_PROXY,bypass:process.env.GIT_SSL_NO_VERIFY,tls:process.env.NODE_TLS_REJECT_UNAUTHORIZED}));`,

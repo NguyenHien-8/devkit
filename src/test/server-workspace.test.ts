@@ -148,37 +148,16 @@ describe("workspace browser server", () => {
 	});
 
 	it("matches Groma mounts by checkout and uses the selected map's own keys for descendants", async () => {
-		const previous = process.env.GROMA_BIN;
-		const cli = join(root, "groma.js");
-		await Bun.write(
-			cli,
-			`const path = require("node:path");
-			const args = process.argv.slice(2).join(" ");
-			if (args === "web --help") console.log("--no-scan");
-			if (args === "project list --json") {
-				const projects = process.cwd() === __dirname
-					? [["sales", "app"], ["sales-store", "lib"], ["app", "unrelated"]]
-					: [["store", "lib"]];
-				console.log(JSON.stringify({ projects: projects.map(([key, folder]) => ({
-					key, root: path.join(__dirname, folder), found: true,
-					treePath: key === "sales-store" ? "sales/sales-store" : key
-				})) }));
-			}`,
-		);
-		try {
-			process.env.GROMA_BIN = `bun ${cli}`;
-			const workspace = await (await fetch(`${origin}/api/groma/status`)).json();
-			expect(workspace.projectLinks).toEqual([
-				{ devkitId: "app", gromaKey: "sales" },
-				{ devkitId: "lib", gromaKey: "sales-store" },
-			]);
-			const nested = await (await fetch(`${origin}/api/groma/status?project=app`)).json();
-			expect(nested.mountKey).toBe("sales");
-			expect(nested.projectLinks).toEqual([{ devkitId: "lib", gromaKey: "store" }]);
-		} finally {
-			if (previous === undefined) delete process.env.GROMA_BIN;
-			else process.env.GROMA_BIN = previous;
-		}
+		await Bun.write(join(root, "groma/config.json"), JSON.stringify({ projects: ["./app"] }));
+		await Bun.write(join(app.entry.path, "groma/config.json"), JSON.stringify({ projects: ["../lib"] }));
+		const workspace = await (await fetch(`${origin}/api/groma/status`)).json();
+		expect(workspace.projectLinks).toEqual([
+			{ devkitId: "app", gromaKey: "app" },
+			{ devkitId: "lib", gromaKey: "lib" },
+		]);
+		const nested = await (await fetch(`${origin}/api/groma/status?project=app`)).json();
+		expect(nested.mountKey).toBe("app");
+		expect(nested.projectLinks).toEqual([{ devkitId: "lib", gromaKey: "lib" }]);
 	});
 
 	it("reads what each reference names only in the project that owns the task", async () => {

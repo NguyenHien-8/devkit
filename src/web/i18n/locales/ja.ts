@@ -771,25 +771,7 @@ export const ja = {
 
 	"architecture.loadingStatus": "Groma の状態を確認中...",
 	"architecture.projectUnavailable": "Groma で対応するプロジェクトが見つかりませんでした。",
-	"architecture.upgradeTitle": "マップを開くには Groma を更新してください",
-	"architecture.upgradeBody":
-		"インストール済みの Groma では、プロジェクトをスキャンせずにマップを開くことができません。",
-	"architecture.upgradeAction": "Groma を更新",
-	"architecture.upgrading": "Groma を更新中...",
-	"architecture.upgradeFailed":
-		"DevKit でまだ Groma を使用できません。GROMA_BIN または PATH で指定された Groma の groma web --help に --no-scan が表示されることを確認し、「再確認」を選択してください。",
-	"architecture.installTitle": "Groma をインストールしてアーキテクチャを表示",
-	"architecture.installBody":
-		"Groma は DevKit のタスクと連携したコードベースのライブ C4 アーキテクチャマップを表示します。",
-	"architecture.detectedCommand": "グローバルインストールコマンド ({manager})",
-	"architecture.copyCommand": "コピー",
-	"architecture.copiedCommand": "コピー済み",
-	"architecture.installAction": "Groma をインストール",
-	"architecture.installing": "Groma をインストール中...",
 	"architecture.checkAgain": "再確認",
-	"architecture.downloadRelease": "スタンドアロン実行ファイルをダウンロード",
-	"architecture.installFailed":
-		"インストールに失敗しました。ターミナルで上のコマンドを実行してから「再確認」をクリックしてください。",
 	"architecture.setupTitle": "アーキテクチャマップをセットアップ",
 	"architecture.setupBody":
 		"このプロジェクトで Groma を初期化してコードをスキャンし、進行中の DevKit タスクをマップにピン留めします。",

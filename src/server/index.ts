@@ -40,7 +40,7 @@ import { isAmbiguousIdError } from "../utils/entity-id.ts";
 import { getVersion } from "../utils/version.ts";
 import indexHtml from "../web/index.html";
 import { type BrowserWorkspace, projectIdFromPath, workspacePageAddresses } from "../web/lib/workspace.ts";
-import { GROMA_PLUGIN_PREFIX, GROMA_WORK_ROUTE_PREFIX, GromaPluginHost, hasGromaArchitecture } from "./groma-plugin.ts";
+import { GROMA_PLUGIN_PREFIX, GromaPluginHost, hasGromaArchitecture } from "./groma-plugin.ts";
 import { BrowserProject, type ProjectSocketData } from "./project.ts";
 import { workspaceRecordEvents } from "./record-events.ts";
 import { BrowserRecords } from "./record-routes.ts";
@@ -222,11 +222,7 @@ export class DevKitServer {
 		if (typeof project === "string") {
 			const rootDir = resolve(project);
 			this.standaloneProject = new BrowserProject(rootDir);
-			this.gromaPlugin = new GromaPluginHost(
-				rootDir,
-				() => this.getPort(),
-				() => (this.standaloneProject ? [this.standaloneProject] : []),
-			);
+			this.gromaPlugin = new GromaPluginHost(rootDir, () => (this.standaloneProject ? [this.standaloneProject] : []));
 		} else {
 			const rootDir = project.root ? resolve(project.root) : resolveSuperprojectRoot(project.file);
 			this.workspace = {
@@ -234,11 +230,7 @@ export class DevKitServer {
 				file: project.file,
 				projects: project.projects.map((entry) => ({ ...entry })),
 			};
-			this.gromaPlugin = new GromaPluginHost(
-				rootDir,
-				() => this.getPort(),
-				() => [...this.projects.values()],
-			);
+			this.gromaPlugin = new GromaPluginHost(rootDir, () => [...this.projects.values()]);
 		}
 	}
 
@@ -392,20 +384,7 @@ export class DevKitServer {
 		addHandlers("/api/groma/status", {
 			GET: async (req) => {
 				const projectId = new URL(req.url).searchParams.get("project")?.trim() || undefined;
-				return Response.json(await this.gromaPlugin.getStatus({ projectId, canInstall: this.loopbackOnly }));
-			},
-		});
-		addHandlers("/api/groma/install", {
-			POST: async (req) => {
-				if (!this.loopbackOnly) {
-					return Response.json(
-						{ error: "Global Groma installation is only available on a local loopback server." },
-						{ status: 403 },
-					);
-				}
-				const projectId = new URL(req.url).searchParams.get("project")?.trim() || undefined;
-				const result = await this.gromaPlugin.installGromaCli({ projectId, canInstall: true });
-				return Response.json(result, { status: result.success ? 200 : 500 });
+				return Response.json(await this.gromaPlugin.getStatus({ projectId }));
 			},
 		});
 		const workspaceTarget = this.workspace?.root ?? this.workspace?.file;
@@ -677,13 +656,10 @@ export class DevKitServer {
 				routes: this.routes(rejectUntrustedBrowserRequest),
 				fetch: async (req: Request, server: Server<ProjectSocketData>) => {
 					const url = new URL(req.url);
-					if (url.pathname === GROMA_WORK_ROUTE_PREFIX || url.pathname.startsWith(`${GROMA_WORK_ROUTE_PREFIX}/`)) {
-						return await this.gromaPlugin.handleInternalWorkRequest(req, (r) => server.timeout(r, 0));
-					}
 					const rejected = rejectUntrustedBrowserRequest(req);
 					if (rejected) return rejected;
 					if (url.pathname === GROMA_PLUGIN_PREFIX || url.pathname.startsWith(`${GROMA_PLUGIN_PREFIX}/`)) {
-						return await this.gromaPlugin.proxyRequest(req, (r) => server.timeout(r, 0));
+						return await this.gromaPlugin.handleRequest(req, (r) => server.timeout(r, 0));
 					}
 					const res = this.handleRequest(req, server);
 

@@ -29,7 +29,7 @@ import {
 } from "../../core/task-detail.ts";
 import type { TaskReference } from "../../core/task-references.ts";
 import type { WorkspaceProjectCounts, WorkspaceProjectData } from "../../core/workspace.ts";
-import type { GromaInstallResponse, GromaStatusResponse } from "../../types/groma.ts";
+import type { GromaStatusResponse } from "../../types/groma.ts";
 import type {
 	Decision,
 	DecisionCapabilities,
@@ -1203,14 +1203,4 @@ export async function fetchGromaStatus(projectId?: string): Promise<GromaStatusR
 		throw ApiError.fromResponse(response, await response.json().catch(() => null));
 	}
 	return (await response.json()) as GromaStatusResponse;
-}
-
-export async function installGromaGlobal(projectId?: string): Promise<GromaInstallResponse> {
-	const query = projectId ? `?${new URLSearchParams({ project: projectId }).toString()}` : "";
-	const response = await fetch(`/api/groma/install${query}`, { method: "POST" });
-	const data = (await response.json().catch(() => null)) as GromaInstallResponse | { error?: string } | null;
-	if (!response.ok && (!data || !("status" in data))) {
-		throw ApiError.fromResponse(response, data);
-	}
-	return data as GromaInstallResponse;
 }

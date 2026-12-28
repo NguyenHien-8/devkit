@@ -100,18 +100,23 @@ jobs:
           NODE
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      - uses: MrLesk/groma.md-action@v1.3.0
-        id: map
+      - uses: actions/setup-node@v7.1.0
         with:
-          revision: ${{ github.sha }}
-          theme: ${{ env.GROMA_THEME }}
+          node-version: 26.13.1
+      - name: Install checksum-verified Bun
+        run: node scripts/prepare-bun-runtime.cjs
+      - name: Export committed architecture
+        run: |
+          bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
+          bun src/cli.ts architecture export map/architecture/"$GROMA_THEME" --revision "$GITHUB_SHA"
 
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: groma-map
-          path: ${{ steps.map.outputs.output }}
+          path: map
           retention-days: 1
 
   compare:
@@ -173,19 +178,27 @@ jobs:
           git fetch --no-tags origin "$BASE" "$HEAD"
           echo "from=$(git merge-base "$BASE" "$HEAD")" >> "$GITHUB_OUTPUT"
 
-      - uses: MrLesk/groma.md-action@v1.3.0
+      - uses: actions/setup-node@v7.1.0
         if: steps.pull.outputs.number != ''
-        id: comparison
         with:
-          theme: ${{ env.GROMA_THEME }}
-          from: ${{ steps.commits.outputs.from }}
-          revision: ${{ steps.pull.outputs.head }}
+          node-version: 26.13.1
+      - name: Install checksum-verified Bun
+        if: steps.pull.outputs.number != ''
+        run: node scripts/prepare-bun-runtime.cjs
+      - name: Export committed architecture
+        if: steps.pull.outputs.number != ''
+        env:
+          FROM: ${{ steps.commits.outputs.from }}
+          REVISION: ${{ steps.pull.outputs.head }}
+        run: |
+          bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
+          bun src/cli.ts architecture export comparison/architecture/"$GROMA_THEME" --from "$FROM" --revision "$REVISION"
 
       - uses: actions/upload-artifact@v7.0.2
         if: steps.pull.outputs.number != ''
         with:
           name: groma-comparison
-          path: ${{ steps.comparison.outputs.output }}
+          path: comparison
           retention-days: 1
 
   publish-map:

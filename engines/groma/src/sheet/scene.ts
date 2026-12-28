@@ -1,0 +1,58 @@
+import type { AnnotatedArchitectureModel } from '../types.ts'
+import { placeMap } from './drafts/lay.ts'
+import { mapRelationships } from './route/relationships.ts'
+import { routeAll, type Endpoint } from './route/route.ts'
+import type { SheetScene } from './types.ts'
+
+export interface SheetSceneTimings {
+  placementMilliseconds: number
+  routingMilliseconds: number
+}
+
+export interface MeasuredSheetScene {
+  scene: SheetScene
+  timings: SheetSceneTimings
+}
+
+/**
+ * Composes the merged world into one shared sheet: flat islands for
+ * actors, external systems and each internal system, container slabs level
+ * with the system islands, buildings on the slabs and islands, group zones,
+ * and orthogonal ground routes for the visible connections. Drafts are laid over what stands today. Pure: the same
+ * world gives the same sheet and the world is never touched.
+ */
+export function measuredSheetScene(world: AnnotatedArchitectureModel): MeasuredSheetScene {
+  const started = performance.now()
+  const placement = placeMap(world)
+  const placed = performance.now()
+  const endpoints = new Map<string, Endpoint>()
+  for (const island of placement.islands) {
+    endpoints.set(island.key, { key: island.key, kind: 'island', rect: island.rect })
+  }
+  for (const slab of placement.slabs) {
+    endpoints.set(slab.representationId, {
+      key: slab.representationId,
+      kind: 'slab',
+      rect: slab.rect,
+      owner: slab.island,
+    })
+  }
+  for (const building of placement.buildings) {
+    endpoints.set(building.representationId, {
+      key: building.representationId,
+      kind: 'building',
+      rect: building.rect,
+      owner: building.surface,
+      roof: building.heightUnits,
+    })
+  }
+  const routes = routeAll(endpoints, mapRelationships(world))
+  const routed = performance.now()
+  return {
+    scene: { ...placement, routes },
+    timings: {
+      placementMilliseconds: placed - started,
+      routingMilliseconds: routed - placed,
+    },
+  }
+}
