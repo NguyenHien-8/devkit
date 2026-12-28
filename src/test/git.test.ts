@@ -438,14 +438,38 @@ wait "$child_pid"
 					runGit(repository, "config", "user.email", "fixture@example.invalid");
 					runGit(repository, "commit", "--allow-empty", "-m", "Initial fixture");
 				}
-				runGit(parent, "-c", "protocol.file.allow=always", "submodule", "add", component, "modules/component");
-				runGit(parent, "commit", "-m", "Add component fixture");
-				runGit(directory, "-c", "protocol.file.allow=always", "clone", "--recurse-submodules", parent, checkout);
-				const populated = join(checkout, "modules/component");
-				// Enable local fixture transport and require the parent fetch to recurse.
-				runGit(populated, "config", "protocol.file.allow", "always");
-				runGit(checkout, "config", "fetch.recurseSubmodules", "true");
+				// Create a real gitlink and a populated submodule without launching
+				// the Git for Windows shell helpers for submodule add and recursive clone.
 				const componentBefore = runGit(component, "rev-parse", "HEAD");
+				const path = "modules/component";
+				runGit(parent, "config", "-f", ".gitmodules", "submodule.component.path", path);
+				runGit(parent, "config", "-f", ".gitmodules", "submodule.component.url", component);
+				runGit(parent, "add", ".gitmodules");
+				runGit(parent, "update-index", "--add", "--cacheinfo", `160000,${componentBefore},${path}`);
+				runGit(parent, "commit", "-m", "Add component fixture");
+				runGit(
+					directory,
+					"clone",
+					"-c",
+					"fetch.recurseSubmodules=true",
+					"-c",
+					`submodule.component.url=${component}`,
+					parent,
+					checkout,
+				);
+				const populated = join(checkout, path);
+				const modules = join(checkout, ".git", "modules");
+				await mkdir(modules, { recursive: true });
+				runGit(
+					checkout,
+					"clone",
+					"-c",
+					"protocol.file.allow=always",
+					"--separate-git-dir",
+					join(modules, "component"),
+					component,
+					path,
+				);
 				const parentBefore = runGit(parent, "rev-parse", "HEAD");
 				runGit(component, "commit", "--allow-empty", "-m", "New component ref");
 				runGit(parent, "commit", "--allow-empty", "-m", "New parent ref");
