@@ -16,6 +16,8 @@ description: Publishes the project as a read-only website
 
 `devkit browser export <directory>` writes the web app as static files, together with a snapshot of the chosen tasks, documents, decisions and milestones. Drafts and archived records are left out, and links are kept only to records that are published. It copies the attachments the records use, refuses to replace an `index.html` that is not an earlier export, and swaps in the new page only after its files are in place. The site needs no server and cannot change the project.
 
+With --architecture-map, the snapshot stores a relative path to a separately published map. The board and map must share an origin. GitHub Pages publishes both directories and keeps the map accessible on its own.
+
 ## Relationships
 
 | Source | Target | Description | Technology |

@@ -17,7 +17,7 @@ groma:
 description: Shows the project's Groma map inside the web UI
 ---
 
-The page opens the selected project in the embedded viewer or offers map setup for a new project. It synchronizes light and dark themes, delegates global search to DevKit and opens tasks beside the map. Task references can focus a component or flow.
+The Architecture tab opens the selected project in a same-origin frame. A live session reads project status and offers setup when needed. A published board opens the relative map directory from its snapshot and sends task summaries to the viewer without contacting the local server. Both modes follow the board theme, delegate global search to DevKit, focus linked elements and flows, and open tasks beside the map.
 
 ## Relationships
 
@@ -26,3 +26,5 @@ The page opens the selected project in the embedded viewer or offers map setup f
 | [src/web/components/ArchitecturePage.tsx](../../../../../../src/web/components/ArchitecturePage.tsx) | [src/server/groma-plugin.ts](../../../../../../src/server/groma-plugin.ts) | Embeds the map viewer | iframe |
 | [src/web/components/ArchitecturePage.tsx](../../../../../../src/web/components/ArchitecturePage.tsx) | [src/web/lib/task-links.ts](../../../../../../src/web/lib/task-links.ts) | Opens tasks from the map | In-process call |
 | [src/web/components/ArchitecturePage.tsx](../../../../../../src/web/components/ArchitecturePage.tsx) | [src/web/lib/api.ts](../../../../../../src/web/lib/api.ts) | Reads map status and workspace links | In-process call |
+| [src/web/components/ArchitecturePage.tsx](../../../../../../src/web/components/ArchitecturePage.tsx) | [src/core/architecture-snapshot.ts](../../../../../../src/core/architecture-snapshot.ts) | Builds the task snapshot from published records | In-process call |
+| [src/web/components/ArchitecturePage.tsx](../../../../../../src/web/components/ArchitecturePage.tsx) | [engines/groma/src/viewers/web/embedding.ts](../../../../../../engines/groma/src/viewers/web/embedding.ts) | Sends published tasks and theme changes to the embedded map | postMessage |

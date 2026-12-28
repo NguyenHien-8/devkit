@@ -77,15 +77,17 @@ description: Loads selected language plugins and watches project sources
 
 The registry checks configured scanners, runs them in workers and collects source observations. DevKit keeps scanner versions pinned unless automatic updates are enabled. After a one-shot scan, DevKit checks installed npm scanners in the background and rescans only when the selection changes. Watch sessions manage their own update checks.
 
+The web router shares one scanner session per checkout. ScannerPool forwards progress, settings, errors and scan results to subscribers and closes the session when the last subscriber leaves.
+
 ## Relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
 | [engines/groma/src/scanner.ts](../../../../../../engines/groma/src/scanner.ts) | [engines/groma/src/scan-reconciler.ts](../../../../../../engines/groma/src/scan-reconciler.ts) | Reconciles source observations with curated records | In-process call |
+| [engines/groma/src/scanner/pool.ts](../../../../../../engines/groma/src/scanner/pool.ts) | [engines/groma/src/scanner/session.ts](../../../../../../engines/groma/src/scanner/session.ts) | Creates a shared session with callbacks for the subscribed viewers | In-process call |
 
 ## Derived relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [engines/groma/src/scanner/session.ts](../../../../../../engines/groma/src/scanner/session.ts) | [engines/groma/src/scanner/pool.ts](../../../../../../engines/groma/src/scanner/pool.ts) | Invokes supplied callbacks: onError, onFold, onPluginsChanged, onProgress, onSettings, watchesFile | typescript |
 | [engines/groma/src/scanner/session.ts](../../../../../../engines/groma/src/scanner/session.ts) | [engines/groma/src/view-host.ts](../../../../../../engines/groma/src/view-host.ts) | Invokes supplied callbacks: onFold, onPluginsChanged, onSettings | typescript |

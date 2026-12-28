@@ -9,10 +9,13 @@ groma:
     - scanner: typescript
       file: src/core/architecture-work.ts
       symbol: architectureWorkSource
+    - scanner: typescript
+      file: src/core/architecture-snapshot.ts
+      symbol: architectureSnapshot
 description: Supplies DevKit project tasks to the architecture engine
 ---
 
-The adapter reads task summaries and details from the project core. A record watcher notifies the engine when work changes, and the session closes the subscription when the viewer stops.
+The live adapter reads project tasks, loads details on demand and watches records until the viewer closes. The live adapter and the published board use architectureSnapshot to turn tasks into the same ordered list of statuses, assignees, references, modified files and checklist progress. The published board supplies only the tasks included in its export.
 
 ## Relationships
 
@@ -20,3 +23,4 @@ The adapter reads task summaries and details from the project core. A record wat
 | --- | --- | --- | --- |
 | [src/core/architecture-work.ts](../../../../../../src/core/architecture-work.ts) | [src/core/workspace.ts](../../../../../../src/core/workspace.ts) | Loads project tasks | In-process call |
 | [src/core/architecture-work.ts](../../../../../../src/core/architecture-work.ts) | [src/file-system/watch-project-records.ts](../../../../../../src/file-system/watch-project-records.ts) | Watches for task changes | In-process call |
+| [src/core/architecture-work.ts](../../../../../../src/core/architecture-work.ts) | [src/core/architecture-snapshot.ts](../../../../../../src/core/architecture-snapshot.ts) | Builds the live task snapshot from project records | In-process call |
