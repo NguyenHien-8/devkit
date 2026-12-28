@@ -1,28 +1,17 @@
-import blessed, { box, list, markdownview } from "neo-neo-bblessed";
+import blessed from "neo-neo-bblessed";
 import { buildDecisionLineage, resolveDecisionCapabilities } from "../../core/record-lifecycle.ts";
 import { getAdditionalDecisionMarkdown } from "../../markdown/structured-sections.ts";
 import type { Decision } from "../../types/index.ts";
 import { getDecisionStatusValues } from "../../utils/decision-status.ts";
 import { formatUtcDateForDisplay } from "../../utils/utc-date-display.ts";
-import {
-	ActionBar,
-	createInlineActionStrip,
-	createListModal,
-	type InlineActionPill,
-} from "../components/action-bar.ts";
+import { createListModal, type InlineActionPill } from "../components/action-bar.ts";
 import { openConfirmPopup } from "../components/confirm-popup.ts";
 import { openSingleSelectFilterPopup } from "../components/filter-popup.ts";
 import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
 import { formatShellKeyHints } from "../footer-content.ts";
-import { type DevKitTuiTheme, getTuiTheme, ROUNDED_BORDER, tuiFg } from "../theme.ts";
-import { addScrollKeys, type BoxInterface, type ListInterface, type MarkdownViewInterface } from "../tui.ts";
-import {
-	archiveFilters,
-	copyRecordId,
-	destroyRecordView,
-	recordLifecycleActions,
-	searchRecords,
-} from "./record-actions.ts";
+import { type DevKitTuiTheme, getTuiTheme, tuiFg } from "../theme.ts";
+import { archiveFilters, copyRecordId, recordLifecycleActions, searchRecords } from "./record-actions.ts";
+import { createRecordPanes } from "./record-panes.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
 
 function decisionMatchesSearch(decision: Decision, needle: string): boolean {
@@ -104,77 +93,15 @@ export async function mountDecisionsTab(
 	let searchQuery = "";
 	let preferredId = options.initialDecisionId;
 
-	const leftPane = box({
-		parent: ctx.viewport,
-		top: 0,
-		left: 0,
-		width: "40%",
-		height: "100%-1",
-		border: ROUNDED_BORDER,
-		label: " Decisions ",
-		style: { bg: "default", border: { fg: theme.borderFocus } },
-	}) as BoxInterface;
-
-	const rightPane = box({
-		parent: ctx.viewport,
-		top: 0,
-		left: "40%",
-		width: "60%",
-		height: "100%-1",
-		border: ROUNDED_BORDER,
-		label: " Decision Record ",
-		style: { bg: "default", border: { fg: theme.borderMuted } },
-	}) as BoxInterface;
-
-	const filterStrip = createInlineActionStrip({
-		parent: leftPane,
-		top: 0,
-		left: 1,
-		right: 1,
-	});
-
-	const decisionList = list({
-		parent: leftPane,
-		top: 1,
-		left: 1,
-		width: "100%-4",
-		height: "100%-3",
-		items: [],
-		keys: true,
-		vi: true,
-		mouse: true,
-		tags: true,
-		scrollable: true,
-		style: { bg: "default", selected: { inverse: true, bold: true } },
-	}) as ListInterface;
-
-	const actionStrip = createInlineActionStrip({
-		parent: rightPane,
-		top: 0,
-		left: 1,
-		right: 1,
-	});
-
-	const reader = markdownview({
-		parent: rightPane,
-		top: 1,
-		left: 1,
-		right: 1,
-		bottom: 0,
-		markdown: "",
-		scrollbar: { ch: " ", inverse: true },
-		style: { bg: "default", fg: "default", scrollbar: { bg: theme.borderMuted } },
-	}) as MarkdownViewInterface;
-	addScrollKeys(reader, ctx.screen);
-
-	const actionBar = new ActionBar({
-		parent: ctx.viewport,
-		screen: ctx.screen,
-		onLayoutChange: (h) => {
-			leftPane.height = `100%-${h}`;
-			rightPane.height = `100%-${h}`;
-		},
-	});
+	const {
+		leftPane,
+		filterStrip,
+		recordList: decisionList,
+		actionStrip,
+		reader,
+		actionBar,
+		destroy: destroyPanes,
+	} = createRecordPanes(ctx, "decisions");
 	const footerParts = [
 		`${tuiFg("[Tab]", theme.accentText)}Next Tab`,
 		`${tuiFg("[V]", theme.accentText)}Active/Arch`,
@@ -468,7 +395,7 @@ export async function mountDecisionsTab(
 			unsubscribe();
 			generation++;
 			keys.unbindAll();
-			destroyRecordView(actionBar, filterStrip, actionStrip, reader, decisionList, leftPane, rightPane);
+			destroyPanes();
 		},
 	};
 }

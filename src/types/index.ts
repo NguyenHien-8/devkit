@@ -249,14 +249,7 @@ export interface TaskCreateInput {
 	rawContent?: string;
 }
 
-export interface TaskUpdateInput {
-	/** A move from the workspace overview needs consent before running a project command. */
-	workspaceMove?: { confirmedHook?: string };
-	author?: string;
-	force?: boolean;
-	takeOver?: string;
-	/** `TaskDetail.revision` as the caller read it. The edit is refused when the shown task has another one by now. */
-	expectedRevision?: string;
+export interface TaskEditFields {
 	title?: string;
 	dueDate?: string | null;
 	description?: string;
@@ -285,6 +278,16 @@ export interface TaskUpdateInput {
 	addModifiedFiles?: string[];
 	removeModifiedFiles?: string[];
 	implementationPlan?: string;
+}
+
+export interface TaskUpdateInput extends TaskEditFields {
+	/** A move from the workspace overview needs consent before running a project command. */
+	workspaceMove?: { confirmedHook?: string };
+	author?: string;
+	force?: boolean;
+	takeOver?: string;
+	/** `TaskDetail.revision` as the caller read it. The edit is refused when the shown task has another one by now. */
+	expectedRevision?: string;
 	appendImplementationPlan?: string[];
 	clearImplementationPlan?: boolean;
 	implementationNotes?: string;

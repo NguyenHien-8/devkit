@@ -53,6 +53,7 @@
   },
   "scripts": {
     "test": "bun test --timeout=10000",
+    "test:archive-links": "bun test src/test/cli-task-delete.test.ts src/test/cli-task-restore.test.ts src/test/server-drafts-endpoint.test.ts --timeout=10000 -t \"symlinked archived task|existing archive symlink\"",
     "benchmark:task-loading": "bun scripts/benchmark-task-loading.ts",
     "format": "biome format --write .",
     "lint": "biome lint --write .",

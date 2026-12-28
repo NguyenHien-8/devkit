@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { lstat, mkdir, readdir, readlink, realpath, rename, symlink } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { lstat, mkdir, readdir, readlink, realpath, rename } from "node:fs/promises";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { $ } from "bun";
 import { CREATE_LOCK_ERROR_MESSAGE } from "../file-system/operations.ts";
 import { Core } from "../index.ts";
 import { serializeTask } from "../markdown/serializer.ts";
 import { getTestCliPath } from "./test-cli.ts";
 import {
+	createFileSymlink,
 	createTestDirOutsideRepository,
 	initializeFilesystemTestProject,
 	initializeTestProject,
@@ -225,16 +226,17 @@ describe("devkit task restore", () => {
 	});
 
 	it.each([
-		["an absolute link", (target: string) => target],
-		["a relative link", (target: string) => join("..", "..", "..", "elsewhere", target.split("/").pop() ?? "")],
-	])("restores a symlinked archived task as %s to the same file", async (_name, linkText) => {
+		["an absolute link", false],
+		["a relative link", true],
+	] as const)("restores a symlinked archived task as %s to the same file", async (_name, relativeTarget) => {
 		await task("create", "Linked record");
 		await task("archive", "1");
 		const name = "task-1 - Linked-record.md";
 		const targetPath = join(TEST_DIR, "elsewhere", "linked-record.md");
 		await mkdir(dirname(targetPath));
 		await rename(archivePath(name), targetPath);
-		await symlink(linkText(targetPath), archivePath(name));
+		await createFileSymlink(targetPath, archivePath(name), relativeTarget);
+		expect(isAbsolute(await readlink(archivePath(name)))).toBe(!relativeTarget);
 		const targetContent = await Bun.file(targetPath).text();
 
 		const restored = await task("restore", "1");

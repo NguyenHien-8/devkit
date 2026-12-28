@@ -1,17 +1,16 @@
-import { box, list, markdownview } from "neo-neo-bblessed";
 import type { Task } from "../../types/index.ts";
 import { formatVacatedIdCleanupMessage } from "../../utils/task-links.ts";
 import { sortTasks } from "../../utils/task-sorting.ts";
-import { ActionBar, createInlineActionStrip, createListModal } from "../components/action-bar.ts";
+import { createListModal } from "../components/action-bar.ts";
 import { saveWithCompletionPrompt } from "../components/completion-prompt.ts";
 import { openConfirmPopup } from "../components/confirm-popup.ts";
 import { openTaskComposer } from "../components/task-composer.ts";
 import { formatShellKeyHints } from "../footer-content.ts";
 import { formatPriorityMarker } from "../priority-marker.ts";
 import { formatDeletionNotice, formatEditTaskOutcomeNotice } from "../task-lifecycle.ts";
-import { getTuiTheme, ROUNDED_BORDER, tuiFg } from "../theme.ts";
-import { addScrollKeys, type BoxInterface, type ListInterface, type MarkdownViewInterface } from "../tui.ts";
-import { archiveFilters, copyRecordId, destroyRecordView, searchRecords } from "./record-actions.ts";
+import { getTuiTheme, tuiFg } from "../theme.ts";
+import { archiveFilters, copyRecordId, searchRecords } from "./record-actions.ts";
+import { createRecordPanes } from "./record-panes.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
 
 function draftMatchesQuery(draft: Task, needle: string): boolean {
@@ -50,76 +49,15 @@ export async function mountDraftsTab(
 	let searchQuery = "";
 	let preferredId = options.initialDraftId;
 
-	const leftPane = box({
-		parent: ctx.viewport,
-		top: 0,
-		left: 0,
-		width: "44%",
-		height: "100%-1",
-		border: ROUNDED_BORDER,
-		label: " Drafts ",
-		style: { bg: "default", border: { fg: theme.borderFocus } },
-	}) as BoxInterface;
-
-	const rightPane = box({
-		parent: ctx.viewport,
-		top: 0,
-		left: "44%",
-		width: "56%",
-		height: "100%-1",
-		border: ROUNDED_BORDER,
-		label: " Draft Preview ",
-		style: { bg: "default", border: { fg: theme.borderMuted } },
-	}) as BoxInterface;
-
-	const filterStrip = createInlineActionStrip({
-		parent: leftPane,
-		top: 0,
-		left: 1,
-		right: 1,
-	});
-
-	const draftList = list({
-		parent: leftPane,
-		top: 1,
-		left: 1,
-		width: "100%-4",
-		height: "100%-3",
-		items: [],
-		keys: true,
-		vi: true,
-		mouse: true,
-		tags: true,
-		scrollable: true,
-		style: { bg: "default", selected: { inverse: true, bold: true } },
-	}) as ListInterface;
-
-	const actionStrip = createInlineActionStrip({
-		parent: rightPane,
-		top: 0,
-		left: 1,
-		right: 1,
-	});
-
-	const reader = markdownview({
-		parent: rightPane,
-		top: 1,
-		left: 1,
-		right: 1,
-		bottom: 0,
-		markdown: "",
-		style: { bg: "default", fg: "default" },
-	}) as MarkdownViewInterface;
-	addScrollKeys(reader, ctx.screen);
-
-	const actionBar = new ActionBar({
-		parent: ctx.viewport,
-		screen: ctx.screen,
-		onLayoutChange: (h) => {
-			leftPane.height = `100%-${h}`;
-			rightPane.height = `100%-${h}`;
-		},
-	});
+	const {
+		leftPane,
+		filterStrip,
+		recordList: draftList,
+		actionStrip,
+		reader,
+		actionBar,
+		destroy: destroyPanes,
+	} = createRecordPanes(ctx, "drafts");
 	actionBar.setContent(
 		` ${tuiFg("[Tab]", theme.accentText)}Next Tab | ${tuiFg("[V]", theme.accentText)}Active/Arch | ${tuiFg("[/]", theme.accentText)}Search | ${tuiFg("[N]", theme.accentText)}New Draft | ${tuiFg("[P]", theme.accentText)}Promote | ${tuiFg("[E]", theme.accentText)}Edit | ${tuiFg("[A/R/X]", theme.accentText)}Lifecycle | ${tuiFg("[Y]", theme.accentText)}Yank | ${formatShellKeyHints(theme)}`,
 	);
@@ -350,7 +288,7 @@ export async function mountDraftsTab(
 		onResize: () => actionBar.refresh(),
 		destroy: () => {
 			keys.unbindAll();
-			destroyRecordView(actionBar, filterStrip, actionStrip, reader, draftList, leftPane, rightPane);
+			destroyPanes();
 		},
 	};
 }

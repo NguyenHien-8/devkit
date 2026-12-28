@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { lstat, mkdir, readdir, rename, symlink } from "node:fs/promises";
+import { lstat, mkdir, readdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { CREATE_LOCK_ERROR_MESSAGE } from "../file-system/operations.ts";
@@ -7,6 +7,7 @@ import { Core } from "../index.ts";
 import { serializeTask } from "../markdown/serializer.ts";
 import { getTestCliPath } from "./test-cli.ts";
 import {
+	createFileSymlink,
 	createTestDirOutsideRepository,
 	initializeFilesystemTestProject,
 	initializeTestProject,
@@ -470,7 +471,8 @@ describe("devkit task delete", () => {
 		const targetPath = join(targetDirectory, "linked-record.md");
 		await mkdir(targetDirectory);
 		await rename(linkPath, targetPath);
-		await symlink(targetPath, linkPath);
+		await createFileSymlink(targetPath, linkPath);
+		expect((await lstat(linkPath)).isSymbolicLink()).toBe(true);
 		const targetContent = await Bun.file(targetPath).text();
 		expect((await task("view", "1", "--plain")).stdout).toContain("# TASK-1 - Linked record");
 

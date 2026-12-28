@@ -6,10 +6,10 @@
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
-import { chmod, copyFile, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { $ } from "bun";
 import type { Core } from "../core/devkit.ts";
@@ -18,6 +18,20 @@ import type { FileSystem } from "../file-system/operations.ts";
 import { serializeTask } from "../markdown/serializer.ts";
 import type { DevKitServer } from "../server/index.ts";
 import type { Task } from "../types/index.ts";
+
+/** These cases require a real file link. A junction or hard link changes the operation under test. */
+export async function createFileSymlink(target: string, link: string, relativeTarget = false): Promise<void> {
+	const stored = relativeTarget ? relative(dirname(link), target) : target;
+	try {
+		await symlink(stored, link, "file");
+	} catch (error) {
+		if (process.platform !== "win32" || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+		throw new Error(
+			"Windows denied file symlink creation (EPERM). Enable Developer Mode or run bun run test:archive-links in an elevated terminal on a local NTFS volume.",
+			{ cause: error },
+		);
+	}
+}
 
 export function standaloneProjectOf(server: DevKitServer | null) {
 	if (!server?.standaloneProject) throw new Error("Expected a single-project test server.");

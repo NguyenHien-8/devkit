@@ -3366,6 +3366,50 @@ addHelpSchema(taskCmd.command("answer <taskId> <number> <answer>"), {
 		console.log(`Answered Q${index} on ${task.id}.`);
 	});
 
+async function displayTask(taskId: string, outputMode: ReadOutputMode, viewer: "enhanced" | "unified"): Promise<void> {
+	const initialContext = await findDevKitContext(await requireRuntimeCwd());
+	if (initialContext?.kind === "workspace") {
+		await handleSuperprojectTaskView(initialContext.root, taskId, outputMode);
+		return;
+	}
+	const cwd = await requireProjectRoot();
+	const core = new Core(cwd);
+	const localTasks = await core.queryTasks();
+	const task = await core.getTaskWithSubtasks(taskId, localTasks, { refreshCrossBranch: false });
+	if (!task) {
+		console.error(`Task ${taskId} not found. ${LOCAL_TASK_LOOKUP_HINT}`);
+		process.exitCode = 1;
+		return;
+	}
+
+	const allTasks = localTasks.some((candidate) => taskIdsEqual(task.id, candidate.id))
+		? localTasks
+		: [...localTasks, task];
+
+	// Plain text output for non-interactive environments
+	if (outputMode === "json") {
+		printJson(taskViewJson(await loadTaskDetail(core, task), cwd));
+		return;
+	}
+
+	if (outputMode === "plain") {
+		console.log(formatTaskPlainText(await loadTaskDetail(core, task), { showRevision: true }));
+		return;
+	}
+	if (viewer === "enhanced") {
+		await viewTaskEnhanced(task, { startWithDetailFocus: true, core, tasks: allTasks });
+		return;
+	}
+	// Use unified view with detail focus and Tab switching support
+	const { runUnifiedView } = await import("./ui/unified-view.ts");
+	await runUnifiedView({
+		core,
+		initialView: "task-detail",
+		selectedTask: task,
+		tasks: allTasks,
+	});
+}
+
 async function handleSuperprojectTaskView(
 	superprojectRoot: string,
 	taskId: string,
@@ -3409,38 +3453,7 @@ addHelpSchema(taskCmd.command("view <taskId>"), {
 	.action(async (taskId: string, options) => {
 		const outputMode = getTaskReadOutputMode(options);
 		if (!outputMode) return;
-		const initialContext = await findDevKitContext(await requireRuntimeCwd());
-		if (initialContext?.kind === "workspace") {
-			await handleSuperprojectTaskView(initialContext.root, taskId, outputMode);
-			return;
-		}
-		const cwd = await requireProjectRoot();
-		const core = new Core(cwd);
-		const localTasks = await core.queryTasks();
-		const task = await core.getTaskWithSubtasks(taskId, localTasks, { refreshCrossBranch: false });
-		if (!task) {
-			console.error(`Task ${taskId} not found. ${LOCAL_TASK_LOOKUP_HINT}`);
-			process.exitCode = 1;
-			return;
-		}
-
-		const allTasks = localTasks.some((candidate) => taskIdsEqual(task.id, candidate.id))
-			? localTasks
-			: [...localTasks, task];
-
-		// Plain text output for non-interactive environments
-		if (outputMode === "json") {
-			printJson(taskViewJson(await loadTaskDetail(core, task), cwd));
-			return;
-		}
-
-		if (outputMode === "plain") {
-			console.log(formatTaskPlainText(await loadTaskDetail(core, task), { showRevision: true }));
-			return;
-		}
-
-		// Use enhanced task viewer with detail focus
-		await viewTaskEnhanced(task, { startWithDetailFocus: true, core, tasks: allTasks });
+		await displayTask(taskId, outputMode, "enhanced");
 	});
 
 addHelpSchema(taskCmd.command("promote-answer <taskId> <number>"), {
@@ -3609,45 +3622,7 @@ taskCmd
 			return;
 		}
 
-		const initialContext = await findDevKitContext(await requireRuntimeCwd());
-		if (initialContext?.kind === "workspace") {
-			await handleSuperprojectTaskView(initialContext.root, taskId, outputMode);
-			return;
-		}
-		const cwd = await requireProjectRoot();
-		const core = new Core(cwd);
-
-		const localTasks = await core.queryTasks();
-		const task = await core.getTaskWithSubtasks(taskId, localTasks, { refreshCrossBranch: false });
-		if (!task) {
-			console.error(`Task ${taskId} not found. ${LOCAL_TASK_LOOKUP_HINT}`);
-			process.exitCode = 1;
-			return;
-		}
-
-		const allTasks = localTasks.some((candidate) => taskIdsEqual(task.id, candidate.id))
-			? localTasks
-			: [...localTasks, task];
-
-		// Plain text output for non-interactive environments
-		if (outputMode === "json") {
-			printJson(taskViewJson(await loadTaskDetail(core, task), cwd));
-			return;
-		}
-
-		if (outputMode === "plain") {
-			console.log(formatTaskPlainText(await loadTaskDetail(core, task), { showRevision: true }));
-			return;
-		}
-
-		// Use unified view with detail focus and Tab switching support
-		const { runUnifiedView } = await import("./ui/unified-view.ts");
-		await runUnifiedView({
-			core,
-			initialView: "task-detail",
-			selectedTask: task,
-			tasks: allTasks,
-		});
+		await displayTask(taskId, outputMode, "unified");
 	});
 
 async function viewDraftById(core: Core, taskId: string, options?: { plain?: boolean }): Promise<void> {

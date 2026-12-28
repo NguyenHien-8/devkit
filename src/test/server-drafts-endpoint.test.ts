@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { symlink } from "node:fs/promises";
+import { lstat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Core } from "../core/devkit.ts";
 import type { TaskDetail } from "../core/task-detail.ts";
@@ -7,7 +7,7 @@ import { FileSystem } from "../file-system/operations.ts";
 import { serializeTask } from "../markdown/serializer.ts";
 import { DevKitServer } from "../server/index.ts";
 import type { Task } from "../types/index.ts";
-import { createUniqueTestDir, retry, safeCleanup } from "./test-utils.ts";
+import { createFileSymlink, createUniqueTestDir, retry, safeCleanup } from "./test-utils.ts";
 
 let TEST_DIR: string;
 let core: Core;
@@ -88,11 +88,12 @@ describe("DevKitServer draft task endpoints", () => {
 		const archivePath = join(TEST_DIR, "devkit", "archive", "drafts", basename(draft.filePath));
 		const existingPath = kind === "symlink" ? join(TEST_DIR, "outside-archive.md") : archivePath;
 		await Bun.write(existingPath, "Keep this content");
-		if (kind === "symlink") await symlink(existingPath, archivePath);
+		if (kind === "symlink") await createFileSymlink(existingPath, archivePath);
 
 		const response = await request(`/api/tasks/${task.id}/archive`, { method: "POST" });
 
 		expect(response.ok).toBe(false);
+		expect((await lstat(archivePath)).isSymbolicLink()).toBe(kind === "symlink");
 		expect(await Bun.file(existingPath).text()).toBe("Keep this content");
 		expect(await Bun.file(draft.filePath).text()).toBe(before);
 	});

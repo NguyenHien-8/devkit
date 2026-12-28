@@ -28,6 +28,11 @@ Run tests:
 bun run test
 ```
 
+The four archive link tests create real file symlinks. On Windows, use a local
+NTFS volume and Developer Mode for a regular terminal, or run only
+`bun run test:archive-links` in an elevated terminal. A permission failure fails
+the tests. Hard links and directory junctions cannot test relative file targets.
+
 Type-check with Bun's built-in checker:
 
 ```bash

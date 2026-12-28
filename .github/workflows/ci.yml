@@ -143,6 +143,11 @@ jobs:
           # Ubuntu owns complete behavioral coverage. macOS and Windows focus on OS-sensitive contracts.
           bun scripts/run-ci-tests.ts --profile=${{ matrix.test_profile }} --parallel=${{ matrix.test_workers }} --isolate --timeout=10000 --max-concurrency=${{ matrix.test_workers }} --reporter=junit --reporter-outfile=test-results.xml
         shell: bash
+      - name: Verify archived file symlinks on Windows
+        if: runner.os == 'Windows'
+        env:
+          DEVKIT_TEST_CLI_BUNDLE: ${{ runner.temp }}/devkit-test-cli/cli.js
+        run: bun run test:archive-links
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7.0.2

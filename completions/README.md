@@ -36,13 +36,6 @@
    autoload -Uz compinit && compinit
    ```
 
-**Verification**:
-```bash
-# Type and press TAB
-devkit <TAB>
-devkit task <TAB>
-```
-
 ### Bash
 
 **File**: `devkit.bash`
@@ -70,13 +63,6 @@ devkit task <TAB>
    source ./completions/devkit.bash
    ```
 
-**Verification**:
-```bash
-# Type and press TAB
-devkit <TAB>
-devkit task <TAB>
-```
-
 ### Fish
 
 **File**: `devkit.fish`
@@ -101,13 +87,6 @@ devkit task <TAB>
    # In your current fish session
    source ./completions/devkit.fish
    ```
-
-**Verification**:
-```bash
-# Type and press TAB
-devkit <TAB>
-devkit task <TAB>
-```
 
 ### PowerShell
 
@@ -135,12 +114,9 @@ devkit task <TAB>
    . ./completions/devkit.ps1
    ```
 
-**Verification**:
-```powershell
-# Type and press TAB
-devkit <TAB>
-devkit task <TAB>
-```
+## Verify installation
+
+In your chosen shell, type `devkit ` and press Tab to list commands. Repeat with `devkit task ` to list task subcommands.
 
 ## How It Works
 

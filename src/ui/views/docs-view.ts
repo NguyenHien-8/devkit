@@ -1,27 +1,16 @@
 import { join } from "node:path";
-import blessed, { box, list, markdownview } from "neo-neo-bblessed";
+import blessed from "neo-neo-bblessed";
 import { resolveDocumentCapabilities } from "../../core/record-lifecycle.ts";
 import { documentBodyForDisplay } from "../../markdown/document-title.ts";
 import type { Document } from "../../types/index.ts";
 import { documentKey as docSelector } from "../../utils/document-id.ts";
-import {
-	ActionBar,
-	createInlineActionStrip,
-	createListModal,
-	type InlineActionPill,
-} from "../components/action-bar.ts";
+import { createListModal, type InlineActionPill } from "../components/action-bar.ts";
 import { openMultiSelectFilterPopup, textChoices } from "../components/filter-popup.ts";
 import { openTextPromptPopup } from "../components/text-prompt-popup.ts";
 import { formatShellKeyHints } from "../footer-content.ts";
-import { getTuiTheme, ROUNDED_BORDER, tuiFg } from "../theme.ts";
-import { addScrollKeys, type BoxInterface, type ListInterface, type MarkdownViewInterface } from "../tui.ts";
-import {
-	archiveFilters,
-	copyRecordId,
-	destroyRecordView,
-	recordLifecycleActions,
-	searchRecords,
-} from "./record-actions.ts";
+import { getTuiTheme, tuiFg } from "../theme.ts";
+import { archiveFilters, copyRecordId, recordLifecycleActions, searchRecords } from "./record-actions.ts";
+import { createRecordPanes } from "./record-panes.ts";
 import { createScopedKeyBinder, type MountedTabController, type ShellTabContext } from "./view-types.ts";
 
 function docMatchesSearch(doc: Document, needle: string): boolean {
@@ -53,77 +42,15 @@ export async function mountDocsTab(
 	let labelFilter: string[] = [];
 	let preferredSelector = options.initialDocId;
 
-	const leftPane = box({
-		parent: ctx.viewport,
-		top: 0,
-		left: 0,
-		width: "40%",
-		height: "100%-1",
-		border: ROUNDED_BORDER,
-		label: " Docs ",
-		style: { bg: "default", border: { fg: theme.borderFocus } },
-	}) as BoxInterface;
-
-	const rightPane = box({
-		parent: ctx.viewport,
-		top: 0,
-		left: "40%",
-		width: "60%",
-		height: "100%-1",
-		border: ROUNDED_BORDER,
-		label: " Document Reader ",
-		style: { bg: "default", border: { fg: theme.borderMuted } },
-	}) as BoxInterface;
-
-	const filterStrip = createInlineActionStrip({
-		parent: leftPane,
-		top: 0,
-		left: 1,
-		right: 1,
-	});
-
-	const docList = list({
-		parent: leftPane,
-		top: 1,
-		left: 1,
-		width: "100%-4",
-		height: "100%-3",
-		items: [],
-		keys: true,
-		vi: true,
-		mouse: true,
-		tags: true,
-		scrollable: true,
-		style: { bg: "default", selected: { inverse: true, bold: true } },
-	}) as ListInterface;
-
-	const actionStrip = createInlineActionStrip({
-		parent: rightPane,
-		top: 0,
-		left: 1,
-		right: 1,
-	});
-
-	const reader = markdownview({
-		parent: rightPane,
-		top: 1,
-		left: 1,
-		right: 1,
-		bottom: 0,
-		markdown: "",
-		scrollbar: { ch: " ", inverse: true },
-		style: { bg: "default", fg: "default", scrollbar: { bg: theme.borderMuted } },
-	}) as MarkdownViewInterface;
-	addScrollKeys(reader, ctx.screen);
-
-	const actionBar = new ActionBar({
-		parent: ctx.viewport,
-		screen: ctx.screen,
-		onLayoutChange: (h) => {
-			leftPane.height = `100%-${h}`;
-			rightPane.height = `100%-${h}`;
-		},
-	});
+	const {
+		leftPane,
+		filterStrip,
+		recordList: docList,
+		actionStrip,
+		reader,
+		actionBar,
+		destroy: destroyPanes,
+	} = createRecordPanes(ctx, "docs");
 	actionBar.setContent(
 		` ${tuiFg("[Tab]", theme.accentText)}Next Tab | ${tuiFg("[V]", theme.accentText)}Active/Arch | ${tuiFg("[/]", theme.accentText)}Search | ${tuiFg("[L]", theme.accentText)}Labels | ${tuiFg("[N]", theme.accentText)}New Doc | ${tuiFg("[E]", theme.accentText)}Edit | ${tuiFg("[A/R/X]", theme.accentText)}Lifecycle | ${tuiFg("[Y]", theme.accentText)}Yank | ${formatShellKeyHints(theme)}`,
 	);
@@ -385,7 +312,7 @@ export async function mountDocsTab(
 			unsubscribe();
 			generation++;
 			keys.unbindAll();
-			destroyRecordView(actionBar, filterStrip, actionStrip, reader, docList, leftPane, rightPane);
+			destroyPanes();
 		},
 	};
 }

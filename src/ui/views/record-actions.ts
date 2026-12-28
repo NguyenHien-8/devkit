@@ -101,7 +101,3 @@ export function recordLifecycleActions(
 			}),
 	};
 }
-
-export function destroyRecordView(...widgets: { destroy(): void }[]) {
-	for (const widget of widgets) widget.destroy();
-}
