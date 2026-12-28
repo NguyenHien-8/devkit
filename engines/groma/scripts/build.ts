@@ -2,7 +2,7 @@ import { cp, copyFile, mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import packageJson from '../package.json' with { type: 'json' }
-import { browserRenderer } from '../src/viewers/web/runtime.ts'
+import { browserRenderer } from '../src/viewers/web/renderer-asset.ts'
 
 const engine = path.resolve(import.meta.dir, '..')
 const dependencyAssets = Object.entries({

@@ -96,7 +96,9 @@
             nativeBuildInputs = [
               bunRuntime
               pkgs.makeWrapper
-            ];
+            ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.autoPatchelfHook ];
+            # The bundled Parcel watcher needs libstdc++ even on a minimal NixOS installation.
+            buildInputs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.stdenv.cc.cc.lib ];
             bunInstallFlags = [
               "--linker=isolated"
               "--backend=copyfile"

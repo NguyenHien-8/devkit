@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { browserRenderer } from './renderer-asset.ts'
 import { compiledAsset } from '../../compiled-asset.ts'
 import { loadAnnotatedArchitecture } from '../../core.ts'
 import { loadEffectiveProjectProfile } from '../../project-profile.ts'
@@ -9,9 +10,6 @@ import { subsetByTags, type TagFocus } from '../../tag-selection.ts'
 import type { WebMapPayload } from './payload.ts'
 
 export type MapLoadPhase = 'loading-architecture' | 'preparing-map'
-
-/** The interactive browser entry included in source runs and the standalone CLI. */
-export const browserRenderer = { asset: 'groma-web-render', entry: 'src/viewers/web/render.ts' }
 
 /** Builds the same browser runtime used by live and published delivery. */
 export async function bundleRenderer(): Promise<string> {
