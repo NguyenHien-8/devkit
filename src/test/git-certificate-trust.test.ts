@@ -17,7 +17,7 @@ test.concurrent("native fetch preserves a configured private HTTPS proxy", async
 	Object.assign(env, {
 		GIT_CONFIG_NOSYSTEM: "1",
 		GIT_CONFIG_GLOBAL: join(root, "global-gitconfig"),
-		GIT_PROXY_SSL_CAINFO: join(fixtures, "registry-ca.pem"),
+		GIT_PROXY_SSL_CAINFO: join(fixtures, "proxy-loopback.pem"),
 	});
 	const git = async (...args: string[]) => {
 		const child = Bun.spawn(["git", ...args], { cwd: root, env, stdout: "pipe", stderr: "pipe" });
@@ -29,7 +29,7 @@ test.concurrent("native fetch preserves a configured private HTTPS proxy", async
 	const server = createServer(
 		{
 			key: await readFile(join(fixtures, "registry-server-key.pem")),
-			cert: await readFile(join(fixtures, "registry-server.pem")),
+			cert: await readFile(join(fixtures, "proxy-loopback.pem")),
 		},
 		(socket) =>
 			socket.once("data", () => {
@@ -48,9 +48,10 @@ test.concurrent("native fetch preserves a configured private HTTPS proxy", async
 		const address = server.address();
 		if (!address || typeof address === "string") throw new Error("Expected proxy port");
 		await git("init", "--quiet");
+		// Use the exact listener. localhost can select an unrelated listener on ::1.
 		await appendFile(
 			join(root, ".git/config"),
-			`\n[remote "origin"]\nurl = http://fixture-origin.invalid/repository\n[http]\nproxy = https://localhost:${address.port}\n${process.platform === "win32" ? "sslBackend = openssl\n" : ""}`,
+			`\n[remote "origin"]\nurl = http://fixture-origin.invalid/repository\n[http]\nproxy = https://127.0.0.1:${address.port}\n${process.platform === "win32" ? "sslBackend = openssl\n" : ""}`,
 		);
 		const module = new URL("../git/operations.ts", import.meta.url).href;
 		child = Bun.spawn(
@@ -63,7 +64,7 @@ test.concurrent("native fetch preserves a configured private HTTPS proxy", async
 		);
 		const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
 		// The fixture's HTTP response proves TLS and proxy configuration were accepted.
-		expect(requests).toBe(1);
+		expect(requests, stderr).toBe(1);
 		expect(code).not.toBe(0);
 		expect(stderr).toContain("502");
 	} finally {
