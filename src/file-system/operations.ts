@@ -69,6 +69,7 @@ import {
 	idForFilename,
 	normalizeId,
 } from "../utils/prefix-config.ts";
+import { assertRevision, getRevision, RecordChangedError } from "../utils/revision.ts";
 import { canonicalTaskId } from "../utils/task-id.ts";
 import {
 	AmbiguousTaskIdError,
@@ -76,12 +77,13 @@ import {
 	extractDraftIdFromFilename,
 	extractTaskIdFromFilename,
 	findDuplicateDraftFilenameGroups,
-	getTaskPath,
+	findTaskFile,
 	isAmbiguousTaskIdError,
 	normalizeTaskIdentity,
 	taskIdsEqual,
+	type UnreadableTaskFile,
+	UnreadableTaskFileError,
 } from "../utils/task-path.ts";
-import { assertTaskRevision, getTaskRevision, TaskChangedError } from "../utils/task-revision.ts";
 import { sortByTaskId } from "../utils/task-sorting.ts";
 import { normalizeStoredTimestamp } from "../utils/utc-timestamp.ts";
 import { serializeConfig } from "./config-serialization.ts";
@@ -391,6 +393,12 @@ export class DraftIdentityError extends Error {
 		);
 		this.name = "DraftIdentityError";
 	}
+}
+
+/** The YAML parser describes a fault in its first line, which ends with the line and column in the file, as "(3:14)". */
+function readFaultReason(error: unknown): string {
+	const [firstLine = ""] = (error instanceof Error ? error.message : String(error)).split("\n");
+	return firstLine.replace(/ \((\d+):\d+\)$/, " (line $1)").replace(/\.$/, "");
 }
 
 const PROJECT_FILE_TEXT_LIMIT = 1024 * 1024;
@@ -1155,10 +1163,7 @@ export class FileSystem {
 			}
 		}
 
-		if (loadedFromPath && task.revision) {
-			if (!existingTask) throw new TaskChangedError(task.id);
-			assertTaskRevision(existingTask, task.revision);
-		}
+		if (loadedFromPath) assertRevision(`Task ${task.id}`, existingTask?.fileRevision, task.fileRevision);
 		const persistedTaskId = existingTask?.id && taskIdsEqual(existingTask.id, task.id) ? existingTask.id : taskId;
 		const normalizedParentTaskId = task.parentTaskId
 			? normalizeId(task.parentTaskId, extractAnyPrefix(task.parentTaskId) ?? prefix)
@@ -1181,13 +1186,13 @@ export class FileSystem {
 		// An explicit path on a new task still needs an exclusive create.
 		await this.writeRecordFile(filepath, content, originalContent === undefined ? undefined : loadedFromPath);
 		if (loadedFromPath) task.filePath = filepath;
-		task.revision = getTaskRevision(content);
+		task.fileRevision = getRevision(content);
 		return filepath;
 	}
 
-	/** Replace only the version that was read. The caller holds its record lock. */
-	async writeRecordIfUnchanged(path: string, before: string, after: string, id: string): Promise<void> {
-		if ((await readFile(path, "utf8")) !== before) throw new TaskChangedError(id);
+	/** Replace only the version that was read. The caller holds its lock. `record` names it in the refusal. */
+	async writeRecordIfUnchanged(path: string, before: string, after: string, record: string): Promise<void> {
+		if ((await readFile(path, "utf8")) !== before) throw new RecordChangedError(record);
 		await this.writeRecordFile(path, after, path);
 	}
 
@@ -1307,20 +1312,52 @@ export class FileSystem {
 			const match = await this.readNamedTask(taskId);
 			return match && taskWithDetails(match);
 		} catch (error) {
-			if (isAmbiguousTaskIdError(error) || error instanceof TaskDependenciesParseError) throw error;
+			if (isAmbiguousTaskIdError(error) || error instanceof UnreadableTaskFileError) throw error;
 			return null;
 		}
 	}
 
-	/** Lists skip damaged files. An explicit lookup can still explain why a named file was skipped. */
+	/**
+	 * Lists skip unreadable files. An explicit lookup explains why the file with this ID in its name was skipped, also
+	 * for a completed or archived task. It returns active tasks only.
+	 */
 	async readNamedTask(taskId: string): Promise<Task | null> {
+		const file = await findTaskFile(taskId, this);
+		if (!file) return null;
+		const task = await this.readSkippedTaskFile(file.path);
+		return file.isActive ? task : null;
+	}
+
+	/** The files that `listTasks` and `listArchivedTasks` left out of the given lists. Reads no other task file. */
+	async findUnreadableTaskFiles({ activeTasks, archivedTasks }: WorkingCopyTaskLists): Promise<UnreadableTaskFile[]> {
+		const listedPaths = new Set([...activeTasks, ...archivedTasks].map((task) => task.filePath));
+		const skippedPaths: string[] = [];
+		for (const directory of [await this.getTasksDir(), ...(await this.getArchivedTaskDirs())]) {
+			const paths = (await this.listTaskFileNames(directory)).map((name) => join(directory, name));
+			skippedPaths.push(...paths.filter((path) => !listedPaths.has(path)));
+		}
+		const unreadable: UnreadableTaskFile[] = [];
+		for (const path of skippedPaths.sort((left, right) => left.localeCompare(right))) {
+			try {
+				await this.readSkippedTaskFile(path);
+			} catch (error) {
+				if (!(error instanceof UnreadableTaskFileError)) throw error;
+				unreadable.push(error.file);
+			}
+		}
+		return unreadable;
+	}
+
+	/** Null when another program has removed the file since it was listed. */
+	private async readSkippedTaskFile(filePath: string): Promise<Task | null> {
 		try {
-			const filepath = await getTaskPath(taskId, this);
-			if (!filepath) return null;
-			return await this.readActiveTaskFile(filepath);
+			return await this.readActiveTaskFile(filePath);
 		} catch (error) {
-			if (isAmbiguousTaskIdError(error) || error instanceof TaskDependenciesParseError) throw error;
-			return null;
+			if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return null;
+			throw new UnreadableTaskFileError({
+				path: relative(this.projectRoot, filePath).split(sep).join("/"),
+				reason: readFaultReason(error),
+			});
 		}
 	}
 
@@ -1340,7 +1377,8 @@ export class FileSystem {
 			if (changed.includes(true)) return this.readWorkingCopyTaskLists();
 		}
 		for (const task of locked) {
-			if (!task.filePath || !task.revision || getTaskRevision(await Bun.file(task.filePath).text()) !== task.revision)
+			const { filePath, fileRevision } = task;
+			if (!filePath || !fileRevision || getRevision(await Bun.file(filePath).text()) !== fileRevision)
 				return this.readWorkingCopyTaskLists();
 		}
 		return (await scan.directoriesUnchanged()) ? scan : this.readWorkingCopyTaskLists();
@@ -1445,6 +1483,13 @@ export class FileSystem {
 		return tasks.filter((task): task is Task => task !== undefined);
 	}
 
+	/** The files in a folder whose name starts with the configured task prefix. A folder that cannot be read has none. */
+	private async listTaskFileNames(directory: string): Promise<string[]> {
+		const config = await this.loadConfig();
+		const taskPrefix = (config?.prefixes?.task ?? "task").toLowerCase();
+		return listMatchingFiles(directory, buildGlobPattern(taskPrefix)).catch(() => []);
+	}
+
 	async listTasks(changeTimes?: TaskChangeTimes): Promise<Task[]> {
 		const cacheEpoch = this.taskParseCacheEpoch;
 		let tasksDir: string;
@@ -1454,21 +1499,9 @@ export class FileSystem {
 			return [];
 		}
 
-		// Get configured task prefix
-		const config = await this.loadConfig();
-		const taskPrefix = (config?.prefixes?.task ?? "task").toLowerCase();
-		const globPattern = buildGlobPattern(taskPrefix);
-
-		let taskFiles: string[];
-		try {
-			taskFiles = await listMatchingFiles(tasksDir, globPattern);
-		} catch (_error) {
-			return [];
-		}
-
 		const tasks = await this.readTaskFiles(
 			tasksDir,
-			taskFiles,
+			await this.listTaskFileNames(tasksDir),
 			{
 				normalizeIdentity: true,
 				debugLabel: "task file",
@@ -1497,23 +1530,12 @@ export class FileSystem {
 			return [];
 		}
 
-		// Get configured task prefix
-		const config = await this.loadConfig();
-		const taskPrefix = (config?.prefixes?.task ?? "task").toLowerCase();
-		const globPattern = buildGlobPattern(taskPrefix);
-
 		const tasks: Task[] = [];
 		for (const directory of archivedTaskDirs) {
-			let taskFiles: string[];
-			try {
-				taskFiles = await listMatchingFiles(directory, globPattern);
-			} catch (_error) {
-				continue;
-			}
 			tasks.push(
 				...(await this.readTaskFiles(
 					directory,
-					taskFiles,
+					await this.listTaskFileNames(directory),
 					{ normalizeIdentity: false, debugLabel: "archived task file", changeTimes },
 					cacheEpoch,
 				)),
@@ -1582,19 +1604,20 @@ export class FileSystem {
 	 * directions use the same move lock so readers never accept both copies. */
 	async moveTaskBetweenStates(source: Task, next: Task, destination: "task" | "draft"): Promise<string> {
 		const path = source.filePath;
-		if (!path) throw new TaskChangedError(source.id);
+		const record = `${destination === "draft" ? "Task" : "Draft"} ${source.id}`;
+		if (!path) throw new RecordChangedError(record);
 		return this.withRecordMove(async () => {
 			const content = await Bun.file(path).text();
-			const revision = getTaskRevision(content);
-			if (source.revision && source.revision !== revision) throw new TaskChangedError(source.id);
+			const fileRevision = getRevision(content);
+			assertRevision(record, fileRevision, source.fileRevision);
 			next.filePath = undefined;
 			const saved = destination === "draft" ? await this.saveDraft(next, content) : await this.saveTask(next, content);
 			try {
-				if (getTaskRevision(await Bun.file(path).text()) !== revision) throw new TaskChangedError(source.id);
+				assertRevision(record, getRevision(await Bun.file(path).text()), fileRevision);
 				await unlink(path);
 			} catch (error) {
 				try {
-					if (getTaskRevision(await Bun.file(saved).text()) !== next.revision) throw new TaskChangedError(next.id);
+					if (getRevision(await Bun.file(saved).text()) !== next.fileRevision) throw new Error(`${saved} has changed.`);
 					await unlink(saved);
 				} catch (cleanupError) {
 					const failure =
@@ -1621,15 +1644,16 @@ export class FileSystem {
 		const { id: draftId, filePath: filepath, loadedFromPath } = await this.resolveTaskWriteTarget(task, true);
 		const originalFile = loadedFromPath ? Bun.file(loadedFromPath) : undefined;
 		const originalContent = sourceContent ?? ((await originalFile?.exists()) ? await originalFile?.text() : undefined);
-		if (loadedFromPath && task.revision && (!originalContent || getTaskRevision(originalContent) !== task.revision)) {
-			throw new TaskChangedError(task.id);
+		if (loadedFromPath) {
+			const fileRevision = originalContent ? getRevision(originalContent) : undefined;
+			assertRevision(`Draft ${task.id}`, fileRevision, task.fileRevision);
 		}
 		normalizeRecordTimestamps(task);
 		// Normalize the draft ID to uppercase before serialization
 		const content = serializeTask({ ...task, id: draftId }, originalContent);
 
 		await this.writeRecordFile(filepath, content, loadedFromPath);
-		task.revision = getTaskRevision(content);
+		task.fileRevision = getRevision(content);
 		return filepath;
 	}
 
@@ -1945,7 +1969,7 @@ export class FileSystem {
 		}
 		const content = serializeDecision(decision, originalContent);
 		const movedFrom = await this.writeRecordFile(filepath, content, loadedFromPath);
-		decision.revision = getTaskRevision(content);
+		decision.revision = getRevision(content);
 
 		return { filepath, movedFrom };
 	}
@@ -2005,7 +2029,7 @@ export class FileSystem {
 		const movedFrom = await this.writeRecordFile(filepath, content, loadedFromPath);
 
 		document.path = relativePath;
-		document.revision = getTaskRevision(content);
+		document.revision = getRevision(content);
 		return { relativePath, movedFrom };
 	}
 
@@ -2017,7 +2041,7 @@ export class FileSystem {
 	): Promise<ManagedDocument> {
 		const path = this.contentRecordFilePath("document", source);
 		const before = await this.readDocumentSource(source);
-		if (expectedRevision && createHash("sha256").update(before).digest("hex") !== expectedRevision)
+		if (expectedRevision && getRevision(before) !== expectedRevision)
 			throw new Error(`${source.path} changed after review.`);
 		const after = addDocumentIdentity(before, id, edits);
 		const result = parseDocument(after, source.path);

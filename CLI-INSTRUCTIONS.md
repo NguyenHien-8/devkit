@@ -67,6 +67,24 @@ To claim a task, use `devkit task edit 7 -a @sam`. If someone is assigned, even 
 
 DevKit processes coordinate saves and ID allocation through short local locks. A busy record can be retried after the other edit finishes. If an editor reports that the file changed, review the latest record before replacing text. External editors and other clones do not share these locks. A successful file save can outlive a failed Git commit. Check the saved file and `git status` before repeating the command.
 
+### Do not overwrite newer text
+
+By default, an edit replaces the stored text, even if someone changed it after you read it. To prevent this, pass `--revision` with the revision that you read:
+
+```bash
+devkit task view 7 --plain    # prints "Revision: 3f9a1c4b2d5e"
+devkit task edit 7 --plan "New plan" --revision 3f9a1c4b2d5e
+```
+
+If the task has changed in the meantime, devkit refuses the edit, saves nothing and exits with code 1. Read the task again, add your change to the new text and repeat the edit with the new revision. `draft edit`, `doc edit` and `decision edit` have the same flag.
+
+Use the flag when an edit replaces text that you read earlier: a description, plan, notes, final summary, document body or decision section. `--append-notes` and `--comment` keep the other text and do not need it.
+
+- `task view`, `draft view` and `decision view` print the revision with the other metadata. `doc view --plain` prints it to stderr, because stdout is the exact file. In `--json` output, it is the `revision` field.
+- A successful edit prints the new revision, so the next edit needs no new read.
+- The revision of a task covers its text, status, assignees and labels as you see them, including changes from other branches. Its position on the board and the times of its changes do not count.
+- The edit forms in the browser use the same check. They show a notice when a newer version exists.
+
 ## Documentation
 
 Use the document ID for a managed record or the exact path under the configured docs folder for an ordinary Markdown file, including nested README files. Prefix the path with `./` to select that file even when a managed document has the same ID. Change its title or body with `doc edit`, adopt it into a managed ID with `doc adopt`, or press `e` in the interactive document reader. The first edit to a file without front matter saves its displayed title in a new header. Other metadata and the filename stay intact. Lifecycle commands such as archive, promote, and demote require a managed ID. DevKit skips files and folders whose name starts with a dot, such as `.trash/`, in the docs and decisions folders.
@@ -181,6 +199,8 @@ During periodic cleanup, Archive moves finished tasks to `devkit/completed/` (`d
 Deleting a task takes two steps: move it off the board with `devkit task archive`, then run `devkit task delete`. Unfinished tasks in `devkit/archive/tasks/` delete without a prompt, while completed records in `devkit/completed/` require `--force` so completed project history is not erased accidentally. Delete permanently removes the file and releases its ID once no other branch or worktree still holds the task, so a later task can receive it. It removes the dependencies and references other tasks and drafts hold to the deleted task and prints the tasks and drafts it changed. A task that is still on the board is not deleted, and neither is a task whose subtasks still exist, as tasks or as drafts.
 
 If two records claim one task ID, `devkit doctor` reports the pair and `--fix` gives one of them a new ID; a task on the board keeps its ID over a completed or archived one.
+
+A task file can become unreadable, for example when a Git merge leaves conflict markers in its header. `task list` and `search` still show the other tasks and name the file in a warning on stderr. `task view` and `task edit` with its ID say why the file cannot be read. `devkit doctor` lists every unreadable task file with the reason. Repair these files by hand. Until then, `devkit doctor --fix` does not rename duplicate tasks, because an unreadable file may already use the new ID.
 
 ### Workflow history
 

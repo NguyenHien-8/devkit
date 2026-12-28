@@ -1,6 +1,6 @@
 {
   "name": "devkit",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "type": "module",
   "module": "src/cli.ts",
   "files": [
@@ -60,7 +60,8 @@
     "prepare": "husky",
     "build": "bun scripts/build.ts",
     "cli": "bun src/cli.ts",
-    "update-nix": "node scripts/update-nix.cjs",
+    "update-nix": "bun x bun2nix@2.1.2 -o bun.nix",
+    "update-nix:ci": "node scripts/update-nix.cjs",
     "devkit": "bun src/cli.ts"
   },
   "lint-staged": {

@@ -118,7 +118,7 @@ jobs:
             run: |
               npm install --global --strict-ssl=true --cafile="$SSL_CERT_FILE" npm@12.2.3
               node --test scripts/update-nix.test.cjs scripts/ci-trust.test.cjs
-              node scripts/update-nix.cjs
+              bun run update-nix:ci
               git diff --exit-code -- bun.nix
           - name: Check types
             run: bun run check:types

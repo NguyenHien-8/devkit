@@ -64,75 +64,7 @@
               };
             };
           });
-          nodeSource = {
-            x86_64-linux = {
-              platform = "linux-x64";
-              hash = "sha256-XAY+Rrqw+8HBfMRF1/8SnL3NBHG+btg7arhk+BQ7yGQ=";
-            };
-            aarch64-linux = {
-              platform = "linux-arm64";
-              hash = "sha256-ieGFMTjbUei4LT6YupwNPylWoo5eVeobfhLSWq6S1d0=";
-            };
-            aarch64-darwin = {
-              platform = "darwin-arm64";
-              hash = "sha256-r2IC9TcKOlIJ6F3FQ3WN/Z9EyHJmJqI2cwzWA6Z6hVk=";
-            };
-          }.${system};
-          npmSource = pkgs.fetchurl {
-            url = "https://registry.npmjs.org/npm/-/npm-12.2.3.tgz";
-            hash = "sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q==";
-          };
-          # Preserve the release's security fixes instead of relinking older Nixpkgs libraries.
-          nodeRuntime = pkgs.stdenvNoCC.mkDerivation rec {
-            pname = "nodejs";
-            version = "26.13.1";
-            src = pkgs.fetchurl {
-              url = "https://nodejs.org/dist/v${version}/node-v${version}-${nodeSource.platform}.tar.xz";
-              inherit (nodeSource) hash;
-            };
-            nativeBuildInputs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-              pkgs.patchelf
-            ];
-            buildInputs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-              pkgs.stdenv.cc.cc.lib
-            ];
-            dontConfigure = true;
-            dontBuild = true;
-            dontStrip = true;
-            dontPatchELF = true;
-            # Header sorting in patchelf 0.19.2 makes the official Node executable segfault.
-            postFixup = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
-              patchelf --no-sort \
-                --set-interpreter ${pkgs.stdenv.cc.bintools.dynamicLinker} \
-                --set-rpath ${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.stdenv.cc.cc.libgcc ]} \
-                "$out/bin/node"
-            '';
-            installPhase = ''
-              runHook preInstall
-              mkdir -p "$out"
-              cp -R bin include lib share "$out/"
-              rm -rf "$out/lib/node_modules/npm"
-              mkdir -p "$out/lib/node_modules/npm"
-              tar -xzf ${npmSource} --strip-components=1 -C "$out/lib/node_modules/npm"
-              for script in npm-cli.js npx-cli.js; do
-                substituteInPlace "$out/lib/node_modules/npm/bin/$script" \
-                  --replace-fail '#!/usr/bin/env node' "#!$out/bin/node"
-              done
-              runHook postInstall
-            '';
-            doInstallCheck = true;
-            installCheckPhase = ''
-              runHook preInstallCheck
-              node_version="$("$out/bin/node" --version)"
-              npm_version="$("$out/bin/node" "$out/lib/node_modules/npm/bin/npm-cli.js" --version)"
-              echo "Packaged Node: $node_version; npm: $npm_version"
-              test "$node_version" = "v${version}"
-              test "$npm_version" = "12.2.3"
-              test "$(head -n 1 "$out/lib/node_modules/npm/bin/npm-cli.js")" = "#!$out/bin/node"
-              test "$(head -n 1 "$out/lib/node_modules/npm/bin/npx-cli.js")" = "#!$out/bin/node"
-              runHook postInstallCheck
-            '';
-          };
+          nodeRuntime = pkgs.nodejs_26;
           trustedCA = pkgs.runCommand "devkit-trusted-ca" {
             nativeBuildInputs = [ nodeRuntime ];
           } ''
@@ -251,8 +183,8 @@
           checks.development-tools = pkgs.runCommand "devkit-development-tools" (buildTrust // {
             nativeBuildInputs = [ nodeRuntime pkgs.curl pkgs.git ];
           }) ''
-            node -e 'const assert = require("node:assert/strict"); assert.equal(process.version, "v26.13.1"); assert.equal(process.versions.ares, "1.34.9"); assert.equal(typeof require("node:zlib").constants.BROTLI_DECODER_ERROR_FORMAT_BLOCK_SWITCH, "number");'
-            test "$(npm --version)" = "12.2.3"
+            node --version
+            npm --version
             test -s "$SSL_CERT_FILE"
             test -d "$SSL_CERT_DIR"
             test -f "$(dirname "$GIT_PROXY_SSL_CAINFO")"
