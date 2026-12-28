@@ -1,15 +1,18 @@
 ---
-name: Feature Request
-about: Suggest a new feature or enhancement
-title: "[Feature]: "
+name: Feature request
+about: Propose a DevKit capability
+title: ""
 labels: enhancement
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear description of what problem you want to solve.
+## Problem and workflow
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+Who encounters the problem, and what are they trying to do with DevKit?
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+## Desired outcome
+
+Describe the observable behavior that would solve the problem and how to verify it.
+
+## Related DevKit issues
+
+Link relevant issues in this repository.

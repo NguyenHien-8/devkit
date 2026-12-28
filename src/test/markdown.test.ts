@@ -243,14 +243,14 @@ title: "Test with mixed criteria"
 			const content = `---
 id: task-5
 title: "Assignee Test"
-assignee: @MrLesk
+assignee: @NguyenHien-8
 ---
 
 Test task.`;
 
 			const task = parseTask(content);
 
-			expect(task.assignee).toEqual(["@MrLesk"]);
+			expect(task.assignee).toEqual(["@NguyenHien-8"]);
 		});
 
 		it("should parse unquoted reporter names starting with @", () => {
@@ -258,7 +258,7 @@ Test task.`;
 id: task-6
 title: "Reporter Test"
 assignee: []
-reporter: @MrLesk
+reporter: @NguyenHien-8
 created_date: 2025-06-08
 ---
 
@@ -266,7 +266,7 @@ Test task with reporter.`;
 
 			const task = parseTask(content);
 
-			expect(task.reporter).toBe("@MrLesk");
+			expect(task.reporter).toBe("@NguyenHien-8");
 		});
 
 		it("should parse inline assignee lists with unquoted @ handles", () => {

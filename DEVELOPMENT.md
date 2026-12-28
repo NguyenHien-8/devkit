@@ -62,7 +62,24 @@ The root Bun workspace includes `@devkit/architecture` and `@devkit/work-source`
 
 ### Updating the embedded architecture engine
 
-Run `bun scripts/sync-architecture.ts ../groma.md` against a local Git checkout to verify the pinned catalog and unmodified test suites. To preview an update, append `--revision=<full-commit-sha>`. Review the upstream runtime diff and scanner host version, then repeat with `--write` to update the selected metadata, tests and pin. Integrate runtime changes separately to preserve DevKit adapters. Run the full CI test profile and compiled smoke checks before committing. The host compatibility version tracks the upstream engine independently of the DevKit release.
+For an explicitly chosen upstream update, run `bun scripts/sync-architecture.ts ../groma.md` against a local Git checkout to verify the pinned catalog and unmodified test suites. To preview an update, append `--revision=<full-commit-sha>`. Review the upstream runtime diff and scanner host version, then repeat with `--write` to update the selected metadata, tests and pin. Integrate runtime changes separately to preserve DevKit adapters. Run the full CI test profile and compiled smoke checks before committing. The host compatibility version tracks the upstream engine independently of the DevKit release.
+
+## Repository and data boundaries
+
+| Area | Owner and contents |
+| --- | --- |
+| Application and contracts | `src/`, `shared/` and `engines/groma/` contain the implementation. `src/core/config-schema.ts`, `src/file-system/config-serialization.ts` and the Markdown readers define how existing files are interpreted. The embedded engine owns OKF interpretation and scanner compatibility. |
+| Repository build and release | `package.json`, `bun.lock`, `flake.nix`, `scripts/` and `.github/workflows/` build and verify the product. Engine sync is optional maintenance. Build, release and Pages jobs have no need for an upstream checkout, credentials or backlog. |
+| Project records | `devkit/config.yml` and the task, doc, decision and milestone files are this checkout's project data. Workspace membership comes from project configuration. Other projects own their equivalent files and can choose a different data directory. Architecture Markdown and configuration under `groma/` use OKF 0.3 with the existing `groma` metadata. |
+| Runtime and generated files | Content indexes, watchers, lock files and scanner caches are runtime state. `dist/` and Pages artifacts are generated outputs. The Pages branch stores published copies of the board, the map and PR comparisons. The browser export is read-only and its included records become public when deployed. |
+
+External Storage work needs an explicit contract for record identity and versioning, repository and workspace resolution, atomic writes and locking, Git and watcher semantics, access control, and compatibility with existing Markdown, OKF and attachments. Teardown, offline behavior and recovery must be specified before any storage or data changes.
+
+## GitHub Pages
+
+Enable **GitHub Actions** as the Pages source. The [Architecture workflow](.github/workflows/architecture.yml) publishes the board and the matching map from one default-branch revision. It retains the existing `/devkit/`, `/architecture/auto/` and `/comparison/pr-N/auto/` paths. Same-repository PRs request a comparison automatically. For a reviewed PR from a fork, run the workflow from `main` with its PR number.
+
+The publisher uses the existing `groma-previews` branch as a store for the whole site. It recognizes the previous ownership marker and writes its DevKit marker on the next successful update. Keep the Pages environment restricted to the default branch and keep the preview job that reads PR content separate from publication.
 
 ## Standalone Builds
 

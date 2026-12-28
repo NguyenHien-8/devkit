@@ -1,25 +1,22 @@
 ---
-name: Bug Report
-about: Create a bug report to help us improve
-title: "[Bug]: "
+name: Bug report
+about: Report a reproducible DevKit problem
+title: ""
 labels: bug
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+## Steps to reproduce
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '...'
-3. See error
+Include the command or UI steps and a minimal example with private data removed.
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+## Expected and actual behavior
 
-**Environment**
-- OS: [e.g., Windows 11]
-- Node version: [e.g., 20]
+Include the relevant error output if available.
 
-**Additional context**
-Add any other context about the problem here.
+## Environment
+
+- Output of `devkit --version` (or the source commit)
+- Operating system and CPU architecture
+- Installation method and affected interface (CLI, TUI, browser or Architecture)
+
+Report vulnerabilities privately as described in [SECURITY.md](https://github.com/NguyenHien-8/devkit/blob/main/SECURITY.md).

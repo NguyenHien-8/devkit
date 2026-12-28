@@ -1,5 +1,5 @@
-# Devkit Project files
+# DevKit project data
 
-This directory contains the Devkit project files, including tasks, documentation, and configuration.
+This checkout is also a DevKit project. Its [configuration](config.yml), [tasks](tasks/), [docs](docs/) and [decisions](decisions/) are project records. The source code and build workflows live outside this directory.
 
-Refer to the `README.md` files in each subdirectory for specific instructions on how to use the Devkit tool for that folder.
+The board includes retained historical records. Current priorities come from maintainer decisions in [DevKit Issues](https://github.com/NguyenHien-8/devkit/issues). See [CONTRIBUTING.md](../CONTRIBUTING.md) for how work enters the project.

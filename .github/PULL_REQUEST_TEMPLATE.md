@@ -11,7 +11,7 @@ Briefly explain the purpose of this pull request.
 ## Related DevKit task
 
 Link the associated DevKit task (for example, `BACK-123`). If this PR closes the approved issue, include `Closes #123`.
-If you need to create a task, use `devkit task create "Your task title"` and follow the [task guidelines](../src/guidelines/agent-guidelines.md).
+If you need to create a task, use `devkit task create "Your task title"` and follow the [task guidelines](https://github.com/NguyenHien-8/devkit/blob/main/AGENTS.md).
 Keep the task small and give it clear, testable acceptance criteria.
 
 ## Task Checklist
@@ -23,4 +23,4 @@ Keep the task small and give it clear, testable acceptance criteria.
 
 ## Testing
 
-Describe how you tested your changes.
+List the commands you ran and their results. Describe platform limits or checks you could not run.

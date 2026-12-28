@@ -160,7 +160,7 @@ Opening the workspace finds nested repos automatically and gives you:
 
 ## DevKit Architecture
 
-DevKit stores a C4 map as OKF 0.3 Markdown in Git. The embedded engine is derived from [Groma.md](https://github.com/MrLesk/groma.md). DevKit supplies tasks and workspace membership.
+DevKit stores a C4 map as OKF 0.3 Markdown in Git. Its embedded Architecture Engine shares project, workspace and task context with the CLI and browser.
 
 - **Tasks pinned to components:** link any task to a planned or existing component with `devkit task edit TASK-1 --add-ref checkout-form` to see where the work lands.
 - **Two-way navigation in the Web UI:** click an architecture reference in a task to jump to that component in the **Architecture** tab, and click any task pin on the map to open its task side panel.
@@ -238,6 +238,12 @@ Every new task inherits these checks by default (add more with `--dod` or skip d
 | **[MANIFESTO.md](MANIFESTO.md)** | Why task management belongs in Git as plain Markdown |
 | **[DEVELOPMENT.md](DEVELOPMENT.md)** | Building from source, running tests, and contributing to DevKit |
 | **[Running as a Service](devkit/docs/doc-003%20-%20Running-DevKit-Browser-as-a-Service.md)** | Keeping `devkit browser` running automatically in the background |
+
+## Contributing and attribution
+
+For current priorities, report issues and propose changes in [NguyenHien-8/devkit](https://github.com/NguyenHien-8/devkit/issues). The live board is a read-only product demonstration built from this repository's project records. See [CONTRIBUTING.md](CONTRIBUTING.md) for the review process.
+
+DevKit incorporates work from [Backlog.md](https://github.com/MrLesk/Backlog.md) and [Groma.md](https://github.com/MrLesk/groma.md). The [engine provenance record](engines/groma/src/upstream.json) records the imported Groma revision and scanner compatibility version.
 
 ## License
 

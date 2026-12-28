@@ -19,6 +19,8 @@ or the manifesto.
 
 ## Working agreement and scope
 
+Use maintainer decisions in [DevKit Issues](https://github.com/NguyenHien-8/devkit/issues) to establish current priorities. The retained records in `devkit/tasks/` provide project history and context. A historical status, issue or comment alone does not approve new work.
+
 - Treat the explicit request and accepted task as the scope. Background, examples, and future plans explain the work but
   do not authorize additions. Investigation, review, and design requests authorize analysis, not implementation.
 - Distinguish verified facts, assumptions, recommendations, and decisions made by the person requesting the work.

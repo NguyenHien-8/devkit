@@ -117,7 +117,7 @@ jobs:
             if: matrix.os == 'ubuntu-latest'
             run: |
               npm install --global --strict-ssl=true --cafile="$SSL_CERT_FILE" npm@12.2.3
-              node --test scripts/update-nix.test.cjs scripts/ci-trust.test.cjs
+              node --test scripts/update-nix.test.cjs scripts/ci-trust.test.cjs scripts/publish-pages.test.mjs
               bun run update-nix:ci
               git diff --exit-code -- bun.nix
           - name: Check types

@@ -1,6 +1,7 @@
 {
   "name": "devkit",
   "version": "1.0.0",
+  "description": "Local-first software development with Markdown task management and architecture in Git.",
   "type": "module",
   "module": "src/cli.ts",
   "files": [
@@ -112,7 +113,7 @@
   },
   "private": true,
   "contributors": [
-    "Alex Gavrilescu (https://github.com/NguyenHien-8)"
+    "Alex Gavrilescu (https://github.com/MrLesk)"
   ],
   "workspaces": [
     "engines/groma",

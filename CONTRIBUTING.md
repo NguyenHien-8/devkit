@@ -1,19 +1,7 @@
 # Contributing to DevKit
 
-Thank you for your interest in contributing to DevKit. This project is managed using the DevKit workflow and we welcome community involvement.
+Use [DevKit Issues](https://github.com/NguyenHien-8/devkit/issues) for bugs, proposals and maintainer decisions on priorities. Check open issues for duplicates. Retained task records in this checkout are useful context. A maintainer decision in this repository establishes whether the work is current.
 
-## Opening Issues
+For an approved change, use the repository task workflow in [AGENTS.md](AGENTS.md) and the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). Include the approved issue, the associated DevKit task and evidence against the acceptance criteria.
 
-- Search existing issues before creating a new one.
-- Provide a clear description of the problem or proposal.
-- Reference the related task ID when applicable.
-
-## Pull Requests
-
-1. Fork the repository and create a branch named after the task ID and a short description (e.g. `task-27-contributing-guidelines`).
-2. Make your changes and commit them with the task ID in the message.
-3. Run tests with `bun run test` and ensure they pass. It applies the same test timeout CI uses.
-4. Format and lint the code using `npx biome check .`.
-5. Open the PR after a project maintainer agrees to it in the GitHub issue. Link their approval and the DevKit task in the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
-
-Please read [AGENTS.md](AGENTS.md) for detailed rules that apply to contributors and AI agents.
+Use [DEVELOPMENT.md](DEVELOPMENT.md) for prerequisites, builds, tests and release procedures. Report vulnerabilities through the [security policy](SECURITY.md).
