@@ -729,6 +729,10 @@ function unionRects(rects) {
   }
   return { gx: minX, gy: minY, w: maxX - minX, d: maxY - minY };
 }
+function clamp(value, minimum, maximum) {
+  return Math.max(minimum, Math.min(value, maximum));
+}
+var centre = (rect) => ({ x: rect.gx + rect.w / 2, y: rect.gy + rect.d / 2 });
 
 // engines/groma/src/sheet/name-order.ts
 var names = new Intl.Collator("en");
@@ -2812,6 +2816,14 @@ function mixColour(paper, ink, share) {
 var GROMA_ACCENT = "#1D9E75";
 var GROMA_ACCENT_ON_LIGHT = "#147A59";
 
+// engines/groma/src/values.ts
+function isMapping(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function isElement(node) {
+  return Array.isArray(node) && typeof node[0] === "string";
+}
+
 // engines/groma/src/themes/definition.ts
 var AUTO_THEME = "auto";
 var paletteFields = {
@@ -2836,9 +2848,6 @@ var paletteFields = {
   diffRemoved: true
 };
 var hex = /^#[0-9a-fA-F]{6}$/;
-function isRecord(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 function colour(value, field, source) {
   const valid = typeof value === "string" && (field === "palette.hover" ? value.trim() !== "" : hex.test(value));
   if (!valid)
@@ -2846,7 +2855,7 @@ function colour(value, field, source) {
   return value;
 }
 function themeDefinition(id, value, source) {
-  if (!isRecord(value) || !isRecord(value.palette) || !isRecord(value.palette.colors)) {
+  if (!isMapping(value) || !isMapping(value.palette) || !isMapping(value.palette.colors)) {
     throw new Error(`${source} must be an object with title, scheme, chromeOpacity and a palette with colors`);
   }
   const { title, scheme, chromeOpacity, palette } = value;
@@ -44238,11 +44247,11 @@ function resolveUnwrapTags(unwrap) {
   }
   return unwrap.filter(Boolean);
 }
-function isElement(node) {
+function isElement2(node) {
   return Array.isArray(node) && typeof node[0] === "string";
 }
 function matchesTag(node, tag) {
-  return isElement(node) && (tag === "*" || node[0] === tag);
+  return isElement2(node) && (tag === "*" || node[0] === tag);
 }
 function flatUnwrap(nodes, tags) {
   if (tags.length === 0)
@@ -45867,9 +45876,6 @@ var ALLOWED_TAGS = [
   "span",
   "div"
 ];
-function isElementNode(node) {
-  return Array.isArray(node) && typeof node[0] === "string";
-}
 function normalizeAssetUrl(raw) {
   if (typeof raw !== "string")
     return;
@@ -45974,7 +45980,7 @@ function transformNode(element, lookup) {
     if (typeof child === "string") {
       nextChildren.push(...autolinkTextNodes(child, lookup));
     } else {
-      if (isElementNode(child))
+      if (isElement(child))
         transformNode(child, lookup);
       nextChildren.push(child);
     }
@@ -45991,7 +45997,7 @@ function gromaAstPlugin(getLookup) {
         if (typeof node === "string") {
           nextRoot.push(...autolinkTextNodes(node, lookup));
         } else {
-          if (isElementNode(node))
+          if (isElement(node))
             transformNode(node, lookup);
           nextRoot.push(node);
         }
@@ -47401,14 +47407,17 @@ function tagsButton() {
   button.title = "Tags (T)";
   return button;
 }
-function toggleFocusedTag(focus, tag) {
-  const focused = focus.focused.includes(tag) ? focus.focused.filter((name) => name !== tag) : [...focus.focused, tag];
-  return { ...focus, focused, excluded: focus.excluded.filter((name) => name !== tag) };
+function toggleTag(focus, tag, field) {
+  const other = field === "focused" ? "excluded" : "focused";
+  const selected = focus[field];
+  return {
+    ...focus,
+    [field]: selected.includes(tag) ? selected.filter((name) => name !== tag) : [...selected, tag],
+    [other]: focus[other].filter((name) => name !== tag)
+  };
 }
-function toggleExcludedTag(focus, tag) {
-  const excluded = focus.excluded.includes(tag) ? focus.excluded.filter((name) => name !== tag) : [...focus.excluded, tag];
-  return { ...focus, excluded, focused: focus.focused.filter((name) => name !== tag) };
-}
+var toggleFocusedTag = (focus, tag) => toggleTag(focus, tag, "focused");
+var toggleExcludedTag = (focus, tag) => toggleTag(focus, tag, "excluded");
 function removableChip(tag, excluded, remove) {
   const chip = tagChip(excluded ? `not ${tag}` : tag, remove);
   if (!excluded)
@@ -49294,8 +49303,7 @@ function fromPane({ x, y }, camera) {
 }
 function reveal(camera, point, frame, room) {
   const { x, y } = toPane(point, camera);
-  const inside = (at, low, high) => Math.max(low, Math.min(at, high));
-  return pan(camera, inside(x, frame.x + room.left, frame.x + frame.width - room.right) - x, inside(y, frame.y + room.top, frame.y + frame.height - room.bottom) - y);
+  return pan(camera, clamp(x, frame.x + room.left, frame.x + frame.width - room.right) - x, clamp(y, frame.y + room.top, frame.y + frame.height - room.bottom) - y);
 }
 function centreOf(bounds) {
   return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
@@ -49920,7 +49928,7 @@ var MIN_PITCH = 18;
 var MAX_PITCH = 58;
 var YAW_PER_PIXEL = 0.28;
 var PITCH_PER_PIXEL = 0.18;
-function clamp(value, min, max) {
+function clamp2(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 function wrapYaw(yaw) {
@@ -49930,11 +49938,11 @@ function yawDelta(from, to) {
   return (to - from + 540) % 360 - 180;
 }
 function ease(progress) {
-  const bounded = clamp(progress, 0, 1);
+  const bounded = clamp2(progress, 0, 1);
   return 1 - (1 - bounded) ** 3;
 }
 function interpolatePose(from, to, progress) {
-  const t = clamp(progress, 0, 1);
+  const t = clamp2(progress, 0, 1);
   const amount = from.flatten === to.flatten ? ease(t) : t * t * t * (t * (t * 6 - 15) + 10);
   return {
     yaw: wrapYaw(from.yaw + yawDelta(from.yaw, to.yaw) * amount),
@@ -49947,7 +49955,7 @@ function orbitPose(pose, dx, dy) {
   return {
     ...pose,
     yaw: wrapYaw(pose.yaw + dx * YAW_PER_PIXEL),
-    pitch: clamp(pose.pitch - dy * PITCH_PER_PIXEL, MIN_PITCH, MAX_PITCH)
+    pitch: clamp2(pose.pitch - dy * PITCH_PER_PIXEL, MIN_PITCH, MAX_PITCH)
   };
 }
 
@@ -50592,7 +50600,7 @@ function measuredBuilding(element, ranges, connections) {
 var SURFACE_INSET = 2;
 var UNIT_GAP = 3;
 var MIN_COLUMN_GAP = 2;
-function centre(rect) {
+function centre2(rect) {
   return { x: rect.gx + rect.w / 2, y: rect.gy + rect.d / 2 };
 }
 function islandMembership(placement) {
@@ -50647,8 +50655,8 @@ function connections(relationships, ownerByElement, rects) {
     const key = `${source}\x00${target}`;
     const connection = grouped.get(key) ?? { source, target, weight: 0, alignmentY: 0 };
     connection.weight += 1;
-    const sourceOffset = centre(rects.get(relationship.source)).y - centre(rects.get(source)).y;
-    const targetOffset = centre(rects.get(relationship.target)).y - centre(rects.get(target)).y;
+    const sourceOffset = centre2(rects.get(relationship.source)).y - centre2(rects.get(source)).y;
+    const targetOffset = centre2(rects.get(relationship.target)).y - centre2(rects.get(target)).y;
     connection.alignmentY += targetOffset - sourceOffset;
     grouped.set(key, connection);
   }
@@ -50732,13 +50740,10 @@ function connectedCentreY(id, partners, flow, positions) {
     if (!rect)
       continue;
     const offset = connection.source === id ? connection.alignmentY : -connection.alignmentY;
-    total += centre(rect).y * connection.weight + offset;
+    total += centre2(rect).y * connection.weight + offset;
     weight += connection.weight;
   }
   return { total, weight };
-}
-function clamp2(value, minimum, maximum) {
-  return Math.max(minimum, Math.min(value, maximum));
 }
 function applyPositions(placement, units, positions) {
   for (const [id, target] of positions) {
@@ -50791,9 +50796,9 @@ function composeSystem(placement, systemIsland, relationships) {
     return { total: result.total + connected.total, weight: result.weight + connected.weight };
   }, { total: 0, weight: 0 });
   const mediatorHeight = mediators.reduce((total, unit) => total + unit.rect.d, 0) + unitGap * (mediators.length - 1);
-  const currentCentre = mediators.reduce((total, unit) => total + centre(unit.rect).y, 0) / mediators.length;
+  const currentCentre = mediators.reduce((total, unit) => total + centre2(unit.rect).y, 0) / mediators.length;
   const preferredCentre = preferred.weight > 0 ? preferred.total / preferred.weight : currentCentre;
-  let mediatorY = clamp2(preferredCentre - mediatorHeight / 2, innerTop, innerBottom - mediatorHeight);
+  let mediatorY = clamp(preferredCentre - mediatorHeight / 2, innerTop, innerBottom - mediatorHeight);
   for (const mediator of mediators) {
     positions.set(mediator.representationId, {
       ...mediator.rect,
@@ -50807,7 +50812,7 @@ function composeSystem(placement, systemIsland, relationships) {
   positions.set(core.representationId, {
     ...core.rect,
     gx: coreX,
-    gy: clamp2(coreCentre.weight > 0 ? coreCentre.total / coreCentre.weight - core.rect.d / 2 : core.rect.gy, innerTop, innerBottom - core.rect.d)
+    gy: clamp(coreCentre.weight > 0 ? coreCentre.total / coreCentre.weight - core.rect.d / 2 : core.rect.gy, innerTop, innerBottom - core.rect.d)
   });
   const occupied = unionRects([...positions.values()]);
   const dx = island.rect.gx + inset - occupied.gx;
@@ -50869,8 +50874,7 @@ class Buckets {
     }
   }
 }
-var centre2 = (rect) => ({ x: rect.gx + rect.w / 2, y: rect.gy + rect.d / 2 });
-var endpoint2 = (rect, offset) => ({ x: centre2(rect).x + offset.x, y: centre2(rect).y + offset.y });
+var endpoint2 = (rect, offset) => ({ x: centre(rect).x + offset.x, y: centre(rect).y + offset.y });
 var overlapX = (a, b) => a.gx < b.gx + b.w && b.gx < a.gx + a.w;
 var overlapY = (a, b) => a.gy < b.gy + b.d && b.gy < a.gy + a.d;
 var across = (x0, x1, y) => ({ gx: Math.min(x0, x1), gy: y - 0.5, w: Math.abs(x1 - x0), d: 1 });
@@ -51024,10 +51028,9 @@ function shelf(items, cols = Math.ceil(Math.sqrt(items.length))) {
   }
   return { w: widest + PAD, d: gy - GAP + PAD, at };
 }
-var centre3 = (rect) => ({ x: rect.gx + rect.w / 2, y: rect.gy + rect.d / 2 });
 var longer = (rect) => Math.max(rect.w, rect.d);
 function alignment(partner) {
-  const on = centre3(partner.rect);
+  const on = centre(partner.rect);
   return {
     x: on.x + partner.links.reduce((sum, link) => sum + link.other.x - link.own.x, 0) / partner.links.length,
     y: on.y + partner.links.reduce((sum, link) => sum + link.other.y - link.own.y, 0) / partner.links.length
@@ -51970,10 +51973,9 @@ function amidPartners(holder, box, partners) {
   const aim = partners.length === 0 ? { gx: inner.gx + inner.w, gy: inner.gy } : averageOf(partners);
   if (isColumn(holder))
     aim.gx = middleOf2(inner).gx;
-  const within = (value, low, high) => Math.max(low, Math.min(value, high));
   return {
-    gx: within(aim.gx - w / 2, inner.gx + shade, inner.gx + inner.w - w),
-    gy: within(aim.gy - d / 2, inner.gy + shade, inner.gy + inner.d - d)
+    gx: clamp(aim.gx - w / 2, inner.gx + shade, inner.gx + inner.w - w),
+    gy: clamp(aim.gy - d / 2, inner.gy + shade, inner.gy + inner.d - d)
   };
 }
 function wishFor(holder, box, partners) {
@@ -52211,9 +52213,6 @@ function foundationAt(version, part, cell, { system, container }) {
 }
 
 // engines/groma/src/viewers/web/drawing/hand.ts
-function within(value, low, high) {
-  return Math.max(low, Math.min(value, high));
-}
 function placesIn(chain, wish, source) {
   return Object.fromEntries(chain.map((id, index) => {
     const { gx, gy } = index === 0 ? wish : difference(rectOf(source, id), rectOf(source, chain[index - 1]));
@@ -52235,7 +52234,7 @@ function takeInHand(part, version, nextId, grabbed) {
   const contents = contentsOf(version, part).map(({ id }) => id);
   const size = rectOf(isNew ? onNewSurfaces() : map, part.id);
   const grip = grabbed === undefined ? { gx: size.w / 2, gy: size.d / 2 } : difference(grabbed, size);
-  const foot = { gx: within(grip.gx, 0, size.w), gy: within(grip.gy, 0, size.d) };
+  const foot = { gx: clamp(grip.gx, 0, size.w), gy: clamp(grip.gy, 0, size.d) };
   function hang(cell, chain, source, { corner }) {
     const outermost = rectOf(source, chain[0]);
     const partCorner = difference(cell, grip);
@@ -52255,7 +52254,7 @@ function takeInHand(part, version, nextId, grabbed) {
   function inColumn(island, wish) {
     const inner = innerGround(island);
     const { gx, gy } = difference(inner, island.item.rect);
-    return { gx: gx + Math.max(0, (inner.w - size.w) / 2), gy: within(wish.gy, gy, gy + inner.d + GAP) };
+    return { gx: gx + Math.max(0, (inner.w - size.w) / 2), gy: clamp(wish.gy, gy, gy + inner.d + GAP) };
   }
   function overSharedIsland(cell, key) {
     const source = isNew ? onNewSurfaces() : map;
@@ -55308,14 +55307,14 @@ class RoutePaths {
 
 // engines/groma/src/sheet/route/ports.ts
 var PORT_CAPACITY = 3;
-function centre4(endpoint) {
+function centre3(endpoint) {
   const { x, y, width, height } = rectOf2(endpoint.rect);
   const shadow = (endpoint.roof ?? 0) * ROOF_SHADOW * ROUTE_UNIT;
   return { x: x + width / 2 - shadow / 2, y: y + height / 2 - shadow / 2 };
 }
 function sidesTowards(from, to) {
-  const a = centre4(from);
-  const b = centre4(to);
+  const a = centre3(from);
+  const b = centre3(to);
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const horizontal = dx >= 0 ? "east" : "west";
@@ -55381,7 +55380,7 @@ function portClear(endpoint, other, buildings, side, share) {
   return buildings.clear(port.guard, endpoint, other) && buildings.clear(middle, endpoint, other);
 }
 function laneCoordinate(candidate) {
-  const other = centre4(candidate.other);
+  const other = centre3(candidate.other);
   return candidate.side === "north" || candidate.side === "south" ? other.x : other.y;
 }
 function portShare(index, count) {
@@ -61349,12 +61348,6 @@ function updateTaskSummary(host, next) {
 }
 
 // engines/groma/src/viewers/web/task-diff/view.ts
-function heading4(label) {
-  const row = document.createElement("h2");
-  row.className = "section";
-  row.textContent = label;
-  return row;
-}
 function marked(kind, external, text) {
   const row = document.createElement("span");
   const mark = document.createElement("span");
@@ -61399,7 +61392,7 @@ function pendingFileRow(file, failed) {
 function section(body, key, label, rows) {
   if (rows.length === 0)
     return;
-  const title = heading4(label);
+  const title = heading(label);
   title.dataset.taskKey = `${key}-heading`;
   const list = document.createElement("ul");
   list.dataset.taskKey = key;
@@ -61432,7 +61425,7 @@ function textSection(body, label, text) {
   if (text === "")
     return;
   const content = markdownBlock(text, "task-text");
-  const title = heading4(label);
+  const title = heading(label);
   title.dataset.taskKey = `${label}-heading`;
   content.dataset.taskKey = label;
   body.append(title, content);
