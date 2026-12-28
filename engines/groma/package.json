@@ -3,8 +3,8 @@
   "exports": { "types": "./index.d.ts", "default": "./index.ts" },
   "version": "1.0.0",
   "description": "Your architecture as Markdown in Git, and one C4 map you can walk. Scanned from source, curated by people and agents.",
-  "license": "MIT",
-  "author": "Alex Gavrilescu",
+  "license": "AGPL-3.0",
+  "author": "NguyenHien-8",
   "homepage": "https://groma.md",
   "repository": {
     "type": "git",
