@@ -35,13 +35,20 @@ it("mounts the embedded router, reads tasks and releases it on stop", async () =
 		const reader = (await request("/events")).body?.getReader();
 		if (!reader) throw new Error("Missing event stream");
 		try {
-			let text = "";
-			while (!text.includes("Linked work")) {
+			// The initial world may already include the task. Check the separate work frame,
+			// even when the transport splits or coalesces SSE events.
+			const decoder = new TextDecoder();
+			let buffer = "";
+			let work: string | undefined;
+			while (work === undefined) {
 				const { value, done } = await reader.read();
 				if (done) throw new Error("No work event");
-				text += new TextDecoder().decode(value);
+				buffer += decoder.decode(value, { stream: true });
+				const frames = buffer.split("\n\n");
+				buffer = frames.pop() ?? "";
+				work = frames.find((frame) => frame.startsWith("event: work\ndata: "));
 			}
-			expect(text).toContain("event: work");
+			expect(work).toContain("Linked work");
 		} finally {
 			await reader.cancel();
 		}
