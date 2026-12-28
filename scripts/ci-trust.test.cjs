@@ -125,3 +125,23 @@ for (const workflow of ["ci.yml", "release.yml", "architecture.yml"]) {
 		}
 	});
 }
+
+it("reserves release write access for explicit publication after every build and verification", () => {
+	const workflow = yaml.load(readFileSync(path.join(__dirname, "../.github/workflows/release.yml"), "utf8"));
+	assert.deepEqual(Object.keys(workflow.on), ["workflow_dispatch"]);
+	assert.equal(workflow.on.workflow_dispatch.inputs.mode.default, "verify");
+	assert.equal(workflow.permissions.contents, "read");
+	const { version, build, assets, publish } = workflow.jobs;
+	for (const job of [version, build, assets]) assert.ok(!job.permissions || job.permissions.contents === "read");
+	assert.equal(build.needs, "version");
+	assert.equal(assets.needs, "build");
+	assert.equal(publish.needs, "assets");
+	assert.equal(publish.permissions.contents, "write");
+	assert.equal(publish.if, "inputs.mode == 'publish' && github.ref_type == 'tag'");
+	const signing = build.steps.findIndex((step) => step.run?.includes("sign-macos.sh"));
+	const smoke = build.steps.findIndex((step) => step.run?.includes("smoke-compiled-build.ts"));
+	const upload = build.steps.findIndex((step) => step.uses?.startsWith("actions/upload-artifact@"));
+	assert.ok(signing >= 0 && signing < smoke && smoke < upload);
+	assert.match(build.steps[signing].if, /inputs.mode == 'publish'/);
+	assert.match(build.steps[signing].if, /inputs.mode == 'signed'/);
+});

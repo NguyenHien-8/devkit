@@ -12,39 +12,55 @@ async function replacementVersion(path: string) {
 	return [file.dev, file.ino, file.size, file.mtimeNs, file.ctimeNs].join(":");
 }
 
+/** Capture both names before Windows gets its first chance to replace the record. */
+export async function captureReplacement(temp: string, destination: string) {
+	const [before, pending] = await Promise.all([replacementVersion(destination), replacementVersion(temp)]);
+	return { temp, destination, before, pending };
+}
+
+type Replacement = Awaited<ReturnType<typeof captureReplacement>>;
+
+async function stillCurrent({ temp, destination, before, pending }: Replacement) {
+	return (
+		!!before &&
+		!!pending &&
+		pending === (await replacementVersion(temp)) &&
+		before === (await replacementVersion(destination))
+	);
+}
+
 /** Publish without deleting the old name or changing the bytes held by a reader. */
 export async function replaceRecordFile(
 	temp: string,
 	destination: string,
 	verifyCheckout?: () => Promise<void>,
 ): Promise<void> {
+	const original = process.platform === "win32" ? await captureReplacement(temp, destination) : undefined;
 	try {
 		await rename(temp, destination);
 	} catch (error) {
-		if (process.platform !== "win32" || !accessDenied(error)) throw error;
+		if (!original || !accessDenied(error)) throw error;
+		await verifyCheckout?.();
+		if (!(await stillCurrent(original))) throw error;
 		// Windows normally refuses to replace an open destination. FileRenameInfoEx
 		// lets existing readers finish on their original handle in a single rename.
 		if (await replaceOpenFile(temp, destination)) return;
 
 		// A move is already partway through changing paths and must roll back immediately.
-		if (!verifyCheckout || !(await retryBlockedReplacement(temp, destination, verifyCheckout))) throw error;
+		if (!verifyCheckout || !(await retryBlockedReplacement(original, verifyCheckout))) throw error;
 	}
 }
 
 /** Retry an in-place save only while both files and the checkout still match. */
 export async function retryBlockedReplacement(
-	temp: string,
-	destination: string,
+	original: Replacement,
 	verifyCheckout: () => Promise<void>,
 ): Promise<boolean> {
-	const before = await replacementVersion(destination);
-	const pending = await replacementVersion(temp);
-	if (!before || !pending) return false;
+	const { temp, destination } = original;
 	for (const delay of [10, 25, 50, 100, 200, 400, 800]) {
 		await Bun.sleep(delay);
 		await verifyCheckout();
-		if (before !== (await replacementVersion(destination)) || pending !== (await replacementVersion(temp)))
-			return false;
+		if (!(await stillCurrent(original))) return false;
 		try {
 			await rename(temp, destination);
 			return true;

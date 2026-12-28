@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { mkdir, rename, symlink } from "node:fs/promises";
+import { join } from "node:path";
 import { FileSystem } from "../file-system/operations.ts";
 import { DevKitServer } from "../server/index.ts";
-import { createUniqueTestDir, retry, safeCleanup } from "./test-utils.ts";
+import { createFileSymlink, createUniqueTestDir, retry, safeCleanup } from "./test-utils.ts";
 
 let TEST_DIR: string;
 let filesystem: FileSystem;
@@ -36,7 +36,7 @@ describe("DevKitServer asset serving", () => {
 		});
 
 		// create devkit/assets and nested dirs
-		const devkitRoot = dirname(filesystem.docsDir);
+		const devkitRoot = filesystem.devkitDir;
 		const assetsDir = join(devkitRoot, "assets");
 		await mkdir(join(assetsDir, "images"), { recursive: true });
 		await mkdir(join(assetsDir, "docs"), { recursive: true });
@@ -86,6 +86,47 @@ describe("DevKitServer asset serving", () => {
 		expect(res.headers.get("content-type")).toBe("text/plain");
 		const body = await res.text();
 		expect(body).toBe("Hello assets\n");
+	});
+
+	it("checks real file, directory and root boundaries before serving assets", async () => {
+		const root = filesystem.devkitDir;
+		const assets = join(root, "assets");
+		const outside = join(root, "assets-other");
+		await mkdir(outside);
+		await Bun.write(join(outside, "secret.txt"), "private data");
+		await createFileSymlink(join(outside, "secret.txt"), join(assets, "escape.txt"));
+		await createFileSymlink(join(assets, "missing.txt"), join(assets, "broken.txt"));
+		await symlink(outside, join(assets, "nested"), "junction");
+		for (const path of [
+			"escape.txt",
+			"nested/secret.txt",
+			"broken.txt",
+			"docs",
+			"docs%5Creadme.txt",
+			"docs/readme.txt%3Astream",
+			"%00",
+			"%FF",
+		]) {
+			const response = await fetchWithTimeout(`/assets/${path}`);
+			expect(response.status).toBe(404);
+			expect(await response.text()).not.toContain("private data");
+		}
+		await rename(assets, join(root, "old-assets"));
+		await symlink(outside, assets, "junction");
+		expect((await fetchWithTimeout("/assets/secret.txt")).status).toBe(404);
+	});
+
+	it("serves a linked asset inside the root with the target SVG protections", async () => {
+		const assets = join(filesystem.devkitDir, "assets");
+		const target = join(assets, "images", "safe.svg");
+		await Bun.write(target, "<svg/>");
+		await createFileSymlink(target, join(assets, "image.txt"));
+		const response = await fetchWithTimeout("/assets/image.txt");
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type")).toBe("image/svg+xml");
+		expect(response.headers.get("content-security-policy")).toBe("sandbox");
+		expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+		expect(await response.text()).toBe("<svg/>");
 	});
 
 	it("returns 404 for missing files", async () => {

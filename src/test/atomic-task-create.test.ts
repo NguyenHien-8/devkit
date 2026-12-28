@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Core } from "../core/devkit.ts";
 import { CREATE_LOCK_ERROR_MESSAGE } from "../file-system/operations.ts";
-import { retryBlockedReplacement } from "../file-system/replace-record.ts";
+import { captureReplacement, retryBlockedReplacement } from "../file-system/replace-record.ts";
 import type { Task } from "../types";
 import { initializeTestProject } from "./test-utils.ts";
 
@@ -56,9 +56,21 @@ describe("atomic task creation", () => {
 		await Bun.write(destination, "old");
 		await Bun.write(temp, "new");
 		const verifyCheckout = await new Core(testDir).fs.checkoutGuard();
-		expect(await retryBlockedReplacement(temp, destination, verifyCheckout)).toBe(true);
+		expect(await retryBlockedReplacement(await captureReplacement(temp, destination), verifyCheckout)).toBe(true);
 		expect(await Bun.file(destination).text()).toBe("new");
 		expect(await Bun.file(temp).exists()).toBe(false);
+	});
+
+	it.each(["destination", "temp"])("preserves a change to %s before the first retry starts", async (changed) => {
+		const destination = join(testDir, "record.md");
+		const temp = join(testDir, "record.tmp");
+		await Bun.write(destination, "old");
+		await Bun.write(temp, "new");
+		const original = await captureReplacement(temp, destination);
+		await Bun.write(changed === "destination" ? destination : temp, "external edit");
+		expect(await retryBlockedReplacement(original, await new Core(testDir).fs.checkoutGuard())).toBe(false);
+		expect(await Bun.file(destination).text()).toBe(changed === "destination" ? "external edit" : "old");
+		expect(await Bun.file(temp).text()).toBe(changed === "temp" ? "external edit" : "new");
 	});
 
 	it.each(["destination", "temp", "checkout"])(
@@ -68,7 +80,7 @@ describe("atomic task creation", () => {
 			const temp = join(testDir, "record.tmp");
 			await Bun.write(destination, "old");
 			await Bun.write(temp, "new");
-			const save = retryBlockedReplacement(temp, destination, async () => {
+			const save = retryBlockedReplacement(await captureReplacement(temp, destination), async () => {
 				if (changed === "checkout") throw new Error("checkout changed");
 				await Bun.write(changed === "destination" ? destination : temp, "external edit");
 			});

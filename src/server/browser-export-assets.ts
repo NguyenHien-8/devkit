@@ -1,8 +1,8 @@
 import type { Stats } from "node:fs";
-import { copyFile, lstat, mkdir, realpath, rename, rm, stat, unlink } from "node:fs/promises";
+import { copyFile, lstat, mkdir, realpath, rename, rm, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fromMarkdown } from "mdast-util-from-markdown";
-import { isWithin } from "../utils/path-within.ts";
+import { assetSourceRoot, isAssetName, sourceAsset } from "../core/assets.ts";
 import type { BrowserSnapshot } from "../web/lib/browser-snapshot.ts";
 
 const ASSETS = "assets";
@@ -38,11 +38,6 @@ function markdownLinks(markdown: string): string[] {
 	return urls;
 }
 
-function isAssetName(name: string): boolean {
-	if (name.includes("\\") || name.includes(":") || name.includes("\0")) return false;
-	return name.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
-}
-
 function assetName(href: string): string | undefined {
 	const path = href.replace(/^\.?\//, "").split(/[?#]/, 1)[0] ?? "";
 	if (!path.startsWith(`${ASSETS}/`)) return undefined;
@@ -63,12 +58,6 @@ function publishedAssetNames(snapshot: BrowserSnapshot): string[] {
 	];
 	const urls = records.flatMap((record) => markdownLinks(record.rawContent ?? ""));
 	return [...new Set(urls.map(assetName).filter((name) => name !== undefined))].sort();
-}
-
-async function sourceAsset(root: string, name: string): Promise<string | undefined> {
-	const source = await realpath(join(root, name)).catch(() => undefined);
-	if (!source || !isWithin(root, source)) return undefined;
-	return (await stat(source)).isFile() ? source : undefined;
 }
 
 async function existingFile(path: string): Promise<Stats | undefined> {
@@ -117,9 +106,9 @@ async function writeAssetManifest(path: string, names: Iterable<string>): Promis
 }
 
 async function sourceAttachments(devkitDir: string, snapshot: BrowserSnapshot): Promise<Map<string, string>> {
-	const assets = join(await realpath(devkitDir), ASSETS);
+	const assets = await assetSourceRoot(devkitDir);
 	const sources = new Map<string, string>();
-	if (!(await existingFile(assets))?.isDirectory()) return sources;
+	if (!assets) return sources;
 	for (const name of publishedAssetNames(snapshot)) {
 		const source = await sourceAsset(assets, name);
 		if (source) sources.set(name, source);

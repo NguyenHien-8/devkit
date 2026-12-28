@@ -174,11 +174,9 @@ project, then open a guide such as `devkit agent-instructions task-creation`.
 ## Release
 
 DevKit ships standalone binaries through [GitHub Releases](https://github.com/NguyenHien-8/devkit/releases).
-The root package stays private. The workflow reads the version from the release tag and embeds it in each executable.
-It leaves the tag and source files unchanged.
-
-Run `gh workflow run release.yml --ref main` to build and smoke-test the six targets using the version in
-`package.json`. This manual run uploads unsigned test artifacts and checksums to Actions only.
+The root package stays private. The workflow embeds the version from `package.json` in all six binaries.
+Run `gh workflow run release.yml --ref main -f mode=verify` for unsigned builds, smoke tests and checksums
+in Actions. This default mode cannot publish a release.
 
 ### macOS release signing
 
@@ -210,9 +208,13 @@ gh secret set APPLE_NOTARY_ISSUER_ID -R "$repo" --env macos-signing
 
 ### Publishing steps
 
-1. Configure the signing environment above and verify that the manual workflow passes.
-2. Publish a GitHub Release from the reviewed commit with a new `vMAJOR.MINOR.PATCH` tag.
-3. Check the Release workflow and verify the six attached executables and `SHA256SUMS`.
-   On Linux, download all seven assets to one directory and run `sha256sum --check SHA256SUMS`.
+1. Configure the signing environment above and run the unsigned checks. Protect the version tags.
+2. When authorized, push a tag matching `v<package.json version>` on the reviewed commit. Leave Releases unpublished.
+3. Run `gh workflow run release.yml --ref "$TAG" -f mode=signed` with that tag to test real Apple signing,
+   notarization and all six smoke tests without publishing. An unsigned run does not verify Apple credentials.
+4. After approval, run `gh workflow run release.yml --ref "$TAG" -f mode=publish`. This repeats the signed
+   build, checks every binary and creates a draft. The workflow verifies the tag and the uploaded SHA-256
+   digests of all six binaries and `SHA256SUMS` before publishing. If an upload or verification fails,
+   inspect and discard the incomplete draft before retrying. Never publish it manually.
 
 [← Back to README](README.md)

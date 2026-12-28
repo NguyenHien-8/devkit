@@ -13,6 +13,35 @@ const cliPath = getTestCliPath();
 let testDir: string;
 let core: Core;
 
+async function doctorWithUnreadableDirectory(directory: string) {
+	// Deny only FILE_LIST_DIRECTORY on this temporary directory, without affecting children.
+	// Windows chmod changes the read-only attribute, not directory access.
+	const windows = process.platform === "win32";
+	const sid = windows ? (await $`whoami.exe /user /fo csv /nh`.quiet()).text().match(/S-1-[0-9-]+/)?.[0] : undefined;
+	if (windows && !sid) throw new Error("Could not determine the test user's SID");
+	const principal = sid ? `*${sid}` : undefined;
+	if (principal) {
+		const denyList = `${principal}:(RD)`;
+		await $`icacls.exe ${directory} /deny ${denyList}`.quiet();
+	} else await chmod(directory, 0o000);
+	try {
+		const denied = await readdir(directory).then(
+			() => false,
+			(error: NodeJS.ErrnoException) => error.code === "EPERM" || error.code === "EACCES",
+		);
+		if (!denied && !windows && process.getuid?.() === 0) {
+			// A privileged POSIX process can bypass mode bits.
+			expect((await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow()).exitCode).toBe(0);
+			return;
+		}
+		expect(denied).toBe(true);
+		return await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
+	} finally {
+		if (principal) await $`icacls.exe ${directory} /remove:d ${principal}`.quiet();
+		else await chmod(directory, 0o755);
+	}
+}
+
 function makeTask(id: string, title: string): Task {
 	return {
 		id,
@@ -159,38 +188,17 @@ describe("devkit doctor", () => {
 		await expect(readdir(draftsDir)).rejects.toMatchObject({ code: "ENOENT" });
 	});
 
-	it.skipIf(process.platform === "win32")(
-		"surfaces an unscannable drafts directory as a finding instead of reporting healthy",
-		async () => {
-			await removeDuplicateTasks();
-			const draftsDir = await core.filesystem.getDraftsDir();
-			// chmod is a no-op for root, so confirm the directory really became unreadable first.
-			await chmod(draftsDir, 0o000);
-			const reallyLocked = await Array.fromAsync(new Bun.Glob("draft-*.md").scan({ cwd: draftsDir }))
-				.then(() => false)
-				.catch(() => true);
-
-			if (!reallyLocked) {
-				// Permissions could not block the scan here; assert doctor stays healthy either way.
-				const healthy = await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
-				await chmod(draftsDir, 0o755);
-				expect(healthy.exitCode).toBe(0);
-				return;
-			}
-
-			let result: { exitCode: number; stdout: Uint8Array; stderr: Uint8Array };
-			try {
-				result = await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
-			} finally {
-				await chmod(draftsDir, 0o755);
-			}
-			const output = `${result.stdout}${result.stderr}`;
-			expect(result.exitCode).toBe(1);
-			expect(output).not.toContain("No duplicate IDs, self-referential dependencies, or dependency cycles found.");
-			expect(output).toContain("Unreadable draft files or directories");
-			expect(output).toContain("devkit/drafts");
-		},
-	);
+	it("surfaces an unscannable drafts directory as a finding instead of reporting healthy", async () => {
+		await removeDuplicateTasks();
+		const draftsDir = await core.filesystem.getDraftsDir();
+		const result = await doctorWithUnreadableDirectory(draftsDir);
+		if (!result) return;
+		const output = `${result.stdout}${result.stderr}`;
+		expect(result.exitCode).toBe(1);
+		expect(output).not.toContain("No duplicate IDs, self-referential dependencies, or dependency cycles found.");
+		expect(output).toContain("Unreadable draft files or directories");
+		expect(output).toContain(join("devkit", "drafts"));
+	});
 
 	it("requires --fix when --yes is supplied", async () => {
 		const result = await $`bun ${cliPath} doctor --yes`.cwd(testDir).quiet().nothrow();
@@ -653,26 +661,10 @@ describe("document and decision identity", () => {
 		expect(output).toContain("devkit/decisions/decision-2 - Broken.md");
 	});
 
-	it.skipIf(process.platform === "win32")("reports a document directory it cannot scan", async () => {
+	it("reports a document directory it cannot scan", async () => {
 		await writeDocument("doc-1 - Alpha.md", "doc-1", "Alpha");
-		// chmod is a no-op for root, so confirm the directory really became unreadable first.
-		await chmod(core.filesystem.docsDir, 0o000);
-		const reallyLocked = await Array.fromAsync(new Bun.Glob("*.md").scan({ cwd: core.filesystem.docsDir }))
-			.then(() => false)
-			.catch(() => true);
-		if (!reallyLocked) {
-			await chmod(core.filesystem.docsDir, 0o755);
-			return;
-		}
-
-		const result = await (async () => {
-			try {
-				return await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
-			} finally {
-				await chmod(core.filesystem.docsDir, 0o755);
-			}
-		})();
-
+		const result = await doctorWithUnreadableDirectory(core.filesystem.docsDir);
+		if (!result) return;
 		const output = `${result.stdout}${result.stderr}`;
 		expect(result.exitCode).toBe(1);
 		expect(output).not.toContain("No duplicate IDs, self-referential dependencies, or dependency cycles found.");

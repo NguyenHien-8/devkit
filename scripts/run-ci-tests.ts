@@ -39,6 +39,7 @@ const PLATFORM_CONTRACT_FILES = [
 	"src/test/server-browser-open.test.ts",
 	"src/test/server-hostname.test.ts",
 	"src/test/server-init.test.ts",
+	"src/test/server-assets.test.ts",
 	"src/test/server-project-files.test.ts",
 ] as const;
 

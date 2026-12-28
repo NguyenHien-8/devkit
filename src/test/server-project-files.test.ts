@@ -6,7 +6,13 @@ import { $ } from "bun";
 import { Core } from "../core/devkit.ts";
 import { FileSystem } from "../file-system/operations.ts";
 import { DevKitServer } from "../server/index.ts";
-import { closeServer, createTestDirOutsideRepository, listenOnEphemeralPort, safeCleanup } from "./test-utils.ts";
+import {
+	closeServer,
+	createFileSymlink,
+	createTestDirOutsideRepository,
+	listenOnEphemeralPort,
+	safeCleanup,
+} from "./test-utils.ts";
 
 // The browser reads and opens files of the project through /api/project-file. These tests run a real server on a
 // temporary project with a folder beside it, "outside", that the browser must never reach.
@@ -164,8 +170,8 @@ describe("Reading a project file for the viewer", () => {
 		}
 	});
 
-	it.skipIf(isWindows)("refuses a symbolic link to a file outside the project", async () => {
-		await symlink(join(outsideRoot, "secret.txt"), join(projectRoot, "src", "secret-link.txt"));
+	it("refuses a symbolic link to a file outside the project", async () => {
+		await createFileSymlink(join(outsideRoot, "secret.txt"), join(projectRoot, "src", "secret-link.txt"));
 		await startServer();
 
 		const { status, body } = await readProjectFile("src/secret-link.txt");
@@ -202,8 +208,8 @@ describe("Reading a project file for the viewer", () => {
 		expect(body.content).toBe("export const answer = 42;\n");
 	});
 
-	it.skipIf(isWindows)("follows a linked file that stays inside the project", async () => {
-		await symlink(join(projectRoot, "src", "app.ts"), join(projectRoot, "app-link.ts"));
+	it("follows a linked file that stays inside the project", async () => {
+		await createFileSymlink(join(projectRoot, "src", "app.ts"), join(projectRoot, "app-link.ts"));
 		await startServer();
 
 		const { status, body } = await readProjectFile("app-link.ts");
@@ -211,10 +217,10 @@ describe("Reading a project file for the viewer", () => {
 		expect(body.content).toBe("export const answer = 42;\n");
 	});
 
-	it.skipIf(isWindows)("answers at once for links that form a loop", async () => {
-		await symlink(join(projectRoot, "loop-b"), join(projectRoot, "loop-a"));
-		await symlink(join(projectRoot, "loop-a"), join(projectRoot, "loop-b"));
-		await symlink(join(projectRoot, "self"), join(projectRoot, "self"));
+	it("answers at once for links that form a loop", async () => {
+		await createFileSymlink(join(projectRoot, "loop-b"), join(projectRoot, "loop-a"));
+		await createFileSymlink(join(projectRoot, "loop-a"), join(projectRoot, "loop-b"));
+		await createFileSymlink(join(projectRoot, "self"), join(projectRoot, "self"));
 		await startServer();
 
 		expect(await readProjectFile("loop-a")).toEqual({
@@ -225,14 +231,14 @@ describe("Reading a project file for the viewer", () => {
 	});
 
 	it("says when a file is not in this checkout, also for a link to a missing file", async () => {
-		if (!isWindows) await symlink(join(projectRoot, "gone.ts"), join(projectRoot, "dangling.ts"));
+		await createFileSymlink(join(projectRoot, "gone.ts"), join(projectRoot, "dangling.ts"));
 		await startServer();
 
 		expect(await readProjectFile("src/missing.ts")).toEqual({
 			status: 404,
 			body: { error: "src/missing.ts is not in this checkout." },
 		});
-		if (!isWindows) expect((await readProjectFile("dangling.ts")).status).toBe(404);
+		expect((await readProjectFile("dangling.ts")).status).toBe(404);
 	});
 
 	it("does not show a folder, a binary file or a file over the size limit", async () => {

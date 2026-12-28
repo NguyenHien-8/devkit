@@ -1,8 +1,9 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import type { AssetSaveInput, SavedAsset } from "../types/index.ts";
 import { RecordRefusedError } from "../utils/entity-id.ts";
+import { isWithin } from "../utils/path-within.ts";
 import { sha256Hex } from "../utils/revision.ts";
 
 type MarkdownRoot = ReturnType<typeof fromMarkdown>;
@@ -146,6 +147,28 @@ export async function writeAssetToDirectory(assetsDir: string, input: AssetSaveI
 		markdown: buildAssetMarkdown(filename, stem, ext),
 		deduplicated: outcome === "deduplicated",
 	};
+}
+
+export function isAssetName(name: string): boolean {
+	if (name.includes("\\") || name.includes(":") || name.includes("\0")) return false;
+	return name.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+// Trust the configured DevKit directory, but never a redirected assets directory.
+export async function assetSourceRoot(devkitDir: string): Promise<string | undefined> {
+	const root = join(await realpath(devkitDir), "assets");
+	try {
+		return (await lstat(root)).isDirectory() ? root : undefined;
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+	}
+}
+
+export async function sourceAsset(root: string, name: string): Promise<string | undefined> {
+	if (!isAssetName(name)) return undefined;
+	const source = await realpath(join(root, name)).catch(() => undefined);
+	if (!source || !isWithin(root, source)) return undefined;
+	return (await stat(source)).isFile() ? source : undefined;
 }
 
 function normalizeAssetUrlTarget(rawUrl: string): string | null {
