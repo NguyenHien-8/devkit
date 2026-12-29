@@ -4,7 +4,7 @@ import net from "node:net";
 import { join, resolve } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import pc from "picocolors";
-import { directoryIdentity, externalWorkspace, sourceBinding } from "../../../shared/external-storage.ts";
+import { directory, directoryIdentity, externalWorkspace, sourceBinding } from "../../../shared/external-storage.ts";
 import {
 	GROMA_PLUGIN_PREFIX,
 	GromaPluginHost,
@@ -292,12 +292,12 @@ export class DevKitServer {
 		private setup?: SetupAccess,
 	) {
 		if (typeof project === "string") {
-			const rootDir = resolve(project);
+			const rootDir = directory(resolve(project));
 			this.access = setup ?? { sources: rootDir, storage: rootDir, launchRoot: rootDir };
 			if (!setup) this.standaloneProject = new BrowserProject(rootDir);
 			this.gromaPlugin = new GromaPluginHost(rootDir, () => (this.standaloneProject ? [this.standaloneProject] : []));
 		} else {
-			const rootDir = project.root ? resolve(project.root) : resolveSuperprojectRoot(project.file);
+			const rootDir = directory(project.root ? resolve(project.root) : resolveSuperprojectRoot(project.file));
 			this.access = { sources: rootDir, storage: rootDir, launchRoot: rootDir };
 			this.workspace = {
 				root: rootDir,

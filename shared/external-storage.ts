@@ -9,9 +9,31 @@ export function inside(parent: string, child: string) {
 	return !isAbsolute(path) && path !== ".." && !path.startsWith(".." + sep);
 }
 
+// Windows may expand an 8.3 name in TEMP or the working directory. Check each
+// differing ancestor with lstat so a junction cannot pass via its target's identity.
+function isWindowsDirectoryAlias(path: string, canonical: string) {
+	if (process.platform !== "win32") return false;
+	let candidate = path;
+	let target = canonical;
+	while (relative(candidate, target)) {
+		if (candidate === dirname(candidate) || target === dirname(target)) return false;
+		const entry = lstatSync(candidate, { bigint: true });
+		const physical = lstatSync(target, { bigint: true });
+		if (!entry.isDirectory() || entry.isSymbolicLink() || entry.dev !== physical.dev || entry.ino !== physical.ino)
+			return false;
+		candidate = dirname(candidate);
+		target = dirname(target);
+	}
+	return true;
+}
+
 export function directory(path: string) {
 	const canonical = realpathSync.native(path);
-	if (relative(resolve(path), canonical) || !statSync(canonical).isDirectory())
+	const absolute = resolve(path);
+	if (
+		!statSync(canonical).isDirectory() ||
+		(relative(absolute, canonical) && !isWindowsDirectoryAlias(absolute, canonical))
+	)
 		throw new Error(`Use a physical directory without links: ${path}`);
 	return canonical;
 }

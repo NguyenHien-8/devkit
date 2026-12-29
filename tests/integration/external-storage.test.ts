@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listProjects, runArchitecture } from "@devkit/architecture";
 import { EMPTY_WORK_SOURCE } from "@devkit/work-source";
-import { scanSource } from "../../shared/external-storage.ts";
+import { directory, scanSource } from "../../shared/external-storage.ts";
 import { DevKitServer } from "../../src/app/api/index.ts";
 import { Core } from "../../src/app/devkit.ts";
 import { architectureRegistry } from "../../src/features/architecture/services/architecture-work.ts";
@@ -178,6 +178,34 @@ it("rejects linked data and preserves the active registry after a failed import"
 	expect(await readWorkspaceProjects(root)).toHaveLength(2);
 });
 
+it.skipIf(process.platform !== "win32")(
+	"opens the browser below a Windows short directory name but rejects junctions in that path",
+	async () => {
+		// Ask Windows for the volume's own spelling (8.3 names can be disabled).
+		const result = Bun.spawnSync(["cmd.exe", "/d", "/u", "/c", "for %I in (.) do @echo %~sI"], { cwd: base });
+		expect(result.exitCode).toBe(0);
+		const alias = result.stdout.toString("utf16le").trim();
+		expect(await realpath(alias)).toBe(base);
+		const source = join(alias, "one", "api");
+		await setupProject(a, { source: a, name: "Short path" }, false);
+		const server = new DevKitServer(source);
+		await server.start(0, false);
+		try {
+			const origin = "http://127.0.0.1:" + server.getPort();
+			const response = await fetch(origin + "/api/status");
+			expect(response.status).toBe(200);
+			expect((await response.json()).initialized).toBe(true);
+			const options = await fetch(origin + "/api/management", { headers: { "X-DevKit-Setup": "1" } });
+			expect(await options.json()).toMatchObject({ root: a, storage: a, sources: a, canDiscover: false });
+		} finally {
+			await server.stop();
+		}
+		const { symlink } = await import("node:fs/promises");
+		await symlink(join(base, "one"), join(base, "linked"), "junction");
+		expect(() => directory(join(alias, "linked", "api"))).toThrow("physical directory");
+	},
+);
+
 it("runs an installed scanner on the checkout and reconciles observations only in the data project", async () => {
 	await writeFile(join(a, "app.fixture"), "export");
 	await createExternal(root, "Team", [{ source: a, id: "api", architecture: true }]);
@@ -215,7 +243,8 @@ it("runs an installed scanner on the checkout and reconciles observations only i
 	const proof = JSON.parse(await readFile(join(path, ".devkit-scan.json"), "utf8"));
 	expect(proof.scanners[0].id).toBe("fixture");
 	expect(proof.head).toBeNull();
-	expect(await readdir(a)).toEqual([".git", "app.fixture"]);
+	expect((await readdir(a)).sort()).toEqual([".git", "app.fixture"]);
+	expect(await readFile(join(a, "app.fixture"), "utf8")).toBe("export");
 });
 
 it("retains the workspace after the last detach and requires an explicit apply before publishing to Git", async () => {
