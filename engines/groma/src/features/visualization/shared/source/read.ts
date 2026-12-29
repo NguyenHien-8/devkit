@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { scanSource, inside } from '../../../../../../../shared/external-storage.ts'
+import { readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 
 import { withGitRevision } from '../../../history/revisions.ts'
@@ -30,10 +31,12 @@ export async function readSource(
     ? reference.file
     : `${options.subPathPrefix}/${reference.file}`
   const load = async (root: string): Promise<SourcePayload> => {
-    const source = await readFile(path.join(root, relativeFile), 'utf8')
+    const filename = await realpath(path.join(root, relativeFile))
+    if (!inside(await realpath(root), filename)) throw new Error('Source outside checkout')
+    const source = await readFile(filename, 'utf8')
     return { source }
   }
   return revision === null
-    ? load(repositoryRoot)
-    : withGitRevision(repositoryRoot, revision, load, options.isolateGitEnv === true)
+    ? load(scanSource(repositoryRoot))
+    : withGitRevision(scanSource(repositoryRoot), revision, load, options.isolateGitEnv === true)
 }

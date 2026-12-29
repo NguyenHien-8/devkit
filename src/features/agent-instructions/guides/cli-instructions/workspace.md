@@ -2,6 +2,10 @@
 
 This folder mounts nested DevKit projects recursively via `projects` in `devkit/config.yml` (or `devkit.config.yml`). Run `devkit workspace list` to inspect project IDs, relative paths, prefixes, and task counts.
 
+### External storage
+
+In an external workspace, run commands from the data workspace and select the stable project key from `devkit workspace list`. Display names can repeat. Keep shared records at `--project .`. Source checkouts provide code and Git revisions. Their branches do not select different records. Never initialize or commit in a checkout to manage external records. If a source is offline, confirm the replacement before `devkit workspace relocate <id> <repository>`. Use `devkit workspace detach <id>` to retain its records for later restoration.
+
 ### Choose where to work
 
 - Select a child with `devkit --project <key> agent-instructions` and keep that selector on each command. For example, `devkit --project <key> task list` shows the IDs to use with `devkit --project <key> task view <task-id>`.

@@ -1,3 +1,4 @@
+import { scanSource } from '../../../../../shared/external-storage.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
@@ -28,7 +29,7 @@ function staleRelationships(
   const checkedOut = hasCheckedOutSourceTree(root, elements)
   function issue(file: string) {
     if (!isStaleRelationshipEndpoint(root, checkedOut, ids.has(file), byFile.has(file), file)) return
-    return existsSync(path.join(root, file)) ? 'unowned' : 'missing'
+    return existsSync(path.join(scanSource(root), file)) ? 'unowned' : 'missing'
   }
 
   const stale: StaleRelationship[] = []

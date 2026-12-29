@@ -1,3 +1,5 @@
+import { currentGitRevision } from '../../history/revisions.ts'
+import { scanSource } from '../../../../../../shared/external-storage.ts'
 import type { ScannerPlugin, ScannerSettings, ScanObservation } from '@groma/scanner'
 
 import { repositoryListing } from '../../../infrastructure/repository-listing.ts'
@@ -50,6 +52,7 @@ export interface FileReaders {
 
 
 export interface ScanBatch {
+  source?: { root: string; revision: string | null }
   observations: ScanObservation[]
   failures: ScannerFailure[]
 }
@@ -211,7 +214,7 @@ export function createScannerRegistry(scanners: readonly ConfiguredPlugin[], use
       const byId = [...scanners].sort((left, right) => (left.plugin.id < right.plugin.id ? -1 : 1))
       const listing = await repositoryListing(root, useGitignore)
       const listings = await Promise.allSettled(byId.map(async ({ plugin, settings = {}, included }) =>
-        await plugin.listSourceFiles?.(root, settings, listing.filter(included))))
+        await plugin.listSourceFiles?.(scanSource(root), settings, listing.filter(included))))
       for (const [index, listing] of listings.entries()) {
         const scanner = byId[index]!.plugin.id
         if (listing.status === 'rejected') answer.failures.push({ scanner, message: firstLine(listing.reason) })
@@ -227,17 +230,25 @@ export function createScannerRegistry(scanners: readonly ConfiguredPlugin[], use
         if (!changedFiles || changedFiles.some(reads(scanner))) pending.add(scanner)
       }
       const selected = [...pending]
+      const checkout = scanSource(root)
+      const source = checkout === root ? undefined : { root: checkout, revision: await currentGitRevision(checkout).catch(() => null) }
       // A collection with no scanner to run reads no repository listing, so it needs no Git repository.
       const listing = selected.length ? await repositoryListing(root, useGitignore) : []
       // Every scanner finishes before a failure surfaces, so none keeps a child process in the repository.
       const results = await Promise.allSettled(selected.map(async scanner => {
-        const observation = await runSelectedScanner(root, listing, scanner, onScan, signal)
+        const observation = await runSelectedScanner(checkout, listing, scanner, onScan, signal)
         if (observation) observations.set(scanner, observation)
         else observations.delete(scanner)
         pending.delete(scanner)
       }))
+      if (source && (checkout !== scanSource(root) || source.revision !== await currentGitRevision(checkout).catch(() => null))) {
+        observations.clear()
+        for (const scanner of scanners) pending.add(scanner)
+        throw new Error('Source checkout changed during scan. Reopen the workspace and retry.')
+      }
       const failures = collectScanFailures(selected, results, observations, signal)
       return {
+        ...(source ? { source } : {}),
         observations: scanners.map(scanner => observations.get(scanner)).filter(observation => observation !== undefined),
         failures,
       }

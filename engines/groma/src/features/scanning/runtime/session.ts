@@ -72,9 +72,9 @@ export async function createScannerSession(root: string, options: {
     publish({ ...next, notice: { tone: 'error', message } })
     if (notifyError) options.onError?.(error)
   }
-  async function fold({ observations, failures }: ScanBatch, files: string[]) {
+  async function fold({ observations, failures, source }: ScanBatch, files: string[]) {
     if (observations.length) options.onProgress?.({ phase: 'updating-architecture' })
-    const summary = await reconcileScanObservations(root, observations)
+    const summary = await reconcileScanObservations(root, observations, source)
     if (failures.length) summary.scannerFailures = failures.map(({ scanner, message }) => ({ scanner, message }))
     checks = [
       ...observations.map((observation): ProjectReadiness => ({ id: observation.scanner.id, package: 'found', project: 'ready', message: 'Scan completed.' })),

@@ -104,7 +104,7 @@ async function loadNodeSnapshot(entry: WorkspaceProject): Promise<OverviewNodeSn
 function formatRepoPreview(snap: OverviewNodeSnapshot, lineage: string): string {
 	const lines: string[] = [
 		`{bold}${lineage} (${snap.entry.id}){/bold}`,
-		`Path: ${snap.entry.relativePath ?? snap.entry.path}`,
+		`Path: ${snap.entry.sourceRoot ?? snap.entry.relativePath ?? snap.entry.path}${snap.entry.sourceUnavailable ? " (offline)" : ""}`,
 		`Open: ${snap.openTasks}  |  Completed: ${snap.doneTasks} of ${snap.totalTasks}`,
 		"",
 		"{bold}In Progress:{/bold}",

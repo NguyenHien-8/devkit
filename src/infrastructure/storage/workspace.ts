@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { mkdir, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { hasArchitecture as detectGromaBundle } from "@devkit/architecture/references";
+import { externalWorkspace, scanSource, sourceBinding } from "../../../shared/external-storage.ts";
 import { relativeDisplayPath } from "../../../shared/text.ts";
 import { DEFAULT_DIRECTORIES, DEFAULT_FILES } from "../../shared/constants/index.ts";
 import { withRepositoryReads } from "../git/record-reader.ts";
@@ -16,6 +17,8 @@ export interface WorkspaceAncestor {
 }
 
 export interface WorkspaceProject {
+	sourceRoot?: string;
+	sourceUnavailable?: boolean;
 	id: string;
 	path: string;
 	relativePath?: string;
@@ -94,6 +97,7 @@ async function resolveProjectTreeForPaths(rootDir: string, topLevelPaths: string
 	if (!topLevelPaths.length) return [];
 
 	const rootResolution = resolveDevKitDirectory(rootDir);
+	const external = externalWorkspace(rootDir);
 	const rootReal = await realpath(rootDir).catch(() => rootDir);
 	const rootDataDir = rootResolution.devkitPath ?? join(rootReal, DEFAULT_DIRECTORIES.DEVKIT);
 	const rootIdentity = await directoryIdentity(rootDataDir);
@@ -136,6 +140,16 @@ async function resolveProjectTreeForPaths(rootDir: string, topLevelPaths: string
 
 			let realTarget: string;
 			try {
+				if (external) {
+					const binding = sourceBinding(candidatePath);
+					if (!binding) throw new Error("Missing external project binding.");
+					entry.sourceRoot = binding.source;
+					try {
+						scanSource(candidatePath);
+					} catch {
+						entry.sourceUnavailable = true;
+					}
+				}
 				realTarget = await realpath(candidatePath);
 				const targetStat = await stat(realTarget);
 				if (!targetStat.isDirectory()) {
@@ -211,7 +225,7 @@ async function resolveProjectTreeForPaths(rootDir: string, topLevelPaths: string
 				entry.name = childConfig.projectName;
 				const normalizedName = childConfig.projectName.trim().toLowerCase();
 				const conflictingNameLocation = normalizedName ? usedNames.get(normalizedName) : undefined;
-				if (conflictingNameLocation) {
+				if (!external && conflictingNameLocation) {
 					entry.error = `Duplicate project name "${childConfig.projectName}" (already used at ${conflictingNameLocation}). Workspace project names must be unique.`;
 					results.push(entry);
 					parentEntry?.children?.push(id);
@@ -288,6 +302,7 @@ export async function workspaceRecordLocation(rootOrConfigPath: string): Promise
 }
 
 export async function addConfiguredSubprojects(rootDir: string, rawPaths: string[]): Promise<string[]> {
+	if (externalWorkspace(rootDir)) throw new Error("Use workspace register to add a checkout.");
 	const resolution = resolveDevKitDirectory(rootDir);
 	const fs = new FileSystem(rootDir);
 	const existing = await fs.loadConfig({ useCache: false });
@@ -357,6 +372,7 @@ export function normalizeSubprojectSelector(selector: string): string {
 }
 
 export async function removeConfiguredSubproject(rootDir: string, selector: string): Promise<string[]> {
+	if (externalWorkspace(rootDir)) throw new Error("Use workspace detach with a project key.");
 	const fs = new FileSystem(rootDir);
 	const existing = await fs.loadConfig({ useCache: false });
 	if (!existing?.projects?.length) {

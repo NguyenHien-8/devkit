@@ -1,4 +1,6 @@
+import { resolve } from "node:path";
 import { box, list, markdownview, renderHorizontalSmoothBar, visibleWidth } from "neo-neo-bblessed";
+import { externalWorkspace } from "../../../../shared/external-storage.ts";
 import { backgroundRefresh } from "../../../infrastructure/git/refresh.ts";
 import { taskWithDetails } from "../../../infrastructure/markdown/task-body.ts";
 import { addConfiguredSubprojects, removeConfiguredSubproject } from "../../../infrastructure/storage/workspace.ts";
@@ -24,6 +26,7 @@ import {
 } from "../../../shared/tui/views/view-types.ts";
 import { openTaskComposer } from "../../tasks/tui/task-composer.ts";
 import type { Task } from "../../tasks/types/tasks.ts";
+import { changeRegistration, registerProject } from "../../workspaces/services/external.ts";
 import { readWorkspaceProjectData } from "../../workspaces/services/workspace.ts";
 import { watchTerminalWorkspace } from "../../workspaces/services/workspace-watch.ts";
 import { loadWorkspaceOverviewViewModel } from "../../workspaces/tui/superproject-overview-model.ts";
@@ -626,12 +629,13 @@ async function mountWorkspaceOverviewTab(ctx: ShellTabContext, workspaceRoot: st
 		` ${tuiFg("[Tab]", theme.accentText)}Next Tab | ${tuiFg("[Enter/Click]", theme.accentText)}Open | ${tuiFg("[A]", theme.accentText)}Add | ${tuiFg("[X]", theme.accentText)}Remove | ${tuiFg("[0]", theme.accentText)}Intro | ${tuiFg("[S]", theme.accentText)}Stats${backHint} | ${formatShellKeyHints(theme)}`,
 	);
 
+	const external = externalWorkspace(workspaceRoot);
 	const formatWorkspaceWelcomeText = () =>
 		[
 			` ${tuiFg("◈", theme.accent, { bold: true })} {bold}DevKit{/bold} ${tuiFg(`v${version}`, theme.accentText)}`,
 			"",
 			` ${tuiFg("Workspace Quick Start:", theme.waiting, { bold: true })}`,
-			`  • Press ${tuiFg("[A]", theme.accentText)} to add an initialized DevKit project to this workspace`,
+			`  • Press ${tuiFg("[A]", theme.accentText)} to add ${external ? "a Git checkout" : "an initialized DevKit project"} to this workspace`,
 			`  • Press ${tuiFg("[0]", theme.accentText)} or click ${tuiFg("[0]Intro & Guides", theme.accentText)} for full CLI and agent guides`,
 			`  • Run ${tuiFg("devkit workspace list", theme.accentText)} or ${tuiFg("devkit browser", theme.accentText)} from your shell`,
 		].join("\n");
@@ -643,12 +647,15 @@ async function mountWorkspaceOverviewTab(ctx: ShellTabContext, workspaceRoot: st
 			const rawPath = await openTextPromptPopup({
 				screen: ctx.screen,
 				title: "Add Project to Workspace",
-				label: "Relative path to an initialized DevKit project:",
+				label: external
+					? "Path to a Git checkout (records stay in the workspace)"
+					: "Relative path to an initialized DevKit project:",
 				placeholder: "./services/api",
 				confirmLabel: "Add",
 			});
 			if (!rawPath) return;
-			await addConfiguredSubprojects(workspaceRoot, [rawPath]);
+			if (external) await registerProject(workspaceRoot, { source: resolve(workspaceRoot, rawPath) });
+			else await addConfiguredSubprojects(workspaceRoot, [rawPath]);
 			viewModel = await loadWorkspaceOverviewViewModel(workspaceRoot, ctx.activeProjectId);
 			renderRows();
 			ctx.onDataChanged?.();
@@ -758,7 +765,8 @@ async function mountWorkspaceOverviewTab(ctx: ShellTabContext, workspaceRoot: st
 				message: `Remove "${current.projectId}" from this workspace?\n(Project files stay untouched)`,
 			});
 			if (!confirmed) return;
-			await removeConfiguredSubproject(workspaceRoot, current.projectId);
+			if (external) await changeRegistration(workspaceRoot, current.projectId, "detach");
+			else await removeConfiguredSubproject(workspaceRoot, current.projectId);
 			viewModel = await loadWorkspaceOverviewViewModel(workspaceRoot, ctx.activeProjectId);
 			renderRows();
 			ctx.onDataChanged?.();

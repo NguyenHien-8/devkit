@@ -140,6 +140,11 @@ Moving a task to Done with unchecked acceptance criteria or Definition of Done i
 
 ## Multi-repo workspaces
 
+Choose [external storage](docs/guides/EXTERNAL-STORAGE.md) to keep a workspace and
+its projects outside source control. Start `devkit browser --setup ./checkouts --storage-parent ./data`
+with two existing directories. Choose the repositories and their settings in the browser.
+Repository-local workspaces continue to use the following setup.
+
 List relative repo paths under `projects` in `devkit.config.yml` (or `devkit/config.yml`), or run `devkit workspace add ./services/api ./apps/web`, to turn any folder into a **workspace**:
 
 ```yaml

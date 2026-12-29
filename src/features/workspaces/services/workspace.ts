@@ -1,4 +1,4 @@
-import { basename, resolve } from "node:path";
+import { basename, relative, resolve } from "node:path";
 import { Core } from "../../../app/devkit.ts";
 import { resolveDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
 import {
@@ -83,6 +83,9 @@ export async function readWorkspaceProjectSummary(project: WorkspaceProject) {
 	const { id, path, relativePath, treePath, parentId, domainName, ancestors, children, isSuperproject, hasOwnRecords } =
 		project;
 	const metadata = {
+		...(project.sourceRoot
+			? { sourceRoot: project.sourceRoot, sourceUnavailable: Boolean(project.sourceUnavailable) }
+			: {}),
 		...(relativePath ? { relativePath } : {}),
 		...(treePath ? { treePath } : {}),
 		...(parentId ? { parentId } : {}),
@@ -162,7 +165,13 @@ export function findWorkspaceProject(
 	let project = exact;
 	if (!project && superprojectRoot) {
 		const resolvedCandidate = resolve(superprojectRoot, selector);
-		project = projects.find((entry) => resolve(entry.path) === resolvedCandidate);
+		const matches = projects.filter(
+			(entry) =>
+				resolve(entry.path) === resolvedCandidate ||
+				(entry.sourceRoot && !entry.sourceUnavailable && !relative(entry.sourceRoot, resolvedCandidate)),
+		);
+		if (matches.length > 1) throw new Error("Ambiguous project path. Use a project key.");
+		project = matches[0];
 	}
 	if (!project) {
 		const byName = projects.filter(

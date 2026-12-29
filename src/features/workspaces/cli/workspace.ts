@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { externalWorkspace } from "../../../../shared/external-storage.ts";
 import { addHelpSchema } from "../../../app/cli/help-schema.ts";
 import { JSON_SCHEMA_VERSION, printJson } from "../../../app/cli/json-output.ts";
 import { type ReadOutputOptions, resolveReadOutputMode } from "../../../app/cli/read-output-mode.ts";
@@ -13,6 +14,7 @@ import {
 import { resolveRuntimeCwd } from "../../../infrastructure/system/runtime-cwd.ts";
 import { countLeafReposInSubtree, subtreeProjectsOfScope } from "../domain/subproject-tree.ts";
 import { readWorkspaceProjectSummary } from "../services/workspace.ts";
+import { registerExternalCommands } from "./external.ts";
 
 type ProjectSummaryItem = Awaited<ReturnType<typeof readWorkspaceProjectSummary>> & {
 	subtreeRepositories?: number;
@@ -86,7 +88,7 @@ async function readListedProjects(selection: {
 	}
 	const root = await resolveWorkspaceTarget();
 	const mounted = await readWorkspaceProjects(root);
-	if (mounted.length === 0) return [];
+	if (mounted.length === 0 && !externalWorkspace(root)) return [];
 	const ownProject: WorkspaceProject = {
 		id: WORKSPACE_ROOT_KEY,
 		path: root,
@@ -144,7 +146,9 @@ export function registerWorkspaceCommands(program: Command): Command {
 			const topDepth = Math.min(...projects.map(treeDepth));
 			for (const project of projects) {
 				const indent = "  ".repeat(treeDepth(project) - topDepth);
-				const displayPath = project.relativePath ?? project.path;
+				const displayPath = project.sourceRoot
+					? project.sourceRoot + (project.sourceUnavailable ? " (offline)" : "")
+					: (project.relativePath ?? project.path);
 				console.log(`${indent}${project.name} (${project.id}) - ${displayPath}`);
 				for (const detailLine of formatWorkspaceProjectDetailLines(project, indent)) {
 					console.log(detailLine);
@@ -176,5 +180,6 @@ export function registerWorkspaceCommands(program: Command): Command {
 			);
 		});
 
+	registerExternalCommands(group, resolveWorkspaceTarget);
 	return group;
 }

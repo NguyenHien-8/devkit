@@ -15,3 +15,4 @@ export function createWebSiteRouter(root: string, options: {
 export function listProjects(root: string, registry?: WorkspaceRegistry): Promise<{ root: string; key: string; treePath: string }[]>
 export function runArchitecture(args: string[], version: string, sourceFor: (root: string) => Promise<WorkSource>, registry?: WorkspaceRegistry): Promise<void>
 export function applyTopology(registry: WorkspaceRegistry): Promise<WorkspaceRegistry>
+export { initializeGroma, initializeArchitectureHub } from './src/features/setup/cli/initialize.ts'

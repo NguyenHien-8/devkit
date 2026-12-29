@@ -62,7 +62,10 @@ Use `devkit doc edit` for document changes and `--label` for writing labels. On 
 
 ## Work with several projects
 
-List child project paths under `projects` in `devkit/config.yml` (or `devkit.config.yml`) or run `devkit workspace add ./services/api ./apps/web` in the folder you open as your workspace. Every project in the workspace tree must have a unique project name. Run `devkit workspace list --plain` (or `--json`) to see the project IDs, relative paths, prefixes, and task counts. Pass `--project <project>` before or after any command to run inside that project (for example, `devkit task view TASK-1 --project api --plain` or `devkit board --project api`). Pass `--project .` to target records stored directly in the workspace root.
+For branch-independent records, see [external workspaces](EXTERNAL-STORAGE.md).
+Use `devkit workspace discover <directory>` to list checkouts and `devkit workspace external <directory> <repositories...>` to create a workspace. External project keys remain stable when you relocate a checkout. Display names can repeat.
+
+For repository-local workspaces, list child project paths under `projects` in `devkit/config.yml` (or `devkit.config.yml`) or run `devkit workspace add ./services/api ./apps/web` in the folder you open as your workspace. Every project in the workspace tree must have a unique project name. Run `devkit workspace list --plain` (or `--json`) to see the project IDs, relative paths, prefixes, and task counts. Pass `--project <project>` before or after any command to run inside that project (for example, `devkit task view TASK-1 --project api --plain` or `devkit board --project api`). Pass `--project .` to target records stored directly in the workspace root.
 
 | Action | Example |
 |--------|---------|

@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { scanSource, inside } from '../../../../../../../shared/external-storage.ts'
+import { readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import type { ProjectTree } from '../../../workspaces/project-discovery.ts'
 import { resolveSliceRoot } from '../../../history/supergraph-history.ts'
@@ -28,7 +29,9 @@ export interface TaskDiffPayload {
 
 async function workingText(repositoryRoot: string, filename: string): Promise<string | undefined> {
   try {
-    return await readFile(path.join(repositoryRoot, filename), 'utf8')
+    const file = await realpath(path.join(repositoryRoot, filename))
+    if (!inside(await realpath(repositoryRoot), file)) return undefined
+    return await readFile(file, 'utf8')
   } catch {
     return undefined
   }
@@ -49,7 +52,7 @@ export async function readTaskDiff(
   work: WorkSnapshot,
   tree?: ProjectTree,
 ): Promise<TaskDiffPayload> {
-  const repositoryRoot = resolveSliceRoot(tree, root, item.projectKey)
+  const repositoryRoot = scanSource(resolveSliceRoot(tree, root, item.projectKey))
   if (!await hasGitCommits(repositoryRoot)) {
     throw new Error('File changes are unavailable until this project has a Git commit.')
   }

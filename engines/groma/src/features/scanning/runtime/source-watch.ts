@@ -1,3 +1,4 @@
+import { scanSource } from '../../../../../../shared/external-storage.ts'
 import { subscribe } from '@parcel/watcher'
 import { once } from 'node:events'
 import { statSync, watch } from 'node:fs'
@@ -108,7 +109,8 @@ export async function watchObservations(
     onError?: (error: unknown) => void | Promise<void>
   },
 ): Promise<{ close(): Promise<void> }> {
-  const root = await realpath(repositoryRoot)
+  const source = scanSource(repositoryRoot)
+  const root = await realpath(source)
   const changed = new Set<string>()
   let timer: ReturnType<typeof setTimeout> | undefined
   let running = false
@@ -127,7 +129,8 @@ export async function watchObservations(
     const files = [...changed]
     changed.clear()
     try {
-      const observations = await registry.collectObservations(root, files, options.onScan, signal)
+      if (scanSource(repositoryRoot) !== source) throw new Error('Source moved. Reopen the workspace to resume watching.')
+      const observations = await registry.collectObservations(repositoryRoot, files, options.onScan, signal)
       if (!signal.aborted) await options.onObservations(observations, files)
     } catch (error) {
       if (!signal.aborted) await options.onError?.(error)

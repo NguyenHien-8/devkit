@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { stdin as input } from "node:process";
 import { createInterface } from "node:readline/promises";
 import type { Command } from "commander";
+import { directory } from "../../../../shared/external-storage.ts";
 import { onBrowserInterrupt, onLauncherExit } from "../../../app/cli/cli-parent.ts";
 import { addHelpSchema } from "../../../app/cli/help-schema.ts";
 import { hasInteractiveTTY, reportCommandFailure } from "../../../app/cli/options.ts";
@@ -36,20 +37,27 @@ export function registerBrowserCommands(program: Command, version: string) {
 			"--host <hostname>",
 			"listening hostname or IP for this run. DANGER: remote access is unauthenticated; see warning below",
 		)
+		.option("--setup <directory>", "open the local setup wizard with access to Git checkouts below this directory")
+		.option("--storage-parent <directory>", "allow the setup wizard to open or create workspaces here")
 		.option("--no-open", "don't automatically open browser")
 		.option("--non-interactive", "automatically use next free port without asking")
 		.addHelpText("after", "\nOpen Architecture to set up a map or run devkit architecture --help.\n")
 		.addHelpText("after", `\n${"=".repeat(72)}\n${REMOTE_ACCESS_WARNING}\n${"=".repeat(72)}\n`)
 		.action(async (options) => {
 			try {
-				const context = await findDevKitContext(await requireRuntimeCwd());
-				const target = await resolveBrowserTarget(context);
 				const { DevKitServer, findNextAvailablePort, isPortAvailable, resolveBrowserHost } = await import(
 					"../../../app/api/index.ts"
 				);
-				const server = new DevKitServer(target);
+				if (Boolean(options.setup) !== Boolean(options.storageParent))
+					throw new Error("Provide both --setup and --storage-parent.");
+				const cwd = await requireRuntimeCwd();
+				const setup = options.setup
+					? { sources: directory(resolve(cwd, options.setup)), storage: directory(resolve(cwd, options.storageParent)) }
+					: undefined;
+				const target = setup?.storage ?? (await resolveBrowserTarget(await findDevKitContext(cwd)));
+				const server = new DevKitServer(target, setup);
 				const core = server.standaloneProject?.core;
-				const config = await core?.filesystem.loadConfig();
+				const config = setup ? undefined : await core?.filesystem.loadConfig();
 				const defaultPort = config?.defaultPort ?? 6420;
 				const host = await resolveBrowserHost(options.host ?? config?.browserHostname);
 

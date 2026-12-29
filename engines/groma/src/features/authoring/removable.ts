@@ -1,3 +1,4 @@
+import { scanSource } from '../../../../../shared/external-storage.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
@@ -9,7 +10,8 @@ export function hasCheckedOutSourceTree(
   rootDir: string,
   elements: readonly Pick<ArchitectureElement, 'code'>[],
 ): boolean {
-  return elements.some(element => element.code.some(reference => existsSync(path.join(rootDir, reference.file))))
+  const source = scanSource(rootDir)
+  return elements.some(element => element.code.some(reference => existsSync(path.join(source, reference.file))))
 }
 
 /** An endpoint is stale when it has no owner, or when source files are checked out and its file is missing on disk. */
@@ -22,7 +24,7 @@ export function isStaleRelationshipEndpoint(
 ): boolean {
   if (isElement) return false
   if (!hasOwner) return true
-  return checkedOutSources && !existsSync(path.join(rootDir, diskEndpoint))
+  return checkedOutSources && !existsSync(path.join(scanSource(rootDir), diskEndpoint))
 }
 
 /**

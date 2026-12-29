@@ -20,3 +20,4 @@ export async function runArchitecture(args: string[], version: string, sourceFor
   await inWorkspace(registry, () => cli.runArchitecture(args, version, sourceFor))
 }
 export { applyTopology } from './src/features/workspaces/workspace-context.ts'
+export { initializeGroma, initializeArchitectureHub } from './src/features/setup/cli/initialize.ts'

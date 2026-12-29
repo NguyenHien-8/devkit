@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Added
+
+- Manage one or more Git checkouts from a [central workspace](../guides/EXTERNAL-STORAGE.md) with branch-independent records and architecture maps. Select repositories in the local browser, reconnect moved checkouts by key and transfer verified copies without deleting original records.
+
 ## v1.1.0 - 2026-12-29
 
 ### Added

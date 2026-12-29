@@ -1,0 +1,245 @@
+import { randomUUID } from "node:crypto";
+import { lstatSync } from "node:fs";
+import { mkdir, readdir, rename, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
+import { hasArchitecture } from "@devkit/architecture/references";
+import lockfile from "proper-lockfile";
+import {
+	assertOutsideGit,
+	directory,
+	directoryIdentity,
+	externalWorkspace,
+	inside,
+	sourceBinding,
+	sourceMarker,
+	workspaceMarker,
+} from "../../../../shared/external-storage.ts";
+import { localGit } from "../../../../shared/git.ts";
+import { Core } from "../../../app/devkit.ts";
+import { initializeProject } from "../../../app/init.ts";
+import { FileSystem } from "../../../infrastructure/storage/operations.ts";
+import {
+	atomicFile,
+	copyVerified,
+	exists,
+	inventory,
+	restoreCheckout,
+	transferPaths,
+} from "../../../infrastructure/storage/storage-transfer.ts";
+import { readWorkspaceProjects } from "../../../infrastructure/storage/workspace.ts";
+
+export async function repository(path: string) {
+	const source = directory(path);
+	const git = lstatSync(join(source, ".git"), { throwIfNoEntry: false });
+	if (!git || (!git.isFile() && !git.isDirectory())) throw new Error("Select a Git checkout: " + source);
+	const result = Bun.spawn([localGit(), "-C", source, "rev-parse", "--show-toplevel"], {
+		stdin: "ignore",
+		stdout: "pipe",
+		stderr: "ignore",
+		env: { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_OPTIONAL_LOCKS: "0" },
+	});
+	const output = await new Response(result.stdout).text();
+	if ((await result.exited) || resolve(output.trim()) !== source) throw new Error("Invalid Git checkout: " + source);
+	return source;
+}
+
+export async function discoverRepositories(folder: string) {
+	const repos: string[] = [];
+	async function visit(root: string) {
+		if (exists(join(root, ".git"))) {
+			try {
+				repos.push(await repository(root));
+			} catch {}
+			return;
+		}
+		const children = await readdir(root, { withFileTypes: true });
+		for (const child of children) {
+			if (!child.isDirectory() || child.isSymbolicLink() || child.name === "node_modules" || child.name === ".git")
+				continue;
+			const path = join(root, child.name);
+			try {
+				await visit(directory(path));
+			} catch (error) {
+				if (!["ENOENT", "EACCES", "EPERM"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+			}
+		}
+	}
+	await visit(directory(folder));
+	return repos.sort();
+}
+
+export interface Selection {
+	source: string;
+	name?: string;
+	prefix?: string;
+	architecture?: boolean;
+	importLocal?: boolean;
+	id?: string;
+}
+
+function checkName(value: string) {
+	if (!value.trim() || value.length > 120 || /[\r\n\0]/.test(value))
+		throw new Error("Enter a single-line project name.");
+	return value.trim();
+}
+
+export async function setupProject(data: string, selection: Selection, filesystemOnly: boolean) {
+	const projectName = checkName(selection.name ?? basename(selection.source));
+	await initializeProject(new Core(data, { enableWatchers: false }), {
+		projectName,
+		filesystemOnly,
+		advancedConfig: { taskPrefix: selection.prefix },
+	});
+	if (selection.architecture) {
+		const { initializeGroma } = await import("@devkit/architecture");
+		await initializeGroma(data, { projectName, directory: "groma", agentInstructions: false });
+	}
+}
+
+async function prepare(root: string, selection: Selection) {
+	const source = await repository(selection.source);
+	if (inside(root, source) || inside(source, root)) throw new Error("Keep storage and checkouts separate.");
+	const id = selection.id ?? "p-" + randomUUID();
+	if (!/^[a-z][a-z0-9-]{0,62}$/.test(id) || ["root", "con", "prn", "aux", "nul", "workspace"].includes(id))
+		throw new Error("Use a unique lowercase project key starting with a letter.");
+	return { id, source, identity: directoryIdentity(source), version: 1 };
+}
+
+async function register(root: string, choices: Selection[]) {
+	const parent = directory(join(root, "projects"));
+	const fs = new FileSystem(root);
+	const config = await fs.loadConfig({ useCache: false });
+	if (!config) throw new Error("Missing workspace configuration.");
+	const projects = [...(config.projects ?? [])];
+	const seen = new Set<string>();
+	for (const id of await readdir(parent)) {
+		if (id.startsWith(".")) continue;
+		const binding = sourceBinding(join(parent, id));
+		if (binding) seen.add(binding.identity);
+	}
+	const ids: string[] = [];
+	for (const choice of choices) {
+		const binding = await prepare(root, choice);
+		const { id, identity, source } = binding;
+		const data = join(parent, id);
+		if (exists(data) || seen.has(identity))
+			throw new Error("Project or key already registered. Use relocate or restore a detached key.");
+		seen.add(identity);
+		const stage = join(parent, ".pending-" + randomUUID());
+		await mkdir(stage);
+		await writeFile(join(stage, sourceMarker), JSON.stringify({ ...binding, id: basename(stage) }), { flag: "wx" });
+		if (choice.importLocal) {
+			if (choice.name || choice.prefix || choice.architecture)
+				throw new Error("Import retains existing settings. Omit name, prefix and architecture overrides.");
+			await copyVerified(source, stage);
+			const migrated = new FileSystem(stage);
+			const previous = await migrated.loadConfig();
+			if (!previous || previous.projects?.length) throw new Error("Import one leaf project at a time.");
+			await migrated.saveConfig(previous);
+		} else await setupProject(stage, choice, true);
+		if (hasArchitecture(stage)) {
+			const { initializeArchitectureHub } = await import("@devkit/architecture");
+			await initializeArchitectureHub(root);
+		}
+		await atomicFile(join(stage, sourceMarker), JSON.stringify(binding, null, 2));
+		await rename(stage, data);
+		projects.push("./projects/" + id);
+		ids.push(id);
+	}
+	await fs.saveConfig({ ...config, projects });
+	return ids;
+}
+
+export async function createExternal(destination: string, name: string, choices: Selection[]) {
+	const target = resolve(destination);
+	const parent = directory(dirname(target));
+	assertOutsideGit(parent);
+	if (exists(target) || !choices.length)
+		throw new Error("Choose a new workspace directory and at least one repository.");
+	const stage = join(parent, ".pending-" + randomUUID());
+	await mkdir(stage, { mode: 0o700 });
+	await writeFile(join(stage, workspaceMarker), JSON.stringify({ version: 1 }), { flag: "wx" });
+	await mkdir(join(stage, "projects"));
+	await setupProject(stage, { name, source: stage }, true);
+	const ids = await register(stage, choices);
+	const failed = (await readWorkspaceProjects(stage)).find((entry) => entry.error);
+	if (failed) throw new Error(failed.error);
+	if (exists(target)) throw new Error("Workspace destination is in use.");
+	await rename(stage, target);
+	return ids;
+}
+
+export async function editWorkspace<T>(root: string, action: () => Promise<T>) {
+	if (!externalWorkspace(root)) throw new Error("Open an external DevKit workspace first.");
+	const release = await lockfile.lock(join(root, workspaceMarker));
+	try {
+		await readWorkspaceProjects(root);
+		return await action();
+	} finally {
+		await release();
+	}
+}
+
+export function registerProject(root: string, selection: Selection) {
+	return editWorkspace(root, () => register(root, [selection]));
+}
+
+export function changeRegistration(root: string, id: string, action: "detach" | "restore" | "relocate", path?: string) {
+	return editWorkspace(root, async () => {
+		const parent = directory(join(root, "projects"));
+		if (!/^[a-z][a-z0-9-]*$/.test(id) || !(await readdir(parent)).includes(id))
+			throw new Error("Unknown project key: " + id);
+		const data = join(parent, id);
+		const binding = sourceBinding(data);
+		if (!binding) throw new Error("Missing source binding.");
+		const fs = new FileSystem(root);
+		const config = await fs.loadConfig();
+		if (!config) throw new Error("Missing workspace configuration.");
+		const projects = config.projects ?? [];
+		const key = "./projects/" + id;
+		if (action === "relocate") {
+			if (!path) throw new Error("Choose the new checkout path.");
+			const next = await prepare(root, { id, source: path });
+			for (const other of await readdir(parent)) {
+				if (other !== id && !other.startsWith(".") && sourceBinding(join(parent, other))?.identity === next.identity)
+					throw new Error("Checkout already registered.");
+			}
+			await atomicFile(join(data, sourceMarker), JSON.stringify(next, null, 2));
+			return;
+		}
+		if (action === "restore" ? projects.includes(key) : !projects.includes(key))
+			throw new Error("Check the project registration status.");
+		await fs.saveConfig({
+			...config,
+			projects: action === "restore" ? [...projects, key] : projects.filter((p) => p !== key),
+		});
+	});
+}
+
+/** Restore into a new folder or, with explicit consent, the bound source checkout. */
+export function restoreLocal(root: string, id: string, destination: string, apply: boolean) {
+	return editWorkspace(root, async () => {
+		const project = (await readWorkspaceProjects(root)).find((entry) => entry.id === id);
+		if (!project || project.error) throw new Error("Select an available project by key.");
+		const target = resolve(destination);
+		const parent = directory(dirname(target));
+		if (inside(root, target) || inside(target, root)) throw new Error("Choose a directory outside external storage.");
+		const checkout = exists(target);
+		const paths = transferPaths(project.path);
+		const digest = await inventory(project.path, paths);
+		if (checkout) {
+			if (!project.sourceRoot || target !== project.sourceRoot || project.sourceUnavailable)
+				throw new Error("Choose an unused folder or the bound source checkout.");
+			await repository(target);
+			await restoreCheckout(project.path, target, id, paths, digest, apply);
+		} else if (apply) {
+			const stage = join(parent, ".pending-" + randomUUID());
+			await mkdir(stage, { mode: 0o700 });
+			await copyVerified(project.path, stage);
+			if (digest !== (await inventory(stage, paths)) || exists(target))
+				throw new Error("Transfer changed. Review the destination and retry.");
+			await rename(stage, target);
+		}
+		return { paths, digest, target, applied: apply };
+	});
+}
