@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdtemp, open, rm } from "node:fs/promises";
+import { mkdtemp, open, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Core } from "../core/devkit.ts";
 import { CREATE_LOCK_ERROR_MESSAGE } from "../file-system/operations.ts";
 import { captureReplacement, retryBlockedReplacement } from "../file-system/replace-record.ts";
 import type { Task } from "../types";
+import { RecordChangedError } from "../utils/revision.ts";
 import { initializeTestProject } from "./test-utils.ts";
 
 type Deferred<T> = {
@@ -88,6 +89,39 @@ describe("atomic task creation", () => {
 			else expect(await save).toBe(false);
 			expect(await Bun.file(destination).text()).toBe(changed === "destination" ? "external edit" : "old");
 			expect(await Bun.file(temp).text()).toBe(changed === "temp" ? "external edit" : "new");
+		},
+	);
+
+	it.each([false, true])(
+		"preserves an external edit after the temporary file is ready (rename: %s)",
+		async (renameTask) => {
+			const core = new Core(testDir);
+			const { fs } = core;
+			await core.createTaskFromInput({ title: "Original" }, false);
+			const task = (await fs.listTasks())[0];
+			if (!task?.filePath) throw new Error("Missing task");
+			const path = task.filePath;
+			const external = `${await Bun.file(path).text()}\nExternal edit\n`;
+			const verify = await fs.checkoutGuard();
+			let edited = false;
+			fs.checkoutGuard = async () => async () => {
+				await verify();
+				if (
+					!edited &&
+					(await readdir(dirname(path))).some((name) => name.startsWith(".devkit-") && name.endsWith(".tmp"))
+				) {
+					await Bun.write(path, external);
+					edited = true;
+				}
+			};
+			await expect(
+				fs.saveTask({ ...task, title: renameTask ? "Renamed" : task.title, status: "Done" }),
+			).rejects.toThrow(RecordChangedError);
+			expect(edited).toBe(true);
+			expect(await Bun.file(path).text()).toBe(external);
+			expect((await readdir(dirname(path))).filter((name) => name.endsWith(".tmp") || name.endsWith(".md"))).toEqual([
+				basename(path),
+			]);
 		},
 	);
 
@@ -384,6 +418,22 @@ describe("atomic task creation", () => {
 		const drafts = await setup.fs.listDrafts();
 		expect(drafts.map((draft) => draft.id)).toEqual(["DRAFT-1", "DRAFT-2"]);
 		expect(drafts.map((draft) => draft.title)).toEqual(["Task A", "Task B"]);
+	});
+
+	it("preserves a concurrent milestone edit instead of restoring stale Markdown", async () => {
+		const { fs } = new Core(testDir);
+		await fs.createMilestoneFile("m-1", "Initial");
+		const file = (await readdir(fs.milestonesDir)).find((name) => name.startsWith("m-1"));
+		if (!file) throw new Error("Missing milestone");
+		const path = join(fs.milestonesDir, file);
+		const external = `${await Bun.file(path).text()}\nExternal edit\n`;
+		const verify = await fs.checkoutGuard();
+		fs.checkoutGuard = async () => async () => {
+			await verify();
+			await Bun.write(path, external);
+		};
+		expect((await fs.renameMilestone("m-1", "New title")).success).toBe(false);
+		expect(await Bun.file(path).text()).toBe(external);
 	});
 
 	it("assigns unique ids when two milestone creations race", async () => {

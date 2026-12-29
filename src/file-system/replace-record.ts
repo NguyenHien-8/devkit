@@ -33,33 +33,35 @@ async function stillCurrent({ temp, destination, before, pending }: Replacement)
 export async function replaceRecordFile(
 	temp: string,
 	destination: string,
-	verifyCheckout?: () => Promise<void>,
+	verifyCurrent: () => Promise<void>,
+	retry = true,
 ): Promise<void> {
 	const original = process.platform === "win32" ? await captureReplacement(temp, destination) : undefined;
+	await verifyCurrent();
 	try {
 		await rename(temp, destination);
 	} catch (error) {
 		if (!original || !accessDenied(error)) throw error;
-		await verifyCheckout?.();
+		await verifyCurrent();
 		if (!(await stillCurrent(original))) throw error;
 		// Windows normally refuses to replace an open destination. FileRenameInfoEx
 		// lets existing readers finish on their original handle in a single rename.
 		if (await replaceOpenFile(temp, destination)) return;
 
 		// A move is already partway through changing paths and must roll back immediately.
-		if (!verifyCheckout || !(await retryBlockedReplacement(original, verifyCheckout))) throw error;
+		if (!retry || !(await retryBlockedReplacement(original, verifyCurrent))) throw error;
 	}
 }
 
 /** Retry an in-place save only while both files and the checkout still match. */
 export async function retryBlockedReplacement(
 	original: Replacement,
-	verifyCheckout: () => Promise<void>,
+	verifyCurrent: () => Promise<void>,
 ): Promise<boolean> {
 	const { temp, destination } = original;
 	for (const delay of [10, 25, 50, 100, 200, 400, 800]) {
 		await Bun.sleep(delay);
-		await verifyCheckout();
+		await verifyCurrent();
 		if (!(await stillCurrent(original))) return false;
 		try {
 			await rename(temp, destination);

@@ -5,7 +5,13 @@ import { type Decision, EntityType, type ManagedDocument } from "../types/index.
 import { decisionIdsEqual } from "../utils/decision-id.ts";
 import { documentIdsEqual } from "../utils/document-id.ts";
 import { findProjectByLinkName } from "../utils/record-reference.ts";
-import { extractReferencedAssetFilenames, rewriteAssetFilenameReferences, writeAssetToDirectory } from "./assets.ts";
+import {
+	assetSourceRoot,
+	extractReferencedAssetFilenames,
+	rewriteAssetFilenameReferences,
+	sourceAsset,
+	writeAssetToDirectory,
+} from "./assets.ts";
 import { Core, RecordRefusedError } from "./devkit.ts";
 import { requireWorkspaceProject } from "./workspace.ts";
 import { prepareRecordMove } from "./workspace-links.ts";
@@ -279,13 +285,16 @@ async function copyReferencedAssetsToDestination(
 		return { copiedSourceFiles, destAssetPaths, renamedAssets };
 	}
 
-	const sourceAssetsDir = join(sourceCore.filesystem.devkitDir, "assets");
+	const sourceAssetsDir = await assetSourceRoot(sourceCore.filesystem.devkitDir);
+	if (!sourceAssetsDir) return { copiedSourceFiles, destAssetPaths, renamedAssets };
 	const destAssetsDir = join(destCore.filesystem.devkitDir, "assets");
 	for (const filename of filenames) {
 		const sourcePath = join(sourceAssetsDir, filename);
+		const resolved = await sourceAsset(sourceAssetsDir, filename);
+		if (!resolved) continue;
 		let bytes: Buffer;
 		try {
-			bytes = await readFile(sourcePath);
+			bytes = await readFile(resolved);
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
 			throw error;
@@ -339,8 +348,10 @@ async function cleanupExclusivelyMovedAssets(
 	}
 
 	const removedPaths: string[] = [];
+	const root = await assetSourceRoot(sourceCore.filesystem.devkitDir);
+	if (!root) return removedPaths;
 	for (const [filename, sourcePath] of copiedSourceFiles) {
-		if (stillReferenced.has(filename)) continue;
+		if (stillReferenced.has(filename) || join(root, filename) !== sourcePath) continue;
 		try {
 			await unlink(sourcePath);
 			removedPaths.push(sourcePath);

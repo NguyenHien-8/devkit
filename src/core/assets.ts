@@ -1,5 +1,5 @@
 import { lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import type { AssetSaveInput, SavedAsset } from "../types/index.ts";
 import { RecordRefusedError } from "../utils/entity-id.ts";
@@ -87,17 +87,24 @@ function buildAssetMarkdown(filename: string, stem: string, ext: string): string
 }
 
 async function tryClaimOrDeduplicate(
-	targetPath: string,
+	assetsDir: string,
+	filename: string,
 	bytes: Uint8Array,
 	incomingHash: string,
 ): Promise<"written" | "deduplicated" | "collision"> {
+	const root = await assetSourceRoot(dirname(assetsDir));
+	if (!root || basename(assetsDir) !== "assets") throw new RecordRefusedError("Invalid asset directory.");
+	const targetPath = join(root, filename);
 	try {
 		await writeFile(targetPath, bytes, { flag: "wx" });
 		return "written";
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
 	}
-	const existingBytes = await readFile(targetPath);
+	const existing = await sourceAsset(root, filename);
+	if (!existing)
+		throw new RecordRefusedError("Cannot deduplicate an asset outside the asset directory or through an invalid link.");
+	const existingBytes = await readFile(existing);
 	if (sha256Hex(existingBytes) === incomingHash) {
 		return "deduplicated";
 	}
@@ -122,15 +129,13 @@ export async function writeAssetToDirectory(assetsDir: string, input: AssetSaveI
 	const hash = sha256Hex(input.bytes);
 
 	let filename = `${stem}.${ext}`;
-	let absolutePath = join(assetsDir, filename);
-	let outcome = await tryClaimOrDeduplicate(absolutePath, input.bytes, hash);
+	let outcome = await tryClaimOrDeduplicate(assetsDir, filename, input.bytes, hash);
 
 	if (outcome === "collision") {
 		let hashLen = 8;
 		while (outcome === "collision" && hashLen <= hash.length) {
 			filename = `${stem}-${hash.slice(0, hashLen)}.${ext}`;
-			absolutePath = join(assetsDir, filename);
-			outcome = await tryClaimOrDeduplicate(absolutePath, input.bytes, hash);
+			outcome = await tryClaimOrDeduplicate(assetsDir, filename, input.bytes, hash);
 			hashLen += 4;
 		}
 		if (outcome === "collision") {
@@ -141,7 +146,7 @@ export async function writeAssetToDirectory(assetsDir: string, input: AssetSaveI
 	return {
 		filename,
 		relativePath: `assets/${filename}`,
-		absolutePath,
+		absolutePath: join(assetsDir, filename),
 		mimeType: mime,
 		size: input.bytes.byteLength,
 		markdown: buildAssetMarkdown(filename, stem, ext),

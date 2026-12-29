@@ -308,6 +308,25 @@ function isWithinDirectory(directory: string, path: string): boolean {
 	return path === directory || path.startsWith(`${directory}${sep}`);
 }
 
+type RecordSource = { path: string; record: string; revision: string; stripBom?: boolean };
+
+// Transitions can supply content without an original path. They must still claim a new file.
+function recordSource(
+	path: string | undefined,
+	content: string | undefined,
+	kind: "Task" | "Draft" | "Decision" | "Document" | "Milestone",
+	id: string,
+	revision?: string,
+): RecordSource | undefined {
+	if (!path || content === undefined) return;
+	return {
+		path,
+		record: `${kind} ${id}`,
+		revision: revision ?? getRevision(content),
+		stripBom: kind === "Task" || kind === "Draft" || kind === "Milestone",
+	};
+}
+
 function normalizeRecordTimestamps(record: Task | Document): void {
 	record.createdDate = normalizeStoredTimestamp(record.createdDate);
 	if (record.updatedDate) record.updatedDate = normalizeStoredTimestamp(record.updatedDate);
@@ -1189,7 +1208,11 @@ export class FileSystem {
 		const titleChanged = existingTask && existingTask.title !== task.title;
 		const filepath = loadedFromPath && !titleChanged ? loadedFromPath : namedPath;
 		// An explicit path on a new task still needs an exclusive create.
-		await this.writeRecordFile(filepath, content, originalContent === undefined ? undefined : loadedFromPath);
+		await this.writeRecordFile(
+			filepath,
+			content,
+			recordSource(loadedFromPath, originalContent, "Task", task.id, task.fileRevision),
+		);
 		if (loadedFromPath) task.filePath = filepath;
 		task.fileRevision = getRevision(content);
 		return filepath;
@@ -1198,7 +1221,7 @@ export class FileSystem {
 	/** Replace only the version that was read. The caller holds its lock. `record` names it in the refusal. */
 	async writeRecordIfUnchanged(path: string, before: string, after: string, record: string): Promise<void> {
 		if ((await readFile(path, "utf8")) !== before) throw new RecordChangedError(record);
-		await this.writeRecordFile(path, after, path);
+		await this.writeRecordFile(path, after, { path, record, revision: getRevision(before) });
 	}
 
 	// The temporary name is never Markdown. A reader with an open descriptor can finish
@@ -1206,8 +1229,9 @@ export class FileSystem {
 	private async writeRecordFile(
 		targetPath: string,
 		content: string,
-		loadedFromPath: string | undefined,
+		previous?: RecordSource,
 	): Promise<string | undefined> {
+		const loadedFromPath = previous?.path;
 		const verifyCheckout = await this.checkoutGuard();
 		await this.ensureDirectoryExists(dirname(targetPath));
 		const source = loadedFromPath && (await realpath(loadedFromPath));
@@ -1220,19 +1244,27 @@ export class FileSystem {
 			} finally {
 				await file.close();
 			}
-			await verifyCheckout();
-			if (!loadedFromPath || !source) {
+			if (!previous || !loadedFromPath || !source) {
+				await verifyCheckout();
 				// Claim a new name only after writing every byte. Never overwrite an existing file.
 				await link(temp, targetPath);
 				return;
 			}
+			// Check the version used to prepare the edit, even if Windows captured newer metadata.
+			const verifyCurrent = async (path: string) => {
+				await verifyCheckout();
+				// Task, draft and milestone readers use Bun.file().text(), which strips a UTF-8 BOM.
+				const text = previous.stripBom ? await Bun.file(path).text() : await readFile(path, "utf8");
+				assertRevision(previous.record, getRevision(text), previous.revision);
+			};
 			if (loadedFromPath === targetPath) {
-				await replaceRecordFile(temp, source, verifyCheckout);
+				await replaceRecordFile(temp, source, () => verifyCurrent(source));
 				return;
 			}
 			await this.withRecordMove(async () => {
 				const status = await targetStatus(targetPath, loadedFromPath);
 				if (status === "taken") throw pathTakenError(targetPath);
+				await verifyCurrent(loadedFromPath);
 				// A case-only rename can already point at the source on this filesystem.
 				if (status === "own") {
 					await rename(loadedFromPath, targetPath);
@@ -1240,7 +1272,8 @@ export class FileSystem {
 					await moveWithoutReplacing(loadedFromPath, targetPath);
 				}
 				try {
-					await replaceRecordFile(temp, await realpath(targetPath));
+					const moved = await realpath(targetPath);
+					await replaceRecordFile(temp, moved, () => verifyCurrent(moved), false);
 				} catch (error) {
 					if (status === "own") await rename(targetPath, loadedFromPath);
 					else await moveWithoutReplacing(targetPath, loadedFromPath);
@@ -1573,7 +1606,7 @@ export class FileSystem {
 			const targetPath = join(draftsDir, basename(sourcePath));
 			const content = await Bun.file(sourcePath).text();
 			await this.withRecordMove(async () => {
-				await this.writeRecordFile(targetPath, content, undefined);
+				await this.writeRecordFile(targetPath, content);
 				await unlink(sourcePath);
 			});
 			return { sourcePath, targetPath };
@@ -1645,7 +1678,11 @@ export class FileSystem {
 		// Normalize the draft ID to uppercase before serialization
 		const content = serializeTask({ ...task, id: draftId }, originalContent);
 
-		await this.writeRecordFile(filepath, content, loadedFromPath);
+		await this.writeRecordFile(
+			filepath,
+			content,
+			recordSource(loadedFromPath, originalContent, "Draft", task.id, task.fileRevision),
+		);
 		task.fileRevision = getRevision(content);
 		return filepath;
 	}
@@ -1920,7 +1957,11 @@ export class FileSystem {
 			throw new Error(`Cannot save ${decision.id}. The file at ${decision.path} has a different ID.`);
 		}
 		const content = serializeDecision(decision, originalContent);
-		const movedFrom = await this.writeRecordFile(filepath, content, loadedFromPath);
+		const movedFrom = await this.writeRecordFile(
+			filepath,
+			content,
+			recordSource(loadedFromPath, originalContent, "Decision", decision.id, decision.revision),
+		);
 		decision.revision = getRevision(content);
 
 		return { filepath, movedFrom };
@@ -1978,7 +2019,11 @@ export class FileSystem {
 
 		normalizeRecordTimestamps(document);
 		const content = serializeDocument(document, originalContent);
-		const movedFrom = await this.writeRecordFile(filepath, content, loadedFromPath);
+		const movedFrom = await this.writeRecordFile(
+			filepath,
+			content,
+			recordSource(loadedFromPath, originalContent, "Document", document.id, document.revision),
+		);
 
 		document.path = relativePath;
 		document.revision = getRevision(content);
@@ -2000,7 +2045,11 @@ export class FileSystem {
 		if (result.kind === "file" || result.id !== id) throw new Error(`Cannot assign ${id} to ${source.path}.`);
 		if ((await this.readDocumentSource(source)) !== before)
 			throw new Error(`${source.path} changed during adoption. Review it and retry.`);
-		await this.writeRecordFile(path, after, path);
+		await this.writeRecordFile(path, after, {
+			path,
+			record: source.path,
+			revision: expectedRevision ?? source.revision ?? getRevision(before),
+		});
 		return result;
 	}
 
@@ -2103,7 +2152,7 @@ export class FileSystem {
 				}) + links.rewriteBody(original.slice(header.length));
 			const name = await destination.availableName(destination.decisionsDir, basename(from));
 			target = join(destination.decisionsDir, name);
-			await destination.writeRecordFile(target, published, undefined);
+			await destination.writeRecordFile(target, published);
 		}
 		await this.finishRecordMove(links, from, bytes, { path: target, content: published, created: !pending });
 		return { ...parseDecision(published), path: basename(target) };
@@ -2114,7 +2163,11 @@ export class FileSystem {
 		const published = await readFile(target, "utf8");
 		const header = markdownHeader(published);
 		const final = patchFrontmatter(header, { promotion_pending: undefined }) + published.slice(header.length);
-		await this.writeRecordFile(target, final, target);
+		await this.writeRecordFile(target, final, {
+			path: target,
+			record: basename(target),
+			revision: getRevision(published),
+		});
 		return final;
 	}
 
@@ -2146,7 +2199,7 @@ export class FileSystem {
 			}) + links.rewriteBody(original.slice(header.length));
 		const name = await destination.availableName(destination.decisionsDir, basename(from));
 		const target = join(destination.decisionsDir, name);
-		await destination.writeRecordFile(target, published, undefined);
+		await destination.writeRecordFile(target, published);
 		await this.finishRecordMove(links, from, bytes, { path: target, content: published, created: true });
 		return { ...parseDecision(published), path: basename(target) };
 	}
@@ -2212,7 +2265,7 @@ export class FileSystem {
 			const name = await destination.availableName(join(destination.docsDir, subPath), basename(from));
 			targetRelativePath = subPath ? `${subPath}/${name}` : name;
 			target = join(destination.docsDir, ...targetRelativePath.split("/"));
-			await destination.writeRecordFile(target, published, undefined);
+			await destination.writeRecordFile(target, published);
 		}
 		await this.finishRecordMove(links, from, bytes, { path: target, content: published, created: !pending });
 		const parsed = parseDocument(published, targetRelativePath);
@@ -2266,7 +2319,7 @@ export class FileSystem {
 		const name = await destination.availableName(join(destination.docsDir, subPath), basename(from));
 		const targetRelativePath = subPath ? `${subPath}/${name}` : name;
 		const target = join(destination.docsDir, ...targetRelativePath.split("/"));
-		await destination.writeRecordFile(target, published, undefined);
+		await destination.writeRecordFile(target, published);
 		await this.finishRecordMove(links, from, bytes, { path: target, content: published, created: true });
 		const parsed = parseDocument(published, targetRelativePath);
 		if (parsed.kind === "file") throw new Error(`Document ${projectDocId} lost its managed identity.`);
@@ -2289,7 +2342,11 @@ export class FileSystem {
 		const updated = parseDocument(after, document.path);
 		if (Boolean(updated.excludedFromDevKit) !== excluded || (await this.readDocumentSource(document)) !== before)
 			throw new Error("The document changed. Review it before editing.");
-		await this.writeRecordFile(path, after, path);
+		await this.writeRecordFile(path, after, {
+			path,
+			record: document.path ?? basename(path),
+			revision: document.revision ?? getRevision(before),
+		});
 		return updated;
 	}
 
@@ -2302,7 +2359,12 @@ export class FileSystem {
 		if (current.kind !== "file") throw new Error("This file now belongs to a managed document.");
 		const updated = updateMarkdownFile(original, current.title, changes);
 		const filePath = this.contentRecordFilePath("document", document);
-		if (updated !== original) await this.writeRecordFile(filePath, updated, filePath);
+		if (updated !== original)
+			await this.writeRecordFile(filePath, updated, {
+				path: filePath,
+				record: document.path,
+				revision: document.revision ?? getRevision(original),
+			});
 		return parseDocument(updated, document.path);
 	}
 
@@ -2851,11 +2913,6 @@ ${description || `Milestone: ${title}`}`,
 		}
 
 		const normalizedDueDate = dueDate === null ? undefined : normalizeDueDate(dueDate, "Due date");
-		let sourcePath: string | undefined;
-		let targetPath: string | undefined;
-		let movedFile = false;
-		let originalContent: string | undefined;
-
 		try {
 			const milestoneMatch = await this.findMilestoneFile(identifier, "active");
 			if (!milestoneMatch) {
@@ -2865,9 +2922,8 @@ ${description || `Milestone: ${title}`}`,
 			const { milestone } = milestoneMatch;
 			const milestonesDir = await this.getMilestonesDir();
 			const targetFilename = this.buildMilestoneFilename(milestone.id, normalizedTitle);
-			targetPath = join(milestonesDir, targetFilename);
-			sourcePath = milestoneMatch.filepath;
-			originalContent = milestoneMatch.content;
+			const targetPath = join(milestonesDir, targetFilename);
+			const sourcePath = milestoneMatch.filepath;
 			const nextRawContent = this.rewriteDefaultMilestoneDescription(
 				milestone.rawContent,
 				milestone.title,
@@ -2880,39 +2936,22 @@ ${description || `Milestone: ${title}`}`,
 				rawContent: nextRawContent,
 			});
 
-			if (sourcePath !== targetPath) {
-				if (await Bun.file(targetPath).exists()) {
-					return { success: false };
-				}
-				await rename(sourcePath, targetPath);
-				movedFile = true;
-			}
-			await Bun.write(targetPath, updatedContent);
+			const updated = parseMilestone(updatedContent);
+			await this.writeRecordFile(
+				targetPath,
+				updatedContent,
+				recordSource(sourcePath, milestoneMatch.content, "Milestone", milestone.id),
+			);
 
 			return {
 				success: true,
 				sourcePath,
 				targetPath,
-				milestone: parseMilestone(updatedContent),
+				milestone: updated,
 				previousTitle: milestone.title,
 				previousDueDate: milestone.dueDate,
 			};
 		} catch {
-			try {
-				if (movedFile && sourcePath && targetPath && sourcePath !== targetPath) {
-					await rename(targetPath, sourcePath);
-					if (originalContent) {
-						await Bun.write(sourcePath, originalContent);
-					}
-				} else if (originalContent) {
-					const restorePath = sourcePath ?? targetPath;
-					if (restorePath) {
-						await Bun.write(restorePath, originalContent);
-					}
-				}
-			} catch {
-				// Ignore rollback failures and surface operation failure to caller.
-			}
 			return { success: false };
 		}
 	}
@@ -2927,7 +2966,11 @@ ${description || `Milestone: ${title}`}`,
 			if (!match) throw new Error(`Milestone not found: ${id}`);
 			const { milestone, filepath } = match;
 			const projectMilestones = change(milestone.projectMilestones ?? []);
-			await Bun.write(filepath, this.serializeMilestoneContent({ ...milestone, projectMilestones }));
+			await this.writeRecordFile(
+				filepath,
+				this.serializeMilestoneContent({ ...milestone, projectMilestones }),
+				recordSource(filepath, match.content, "Milestone", milestone.id),
+			);
 			return filepath;
 		});
 	}

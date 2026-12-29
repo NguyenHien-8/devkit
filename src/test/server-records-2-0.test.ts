@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Core } from "../core/devkit.ts";
 import { readWorkspaceProjects } from "../file-system/workspace.ts";
 import { DevKitServer } from "../server/index.ts";
-import { createTestDirOutsideRepository, initializeFilesystemTestProject, safeCleanup } from "./test-utils.ts";
+import {
+	createFileSymlink,
+	createTestDirOutsideRepository,
+	initializeFilesystemTestProject,
+	safeCleanup,
+} from "./test-utils.ts";
 
 let root: string;
 let workspaceDir: string;
@@ -52,6 +57,27 @@ async function jsonRequest(path: string, method: string, body?: unknown) {
 }
 
 describe("DevKit 2.0 server records, assets, and workspace routes", () => {
+	it.each(["directory", "file"])("refuses upload through a redirected asset %s", async (kind) => {
+		const assets = join(apiDir, "devkit", "assets");
+		const outside = join(root, "outside");
+		await mkdir(outside);
+		const target = join(outside, "photo.png");
+		const bytes = new Uint8Array([1, 2, 3]);
+		if (kind === "directory") await symlink(outside, assets, "junction");
+		else {
+			await mkdir(assets);
+			await writeFile(target, bytes);
+			await createFileSymlink(target, join(assets, "photo.png"));
+		}
+		const form = new FormData();
+		form.append("file", new Blob([bytes], { type: "image/png" }), "photo.png");
+		const response = await fetch(`${origin}/projects/api/api/assets`, { method: "POST", body: form });
+		expect(response.status).toBe(400);
+		expect(await response.text()).not.toContain(root);
+		if (kind === "directory") expect(existsSync(target)).toBe(false);
+		else expect(await readFile(target)).toEqual(Buffer.from(bytes));
+	});
+
 	it("uploads, deduplicates, collision-suffixes, and sandboxes assets across project and workspace scopes", async () => {
 		const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 		const form1 = new FormData();
