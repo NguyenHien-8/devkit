@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { parseDocument } from "yaml";
 import { relativeProjectDirectory } from "../../shared/text.ts";
-import { DEFAULT_DIRECTORIES, DEFAULT_FILES, LEGACY_CONFIG_KEYS } from "../constants/index.ts";
+import { DEFAULT_DIRECTORIES, DEFAULT_FILES } from "../constants/index.ts";
 
 export type DevKitDirectorySource = "devkit" | ".devkit" | "custom";
 export type DevKitConfigSource = "folder" | "root";
@@ -44,9 +44,7 @@ function parseDevKitConfigMetadata(content: string): DevKitConfigMetadata | null
 	const settings = parseDocument(content, { uniqueKeys: false }).toJS({ mapAsMap: true });
 	if (!(settings instanceof Map)) return null;
 	const scalar = (value: unknown) => (value === undefined || typeof value === "object" ? null : String(value));
-	const directory = settings.get(
-		settings.has("devkit_directory") ? "devkit_directory" : LEGACY_CONFIG_KEYS.devkit_directory,
-	);
+	const directory = settings.get("devkit_directory");
 	return {
 		projectName: scalar(settings.get("project_name")),
 		devkitDirectory: normalizeProjectDevKitDirectory(scalar(directory)),

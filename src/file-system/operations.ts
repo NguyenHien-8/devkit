@@ -6,7 +6,7 @@ import lockfile from "proper-lockfile";
 import { isMap, isScalar, parseDocument as parseYamlDocument } from "yaml";
 import { localGit } from "../../shared/git.ts";
 import { trimmedValues } from "../../shared/text.ts";
-import { DEFAULT_DIRECTORIES, DEFAULT_FILES, DEFAULT_STATUSES, LEGACY_CONFIG_KEYS } from "../constants/index.ts";
+import { DEFAULT_DIRECTORIES, DEFAULT_FILES, DEFAULT_STATUSES } from "../constants/index.ts";
 import { moveWithoutReplacing } from "../core/archived-task-move.ts";
 import { findMilestoneRestoreConflict } from "../core/milestone-lifecycle.ts";
 import { attachMutationState } from "../core/mutation-state.ts";
@@ -3295,15 +3295,11 @@ ${description || `Milestone: ${title}`}`,
 		if (taskPrefix !== undefined) {
 			config.prefixes = { task: taskPrefix };
 		}
-		config.devkitDirectory = readString(
-			parsedMap.has("devkit_directory") ? "devkit_directory" : LEGACY_CONFIG_KEYS.devkit_directory,
-		);
+		config.devkitDirectory = readString("devkit_directory");
 
 		return {
 			projectName: config.projectName || (config.projects?.length ? basename(this.projectRoot) : ""),
-			dataVersion: readString(
-				parsedMap.has("devkit_data_version") ? "devkit_data_version" : LEGACY_CONFIG_KEYS.devkit_data_version,
-			),
+			dataVersion: readString("devkit_data_version"),
 			defaultAssignee: config.defaultAssignee,
 			defaultReporter: config.defaultReporter,
 			statuses: config.statuses || [...DEFAULT_STATUSES],

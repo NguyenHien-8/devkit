@@ -74,9 +74,8 @@ describe("DevKit 1.x first use", () => {
 		expect(await Promise.all([read(doc), read(task)])).toEqual(before);
 	});
 
-	for (const key of ["", "devkit_data_version", "backlog_data_version"]) {
-		const version = key ? `${key}: 2\n` : "";
-		it(`marks a project once even without record changes (${key || "versionless"})`, async () => {
+	for (const version of ["", "devkit_data_version: 2\n", "devkit_data_version: v2.0.1\n"]) {
+		it(`marks a project once even without record changes (${version.trim() || "versionless"})`, async () => {
 			await Bun.write(file("devkit/config.yml"), config + version);
 			await Bun.write(file("CLAUDE.md"), oldBlock);
 			const archived = "devkit/archive/tasks/task-2 - Shipped.md";
@@ -123,18 +122,15 @@ Keep our rules.
 		expect(await read("CLAUDE.md")).toBe(customized);
 	});
 
-	it.each(["devkit_data_version", "backlog_data_version"])(
-		"preserves a newer data version on startup and init (%s)",
-		async (key) => {
-			await Bun.write(file("devkit/config.yml"), `${config}${key}: v3.0.0\n`);
-			await Bun.write(file("AGENTS.md"), oldBlock);
-			await cli("task", "list", "--plain");
-			expect(await read("AGENTS.md")).toBe(oldBlock);
-			await cli("init", "Receipts", "--defaults", "--no-git");
-			expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ devkit_data_version: "v3.0.0" });
-			expect(await read("AGENTS.md")).toContain(currentVersion);
-		},
-	);
+	it.each(["v3.0.0", "v3.1.0"])("preserves a newer data version on startup and init (%s)", async (version) => {
+		await Bun.write(file("devkit/config.yml"), `${config}devkit_data_version: ${version}\n`);
+		await Bun.write(file("AGENTS.md"), oldBlock);
+		await cli("task", "list", "--plain");
+		expect(await read("AGENTS.md")).toBe(oldBlock);
+		await cli("init", "Receipts", "--defaults", "--no-git");
+		expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ devkit_data_version: version });
+		expect(await read("AGENTS.md")).toContain(currentVersion);
+	});
 
 	it("routes concurrent creates using the upgraded config and assigns the next IDs once", async () => {
 		await Bun.write(file("devkit/config.yml"), `${config}projects: [Checkout]\n`);
@@ -151,29 +147,28 @@ Keep our rules.
 		expect(tasks.map((task: { id: string }) => task.id)).toEqual(Array.from({ length: 11 }, (_, i) => `TASK-${i + 1}`));
 	});
 
-	it.each(["devkit_directory", "backlog_directory"])(
+	it.each([".devkit", "devkit-data"])(
 		"protects completed history on the first command in a root-config MCP project (%s)",
-		async (key) => {
+		async (folder) => {
 			const custom =
 				"# Project rules\nA quote: <!-- DEVKIT GUIDELINES START --> in prose.\n<!-- groma:start -->\nGroma\n<!-- groma:end -->\n";
 			await Bun.write(file("AGENTS.md"), custom);
-			await Bun.write(file("devkit.config.yml"), `${config}${key}: .devkit\n`);
+			await Bun.write(file("devkit.config.yml"), `${config}devkit_directory: ${folder}\n`);
 			const parked = finished.replaceAll("TASK-2", "TASK-3").replace("Released", "Open");
-			await Bun.write(file(".devkit/archive/tasks/task-2 - Shipped.md"), finished);
-			await Bun.write(file(".devkit/archive/tasks/task-3 - Parked.md"), parked);
+			await Bun.write(file(`${folder}/archive/tasks/task-2 - Shipped.md`), finished);
+			await Bun.write(file(`${folder}/archive/tasks/task-3 - Parked.md`), parked);
 			const deletion = await cli("task", "delete", "2").nothrow();
 			expect(deletion.exitCode).toBe(1);
 			expect(deletion.stderr.toString()).toContain("--force");
-			expect(await read(".devkit/completed/task-2 - Shipped.md")).toBe(finished);
-			expect(await read(".devkit/archive/tasks/task-3 - Parked.md")).toBe(parked);
+			expect(await read(`${folder}/completed/task-2 - Shipped.md`)).toBe(finished);
+			expect(await read(`${folder}/archive/tasks/task-3 - Parked.md`)).toBe(parked);
 			const upgraded = Bun.YAML.parse(await read("devkit.config.yml"));
-			expect(upgraded).toMatchObject({ devkit_data_version: "v2.0.2", devkit_directory: ".devkit" });
-			expect(upgraded).not.toHaveProperty("backlog_directory");
+			expect(upgraded).toMatchObject({ devkit_data_version: "v2.0.2", devkit_directory: folder });
 			expect(await read("AGENTS.md")).toBe(custom);
 			await cli("init", "Receipts", "--defaults", "--no-git");
 			expect(await read("AGENTS.md")).toStartWith(custom);
 			expect(await read("AGENTS.md")).toContain(currentVersion);
-			expect(await read(".devkit/completed/task-2 - Shipped.md")).toBe(finished);
+			expect(await read(`${folder}/completed/task-2 - Shipped.md`)).toBe(finished);
 		},
 	);
 

@@ -1,6 +1,5 @@
 import { isAbsolute } from "node:path";
 import type { ServerWebSocket } from "bun";
-import { LEGACY_INIT_FIELDS } from "../constants/legacy.ts";
 import { applyBrowserConfigUpdates } from "../core/config-schema.ts";
 import type { ContentStore } from "../core/content-store.ts";
 import {
@@ -1351,10 +1350,7 @@ export class BrowserProject {
 		try {
 			const body = await req.json();
 			const projectName = typeof body.projectName === "string" ? body.projectName.trim() : "";
-			// Older browser builds send the previous field names. Prefer the new pair when present.
-			const legacy = !Object.hasOwn(body, "devkitDirectory") && !Object.hasOwn(body, "devkitDirectorySource");
-			const directory = legacy ? body[LEGACY_INIT_FIELDS.devkitDirectory] : body.devkitDirectory;
-			const source = legacy ? body[LEGACY_INIT_FIELDS.devkitDirectorySource] : body.devkitDirectorySource;
+			const { devkitDirectory: directory, devkitDirectorySource: source } = body;
 			const devkitDirectory = typeof directory === "string" ? directory.trim() : undefined;
 			const devkitDirectorySource =
 				source === "devkit" || source === ".devkit" || source === "custom" ? source : undefined;

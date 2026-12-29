@@ -79,7 +79,7 @@
       "biome check --write --files-ignore-unknown=true"
     ]
   },
-  "author": "NguyenHien-8",
+  "author": "NguyenHien-8 (https://github.com/NguyenHien-8)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/NguyenHien-8/devkit.git"
@@ -113,7 +113,7 @@
   },
   "private": true,
   "contributors": [
-    "Alex Gavrilescu (https://github.com/MrLesk)"
+    "Alex Gavrilescu"
   ],
   "workspaces": [
     "engines/groma",

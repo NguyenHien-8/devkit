@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
 import { type Document, isCollection, isMap, isNode, isScalar, parseDocument, visit } from "yaml";
-import { LEGACY_CONFIG_KEYS } from "../constants/index.ts";
 import type { DevKitConfig } from "../types/index.ts";
 
 function commentsIn(value: unknown): string {
@@ -60,20 +59,8 @@ export function patchConfigValues(original: string | undefined, path: string, va
 		if (!document.contents) document.contents = document.createNode({});
 		if (!isMap(document.contents)) throw new Error("Expected a YAML mapping of settings.");
 		const mapping = document.contents;
-		// Rename in place so comments, anchors and formatting stay with the setting.
-		const updates = { ...values };
-		for (const [current, legacy] of Object.entries(LEGACY_CONFIG_KEYS)) {
-			if (!mapping.has(legacy)) continue;
-			if (mapping.has(current)) {
-				updates[legacy] = undefined;
-				continue;
-			}
-			for (const pair of mapping.items) {
-				if (isScalar(pair.key) && pair.key.value === legacy) pair.key.value = current;
-			}
-		}
 		const previous = document.toJS() as Record<string, unknown>;
-		for (const [key, value] of Object.entries(updates)) {
+		for (const [key, value] of Object.entries(values)) {
 			const pairs = mapping.items.filter((pair) => isScalar(pair.key) && pair.key.value === key);
 			const pair = pairs.at(-1);
 			let hasAlias = false;
@@ -113,7 +100,7 @@ export function patchConfigValues(original: string | undefined, path: string, va
 		// An owned anchor must neither disappear nor change a custom value through an alias.
 		const next = document.toJS() as Record<string, unknown>;
 		for (const [key, value] of Object.entries(previous)) {
-			if (!Object.hasOwn(updates, key) && !isDeepStrictEqual(value, next[key])) {
+			if (!Object.hasOwn(values, key) && !isDeepStrictEqual(value, next[key])) {
 				throw new Error(`The change would alter preserved setting "${key}" through a YAML reference.`);
 			}
 		}

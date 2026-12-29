@@ -1,5 +1,6 @@
 {
-  "upstream": "https://github.com/MrLesk/groma.md",
+  "upstream": "https://github.com/NguyenHien-8/devkit",
+  "sourceProject": "groma.md",
   "revision": "8cba988fcc95f113dd57ba042fc3e19962853b2a",
   "scannerHost": "1.0.0",
   "scanners": [

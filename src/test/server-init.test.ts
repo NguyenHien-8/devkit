@@ -33,12 +33,11 @@ describe("DevKitServer init endpoint", () => {
 
 	it.each([
 		{ devkitDirectory: "planning/current", devkitDirectorySource: "custom" },
-		{ backlogDirectory: "planning/current", backlogDirectorySource: "custom" },
+		{ devkitDirectory: " planning/current ", devkitDirectorySource: "custom" },
 		{
 			devkitDirectory: "planning/current",
 			devkitDirectorySource: "custom",
-			backlogDirectory: ".devkit",
-			backlogDirectorySource: ".devkit",
+			configLocation: "root",
 		},
 	])("accepts directory fields and reports the canonical project location (%j)", async (fields) => {
 		const server = new BrowserProject(TEST_DIR) as unknown as InitHandler;

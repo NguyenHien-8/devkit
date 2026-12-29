@@ -348,7 +348,9 @@ try {
 	await verifyScanner(scannerRoot);
 	const architectureGuide = await run([executable, "architecture", "agent-instructions", "devkit"], smokeRoot);
 	assert(architectureGuide.includes("devkit task edit"), "Missing embedded DevKit task guide");
-	assert(!/backlog\s+task/i.test(architectureGuide), "Embedded guide still uses the legacy task CLI");
+	for (const [, cli] of architectureGuide.matchAll(/(?:^|`)([\w.-]+)\s+task\s+(?:create|view|edit)\b/gm)) {
+		assert(cli === "devkit", "Embedded guide references an unexpected task CLI");
+	}
 	const map = await run([executable, "architecture", "view", "--plain"], smokeRoot);
 	assert(map.includes("Compiled Map"), "Architecture CLI failed to read the OKF project");
 	const plugins = await run([executable, "architecture", "plugin", "list", "--max-count", "1"], smokeRoot);

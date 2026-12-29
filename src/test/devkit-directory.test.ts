@@ -17,19 +17,19 @@ describe("resolveDevKitDirectory", () => {
 		await rm(testDir, { recursive: true, force: true });
 	});
 
-	it.each([true, false])("reads legacy settings and saves canonical keys (mixed: %s)", async (mixed) => {
+	it.each([
+		["current", "v3.0.0"],
+		["planning/data", "v2.0.2"],
+	])("preserves DevKit settings and custom keys (%s)", async (folder, version) => {
 		const path = join(testDir, "devkit.config.yml");
 		const settings = [
 			"project_name: Example",
-			...(mixed ? ["devkit_directory: current", "devkit_data_version: v3.0.0"] : []),
-			'backlog_directory: "legacy" # data folder',
-			"backlog_data_version: v2.0.2",
-			"task_prefix: back",
+			`devkit_directory: "${folder}" # data folder`,
+			`devkit_data_version: ${version}`,
+			"task_prefix: dev",
 			"custom: keep-me",
 		];
 		await writeFile(path, settings.join("\n"));
-		const folder = mixed ? "current" : "legacy";
-		const version = mixed ? "v3.0.0" : "v2.0.2";
 		expect(resolveDevKitDirectory(testDir).devkitDir).toBe(folder);
 		const fs = new FileSystem(testDir);
 		const config = await fs.loadConfig();
@@ -43,11 +43,9 @@ describe("resolveDevKitDirectory", () => {
 		expect(saved).toMatchObject({
 			devkit_directory: folder,
 			devkit_data_version: version,
-			task_prefix: "back",
+			task_prefix: "dev",
 			custom: "keep-me",
 		});
-		expect(saved).not.toHaveProperty("backlog_directory");
-		expect(saved).not.toHaveProperty("backlog_data_version");
 	});
 
 	it("prefers root devkit.config.yml with devkit_directory for custom folders", async () => {
@@ -64,16 +62,16 @@ describe("resolveDevKitDirectory", () => {
 		expect(resolution.configPath).toBe(join(testDir, "devkit.config.yml"));
 	});
 
-	it.each(["devkit_directory", "backlog_directory"])(
+	it.each(["planning/devkit-data", "custom"])(
 		"keeps root devkit.config.yml canonical when the configured directory does not exist yet (%s)",
-		async (key) => {
-			await writeFile(join(testDir, "devkit.config.yml"), `project_name: "Test"\n${key}: "planning/devkit-data"\n`);
+		async (folder) => {
+			await writeFile(join(testDir, "devkit.config.yml"), `project_name: "Test"\ndevkit_directory: "${folder}"\n`);
 
 			const resolution = resolveDevKitDirectory(testDir);
 			expect(resolution.source).toBe("custom");
 			expect(resolution.configSource).toBe("root");
-			expect(resolution.devkitDir).toBe("planning/devkit-data");
-			expect(resolution.devkitPath).toBe(join(testDir, "planning", "devkit-data"));
+			expect(resolution.devkitDir).toBe(folder);
+			expect(resolution.devkitPath).toBe(join(testDir, folder));
 			expect(resolution.configPath).toBe(join(testDir, "devkit.config.yml"));
 		},
 	);
