@@ -52724,6 +52724,9 @@ function changedEdit(original, values) {
   };
 }
 
+// shared/external-storage.ts
+var {lstatSync, readFileSync, realpathSync, statSync} = (() => ({}));
+
 // engines/groma/src/features/authoring/removable.ts
 var {existsSync} = (() => ({}));
 function relationshipRemovalBlocker(hasVirtualEnd, flowIds, hasStaleEnd = false) {
