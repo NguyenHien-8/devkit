@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Media queue
+status: stable
+groma:
+  id: media-queue
+  parent: media
+  code:
+    - scanner: typescript
+      file: src/catalog/media/queue.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/catalog/media/queue-1.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/catalog/media/queue-2.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/catalog/media/queue-3.ts
+      symbol: queue
+---
+
+Media queue of Media.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/catalog/media/queue.ts](../../../../../../src/catalog/media/queue.ts) | [src/catalog/media/worker.ts](../../../../../../src/catalog/media/worker.ts) | Calls worker | HTTP |
+| [src/catalog/media/queue.ts](../../../../../../src/catalog/media/queue.ts) | [src/catalog/media/scheduler.ts](../../../../../../src/catalog/media/scheduler.ts) | Reads scheduler | HTTP |

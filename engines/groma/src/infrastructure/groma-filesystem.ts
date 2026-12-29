@@ -20,7 +20,7 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
 
-import { gromaDirectories } from './architecture-location.ts'
+import { gromaDirectories, singleDirectory } from './architecture-location.ts'
 import { OKF_VERSION } from '../features/okf/okf-profile.ts'
 
 type AccessMode = 'read' | 'write'
@@ -150,10 +150,7 @@ function selectedDirectory(repositoryRoot: string): GromaDirectory | undefined {
       throw error
     }
   })
-  if (found.length > 1) {
-    throw new Error(`Both ${found.map(dir => dir + '/').join(' and ')} exist; keep one architecture directory`)
-  }
-  return found[0]
+  return singleDirectory(found)
 }
 
 function checkRelative(relative: string): void {

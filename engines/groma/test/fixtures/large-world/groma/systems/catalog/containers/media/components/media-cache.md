@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Media cache
+status: stable
+groma:
+  id: media-cache
+  parent: media
+  code:
+    - scanner: typescript
+      file: src/catalog/media/cache.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/catalog/media/cache-1.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/catalog/media/cache-2.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/catalog/media/cache-3.ts
+      symbol: cache
+---
+
+Media cache of Media.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/catalog/media/cache.ts](../../../../../../src/catalog/media/cache.ts) | [src/catalog/media/validator.ts](../../../../../../src/catalog/media/validator.ts) | Calls validator | HTTP |
+| [src/catalog/media/cache.ts](../../../../../../src/catalog/media/cache.ts) | [src/catalog/media/mapper.ts](../../../../../../src/catalog/media/mapper.ts) | Reads mapper | HTTP |

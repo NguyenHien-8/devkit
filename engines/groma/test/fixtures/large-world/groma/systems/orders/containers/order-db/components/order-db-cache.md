@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Order Db cache
+status: stable
+groma:
+  id: order-db-cache
+  parent: order-db
+  code:
+    - scanner: typescript
+      file: src/orders/order-db/cache.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/orders/order-db/cache-1.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/orders/order-db/cache-2.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/orders/order-db/cache-3.ts
+      symbol: cache
+---
+
+Order Db cache of Order Db.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/orders/order-db/cache.ts](../../../../../../src/orders/order-db/cache.ts) | [src/orders/order-db/validator.ts](../../../../../../src/orders/order-db/validator.ts) | Calls validator | HTTP |
+| [src/orders/order-db/cache.ts](../../../../../../src/orders/order-db/cache.ts) | [src/orders/order-db/mapper.ts](../../../../../../src/orders/order-db/mapper.ts) | Reads mapper | HTTP |

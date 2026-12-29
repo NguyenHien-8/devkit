@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Catalog Api queue
+status: stable
+groma:
+  id: catalog-api-queue
+  parent: catalog-api
+  code:
+    - scanner: typescript
+      file: src/catalog/catalog-api/queue.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/catalog/catalog-api/queue-1.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/catalog/catalog-api/queue-2.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/catalog/catalog-api/queue-3.ts
+      symbol: queue
+---
+
+Catalog Api queue of Catalog Api.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/catalog/catalog-api/queue.ts](../../../../../../src/catalog/catalog-api/queue.ts) | [src/catalog/catalog-api/worker.ts](../../../../../../src/catalog/catalog-api/worker.ts) | Calls worker | HTTP |
+| [src/catalog/catalog-api/queue.ts](../../../../../../src/catalog/catalog-api/queue.ts) | [src/catalog/catalog-api/scheduler.ts](../../../../../../src/catalog/catalog-api/scheduler.ts) | Reads scheduler | HTTP |

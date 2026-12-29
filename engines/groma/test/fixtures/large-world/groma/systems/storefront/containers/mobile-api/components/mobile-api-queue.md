@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Mobile Api queue
+status: stable
+groma:
+  id: mobile-api-queue
+  parent: mobile-api
+  code:
+    - scanner: typescript
+      file: src/storefront/mobile-api/queue.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/storefront/mobile-api/queue-1.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/storefront/mobile-api/queue-2.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/storefront/mobile-api/queue-3.ts
+      symbol: queue
+---
+
+Mobile Api queue of Mobile Api.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/storefront/mobile-api/queue.ts](../../../../../../src/storefront/mobile-api/queue.ts) | [src/storefront/mobile-api/worker.ts](../../../../../../src/storefront/mobile-api/worker.ts) | Calls worker | HTTP |
+| [src/storefront/mobile-api/queue.ts](../../../../../../src/storefront/mobile-api/queue.ts) | [src/storefront/mobile-api/scheduler.ts](../../../../../../src/storefront/mobile-api/scheduler.ts) | Reads scheduler | HTTP |

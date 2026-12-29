@@ -1,0 +1,33 @@
+---
+type: C4 Component
+title: Web App validator
+status: stable
+groma:
+  id: web-app-validator
+  parent: web-app
+  code:
+    - scanner: typescript
+      file: src/storefront/web-app/validator.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/storefront/web-app/validator-1.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/storefront/web-app/validator-2.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/storefront/web-app/validator-3.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/storefront/web-app/validator-4.ts
+      symbol: validator
+---
+
+Web App validator of Web App.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/storefront/web-app/validator.ts](../../../../../../src/storefront/web-app/validator.ts) | [src/storefront/web-app/mapper.ts](../../../../../../src/storefront/web-app/mapper.ts) | Calls mapper | HTTP |
+| [src/storefront/web-app/validator.ts](../../../../../../src/storefront/web-app/validator.ts) | [src/storefront/web-app/reader.ts](../../../../../../src/storefront/web-app/reader.ts) | Reads reader | HTTP |

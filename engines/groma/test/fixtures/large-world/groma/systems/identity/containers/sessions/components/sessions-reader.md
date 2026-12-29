@@ -1,0 +1,24 @@
+---
+type: C4 Component
+title: Sessions reader
+status: stable
+groma:
+  id: sessions-reader
+  parent: sessions
+  code:
+    - scanner: typescript
+      file: src/identity/sessions/reader.ts
+      symbol: reader
+    - scanner: typescript
+      file: src/identity/sessions/reader-1.ts
+      symbol: reader
+---
+
+Sessions reader of Sessions.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/identity/sessions/reader.ts](../../../../../../src/identity/sessions/reader.ts) | [src/identity/sessions/writer.ts](../../../../../../src/identity/sessions/writer.ts) | Calls writer | HTTP |
+| [src/identity/sessions/reader.ts](../../../../../../src/identity/sessions/reader.ts) | [src/identity/sessions/queue.ts](../../../../../../src/identity/sessions/queue.ts) | Reads queue | HTTP |

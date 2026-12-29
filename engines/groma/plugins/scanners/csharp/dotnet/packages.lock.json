@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Humanizer.Core": {
+        "type": "Direct",
+        "requested": "[3.0.10, )",
+        "resolved": "3.0.10",
+        "contentHash": "yZIhtw8sYuvsONzQbZxWpR60tMWYHXoo0DL6nyOqSFiU5POjBTSEyWFpTQtJEZuy+oqiYTXKXY/Mjx7KnqIQFw=="
+      },
+      "Microsoft.CodeAnalysis.Analyzers": {
+        "type": "Direct",
+        "requested": "[5.13.0, )",
+        "resolved": "5.13.0",
+        "contentHash": "FlGLBJKKn0KkzWjlsN2hRYk5E3i5LLMCmsPetUNbjgK1oQrN/3V1qOjF+lIgvon6qRV23uYEyw3mKYX7D8aF8A=="
+      },
+      "Microsoft.CodeAnalysis.CSharp.Workspaces": {
+        "type": "Direct",
+        "requested": "[5.13.0, )",
+        "resolved": "5.13.0",
+        "contentHash": "zih6Tc0puUn2+glrogyOXTYTNeK4CxVpzHRgRs22xwuCeCZbsVmtZdU7rSwk4PbvnMr5lqFmXOciQUFu/7r+cw==",
+        "dependencies": {
+          "Humanizer.Core": "2.14.1",
+          "Microsoft.CodeAnalysis.Analyzers": "5.9.0",
+          "Microsoft.CodeAnalysis.CSharp": "[5.13.0]",
+          "Microsoft.CodeAnalysis.Common": "[5.13.0]",
+          "Microsoft.CodeAnalysis.Workspaces.Common": "[5.13.0]",
+          "System.Composition": "10.0.10"
+        }
+      },
+      "System.Composition": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "7e+1gIoj8371AuWuRqlWNq7UgLCnfBtfkaaSM8+BNX/m+BKHgyzsuN+mN0dPtkuJzCXwCL0W4As8kJJKjyBdtg==",
+        "dependencies": {
+          "System.Composition.AttributedModel": "11.0.1",
+          "System.Composition.Convention": "11.0.1",
+          "System.Composition.Hosting": "11.0.1",
+          "System.Composition.Runtime": "11.0.1",
+          "System.Composition.TypedParts": "11.0.1"
+        }
+      },
+      "Microsoft.CodeAnalysis.Common": {
+        "type": "Transitive",
+        "resolved": "5.13.0",
+        "contentHash": "3Yh1eSLhMvki0prAEsJPJpp4dl+k3XrGpWwF9mc5aZXJmoHgnM72WoW8rRr+GpYe+L7+tw6mnI36PCR8Q8Fj+w==",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.Analyzers": "5.9.0"
+        }
+      },
+      "Microsoft.CodeAnalysis.CSharp": {
+        "type": "Transitive",
+        "resolved": "5.13.0",
+        "contentHash": "vMvpCybWy/IpjAwV9ADLBalQ/QWxwNlqCodFgqAqChdIqj/J17Nfr4upaQgmWrKZf5MsBc+RwWw7WPG9/T3EyQ==",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.Analyzers": "5.9.0",
+          "Microsoft.CodeAnalysis.Common": "[5.13.0]"
+        }
+      },
+      "Microsoft.CodeAnalysis.Workspaces.Common": {
+        "type": "Transitive",
+        "resolved": "5.13.0",
+        "contentHash": "hq7fHJ+Pag3g4Z+LaGiqHt8IofCVGRJSuGquWgUM+WYTOftF/p7i9MXvlYSc9PAQkS2PswdadvqRDxyO/qaYsg==",
+        "dependencies": {
+          "Humanizer.Core": "2.14.1",
+          "Microsoft.CodeAnalysis.Analyzers": "5.9.0",
+          "Microsoft.CodeAnalysis.Common": "[5.13.0]",
+          "System.Composition": "10.0.10"
+        }
+      },
+      "System.Composition.AttributedModel": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "K4u6lsMLaGIBdKUXvnq9F53lwmtW4rEGYbIaZCaCN48iXEowyAmls4V6RrdLVkfJ5x2+7fE0Ck9hcq5CcI9F5w=="
+      },
+      "System.Composition.Convention": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "mnISIbcSb+T2kVfAOmUcSvC70cIEeakoLd6WU6N+jgnF/IbzGqHOaf9D4GEUKsAdGLKNOkYV/SfKEkn9WpV5kg==",
+        "dependencies": {
+          "System.Composition.AttributedModel": "11.0.1"
+        }
+      },
+      "System.Composition.Hosting": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "zGhOYzxn6lhettZk8ZPkCEptLMAPKPt1owlNIrQAflSLbZgLHcns4QbQ6JhNAuW5UrHnSQA+H3uDFIhYvfgmTQ==",
+        "dependencies": {
+          "System.Composition.Runtime": "11.0.1"
+        }
+      },
+      "System.Composition.Runtime": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "q1cH+h9xDzc7x1GFKn6i4I0vNl+dmREIGQlhW0KBw5XpZmdExp9bsWB62n38r4/Q5YJ07tQbHXGKwVNPqFE81w=="
+      },
+      "System.Composition.TypedParts": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "A6n/XZ8AoFg9+tLFoDyi3TMhfkJHjz1AAetJv53MekF4ety1WWTfVvWK1Dt6uvGOx2JFkzrHbZx1BRtZDAdx8g==",
+        "dependencies": {
+          "System.Composition.AttributedModel": "11.0.1",
+          "System.Composition.Hosting": "11.0.1",
+          "System.Composition.Runtime": "11.0.1"
+        }
+      }
+    }
+  }
+}

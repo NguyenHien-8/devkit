@@ -1,0 +1,33 @@
+---
+type: C4 Component
+title: Search worker
+status: stable
+groma:
+  id: search-worker
+  parent: search
+  code:
+    - scanner: typescript
+      file: src/storefront/search/worker.ts
+      symbol: worker
+    - scanner: typescript
+      file: src/storefront/search/worker-1.ts
+      symbol: worker
+    - scanner: typescript
+      file: src/storefront/search/worker-2.ts
+      symbol: worker
+    - scanner: typescript
+      file: src/storefront/search/worker-3.ts
+      symbol: worker
+    - scanner: typescript
+      file: src/storefront/search/worker-4.ts
+      symbol: worker
+---
+
+Search worker of Search.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/storefront/search/worker.ts](../../../../../../src/storefront/search/worker.ts) | [src/storefront/search/scheduler.ts](../../../../../../src/storefront/search/scheduler.ts) | Calls scheduler | HTTP |
+| [src/storefront/search/worker.ts](../../../../../../src/storefront/search/worker.ts) | [src/storefront/search/metrics.ts](../../../../../../src/storefront/search/metrics.ts) | Reads metrics | HTTP |

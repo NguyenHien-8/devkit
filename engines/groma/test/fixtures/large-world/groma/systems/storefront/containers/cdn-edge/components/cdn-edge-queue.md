@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Cdn Edge queue
+status: stable
+groma:
+  id: cdn-edge-queue
+  parent: cdn-edge
+  code:
+    - scanner: typescript
+      file: src/storefront/cdn-edge/queue.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/storefront/cdn-edge/queue-1.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/storefront/cdn-edge/queue-2.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/storefront/cdn-edge/queue-3.ts
+      symbol: queue
+---
+
+Cdn Edge queue of Cdn Edge.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/storefront/cdn-edge/queue.ts](../../../../../../src/storefront/cdn-edge/queue.ts) | [src/storefront/cdn-edge/worker.ts](../../../../../../src/storefront/cdn-edge/worker.ts) | Calls worker | HTTP |
+| [src/storefront/cdn-edge/queue.ts](../../../../../../src/storefront/cdn-edge/queue.ts) | [src/storefront/cdn-edge/scheduler.ts](../../../../../../src/storefront/cdn-edge/scheduler.ts) | Reads scheduler | HTTP |

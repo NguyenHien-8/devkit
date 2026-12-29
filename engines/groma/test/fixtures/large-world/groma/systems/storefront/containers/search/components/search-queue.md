@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Search queue
+status: stable
+groma:
+  id: search-queue
+  parent: search
+  code:
+    - scanner: typescript
+      file: src/storefront/search/queue.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/storefront/search/queue-1.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/storefront/search/queue-2.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/storefront/search/queue-3.ts
+      symbol: queue
+---
+
+Search queue of Search.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/storefront/search/queue.ts](../../../../../../src/storefront/search/queue.ts) | [src/storefront/search/worker.ts](../../../../../../src/storefront/search/worker.ts) | Calls worker | HTTP |
+| [src/storefront/search/queue.ts](../../../../../../src/storefront/search/queue.ts) | [src/storefront/search/scheduler.ts](../../../../../../src/storefront/search/scheduler.ts) | Reads scheduler | HTTP |

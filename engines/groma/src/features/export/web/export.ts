@@ -7,7 +7,7 @@ import { loadAnnotatedArchitecture } from '../../../app/core.ts'
 import { GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
 import { compareArchitecture, ownedFiles, type SourceTexts } from '../../history/comparison.ts'
 import type { GitRevision } from '../../history/revisions.ts'
-import { readSourceTexts } from '../../history/snapshots.ts'
+import { readSourceTexts, withSourceSnapshots } from '../../history/snapshots.ts'
 import {
   planExportRevisions,
   readSnapshotOutlines,
@@ -58,8 +58,10 @@ async function snapshotView(
   sliceRevisions?: ReadonlyMap<string, string>,
 ): Promise<PublishedView> {
   if (map.project === null) throw new Error('No DevKit Architecture architecture in this snapshot')
-  const code = await readSnapshotOutlines(repositoryRoot, root, map.world, revision?.id ?? null, sliceRevisions)
-  const texts = await readSourceTexts(root, files)
+  const [code, texts] = await withSourceSnapshots(repositoryRoot, sliceRevisions ?? new Map(), roots => Promise.all([
+    readSnapshotOutlines(repositoryRoot, root, map.world, revision?.id ?? null, sliceRevisions, roots),
+    readSourceTexts(root, files, roots),
+  ]))
   const sources = Object.entries(texts).flatMap(([file, source]) => (
     source === undefined ? [] : [{ file, source: { source } }]
   ))

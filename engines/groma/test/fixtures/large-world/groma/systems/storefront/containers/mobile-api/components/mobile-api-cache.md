@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Mobile Api cache
+status: stable
+groma:
+  id: mobile-api-cache
+  parent: mobile-api
+  code:
+    - scanner: typescript
+      file: src/storefront/mobile-api/cache.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/storefront/mobile-api/cache-1.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/storefront/mobile-api/cache-2.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/storefront/mobile-api/cache-3.ts
+      symbol: cache
+---
+
+Mobile Api cache of Mobile Api.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/storefront/mobile-api/cache.ts](../../../../../../src/storefront/mobile-api/cache.ts) | [src/storefront/mobile-api/validator.ts](../../../../../../src/storefront/mobile-api/validator.ts) | Calls validator | HTTP |
+| [src/storefront/mobile-api/cache.ts](../../../../../../src/storefront/mobile-api/cache.ts) | [src/storefront/mobile-api/mapper.ts](../../../../../../src/storefront/mobile-api/mapper.ts) | Reads mapper | HTTP |

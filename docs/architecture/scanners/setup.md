@@ -1,0 +1,187 @@
+# Project plugin settings
+
+[`config.json`](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/config.md) lists the project's plugins; its page explains how a colleague
+restores them. This page covers the plugins screen and scanner setup.
+
+Open **Plugins** from the groma.md splash screen (`s`), or on a project's own map
+with `Shift+S` in the terminal or **Settings → Plugins** in the web toolbar; a combined
+superproject map has none.
+`devkit architecture scanner settings` opens the same terminal
+screen; without a terminal it prints the shared settings snapshot as JSON.
+
+Within **Scanners**, the screen groups **Installed**, **Missing on this computer**,
+and **Recommended**. **Work sources** lists Backlog.md: listed, or offered with **Install**. Empty groups are hidden. Search filters the list by
+scanner name, package or technology. Web rows keep the scanner name, version,
+origin and available action together. **Matching files** expands the source
+detection evidence; **Scanner details** reveals diagnostics for failures.
+The web offers bulk installation when a group has multiple installable scanners. A single
+recommendation has one **Install** button; multiple recommendations also offer
+**Install all**.
+A warning appears only when scanning needs attention and opens the affected
+scanner in Settings. Potential duplicates belong to the separate Project review.
+
+**Install** selects a published stable release for this groma.md version and
+computer, saves its exact version, and scans. **Install recommended scanners**
+performs that flow for all current recommendations. **Install missing plugins**
+selects the newest compatible releases of configured npm scanners, restores
+other missing plugins, and scans. Both actions keep successful installations if
+another package fails; Retry attempts the remaining work.
+
+Scans and live maps start immediately with installed scanners. The project's
+`automaticUpdates` setting defaults to `true`; **Automatic updates** in Plugins
+(web checkbox or terminal `t`) changes it. Opening Plugins rechecks in the
+background without waiting for the registry. `false` disables background
+updates and their follow-up scan. npm update checks run in the background; offline use keeps the installed versions working. Once
+updates finish, Groma records their versions and runs the normal scan again, so
+the open map refreshes through its existing architecture watcher. Project
+settings and include/exclude lists stay unchanged. File edits alone do not
+check npm.
+
+**Add plugin** accepts a package name, exact npm version, Git source or local
+package path. Bare names use the same published-release selection. For a missing
+local package, restore its directory. **Remove from project** keeps saved
+architecture. For npm scanners, **Update** installs the newest compatible stable
+release and saves its exact version. Opening web settings checks for newer
+compatible releases and shows the installed and available versions with **Update**
+on the row. The button installs that shown version. An available upgrade does not
+raise a scan warning. Update check errors appear in Details without changing scan
+readiness. **Remove from project** and **Choose version** are in Details.
+**Choose version** selects an exact version of the same package. With
+`automaticUpdates` enabled, background updates can replace it. Git updates
+require a tag or commit in the same repository and keep that revision.
+
+Release selection and download both use the package manager built into groma.md,
+so they follow the same npm settings. They read the default registry
+(`registry=`), a scope's registry (`@scope:registry=`) and registry tokens
+(`//host/:_authToken=`) from the `.npmrc` in your home directory, and the
+`npm_config_registry` environment variable. A proxy comes from the `HTTP_PROXY`
+and `HTTPS_PROXY` environment variables, including credentials in the proxy URL.
+The `proxy` and `https-proxy` keys of `.npmrc` are not read, and neither is a
+`.npmrc` inside the project. The package manager also decides which certificates
+to trust. A private certificate can come from `cafile=` in the `.npmrc` in your
+home directory, `NODE_EXTRA_CA_CERTS`, or the operating system.
+
+Git scanner sources and Git dependencies use native Git settings unchanged, including
+CA files and directories, certificate verification, HTTPS and HTTP proxies, URL
+rewrites and authentication. Groma does not replace Git trust stores or block
+HTTPS proxies. Maintain Git and its trust store in the environment that runs it.
+
+The CLI uses the same release selection:
+
+```sh
+devkit architecture plugin update typescript
+devkit architecture plugin update typescript @groma/scanner-typescript
+devkit architecture plugin update typescript @groma/scanner-typescript@0.1.2
+```
+
+Scanners validate project requirements when scanning. A failed scanner shows its
+error and **Retry** after fixing the problem. Download and release-selection
+failures show the affected package, the next step and **Retry installation**.
+Full error output is available inline through Details; the web shows **Needs
+attention** on the row and keeps the full diagnostic in **Error details**. groma.md does
+not install project dependencies or development tools on the user's behalf.
+
+In the terminal, `i` installs recommended scanners, `m` installs missing plugins,
+and `r` retries a failed installation. `/` edits search, Enter keeps the filter, and Escape clears it
+while editing. `d` toggles details; Page Up/Down scrolls the open details or moves
+through the list. Web details expand inside the selected row.
+
+A warning means no available selection matches detected source projects. A quiet
+hint means some detected technology support is missing or its project match is unknown. Actual
+scanner failures show their error. No detected source project is neutral, so a
+project used only to read saved or hand-written architecture needs no scanners.
+Unknown metadata or compatibility remains unknown; a match never promises complete
+architecture coverage. Official and third-party plugins use the same rules.
+
+The live session starts its source watch before the first scan. Edits made during
+that scan wait for the current batch to finish.
+The live session watches relevant source declarations through the scanner adapter,
+including with no scanner selected so new projects can appear in settings. Only
+installed project selections without known metadata incompatibilities execute scans.
+An incompatible groma.md API version blocks the plugin before its
+code is loaded, including preparation checks. Settings show the reason; other
+eligible scanners can still run. An empty observation set does not
+write architecture. Missing packages do not prevent available scanners from
+running. Partial scans keep Code and relationships from absent scanners, including
+relationships that need several scanners. An active scanner failure keeps that scanner's
+saved result while successful scanners update theirs. Each failed scanner shows
+its own error. Setup reports readiness problems and continues to the scan. Package changes and exclusion lists update
+subscriptions without restarting. Architecture and Backlog updates have separate
+subscriptions.
+
+## Initialization and command-line setup
+
+`devkit architecture init` reviews scanner support before its first scan. The terminal shows
+project declarations, evidence locations, package availability, and coverage
+gaps, then offers the installable packages in one selection. In DevKit Browser,
+select the project in **Projects** and enable Architecture. Review scanner
+installation separately for each project. Check installed versions with
+`devkit architecture plugin list` and retry missing packages with
+`devkit architecture plugin install`.
+
+Run the journey again after project technologies change:
+
+```sh
+devkit architecture scanner setup
+```
+
+Setup adds only selected scanners. `config.json` in the selected architecture
+directory records their resolved package versions; background checks refresh npm
+selections automatically when enabled. Disable an existing scanner explicitly with
+`devkit architecture plugin remove <id>`.
+
+## Package availability and project readiness
+
+`devkit architecture scanner discover` reads declarations and reports project matches and official candidates;
+it does not run plugins or install anything. Detection offers a package name.
+Install resolves a published release for groma.md and this computer; the scanner
+then validates source inputs and language support.
+
+`devkit architecture plugin list` reports whether each listed plugin is on this computer without executing scanner code. `devkit architecture scanner check` separately loads
+enabled plugins and runs their source-readiness checks:
+
+- `ready`: the source-readiness check passed; the scan can still report a
+  syntax or analysis error.
+- `blocked`: scanner assets or supported source inputs are missing or invalid. The
+  plugin's concrete instructions are printed and the command fails.
+- `unchecked`: the plugin has no readiness hook. It remains enabled and its
+  scan establishes whether the project is supported.
+
+Java and C# check their bundled workers and runtimes plus source project
+inputs. Framework scanners use their own compiler tools. A supported fresh
+checkout needs no installed project dependencies, build output, or separately
+installed language SDK. Missing external types remain unresolved facts.
+
+If scanner assets are missing, reinstall the scanner package. Correct invalid
+source or unsupported configuration according to its diagnostic. Failed scanners
+retain their saved evidence while successful scanners update architecture.
+Missing or unselected packages do not prevent other selections from running.
+
+## Noninteractive use
+
+Without a terminal, initialization and `devkit architecture scanner setup` report the
+proposal and readiness without asking for input or installing packages.
+`devkit architecture scanner setup --no-interactive` requests this behavior explicitly.
+Discovery can also run before initialization in an existing Git repository:
+
+```sh
+devkit architecture scanner discover --json
+devkit architecture init 'My project' --directory groma
+devkit architecture scanner setup --no-interactive
+```
+
+Install a scanner with `devkit architecture plugin add <package>`; it selects a published
+compatible release. For a project whose scanner configuration is already
+committed, CI prepares the current npm scanners and checks them with:
+
+```sh
+devkit architecture plugin install
+devkit architecture scanner check
+devkit architecture scan
+```
+
+Local scanner paths remain available for development through `plugin add`;
+they do not establish that an official public release exists.
+Restoring also checks local selections and fails with the missing directory
+when one is unavailable. To share a local scanner with colleagues, commit its
+runnable package and select a path relative to the repository.

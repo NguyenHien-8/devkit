@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Web App cache
+status: stable
+groma:
+  id: web-app-cache
+  parent: web-app
+  code:
+    - scanner: typescript
+      file: src/storefront/web-app/cache.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/storefront/web-app/cache-1.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/storefront/web-app/cache-2.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/storefront/web-app/cache-3.ts
+      symbol: cache
+---
+
+Web App cache of Web App.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/storefront/web-app/cache.ts](../../../../../../src/storefront/web-app/cache.ts) | [src/storefront/web-app/validator.ts](../../../../../../src/storefront/web-app/validator.ts) | Calls validator | HTTP |
+| [src/storefront/web-app/cache.ts](../../../../../../src/storefront/web-app/cache.ts) | [src/storefront/web-app/mapper.ts](../../../../../../src/storefront/web-app/mapper.ts) | Reads mapper | HTTP |

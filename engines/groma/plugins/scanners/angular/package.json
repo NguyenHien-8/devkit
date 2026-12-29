@@ -1,0 +1,64 @@
+{
+  "name": "@groma/scanner-angular",
+  "version": "0.2.9",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "groma": {
+    "scanner": {
+      "id": "angular",
+      "entry": "./src/index.ts",
+      "include": [
+        "**/*.ts",
+        "**/*.html",
+        "**/*.css",
+        "**/*.scss",
+        "**/*.sass",
+        "**/*.less",
+        "**/*.styl",
+        "**/tsconfig*.json",
+        "**/package.json",
+        "**/angular.json",
+        "**/project.json",
+        "**/nx.json"
+      ],
+      "exclude": [
+        "*.spec.ts",
+        "*.test.ts",
+        ".angular/",
+        "node_modules/",
+        "dist/",
+        "build/",
+        "coverage/"
+      ],
+      "discovery": {
+        "technologies": [
+          "angular"
+        ],
+        "rules": [
+          {
+            "type": "dependency",
+            "files": [
+              "**/package.json"
+            ],
+            "technology": "angular",
+            "kind": "framework",
+            "package": "@angular/core"
+          }
+        ],
+        "compatibility": {
+          "groma": ">=0.5.0"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@angular/compiler": "22.3.3",
+    "@groma/scanner": "workspace:*",
+    "typescript": "6.0.3"
+  },
+  "devDependencies": {
+    "@angular/core": "22.3.3"
+  },
+  "description": "Complementary Angular framework evidence with its own compatible TypeScript tooling."
+}

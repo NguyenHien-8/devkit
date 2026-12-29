@@ -162,7 +162,43 @@ worker, check both the source URL and the standalone build entry in
 
 ### Updating the embedded architecture engine
 
-For an explicitly chosen upstream update, run `bun scripts/architecture/sync-architecture.ts ../groma.md` against a local Git checkout to verify the pinned catalog and upstream test suites. The sync script maps only the upstream import paths to their local modules before comparing test content. To preview an update, append `--revision=<full-commit-sha>`. Review the upstream runtime diff and scanner host version, then repeat with `--write` to update the selected metadata, tests and pin. Integrate runtime changes separately to preserve DevKit adapters. Run the full CI test profile and compiled smoke checks before committing. The host compatibility version tracks the upstream engine independently of the DevKit release.
+### Building scanner packages
+
+DevKit reads the 26 first-party manifests at startup. Scanner code runs on demand.
+The optional build workspace has its own frozen Bun lock and shares the engine SDK.
+From the DevKit checkout, build only the packages needed for this host.
+
+```sh
+bun install --frozen-lockfile --linker=isolated
+bun install --cwd engines/groma/plugins --ignore-scripts --frozen-lockfile --linker=isolated
+bun run --cwd engines/groma/plugins typecheck
+bun run --cwd engines/groma/plugins build php javascript
+```
+
+From the target project run `devkit architecture plugin add /absolute/path/to/engines/groma/plugins/dist/php`,
+then `devkit architecture scanner check` and `devkit architecture scan`.
+Keep local package directories available. Only install trusted code.
+See the [scanner inventory and limitations](../architecture/scanners/index.md).
+The `scanners` job in [CI](../../.github/workflows/ci.yml) lists the native toolchains,
+builds all host packages with `build --all`, runs the .NET tests and sets the package paths
+for `bun run --cwd engines/groma/plugins test`. No sibling checkout is used.
+
+### Updating the upstream baseline
+
+`engines/groma/src/upstream.json` pins the reviewed Groma inputs, scanner host version,
+experimental IDs and suite exclusions. The DevKit version is independent.
+Run `bun scripts/architecture/sync-architecture.ts ../groma.md` only for upstream maintenance.
+It checks the scanner tree, fixtures, license, compiler patch and C# packager with path adaptations,
+checks six ported suites by content and accounts for the other suites by name.
+A suite name does not prove equivalent assertions. The exclusions cover standalone launch,
+onboarding, Backlog, publishing and upstream tooling. DevKit retains its project manager,
+work source, CLI and browser. Run the adapted tests and compare scanner evidence,
+ownership, relationships and rendered models on identical input bytes before claiming parity.
+
+Preview a candidate with `--revision=<full-commit-sha>`. Review source and host changes,
+adapt runtime and tests, then apply reviewed inputs with `--write`. Check dependency locks,
+catalog, documentation, package assets and test differences manually. Run the full CI profile
+and compiled smoke checks before committing.
 
 ## Repository and data boundaries
 

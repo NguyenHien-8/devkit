@@ -1,3 +1,5 @@
+import { externalWorkspace, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
+import { atRevision } from './snapshots.ts'
 import { commaValues } from '../../../../../shared/text.ts'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -82,12 +84,10 @@ export async function resolveSupergraphSliceRevision(
   sliceKey: string | undefined,
 ): Promise<ResolvedSliceRevision> {
   if (tree === undefined || sliceKey === undefined || sliceKey === 'root') {
-    return { targetRoot: repositoryRoot, revision: superRevision, isolateGitEnv: false }
+    return { targetRoot: scanSource(repositoryRoot), revision: superRevision, isolateGitEnv: Boolean(sourceBinding(repositoryRoot)) }
   }
   const slice = findRecordProject(tree, sliceKey)
-  if (slice === undefined) {
-    return { targetRoot: repositoryRoot, revision: superRevision, isolateGitEnv: false }
-  }
+  if (slice === undefined) throw new Error(`Unknown project: ${sliceKey}`)
   if (superRevision === null) {
     return { targetRoot: slice.root, revision: null, isolateGitEnv: true }
   }
@@ -151,7 +151,7 @@ async function resolveExportOutlineFiles(
   const cacheKey = sliceKey ?? 'root'
   const pinned = sliceRevisions?.get(cacheKey)
   const resolved = pinned !== undefined
-    ? { targetRoot: liveSliceRoot, revision: pinned, isolateGitEnv: sliceKey !== undefined }
+    ? { targetRoot: scanSource(liveSliceRoot), revision: pinned, isolateGitEnv: true }
     : await resolveSupergraphSliceRevision(liveRepositoryRoot, liveTree, defaultRevision, sliceKey)
   return outlineSliceSourceFiles(liveSliceRoot, resolved).catch(() => [])
 }
@@ -163,6 +163,7 @@ export async function readSnapshotOutlines(
   world: AnnotatedArchitectureModel,
   defaultRevision: string | null,
   sliceRevisions?: ReadonlyMap<string, string>,
+  sources?: ReadonlyMap<string, string>,
 ): Promise<{ element: string; files: CodeFile[] }[]> {
   const snapshotTree = await superprojectTreeIfConfigured(snapshotRoot)
   const liveTree = snapshotTree === undefined ? undefined : await superprojectTreeIfConfigured(liveRepositoryRoot)
@@ -180,7 +181,7 @@ export async function readSnapshotOutlines(
     }
     const localFiles = await readSnapshotCodeStructure(
       resolveSliceRoot(liveTree, liveRepositoryRoot, sliceKey),
-      resolveSliceRoot(snapshotTree, snapshotRoot, sliceKey),
+      sources?.get(resolveSliceRoot(liveTree, liveRepositoryRoot, sliceKey)) ?? resolveSliceRoot(snapshotTree, snapshotRoot, sliceKey),
       localSliceGraph(world, sliceKey),
       element.representationId,
       await filesPromise,
@@ -262,12 +263,15 @@ async function resolveOptionalNodeRevision(
   isolateGitEnv: boolean,
 ): Promise<GitRevision | undefined> {
   const hasOwnGitMarker = existsSync(path.join(nodeRoot, '.git')) || (!isolateGitEnv && Boolean(process.env.GIT_DIR))
-  const hasGit = hasOwnGitMarker && await hasGitCommits(nodeRoot, isolateGitEnv)
-  if (!hasGit) {
-    if (explicitRef !== undefined) throw new Error(`Project "${nodeKey}" has no Git commits to export`)
-    return undefined
+  if (hasOwnGitMarker) {
+    try {
+      return await readGitRevision(nodeRoot, explicitRef ?? fallbackRef, isolateGitEnv)
+    } catch (error) {
+      if (await hasGitCommits(nodeRoot, isolateGitEnv)) throw error
+    }
   }
-  return readGitRevision(nodeRoot, explicitRef ?? fallbackRef, isolateGitEnv)
+  if (explicitRef !== undefined) throw new Error(`Project "${nodeKey}" has no Git commits to export`)
+  return undefined
 }
 
 function synthesizeTupleRevision(
@@ -297,12 +301,12 @@ async function resolveProjectTuple(
   const entries = spec.entries ?? new Map<string, string>()
   assertKnownSpecProjects(entries, tree)
   const fallbackRef = spec.bare ?? 'HEAD'
-  const rootRevision = await resolveOptionalNodeRevision(repositoryRoot, 'root', entries.get('root'), fallbackRef, false)
+  const rootRevision = await resolveOptionalNodeRevision(repositoryRoot, 'root', entries.get('root'), fallbackRef, externalWorkspace(repositoryRoot))
 
   const projectRevisions = new Map<string, { project: MountedProject; revision: GitRevision }>()
   for (const project of tree.allProjects) {
     if (!project.found) throw new Error(`Folder not found: ${project.root}`)
-    const resolved = await resolveOptionalNodeRevision(project.root, project.key, entries.get(project.key), fallbackRef, true)
+    const resolved = await resolveOptionalNodeRevision(scanSource(project.root), project.key, entries.get(project.key), fallbackRef, true)
     if (resolved !== undefined) projectRevisions.set(project.key, { project, revision: resolved })
   }
   if (rootRevision === undefined && projectRevisions.size === 0) {
@@ -359,8 +363,8 @@ async function withMaterializedTuple<T>(
 function singleRevisionSide(repositoryRoot: string, revision: GitRevision | null): MaterializedExportSide {
   return {
     revision,
-    sliceRevisions: new Map(),
-    withSnapshot: load => revision === null ? load(repositoryRoot) : withGitRevision(repositoryRoot, revision.id, load),
+    sliceRevisions: revision && sourceBinding(repositoryRoot) ? new Map([['root', revision.id]]) : new Map(),
+    withSnapshot: load => atRevision(repositoryRoot, revision, load),
   }
 }
 
@@ -375,7 +379,7 @@ function tupleRevisionSide(
   return {
     revision: tuple.revision,
     sliceRevisions,
-    withSnapshot: load => withMaterializedTuple(repositoryRoot, tree, tuple, load),
+    withSnapshot: load => externalWorkspace(repositoryRoot) ? load(repositoryRoot) : withMaterializedTuple(repositoryRoot, tree, tuple, load),
   }
 }
 
@@ -384,11 +388,12 @@ async function planBareCommitExport(
   toRef: string,
   fromRef?: string,
 ): Promise<ExportRevisionPlan> {
-  const to = await readGitRevision(repositoryRoot, toRef)
+  const source = scanSource(repositoryRoot)
+  const to = await readGitRevision(source, toRef, source !== repositoryRoot)
   if (fromRef === undefined) return { revisions: [to], to: singleRevisionSide(repositoryRoot, to) }
-  const from = await readGitRevision(repositoryRoot, fromRef)
+  const from = await readGitRevision(source, fromRef, source !== repositoryRoot)
   if (from.id === to.id) throw new Error('Choose two different commits')
-  const [older, newer] = await olderFirst(repositoryRoot, from, to)
+  const [older, newer] = await olderFirst(source, from, to, source !== repositoryRoot)
   return {
     revisions: [older, newer],
     from: singleRevisionSide(repositoryRoot, older),
@@ -428,11 +433,13 @@ export async function planExportRevisions(
     return planBareCommitExport(repositoryRoot, toSpec.bare!, fromSpec?.bare)
   }
 
-  const toTuple = await resolveProjectTuple(repositoryRoot, superTree, toSpec)
-  if (fromSpec === undefined) {
+  const [toTuple, fromTuple] = await Promise.all([
+    resolveProjectTuple(repositoryRoot, superTree, toSpec),
+    fromSpec && resolveProjectTuple(repositoryRoot, superTree, fromSpec),
+  ])
+  if (fromTuple === undefined) {
     return { revisions: [toTuple.revision], to: tupleRevisionSide(repositoryRoot, superTree, toTuple) }
   }
-  const fromTuple = await resolveProjectTuple(repositoryRoot, superTree, fromSpec)
   if (fromTuple.revision.id === toTuple.revision.id) {
     throw new Error('Choose two different commits')
   }

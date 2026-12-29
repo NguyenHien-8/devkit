@@ -1,3 +1,4 @@
+import { gitEnvironment } from '../../../../infrastructure/git-environment.ts'
 import { requireObject as object } from '@groma/scanner'
 import { parseScannerDiscovery, type ScannerDiscoveryMetadata } from '@groma/scanner'
 import { createHash } from 'node:crypto'
@@ -202,7 +203,7 @@ async function installNpmScanner(
 
 async function git(directory: string, ...args: string[]): Promise<string> {
   const child = Bun.spawn(['git', ...args], {
-    cwd: directory, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    cwd: directory, env: { ...gitEnvironment(true), GIT_TERMINAL_PROMPT: '0' },
     stdout: 'pipe', stderr: 'pipe', stdin: 'ignore',
   })
   const [code, stdout, stderr] = await Promise.all([

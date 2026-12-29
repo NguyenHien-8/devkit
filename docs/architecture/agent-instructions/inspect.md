@@ -11,6 +11,8 @@ add descriptions, actors, flows, groups, or relationship rows.
 
 ## Commands
 
+Run `devkit architecture view --changed` for changes since HEAD or append two commits in chronological order. External maps retain current ownership across source revisions.
+
 These examples assume a non-interactive shell. When either input or output
 is redirected, `devkit architecture view` prints plain text without scanning. In an
 interactive terminal, use `--plain` for the same result. Otherwise a bare

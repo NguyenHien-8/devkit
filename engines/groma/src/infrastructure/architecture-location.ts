@@ -15,3 +15,10 @@ export function architectureRootOf(filename: string): string {
 export function relativeToGromaRoot(filename: string): string {
   return filename.slice(architectureRootOf(filename).length + 1)
 }
+
+export function singleDirectory(found: readonly (typeof gromaDirectories[number])[]) {
+  if (found.length > 1) {
+    throw new Error(`Both ${found.map(dir => dir + '/').join(' and ')} exist; keep one architecture directory`)
+  }
+  return found[0]
+}

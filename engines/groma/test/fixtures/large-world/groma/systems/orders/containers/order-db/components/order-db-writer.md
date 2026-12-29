@@ -1,0 +1,27 @@
+---
+type: C4 Component
+title: Order Db writer
+status: stable
+groma:
+  id: order-db-writer
+  parent: order-db
+  code:
+    - scanner: typescript
+      file: src/orders/order-db/writer.ts
+      symbol: writer
+    - scanner: typescript
+      file: src/orders/order-db/writer-1.ts
+      symbol: writer
+    - scanner: typescript
+      file: src/orders/order-db/writer-2.ts
+      symbol: writer
+---
+
+Order Db writer of Order Db.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/orders/order-db/writer.ts](../../../../../../src/orders/order-db/writer.ts) | [src/orders/order-db/queue.ts](../../../../../../src/orders/order-db/queue.ts) | Calls queue | HTTP |
+| [src/orders/order-db/writer.ts](../../../../../../src/orders/order-db/writer.ts) | [src/orders/order-db/worker.ts](../../../../../../src/orders/order-db/worker.ts) | Reads worker | HTTP |

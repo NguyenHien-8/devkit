@@ -1,3 +1,4 @@
+import { gitEnvironment } from './git-environment.ts'
 import { scanSource, inside } from '../../../../shared/external-storage.ts'
 import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import path from 'node:path'
@@ -12,7 +13,7 @@ export async function repositoryListing(repositoryRoot: string, useGitignore = t
   const external = source !== repositoryRoot
   const child = Bun.spawn([
     'git', '-C', source, 'ls-files', '-z', '--cached', '--others', ...(useGitignore ? ['--exclude-standard'] : []),
-  ], { stdout: 'pipe', stderr: 'pipe' })
+  ], { env: gitEnvironment(external), stdout: 'pipe', stderr: 'pipe' })
   const [code, stdout, stderr] = await Promise.all([
     child.exited, new Response(child.stdout).text(), new Response(child.stderr).text(),
   ])
@@ -25,7 +26,9 @@ export async function repositoryListing(repositoryRoot: string, useGitignore = t
     const entry = lstatSync(location, { throwIfNoEntry: false })
     if (!entry) return false
     if (external) return !entry.isSymbolicLink() && inside(physicalRoot, realpathSync(location))
-    return !entry.isSymbolicLink()
-      || (existsSync(location) && !files.has(path.relative(physicalRoot, realpathSync(location)).split(path.sep).join('/')))
+    if (!entry.isSymbolicLink()) return true
+    if (!existsSync(location)) return false
+    const target = path.relative(physicalRoot, realpathSync(location))
+    return !files.has(target.split(path.sep).join('/'))
   }).sort()
 }

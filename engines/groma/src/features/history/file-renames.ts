@@ -1,20 +1,13 @@
+import { gitEnvironment } from '../../infrastructure/git-environment.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-
-function isolatedGitEnv(): NodeJS.ProcessEnv {
-  const env = { ...process.env }
-  delete env.GIT_DIR
-  delete env.GIT_WORK_TREE
-  delete env.GIT_INDEX_FILE
-  return env
-}
 
 async function runGit(repositoryRoot: string, args: readonly string[]): Promise<string | undefined> {
   const child = Bun.spawn(['git', '-C', repositoryRoot, ...args], {
     stdout: 'pipe',
     stderr: 'ignore',
     stdin: 'ignore',
-    env: { ...isolatedGitEnv(), GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1' },
+    env: { ...gitEnvironment(true), GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1' },
   })
   const [code, stdout] = await Promise.all([child.exited, new Response(child.stdout).text()])
   return code === 0 ? stdout : undefined

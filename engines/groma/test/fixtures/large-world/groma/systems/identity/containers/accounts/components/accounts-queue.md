@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Accounts queue
+status: stable
+groma:
+  id: accounts-queue
+  parent: accounts
+  code:
+    - scanner: typescript
+      file: src/identity/accounts/queue.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/identity/accounts/queue-1.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/identity/accounts/queue-2.ts
+      symbol: queue
+    - scanner: typescript
+      file: src/identity/accounts/queue-3.ts
+      symbol: queue
+---
+
+Accounts queue of Accounts.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/identity/accounts/queue.ts](../../../../../../src/identity/accounts/queue.ts) | [src/identity/accounts/worker.ts](../../../../../../src/identity/accounts/worker.ts) | Calls worker | HTTP |
+| [src/identity/accounts/queue.ts](../../../../../../src/identity/accounts/queue.ts) | [src/identity/accounts/scheduler.ts](../../../../../../src/identity/accounts/scheduler.ts) | Reads scheduler | HTTP |

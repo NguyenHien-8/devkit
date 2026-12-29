@@ -1,0 +1,27 @@
+---
+type: C4 Component
+title: Auth session
+status: stable
+groma:
+  id: auth-session
+  parent: auth
+  code:
+    - scanner: typescript
+      file: src/identity/auth/session.ts
+      symbol: session
+    - scanner: typescript
+      file: src/identity/auth/session-1.ts
+      symbol: session
+    - scanner: typescript
+      file: src/identity/auth/session-2.ts
+      symbol: session
+---
+
+Auth session of Auth.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/identity/auth/session.ts](../../../../../../src/identity/auth/session.ts) | [src/identity/auth/cache.ts](../../../../../../src/identity/auth/cache.ts) | Calls cache | HTTP |
+| [src/identity/auth/session.ts](../../../../../../src/identity/auth/session.ts) | [src/identity/auth/validator.ts](../../../../../../src/identity/auth/validator.ts) | Reads validator | HTTP |

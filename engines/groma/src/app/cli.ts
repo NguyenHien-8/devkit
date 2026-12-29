@@ -56,8 +56,15 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     return door === 'ready'
   }
 
-  async function openTerminalView(target: string | undefined, plain: boolean, window: ListWindow): Promise<void> {
+  async function openTerminalView(target: string | undefined, plain: boolean, window: ListWindow, changed?: true | string[]): Promise<void> {
     const root = await resolveCommandRoot(process.cwd(), selectedInOption())
+    if (changed !== undefined) {
+      const commits = changed === true ? [] : changed
+      if (target || commits.length > 2) throw new Error('Use devkit architecture view --changed with zero, one or two commits.')
+      const { renderPlainChanges } = await import('../features/visualization/cli/plain-world.ts')
+      console.log(await renderPlainChanges(root, window, commits[0], commits[1]))
+      return
+    }
     if (!await continueWhenReady(root, target === undefined && !plain)) return
     if (target) {
       const { renderPlainRecord } = await import('../features/visualization/cli/plain-world.ts')
@@ -256,6 +263,7 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
 
   withListWindowOptions(program
     .command('view')
+    .option('--changed [commits...]', 'compare HEAD or one commit to the working tree, or compare two commits in order')
     .description('Open the terminal map or inspect saved architecture')
     .argument('[target]', 'element, group, flow or draft ID, or an exact source path for its owner and connections')
     .option('--plain', 'show the map overview, parts and connections, or numbered flow steps (default outside interactive terminals)')
@@ -263,11 +271,12 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     .action(async (target: string | undefined, options) => {
       try {
         const forcePlain = Boolean(program.opts().plain || options.plain)
+        if (options.markdown && options.changed) throw new Error('--markdown cannot be combined with --changed.')
         if (options.markdown && forcePlain) throw new Error('--markdown cannot be combined with --plain.')
         if (options.markdown && !target) throw new Error('--markdown requires a record ID.')
         const plain = forcePlain || (!options.markdown && !interactiveTerminal())
           || (target === undefined && listWindowRequested(options))
-        await openTerminalView(target, plain, parseListWindow(options, cliArgs))
+        await openTerminalView(target, plain, parseListWindow(options, cliArgs), options.changed)
       } catch (error) {
         console.error(error instanceof Error ? error.message : String(error))
         process.exitCode = 1

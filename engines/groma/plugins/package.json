@@ -1,0 +1,20 @@
+{
+  "name": "@devkit/scanner-builds",
+  "private": true,
+  "workspaces": [
+    "../packages/scanner",
+    "scanners/*"
+  ],
+  "patchedDependencies": {
+    "typescript@7.1.2": "patches/typescript@7.1.2.patch"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  },
+  "scripts": {
+    "build": "bun build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --parallel=2 --max-concurrency 1 --timeout 20000 ./tests/",
+    "test:csharp": "dotnet test scanners/csharp/dotnet/test/Groma.CSharpScanner.Tests.csproj"
+  }
+}

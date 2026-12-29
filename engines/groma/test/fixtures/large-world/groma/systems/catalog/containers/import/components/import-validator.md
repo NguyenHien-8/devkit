@@ -1,0 +1,33 @@
+---
+type: C4 Component
+title: Import validator
+status: stable
+groma:
+  id: import-validator
+  parent: import
+  code:
+    - scanner: typescript
+      file: src/catalog/import/validator.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/catalog/import/validator-1.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/catalog/import/validator-2.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/catalog/import/validator-3.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/catalog/import/validator-4.ts
+      symbol: validator
+---
+
+Import validator of Import.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/catalog/import/validator.ts](../../../../../../src/catalog/import/validator.ts) | [src/catalog/import/mapper.ts](../../../../../../src/catalog/import/mapper.ts) | Calls mapper | HTTP |
+| [src/catalog/import/validator.ts](../../../../../../src/catalog/import/validator.ts) | [src/catalog/import/reader.ts](../../../../../../src/catalog/import/reader.ts) | Reads reader | HTTP |

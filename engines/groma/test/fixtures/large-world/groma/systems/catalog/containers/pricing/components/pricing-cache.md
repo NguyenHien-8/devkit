@@ -1,0 +1,30 @@
+---
+type: C4 Component
+title: Pricing cache
+status: stable
+groma:
+  id: pricing-cache
+  parent: pricing
+  code:
+    - scanner: typescript
+      file: src/catalog/pricing/cache.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/catalog/pricing/cache-1.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/catalog/pricing/cache-2.ts
+      symbol: cache
+    - scanner: typescript
+      file: src/catalog/pricing/cache-3.ts
+      symbol: cache
+---
+
+Pricing cache of Pricing.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/catalog/pricing/cache.ts](../../../../../../src/catalog/pricing/cache.ts) | [src/catalog/pricing/validator.ts](../../../../../../src/catalog/pricing/validator.ts) | Calls validator | HTTP |
+| [src/catalog/pricing/cache.ts](../../../../../../src/catalog/pricing/cache.ts) | [src/catalog/pricing/mapper.ts](../../../../../../src/catalog/pricing/mapper.ts) | Reads mapper | HTTP |

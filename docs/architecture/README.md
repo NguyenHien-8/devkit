@@ -8,6 +8,7 @@ From the checkout root, inspect a component, follow its source and check for dri
 
 ```sh
 devkit architecture view --plain
+devkit architecture view --changed HEAD~1 HEAD
 devkit architecture view core --plain
 devkit architecture view src/app/devkit.ts --plain
 devkit architecture lint
@@ -16,6 +17,11 @@ devkit architecture lint
 Use `devkit architecture scan` to refresh source ownership. In the browser,
 open a task’s architecture reference to see its component. Select a task pin
 on the map to return to the task.
+
+See [scanner setup and supported languages](scanners/index.md) for package options.
+Use `devkit architecture view --changed` to compare HEAD with the working tree.
+Pass one commit to change the base or two to compare commits in order.
+External projects use the current, branch-independent map with source from their own checkout.
 
 ## Agent guides
 

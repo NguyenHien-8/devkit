@@ -15,12 +15,11 @@ import { parsePluginSettingsAction, withPluginUpgrades } from '../../settings/pl
 import { pinsOf } from '../../work/pins.ts'
 import { workSourceSession } from '../../work/sources.ts'
 import { ownedFiles } from '../../history/comparison.ts'
-import { readComparison } from '../../history/snapshots.ts'
+import { atRevision, readComparison } from '../../history/snapshots.ts'
 import { measuredSheetScene } from '../layout/scene.ts'
 import {
   listGitRevisions,
   trackedSuperprojectHistoryPaths,
-  withGitRevision,
 } from '../../history/revisions.ts'
 import { renderPage } from './page.ts'
 import { loadThemes } from '../../settings/themes/configured.ts'
@@ -45,7 +44,7 @@ async function loadMap(
 ): Promise<Omit<WebMapPayload, 'generation'>> {
   const snapshot = revision === null
     ? await loadMapRoot(repositoryRoot, { reviewLinks: true, onProgress: phase => onProgress?.({ phase }) })
-    : await withGitRevision(repositoryRoot, revision.id, loadMapRoot)
+    : await atRevision(repositoryRoot, revision, loadMapRoot)
   return { ...snapshot, revision, revisions }
 }
 

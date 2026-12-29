@@ -1,0 +1,33 @@
+---
+type: C4 Component
+title: Cart validator
+status: stable
+groma:
+  id: cart-validator
+  parent: cart
+  code:
+    - scanner: typescript
+      file: src/orders/cart/validator.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/orders/cart/validator-1.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/orders/cart/validator-2.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/orders/cart/validator-3.ts
+      symbol: validator
+    - scanner: typescript
+      file: src/orders/cart/validator-4.ts
+      symbol: validator
+---
+
+Cart validator of Cart.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/orders/cart/validator.ts](../../../../../../src/orders/cart/validator.ts) | [src/orders/cart/mapper.ts](../../../../../../src/orders/cart/mapper.ts) | Calls mapper | HTTP |
+| [src/orders/cart/validator.ts](../../../../../../src/orders/cart/validator.ts) | [src/orders/cart/reader.ts](../../../../../../src/orders/cart/reader.ts) | Reads reader | HTTP |

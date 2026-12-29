@@ -6,6 +6,8 @@
 
 ### Added
 
+- Compare architecture changes with `devkit architecture view --changed`. External projects use their own source history with the shared, branch-independent map. Build any of the [26 scanner packages](../architecture/scanners/index.md) from DevKit and install it on demand.
+
 - Manage one or more Git checkouts from a [central workspace](../guides/EXTERNAL-STORAGE.md) with branch-independent records and architecture maps. Use **Projects** in the local browser to initialize a folder, switch workspaces, import verified copies, and reconnect or restore projects by key. Other tabs must reload after a switch to avoid editing the wrong project.
 
 ### Fixed

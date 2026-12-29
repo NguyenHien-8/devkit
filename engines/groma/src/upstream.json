@@ -1,7 +1,7 @@
 {
-  "upstream": "https://github.com/NguyenHien-8/devkit",
+  "upstream": "https://github.com/MrLesk/groma.md",
   "sourceProject": "groma.md",
-  "revision": "8cba988fcc95f113dd57ba042fc3e19962853b2a",
+  "revision": "5736f3d1b44425d66e72ba0c8d87c624771d2eae",
   "scannerHost": "1.0.0",
   "scanners": [
     "typescript",
@@ -38,5 +38,34 @@
     "web-map-animator",
     "work-summary",
     "sheet-port-matching"
+  ],
+  "experimental": [
+    "ruby",
+    "elixir",
+    "scala",
+    "kotlin",
+    "c",
+    "cpp",
+    "ada",
+    "dart",
+    "mql5",
+    "mojo",
+    "blood",
+    "cobol",
+    "nasm",
+    "r"
+  ],
+  "excludedSuites": [
+    "backlog-cli",
+    "backlog-lifecycle",
+    "card-map",
+    "npm-packaging",
+    "scanner-release",
+    "terminal-lifecycle",
+    "web-browser-open",
+    "web-startup",
+    "welcome-model",
+    "work-source-selection",
+    "npm-launcher"
   ]
 }

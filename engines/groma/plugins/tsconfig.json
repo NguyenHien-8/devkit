@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["build.ts", "scanners/**/*.ts", "tests/**/*.ts", "../scripts/package-csharp-scanner.ts"],
+  "exclude": ["**/node_modules", "**/dist"]
+}

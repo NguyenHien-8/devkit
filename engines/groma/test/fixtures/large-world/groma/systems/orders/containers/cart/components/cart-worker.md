@@ -1,0 +1,33 @@
+---
+type: C4 Component
+title: Cart worker
+status: stable
+groma:
+  id: cart-worker
+  parent: cart
+  code:
+    - scanner: typescript
+      file: src/orders/cart/worker.ts
+      symbol: worker
+    - scanner: typescript
+      file: src/orders/cart/worker-1.ts
+      symbol: worker
+    - scanner: typescript
+      file: src/orders/cart/worker-2.ts
+      symbol: worker
+    - scanner: typescript
+      file: src/orders/cart/worker-3.ts
+      symbol: worker
+    - scanner: typescript
+      file: src/orders/cart/worker-4.ts
+      symbol: worker
+---
+
+Cart worker of Cart.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/orders/cart/worker.ts](../../../../../../src/orders/cart/worker.ts) | [src/orders/cart/scheduler.ts](../../../../../../src/orders/cart/scheduler.ts) | Calls scheduler | HTTP |
+| [src/orders/cart/worker.ts](../../../../../../src/orders/cart/worker.ts) | [src/orders/cart/metrics.ts](../../../../../../src/orders/cart/metrics.ts) | Reads metrics | HTTP |

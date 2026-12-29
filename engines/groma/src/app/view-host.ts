@@ -9,7 +9,9 @@ import { watchArchitecture } from '../infrastructure/architecture-watch.ts'
 import { loadAnnotatedArchitecture } from './core.ts'
 import { loadEffectiveProjectProfile } from '../features/workspaces/project-profile.ts'
 import { superprojectTreeIfConfigured } from '../features/workspaces/supergraph.ts'
-import { listGromaRevisions, readGitRevision, withGitRevision } from '../features/history/revisions.ts'
+import { scanSource } from '../../../../shared/external-storage.ts'
+import { atRevision } from '../features/history/snapshots.ts'
+import { listGromaRevisions, readGitRevision } from '../features/history/revisions.ts'
 import { readTaskDiff } from '../features/visualization/shared/source/diff.ts'
 import { readSource } from '../features/visualization/shared/source/read.ts'
 import { readCodeStructure } from '../features/visualization/shared/source/structure.ts'
@@ -36,9 +38,11 @@ export async function loadTerminalModel(repositoryRoot: string): Promise<Termina
 
 /** The architecture of one commit. It fails when the commit has none, or one that Groma no longer reads. */
 async function loadRevision(repositoryRoot: string, revisionId: string): Promise<TerminalViewModel> {
-  const model = await withGitRevision(repositoryRoot, revisionId, loadTerminalModel)
+  const source = scanSource(repositoryRoot)
+  const revision = await readGitRevision(source, revisionId, source !== repositoryRoot)
+  const model = await atRevision(repositoryRoot, revision, loadTerminalModel)
   if (model.project === undefined) throw new Error('No DevKit architecture in this commit')
-  return { ...model, revision: await readGitRevision(repositoryRoot, revisionId) }
+  return { ...model, revision }
 }
 
 export async function startTerminalViewer(

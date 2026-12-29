@@ -1,8 +1,8 @@
-import { scanSource, inside } from '../../../../../../../shared/external-storage.ts'
+import { inside } from '../../../../../../../shared/external-storage.ts'
 import { readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 
-import { withGitRevision } from '../../../history/revisions.ts'
+import { withSourceRevision } from '../../../history/revisions.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
 
 export interface SourcePayload {
@@ -36,7 +36,5 @@ export async function readSource(
     const source = await readFile(filename, 'utf8')
     return { source }
   }
-  return revision === null
-    ? load(scanSource(repositoryRoot))
-    : withGitRevision(scanSource(repositoryRoot), revision, load, options.isolateGitEnv === true)
+  return withSourceRevision(repositoryRoot, revision, load, options.isolateGitEnv)
 }
