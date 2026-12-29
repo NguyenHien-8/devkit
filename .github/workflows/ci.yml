@@ -25,9 +25,6 @@ jobs:
           - os: ubuntu-latest
             test_profile: full
             test_workers: 2
-          - os: macos-latest
-            test_profile: platform
-            test_workers: 4
           - os: windows-latest
             test_profile: platform
             # Git-heavy files compete for process startup on Windows. Keep their internal concurrency tests intact.
@@ -127,7 +124,7 @@ jobs:
             run: bun run check
             if: matrix.test_profile == 'full'
           - name: Bundle CLI for integration tests
-            run: DEVKIT_BUILD_OUTDIR="$RUNNER_TEMP/devkit-test-cli" bun scripts/build/build.ts
+            run: &bundle-cli DEVKIT_BUILD_OUTDIR="$RUNNER_TEMP/devkit-test-cli" bun scripts/build/build.ts
             shell: bash
       - name: Install Expect for interactive terminal tests
         if: matrix.test_profile == 'full'
@@ -136,10 +133,10 @@ jobs:
           sudo apt-get install -y expect
           expect -v
       - name: Run tests
-        env:
+        env: &test-env
           RUN_INTERACTIVE_TUI_TESTS: ${{ matrix.test_profile == 'full' && '1' || '0' }}
           DEVKIT_TEST_CLI_BUNDLE: ${{ runner.temp }}/devkit-test-cli/cli.js
-        run: |
+        run: &run-tests |
           # Ubuntu owns complete behavioral coverage. macOS and Windows focus on OS-sensitive contracts.
           bun scripts/ci/run-ci-tests.ts --profile=${{ matrix.test_profile }} --parallel=${{ matrix.test_workers }} --isolate --timeout=10000 --max-concurrency=${{ matrix.test_workers }} --reporter=junit --reporter-outfile=test-results.xml
         shell: bash
@@ -148,8 +145,9 @@ jobs:
         env:
           DEVKIT_TEST_CLI_BUNDLE: ${{ runner.temp }}/devkit-test-cli/cli.js
         run: bun run test:archive-links
-      - name: Upload test results
-        if: always()
+      - &upload-test-results
+        name: Upload test results
+        if: always() && matrix.test_profile != ''
         uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results-${{ matrix.os }}
@@ -165,7 +163,7 @@ jobs:
           if-no-files-found: ignore
 
   build-test:
-    name: compile-and-smoke-test
+    name: compile-and-smoke-test (${{ matrix.os }}, ${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
@@ -176,8 +174,11 @@ jobs:
             target: bun-linux-arm64
           - os: macos-26-intel
             target: bun-darwin-x64
+          # Both native checks share one allocation from the capacity-limited Apple Silicon pool.
           - os: macos-latest
             target: bun-darwin-arm64
+            test_profile: platform
+            test_workers: 4
           - os: windows-latest
             target: bun-windows-x64
           - os: windows-11-arm
@@ -198,7 +199,8 @@ jobs:
           key: ${{ runner.os }}-${{ matrix.os }}-bun-${{ env.BUN_VERSION }}-${{ hashFiles('**/bun.lock') }}
           restore-keys: |
             ${{ runner.os }}-${{ matrix.os }}-bun-${{ env.BUN_VERSION }}-
-      - shell: bash
+      - id: install
+        shell: bash
         run: bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
       - name: Build standalone binary
         shell: bash
@@ -220,6 +222,18 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: bash scripts/release/tests/smoke-macos-signing.sh "devkit-test"
+      # Still exercise the source bundle if the standalone build, smoke test or signing failed.
+      - name: Bundle CLI for integration tests
+        id: bundle
+        if: matrix.target == 'bun-darwin-arm64' && !cancelled() && steps.install.outcome == 'success'
+        shell: bash
+        run: *bundle-cli
+      - name: Run macOS platform tests
+        if: "!cancelled() && steps.bundle.outcome == 'success'"
+        env: *test-env
+        shell: bash
+        run: *run-tests
+      - *upload-test-results
       - name: Install Expect for compiled terminal tests
         if: matrix.target == 'bun-linux-x64'
         run: *install-expect

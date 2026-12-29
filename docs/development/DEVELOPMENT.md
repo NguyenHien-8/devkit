@@ -43,7 +43,9 @@ Core fixtures live in `tests/fixtures/`. The engine keeps its upstream
 fixture tree in `engines/groma/test/fixtures/`. Use the sync script below
 when updating pinned suites. The full CI runner discovers suites recursively
 and runs DOM tests serially. The platform profile lists specific paths in
-`scripts/ci/run-ci-tests.ts`.
+`scripts/ci/run-ci-tests.ts`. On macOS, the Apple Silicon build job also
+runs that profile and uploads its JUnit report. Sharing a runner avoids a
+second queue for the same hardware. The Intel build runs separately.
 
 Run a focused suite with `bun test ./tests/unit/lanes.test.ts` or
 `bun test ./engines/groma/tests/unit/sheet-compose.test.ts`.
