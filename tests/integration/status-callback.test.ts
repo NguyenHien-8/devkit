@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,6 +26,30 @@ describe("Status Change Callbacks", () => {
 			expect(result.output).toContain("New: In Progress");
 			expect(result.output).toContain("Title: Test Task");
 		});
+
+		const gitForWindows = join(process.env.ProgramFiles ?? "", "Git");
+		test.if(process.platform === "win32" && existsSync(join(gitForWindows, "bin", "sh.exe")))(
+			"runs a callback from PowerShell when Git exposes only its cmd directory on PATH",
+			async () => {
+				const previous = process.env.PATH;
+				try {
+					process.env.PATH = join(gitForWindows, "cmd");
+					expect(Bun.which("sh", { PATH: process.env.PATH })).toBeNull();
+					const result = await executeStatusCallback({
+						command: 'printf "%s" "$TASK_TITLE"',
+						taskId: "TASK-1",
+						oldStatus: "To Do",
+						newStatus: "Done",
+						taskTitle: "Keep $HOME & quotes literal",
+						cwd: testCwd,
+					});
+					expect(result).toMatchObject({ success: true, exitCode: 0, output: "Keep $HOME & quotes literal" });
+				} finally {
+					if (previous === undefined) delete process.env.PATH;
+					else process.env.PATH = previous;
+				}
+			},
+		);
 
 		test("returns success false for failing command", async () => {
 			const result = await executeStatusCallback({

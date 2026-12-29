@@ -41,8 +41,8 @@ export function formatScanReport(repositoryRoot: string, summary: ScanSummary): 
   return [formatScanSummary(summary), ...failures, ...diagnostics, ...conflicts, ...findings].join('\n')
 }
 
-async function reconcileBatch(root: string, { observations, failures }: ScanBatch): Promise<ScanSummary> {
-  const summary = await reconcileScanObservations(root, observations)
+async function reconcileBatch(root: string, { observations, failures, source }: ScanBatch): Promise<ScanSummary> {
+  const summary = await reconcileScanObservations(root, observations, source)
   if (failures.length) summary.scannerFailures = failures.map(({ scanner, message }) => ({ scanner, message }))
   return summary
 }

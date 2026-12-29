@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Dirent } from "node:fs";
 import { lstat, mkdir, readdir, readFile, realpath, rename, stat, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { directory, externalWorkspace, scanSource, sourceBinding } from "../../../shared/external-storage.ts";
 import { trimmedValues } from "../../../shared/text.ts";
 import { decisionIdKey, decisionIdsEqual, findDecisionById } from "../../features/decisions/domain/decision-id.ts";
 import type { Decision } from "../../features/decisions/types/decisions.ts";
@@ -85,6 +86,7 @@ import { parseConfig } from "./parse-config.ts";
 import { type DraftFileReference, RecordLocks } from "./record-locks.ts";
 import { RepositoryRoots } from "./repository-roots.ts";
 import { listCompletely, listMatchingFiles, readStableDirectories, stableCheckoutVersion } from "./stable-read.ts";
+import { assertIsolatedTree, atomicFile, exists } from "./storage-transfer.ts";
 import { ensureDirectoryExists, recordSource, writeRecordFile } from "./write-record.ts";
 export interface WorkingCopyTaskLists {
 	activeTasks: Task[];
@@ -216,6 +218,7 @@ export class FileSystem extends RecordLocks {
 	}
 
 	private pinnedDevKitDirectory?: string;
+	private readonly external: boolean;
 	private location: LocalDataLocation;
 	private readonly projectRoot: string;
 	private cachedConfig: DevKitConfig | null = null;
@@ -238,6 +241,14 @@ export class FileSystem extends RecordLocks {
 			? resolveDevKitDirectoryFromRootConfig(projectRoot, workspaceRecords.directory)
 			: resolveDevKitDirectory(projectRoot);
 		this.location = localDataLocation(resolution);
+		const central = externalWorkspace(projectRoot);
+		this.external = central || Boolean(sourceBinding(projectRoot));
+		if (central && this.location.directory !== "devkit")
+			throw new Error("Workspace records must stay in the shared devkit folder.");
+		if (this.external) {
+			assertIsolatedTree(projectRoot, this.location.dataRoot);
+			this.pinDevKitDirectory();
+		}
 	}
 
 	/** A workspace project key owns one data directory for the lifetime of its Core. */
@@ -247,6 +258,7 @@ export class FileSystem extends RecordLocks {
 
 	assertDevKitDirectoryBinding(candidate?: string): void {
 		if (this.pinnedDevKitDirectory === undefined) return;
+		if (this.external) assertIsolatedTree(this.projectRoot, this.location.dataRoot);
 		const current =
 			candidate ??
 			resolveDevKitDirectory(this.projectRoot).devkitPath ??
@@ -254,53 +266,67 @@ export class FileSystem extends RecordLocks {
 		if (resolve(current) !== resolve(this.pinnedDevKitDirectory)) throw new DevKitDirectoryChangedError();
 	}
 
+	private recordDirectory(subpath: string) {
+		const folder = join(this.location.dataRoot, subpath);
+		if (this.external) {
+			let current = folder;
+			while (!exists(current) && current !== this.projectRoot) {
+				const parent = dirname(current);
+				if (parent === current) throw new Error("Missing workspace data directory.");
+				current = parent;
+			}
+			directory(current);
+		}
+		return folder;
+	}
+
 	// Public accessors for directory paths
 	get devkitDir(): string {
-		return this.location.dataRoot;
+		return this.recordDirectory("");
 	}
 	get devkitDirName(): string {
 		return this.location.directory;
 	}
 	get draftsDir() {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.DRAFTS);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.DRAFTS);
 	}
 	private get archiveDraftsDir() {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.ARCHIVE_DRAFTS);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.ARCHIVE_DRAFTS);
 	}
 	get tasksDir(): string {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.TASKS);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.TASKS);
 	}
 	get completedTasksDir(): string {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.COMPLETED);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.COMPLETED);
 	}
 	get archiveTasksDir(): string {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.ARCHIVE_TASKS);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.ARCHIVE_TASKS);
 	}
 	isTaskInCompletedDir(task: Pick<Task, "filePath">): boolean {
 		if (!task.filePath) return false;
 		return isWithin(resolve(this.completedTasksDir), resolve(task.filePath));
 	}
 	get archiveMilestonesDir(): string {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.ARCHIVE_MILESTONES);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.ARCHIVE_MILESTONES);
 	}
 	get decisionsDir(): string {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.DECISIONS);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.DECISIONS);
 	}
 
 	get docsDir(): string {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.DOCS);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.DOCS);
 	}
 
 	get archiveDocsDir(): string {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.ARCHIVE_DOCS);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.ARCHIVE_DOCS);
 	}
 
 	get archiveDecisionsDir(): string {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.ARCHIVE_DECISIONS);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.ARCHIVE_DECISIONS);
 	}
 
 	get milestonesDir(): string {
-		return join(this.location.dataRoot, DEFAULT_DIRECTORIES.MILESTONES);
+		return this.recordDirectory(DEFAULT_DIRECTORIES.MILESTONES);
 	}
 
 	get configFilePath(): string {
@@ -317,9 +343,12 @@ export class FileSystem extends RecordLocks {
 		if (!path || path.includes("\0")) throw new ProjectFileError("invalid", "The file path is empty or not valid.");
 		try {
 			// realpath must follow a directory link before applying a subsequent "..".
-			const candidate = isAbsolute(path) ? path : `${this.projectRoot}${sep}${path}`;
+			const source = scanSource(this.projectRoot);
+			const candidate = isAbsolute(path) ? path : `${source}${sep}${path}`;
 			const filePath = await realpath(candidate);
-			if (!isWithin(await realpath(this.projectRoot), filePath)) {
+			const crossesProject =
+				this.external && source === this.projectRoot && isWithin(join(source, "projects"), filePath);
+			if (crossesProject || !isWithin(await realpath(source), filePath)) {
 				throw new ProjectFileError("outside", `${path} is outside the project folder.`);
 			}
 			const stats = await stat(filePath);
@@ -363,6 +392,7 @@ export class FileSystem extends RecordLocks {
 	}
 
 	publishConfig(config: DevKitConfig, sourceConfigPath: string, content: string): boolean {
+		this.enforceStorageMode(config);
 		const rootConfigPath = join(this.projectRoot, DEFAULT_FILES.ROOT_CONFIG);
 		if (resolve(sourceConfigPath) === resolve(rootConfigPath)) {
 			if (config.devkitDirectory !== undefined && normalizeProjectDevKitDirectory(config.devkitDirectory) === null) {
@@ -2384,6 +2414,7 @@ ${description || `Milestone: ${title}`}`,
 		// A value DevKit cannot read is reported, not swallowed: callers must not silently
 		// fall back to defaults while the config file says something else.
 		const config = this.parseConfig(content);
+		this.enforceStorageMode(config);
 		if (this.pinnedDevKitDirectory !== undefined && this.location.configSource === "root") {
 			const resolution = resolveDevKitDirectoryFromRootConfig(this.projectRoot, config.devkitDirectory);
 			this.assertDevKitDirectoryBinding(resolution.devkitPath ?? join(this.projectRoot, DEFAULT_DIRECTORIES.DEVKIT));
@@ -2393,6 +2424,21 @@ ${description || `Milestone: ${title}`}`,
 			this.cachedConfigSnapshot = { path: configPath, content };
 		}
 		return config;
+	}
+
+	private enforceStorageMode(config: DevKitConfig) {
+		if (!this.external) return false;
+		const external = externalWorkspace(this.projectRoot);
+		if (!external && !sourceBinding(this.projectRoot)) throw new Error("External storage binding has changed.");
+		if (config.projects?.some((path) => !external || !/^\.\/projects\/[a-z][a-z0-9-]*$/.test(path)))
+			throw new Error("Invalid external workspace registration.");
+		Object.assign(config, {
+			filesystemOnly: true,
+			autoCommit: false,
+			remoteOperations: false,
+			checkActiveBranches: false,
+		});
+		return true;
 	}
 
 	async saveConfig(config: DevKitConfig): Promise<void> {
@@ -2414,9 +2460,11 @@ ${description || `Milestone: ${title}`}`,
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 		}
+		const external = this.enforceStorageMode(normalizedConfig);
 		const content = serializeConfig(normalizedConfig, original, configPath);
 		this.assertDevKitDirectoryBinding();
-		await Bun.write(configPath, content);
+		if (external) await atomicFile(configPath, content);
+		else await Bun.write(configPath, content);
 		this.cachedConfig = normalizedConfig;
 		this.cachedConfigSnapshot = { path: configPath, content };
 	}

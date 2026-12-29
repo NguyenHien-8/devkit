@@ -1082,7 +1082,9 @@ export class GitOperations {
 
 		const useProcessGroup = options?.timeoutMs !== undefined && process.platform !== "win32";
 		const command = args[0] === "--literal-pathspecs" ? args[1] : args[0];
-		const executable = options?.readOnly && command && localQueries.has(command) ? localGit() : "git";
+		// Sibling worktree scans explicitly disable external diff drivers. Other diffs keep the launcher.
+		const localDiff = args[0] === "diff" && args.includes("--no-ext-diff");
+		const executable = options?.readOnly && command && (localQueries.has(command) || localDiff) ? localGit() : "git";
 		const subprocess = Bun.spawn([executable, ...args], {
 			cwd: options?.cwd ?? this.projectRoot,
 			stdin: options?.input === undefined ? "ignore" : "pipe",

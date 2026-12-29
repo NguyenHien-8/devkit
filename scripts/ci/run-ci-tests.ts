@@ -6,6 +6,7 @@ const PLATFORM_CONTRACT_FILES = [
 	"tests/unit/code-path.test.ts",
 	"tests/integration/docs-recursive.test.ts",
 	"tests/integration/duplicate-task-repair.test.ts",
+	"tests/integration/external-storage.test.ts",
 	"tests/integration/filesystem.test.ts",
 	"tests/integration/find-devkit-root.test.ts",
 	"tests/integration/git.test.ts",

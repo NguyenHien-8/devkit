@@ -1,3 +1,4 @@
+import { scanSource } from '../../../../../../../shared/external-storage.ts'
 import type { CodeFile, SourceReference } from '@groma/scanner'
 import { configuredScannerModules, type FoundScannerModule } from '../../../scanning/runtime/modules/inventory.ts'
 import { importScanner } from '../../../scanning/runtime/import-scanner.ts'
@@ -37,7 +38,7 @@ function outlineRequests(code: readonly CodeReference[], scannerIds: ReadonlySet
 export async function outlineSourceFiles(repositoryRoot: string, revision: string | null): Promise<string[]> {
   const config = await readGromaConfig(repositoryRoot)
   if (config.scanners.length === 0) return []
-  if (revision !== null) return listGitRevisionFiles(repositoryRoot, revision)
+  if (revision !== null) return listGitRevisionFiles(scanSource(repositoryRoot), revision)
   return repositoryListing(repositoryRoot, config.useGitignore ?? true)
 }
 
@@ -50,7 +51,7 @@ export async function readCodeStructure(
 ): Promise<CodeFile[] | undefined> {
   const sourceFiles = await outlineSourceFiles(repositoryRoot, revision)
   const load = (root: string) => readSnapshotCodeStructure(repositoryRoot, root, world, elementId, sourceFiles)
-  return revision === null ? load(repositoryRoot) : withGitRevision(repositoryRoot, revision, load)
+  return revision === null ? load(scanSource(repositoryRoot)) : withGitRevision(scanSource(repositoryRoot), revision, load)
 }
 
 /** Installed scanners belong to the repository; their source input can be an already-open Git snapshot. */
@@ -77,7 +78,7 @@ export async function readSnapshotCodeStructure(
     try {
       const scanner = await importScanner(module.entry, module.id)
       const context = selectedFiles(sourceFiles, configuredSelection(config, module.id))
-      return await scanner.readCodeStructure?.(snapshotRoot, references, module.settings, context) ?? []
+      return await scanner.readCodeStructure?.(scanSource(snapshotRoot), references, module.settings, context) ?? []
     } catch {
       return []
     }

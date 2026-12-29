@@ -1,3 +1,4 @@
+import { scanSource } from '../../../../../../../shared/external-storage.ts'
 import { repositoryListing } from '../../../../infrastructure/repository-listing.ts'
 import { configuredScannerModules, type FoundScannerModule, type ScannerResolutionOptions } from './inventory.ts'
 import { importScanner } from '../import-scanner.ts'
@@ -51,7 +52,7 @@ export async function checkScannerReadiness(
     }
     try {
       results.push({ id: module.id, package: 'found',
-        ...await sourceReadiness(root, module, config, listing) })
+        ...await sourceReadiness(scanSource(root), module, config, listing) })
     } catch (error) {
       results.push({ id: module.id, package: 'found', project: 'blocked',
         message: error instanceof Error ? error.message : String(error) })

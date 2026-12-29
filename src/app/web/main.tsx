@@ -1,3 +1,4 @@
+import WorkspaceSetup from "../../features/workspaces/web/components/WorkspaceSetup";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { WorkspaceProject } from "../../infrastructure/storage/workspace";
@@ -50,6 +51,7 @@ function resolveWorkspaceRoute(
 
 const root = createRoot(document.getElementById("root") as HTMLElement);
 async function openPage() {
+	if (!browserSnapshot && new URLSearchParams(location.search).get("setup") === "1") return <WorkspaceSetup />;
 	const path = window.location.pathname;
 	const selectedId = projectIdFromPath(path);
 	if (!browserSnapshot && (workspaceRouterOf(path) || selectedId)) {

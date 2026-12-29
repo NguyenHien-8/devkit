@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { $ } from "bun";
+import { externalWorkspace } from "../../../shared/external-storage.ts";
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
 import { FileSystem } from "./operations.ts";
 
@@ -29,7 +30,10 @@ async function devkitContextAt(directory: string, prepare?: PrepareProject): Pro
 		// Read `projects` only after that wait, when it can no longer mean task categories.
 		await prepare?.(directory);
 		const config = await new FileSystem(directory).loadConfig({ useCache: false });
-		if (config?.projects?.length && process.env[DEVKIT_FORCE_PROJECT_ROOT_ENV] !== "1") {
+		if (
+			(config?.projects?.length || externalWorkspace(directory)) &&
+			process.env[DEVKIT_FORCE_PROJECT_ROOT_ENV] !== "1"
+		) {
 			return { kind: "workspace", root: directory, file: resolution.configPath };
 		}
 		return { kind: "project", root: directory };

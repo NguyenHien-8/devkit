@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { rename, writeFile } from 'node:fs/promises'
+import { scanSource } from '../../../../../../shared/external-storage.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -173,6 +176,7 @@ async function refreshCuratedCode(
   observations: ScanObservation[],
   summary: ScanSummary,
   protectedFiles: ReadonlySet<string>,
+  source: string,
 ): Promise<void> {
   const evidence = new Map<string, ScanFile>()
   const activeScanners = new Set(observations.map(observation => observation.scanner.id))
@@ -192,7 +196,7 @@ async function refreshCuratedCode(
         return [refreshedReference(reference, found)]
       }
       const missing = !protectedFiles.has(reference.file) && activeScanners.has(reference.scanner)
-        && !existsSync(path.join(repositoryRoot, reference.file))
+        && !existsSync(path.join(source, reference.file))
       if (missing) touched = true
       return missing ? [] : [reference]
     })
@@ -436,10 +440,12 @@ async function placeEntries(repositoryRoot: string, world: World, observations: 
 export async function reconcileScanObservations(
   repositoryRoot: string,
   observations: ScanObservation[],
+  source?: { root: string; revision: string | null },
 ): Promise<ScanSummary> {
   return GromaFileSystem.open(repositoryRoot).withAccess(async () => {
     const summary: ScanSummary = { created: 0, refreshed: 0 }
     if (!observations.length) return summary
+    if (source && source.root !== scanSource(repositoryRoot)) throw new Error('Source moved. Scan again.')
     const { records, model, protectedFiles } = await prepareScanArchitecture(repositoryRoot, observations)
     const world = indexWorld(records.documents, new Set(takenIds(records, model).keys()))
     const findingsJob = prepareArchitectureFindings(observations)
@@ -448,7 +454,7 @@ export async function reconcileScanObservations(
         scanner: observation.scanner, diagnostic,
       })))
       if (diagnostics.length > 0) summary.scannerDiagnostics = diagnostics
-      await refreshCuratedCode(repositoryRoot, world, observations, summary, protectedFiles)
+      await refreshCuratedCode(repositoryRoot, world, observations, summary, protectedFiles, scanSource(repositoryRoot))
       await createInitialSystem(repositoryRoot, world, observations, summary)
       const candidates = new Map<string, FileCandidate>()
       for (const observation of observations) {
@@ -465,6 +471,17 @@ export async function reconcileScanObservations(
       const findings = await findingsJob.complete(owners)
       rememberArchitectureFindings(repositoryRoot, findings)
       if (findings.length > 0) summary.findings = findings.length
+      if (source) {
+        const temporary = path.join(repositoryRoot, '.pending-' + randomUUID())
+        const provenance = {
+          kind: 'working-tree',
+          head: source.revision,
+          scanners: observations.map(observation => observation.scanner),
+          scannedAt: new Date().toISOString(),
+        }
+        await writeFile(temporary, JSON.stringify(provenance, null, 2), { flag: 'wx' })
+        await rename(temporary, path.join(repositoryRoot, '.devkit-scan.json'))
+      }
       return summary
     } finally {
       await findingsJob.close()

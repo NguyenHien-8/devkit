@@ -1,0 +1,71 @@
+import { basename, resolve } from "node:path";
+import type { Command } from "commander";
+import { resolveRuntimeCwd } from "../../../infrastructure/system/runtime-cwd.ts";
+import {
+	changeRegistration,
+	createExternal,
+	discoverRepositories,
+	registerProject,
+	restoreLocal,
+} from "../services/external.ts";
+
+export function registerExternalCommands(group: Command, workspace: () => Promise<string>) {
+	const absolute = async (path: string) => resolve((await resolveRuntimeCwd()).cwd, path);
+	group
+		.command("discover <directory>")
+		.description("find local Git checkouts without following directory links")
+		.action(async (path) => {
+			for (const source of await discoverRepositories(await absolute(path))) console.log(source);
+		});
+	group
+		.command("external <directory> <repositories...>")
+		.description("create a new external workspace outside Git")
+		.option("--name <name>", "workspace title")
+		.option("--architecture", "initialize empty OKF maps")
+		.option("--import-local", "verify and copy the selected repositories’ local records")
+		.action(async (path: string, repos: string[], options) => {
+			const target = await absolute(path);
+			const ids = await createExternal(
+				target,
+				options.name ?? basename(target),
+				await Promise.all(
+					repos.map(async (source) => ({
+						source: await absolute(source),
+						architecture: options.architecture,
+						importLocal: options.importLocal,
+					})),
+				),
+			);
+			console.log(target, ids.join(" "));
+		});
+	group
+		.command("register <repository>")
+		.description("attach a checkout to external storage")
+		.option("--id <key>", "stable lowercase project key")
+		.option("--name <name>", "display name")
+		.option("--prefix <prefix>", "task prefix")
+		.option("--architecture", "initialize an empty OKF map")
+		.option("--import-local", "copy and verify existing local records and architecture")
+		.action(async (path, options) => {
+			console.log((await registerProject(await workspace(), { ...options, source: await absolute(path) })).join(" "));
+		});
+	for (const action of ["detach", "restore"] as const) {
+		group
+			.command(action + " <id>")
+			.description(action + " a registration without deleting data")
+			.action(async (id) => changeRegistration(await workspace(), id, action));
+	}
+	group
+		.command("relocate <id> <repository>")
+		.description("explicitly rebind a project to a moved checkout")
+		.action(async (id, path) => changeRegistration(await workspace(), id, "relocate", await absolute(path)));
+	group
+		.command("local-copy <id> <directory>")
+		.description("preview a verified copy to a new folder or the bound checkout")
+		.option("--apply", "authorize writing the copy to the destination and retain the original")
+		.action(async (id, path, options) => {
+			console.log(
+				JSON.stringify(await restoreLocal(await workspace(), id, await absolute(path), Boolean(options.apply))),
+			);
+		});
+}

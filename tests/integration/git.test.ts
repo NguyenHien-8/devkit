@@ -1,4 +1,5 @@
 import { describe, expect, it, spyOn } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, rmdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,6 +56,30 @@ describe("Git Operations", () => {
 			expect(result).toBe(false);
 		});
 	});
+
+	const gitForWindows = join(process.env.ProgramFiles ?? "", "Git");
+	it.if(process.platform === "win32" && existsSync(join(gitForWindows, "mingw64", "bin", "git.exe")))(
+		"resolves the standard Windows Git launcher once for worktree reads and respects a changed PATH",
+		async () => {
+			const previous = process.env.PATH;
+			const git = new GitOperations(process.cwd(), TEST_CONFIG);
+			const lookup = spyOn(Bun, "which");
+			try {
+				process.env.PATH = join(gitForWindows, "cmd");
+				const head = await git.readGit(["rev-parse", "HEAD"]);
+				expect(head.trim()).toMatch(/^[a-f0-9]{40,64}$/);
+				await git.readGit(["diff", "--name-only", "--no-ext-diff", "HEAD", "--", "README.md"]);
+				expect(await git.readGit(["rev-parse", "HEAD"])).toBe(head);
+				expect(lookup.mock.calls.filter(([name]) => name === "git")).toHaveLength(1);
+				process.env.PATH = gitForWindows;
+				await expect(git.readGit(["rev-parse", "HEAD"])).rejects.toThrow();
+			} finally {
+				lookup.mockRestore();
+				if (previous === undefined) delete process.env.PATH;
+				else process.env.PATH = previous;
+			}
+		},
+	);
 
 	describe("missing parent paths", () => {
 		it.skipIf(process.platform === "win32")(

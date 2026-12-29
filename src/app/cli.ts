@@ -245,6 +245,12 @@ program.hook("preAction", async (root, command) => {
 	let top = command;
 	while (top.parent && top.parent !== program) top = top.parent;
 	if (top.name() === "architecture" || skipsProjectLookup(top)) return;
+	// Setup is scoped to explicitly chosen roots. Never upgrade or refresh the launch directory.
+	if (
+		(top.name() === "browser" && (command.opts().setup || command.opts().storageParent)) ||
+		(top.name() === "workspace" && ["discover", "external"].includes(command.name()))
+	)
+		return;
 	// Doctor must be able to inspect and repair records that block an upgrade.
 	const context = await findDevKitContext(
 		await requireRuntimeCwd(),

@@ -1,3 +1,4 @@
+import { scanSource } from '../../../../../../../shared/external-storage.ts'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -102,7 +103,7 @@ async function declaredFindings(repositoryRoot: string, rules: CompiledRule[], c
   for (const file of await projectDeclarations(repositoryRoot, rules, config?.useGitignore ?? true)) {
     if (excluded(file)) continue
     try {
-      findings.push(...await declarationFindings(repositoryRoot, file, rules))
+      findings.push(...await declarationFindings(scanSource(repositoryRoot), file, rules))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
       if (!(error instanceof SyntaxError)) throw error

@@ -4,6 +4,7 @@ import net from "node:net";
 import { join, resolve } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import pc from "picocolors";
+import { externalWorkspace } from "../../../shared/external-storage.ts";
 import {
 	GROMA_PLUGIN_PREFIX,
 	GromaPluginHost,
@@ -20,6 +21,7 @@ import { BrowserRecords } from "../../features/records/api/record-routes.ts";
 import { parseStatisticsWindowParam } from "../../features/statistics/domain/statistics.ts";
 import { loadWorkspaceStatistics } from "../../features/statistics/services/statistics-loader.ts";
 import { statisticsWithTaskRows } from "../../features/tasks/api/task-rows.ts";
+import { configureWorkspace, type SetupAccess, setupOptions } from "../../features/workspaces/services/setup.ts";
 import {
 	collectSuperprojectDecisions,
 	collectSuperprojectDocuments,
@@ -219,9 +221,10 @@ const projectPagePaths = [
 ];
 
 export class DevKitServer {
-	readonly standaloneProject?: BrowserProject;
-	private readonly workspace?: { root: string; file: string; projects: WorkspaceProject[] };
-	private readonly gromaPlugin: GromaPluginHost;
+	standaloneProject?: BrowserProject;
+	private configuring = false;
+	private workspace?: { root: string; file: string; projects: WorkspaceProject[] };
+	private gromaPlugin: GromaPluginHost;
 	private readonly overviewWatch = new WorkspaceWatch();
 	private projects = new Map<string, BrowserProject>();
 	private readonly mountedProject = (id: string) => this.projects.get(id)?.core;
@@ -233,10 +236,13 @@ export class DevKitServer {
 	private rebuildRoutes?: () => void;
 	private recordConnections = new AbortController();
 
-	constructor(project: string | { root?: string; file: string; projects: WorkspaceProject[] }) {
+	constructor(
+		project: string | { root?: string; file: string; projects: WorkspaceProject[] },
+		private setup?: SetupAccess,
+	) {
 		if (typeof project === "string") {
 			const rootDir = resolve(project);
-			this.standaloneProject = new BrowserProject(rootDir);
+			if (!setup) this.standaloneProject = new BrowserProject(rootDir);
 			this.gromaPlugin = new GromaPluginHost(rootDir, () => (this.standaloneProject ? [this.standaloneProject] : []));
 		} else {
 			const rootDir = project.root ? resolve(project.root) : resolveSuperprojectRoot(project.file);
@@ -373,6 +379,44 @@ export class DevKitServer {
 		return Response.json({ error: "Workspace project changed. Reload the workspace." }, { status: 409 });
 	}
 
+	private async setupRequest(req: Request) {
+		if (!this.loopbackOnly || !this.setup || req.headers.get("x-devkit-setup") !== "1" || this.stopping)
+			return new Response("Forbidden", { status: 403 });
+		if (this.configuring) return Response.json({ error: "Setup already in progress." }, { status: 409 });
+		const writing = req.method === "POST";
+		if (writing) this.configuring = true;
+		try {
+			if (req.method === "GET") return Response.json(await setupOptions(this.setup));
+			if (req.headers.get("content-type") !== "application/json" || !req.headers.has("origin"))
+				return new Response("Forbidden", { status: 403 });
+			const root = await configureWorkspace(this.setup, await req.json());
+			const file = resolveDevKitDirectory(root).configPath;
+			if (!file) throw new Error("Configuration not found. Reopen the workspace to retry.");
+			const projects = await readWorkspaceProjects(root);
+			if (this.stopping) throw new Error("Server is stopping. Reopen the workspace.");
+			if (projects.length || externalWorkspace(root)) {
+				this.workspace = { root, file, projects };
+				this.projects.set(".", new BrowserProject(root, ".", this.overviewWatch, root, this.mountedProject));
+				this.projects = await this.loadWorkspaceProjects(projects);
+				this.gromaPlugin = new GromaPluginHost(
+					root,
+					() => [...this.projects.values()],
+					() => this.workspace?.projects,
+				);
+			} else {
+				this.standaloneProject = new BrowserProject(root);
+				this.gromaPlugin = new GromaPluginHost(root, () => (this.standaloneProject ? [this.standaloneProject] : []));
+			}
+			this.setup = undefined;
+			this.rebuildRoutes?.();
+			return Response.json({ root });
+		} catch (error) {
+			return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });
+		} finally {
+			if (writing) this.configuring = false;
+		}
+	}
+
 	/** A route that answers with several tasks or drafts sends each through `taskRow` (src/features/tasks/api/task-rows.ts). */
 	private routes(rejectUntrustedBrowserRequest: (req: Request) => Response | undefined): Routes {
 		const routes: Routes = { "/": spaIndexHtml };
@@ -391,6 +435,10 @@ export class DevKitServer {
 			}
 			routes[path] = methods;
 		};
+		if (this.setup) {
+			addHandlers("/api/setup", { GET: (req) => this.setupRequest(req), POST: (req) => this.setupRequest(req) });
+			return routes;
+		}
 		// The workspace pages of a scope, the workspace root or a parent project (WORKSPACE_PAGE_ROUTERS).
 		const addWorkspacePages = (scopeId?: string) => {
 			for (const { address, router } of workspacePageAddresses(scopeId)) {
@@ -631,6 +679,7 @@ export class DevKitServer {
 		// can point its own name at this machine, so only these names are trusted: the selected host,
 		// the address it resolved to, and the loopback names. The port is not compared, so a
 		// forwarded port keeps working.
+		if (this.setup && !isLoopbackBrowserHostname(address)) throw new Error("Setup requires a loopback address.");
 		const allowedHostnames = new Set([hostname, address, "localhost", "127.0.0.1", "::1"]);
 		// A listener on every address is reached through any of this machine's IP addresses. An IP
 		// address always leads to the machine it names, so that listener accepts every IP address.
@@ -678,6 +727,7 @@ export class DevKitServer {
 					const url = new URL(req.url);
 					const rejected = rejectUntrustedBrowserRequest(req);
 					if (rejected) return rejected;
+					if (this.setup) return new Response("Setup required", { status: 403 });
 					if (url.pathname === GROMA_PLUGIN_PREFIX || url.pathname.startsWith(`${GROMA_PLUGIN_PREFIX}/`)) {
 						return await this.gromaPlugin.handleRequest(req, (r) => server.timeout(r, 0));
 					}
@@ -725,7 +775,7 @@ export class DevKitServer {
 			}
 			runUiStartup();
 			// Port 0 asks for any free port, so the address uses the port the server got.
-			const url = browserUrl(address, this.getPort() ?? finalPort);
+			const url = browserUrl(address, this.getPort() ?? finalPort) + (this.setup ? "/?setup=1" : "");
 			console.log(`🚀 DevKit browser interface running at ${url}`);
 			console.log(
 				this.workspace

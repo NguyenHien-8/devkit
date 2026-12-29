@@ -1,3 +1,4 @@
+import { scanSource } from '../../../../../../shared/external-storage.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { ScanObservation } from '@groma/scanner'
@@ -124,10 +125,10 @@ export async function applyGitFileRenames(
   connections: readonly RelationshipConnection[],
   observations: readonly ScanObservation[],
 ): Promise<Map<string, string>> {
-  const { ownedLiveFiles, missingFiles } = collectMissingAndOwnedFiles(repositoryRoot, elements, connections)
+  const { ownedLiveFiles, missingFiles } = collectMissingAndOwnedFiles(scanSource(repositoryRoot), elements, connections)
   if (missingFiles.size === 0) return new Map()
-  const eligibleTargets = collectEligibleRenameTargets(repositoryRoot, observations, ownedLiveFiles)
-  const renames = await detectGitFileRenames(repositoryRoot, missingFiles, eligibleTargets)
+  const eligibleTargets = collectEligibleRenameTargets(scanSource(repositoryRoot), observations, ownedLiveFiles)
+  const renames = await detectGitFileRenames(scanSource(repositoryRoot), missingFiles, eligibleTargets)
   if (renames.size === 0) return renames
   await repointElementCode(repositoryRoot, elements, renames)
   await repointStoredRelationships(repositoryRoot, renames)
@@ -215,7 +216,7 @@ export async function prepareScanArchitecture(
   const surviving = [...retained, ...connections.filter(row => row.authored)]
   const protectedFiles = new Set([
     ...retained.flatMap(row => [row.source, row.target]),
-    ...flowProtectedFiles(repositoryRoot, records.flows, model, surviving, active),
+    ...flowProtectedFiles(scanSource(repositoryRoot), records.flows, model, surviving, active),
   ])
   return { records, model, protectedFiles }
 }

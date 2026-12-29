@@ -19,7 +19,7 @@ groma:
 description: Finds the projects of a workspace and their tree
 ---
 
-A workspace is a folder whose config lists other projects, and a listed project can have projects of its own. This part reads that tree, gives each project a key for `--project`, and reports folders that are missing or form a cycle. `devkit workspace list`, `add` and `remove` manage the list. It also counts each project's open tasks and joins the projects' different statuses into the columns of one shared board.
+A workspace uses one project list for the CLI, terminal, browser and combined architecture map. Local projects mount folders directly. External workspaces mount stable project data directories and bind each to a separate Git checkout. The checkout supplies scanner inputs and revision evidence while the data directory owns records and OKF. Detaching a project retains its data. Relocation changes its source binding and preserves its key. Shared records remain at the workspace root. Workspace summaries combine task counts and status columns across projects.
 
 ## Relationships
 

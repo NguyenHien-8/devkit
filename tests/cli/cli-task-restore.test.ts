@@ -248,7 +248,10 @@ describe("devkit task restore", () => {
 		expect(await realpath(linked)).toBe(await realpath(targetPath));
 		expect(await Bun.file(targetPath).text()).toBe(targetContent);
 		// The restored link is an ordinary board task: an edit lands in the file it points to.
-		expect((await task("edit", "1", "--append-notes", "Edited through the link")).exitCode).toBe(0);
+		const edited = await task("edit", "1", "--append-notes", "Edited through the link");
+		expect(edited.exitCode, edited.stderr).toBe(0);
+		expect((await lstat(boardPath(name))).isSymbolicLink()).toBe(true);
+		expect(await Bun.file(targetPath).text()).toContain("Edited through the link");
 		expect((await task("view", "1", "--plain")).stdout).toContain("Edited through the link");
 	});
 });

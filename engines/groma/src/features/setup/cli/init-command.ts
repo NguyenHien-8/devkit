@@ -1,3 +1,4 @@
+import { externalWorkspace, sourceBinding } from '../../../../../../shared/external-storage.ts'
 import { gitSucceeded } from '../../../../../../shared/git.ts'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -5,6 +6,7 @@ import { join } from 'node:path'
 import { loadArchitecture } from '../../okf/architecture-reader.ts'
 import { createClackInitUi } from './init-command-ui.ts'
 import {
+  initializeArchitectureHub,
   initializeGroma,
   type GromaInitInput,
   type GromaInitResult,
@@ -115,6 +117,12 @@ export async function initializeRepository(
   prompts?: GromaInitPrompts,
 ): Promise<GromaInitResult> {
   const dependencies = { ...defaultDependencies, ...overrides }
+  const binding = sourceBinding(repositoryRoot)
+  if (binding || externalWorkspace(repositoryRoot)) {
+    const result = await initializeGroma(repositoryRoot, { ...input, agentInstructions: false }, prompts)
+    if (binding) await initializeArchitectureHub(binding.workspace)
+    return result
+  }
   await ensureGit(repositoryRoot, dependencies)
   return initializeGroma(repositoryRoot, input, prompts)
 }
