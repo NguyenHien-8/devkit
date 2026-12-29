@@ -7,17 +7,17 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/task-detail.ts
+      file: src/features/tasks/domain/dependency-graph.ts
     - scanner: typescript
-      file: src/utils/dependency-graph.ts
+      file: src/features/tasks/domain/readiness.ts
     - scanner: typescript
-      file: src/utils/readiness.ts
+      file: src/features/tasks/domain/task-detail.ts
     - scanner: typescript
-      file: src/utils/task-subtasks.ts
+      file: src/features/tasks/domain/task-links.ts
     - scanner: typescript
-      file: src/utils/task-record-index.ts
+      file: src/features/tasks/domain/task-record-index.ts
     - scanner: typescript
-      file: src/utils/task-links.ts
+      file: src/features/tasks/domain/task-subtasks.ts
 description: Dependency graphs, readiness and subtask summaries for task details
 ---
 
@@ -27,5 +27,5 @@ Builds the task details used by the CLI, terminal and web server. It resolves pr
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/task-detail.ts](../../../../../../src/core/task-detail.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Queries the task corpus | In-process call |
-| [src/core/task-detail.ts](../../../../../../src/core/task-detail.ts) | [src/core/record-links.ts](../../../../../../src/core/record-links.ts) | Resolves linked records | In-process call |
+| [src/features/tasks/domain/task-detail.ts](../../../../../../src/features/tasks/domain/task-detail.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Queries the task corpus | In-process call |
+| [src/features/tasks/domain/task-detail.ts](../../../../../../src/features/tasks/domain/task-detail.ts) | [src/features/records/domain/record-links.ts](../../../../../../src/features/records/domain/record-links.ts) | Resolves linked records | In-process call |

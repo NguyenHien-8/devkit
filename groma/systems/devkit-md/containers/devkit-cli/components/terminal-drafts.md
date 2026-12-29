@@ -7,7 +7,7 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/ui/views/drafts-view.ts
+      file: src/features/drafts/tui/drafts-view.ts
       symbol: mountDraftsTab
   technology: neo-neo-bblessed
 description: Drafts tab of the terminal app
@@ -19,5 +19,5 @@ Lists active and archived drafts beside a preview, with a search. People can cre
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/views/drafts-view.ts](../../../../../../src/ui/views/drafts-view.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Edits and promotes drafts | In-process call |
-| [src/ui/views/drafts-view.ts](../../../../../../src/ui/views/drafts-view.ts) | [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | Opens the draft form | In-process call |
+| [src/features/drafts/tui/drafts-view.ts](../../../../../../src/features/drafts/tui/drafts-view.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Edits and promotes drafts | In-process call |
+| [src/features/drafts/tui/drafts-view.ts](../../../../../../src/features/drafts/tui/drafts-view.ts) | [src/features/tasks/tui/task-composer.ts](../../../../../../src/features/tasks/tui/task-composer.ts) | Opens the draft form | In-process call |

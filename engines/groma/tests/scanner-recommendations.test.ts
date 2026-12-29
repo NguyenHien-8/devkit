@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
-import { recommendScanners, type TechnologyFinding, type OfficialScanner } from '../src/scanner/modules/catalog.ts'
+import { recommendScanners, type TechnologyFinding, type OfficialScanner } from '../src/features/scanning/runtime/modules/catalog.ts'
 import { parseScannerDiscovery } from '@groma/scanner'
-import { selectPublishedScanner } from '../src/scanner/modules/published.ts'
+import { selectPublishedScanner } from '../src/features/scanning/runtime/modules/published.ts'
 
 const catalog: OfficialScanner[] = [{
   id: 'language', package: 'example-scanner', description: '', technologies: ['language'], rules: [],

@@ -1,6 +1,6 @@
 [test]
-root = "./src"
-preload = ["./src/test/test-preload.ts"]
+root = "./tests/core"
+preload = ["./tests/core/test-preload.ts"]
 
 # Reduce memory usage during test runs to prevent WSL2 crashes
 smol = true

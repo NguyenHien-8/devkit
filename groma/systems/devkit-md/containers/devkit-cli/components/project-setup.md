@@ -7,14 +7,14 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/init.ts
+      file: src/app/init.ts
     - scanner: typescript
-      file: src/commands/advanced-config-wizard.ts
+      file: src/app/upgrade-v1.ts
     - scanner: typescript
-      file: src/commands/configure-advanced-settings.ts
+      file: src/features/settings/cli/advanced-config-wizard.ts
+    - scanner: typescript
+      file: src/features/settings/cli/configure-advanced-settings.ts
       symbol: configureAdvancedSettings
-    - scanner: typescript
-      file: src/core/upgrade-v1.ts
 description: Creates, configures and upgrades a project
 ---
 
@@ -24,5 +24,5 @@ description: Creates, configures and upgrades a project
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/init.ts](../../../../../../src/core/init.ts) | [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | Creates the devkit folder | In-process call |
-| [src/core/upgrade-v1.ts](../../../../../../src/core/upgrade-v1.ts) | [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | Converts 1.x records | In-process call |
+| [src/app/init.ts](../../../../../../src/app/init.ts) | [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | Creates the devkit folder | In-process call |
+| [src/app/upgrade-v1.ts](../../../../../../src/app/upgrade-v1.ts) | [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | Converts 1.x records | In-process call |

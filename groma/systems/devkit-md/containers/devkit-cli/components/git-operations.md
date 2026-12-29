@@ -7,13 +7,13 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/git/operations.ts
-    - scanner: typescript
-      file: src/utils/github-file-url.ts
-      symbol: buildGitHubFileUrl
-    - scanner: typescript
       file: shared/git.ts
       symbol: gitSucceeded
+    - scanner: typescript
+      file: src/infrastructure/git/operations.ts
+    - scanner: typescript
+      file: src/shared/github-file-url.ts
+      symbol: buildGitHubFileUrl
   technology: git CLI
 description: Runs git for auto-commits and cross-branch reads
 ---
@@ -24,4 +24,4 @@ Wraps the git command line. It stages and commits task changes (with --no-verify
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/git/operations.ts](../../../../../../src/git/operations.ts) | [Git](../../../../../externals/git.md "git") | Runs git commands | git CLI |
+| [src/infrastructure/git/operations.ts](../../../../../../src/infrastructure/git/operations.ts) | [Git](../../../../../externals/git.md "git") | Runs git commands | git CLI |

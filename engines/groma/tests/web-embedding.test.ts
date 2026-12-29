@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { devkitSearchRequest, bindEmbeddedHost, listenForEmbeddedViews, readDevKitReload } from '../src/viewers/web/embedding.ts'
-import type { Camera } from '../src/viewers/web/iso/camera/camera.ts'
-import type { WebBootPayload } from '../src/viewers/web/payload.ts'
-import { createWebSearch } from '../src/viewers/web/search/model.ts'
-import { embeddingEntries, readView, writeView } from '../src/viewers/web/url.ts'
+import { devkitSearchRequest, bindEmbeddedHost, listenForEmbeddedViews, readDevKitReload } from '../src/features/visualization/web/embedding.ts'
+import type { Camera } from '../src/features/visualization/web/iso/camera/camera.ts'
+import type { WebBootPayload } from '../src/features/visualization/web/payload.ts'
+import { createWebSearch } from '../src/features/search/web/search/model.ts'
+import { embeddingEntries, readView, writeView } from '../src/features/visualization/web/url.ts'
 
 type Message = { source: unknown; data: unknown }
 

@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createScanObservation } from '@groma/scanner'
 
-import { writes } from '../src/authoring.ts'
-import { loadAnnotatedArchitecture, reconcileScanObservations } from '../src/core.ts'
-import type { StructuralResult } from '../src/curate.ts'
-import type { AnnotatedArchitectureModel } from '../src/types.ts'
+import { writes } from '../src/features/authoring/authoring.ts'
+import { loadAnnotatedArchitecture, reconcileScanObservations } from '../src/app/core.ts'
+import type { StructuralResult } from '../src/features/authoring/curate.ts'
+import type { AnnotatedArchitectureModel } from '../src/features/model/types.ts'
 import { okfFixtureRoot, repositoryRoot, withFixture } from './helpers.ts'
 
 const plan = `---

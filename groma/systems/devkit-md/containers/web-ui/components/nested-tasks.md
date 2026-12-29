@@ -7,16 +7,16 @@ groma:
   parent: web-ui
   code:
     - scanner: react
-      file: src/web/components/SubtaskControls.tsx
+      file: src/features/tasks/web/components/SubtaskControls.tsx
     - scanner: typescript
-      file: src/web/components/SubtaskControls.tsx
+      file: src/features/tasks/web/components/SubtaskControls.tsx
     - scanner: react
-      file: src/web/components/SubtaskTree.tsx
+      file: src/features/tasks/web/components/SubtaskTree.tsx
     - scanner: typescript
-      file: src/web/components/SubtaskTree.tsx
+      file: src/features/tasks/web/components/SubtaskTree.tsx
       symbol: SubtaskTree
     - scanner: typescript
-      file: src/web/lib/task-nesting.ts
+      file: src/features/tasks/web/lib/task-nesting.ts
 description: Shows subtasks inside lists, cards and the task page
 ---
 
@@ -26,4 +26,4 @@ Gives a parent task a marker with the number of its subtasks and how many are do
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/lib/task-nesting.ts](../../../../../../src/web/lib/task-nesting.ts) | [src/utils/task-subtasks.ts](../../../../../../src/utils/task-subtasks.ts) | Groups subtasks | Shared code |
+| [src/features/tasks/web/lib/task-nesting.ts](../../../../../../src/features/tasks/web/lib/task-nesting.ts) | [src/features/tasks/domain/task-subtasks.ts](../../../../../../src/features/tasks/domain/task-subtasks.ts) | Groups subtasks | Shared code |

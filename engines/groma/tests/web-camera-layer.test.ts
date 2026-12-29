@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { Camera } from '../src/viewers/web/iso/camera/camera.ts'
-import { createCameraLayer } from '../src/viewers/web/iso/camera/layer.ts'
+import type { Camera } from '../src/features/visualization/web/iso/camera/camera.ts'
+import { createCameraLayer } from '../src/features/visualization/web/iso/camera/layer.ts'
 
 // The layer asks the page for a div and animation frames. These stubs stay in this file because the repository check
 // runs bun test --parallel, which gives each test file its own globals; a plain bun test run would share them.

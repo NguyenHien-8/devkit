@@ -7,18 +7,18 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/ui/board.ts
-    - scanner: typescript
-      file: src/board.ts
-    - scanner: typescript
-      file: src/readme.ts
+      file: src/app/readme.ts
       symbol: updateReadmeWithBoard
     - scanner: typescript
-      file: src/ui/components/board-column.ts
+      file: src/features/tasks/services/board.ts
     - scanner: typescript
-      file: src/ui/components/board-lanes.ts
+      file: src/features/tasks/tui/board-column.ts
     - scanner: typescript
-      file: src/ui/components/lane-rows.ts
+      file: src/features/tasks/tui/board-lanes.ts
+    - scanner: typescript
+      file: src/features/tasks/tui/board.ts
+    - scanner: typescript
+      file: src/features/tasks/tui/lane-rows.ts
   technology: neo-neo-bblessed
 description: Kanban board in the terminal, plus its Markdown export
 ---
@@ -29,17 +29,17 @@ The Kanban tab, which `devkit board` opens directly: status columns, optional mi
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Moves and edits tasks | In-process call |
-| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | Opens the composer | In-process call |
-| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/ui/tui.ts](../../../../../../src/ui/tui.ts) | Creates the screen | In-process call |
-| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | Reports selection and filters | Callback |
-| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | Opens the task popup | In-process call |
-| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/utils/task-search.ts](../../../../../../src/utils/task-search.ts) | Filters tasks | In-process call |
-| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/ui/components/task-flow.ts](../../../../../../src/ui/components/task-flow.ts) | Opens dependency steps | In-process call |
-| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/ui/components/task-architecture.ts](../../../../../../src/ui/components/task-architecture.ts) | Opens touched map parts | In-process call |
+| [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Moves and edits tasks | In-process call |
+| [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | [src/features/tasks/tui/task-composer.ts](../../../../../../src/features/tasks/tui/task-composer.ts) | Opens the composer | In-process call |
+| [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | Reports selection and filters | Callback |
+| [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | Opens the task popup | In-process call |
+| [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | [src/features/tasks/domain/task-search.ts](../../../../../../src/features/tasks/domain/task-search.ts) | Filters tasks | In-process call |
+| [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | [src/features/tasks/tui/task-flow.ts](../../../../../../src/features/tasks/tui/task-flow.ts) | Opens dependency steps | In-process call |
+| [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | [src/features/tasks/tui/task-architecture.ts](../../../../../../src/features/tasks/tui/task-architecture.ts) | Opens touched map parts | In-process call |
+| [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | [src/shared/tui/tui.ts](../../../../../../src/shared/tui/tui.ts) | Creates the screen | In-process call |
 
 ## Derived relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/board.ts](../../../../../../src/ui/board.ts) | [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | Invokes supplied callbacks: createTask, onFilterChange, onTaskSelect, subscribeUpdates | typescript |
+| [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | Invokes supplied callbacks: createTask, onFilterChange, onTaskSelect, subscribeUpdates | typescript |

@@ -7,9 +7,9 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/ui/components/task-composer.ts
+      file: src/features/tasks/tui/task-composer.ts
     - scanner: typescript
-      file: src/ui/components/composer-input.ts
+      file: src/shared/tui/components/composer-input.ts
   technology: neo-neo-bblessed
 description: Form for a new task or draft in the terminal app
 ---
@@ -20,13 +20,13 @@ A keyboard-driven form for a new task or draft: title, description, due date, st
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | [src/utils/task-type-config.ts](../../../../../../src/utils/task-type-config.ts) | Reads field choices | In-process call |
-| [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | Uses shared popups | In-process call |
+| [src/features/tasks/tui/task-composer.ts](../../../../../../src/features/tasks/tui/task-composer.ts) | [src/features/tasks/domain/task-type-config.ts](../../../../../../src/features/tasks/domain/task-type-config.ts) | Reads field choices | In-process call |
+| [src/features/tasks/tui/task-composer.ts](../../../../../../src/features/tasks/tui/task-composer.ts) | [src/features/tasks/tui/filter-popup.ts](../../../../../../src/features/tasks/tui/filter-popup.ts) | Uses shared popups | In-process call |
 
 ## Derived relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | Invokes supplied callback: persist | typescript |
-| [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | [src/ui/views/drafts-view.ts](../../../../../../src/ui/views/drafts-view.ts) | Invokes supplied callback: persist | typescript |
-| [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | [src/ui/views/overview-view.ts](../../../../../../src/ui/views/overview-view.ts) | Invokes supplied callback: persist | typescript |
+| [src/features/tasks/tui/task-composer.ts](../../../../../../src/features/tasks/tui/task-composer.ts) | [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | Invokes supplied callback: persist | typescript |
+| [src/features/tasks/tui/task-composer.ts](../../../../../../src/features/tasks/tui/task-composer.ts) | [src/features/drafts/tui/drafts-view.ts](../../../../../../src/features/drafts/tui/drafts-view.ts) | Invokes supplied callback: persist | typescript |
+| [src/features/tasks/tui/task-composer.ts](../../../../../../src/features/tasks/tui/task-composer.ts) | [src/features/overview/tui/overview-view.ts](../../../../../../src/features/overview/tui/overview-view.ts) | Invokes supplied callback: persist | typescript |

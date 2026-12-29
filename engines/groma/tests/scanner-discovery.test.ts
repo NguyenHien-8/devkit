@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { OfficialScanner } from '../src/scanner/modules/catalog.ts'
-import { discoverScanners, formatDiscovery } from '../src/scanner/modules/discovery.ts'
+import type { OfficialScanner } from '../src/features/scanning/runtime/modules/catalog.ts'
+import { discoverScanners, formatDiscovery } from '../src/features/scanning/runtime/modules/discovery.ts'
 
 /** One scanner is identified by source files, the other by an exact project file. */
 const catalog: OfficialScanner[] = [
@@ -116,7 +116,7 @@ test('the embedded catalog discovers distinct scanner languages without installi
     await writeFile(path.join(root, 'pyproject.toml'), '[project]\nname = "sample"\n')
     await writeFile(path.join(root, 'Cargo.toml'), '[package]\nname = "sample"\n')
     await writeFile(path.join(root, 'pom.xml'), '<project><properties><java.version>21</java.version></properties></project>')
-    const { officialScannerCatalog } = await import('../src/scanner/modules/official-catalog.ts')
+    const { officialScannerCatalog } = await import('../src/features/scanning/runtime/modules/official-catalog.ts')
     const result = await discoverScanners(root, {}, officialScannerCatalog)
     for (const id of ['go', 'python', 'rust', 'java']) {
       expect(result.recommendations.map(candidate => candidate.id)).toContain(id)

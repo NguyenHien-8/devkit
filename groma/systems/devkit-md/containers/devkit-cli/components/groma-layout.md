@@ -7,108 +7,108 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: engines/groma/src/sheet/building.ts
+      file: engines/groma/src/features/model/shared-islands.ts
     - scanner: typescript
-      file: engines/groma/src/themes/bundled.ts
+      file: engines/groma/src/features/settings/themes/bundled.ts
     - scanner: typescript
-      file: engines/groma/src/sheet/route/checks.ts
+      file: engines/groma/src/features/settings/themes/configured.ts
     - scanner: typescript
-      file: engines/groma/src/sheet/compose.ts
+      file: engines/groma/src/features/settings/themes/definition.ts
     - scanner: typescript
-      file: engines/groma/src/themes/configured.ts
-    - scanner: typescript
-      file: engines/groma/src/themes/devkit.ts
+      file: engines/groma/src/features/settings/themes/devkit.ts
       symbol: devkitThemes
     - scanner: typescript
-      file: engines/groma/src/sheet/route/costs.ts
+      file: engines/groma/src/features/settings/themes/management.ts
     - scanner: typescript
-      file: engines/groma/src/themes/definition.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/drafts/boxes.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/drafts/layer.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/route/finish.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/forces.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/route/geometry.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/drafts/insert.ts
-    - scanner: typescript
-      file: engines/groma/src/viewers/atoms/kind.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/drafts/lay.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/measure.ts
-    - scanner: typescript
-      file: engines/groma/src/themes/mix.ts
+      file: engines/groma/src/features/settings/themes/mix.ts
       symbol: mixColour
     - scanner: typescript
-      file: engines/groma/src/sheet/name-order.ts
+      file: engines/groma/src/features/visualization/layout/building.ts
     - scanner: typescript
-      file: engines/groma/src/sheet/route/nudge.ts
+      file: engines/groma/src/features/visualization/layout/compose.ts
     - scanner: typescript
-      file: engines/groma/src/sheet/route/order.ts
+      file: engines/groma/src/features/visualization/layout/drafts/boxes.ts
     - scanner: typescript
-      file: engines/groma/src/sheet/pack-forces.ts
-      symbol: balance
+      file: engines/groma/src/features/visualization/layout/drafts/insert.ts
     - scanner: typescript
-      file: engines/groma/src/sheet/pack-paths.ts
-      symbol: PackingPaths
+      file: engines/groma/src/features/visualization/layout/drafts/lay.ts
     - scanner: typescript
-      file: engines/groma/src/sheet/route/paths.ts
-      symbol: RoutePaths
+      file: engines/groma/src/features/visualization/layout/drafts/layer.ts
     - scanner: typescript
-      file: engines/groma/src/sheet/place.ts
-      symbol: placeWorld
-    - scanner: typescript
-      file: engines/groma/src/sheet/drafts/places.ts
+      file: engines/groma/src/features/visualization/layout/drafts/places.ts
       symbol: settledPlaces
     - scanner: typescript
-      file: engines/groma/src/sheet/route/ports.ts
+      file: engines/groma/src/features/visualization/layout/drafts/seam.ts
     - scanner: typescript
-      file: engines/groma/src/sheet/route/queue.ts
-      symbol: SearchQueue
-    - scanner: typescript
-      file: engines/groma/src/sheet/rank.ts
-      symbol: flowRanks
-    - scanner: typescript
-      file: engines/groma/src/sheet/route/relationships.ts
-      symbol: mapRelationships
-    - scanner: typescript
-      file: engines/groma/src/sheet/route/graph.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/route/route.ts
-      symbol: routeAll
-    - scanner: typescript
-      file: engines/groma/src/sheet/scene.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/drafts/seam.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/drafts/settle.ts
+      file: engines/groma/src/features/visualization/layout/drafts/settle.ts
       symbol: settle
     - scanner: typescript
-      file: engines/groma/src/shared-islands.ts
+      file: engines/groma/src/features/visualization/layout/drafts/surface.ts
     - scanner: typescript
-      file: engines/groma/src/sheet/grid.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/pack.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/types.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/route/space.ts
-    - scanner: typescript
-      file: engines/groma/src/colors.ts
-    - scanner: typescript
-      file: engines/groma/src/icons.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/drafts/surface.ts
-    - scanner: typescript
-      file: engines/groma/src/themes/management.ts
-    - scanner: typescript
-      file: engines/groma/src/sheet/drafts/wish.ts
+      file: engines/groma/src/features/visualization/layout/drafts/wish.ts
       symbol: wishFor
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/forces.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/grid.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/measure.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/name-order.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/pack-forces.ts
+      symbol: balance
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/pack-paths.ts
+      symbol: PackingPaths
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/pack.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/place.ts
+      symbol: placeWorld
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/rank.ts
+      symbol: flowRanks
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/checks.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/costs.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/finish.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/geometry.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/graph.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/nudge.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/order.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/paths.ts
+      symbol: RoutePaths
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/ports.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/queue.ts
+      symbol: SearchQueue
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/relationships.ts
+      symbol: mapRelationships
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/route.ts
+      symbol: routeAll
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/route/space.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/scene.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/layout/types.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/shared/atoms/kind.ts
+    - scanner: typescript
+      file: engines/groma/src/shared/colors.ts
+    - scanner: typescript
+      file: engines/groma/src/shared/icons.ts
 description: Places elements and routes connections on the shared sheet
 ---
 

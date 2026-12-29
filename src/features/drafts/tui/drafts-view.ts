@@ -1,0 +1,287 @@
+import { createListModal } from "../../../shared/tui/components/action-bar.ts";
+import { openConfirmPopup } from "../../../shared/tui/components/confirm-popup.ts";
+import { formatShellKeyHints } from "../../../shared/tui/footer-content.ts";
+import { getTuiTheme, tuiFg } from "../../../shared/tui/theme.ts";
+import {
+	createScopedKeyBinder,
+	type MountedTabController,
+	type ShellTabContext,
+} from "../../../shared/tui/views/view-types.ts";
+import { archiveFilters, copyRecordId, recordIncludes, searchRecords } from "../../records/tui/record-actions.ts";
+import { createRecordPanes } from "../../records/tui/record-panes.ts";
+import { formatVacatedIdCleanupMessage } from "../../tasks/domain/task-links.ts";
+import { sortTasks } from "../../tasks/domain/task-sorting.ts";
+import { saveWithCompletionPrompt } from "../../tasks/tui/completion-prompt.ts";
+import { formatPriorityMarker } from "../../tasks/tui/priority-marker.ts";
+import { openTaskComposer } from "../../tasks/tui/task-composer.ts";
+import { formatDeletionNotice, formatEditTaskOutcomeNotice } from "../../tasks/tui/task-lifecycle.ts";
+import type { Task } from "../../tasks/types/tasks.ts";
+
+function draftMatchesQuery(draft: Task, needle: string): boolean {
+	return recordIncludes(needle, [draft.id, draft.title, draft.description ?? "", ...(draft.labels ?? [])]);
+}
+
+function formatDraftMarkdown(draft: Task, archived: boolean): string {
+	const lines: string[] = [`# ${draft.id} - ${draft.title}`, ""];
+	const badges = [
+		archived ? "**State:** Archived Draft" : "**State:** Active Draft",
+		...(draft.priority ? [`**Priority:** ${draft.priority}`] : []),
+		...(draft.labels?.length ? [`**Labels:** ${draft.labels.join(", ")}`] : []),
+		`**Created:** ${draft.createdDate}`,
+	];
+	lines.push(badges.join(" · "), "");
+	lines.push("## Description", draft.description?.trim() || "*No description provided.*", "");
+	if (draft.acceptanceCriteriaItems?.length) {
+		lines.push("## Acceptance Criteria");
+		for (const item of draft.acceptanceCriteriaItems) {
+			lines.push(`- [${item.checked ? "x" : " "}] ${item.text}`);
+		}
+		lines.push("");
+	}
+	return lines.join("\n");
+}
+
+export async function mountDraftsTab(
+	ctx: ShellTabContext,
+	options: { initialDraftId?: string } = {},
+): Promise<MountedTabController> {
+	const theme = getTuiTheme();
+	const keys = createScopedKeyBinder(ctx.screen, ctx.isOverlayOpen);
+
+	let showArchived = false;
+	let searchQuery = "";
+	let preferredId = options.initialDraftId;
+
+	const {
+		leftPane,
+		filterStrip,
+		recordList: draftList,
+		actionStrip,
+		reader,
+		actionBar,
+		mount,
+	} = createRecordPanes(ctx, "drafts");
+	actionBar.setContent(
+		` ${tuiFg("[Tab]", theme.accentText)}Next Tab | ${tuiFg("[V]", theme.accentText)}Active/Arch | ${tuiFg("[/]", theme.accentText)}Search | ${tuiFg("[N]", theme.accentText)}New Draft | ${tuiFg("[P]", theme.accentText)}Promote | ${tuiFg("[E]", theme.accentText)}Edit | ${tuiFg("[A/R/X]", theme.accentText)}Lifecycle | ${tuiFg("[Y]", theme.accentText)}Yank | ${formatShellKeyHints(theme)}`,
+	);
+
+	let visibleDrafts: Task[] = [];
+	let statuses: string[] = ["To Do", "In Progress", "Done"];
+	let priorities: string[] | undefined;
+	let types: string[] | undefined;
+
+	const selectedDraft = (): Task | undefined => visibleDrafts[draftList.selected ?? 0];
+
+	const syncPreview = () => {
+		filterStrip.update([
+			...archiveFilters(showArchived, (value) => {
+				showArchived = value;
+				void reload();
+			}),
+			{
+				id: "search",
+				shortcut: "/",
+				label: searchQuery || "Search",
+				tone: searchQuery ? "waiting" : "accent",
+				onPress: () => void handleSearch(),
+			},
+		]);
+
+		const current = selectedDraft();
+		if (!current) {
+			actionStrip.update([{ id: "new", shortcut: "N", label: "New Draft", onPress: () => void handleCreateDraft() }]);
+			reader.setMarkdown(
+				showArchived
+					? "*No archived drafts found.*"
+					: "*No active drafts. Press **[N]** or click **[N]New Draft** to capture an idea.*",
+			);
+			ctx.screen.render();
+			return;
+		}
+
+		if (showArchived) {
+			actionStrip.update([
+				{ id: "restore", shortcut: "R", label: "Restore", tone: "success", onPress: () => void handleRestore() },
+				{ id: "delete", shortcut: "X", label: "Delete", tone: "danger", onPress: () => void handleDelete() },
+				{ id: "yank", shortcut: "Y", label: "Yank", onPress: () => void handleYank() },
+			]);
+		} else {
+			actionStrip.update([
+				{ id: "promote", shortcut: "P", label: "Promote to Task", active: true, onPress: () => void handlePromote() },
+				{ id: "new", shortcut: "N", label: "New", onPress: () => void handleCreateDraft() },
+				{ id: "edit", shortcut: "E", label: "Edit", onPress: () => void handleEdit() },
+				{ id: "archive", shortcut: "A", label: "Archive", tone: "waiting", onPress: () => void handleArchive() },
+				{ id: "yank", shortcut: "Y", label: "Yank", onPress: () => void handleYank() },
+			]);
+		}
+		reader.setMarkdown(formatDraftMarkdown(current, showArchived));
+		ctx.screen.render();
+	};
+
+	const reload = async () => {
+		const [config, rawDrafts] = await Promise.all([
+			ctx.core.filesystem.loadConfig(),
+			showArchived ? ctx.core.filesystem.listArchivedDrafts() : ctx.core.filesystem.listDrafts(),
+		]);
+		statuses = config?.statuses ?? ["To Do", "In Progress", "Done"];
+		priorities = config?.priorities;
+		types = config?.types;
+
+		const needle = searchQuery.trim().toLowerCase();
+		const filtered = needle ? rawDrafts.filter((d) => draftMatchesQuery(d, needle)) : rawDrafts;
+		visibleDrafts = sortTasks(filtered, "priority", priorities);
+
+		leftPane.setLabel?.(` ${showArchived ? "Archived Drafts" : "Drafts"} (${visibleDrafts.length}) `);
+		if (visibleDrafts.length === 0) {
+			draftList.setItems([` ${tuiFg("No matching drafts.", theme.muted)}`]);
+		} else {
+			draftList.setItems(
+				visibleDrafts.map((d) => {
+					const marker = formatPriorityMarker(d.priority, priorities) || "-";
+					const labels = d.labels?.length ? ` ${tuiFg(`[${d.labels.join(", ")}]`, theme.waiting)}` : "";
+					return ` {bold}${d.id}{/bold} ${marker} ${d.title}${labels}`;
+				}),
+			);
+			const idx = preferredId ? visibleDrafts.findIndex((d) => d.id.toLowerCase() === preferredId?.toLowerCase()) : 0;
+			preferredId = undefined;
+			draftList.select(Math.max(0, idx));
+		}
+		syncPreview();
+	};
+
+	const { run: runModal, isActive: modalActive } = createListModal(actionBar, theme.danger, draftList, ctx.screen);
+
+	const handleSearch = () =>
+		runModal(() =>
+			searchRecords(
+				ctx.screen,
+				"Filter Drafts",
+				"Search by ID, title, label, or description (leave blank to clear):",
+				searchQuery,
+				async (next) => {
+					searchQuery = next;
+					await reload();
+				},
+			),
+		);
+
+	const handleCreateDraft = () =>
+		runModal(async () => {
+			const created = await openTaskComposer({
+				screen: ctx.screen,
+				title: "Create Draft",
+				statuses,
+				initialStatus: "Draft",
+				types,
+				priorities,
+				persist: async (input) => {
+					const cfg = await ctx.core.filesystem.loadConfig();
+					return (await ctx.core.createTaskFromInput({ ...input, status: "Draft" }, cfg?.autoCommit ?? false)).task;
+				},
+			});
+			if (created) {
+				showArchived = false;
+				preferredId = created.id;
+				ctx.onDataChanged?.();
+				await reload();
+				actionBar.showNotice(` ${tuiFg(`Created draft ${created.id}.`, theme.success)}`);
+			}
+		});
+
+	const handlePromote = () =>
+		runModal(async () => {
+			const current = selectedDraft();
+			if (!current || showArchived) return;
+			const promoted = await saveWithCompletionPrompt(ctx.screen, (force) =>
+				ctx.core.promoteDraft(current.id, undefined, { force }),
+			);
+			if (promoted) {
+				ctx.onDataChanged?.();
+				await reload();
+				const summary = `Promoted ${current.id} to ${promoted.task.id}.`;
+				const notice = formatVacatedIdCleanupMessage(current.id, promoted);
+				actionBar.showNotice(` ${tuiFg(notice ? `${summary}\n${notice}` : summary, theme.success)}`);
+			}
+		});
+
+	const handleEdit = () =>
+		runModal(async () => {
+			const current = selectedDraft();
+			if (!current || showArchived) return;
+			const res = await ctx.core.editTaskInTui(current.id, ctx.screen, current);
+			await reload();
+			actionBar.showNotice(formatEditTaskOutcomeNotice(current, res));
+		});
+
+	const handleArchive = () =>
+		runModal(async () => {
+			const current = selectedDraft();
+			if (!current || showArchived) return;
+			const ok = await openConfirmPopup({
+				screen: ctx.screen,
+				title: "Archive Draft",
+				message: `Archive draft "${current.id}"?`,
+			});
+			if (!ok) return;
+			await ctx.core.archiveDraft(current.id);
+			ctx.onDataChanged?.();
+			await reload();
+			actionBar.showNotice(` ${tuiFg(`Archived ${current.id}.`, theme.success)}`);
+		});
+
+	const handleRestore = () =>
+		runModal(async () => {
+			const current = selectedDraft();
+			if (!current || !showArchived) return;
+			await ctx.core.restoreDraft(current.id);
+			ctx.onDataChanged?.();
+			await reload();
+			actionBar.showNotice(` ${tuiFg(`Restored ${current.id}.`, theme.success)}`);
+		});
+
+	const handleDelete = () =>
+		runModal(async () => {
+			const current = selectedDraft();
+			if (!current || !showArchived) return;
+			const ok = await openConfirmPopup({
+				screen: ctx.screen,
+				title: "Delete Archived Draft",
+				message: `Permanently delete "${current.id}"?`,
+			});
+			if (!ok) return;
+			const deletion = await ctx.core.deleteDraft(current.id);
+			ctx.onDataChanged?.();
+			await reload();
+			if (!deletion.success) {
+				actionBar.showNotice(` ${tuiFg(`Draft ${current.id} not found.`, theme.danger)}`);
+				return;
+			}
+			actionBar.showNotice(` ${tuiFg(formatDeletionNotice(deletion.id, deletion), theme.success)}`);
+		});
+
+	const handleYank = async () => {
+		const selected = selectedDraft();
+		if (selected) await copyRecordId(ctx.screen, actionBar, selected.id);
+	};
+
+	draftList.on("select item", syncPreview);
+	draftList.key(["right", "l", "enter"], () => reader.focus());
+	reader.key(["left", "h", "escape"], () => draftList.focus());
+
+	keys.bind(["v", "V"], () => {
+		if (modalActive()) return;
+		showArchived = !showArchived;
+		void reload();
+	});
+	keys.bind(["/"], () => void handleSearch());
+	keys.bind(["n", "N"], () => void handleCreateDraft());
+	keys.bind(["p", "P"], () => void handlePromote());
+	keys.bind(["e", "E"], () => void handleEdit());
+	keys.bind(["a", "A"], () => void handleArchive());
+	keys.bind(["r", "R"], () => void handleRestore());
+	keys.bind(["x", "X"], () => void handleDelete());
+	keys.bind(["y", "Y"], () => void handleYank());
+
+	await reload();
+	return mount(keys, modalActive);
+}

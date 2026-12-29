@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { compareOperationPartition, detectDuplicatedLogic } from '../src/architecture-findings.ts'
+import { compareOperationPartition, detectDuplicatedLogic } from '../src/features/validation/architecture-findings.ts'
 
 function operation(name: string, body: string, file = name + '.ts') {
   return { id: name, name, file, startLine: 1, endLine: 8, tokens: body.split(' ') }

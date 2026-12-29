@@ -6,13 +6,13 @@ groma:
   id: task-motion
   parent: web-ui
   code:
-    - scanner: typescript
-      file: src/web/lib/task-motion.ts
     - scanner: react
-      file: src/web/components/TaskMotion.tsx
+      file: src/features/tasks/web/components/TaskMotion.tsx
     - scanner: typescript
-      file: src/web/components/TaskMotion.tsx
+      file: src/features/tasks/web/components/TaskMotion.tsx
       symbol: TaskMotion
+    - scanner: typescript
+      file: src/features/tasks/web/lib/task-motion.ts
 description: Animates task moves across statuses
 ---
 

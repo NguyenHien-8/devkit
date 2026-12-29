@@ -7,34 +7,34 @@ groma:
   parent: web-ui
   code:
     - scanner: react
-      file: src/web/components/MilestonesPage.tsx
+      file: src/features/milestones/web/components/MilestoneDialog.tsx
     - scanner: typescript
-      file: src/web/components/MilestonesPage.tsx
+      file: src/features/milestones/web/components/MilestoneDialog.tsx
+    - scanner: react
+      file: src/features/milestones/web/components/MilestoneGroups.tsx
+    - scanner: typescript
+      file: src/features/milestones/web/components/MilestoneGroups.tsx
+    - scanner: react
+      file: src/features/milestones/web/components/MilestonesPage.tsx
+    - scanner: typescript
+      file: src/features/milestones/web/components/MilestonesPage.tsx
       symbol: MilestonesPage
     - scanner: react
-      file: src/web/components/MilestoneTaskRow.tsx
+      file: src/features/milestones/web/components/MilestoneTaskRow.tsx
     - scanner: typescript
-      file: src/web/components/MilestoneTaskRow.tsx
+      file: src/features/milestones/web/components/MilestoneTaskRow.tsx
       symbol: MilestoneTaskRow
-    - scanner: typescript
-      file: src/web/utils/milestones.ts
     - scanner: react
-      file: src/web/components/MilestoneDialog.tsx
+      file: src/features/milestones/web/hooks/useMilestoneActions.tsx
     - scanner: typescript
-      file: src/web/components/MilestoneDialog.tsx
-    - scanner: react
-      file: src/web/components/MilestoneGroups.tsx
+      file: src/features/milestones/web/hooks/useMilestoneActions.tsx
     - scanner: typescript
-      file: src/web/components/MilestoneGroups.tsx
-    - scanner: react
-      file: src/web/hooks/useMilestoneActions.tsx
+      file: src/features/milestones/web/utils/milestones.ts
     - scanner: typescript
-      file: src/web/hooks/useMilestoneActions.tsx
-    - scanner: typescript
-      file: src/web/lib/workspace-milestones.ts
-    - scanner: typescript
-      file: src/web/lib/use-workspace-milestones.ts
+      file: src/features/workspaces/web/lib/use-workspace-milestones.ts
       symbol: useWorkspaceMilestones
+    - scanner: typescript
+      file: src/features/workspaces/web/lib/workspace-milestones.ts
 description: Plan milestones and move tasks between them
 ---
 
@@ -44,14 +44,14 @@ Lists active, completed and archived milestones with their due date, progress an
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/MilestonesPage.tsx](../../../../../../src/web/components/MilestonesPage.tsx) | [src/web/lib/api.ts](../../../../../../src/web/lib/api.ts) | Manages milestones | In-process call |
-| [src/web/components/MilestonesPage.tsx](../../../../../../src/web/components/MilestonesPage.tsx) | [src/web/App.tsx](../../../../../../src/web/App.tsx) | Requests a data refresh | React props |
-| [src/web/components/MilestoneTaskRow.tsx](../../../../../../src/web/components/MilestoneTaskRow.tsx) | [src/web/components/TaskLink.tsx](../../../../../../src/web/components/TaskLink.tsx) | Opens a task | In-process call |
-| [src/web/components/MilestoneDialog.tsx](../../../../../../src/web/components/MilestoneDialog.tsx) | [src/web/components/Modal.tsx](../../../../../../src/web/components/Modal.tsx) | Opens the milestone form | In-process call |
-| [src/web/utils/milestones.ts](../../../../../../src/web/utils/milestones.ts) | [src/core/milestone-lifecycle.ts](../../../../../../src/core/milestone-lifecycle.ts) | Groups tasks by milestone | Shared code |
+| [src/features/milestones/web/components/MilestonesPage.tsx](../../../../../../src/features/milestones/web/components/MilestonesPage.tsx) | [src/shared/web/lib/api.ts](../../../../../../src/shared/web/lib/api.ts) | Manages milestones | In-process call |
+| [src/features/milestones/web/components/MilestonesPage.tsx](../../../../../../src/features/milestones/web/components/MilestonesPage.tsx) | [src/app/web/App.tsx](../../../../../../src/app/web/App.tsx) | Requests a data refresh | React props |
+| [src/features/milestones/web/components/MilestoneTaskRow.tsx](../../../../../../src/features/milestones/web/components/MilestoneTaskRow.tsx) | [src/features/tasks/web/components/TaskLink.tsx](../../../../../../src/features/tasks/web/components/TaskLink.tsx) | Opens a task | In-process call |
+| [src/features/milestones/web/components/MilestoneDialog.tsx](../../../../../../src/features/milestones/web/components/MilestoneDialog.tsx) | [src/shared/web/components/Modal.tsx](../../../../../../src/shared/web/components/Modal.tsx) | Opens the milestone form | In-process call |
+| [src/features/milestones/web/utils/milestones.ts](../../../../../../src/features/milestones/web/utils/milestones.ts) | [src/features/milestones/domain/milestone-lifecycle.ts](../../../../../../src/features/milestones/domain/milestone-lifecycle.ts) | Groups tasks by milestone | Shared code |
 
 ## Derived relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/MilestonesPage.tsx](../../../../../../src/web/components/MilestonesPage.tsx) | [src/web/App.tsx](../../../../../../src/web/App.tsx) | Invokes supplied callback: onRefreshData | react |
+| [src/features/milestones/web/components/MilestonesPage.tsx](../../../../../../src/features/milestones/web/components/MilestonesPage.tsx) | [src/app/web/App.tsx](../../../../../../src/app/web/App.tsx) | Invokes supplied callback: onRefreshData | react |

@@ -7,47 +7,47 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: engines/groma/src/annotate.ts
+      file: engines/groma/src/features/authoring/annotate.ts
     - scanner: typescript
-      file: engines/groma/src/architecture-findings-worker.ts
-    - scanner: typescript
-      file: engines/groma/src/architecture-findings.ts
-    - scanner: typescript
-      file: engines/groma/src/http-relationships.ts
-      symbol: httpRelationships
-    - scanner: typescript
-      file: engines/groma/src/lint-command.ts
-      symbol: registerLintCommand
-    - scanner: typescript
-      file: engines/groma/src/lint-drift.ts
-    - scanner: typescript
-      file: engines/groma/src/relationship-inference.ts
-    - scanner: typescript
-      file: engines/groma/src/relink.ts
-      symbol: relinkElement
-    - scanner: typescript
-      file: engines/groma/src/scan-component-naming.ts
-      symbol: componentNames
-    - scanner: typescript
-      file: engines/groma/src/scan-entrypoints.ts
-    - scanner: typescript
-      file: engines/groma/src/scan-evidence.ts
-    - scanner: typescript
-      file: engines/groma/src/scan-reconciler.ts
-    - scanner: typescript
-      file: engines/groma/src/scan-renames.ts
-    - scanner: typescript
-      file: engines/groma/src/scan-source-units.ts
-      symbol: sourceUnitGroups
-    - scanner: typescript
-      file: engines/groma/src/source-coverage.ts
-      symbol: missingOwnerReason
-    - scanner: typescript
-      file: engines/groma/src/source-index.ts
+      file: engines/groma/src/features/model/source-index.ts
       symbol: sourceIndex
     - scanner: typescript
-      file: engines/groma/src/source-relationships.ts
+      file: engines/groma/src/features/relationships/http-relationships.ts
+      symbol: httpRelationships
+    - scanner: typescript
+      file: engines/groma/src/features/relationships/relationship-inference.ts
+    - scanner: typescript
+      file: engines/groma/src/features/relationships/relink.ts
+      symbol: relinkElement
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/reconciliation/scan-component-naming.ts
+      symbol: componentNames
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/reconciliation/scan-entrypoints.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/reconciliation/scan-evidence.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/reconciliation/scan-reconciler.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/reconciliation/scan-renames.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/reconciliation/scan-source-units.ts
+      symbol: sourceUnitGroups
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/reconciliation/source-coverage.ts
+      symbol: missingOwnerReason
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/reconciliation/source-relationships.ts
       symbol: sourceRelationships
+    - scanner: typescript
+      file: engines/groma/src/features/validation/architecture-findings-worker.ts
+    - scanner: typescript
+      file: engines/groma/src/features/validation/architecture-findings.ts
+    - scanner: typescript
+      file: engines/groma/src/features/validation/lint-command.ts
+      symbol: registerLintCommand
+    - scanner: typescript
+      file: engines/groma/src/features/validation/lint-drift.ts
 description: Reconciles scanner observations and checks for drift
 ---
 
@@ -57,4 +57,4 @@ Reconciliation follows file ownership and Git renames while preserving curated d
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [engines/groma/src/scan-reconciler.ts](../../../../../../engines/groma/src/scan-reconciler.ts) | [engines/groma/src/markdown-emitter.ts](../../../../../../engines/groma/src/markdown-emitter.ts) | Writes reconciled OKF records | In-process call |
+| [engines/groma/src/features/scanning/reconciliation/scan-reconciler.ts](../../../../../../engines/groma/src/features/scanning/reconciliation/scan-reconciler.ts) | [engines/groma/src/features/okf/markdown-emitter.ts](../../../../../../engines/groma/src/features/okf/markdown-emitter.ts) | Writes reconciled OKF records | In-process call |

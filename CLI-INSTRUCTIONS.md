@@ -177,7 +177,7 @@ Use the document ID for a managed record or the exact path under the configured 
 | Replace, add, remove or clear decisions | `devkit task edit 7 --decision decision-1` / `--add-decision decision-2` / `--remove-decision decision-1` / `--clear-decisions` |
 | Edit references | `devkit task edit 7 --add-ref src/api.ts` / `--remove-ref src/old.ts` / `--clear-refs` |
 | Add a modified file | `devkit task edit 7 --add-modified-file src/api.ts` |
-| Replace modified files | `devkit task edit 7 --modified-file src/api.ts --modified-file src/cli.ts` |
+| Replace modified files | `devkit task edit 7 --modified-file src/api.ts --modified-file src/app/cli.ts` |
 | Replace plan | `devkit task edit 7 --plan "Implementation approach"`    |
 | Append plan | `devkit task edit 7 --append-plan "Verify on staging"` |
 | Add AC      | `devkit task edit 7 --ac "New criterion" --ac "Another one"` |

@@ -1,8 +1,9 @@
+import { packageAssetName } from '../src/infrastructure/compiled-asset.ts'
 import { cp, copyFile, mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import packageJson from '../package.json' with { type: 'json' }
-import { browserRenderer } from '../src/viewers/web/renderer-asset.ts'
+import { browserRenderer } from '../src/features/visualization/web/renderer-asset.ts'
 
 const engine = path.resolve(import.meta.dir, '..')
 const dependencyAssets = Object.entries({
@@ -10,10 +11,6 @@ const dependencyAssets = Object.entries({
   ...packageJson.devDependencies,
 })
   .filter(([, version]) => !version.startsWith('workspace:'))
-
-function packageAssetName(name: string): string {
-  return `groma-package-${encodeURIComponent(name)}`
-}
 
 async function prepareCreditAssets(root: string): Promise<string[]> {
   const assets: string[] = []

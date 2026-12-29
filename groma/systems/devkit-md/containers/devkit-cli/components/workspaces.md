@@ -7,15 +7,15 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/file-system/workspace.ts
+      file: src/features/workspaces/cli/workspace.ts
     - scanner: typescript
-      file: src/core/workspace.ts
+      file: src/features/workspaces/domain/subproject-tree.ts
     - scanner: typescript
-      file: src/utils/subproject-tree.ts
+      file: src/features/workspaces/domain/workspace-board.ts
     - scanner: typescript
-      file: src/core/workspace-board.ts
+      file: src/features/workspaces/services/workspace.ts
     - scanner: typescript
-      file: src/commands/workspace.ts
+      file: src/infrastructure/storage/workspace.ts
 description: Finds the projects of a workspace and their tree
 ---
 
@@ -25,5 +25,5 @@ A workspace is a folder whose config lists other projects, and a listed project 
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/file-system/workspace.ts](../../../../../../src/file-system/workspace.ts) | [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | Reads project settings | In-process call |
-| [src/core/workspace.ts](../../../../../../src/core/workspace.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Loads each project's tasks | In-process call |
+| [src/infrastructure/storage/workspace.ts](../../../../../../src/infrastructure/storage/workspace.ts) | [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | Reads project settings | In-process call |
+| [src/features/workspaces/services/workspace.ts](../../../../../../src/features/workspaces/services/workspace.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Loads each project's tasks | In-process call |

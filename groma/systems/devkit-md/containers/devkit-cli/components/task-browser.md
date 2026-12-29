@@ -7,18 +7,18 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/ui/task-viewer-with-search.ts
-    - scanner: typescript
-      file: src/ui/components/task-comment.ts
-      symbol: addTaskComment
-    - scanner: typescript
-      file: src/ui/components/task-questions.ts
-      symbol: editTaskQuestions
-    - scanner: typescript
-      file: src/ui/components/question-decision.ts
+      file: src/features/tasks/tui/question-decision.ts
       symbol: openQuestionDecision
     - scanner: typescript
-      file: src/ui/components/task-outline.ts
+      file: src/features/tasks/tui/task-comment.ts
+      symbol: addTaskComment
+    - scanner: typescript
+      file: src/features/tasks/tui/task-outline.ts
+    - scanner: typescript
+      file: src/features/tasks/tui/task-questions.ts
+      symbol: editTaskQuestions
+    - scanner: typescript
+      file: src/features/tasks/tui/task-viewer-with-search.ts
   technology: neo-neo-bblessed
 description: Searchable task list and detail pane in the terminal
 ---
@@ -29,18 +29,18 @@ The Tasks tab, which `devkit task list` and `devkit task view` open directly: a 
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Loads and edits tasks | In-process call |
-| [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | [src/ui/components/generic-list.ts](../../../../../../src/ui/components/generic-list.ts) | Renders task lists | In-process call |
-| [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | [src/utils/task-search.ts](../../../../../../src/utils/task-search.ts) | Searches and filters tasks | In-process call |
-| [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | Reports selection and filters | Callback |
-| [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | [src/core/task-detail.ts](../../../../../../src/core/task-detail.ts) | Loads task details | In-process call |
-| [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | Opens the task form | In-process call |
-| [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | [src/ui/components/task-flow.ts](../../../../../../src/ui/components/task-flow.ts) | Opens dependency steps | In-process call |
-| [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | [src/ui/components/task-architecture.ts](../../../../../../src/ui/components/task-architecture.ts) | Opens touched map parts | In-process call |
+| [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Loads and edits tasks | In-process call |
+| [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | [src/shared/tui/components/generic-list.ts](../../../../../../src/shared/tui/components/generic-list.ts) | Renders task lists | In-process call |
+| [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | [src/features/tasks/domain/task-search.ts](../../../../../../src/features/tasks/domain/task-search.ts) | Searches and filters tasks | In-process call |
+| [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | Reports selection and filters | Callback |
+| [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | [src/features/tasks/domain/task-detail.ts](../../../../../../src/features/tasks/domain/task-detail.ts) | Loads task details | In-process call |
+| [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | [src/features/tasks/tui/task-composer.ts](../../../../../../src/features/tasks/tui/task-composer.ts) | Opens the task form | In-process call |
+| [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | [src/features/tasks/tui/task-flow.ts](../../../../../../src/features/tasks/tui/task-flow.ts) | Opens dependency steps | In-process call |
+| [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | [src/features/tasks/tui/task-architecture.ts](../../../../../../src/features/tasks/tui/task-architecture.ts) | Opens touched map parts | In-process call |
 
 ## Derived relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | Invokes supplied callbacks: onFilterChange, onQuit, onTaskChange, subscribeUpdates | typescript |
-| [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | [src/ui/board.ts](../../../../../../src/ui/board.ts) | Invokes supplied callback: onDismiss | typescript |
+| [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | Invokes supplied callbacks: onFilterChange, onQuit, onTaskChange, subscribeUpdates | typescript |
+| [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | Invokes supplied callback: onDismiss | typescript |

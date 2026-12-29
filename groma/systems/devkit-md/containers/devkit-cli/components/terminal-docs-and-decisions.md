@@ -7,13 +7,13 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/ui/views/docs-view.ts
-      symbol: mountDocsTab
-    - scanner: typescript
-      file: src/ui/views/decisions-view.ts
+      file: src/features/decisions/tui/decisions-view.ts
       symbol: mountDecisionsTab
     - scanner: typescript
-      file: src/ui/markdown-document.ts
+      file: src/features/documents/tui/docs-view.ts
+      symbol: mountDocsTab
+    - scanner: typescript
+      file: src/shared/tui/markdown-document.ts
       symbol: viewMarkdownDocument
   technology: neo-neo-bblessed, @clack/prompts
 description: Docs and Decisions tabs of the terminal app
@@ -25,6 +25,6 @@ Each tab lists its records beside a reader and follows changes in the content st
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/views/docs-view.ts](../../../../../../src/ui/views/docs-view.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Changes documents | In-process call |
-| [src/ui/views/decisions-view.ts](../../../../../../src/ui/views/decisions-view.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Changes decisions | In-process call |
-| [src/ui/views/docs-view.ts](../../../../../../src/ui/views/docs-view.ts) | [src/core/record-lifecycle.ts](../../../../../../src/core/record-lifecycle.ts) | Checks allowed actions | In-process call |
+| [src/features/documents/tui/docs-view.ts](../../../../../../src/features/documents/tui/docs-view.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Changes documents | In-process call |
+| [src/features/decisions/tui/decisions-view.ts](../../../../../../src/features/decisions/tui/decisions-view.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Changes decisions | In-process call |
+| [src/features/documents/tui/docs-view.ts](../../../../../../src/features/documents/tui/docs-view.ts) | [src/features/documents/domain/document-lifecycle.ts](../../../../../../src/features/documents/domain/document-lifecycle.ts) | Checks allowed actions | In-process call |

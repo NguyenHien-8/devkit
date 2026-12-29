@@ -7,9 +7,9 @@ import {
   type Endpoint,
   type Point,
   type RouteRequest,
-} from '../src/sheet/route/geometry.ts'
-import { ROUTE_UNIT } from '../src/sheet/route/space.ts'
-import { routeAll } from '../src/sheet/route/route.ts'
+} from '../src/features/visualization/layout/route/geometry.ts'
+import { ROUTE_UNIT } from '../src/features/visualization/layout/route/space.ts'
+import { routeAll } from '../src/features/visualization/layout/route/route.ts'
 
 type BuildingSpec = readonly [key: string, gx: number, gy: number, w: number, d: number, roof: number]
 

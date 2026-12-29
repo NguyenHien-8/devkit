@@ -4,11 +4,11 @@ import { chmod, cp, link, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { loadArchitecture } from '../src/architecture-reader.ts'
-import { loadAnnotatedArchitecture } from '../src/core.ts'
-import { loadProjectProfile } from '../src/project-profile.ts'
-import { GromaFileSystem } from '../src/groma-filesystem.ts'
-import { writes } from '../src/authoring.ts'
+import { loadArchitecture } from '../src/features/okf/architecture-reader.ts'
+import { loadAnnotatedArchitecture } from '../src/app/core.ts'
+import { loadProjectProfile } from '../src/features/workspaces/project-profile.ts'
+import { GromaFileSystem } from '../src/infrastructure/groma-filesystem.ts'
+import { writes } from '../src/features/authoring/authoring.ts'
 
 const repository = path.resolve(import.meta.dir, '..')
 const stock = 'systems/shop/containers/api/components/stock.md'
@@ -24,7 +24,7 @@ test.skipIf(process.platform === 'win32' || process.getuid?.() === 0).concurrent
     const { root, filesystem } = await fixture()
     try {
       await chmod(filesystem.absolute(), 0o555)
-      const process = Bun.spawn(['bun', path.join(repository, '../../src/cli.ts'), 'architecture', 'view', '--plain'], {
+      const process = Bun.spawn(['bun', path.join(repository, '../../src/app/cli.ts'), 'architecture', 'view', '--plain'], {
         cwd: root, stdout: 'pipe', stderr: 'pipe',
       })
       const [exit, stdout, stderr] = await Promise.all([
@@ -76,7 +76,7 @@ test.concurrent('separate CLI processes preserve independent field updates in on
   try {
     await entered.promise
     for (const args of [['--title', 'Inventory'], ['--overview', 'Reserves available items.']]) {
-      processes.push(Bun.spawn(['bun', path.join(repository, '../../src/cli.ts'), 'architecture', 'edit', 'stock', ...args], {
+      processes.push(Bun.spawn(['bun', path.join(repository, '../../src/app/cli.ts'), 'architecture', 'edit', 'stock', ...args], {
         cwd: root, stdout: 'pipe', stderr: 'pipe',
       }))
     }
@@ -100,7 +100,7 @@ test.concurrent('a separate process times out without entering the protected wri
   try {
     const before = await filesystem.read(stock)
     await filesystem.withAccess(async () => {
-      const script = `import { GromaFileSystem, GromaBusyError } from ${JSON.stringify(path.join(repository, 'src/groma-filesystem.ts'))};
+      const script = `import { GromaFileSystem, GromaBusyError } from ${JSON.stringify(path.join(repository, 'src/infrastructure/groma-filesystem.ts'))};
         try {
           await GromaFileSystem.open(process.cwd()).withAccess(async () => {
             throw new Error('entered an occupied operation');

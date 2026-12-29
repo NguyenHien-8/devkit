@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { Core } from "../src/core/devkit.ts";
-import { initializeProject } from "../src/core/init.ts";
-import { serializeTask } from "../src/markdown/serializer.ts";
-import { taskWithDetails } from "../src/markdown/task-body.ts";
-import { DevKitServer } from "../src/server/index.ts";
-import type { Task } from "../src/types/index.ts";
+import { DevKitServer } from "../src/app/api/index.ts";
+import { Core } from "../src/app/devkit.ts";
+import { initializeProject } from "../src/app/init.ts";
+import type { Task } from "../src/features/tasks/types/tasks.ts";
+import { serializeTask } from "../src/infrastructure/markdown/serializer.ts";
+import { taskWithDetails } from "../src/infrastructure/markdown/task-body.ts";
 
 const DEFAULTS = {
 	iterations: 3,

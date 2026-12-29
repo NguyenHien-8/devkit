@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
-import type { SheetScene } from '../src/sheet/types.ts'
-import { MORPH_DURATION_MS } from '../src/viewers/web/iso/view-motion/morph.ts'
-import { createMapAnimator, createMapMotion } from '../src/viewers/web/iso/view-motion/presentation.ts'
+import type { SheetScene } from '../src/features/visualization/layout/types.ts'
+import { MORPH_DURATION_MS } from '../src/features/visualization/web/iso/view-motion/morph.ts'
+import { createMapAnimator, createMapMotion } from '../src/features/visualization/web/iso/view-motion/presentation.ts'
 
 // Like web-camera-layer.test.ts, these browser stubs are isolated by bun test --parallel.
 // Each requested frame owns its timer and arrives after the transition deadline, without a real 700 ms wait.

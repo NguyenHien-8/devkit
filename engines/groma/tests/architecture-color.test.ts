@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
-import type { ColorName } from '../src/colors.ts'
-import type { AnnotatedArchitectureModel, AnnotatedElement, C4Kind } from '../src/types.ts'
-import { slabsSvg } from '../src/viewers/web/iso/painting/ground.ts'
-import { projectScene } from '../src/viewers/web/iso/projection/project.ts'
+import type { ColorName } from '../src/shared/colors.ts'
+import type { AnnotatedArchitectureModel, AnnotatedElement, C4Kind } from '../src/features/model/types.ts'
+import { slabsSvg } from '../src/features/visualization/web/iso/painting/ground.ts'
+import { projectScene } from '../src/features/visualization/web/iso/projection/project.ts'
 import { sheetScene } from './helpers.ts'
 
 function element(id: string, kind: C4Kind, parent: string | null, children: string[], color?: ColorName): AnnotatedElement {

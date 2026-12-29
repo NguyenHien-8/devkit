@@ -2,11 +2,11 @@ import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { loadAnnotatedArchitecture } from '../src/core.ts'
-import { loadScannerRegistry } from '../src/scanner/registry.ts'
-import { createScannerSession } from '../src/scanner/session.ts'
-import { writeGromaConfig } from '../src/config.ts'
-import { checkScannerReadiness } from '../src/scanner/modules/readiness.ts'
+import { loadAnnotatedArchitecture } from '../src/app/core.ts'
+import { loadScannerRegistry } from '../src/features/scanning/runtime/registry.ts'
+import { createScannerSession } from '../src/features/scanning/runtime/session.ts'
+import { writeGromaConfig } from '../src/infrastructure/config.ts'
+import { checkScannerReadiness } from '../src/features/scanning/runtime/modules/readiness.ts'
 
 async function plugin(root: string, id: string, groma: string, blocked: boolean) {
   const source = path.join(root, id)

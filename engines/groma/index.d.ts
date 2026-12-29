@@ -1,4 +1,4 @@
-import type { WorkspaceRegistry } from './src/workspace-context.ts'
+import type { WorkspaceRegistry } from './src/features/workspaces/workspace-context.ts'
 import type { WorkSource } from '@devkit/work-source'
 export interface Site {
   open(): Promise<void>

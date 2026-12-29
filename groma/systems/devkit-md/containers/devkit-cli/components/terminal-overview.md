@@ -7,12 +7,12 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/ui/views/overview-view.ts
+      file: src/features/overview/tui/overview-row.ts
+    - scanner: typescript
+      file: src/features/overview/tui/overview-view.ts
       symbol: mountOverviewTab
     - scanner: typescript
-      file: src/ui/overview-row.ts
-    - scanner: typescript
-      file: src/ui/superproject-overview-model.ts
+      file: src/features/workspaces/tui/superproject-overview-model.ts
   technology: neo-neo-bblessed
 description: Overview tab of the terminal app, for a project or a whole workspace
 ---
@@ -23,7 +23,7 @@ For one project it shows what waits for a person, the tasks in progress, up next
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/views/overview-view.ts](../../../../../../src/ui/views/overview-view.ts) | [src/core/overview.ts](../../../../../../src/core/overview.ts) | Computes the summary | In-process call |
-| [src/ui/views/overview-view.ts](../../../../../../src/ui/views/overview-view.ts) | [src/core/workspace-watch.ts](../../../../../../src/core/workspace-watch.ts) | Watches workspace projects | In-process call |
-| [src/ui/views/overview-view.ts](../../../../../../src/ui/views/overview-view.ts) | [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | Opens the task form | In-process call |
-| [src/ui/superproject-overview-model.ts](../../../../../../src/ui/superproject-overview-model.ts) | [src/core/workspace.ts](../../../../../../src/core/workspace.ts) | Summarizes each project | In-process call |
+| [src/features/overview/tui/overview-view.ts](../../../../../../src/features/overview/tui/overview-view.ts) | [src/features/overview/domain/overview.ts](../../../../../../src/features/overview/domain/overview.ts) | Computes the summary | In-process call |
+| [src/features/overview/tui/overview-view.ts](../../../../../../src/features/overview/tui/overview-view.ts) | [src/features/workspaces/services/workspace-watch.ts](../../../../../../src/features/workspaces/services/workspace-watch.ts) | Watches workspace projects | In-process call |
+| [src/features/overview/tui/overview-view.ts](../../../../../../src/features/overview/tui/overview-view.ts) | [src/features/tasks/tui/task-composer.ts](../../../../../../src/features/tasks/tui/task-composer.ts) | Opens the task form | In-process call |
+| [src/features/workspaces/tui/superproject-overview-model.ts](../../../../../../src/features/workspaces/tui/superproject-overview-model.ts) | [src/features/workspaces/services/workspace.ts](../../../../../../src/features/workspaces/services/workspace.ts) | Summarizes each project | In-process call |

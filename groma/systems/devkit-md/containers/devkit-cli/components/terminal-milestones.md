@@ -7,14 +7,14 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/ui/views/milestones-view.ts
+      file: src/features/milestones/tui/milestone-actions.ts
+    - scanner: typescript
+      file: src/features/milestones/tui/milestone-panes.ts
+    - scanner: typescript
+      file: src/features/milestones/tui/milestones-view.ts
       symbol: mountMilestonesTab
     - scanner: typescript
-      file: src/ui/views/milestone-actions.ts
-    - scanner: typescript
-      file: src/ui/views/milestone-panes.ts
-    - scanner: typescript
-      file: src/ui/views/workspace-milestones-view.ts
+      file: src/features/workspaces/tui/workspace-milestones-view.ts
       symbol: mountWorkspaceMilestonesTab
   technology: neo-neo-bblessed
 description: Milestones tab of the terminal app
@@ -26,4 +26,4 @@ Shows active, completed and archived milestones with their due date, progress an
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/views/milestones-view.ts](../../../../../../src/ui/views/milestones-view.ts) | [src/core/milestones.ts](../../../../../../src/core/milestones.ts) | Changes and groups milestones | In-process call |
+| [src/features/milestones/tui/milestones-view.ts](../../../../../../src/features/milestones/tui/milestones-view.ts) | [src/features/milestones/services/milestones.ts](../../../../../../src/features/milestones/services/milestones.ts) | Changes and groups milestones | In-process call |

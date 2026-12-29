@@ -7,13 +7,13 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/task-loader.ts
+      file: src/features/tasks/domain/task-fields.ts
     - scanner: typescript
-      file: src/git/record-reader.ts
+      file: src/features/tasks/services/task-loader.ts
     - scanner: typescript
-      file: src/core/record-history.ts
+      file: src/infrastructure/git/record-reader.ts
     - scanner: typescript
-      file: src/core/task-fields.ts
+      file: src/infrastructure/storage/record-history.ts
 description: Combines the copies of a task from branches, remotes and linked worktrees
 ---
 
@@ -23,5 +23,5 @@ Lets every interface show work that is still on another branch. It reads the tas
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/task-loader.ts](../../../../../../src/core/task-loader.ts) | [src/git/operations.ts](../../../../../../src/git/operations.ts) | Reads other branches | In-process call |
-| [src/core/task-loader.ts](../../../../../../src/core/task-loader.ts) | [src/markdown/parser.ts](../../../../../../src/markdown/parser.ts) | Parses branch copies | In-process call |
+| [src/features/tasks/services/task-loader.ts](../../../../../../src/features/tasks/services/task-loader.ts) | [src/infrastructure/git/operations.ts](../../../../../../src/infrastructure/git/operations.ts) | Reads other branches | In-process call |
+| [src/features/tasks/services/task-loader.ts](../../../../../../src/features/tasks/services/task-loader.ts) | [src/infrastructure/markdown/parser.ts](../../../../../../src/infrastructure/markdown/parser.ts) | Parses branch copies | In-process call |

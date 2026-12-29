@@ -7,7 +7,7 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/overview.ts
+      file: src/features/overview/domain/overview.ts
 description: Works out what waits for a person, what is in progress and what comes next
 ---
 
@@ -17,4 +17,4 @@ The start pages of the terminal and the browser show the same summary. This part
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/overview.ts](../../../../../../src/core/overview.ts) | [src/utils/task-questions.ts](../../../../../../src/utils/task-questions.ts) | Finds open questions | In-process call |
+| [src/features/overview/domain/overview.ts](../../../../../../src/features/overview/domain/overview.ts) | [src/features/tasks/domain/task-questions.ts](../../../../../../src/features/tasks/domain/task-questions.ts) | Finds open questions | In-process call |

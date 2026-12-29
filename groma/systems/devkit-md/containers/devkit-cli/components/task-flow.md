@@ -7,14 +7,14 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/task-flow.ts
+      file: src/features/tasks/cli/format-flow.ts
     - scanner: typescript
-      file: src/commands/task-flow.ts
+      file: src/features/tasks/cli/task-flow.ts
       symbol: runTaskFlow
     - scanner: typescript
-      file: src/formatters/task-flow.ts
+      file: src/features/tasks/domain/task-flow.ts
     - scanner: typescript
-      file: src/ui/components/task-flow.ts
+      file: src/features/tasks/tui/task-flow.ts
       symbol: openTaskFlow
 description: Puts open tasks into steps by their dependencies
 ---
@@ -25,6 +25,6 @@ Shows in which order the open tasks of a project can be done. A task gets a step
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/task-flow.ts](../../../../../../src/core/task-flow.ts) | [src/utils/dependency-graph.ts](../../../../../../src/utils/dependency-graph.ts) | Follows prerequisites | In-process call |
-| [src/commands/task-flow.ts](../../../../../../src/commands/task-flow.ts) | [src/utils/task-search.ts](../../../../../../src/utils/task-search.ts) | Filters tasks | In-process call |
-| [src/commands/task-flow.ts](../../../../../../src/commands/task-flow.ts) | [src/core/workspace.ts](../../../../../../src/core/workspace.ts) | Loads project tasks | In-process call |
+| [src/features/tasks/domain/task-flow.ts](../../../../../../src/features/tasks/domain/task-flow.ts) | [src/features/tasks/domain/dependency-graph.ts](../../../../../../src/features/tasks/domain/dependency-graph.ts) | Follows prerequisites | In-process call |
+| [src/features/tasks/cli/task-flow.ts](../../../../../../src/features/tasks/cli/task-flow.ts) | [src/features/tasks/domain/task-search.ts](../../../../../../src/features/tasks/domain/task-search.ts) | Filters tasks | In-process call |
+| [src/features/tasks/cli/task-flow.ts](../../../../../../src/features/tasks/cli/task-flow.ts) | [src/features/workspaces/services/workspace.ts](../../../../../../src/features/workspaces/services/workspace.ts) | Loads project tasks | In-process call |

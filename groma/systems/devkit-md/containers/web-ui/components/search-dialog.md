@@ -7,13 +7,13 @@ groma:
   parent: web-ui
   code:
     - scanner: react
-      file: src/web/components/SearchDialog.tsx
+      file: src/features/search/web/components/SearchDialog.tsx
     - scanner: typescript
-      file: src/web/components/SearchDialog.tsx
+      file: src/features/search/web/components/SearchDialog.tsx
     - scanner: typescript
-      file: src/web/hooks/useProjectSearches.ts
+      file: src/features/search/web/hooks/useProjectSearches.ts
     - scanner: typescript
-      file: src/web/utils/search-command-query.ts
+      file: src/features/search/web/utils/search-command-query.ts
 description: Search over tasks, documents and decisions, opened with Ctrl or Cmd+K
 ---
 
@@ -23,11 +23,11 @@ Opens over any page from the sidebar or the keyboard. It sends the text to the s
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/SearchDialog.tsx](../../../../../../src/web/components/SearchDialog.tsx) | [src/web/components/SideNavigation.tsx](../../../../../../src/web/components/SideNavigation.tsx) | Invokes supplied callback: onClose | react |
+| [src/features/search/web/components/SearchDialog.tsx](../../../../../../src/features/search/web/components/SearchDialog.tsx) | [src/app/web/components/SideNavigation.tsx](../../../../../../src/app/web/components/SideNavigation.tsx) | Invokes supplied callback: onClose | react |
 
 ## Relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/SearchDialog.tsx](../../../../../../src/web/components/SearchDialog.tsx) | [src/web/lib/api.ts](../../../../../../src/web/lib/api.ts) | Searches each project | In-process call |
-| [src/web/components/SearchDialog.tsx](../../../../../../src/web/components/SearchDialog.tsx) | [src/web/components/TaskLink.tsx](../../../../../../src/web/components/TaskLink.tsx) | Opens the chosen task | In-process call |
+| [src/features/search/web/components/SearchDialog.tsx](../../../../../../src/features/search/web/components/SearchDialog.tsx) | [src/shared/web/lib/api.ts](../../../../../../src/shared/web/lib/api.ts) | Searches each project | In-process call |
+| [src/features/search/web/components/SearchDialog.tsx](../../../../../../src/features/search/web/components/SearchDialog.tsx) | [src/features/tasks/web/components/TaskLink.tsx](../../../../../../src/features/tasks/web/components/TaskLink.tsx) | Opens the chosen task | In-process call |

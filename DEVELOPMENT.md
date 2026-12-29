@@ -50,25 +50,78 @@ Check formatting, imports and lint rules without changing files:
 bun run check
 ```
 
-This runs Bun's error-level lint rules on `src` and `scripts`, then Biome.
+This runs Bun's error-level lint rules on `src`, `tests` and `scripts`, then Biome.
 The `--no-script` flag selects Bun's built-in commands because this project
 defines its own `check` and `lint` scripts. The project's `bun run lint` writes fixes.
 
 For contribution guidelines, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Finding the owner of a change
+
+Start at `src/app/cli.ts`, `src/app/api/`, `src/app/web/` or `src/app/tui/` for
+process startup, routing and the application shell. Follow the command, route
+or view into `src/features/<feature>/`. A feature keeps its domain rules, types,
+services, CLI, API, Web and TUI code together where it needs them.
+
+- Tasks own editing and board moves. Milestones own grouping and progress.
+  Drafts, documents and decisions own their respective lifecycles. Records
+  owns links and changes spanning several kinds of record.
+- Workspaces coordinate several project instances. Search, overview and
+  statistics read project data. Settings owns configuration semantics.
+  Agent instructions, export and architecture own their respective adapters.
+- A surface can call the application services in `src/app/devkit.ts` and use
+  the shell's shared options or navigation. Workspace services open a Core
+  per project. Keep domain rules independent of the surface that calls them.
+  Import a feature's types directly with `import type`. Keep general utilities
+  in `src/shared/` and code shared with the engine in the root `shared/`.
+
+For example, follow a task edit from `features/tasks/cli/edit.ts` through
+Core to `features/tasks/services/task-update.ts` and the storage operations.
+The browser and terminal reuse the project operations. Regression tests live
+in `tests/core/`. Build tools and CI profiles live in `scripts/`. The root
+workspace files, Nix flake, Git hooks and workflows stay at their tool paths.
+
+### Local storage
+
+`src/app/project-storage.ts` binds the filesystem, Git, branch reader, record
+IDs and content reader to one project. A project switch replaces the binding.
+Keep the three paths distinct when adding another filesystem location.
+
+| Root | How it is used |
+| --- | --- |
+| Project | The selected project's directory anchors discovery and project-relative paths. `FileSystem.rootDir` returns this path. |
+| Data | `localDataLocation` resolves the selected records directory. Storage derives record, archive and attachment paths from it. |
+| Repository | `RepositoryRoots` finds Git checkouts. The project may have none. Linked record folders can belong to a different checkout or worktree. Stable reads check the actual folders even in filesystem-only mode. |
+
+Keep configuration resolution, stable reads, record locks and atomic writes in
+`src/infrastructure/storage/`. Markdown codecs handle the on-disk forms.
+Use the existing write operations so path and revision checks run under the
+appropriate lock. The content store subscribes to local record writes and
+watches directories for external changes. It releases subscriptions on disposal.
+The location selection is local only. No new configuration or migration is needed.
+
 ## Architecture engine
 
-The root Bun workspace includes `@devkit/architecture` and `@devkit/work-source`. The scanner SDK retains the upstream `@groma/scanner` contract. The OKF 0.3 records retain their `groma` metadata. Use `bun src/cli.ts architecture view --plain` to inspect the map. The full CI profile runs the application and engine tests with `bun scripts/run-ci-tests.ts --isolate --timeout=10000`.
+The root Bun workspace includes `@devkit/architecture` and `@devkit/work-source`. The scanner SDK retains the upstream `@groma/scanner` contract. The OKF 0.3 records retain their `groma` metadata. Use `bun src/app/cli.ts architecture view --plain` to inspect the map. The full CI profile runs the application and engine tests with `bun scripts/run-ci-tests.ts --isolate --timeout=10000`.
+
+Inside `engines/groma/src/`, `app/` wires the public entrypoints and shells.
+Use `features/model/` and `features/okf/` for model and format changes.
+Scanning owns discovery and reconciliation. Authoring, relationships,
+validation, drafts, workspaces, visualization and export keep their respective
+operations and views together. Keep engine code independent of Core. Integrate
+through the workspace exports and the work-source contract. When moving a
+worker, check both the source URL and the standalone build entry in
+`scripts/build.ts`.
 
 ### Updating the embedded architecture engine
 
-For an explicitly chosen upstream update, run `bun scripts/sync-architecture.ts ../groma.md` against a local Git checkout to verify the pinned catalog and unmodified test suites. To preview an update, append `--revision=<full-commit-sha>`. Review the upstream runtime diff and scanner host version, then repeat with `--write` to update the selected metadata, tests and pin. Integrate runtime changes separately to preserve DevKit adapters. Run the full CI test profile and compiled smoke checks before committing. The host compatibility version tracks the upstream engine independently of the DevKit release.
+For an explicitly chosen upstream update, run `bun scripts/sync-architecture.ts ../groma.md` against a local Git checkout to verify the pinned catalog and upstream test suites. The sync script maps only the upstream import paths to their local modules before comparing test content. To preview an update, append `--revision=<full-commit-sha>`. Review the upstream runtime diff and scanner host version, then repeat with `--write` to update the selected metadata, tests and pin. Integrate runtime changes separately to preserve DevKit adapters. Run the full CI test profile and compiled smoke checks before committing. The host compatibility version tracks the upstream engine independently of the DevKit release.
 
 ## Repository and data boundaries
 
 | Area | Owner and contents |
 | --- | --- |
-| Application and contracts | `src/`, `shared/` and `engines/groma/` contain the implementation. `src/core/config-schema.ts`, `src/file-system/config-serialization.ts` and the Markdown readers define how existing files are interpreted. The embedded engine owns OKF interpretation and scanner compatibility. |
+| Application and contracts | `src/`, `shared/` and `engines/groma/` contain the implementation. `src/features/settings/domain/config-schema.ts`, `src/infrastructure/storage/config-serialization.ts` and the Markdown readers define how existing files are interpreted. The embedded engine owns OKF interpretation and scanner compatibility. |
 | Repository build and release | `package.json`, `bun.lock`, `flake.nix`, `scripts/` and `.github/workflows/` build and verify the product. Engine sync is optional maintenance. Build, release and Pages jobs have no need for an upstream checkout, credentials. |
 | Project records | `devkit/config.yml` and the task, doc, decision and milestone files are this checkout's project data. Workspace membership comes from project configuration. Other projects own their equivalent files and can choose a different data directory. Architecture Markdown and configuration under `groma/` use OKF 0.3 with the existing `groma` metadata. |
 | Runtime and generated files | Content indexes, watchers, lock files and scanner caches are runtime state. `dist/` and Pages artifacts are generated outputs. The Pages branch stores published copies of the board, the map and PR comparisons. The browser export is read-only and its included records become public when deployed. |
@@ -167,7 +220,7 @@ pinned AVX2-only Bun 1.3.13 archive before accepting the unified runtime.
 DevKit uses the CLI for agent integration. If your agent still tries to start the legacy MCP server,
 follow the [CLI migration steps](CLI-INSTRUCTIONS.md#agent-setup-for-existing-projects).
 
-The agent guides live in `src/guidelines/cli-instructions/`. To check the
+The agent guides live in `src/features/agent-instructions/guides/cli-instructions/`. To check the
 instructions your agent sees, run `devkit agent-instructions` in a test
 project, then open a guide such as `devkit agent-instructions task-creation`.
 

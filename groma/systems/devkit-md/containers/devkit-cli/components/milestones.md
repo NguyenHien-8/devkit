@@ -7,26 +7,31 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/milestones.ts
-    - scanner: typescript
-      file: src/utils/milestone-filter.ts
-    - scanner: typescript
-      file: src/core/milestone-lifecycle.ts
-    - scanner: typescript
-      file: src/core/milestone-links.ts
-    - scanner: typescript
-      file: src/commands/milestone-list.ts
+      file: src/features/milestones/cli/milestone-list.ts
       symbol: runMilestoneList
     - scanner: typescript
-      file: src/core/milestone-progress.ts
+      file: src/features/milestones/domain/milestone-filter.ts
     - scanner: typescript
-      file: src/core/workspace-milestone-filter.ts
+      file: src/features/milestones/domain/milestone-lanes.ts
     - scanner: typescript
-      file: src/utils/milestone-projects.ts
+      file: src/features/milestones/domain/milestone-lifecycle.ts
     - scanner: typescript
-      file: src/core/workspace-milestone-lanes.ts
+      file: src/features/milestones/domain/milestone-links.ts
     - scanner: typescript
-      file: src/core/milestone-lanes.ts
+      file: src/features/milestones/domain/milestone-projects.ts
+    - scanner: typescript
+      file: src/features/workspaces/domain/workspace-milestone-filter.ts
+    - scanner: typescript
+      file: src/features/workspaces/domain/workspace-milestone-lanes.ts
+    - scanner: typescript
+      file: src/features/milestones/services/milestones.ts
+    - scanner: typescript
+      file: src/features/milestones/services/milestone-progress.ts
+    - scanner: typescript
+      file: src/features/milestones/types/milestones.ts
+    - scanner: typescript
+      file: src/features/milestones/cli/milestone.ts
+      symbol: registerMilestoneCommands
 description: Milestone records, and grouping tasks by milestone
 ---
 
@@ -38,6 +43,7 @@ A workspace milestone can be linked to one milestone in each project. The links 
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/milestones.ts](../../../../../../src/core/milestones.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Renames and archives milestones | In-process call |
-| [src/core/milestone-links.ts](../../../../../../src/core/milestone-links.ts) | [src/file-system/workspace.ts](../../../../../../src/file-system/workspace.ts) | Finds linked projects | In-process call |
-| [src/core/milestone-progress.ts](../../../../../../src/core/milestone-progress.ts) | [src/core/superproject-queries.ts](../../../../../../src/core/superproject-queries.ts) | Reads every project's records | In-process call |
+| [src/features/milestones/services/milestone-progress.ts](../../../../../../src/features/milestones/services/milestone-progress.ts) | [src/features/workspaces/services/superproject-queries.ts](../../../../../../src/features/workspaces/services/superproject-queries.ts) | Reads every project's records | In-process call |
+| [src/features/milestones/domain/milestone-links.ts](../../../../../../src/features/milestones/domain/milestone-links.ts) | [src/infrastructure/storage/workspace.ts](../../../../../../src/infrastructure/storage/workspace.ts) | Finds linked projects | In-process call |
+| [src/features/milestones/services/milestones.ts](../../../../../../src/features/milestones/services/milestones.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Renames and archives milestones | In-process call |
+| [src/features/milestones/cli/milestone.ts](../../../../../../src/features/milestones/cli/milestone.ts) | [src/features/milestones/services/milestones.ts](../../../../../../src/features/milestones/services/milestones.ts) | Manages milestones | devkit milestone |

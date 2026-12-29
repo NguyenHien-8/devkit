@@ -1,7 +1,7 @@
 # Completion Scripts Reference
 
 The shell completion scripts in this directory serve as reference documentation.
-The actual scripts are embedded in the devkit binary (see src/commands/completion.ts).
+The actual scripts are embedded in the devkit binary (see src/app/cli/completion.ts).
 
 During development, the CLI will read these files first if they exist,
 otherwise it falls back to the embedded versions.

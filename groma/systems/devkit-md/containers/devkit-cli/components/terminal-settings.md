@@ -7,7 +7,7 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/ui/views/settings-view.ts
+      file: src/features/settings/tui/settings-view.ts
       symbol: mountSettingsTab
   technology: neo-neo-bblessed
 description: Settings tab of the terminal app
@@ -19,5 +19,5 @@ Shows the project settings in groups, such as workflow, board and editor, Git an
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/views/settings-view.ts](../../../../../../src/ui/views/settings-view.ts) | [src/core/config-schema.ts](../../../../../../src/core/config-schema.ts) | Checks new values | In-process call |
-| [src/ui/views/settings-view.ts](../../../../../../src/ui/views/settings-view.ts) | [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | Saves settings | In-process call |
+| [src/features/settings/tui/settings-view.ts](../../../../../../src/features/settings/tui/settings-view.ts) | [src/features/settings/domain/config-schema.ts](../../../../../../src/features/settings/domain/config-schema.ts) | Checks new values | In-process call |
+| [src/features/settings/tui/settings-view.ts](../../../../../../src/features/settings/tui/settings-view.ts) | [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | Saves settings | In-process call |

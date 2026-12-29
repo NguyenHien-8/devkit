@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test'
-import { loadAnnotatedArchitecture } from '../src/core.ts'
-import type { C4Kind } from '../src/types.ts'
-import { filterC4Scene } from '../src/viewers/web/chrome/c4-filter.ts'
-import { presentScene } from '../src/viewers/web/iso/view-motion/presentation.ts'
-import { EXPLODED_POSE, NESTED_POSE, OVERHEAD_POSE } from '../src/viewers/web/iso/view-motion/orbit.ts'
+import { loadAnnotatedArchitecture } from '../src/app/core.ts'
+import type { C4Kind } from '../src/features/model/types.ts'
+import { filterC4Scene } from '../src/features/visualization/web/chrome/c4-filter.ts'
+import { presentScene } from '../src/features/visualization/web/iso/view-motion/presentation.ts'
+import { EXPLODED_POSE, NESTED_POSE, OVERHEAD_POSE } from '../src/features/visualization/web/iso/view-motion/orbit.ts'
 import { sheetScene, viewerFixtureRoot } from './helpers.ts'
 
 test.concurrent('hiding a container preserves its visible children and geometry in every map view', async () => {

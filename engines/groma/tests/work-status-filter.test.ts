@@ -7,7 +7,7 @@ import {
   shownWorkStatuses,
   toggleWorkStatus,
   workStatusFilters,
-} from '../src/work/status-filter.ts'
+} from '../src/features/work/status-filter.ts'
 
 const statuses = ['To Do', 'In Progress', 'Done']
 

@@ -7,29 +7,29 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/statistics.ts
+      file: src/features/statistics/cli/statistics-plain-text.ts
     - scanner: typescript
-      file: src/commands/statistics.ts
+      file: src/features/statistics/cli/statistics.ts
     - scanner: typescript
-      file: src/core/statistics-loader.ts
+      file: src/features/statistics/domain/statistics-distributions.ts
     - scanner: typescript
-      file: src/ui/statistics-tui.ts
+      file: src/features/statistics/domain/statistics-model.ts
     - scanner: typescript
-      file: src/core/statistics-distributions.ts
+      file: src/features/statistics/domain/statistics-portfolio.ts
     - scanner: typescript
-      file: src/core/statistics-model.ts
+      file: src/features/statistics/domain/statistics-rigor.ts
     - scanner: typescript
-      file: src/core/statistics-portfolio.ts
+      file: src/features/statistics/domain/statistics-tasks.ts
     - scanner: typescript
-      file: src/core/statistics-rigor.ts
+      file: src/features/statistics/domain/statistics-time.ts
     - scanner: typescript
-      file: src/core/statistics-tasks.ts
+      file: src/features/statistics/domain/statistics.ts
     - scanner: typescript
-      file: src/core/statistics-time.ts
+      file: src/features/statistics/services/statistics-loader.ts
     - scanner: typescript
-      file: src/formatters/statistics-plain-text.ts
+      file: src/features/statistics/tui/statistics-tui-model.ts
     - scanner: typescript
-      file: src/ui/statistics-tui-model.ts
+      file: src/features/statistics/tui/statistics-tui.ts
 description: Project and workspace statistics for the CLI, terminal and web app
 ---
 
@@ -39,6 +39,6 @@ Loads the tasks of a project or workspace and calculates its numbers for a chose
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/statistics-loader.ts](../../../../../../src/core/statistics-loader.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Loads tasks | In-process call |
-| [src/core/statistics-loader.ts](../../../../../../src/core/statistics-loader.ts) | [src/file-system/workspace.ts](../../../../../../src/file-system/workspace.ts) | Finds workspace projects | In-process call |
-| [src/core/statistics-loader.ts](../../../../../../src/core/statistics-loader.ts) | [src/ui/statistics-tui.ts](../../../../../../src/ui/statistics-tui.ts) | Reports loading progress | Callback |
+| [src/features/statistics/services/statistics-loader.ts](../../../../../../src/features/statistics/services/statistics-loader.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Loads tasks | In-process call |
+| [src/features/statistics/services/statistics-loader.ts](../../../../../../src/features/statistics/services/statistics-loader.ts) | [src/infrastructure/storage/workspace.ts](../../../../../../src/infrastructure/storage/workspace.ts) | Finds workspace projects | In-process call |
+| [src/features/statistics/services/statistics-loader.ts](../../../../../../src/features/statistics/services/statistics-loader.ts) | [src/features/statistics/tui/statistics-tui.ts](../../../../../../src/features/statistics/tui/statistics-tui.ts) | Reports loading progress | Callback |
