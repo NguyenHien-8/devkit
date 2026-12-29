@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { WorkItem, WorkSnapshot } from '../src/types.ts'
-import { createPinLayout } from '../src/viewers/web/work/pin-layout.ts'
-import { elementWorkGroups, pinsOf } from '../src/work/pins.ts'
+import type { WorkItem, WorkSnapshot } from '../src/features/model/types.ts'
+import { createPinLayout } from '../src/features/work/web/work/pin-layout.ts'
+import { elementWorkGroups, pinsOf } from '../src/features/work/pins.ts'
 import { box, worldOf } from './helpers.ts'
 
 const unit = { x: 0, y: 0, width: 1, height: 1 }

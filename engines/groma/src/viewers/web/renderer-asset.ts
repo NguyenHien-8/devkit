@@ -1,2 +1,0 @@
-/** The interactive browser entry included in source runs and the standalone CLI. */
-export const browserRenderer = { asset: 'groma-web-render', entry: 'src/viewers/web/render.ts' }

@@ -1,17 +1,17 @@
-import { createMapMotion } from '../src/viewers/web/iso/view-motion/presentation.ts'
+import { createMapMotion } from '../src/features/visualization/web/iso/view-motion/presentation.ts'
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { projectScene } from '../src/viewers/web/iso/projection/project.ts'
-import { sceneAtSeparation } from '../src/viewers/web/iso/projection/separation.ts'
+import { projectScene } from '../src/features/visualization/web/iso/projection/project.ts'
+import { sceneAtSeparation } from '../src/features/visualization/web/iso/projection/separation.ts'
 import {
   EXPLODED_POSE,
   NESTED_POSE,
   OVERHEAD_POSE,
   ORBIT_DURATION_MS,
   PLAN_DURATION_MS,
-} from '../src/viewers/web/iso/view-motion/orbit.ts'
+} from '../src/features/visualization/web/iso/view-motion/orbit.ts'
 import { box, uses, worldOf } from './helpers.ts'
 
 function sourceScene() {

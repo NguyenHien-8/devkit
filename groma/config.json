@@ -53,6 +53,6 @@
   "workSources": [],
   "exclude": [
     "/scripts/",
-    "/src/test/"
+    "/tests/"
   ]
 }

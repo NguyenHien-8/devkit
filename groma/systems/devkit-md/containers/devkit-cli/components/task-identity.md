@@ -7,25 +7,25 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/task-identity-index.ts
+      file: src/features/decisions/domain/decision-id.ts
     - scanner: typescript
-      file: src/utils/task-id.ts
+      file: src/features/documents/domain/document-id.ts
     - scanner: typescript
-      file: src/utils/entity-id.ts
+      file: src/features/records/domain/duplicate-detection.ts
     - scanner: typescript
-      file: src/utils/task-path.ts
+      file: src/features/settings/domain/prefix-config.ts
     - scanner: typescript
-      file: src/utils/prefix-config.ts
+      file: src/features/tasks/domain/task-id.ts
     - scanner: typescript
-      file: src/utils/decision-id.ts
+      file: src/features/tasks/domain/task-identity-index.ts
     - scanner: typescript
-      file: src/utils/document-id.ts
+      file: src/features/tasks/domain/task-path.ts
     - scanner: typescript
-      file: src/core/duplicate-task-repair.ts
+      file: src/features/tasks/services/duplicate-task-repair.ts
     - scanner: typescript
-      file: src/utils/duplicate-detection.ts
+      file: src/infrastructure/storage/record-ids.ts
     - scanner: typescript
-      file: src/core/record-ids.ts
+      file: src/shared/entity-id.ts
 description: Parses, allocates and resolves IDs, and fails closed on ambiguity
 ---
 
@@ -35,6 +35,6 @@ Owns ID prefixes and numbering for tasks, subtasks, drafts, docs, decisions and 
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/record-ids.ts](../../../../../../src/core/record-ids.ts) | [src/git/record-reader.ts](../../../../../../src/git/record-reader.ts) | Finds IDs on branches | In-process call |
-| [src/core/record-ids.ts](../../../../../../src/core/record-ids.ts) | [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | Finds IDs in files | In-process call |
-| [src/core/duplicate-task-repair.ts](../../../../../../src/core/duplicate-task-repair.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Reads tasks to compare | In-process call |
+| [src/infrastructure/storage/record-ids.ts](../../../../../../src/infrastructure/storage/record-ids.ts) | [src/infrastructure/git/record-reader.ts](../../../../../../src/infrastructure/git/record-reader.ts) | Finds IDs on branches | In-process call |
+| [src/infrastructure/storage/record-ids.ts](../../../../../../src/infrastructure/storage/record-ids.ts) | [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | Finds IDs in files | In-process call |
+| [src/features/tasks/services/duplicate-task-repair.ts](../../../../../../src/features/tasks/services/duplicate-task-repair.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Reads tasks to compare | In-process call |

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Local-first software development with Markdown task management and architecture in Git.",
   "type": "module",
-  "module": "src/cli.ts",
+  "module": "src/app/cli.ts",
   "files": [
     "scripts/*.cjs",
     "README.md",
@@ -54,19 +54,19 @@
   },
   "scripts": {
     "test": "bun test --timeout=10000",
-    "test:archive-links": "bun test src/test/cli-task-delete.test.ts src/test/cli-task-restore.test.ts src/test/server-drafts-endpoint.test.ts --timeout=10000 -t \"symlinked archived task|existing archive symlink\"",
+    "test:archive-links": "bun test tests/core/cli-task-delete.test.ts tests/core/cli-task-restore.test.ts tests/core/server-drafts-endpoint.test.ts --timeout=10000 -t \"symlinked archived task|existing archive symlink\"",
     "benchmark:task-loading": "bun scripts/benchmark-task-loading.ts",
     "format": "biome format --write .",
     "lint": "biome lint --write .",
-    "check": "bun lint --no-script --quiet src scripts && biome check .",
+    "check": "bun lint --no-script --quiet src tests scripts && biome check .",
     "check:types": "bun --check && bun run --cwd engines/groma typecheck",
     "check:types:incremental": "bun check --no-script --incremental",
     "prepare": "husky",
     "build": "bun scripts/build.ts",
-    "cli": "bun src/cli.ts",
+    "cli": "bun src/app/cli.ts",
     "update-nix": "bun x bun2nix@2.1.2 -o bun.nix",
     "update-nix:ci": "node scripts/update-nix.cjs",
-    "devkit": "bun src/cli.ts"
+    "devkit": "bun src/app/cli.ts"
   },
   "lint-staged": {
     "./package.json": [
@@ -75,7 +75,7 @@
     "*.json": [
       "biome check --write --files-ignore-unknown=true --no-errors-on-unmatched"
     ],
-    "src/**/*.{ts,js}": [
+    "{src,tests}/**/*.{ts,js}": [
       "biome check --write --files-ignore-unknown=true"
     ]
   },

@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { containerFlow } from '../src/sheet/compose.ts'
-import { MARGIN, contains, unionRects } from '../src/sheet/grid.ts'
-import { ISLAND_FONT, labelBand } from '../src/sheet/measure.ts'
-import { placeWorld } from '../src/sheet/place.ts'
-import { ROUTE_SPACING, ROUTE_UNIT, routeReach } from '../src/sheet/route/space.ts'
-import type { AnnotatedArchitectureModel } from '../src/types.ts'
+import { containerFlow } from '../src/features/visualization/layout/compose.ts'
+import { MARGIN, contains, unionRects } from '../src/features/visualization/layout/grid.ts'
+import { ISLAND_FONT, labelBand } from '../src/features/visualization/layout/measure.ts'
+import { placeWorld } from '../src/features/visualization/layout/place.ts'
+import { ROUTE_SPACING, ROUTE_UNIT, routeReach } from '../src/features/visualization/layout/route/space.ts'
+import type { AnnotatedArchitectureModel } from '../src/features/model/types.ts'
 import { box, sheetScene, uses } from './helpers.ts'
 
 const unit = { x: 0, y: 0, width: 1, height: 1 }

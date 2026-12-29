@@ -7,10 +7,10 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/workspace-records.ts
-    - scanner: typescript
-      file: src/core/workspace-links.ts
+      file: src/features/workspaces/domain/workspace-links.ts
       symbol: prepareRecordMove
+    - scanner: typescript
+      file: src/features/workspaces/services/workspace-records.ts
 description: Moves documents and decisions between a project and its workspace
 ---
 
@@ -20,8 +20,8 @@ description: Moves documents and decisions between a project and its workspace
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/workspace-records.ts](../../../../../../src/core/workspace-records.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Saves the moved record | In-process call |
-| [src/core/workspace-records.ts](../../../../../../src/core/workspace-records.ts) | [src/core/assets.ts](../../../../../../src/core/assets.ts) | Moves attachments | In-process call |
-| [src/core/workspace-records.ts](../../../../../../src/core/workspace-records.ts) | [src/core/workspace.ts](../../../../../../src/core/workspace.ts) | Finds the target project | In-process call |
-| [src/core/workspace-links.ts](../../../../../../src/core/workspace-links.ts) | [src/core/record-links.ts](../../../../../../src/core/record-links.ts) | Finds links to rewrite | In-process call |
-| [src/core/workspace-links.ts](../../../../../../src/core/workspace-links.ts) | [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | Rewrites linked records | In-process call |
+| [src/features/workspaces/services/workspace-records.ts](../../../../../../src/features/workspaces/services/workspace-records.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Saves the moved record | In-process call |
+| [src/features/workspaces/services/workspace-records.ts](../../../../../../src/features/workspaces/services/workspace-records.ts) | [src/infrastructure/storage/assets.ts](../../../../../../src/infrastructure/storage/assets.ts) | Moves attachments | In-process call |
+| [src/features/workspaces/services/workspace-records.ts](../../../../../../src/features/workspaces/services/workspace-records.ts) | [src/features/workspaces/services/workspace.ts](../../../../../../src/features/workspaces/services/workspace.ts) | Finds the target project | In-process call |
+| [src/features/workspaces/domain/workspace-links.ts](../../../../../../src/features/workspaces/domain/workspace-links.ts) | [src/features/records/domain/record-links.ts](../../../../../../src/features/records/domain/record-links.ts) | Finds links to rewrite | In-process call |
+| [src/features/workspaces/domain/workspace-links.ts](../../../../../../src/features/workspaces/domain/workspace-links.ts) | [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | Rewrites linked records | In-process call |

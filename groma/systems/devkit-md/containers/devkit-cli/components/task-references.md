@@ -7,11 +7,11 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/task-references.ts
+      file: src/features/architecture/domain/groma-references.ts
     - scanner: typescript
-      file: src/core/groma-references.ts
+      file: src/features/tasks/domain/task-references.ts
     - scanner: typescript
-      file: src/ui/components/task-architecture.ts
+      file: src/features/tasks/tui/task-architecture.ts
 description: Recognizes what a task's references name, including Groma parts and flows
 ---
 
@@ -21,6 +21,6 @@ A reference in a task can be a file, a web address, a document, a decision, or a
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/groma-references.ts](../../../../../../src/core/groma-references.ts) | [src/git/operations.ts](../../../../../../src/git/operations.ts) | Finds the repository root | In-process call |
-| [src/core/groma-references.ts](../../../../../../src/core/groma-references.ts) | [src/markdown/frontmatter.ts](../../../../../../src/markdown/frontmatter.ts) | Reads Groma map files | In-process call |
-| [src/core/task-references.ts](../../../../../../src/core/task-references.ts) | [src/utils/record-reference.ts](../../../../../../src/utils/record-reference.ts) | Recognizes record IDs | In-process call |
+| [src/features/architecture/domain/groma-references.ts](../../../../../../src/features/architecture/domain/groma-references.ts) | [src/infrastructure/git/operations.ts](../../../../../../src/infrastructure/git/operations.ts) | Finds the repository root | In-process call |
+| [src/features/architecture/domain/groma-references.ts](../../../../../../src/features/architecture/domain/groma-references.ts) | [src/infrastructure/markdown/frontmatter.ts](../../../../../../src/infrastructure/markdown/frontmatter.ts) | Reads Groma map files | In-process call |
+| [src/features/tasks/domain/task-references.ts](../../../../../../src/features/tasks/domain/task-references.ts) | [src/features/records/domain/record-reference.ts](../../../../../../src/features/records/domain/record-reference.ts) | Recognizes record IDs | In-process call |

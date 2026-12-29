@@ -7,71 +7,71 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: engines/groma/src/scanner/modules/catalog.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/discovery-rules.ts
-      symbol: discoveryRuleFindings
+      file: engines/groma/packages/scanner/src/discovery.ts
     - scanner: typescript
       file: engines/groma/packages/scanner/src/http.ts
     - scanner: typescript
-      file: engines/groma/src/scanner/import-scanner.ts
-      symbol: importScanner
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/inventory.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/discovery.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/selection.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/official-catalog.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/package-manager.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/package-name.ts
-      symbol: isNpmPackageName
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/package.ts
-    - scanner: typescript
-      file: engines/groma/src/plugins/cli.ts
-    - scanner: typescript
-      file: engines/groma/src/plugins/management.ts
-    - scanner: typescript
-      file: engines/groma/src/plugins/settings-model.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/published.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/readiness.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/registry.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/scan-thread-worker.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/scan-thread.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/cli.ts
-      symbol: registerScannerCommands
-    - scanner: typescript
-      file: engines/groma/src/scanner/session.ts
-    - scanner: typescript
       file: engines/groma/packages/scanner/src/index.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner.ts
-    - scanner: typescript
-      file: engines/groma/src/plugins/settings.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/modules/setup.ts
-    - scanner: typescript
-      file: engines/groma/src/scanner/source-watch.ts
-    - scanner: typescript
-      file: engines/groma/packages/scanner/src/discovery.ts
     - scanner: typescript
       file: engines/groma/packages/scanner/src/values.ts
     - scanner: typescript
-      file: engines/groma/src/scanner/watch-patterns.ts
+      file: engines/groma/src/features/scanning/runtime/cli.ts
+      symbol: registerScannerCommands
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/import-scanner.ts
+      symbol: importScanner
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/catalog.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/discovery-rules.ts
+      symbol: discoveryRuleFindings
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/discovery.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/inventory.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/official-catalog.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/package-manager.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/package-name.ts
+      symbol: isNpmPackageName
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/package.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/published.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/readiness.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/selection.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/modules/setup.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/pool.ts
+      symbol: ScannerPool
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/registry.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/scan-thread-worker.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/scan-thread.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/session.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/source-watch.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/runtime/watch-patterns.ts
       symbol: compileWatchPatterns
     - scanner: typescript
-      file: engines/groma/src/scanner/pool.ts
-      symbol: ScannerPool
+      file: engines/groma/src/features/scanning/scanner.ts
+    - scanner: typescript
+      file: engines/groma/src/features/settings/plugins/cli.ts
+    - scanner: typescript
+      file: engines/groma/src/features/settings/plugins/management.ts
+    - scanner: typescript
+      file: engines/groma/src/features/settings/plugins/settings-model.ts
+    - scanner: typescript
+      file: engines/groma/src/features/settings/plugins/settings.ts
 description: Loads selected language plugins and watches project sources
 ---
 
@@ -83,11 +83,11 @@ The web router shares one scanner session per checkout. ScannerPool forwards pro
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [engines/groma/src/scanner.ts](../../../../../../engines/groma/src/scanner.ts) | [engines/groma/src/scan-reconciler.ts](../../../../../../engines/groma/src/scan-reconciler.ts) | Reconciles source observations with curated records | In-process call |
-| [engines/groma/src/scanner/pool.ts](../../../../../../engines/groma/src/scanner/pool.ts) | [engines/groma/src/scanner/session.ts](../../../../../../engines/groma/src/scanner/session.ts) | Creates a shared session with callbacks for the subscribed viewers | In-process call |
+| [engines/groma/src/features/scanning/scanner.ts](../../../../../../engines/groma/src/features/scanning/scanner.ts) | [engines/groma/src/features/scanning/reconciliation/scan-reconciler.ts](../../../../../../engines/groma/src/features/scanning/reconciliation/scan-reconciler.ts) | Reconciles source observations with curated records | In-process call |
+| [engines/groma/src/features/scanning/runtime/pool.ts](../../../../../../engines/groma/src/features/scanning/runtime/pool.ts) | [engines/groma/src/features/scanning/runtime/session.ts](../../../../../../engines/groma/src/features/scanning/runtime/session.ts) | Creates a shared session with callbacks for the subscribed viewers | In-process call |
 
 ## Derived relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [engines/groma/src/scanner/session.ts](../../../../../../engines/groma/src/scanner/session.ts) | [engines/groma/src/view-host.ts](../../../../../../engines/groma/src/view-host.ts) | Invokes supplied callbacks: onFold, onPluginsChanged, onSettings | typescript |
+| [engines/groma/src/features/scanning/runtime/session.ts](../../../../../../engines/groma/src/features/scanning/runtime/session.ts) | [engines/groma/src/app/view-host.ts](../../../../../../engines/groma/src/app/view-host.ts) | Invokes supplied callbacks: onFold, onPluginsChanged, onSettings | typescript |

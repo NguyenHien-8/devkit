@@ -1,15 +1,15 @@
-import { findStoredRelationship } from '../src/relationship-markdown.ts'
+import { findStoredRelationship } from '../src/features/relationships/relationship-markdown.ts'
 import { cp, readFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
-import { createWebSiteRouter } from '../src/viewers/web/workspace/server.ts'
+import { createWebSiteRouter } from '../src/features/workspaces/web/workspace/server.ts'
 import { expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { queryReferences } from '../src/references.ts'
-import { inWorkspace } from '../src/workspace-context.ts'
-import { superprojectTreeIfConfigured } from '../src/supergraph.ts'
-import { architectureRegistry } from '../../../src/core/architecture-work.ts'
+import { queryReferences } from '../src/features/model/references.ts'
+import { inWorkspace } from '../src/features/workspaces/workspace-context.ts'
+import { superprojectTreeIfConfigured } from '../src/features/workspaces/supergraph.ts'
+import { architectureRegistry } from '../../../src/features/architecture/services/architecture-work.ts'
 
 test('task IDs win over filenames, explicit edits still resolve owners and snapshots refresh', async () => {
   const root = await mkdtemp(join(tmpdir(), 'architecture-query-'))

@@ -7,20 +7,20 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/formatters/json-output.ts
+      file: src/app/cli/json-output.ts
     - scanner: typescript
-      file: src/formatters/task-plain-text.ts
+      file: src/app/cli/list-row-plain-text.ts
     - scanner: typescript
-      file: src/formatters/dependency-graph-text.ts
+      file: src/app/cli/watch-json.ts
     - scanner: typescript
-      file: src/commands/watch-json.ts
-    - scanner: typescript
-      file: src/utils/utc-date-display.ts
-    - scanner: typescript
-      file: src/formatters/decision-plain-text.ts
+      file: src/features/decisions/cli/decision-plain-text.ts
       symbol: formatDecisionPlainText
     - scanner: typescript
-      file: src/formatters/list-row-plain-text.ts
+      file: src/features/tasks/cli/dependency-graph-text.ts
+    - scanner: typescript
+      file: src/features/tasks/cli/task-plain-text.ts
+    - scanner: typescript
+      file: src/shared/utc-date-display.ts
 description: Plain text and versioned JSON output for people, scripts and agents
 ---
 
@@ -30,4 +30,4 @@ Formats tasks, search results, decisions and dependency graphs as `--plain` text
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/commands/watch-json.ts](../../../../../../src/commands/watch-json.ts) | [src/git/branch-watch.ts](../../../../../../src/git/branch-watch.ts) | Watches for branch changes | In-process call |
+| [src/app/cli/watch-json.ts](../../../../../../src/app/cli/watch-json.ts) | [src/infrastructure/git/branch-watch.ts](../../../../../../src/infrastructure/git/branch-watch.ts) | Watches for branch changes | In-process call |

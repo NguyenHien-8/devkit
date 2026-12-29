@@ -7,43 +7,43 @@ groma:
   parent: web-ui
   code:
     - scanner: react
-      file: src/web/components/WorkspacePage.tsx
+      file: src/features/workspaces/web/components/SuperprojectTasksView.tsx
     - scanner: typescript
-      file: src/web/components/WorkspacePage.tsx
-      symbol: WorkspacePage
-    - scanner: react
-      file: src/web/components/WorkspaceNavigation.tsx
-    - scanner: typescript
-      file: src/web/components/WorkspaceNavigation.tsx
-      symbol: WorkspaceNavigation
-    - scanner: react
-      file: src/web/contexts/WorkspaceContext.tsx
-    - scanner: typescript
-      file: src/web/contexts/WorkspaceContext.tsx
-    - scanner: react
-      file: src/web/components/WorkspaceRecords.tsx
-    - scanner: typescript
-      file: src/web/components/WorkspaceRecords.tsx
-      symbol: WorkspaceRecords
-    - scanner: react
-      file: src/web/components/SuperprojectTasksView.tsx
-    - scanner: typescript
-      file: src/web/components/SuperprojectTasksView.tsx
+      file: src/features/workspaces/web/components/SuperprojectTasksView.tsx
       symbol: SuperprojectTasksView
     - scanner: react
-      file: src/web/components/WorkspaceBoard.tsx
+      file: src/features/workspaces/web/components/WorkspaceBoard.tsx
     - scanner: typescript
-      file: src/web/components/WorkspaceBoard.tsx
+      file: src/features/workspaces/web/components/WorkspaceBoard.tsx
       symbol: WorkspaceBoard
-    - scanner: typescript
-      file: src/web/lib/workspace.ts
-    - scanner: typescript
-      file: src/web/lib/workspace-overview.ts
     - scanner: react
-      file: src/web/components/WorkspaceMilestones.tsx
+      file: src/features/workspaces/web/components/WorkspaceMilestones.tsx
     - scanner: typescript
-      file: src/web/components/WorkspaceMilestones.tsx
+      file: src/features/workspaces/web/components/WorkspaceMilestones.tsx
       symbol: WorkspaceMilestones
+    - scanner: react
+      file: src/features/workspaces/web/components/WorkspaceNavigation.tsx
+    - scanner: typescript
+      file: src/features/workspaces/web/components/WorkspaceNavigation.tsx
+      symbol: WorkspaceNavigation
+    - scanner: react
+      file: src/features/workspaces/web/components/WorkspacePage.tsx
+    - scanner: typescript
+      file: src/features/workspaces/web/components/WorkspacePage.tsx
+      symbol: WorkspacePage
+    - scanner: react
+      file: src/features/workspaces/web/components/WorkspaceRecords.tsx
+    - scanner: typescript
+      file: src/features/workspaces/web/components/WorkspaceRecords.tsx
+      symbol: WorkspaceRecords
+    - scanner: react
+      file: src/features/workspaces/web/contexts/WorkspaceContext.tsx
+    - scanner: typescript
+      file: src/features/workspaces/web/contexts/WorkspaceContext.tsx
+    - scanner: typescript
+      file: src/features/workspaces/web/lib/workspace-overview.ts
+    - scanner: typescript
+      file: src/features/workspaces/web/lib/workspace.ts
 description: Pages that show all projects of a workspace together
 ---
 
@@ -53,9 +53,9 @@ When the server runs at a workspace root, the browser opens these pages first. T
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/WorkspacePage.tsx](../../../../../../src/web/components/WorkspacePage.tsx) | [src/web/components/WorkspaceOverview.tsx](../../../../../../src/web/components/WorkspaceOverview.tsx) | Shows the workspace Overview | In-process call |
-| [src/web/components/SuperprojectTasksView.tsx](../../../../../../src/web/components/SuperprojectTasksView.tsx) | [src/web/components/TaskFlowView.tsx](../../../../../../src/web/components/TaskFlowView.tsx) | Shows the Flow layout | In-process call |
-| [src/web/components/WorkspaceRecords.tsx](../../../../../../src/web/components/WorkspaceRecords.tsx) | [src/web/components/DocumentationIndex.tsx](../../../../../../src/web/components/DocumentationIndex.tsx) | Shows workspace documents | In-process call |
-| [src/web/components/WorkspaceRecords.tsx](../../../../../../src/web/components/WorkspaceRecords.tsx) | [src/web/lib/api.ts](../../../../../../src/web/lib/api.ts) | Loads workspace records | In-process call |
-| [src/web/components/SuperprojectTasksView.tsx](../../../../../../src/web/components/SuperprojectTasksView.tsx) | [src/web/components/TaskMotion.tsx](../../../../../../src/web/components/TaskMotion.tsx) | Animates workspace task changes | React |
-| [src/web/components/WorkspacePage.tsx](../../../../../../src/web/components/WorkspacePage.tsx) | [src/web/components/WorkspaceMilestones.tsx](../../../../../../src/web/components/WorkspaceMilestones.tsx) | Shows milestones across projects | React |
+| [src/features/workspaces/web/components/WorkspacePage.tsx](../../../../../../src/features/workspaces/web/components/WorkspacePage.tsx) | [src/features/workspaces/web/components/WorkspaceOverview.tsx](../../../../../../src/features/workspaces/web/components/WorkspaceOverview.tsx) | Shows the workspace Overview | In-process call |
+| [src/features/workspaces/web/components/SuperprojectTasksView.tsx](../../../../../../src/features/workspaces/web/components/SuperprojectTasksView.tsx) | [src/features/tasks/web/components/TaskFlowView.tsx](../../../../../../src/features/tasks/web/components/TaskFlowView.tsx) | Shows the Flow layout | In-process call |
+| [src/features/workspaces/web/components/WorkspaceRecords.tsx](../../../../../../src/features/workspaces/web/components/WorkspaceRecords.tsx) | [src/features/documents/web/components/DocumentationIndex.tsx](../../../../../../src/features/documents/web/components/DocumentationIndex.tsx) | Shows workspace documents | In-process call |
+| [src/features/workspaces/web/components/WorkspaceRecords.tsx](../../../../../../src/features/workspaces/web/components/WorkspaceRecords.tsx) | [src/shared/web/lib/api.ts](../../../../../../src/shared/web/lib/api.ts) | Loads workspace records | In-process call |
+| [src/features/workspaces/web/components/SuperprojectTasksView.tsx](../../../../../../src/features/workspaces/web/components/SuperprojectTasksView.tsx) | [src/features/tasks/web/components/TaskMotion.tsx](../../../../../../src/features/tasks/web/components/TaskMotion.tsx) | Animates workspace task changes | React |
+| [src/features/workspaces/web/components/WorkspacePage.tsx](../../../../../../src/features/workspaces/web/components/WorkspacePage.tsx) | [src/features/workspaces/web/components/WorkspaceMilestones.tsx](../../../../../../src/features/workspaces/web/components/WorkspaceMilestones.tsx) | Shows milestones across projects | React |

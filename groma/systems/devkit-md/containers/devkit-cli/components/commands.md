@@ -7,61 +7,98 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/cli.ts
+      file: src/app/cli.ts
     - scanner: typescript
-      file: src/commands/help-schema.ts
+      file: src/app/cli/cli-parent.ts
     - scanner: typescript
-      file: src/utils/list-window.ts
+      file: src/app/cli/completion.ts
     - scanner: typescript
-      file: src/utils/read-output-mode.ts
+      file: src/app/cli/completions/command-structure.ts
     - scanner: typescript
-      file: src/ui/root-entry.ts
+      file: src/app/cli/completions/data-providers.ts
     - scanner: typescript
-      file: src/commands/task-wizard.ts
+      file: src/app/cli/completions/helper.ts
     - scanner: typescript
-      file: src/commands/completion.ts
+      file: src/app/cli/help-schema.ts
     - scanner: typescript
-      file: src/completions/helper.ts
+      file: src/app/cli/read-output-mode.ts
     - scanner: typescript
-      file: src/completions/command-structure.ts
-    - scanner: typescript
-      file: src/completions/data-providers.ts
-    - scanner: typescript
-      file: src/commands/report-refusal.ts
+      file: src/app/cli/report-refusal.ts
       symbol: reportRefusal
     - scanner: typescript
-      file: src/utils/cli-parent.ts
+      file: src/app/tui/root-entry.ts
+    - scanner: typescript
+      file: src/features/tasks/cli/task-wizard.ts
+    - scanner: typescript
+      file: src/shared/list-window.ts
+    - scanner: typescript
+      file: src/features/architecture/cli/architecture.ts
+      symbol: registerArchitectureCommands
+    - scanner: typescript
+      file: src/features/tasks/cli/board.ts
+      symbol: registerBoardCommands
+    - scanner: typescript
+      file: src/features/export/cli/browser.ts
+      symbol: registerBrowserCommands
+    - scanner: typescript
+      file: src/features/tasks/cli/cleanup.ts
+      symbol: registerCleanupCommands
+    - scanner: typescript
+      file: src/features/records/cli/commands.ts
+      symbol: registerRecordCommands
+    - scanner: typescript
+      file: src/features/overview/cli/overview.ts
+      symbol: registerOverviewCommands
+    - scanner: typescript
+      file: src/app/cli/project.ts
+    - scanner: typescript
+      file: src/features/records/cli/doctor.ts
+      symbol: registerDoctorCommands
+    - scanner: typescript
+      file: src/features/drafts/cli/draft.ts
+      symbol: registerDraftCommands
+    - scanner: typescript
+      file: src/features/tasks/cli/edit-options.ts
+    - scanner: typescript
+      file: src/features/tasks/cli/edit.ts
+    - scanner: typescript
+      file: src/features/settings/cli/init.ts
+      symbol: registerInitCommands
+    - scanner: typescript
+      file: src/app/cli/options.ts
+    - scanner: typescript
+      file: src/features/statistics/cli/register.ts
+      symbol: registerStatisticsCommands
+    - scanner: typescript
+      file: src/features/tasks/cli/task.ts
   technology: Commander, @clack/prompts
 description: Parses devkit commands and runs them against the core
 ---
 
-The CLI resolves the active project, validates flags and dispatches task, draft, milestone, document, decision, workspace and architecture commands. It also starts the terminal and browser, handles command help and completion, and supports plain text and JSON output for automation.
+The application entrypoint registers commands from the feature modules. The CLI resolves the active project, validates flags and dispatches task, draft, milestone, document, decision, workspace and architecture commands. It also starts the terminal and browser, handles command help and completion, and supports plain text and JSON output for automation.
 
 ## Relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Runs task operations | In-process call |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/server/index.ts](../../../../../../src/server/index.ts) | Starts the web server | devkit browser |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/ui/unified-view.ts](../../../../../../src/ui/unified-view.ts) | Opens the terminal UI | In-process call |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/formatters/json-output.ts](../../../../../../src/formatters/json-output.ts) | Prints versioned JSON | In-process call |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/formatters/task-plain-text.ts](../../../../../../src/formatters/task-plain-text.ts) | Prints plain task text | In-process call |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/core/init.ts](../../../../../../src/core/init.ts) | Initializes projects | devkit init |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/core/task-detail.ts](../../../../../../src/core/task-detail.ts) | Builds task details | In-process call |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/commands/statistics.ts](../../../../../../src/commands/statistics.ts) | Shows project statistics | devkit statistics |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/core/project-list-queries.ts](../../../../../../src/core/project-list-queries.ts) | Searches tasks and docs | devkit search |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/agent-instructions.ts](../../../../../../src/agent-instructions.ts) | Installs agent instructions | devkit init |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/core/config-schema.ts](../../../../../../src/core/config-schema.ts) | Checks setting changes | devkit config |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/commands/instructions.ts](../../../../../../src/commands/instructions.ts) | Prints workflow guides | devkit agent-instructions |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/core/duplicate-task-repair.ts](../../../../../../src/core/duplicate-task-repair.ts) | Finds duplicate task IDs | devkit doctor |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/core/milestones.ts](../../../../../../src/core/milestones.ts) | Manages milestones | devkit milestone |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/commands/task-flow.ts](../../../../../../src/commands/task-flow.ts) | Prints dependency steps | devkit task flow |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/commands/workspace.ts](../../../../../../src/commands/workspace.ts) | Manages workspace projects | devkit workspace |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/commands/subproject-read.ts](../../../../../../src/commands/subproject-read.ts) | Lists workspace records | In-process call |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/core/workspace-records.ts](../../../../../../src/core/workspace-records.ts) | Moves records between projects | devkit doc promote |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/server/browser-export.ts](../../../../../../src/server/browser-export.ts) | Exports a static site | devkit browser export |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/board.ts](../../../../../../src/board.ts) | Exports the board | devkit board export |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/ui/markdown-document.ts](../../../../../../src/ui/markdown-document.ts) | Opens a Markdown file | devkit doc view |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | Opens one task | devkit task view |
-| [src/cli.ts](../../../../../../src/cli.ts) | [engines/groma/index.ts](../../../../../../engines/groma/index.ts) | Runs devkit architecture commands | In-process call |
-| [src/cli.ts](../../../../../../src/cli.ts) | [src/core/architecture-work.ts](../../../../../../src/core/architecture-work.ts) | Provides task data for terminal maps | In-process call |
+| [src/app/cli.ts](../../../../../../src/app/cli.ts) | [src/app/tui/unified-view.ts](../../../../../../src/app/tui/unified-view.ts) | Opens the terminal UI | In-process call |
+| [src/app/cli.ts](../../../../../../src/app/cli.ts) | [src/features/agent-instructions/cli/instructions.ts](../../../../../../src/features/agent-instructions/cli/instructions.ts) | Prints workflow guides | devkit agent-instructions |
+| [src/app/cli.ts](../../../../../../src/app/cli.ts) | [src/features/workspaces/cli/workspace.ts](../../../../../../src/features/workspaces/cli/workspace.ts) | Manages workspace projects | devkit workspace |
+| [src/features/tasks/cli/task.ts](../../../../../../src/features/tasks/cli/task.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Runs task operations | In-process call |
+| [src/features/export/cli/browser.ts](../../../../../../src/features/export/cli/browser.ts) | [src/app/api/index.ts](../../../../../../src/app/api/index.ts) | Starts the web server | devkit browser |
+| [src/features/tasks/cli/task.ts](../../../../../../src/features/tasks/cli/task.ts) | [src/app/cli/json-output.ts](../../../../../../src/app/cli/json-output.ts) | Prints versioned JSON | In-process call |
+| [src/features/tasks/cli/task.ts](../../../../../../src/features/tasks/cli/task.ts) | [src/features/tasks/cli/task-plain-text.ts](../../../../../../src/features/tasks/cli/task-plain-text.ts) | Prints plain task text | In-process call |
+| [src/features/settings/cli/init.ts](../../../../../../src/features/settings/cli/init.ts) | [src/app/init.ts](../../../../../../src/app/init.ts) | Initializes projects | devkit init |
+| [src/features/tasks/cli/task.ts](../../../../../../src/features/tasks/cli/task.ts) | [src/features/tasks/domain/task-detail.ts](../../../../../../src/features/tasks/domain/task-detail.ts) | Builds task details | In-process call |
+| [src/features/statistics/cli/register.ts](../../../../../../src/features/statistics/cli/register.ts) | [src/features/statistics/cli/statistics.ts](../../../../../../src/features/statistics/cli/statistics.ts) | Shows project statistics | devkit statistics |
+| [src/features/settings/cli/init.ts](../../../../../../src/features/settings/cli/init.ts) | [src/features/agent-instructions/agent-instructions.ts](../../../../../../src/features/agent-instructions/agent-instructions.ts) | Installs agent instructions | devkit init |
+| [src/features/records/cli/doctor.ts](../../../../../../src/features/records/cli/doctor.ts) | [src/features/tasks/services/duplicate-task-repair.ts](../../../../../../src/features/tasks/services/duplicate-task-repair.ts) | Finds duplicate task IDs | devkit doctor |
+| [src/features/tasks/cli/task.ts](../../../../../../src/features/tasks/cli/task.ts) | [src/features/tasks/cli/task-flow.ts](../../../../../../src/features/tasks/cli/task-flow.ts) | Prints dependency steps | devkit task flow |
+| [src/features/tasks/cli/task.ts](../../../../../../src/features/tasks/cli/task.ts) | [src/features/workspaces/cli/subproject-read.ts](../../../../../../src/features/workspaces/cli/subproject-read.ts) | Lists workspace records | In-process call |
+| [src/features/export/cli/browser.ts](../../../../../../src/features/export/cli/browser.ts) | [src/features/export/services/browser-export.ts](../../../../../../src/features/export/services/browser-export.ts) | Exports a static site | devkit browser export |
+| [src/features/tasks/cli/board.ts](../../../../../../src/features/tasks/cli/board.ts) | [src/features/tasks/services/board.ts](../../../../../../src/features/tasks/services/board.ts) | Exports the board | devkit board export |
+| [src/features/records/cli/commands.ts](../../../../../../src/features/records/cli/commands.ts) | [src/shared/tui/markdown-document.ts](../../../../../../src/shared/tui/markdown-document.ts) | Opens a Markdown file | devkit doc view |
+| [src/features/tasks/cli/task.ts](../../../../../../src/features/tasks/cli/task.ts) | [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | Opens one task | devkit task view |
+| [src/features/architecture/cli/architecture.ts](../../../../../../src/features/architecture/cli/architecture.ts) | [engines/groma/index.ts](../../../../../../engines/groma/index.ts) | Runs devkit architecture commands | In-process call |
+| [src/features/architecture/cli/architecture.ts](../../../../../../src/features/architecture/cli/architecture.ts) | [src/features/architecture/services/architecture-work.ts](../../../../../../src/features/architecture/services/architecture-work.ts) | Provides task data for terminal maps | In-process call |
+| [src/features/records/cli/commands.ts](../../../../../../src/features/records/cli/commands.ts) | [src/features/workspaces/services/workspace-records.ts](../../../../../../src/features/workspaces/services/workspace-records.ts) | Moves records between projects | devkit doc promote |

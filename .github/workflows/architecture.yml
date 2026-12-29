@@ -111,8 +111,8 @@ jobs:
       - name: Export the committed map and live board
         run: |
           bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
-          bun src/cli.ts architecture export site/architecture/auto --revision "$GITHUB_SHA"
-          bun src/cli.ts browser export site/devkit --architecture-map "../architecture/auto/"
+          bun src/app/cli.ts architecture export site/architecture/auto --revision "$GITHUB_SHA"
+          bun src/app/cli.ts browser export site/devkit --architecture-map "../architecture/auto/"
 
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -194,7 +194,7 @@ jobs:
           REVISION: ${{ steps.pull.outputs.head }}
         run: |
           bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
-          bun src/cli.ts architecture export comparison/architecture/auto --from "$FROM" --revision "$REVISION"
+          bun src/app/cli.ts architecture export comparison/architecture/auto --from "$FROM" --revision "$REVISION"
 
       - uses: actions/upload-artifact@v7.0.2
         if: steps.pull.outputs.number != ''

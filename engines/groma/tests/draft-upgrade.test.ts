@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test'
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { writes } from '../src/authoring.ts'
-import { loadAnnotatedArchitecture } from '../src/core.ts'
-import type { AnnotatedArchitectureModel } from '../src/types.ts'
+import { writes } from '../src/features/authoring/authoring.ts'
+import { loadAnnotatedArchitecture } from '../src/app/core.ts'
+import type { AnnotatedArchitectureModel } from '../src/features/model/types.ts'
 import { mountProjects, okfFixtureRoot, repositoryRoot, withFixture } from './helpers.ts'
 
 const fixture = path.join(repositoryRoot, 'test/fixtures/drafts-1.0.0')

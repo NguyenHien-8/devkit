@@ -7,17 +7,17 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/agent-instructions.ts
+      file: src/app/tui/startup.ts
     - scanner: typescript
-      file: src/commands/instructions.ts
+      file: src/features/agent-instructions/agent-instructions.ts
     - scanner: typescript
-      file: src/guidelines/cli-instructions/index.ts
+      file: src/features/agent-instructions/cli/instructions.ts
     - scanner: typescript
-      file: src/guidelines/index.ts
+      file: src/features/agent-instructions/guides/cli-instructions/index.ts
     - scanner: typescript
-      file: src/guidelines/human-instructions/index.ts
+      file: src/features/agent-instructions/guides/human-instructions/index.ts
     - scanner: typescript
-      file: src/ui/startup.ts
+      file: src/features/agent-instructions/guides/index.ts
 description: Workflow guides for agents and people, built into the executable
 ---
 

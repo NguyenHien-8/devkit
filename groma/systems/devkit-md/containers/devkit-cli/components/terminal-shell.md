@@ -7,20 +7,20 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/ui/app-shell.ts
+      file: src/app/tui/app-shell.ts
     - scanner: typescript
-      file: src/ui/components/top-nav.ts
+      file: src/app/tui/top-nav.ts
     - scanner: typescript
-      file: src/ui/views/view-types.ts
+      file: src/app/tui/unified-view.ts
     - scanner: typescript
-      file: src/ui/components/splash-popup.ts
-    - scanner: typescript
-      file: src/ui/unified-view.ts
-    - scanner: typescript
-      file: src/ui/superproject-session.ts
-    - scanner: typescript
-      file: src/ui/superproject-overview-tui.ts
+      file: src/features/workspaces/tui/superproject-overview-tui.ts
       symbol: runSuperprojectOverviewTui
+    - scanner: typescript
+      file: src/features/workspaces/tui/superproject-session.ts
+    - scanner: typescript
+      file: src/shared/tui/components/splash-popup.ts
+    - scanner: typescript
+      file: src/shared/tui/views/view-types.ts
   technology: neo-neo-bblessed
 description: Full-screen terminal app with nine tabs and a project switcher
 ---
@@ -31,18 +31,18 @@ description: Full-screen terminal app with nine tabs and a project switcher
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/utils/task-watcher.ts](../../../../../../src/utils/task-watcher.ts) | Watches for task changes | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Loads project data | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/tui.ts](../../../../../../src/ui/tui.ts) | Creates the screen | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/file-system/workspace.ts](../../../../../../src/file-system/workspace.ts) | Finds workspace projects | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/views/overview-view.ts](../../../../../../src/ui/views/overview-view.ts) | Shows the Overview tab | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/board.ts](../../../../../../src/ui/board.ts) | Shows the Kanban tab | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/task-viewer-with-search.ts](../../../../../../src/ui/task-viewer-with-search.ts) | Shows the Tasks tab | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/views/milestones-view.ts](../../../../../../src/ui/views/milestones-view.ts) | Shows the Milestones tab | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/views/drafts-view.ts](../../../../../../src/ui/views/drafts-view.ts) | Shows the Drafts tab | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/views/docs-view.ts](../../../../../../src/ui/views/docs-view.ts) | Shows the Docs tab | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/views/decisions-view.ts](../../../../../../src/ui/views/decisions-view.ts) | Shows the Decisions tab | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/statistics-tui.ts](../../../../../../src/ui/statistics-tui.ts) | Shows the Statistics tab | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/views/settings-view.ts](../../../../../../src/ui/views/settings-view.ts) | Shows the Settings tab | In-process call |
-| [src/ui/app-shell.ts](../../../../../../src/ui/app-shell.ts) | [src/ui/views/workspace-board-view.ts](../../../../../../src/ui/views/workspace-board-view.ts) | Shows the workspace board | In-process call |
-| [src/ui/components/splash-popup.ts](../../../../../../src/ui/components/splash-popup.ts) | [src/commands/instructions.ts](../../../../../../src/commands/instructions.ts) | Shows the start guide | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/infrastructure/cache/task-watcher.ts](../../../../../../src/infrastructure/cache/task-watcher.ts) | Watches for task changes | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Loads project data | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/infrastructure/storage/workspace.ts](../../../../../../src/infrastructure/storage/workspace.ts) | Finds workspace projects | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/features/overview/tui/overview-view.ts](../../../../../../src/features/overview/tui/overview-view.ts) | Shows the Overview tab | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/features/tasks/tui/board.ts](../../../../../../src/features/tasks/tui/board.ts) | Shows the Kanban tab | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/features/tasks/tui/task-viewer-with-search.ts](../../../../../../src/features/tasks/tui/task-viewer-with-search.ts) | Shows the Tasks tab | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/features/milestones/tui/milestones-view.ts](../../../../../../src/features/milestones/tui/milestones-view.ts) | Shows the Milestones tab | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/features/drafts/tui/drafts-view.ts](../../../../../../src/features/drafts/tui/drafts-view.ts) | Shows the Drafts tab | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/features/documents/tui/docs-view.ts](../../../../../../src/features/documents/tui/docs-view.ts) | Shows the Docs tab | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/features/decisions/tui/decisions-view.ts](../../../../../../src/features/decisions/tui/decisions-view.ts) | Shows the Decisions tab | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/features/statistics/tui/statistics-tui.ts](../../../../../../src/features/statistics/tui/statistics-tui.ts) | Shows the Statistics tab | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/features/settings/tui/settings-view.ts](../../../../../../src/features/settings/tui/settings-view.ts) | Shows the Settings tab | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/features/workspaces/tui/workspace-board-view.ts](../../../../../../src/features/workspaces/tui/workspace-board-view.ts) | Shows the workspace board | In-process call |
+| [src/shared/tui/components/splash-popup.ts](../../../../../../src/shared/tui/components/splash-popup.ts) | [src/features/agent-instructions/cli/instructions.ts](../../../../../../src/features/agent-instructions/cli/instructions.ts) | Shows the start guide | In-process call |
+| [src/app/tui/app-shell.ts](../../../../../../src/app/tui/app-shell.ts) | [src/shared/tui/tui.ts](../../../../../../src/shared/tui/tui.ts) | Creates the screen | In-process call |

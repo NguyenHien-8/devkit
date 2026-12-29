@@ -3,14 +3,14 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
-import { buildArchitectureModel } from '../src/architecture-model.ts'
-import { architectureElementPath } from '../src/architecture-path.ts'
-import { loadArchitecture } from '../src/architecture-reader.ts'
-import { renderArchitectureDocument, writeDocument } from '../src/markdown-emitter.ts'
-import { kebabCase } from '../src/naming.ts'
-import { measuredSheetScene } from '../src/sheet/scene.ts'
-import type { SheetScene } from '../src/sheet/types.ts'
-import type { TerminalViewModel } from '../src/viewers/tui/model.ts'
+import { buildArchitectureModel } from '../src/features/model/architecture-model.ts'
+import { architectureElementPath } from '../src/infrastructure/architecture-path.ts'
+import { loadArchitecture } from '../src/features/okf/architecture-reader.ts'
+import { renderArchitectureDocument, writeDocument } from '../src/features/okf/markdown-emitter.ts'
+import { kebabCase } from '../src/shared/naming.ts'
+import { measuredSheetScene } from '../src/features/visualization/layout/scene.ts'
+import type { SheetScene } from '../src/features/visualization/layout/types.ts'
+import type { TerminalViewModel } from '../src/features/visualization/tui/model.ts'
 import type {
   AnnotatedArchitectureModel,
   AnnotatedGroup,
@@ -20,7 +20,7 @@ import type {
   C4Kind,
   WorldElement,
   WorldRelationship,
-} from '../src/types.ts'
+} from '../src/features/model/types.ts'
 
 export const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -79,7 +79,7 @@ export const openclawFixtureRoot = path.join(
   'openclaw-view',
 )
 
-export { loadTerminalModel as terminalModel } from '../src/view-host.ts'
+export { loadTerminalModel as terminalModel } from '../src/app/view-host.ts'
 
 /** A terminal of an ordinary size, for the tests that do not depend on it. */
 export const SCREEN = { width: 120, height: 36 }

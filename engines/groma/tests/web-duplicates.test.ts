@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import type { ArchitectureFindingInstance } from '../src/types.ts'
-import { compareOperations, comparisonReader, operationSource } from '../src/viewers/web/duplicates/model.ts'
+import type { ArchitectureFindingInstance } from '../src/features/model/types.ts'
+import { compareOperations, comparisonReader, operationSource } from '../src/features/validation/web/duplicates/model.ts'
 
 function instance(owner: string, startLine = 2, endLine = 4): ArchitectureFindingInstance {
   return { owner, name: 'operation', file: `${owner}.ts`, startLine, endLine }

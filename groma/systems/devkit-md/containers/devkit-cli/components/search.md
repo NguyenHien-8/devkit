@@ -7,23 +7,28 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/search-service.ts
+      file: src/features/records/services/project-list-queries.ts
+    - scanner: typescript
+      file: src/features/search/domain/search-filters.ts
+    - scanner: typescript
+      file: src/features/search/services/search-service.ts
       symbol: SearchService
     - scanner: typescript
-      file: src/utils/task-search.ts
+      file: src/features/tasks/domain/modified-files.ts
     - scanner: typescript
-      file: src/utils/task-id-search.ts
+      file: src/features/tasks/domain/task-id-search.ts
       symbol: createTaskIdSearchVariants
     - scanner: typescript
-      file: src/utils/label-filter.ts
+      file: src/features/tasks/domain/task-search.ts
     - scanner: typescript
-      file: src/utils/modified-files.ts
+      file: src/shared/label-filter.ts
     - scanner: typescript
-      file: src/utils/status-filter.ts
+      file: src/shared/status-filter.ts
     - scanner: typescript
-      file: src/core/search-filters.ts
+      file: src/features/search/types/search.ts
     - scanner: typescript
-      file: src/core/project-list-queries.ts
+      file: src/features/search/cli/search.ts
+      symbol: registerSearchCommands
   technology: Fuse.js
 description: Fuzzy search and the task filters shared by every surface
 ---
@@ -34,5 +39,6 @@ Builds a fuzzy index of tasks, documents and decisions and keeps it in step with
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/search-service.ts](../../../../../../src/core/search-service.ts) | [src/core/content-store.ts](../../../../../../src/core/content-store.ts) | Indexes the snapshot | Subscription |
-| [src/core/project-list-queries.ts](../../../../../../src/core/project-list-queries.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Loads tasks to filter | In-process call |
+| [src/features/search/services/search-service.ts](../../../../../../src/features/search/services/search-service.ts) | [src/infrastructure/cache/content-store.ts](../../../../../../src/infrastructure/cache/content-store.ts) | Indexes the snapshot | Subscription |
+| [src/features/records/services/project-list-queries.ts](../../../../../../src/features/records/services/project-list-queries.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Loads tasks to filter | In-process call |
+| [src/features/search/cli/search.ts](../../../../../../src/features/search/cli/search.ts) | [src/features/records/services/project-list-queries.ts](../../../../../../src/features/records/services/project-list-queries.ts) | Searches tasks and docs | devkit search |

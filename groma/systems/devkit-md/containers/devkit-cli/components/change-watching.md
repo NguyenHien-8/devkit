@@ -7,14 +7,14 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/workspace-watch.ts
+      file: src/features/workspaces/services/workspace-watch.ts
     - scanner: typescript
-      file: src/file-system/watch-project-records.ts
-    - scanner: typescript
-      file: src/git/branch-watch.ts
+      file: src/infrastructure/git/branch-watch.ts
       symbol: BranchWatch
     - scanner: typescript
-      file: src/git/refresh.ts
+      file: src/infrastructure/git/refresh.ts
+    - scanner: typescript
+      file: src/infrastructure/storage/watch-project-records.ts
   technology: fs.watch, git CLI
 description: Tells long-running views when project files or Git branches change
 ---
@@ -25,6 +25,6 @@ The workspace Overview, lists and board stay open while other programs edit the 
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/file-system/watch-project-records.ts](../../../../../../src/file-system/watch-project-records.ts) | [devkit/ folder](../../../../../externals/devkit-folder.md "devkit-folder") | Watches record folders | fs.watch |
-| [src/git/branch-watch.ts](../../../../../../src/git/branch-watch.ts) | [src/git/record-reader.ts](../../../../../../src/git/record-reader.ts) | Reads branch tips | In-process call |
-| [src/core/workspace-watch.ts](../../../../../../src/core/workspace-watch.ts) | [src/file-system/workspace.ts](../../../../../../src/file-system/workspace.ts) | Finds workspace projects | In-process call |
+| [src/infrastructure/storage/watch-project-records.ts](../../../../../../src/infrastructure/storage/watch-project-records.ts) | [devkit/ folder](../../../../../externals/devkit-folder.md "devkit-folder") | Watches record folders | fs.watch |
+| [src/infrastructure/git/branch-watch.ts](../../../../../../src/infrastructure/git/branch-watch.ts) | [src/infrastructure/git/record-reader.ts](../../../../../../src/infrastructure/git/record-reader.ts) | Reads branch tips | In-process call |
+| [src/features/workspaces/services/workspace-watch.ts](../../../../../../src/features/workspaces/services/workspace-watch.ts) | [src/infrastructure/storage/workspace.ts](../../../../../../src/infrastructure/storage/workspace.ts) | Finds workspace projects | In-process call |

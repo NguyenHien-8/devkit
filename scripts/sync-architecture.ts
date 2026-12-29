@@ -32,7 +32,7 @@ function sync(file: string, content: (ref: string) => string) {
 	updates.set(path, next);
 }
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
-sync("src/scanner/modules/official-scanners.json", (ref) =>
+sync("src/features/scanning/runtime/modules/official-scanners.json", (ref) =>
 	json(
 		pin.scanners.map((key) => {
 			const {
@@ -51,7 +51,13 @@ sync("src/scanner/modules/official-scanners.json", (ref) =>
 );
 for (const name of pin.tests)
 	sync(`tests/${name}.test.ts`, (ref) =>
-		at(ref, `test-bun/${name}.test.ts`).replaceAll("@groma/work-source", "@devkit/work-source"),
+		at(ref, `test-bun/${name}.test.ts`)
+			.replaceAll("@groma/work-source", "@devkit/work-source")
+			.replaceAll("../src/types.ts", "../src/features/model/types.ts")
+			.replaceAll("../src/work/", "../src/features/work/")
+			.replaceAll("../src/sheet/", "../src/features/visualization/layout/")
+			.replaceAll("../src/viewers/web/work/", "../src/features/work/web/work/")
+			.replaceAll("../src/viewers/web/iso/", "../src/features/visualization/web/iso/"),
 	);
 sync("src/upstream.json", (ref) =>
 	json({ ...pin, revision: ref, scannerHost: JSON.parse(at(ref, "package.json")).version }),

@@ -7,37 +7,44 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/file-system/operations.ts
+      file: src/features/documents/domain/document-path.ts
     - scanner: typescript
-      file: src/utils/devkit-directory.ts
+      file: src/features/tasks/domain/archived-task-move.ts
     - scanner: typescript
-      file: src/utils/find-devkit-root.ts
+      file: src/infrastructure/storage/devkit-directory.ts
     - scanner: typescript
-      file: src/utils/runtime-cwd.ts
+      file: src/infrastructure/storage/find-devkit-root.ts
     - scanner: typescript
-      file: src/utils/document-path.ts
+      file: src/infrastructure/storage/operations.ts
     - scanner: typescript
-      file: src/core/archived-task-move.ts
-    - scanner: typescript
-      file: src/utils/path-within.ts
-      symbol: isWithin
-    - scanner: typescript
-      file: src/file-system/replace-record.ts
+      file: src/infrastructure/storage/replace-record.ts
       symbol: replaceRecordFile
     - scanner: typescript
-      file: src/file-system/stable-read.ts
+      file: src/infrastructure/storage/stable-read.ts
+    - scanner: typescript
+      file: src/infrastructure/system/runtime-cwd.ts
+    - scanner: typescript
+      file: src/shared/path-within.ts
+      symbol: isWithin
+    - scanner: typescript
+      file: src/infrastructure/storage/record-locks.ts
+    - scanner: typescript
+      file: src/infrastructure/storage/repository-roots.ts
+      symbol: RepositoryRoots
+    - scanner: typescript
+      file: src/infrastructure/storage/write-record.ts
   technology: Node fs, proper-lockfile
 description: Reads and writes the devkit folder, with file locks
 ---
 
-Reads and writes the devkit folder on disk. It finds the project root and the devkit directory (devkit/, .devkit/, a configured path, or DEVKIT_CWD), loads and saves config, and lists, loads, saves and moves tasks, drafts, completed and archived tasks, docs, decisions and milestones. Lock files guard writes and ID allocation so parallel agents and processes do not corrupt records or hand out the same ID twice. A move never replaces a file that is already there, and a read waits while Git is changing the checkout.
+The project root anchors configuration discovery. The data root locates the selected devkit directory and its records, archives and attachments. Repository discovery identifies the project checkout and any separate checkouts containing linked folders. Stable reads account for changes in each of these checkouts. Record locks protect writes and ID allocation across processes. Atomic writes check revisions and preserve existing destinations on moves.
 
 ## Relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | [src/markdown/parser.ts](../../../../../../src/markdown/parser.ts) | Parses records | In-process call |
-| [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | [src/markdown/serializer.ts](../../../../../../src/markdown/serializer.ts) | Serializes records | In-process call |
-| [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | [devkit/ folder](../../../../../externals/devkit-folder.md "devkit-folder") | Reads and writes files | Markdown, YAML |
-| [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | [src/utils/task-path.ts](../../../../../../src/utils/task-path.ts) | Resolves IDs to files | In-process call |
-| [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | [src/file-system/config-serialization.ts](../../../../../../src/file-system/config-serialization.ts) | Formats the config file | In-process call |
+| [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | [src/infrastructure/markdown/parser.ts](../../../../../../src/infrastructure/markdown/parser.ts) | Parses records | In-process call |
+| [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | [src/infrastructure/markdown/serializer.ts](../../../../../../src/infrastructure/markdown/serializer.ts) | Serializes records | In-process call |
+| [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | [devkit/ folder](../../../../../externals/devkit-folder.md "devkit-folder") | Reads and writes files | Markdown, YAML |
+| [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | [src/features/tasks/domain/task-path.ts](../../../../../../src/features/tasks/domain/task-path.ts) | Resolves IDs to files | In-process call |
+| [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | [src/infrastructure/storage/config-serialization.ts](../../../../../../src/infrastructure/storage/config-serialization.ts) | Formats the config file | In-process call |

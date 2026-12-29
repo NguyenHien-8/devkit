@@ -7,10 +7,10 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/server/browser-export.ts
-    - scanner: typescript
-      file: src/server/browser-export-assets.ts
+      file: src/features/export/services/browser-export-assets.ts
       symbol: copyBrowserAttachments
+    - scanner: typescript
+      file: src/features/export/services/browser-export.ts
 description: Publishes the project as a read-only website
 ---
 
@@ -22,6 +22,6 @@ With --architecture-map, the snapshot stores a relative path to a separately pub
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/server/browser-export.ts](../../../../../../src/server/browser-export.ts) | [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | Reads the project | In-process call |
-| [src/server/browser-export.ts](../../../../../../src/server/browser-export.ts) | [src/web/lib/browser-snapshot.ts](../../../../../../src/web/lib/browser-snapshot.ts) | Embeds the snapshot | JSON |
-| [src/server/browser-export.ts](../../../../../../src/server/browser-export.ts) | [src/web/main.tsx](../../../../../../src/web/main.tsx) | Packages the web app | Bun build |
+| [src/features/export/services/browser-export.ts](../../../../../../src/features/export/services/browser-export.ts) | [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | Reads the project | In-process call |
+| [src/features/export/services/browser-export.ts](../../../../../../src/features/export/services/browser-export.ts) | [src/features/export/web/lib/browser-snapshot.ts](../../../../../../src/features/export/web/lib/browser-snapshot.ts) | Embeds the snapshot | JSON |
+| [src/features/export/services/browser-export.ts](../../../../../../src/features/export/services/browser-export.ts) | [src/app/web/main.tsx](../../../../../../src/app/web/main.tsx) | Packages the web app | Bun build |

@@ -7,13 +7,13 @@ groma:
   parent: web-ui
   code:
     - scanner: typescript
-      file: src/web/lib/api.ts
-    - scanner: typescript
-      file: src/web/lib/browser-snapshot.ts
+      file: src/features/export/web/lib/browser-snapshot.ts
     - scanner: react
-      file: src/web/contexts/BrowserAccessContext.tsx
+      file: src/shared/web/contexts/BrowserAccessContext.tsx
     - scanner: typescript
-      file: src/web/contexts/BrowserAccessContext.tsx
+      file: src/shared/web/contexts/BrowserAccessContext.tsx
+    - scanner: typescript
+      file: src/shared/web/lib/api.ts
   technology: fetch, JSON over HTTP
 description: Typed client for the local web server's JSON API
 ---
@@ -24,5 +24,5 @@ The one place where the browser calls the server: tasks, search, docs, decisions
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/lib/api.ts](../../../../../../src/web/lib/api.ts) | [src/server/index.ts](../../../../../../src/server/index.ts) | Calls the JSON API | HTTP |
-| [src/web/lib/api.ts](../../../../../../src/web/lib/api.ts) | [src/core/search-service.ts](../../../../../../src/core/search-service.ts) | Searches an exported site | Shared code |
+| [src/shared/web/lib/api.ts](../../../../../../src/shared/web/lib/api.ts) | [src/app/api/index.ts](../../../../../../src/app/api/index.ts) | Calls the JSON API | HTTP |
+| [src/shared/web/lib/api.ts](../../../../../../src/shared/web/lib/api.ts) | [src/features/search/services/search-service.ts](../../../../../../src/features/search/services/search-service.ts) | Searches an exported site | Shared code |

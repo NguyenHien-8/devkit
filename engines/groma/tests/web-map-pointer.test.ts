@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { IsoMap } from '../src/viewers/web/iso/painting/map.ts'
-import { bindMapPointer, type MapTool } from '../src/viewers/web/iso/camera/pointer.ts'
+import type { IsoMap } from '../src/features/visualization/web/iso/painting/map.ts'
+import { bindMapPointer, type MapTool } from '../src/features/visualization/web/iso/camera/pointer.ts'
 
 /**
  * The map pane at the window's origin, reduced to what the gesture binding touches. Every press lands on the part

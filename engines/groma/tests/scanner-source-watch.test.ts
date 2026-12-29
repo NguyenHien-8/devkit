@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node
 import os from 'node:os'
 import path from 'node:path'
 
-import { repositoryFile, watchObservations } from '../src/scanner/source-watch.ts'
+import { repositoryFile, watchObservations } from '../src/features/scanning/runtime/source-watch.ts'
 
 // Creating symlinks needs developer mode or administrator rights on Windows, where the watcher reports names
 // relative to the root and never relates an absolute path.

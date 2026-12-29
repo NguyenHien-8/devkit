@@ -63,7 +63,7 @@ for (const workflow of ["ci.yml", "release.yml", "architecture.yml"]) {
 			assert.notEqual(path.dirname(settings.GIT_PROXY_SSL_CAINFO), settings.GIT_SSL_CAPATH);
 			// Keep the server and client in one child so synchronous execution cannot
 			// block the fixture's TLS handshake. No operating-system store is changed.
-			const peer = path.join(__dirname, "../src/test/fixtures/certificate-trust");
+			const peer = path.join(__dirname, "../tests/core/fixtures/certificate-trust");
 			const probe = `
 				const https = require('node:https'), fs = require('node:fs'), path = require('node:path');
 				let requests = 0;

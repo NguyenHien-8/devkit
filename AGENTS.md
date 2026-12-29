@@ -77,8 +77,8 @@ readability or add abstractions for possible future needs.
   list and `--clear-assignees` empties it, preserving the task take-over guard. On create, `-a ""` overrides the
   default assignee. Comments are an append-only log written with `--comment`. Read filters such as
   `task list --labels` are not mutations and keep their spelling. New task and draft list fields go in
-  `TASK_LIST_FIELDS` in `src/cli.ts` (labels keep their own checks; see its comment). Name a new field in the edit help
-  (`EDIT_LIST_MUTATION_NOTE`), `src/guidelines/cli-instructions/records.md`, and the list paragraph in
+  `TASK_LIST_FIELDS` in `src/features/tasks/cli/edit-options.ts` (labels keep their own checks; see its comment). Name a new field in the edit help
+  (`EDIT_LIST_MUTATION_NOTE` in `src/features/tasks/cli/edit.ts`), `src/features/agent-instructions/guides/cli-instructions/records.md`, and the list paragraph in
   `CLI-INSTRUCTIONS.md`.
 - Task state remains human-readable Markdown. Use product commands for semantic mutations, preserve supported data
   behavior, and follow the manifesto's identity, review, and recovery rules. Those existing requirements are in scope;

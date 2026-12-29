@@ -7,71 +7,71 @@ groma:
   parent: web-ui
   code:
     - scanner: react
-      file: src/web/components/AcceptanceCriteriaEditor.tsx
+      file: src/features/tasks/web/components/AcceptanceCriteriaEditor.tsx
     - scanner: typescript
-      file: src/web/components/AcceptanceCriteriaEditor.tsx
+      file: src/features/tasks/web/components/AcceptanceCriteriaEditor.tsx
       symbol: AcceptanceCriteriaEditor
     - scanner: react
-      file: src/web/components/DependencyInput.tsx
+      file: src/features/tasks/web/components/DependencyGraphSection.tsx
     - scanner: typescript
-      file: src/web/components/DependencyInput.tsx
-      symbol: DependencyInput
-    - scanner: react
-      file: src/web/components/DependencyGraphSection.tsx
-    - scanner: typescript
-      file: src/web/components/DependencyGraphSection.tsx
+      file: src/features/tasks/web/components/DependencyGraphSection.tsx
       symbol: DependencyGraphSection
     - scanner: react
-      file: src/web/components/TaskDetails.tsx
+      file: src/features/tasks/web/components/DependencyInput.tsx
     - scanner: typescript
-      file: src/web/components/TaskDetails.tsx
-      symbol: TaskDetails
+      file: src/features/tasks/web/components/DependencyInput.tsx
+      symbol: DependencyInput
     - scanner: react
-      file: src/web/components/TaskSession.tsx
+      file: src/features/tasks/web/components/QuestionDecision.tsx
     - scanner: typescript
-      file: src/web/components/TaskSession.tsx
-      symbol: TaskSession
-    - scanner: react
-      file: src/web/components/TaskSections.tsx
-    - scanner: typescript
-      file: src/web/components/TaskSections.tsx
-    - scanner: react
-      file: src/web/components/TaskProperties.tsx
-    - scanner: typescript
-      file: src/web/components/TaskProperties.tsx
-    - scanner: react
-      file: src/web/components/TaskPageLayout.tsx
-    - scanner: typescript
-      file: src/web/components/TaskPageLayout.tsx
-    - scanner: react
-      file: src/web/components/TaskQuestions.tsx
-    - scanner: typescript
-      file: src/web/components/TaskQuestions.tsx
-      symbol: TaskQuestions
-    - scanner: react
-      file: src/web/components/QuestionDecision.tsx
-    - scanner: typescript
-      file: src/web/components/QuestionDecision.tsx
+      file: src/features/tasks/web/components/QuestionDecision.tsx
       symbol: QuestionDecision
     - scanner: react
-      file: src/web/components/TaskReferences.tsx
+      file: src/features/tasks/web/components/TaskDetails.tsx
     - scanner: typescript
-      file: src/web/components/TaskReferences.tsx
+      file: src/features/tasks/web/components/TaskDetails.tsx
+      symbol: TaskDetails
+    - scanner: react
+      file: src/features/tasks/web/components/TaskFileList.tsx
+    - scanner: typescript
+      file: src/features/tasks/web/components/TaskFileList.tsx
+    - scanner: react
+      file: src/features/tasks/web/components/TaskFileViewer.tsx
+    - scanner: typescript
+      file: src/features/tasks/web/components/TaskFileViewer.tsx
+      symbol: TaskFileViewer
+    - scanner: react
+      file: src/features/tasks/web/components/TaskPageLayout.tsx
+    - scanner: typescript
+      file: src/features/tasks/web/components/TaskPageLayout.tsx
+    - scanner: react
+      file: src/features/tasks/web/components/TaskProperties.tsx
+    - scanner: typescript
+      file: src/features/tasks/web/components/TaskProperties.tsx
+    - scanner: react
+      file: src/features/tasks/web/components/TaskQuestions.tsx
+    - scanner: typescript
+      file: src/features/tasks/web/components/TaskQuestions.tsx
+      symbol: TaskQuestions
+    - scanner: react
+      file: src/features/tasks/web/components/TaskReferences.tsx
+    - scanner: typescript
+      file: src/features/tasks/web/components/TaskReferences.tsx
       symbol: TaskReferences
     - scanner: react
-      file: src/web/components/TaskFileList.tsx
+      file: src/features/tasks/web/components/TaskSections.tsx
     - scanner: typescript
-      file: src/web/components/TaskFileList.tsx
+      file: src/features/tasks/web/components/TaskSections.tsx
     - scanner: react
-      file: src/web/components/TaskFileViewer.tsx
+      file: src/features/tasks/web/components/TaskSession.tsx
     - scanner: typescript
-      file: src/web/components/TaskFileViewer.tsx
-      symbol: TaskFileViewer
+      file: src/features/tasks/web/components/TaskSession.tsx
+      symbol: TaskSession
     - scanner: typescript
-      file: src/web/lib/code-tokens.ts
-    - scanner: typescript
-      file: src/web/lib/completion-prompt.ts
+      file: src/features/tasks/web/lib/completion-prompt.ts
       symbol: saveWithCompletionPrompt
+    - scanner: typescript
+      file: src/shared/web/lib/code-tokens.ts
 description: One task reader and editor for the panel and full page
 ---
 
@@ -81,13 +81,13 @@ A task session loads the selected task from its project. The panel and full page
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/TaskDetails.tsx](../../../../../../src/web/components/TaskDetails.tsx) | [src/web/lib/api.ts](../../../../../../src/web/lib/api.ts) | Saves task changes | In-process call |
-| [src/web/components/TaskSections.tsx](../../../../../../src/web/components/TaskSections.tsx) | [src/web/components/MermaidMarkdown.tsx](../../../../../../src/web/components/MermaidMarkdown.tsx) | Renders task Markdown | In-process call |
-| [src/web/components/TaskSession.tsx](../../../../../../src/web/components/TaskSession.tsx) | [src/web/App.tsx](../../../../../../src/web/App.tsx) | Reports task changes | React props |
-| [src/web/components/TaskDetails.tsx](../../../../../../src/web/components/TaskDetails.tsx) | [src/web/components/SubtaskTree.tsx](../../../../../../src/web/components/SubtaskTree.tsx) | Shows subtasks | In-process call |
-| [src/web/components/TaskSections.tsx](../../../../../../src/web/components/TaskSections.tsx) | [src/web/components/MarkdownEditor.tsx](../../../../../../src/web/components/MarkdownEditor.tsx) | Edits task text | In-process call |
-| [src/web/components/TaskFileList.tsx](../../../../../../src/web/components/TaskFileList.tsx) | [src/web/lib/groma-links.ts](../../../../../../src/web/lib/groma-links.ts) | Links to the map | In-process call |
-| [src/web/components/TaskProperties.tsx](../../../../../../src/web/components/TaskProperties.tsx) | [src/web/components/PropertySelect.tsx](../../../../../../src/web/components/PropertySelect.tsx) | Picks property values | In-process call |
-| [src/web/components/TaskDetails.tsx](../../../../../../src/web/components/TaskDetails.tsx) | [src/core/task-lifecycle.ts](../../../../../../src/core/task-lifecycle.ts) | Checks allowed actions | Shared code |
-| [src/web/components/TaskDetails.tsx](../../../../../../src/web/components/TaskDetails.tsx) | [src/core/task-detail.ts](../../../../../../src/core/task-detail.ts) | Builds the dependency graph | Shared code |
-| [src/web/components/TaskReferences.tsx](../../../../../../src/web/components/TaskReferences.tsx) | [src/core/task-references.ts](../../../../../../src/core/task-references.ts) | Classifies references | Shared code |
+| [src/features/tasks/web/components/TaskDetails.tsx](../../../../../../src/features/tasks/web/components/TaskDetails.tsx) | [src/shared/web/lib/api.ts](../../../../../../src/shared/web/lib/api.ts) | Saves task changes | In-process call |
+| [src/features/tasks/web/components/TaskSections.tsx](../../../../../../src/features/tasks/web/components/TaskSections.tsx) | [src/shared/web/components/MermaidMarkdown.tsx](../../../../../../src/shared/web/components/MermaidMarkdown.tsx) | Renders task Markdown | In-process call |
+| [src/features/tasks/web/components/TaskSession.tsx](../../../../../../src/features/tasks/web/components/TaskSession.tsx) | [src/app/web/App.tsx](../../../../../../src/app/web/App.tsx) | Reports task changes | React props |
+| [src/features/tasks/web/components/TaskDetails.tsx](../../../../../../src/features/tasks/web/components/TaskDetails.tsx) | [src/features/tasks/web/components/SubtaskTree.tsx](../../../../../../src/features/tasks/web/components/SubtaskTree.tsx) | Shows subtasks | In-process call |
+| [src/features/tasks/web/components/TaskSections.tsx](../../../../../../src/features/tasks/web/components/TaskSections.tsx) | [src/shared/web/components/MarkdownEditor.tsx](../../../../../../src/shared/web/components/MarkdownEditor.tsx) | Edits task text | In-process call |
+| [src/features/tasks/web/components/TaskFileList.tsx](../../../../../../src/features/tasks/web/components/TaskFileList.tsx) | [src/features/architecture/web/lib/groma-links.ts](../../../../../../src/features/architecture/web/lib/groma-links.ts) | Links to the map | In-process call |
+| [src/features/tasks/web/components/TaskProperties.tsx](../../../../../../src/features/tasks/web/components/TaskProperties.tsx) | [src/shared/web/components/PropertySelect.tsx](../../../../../../src/shared/web/components/PropertySelect.tsx) | Picks property values | In-process call |
+| [src/features/tasks/web/components/TaskDetails.tsx](../../../../../../src/features/tasks/web/components/TaskDetails.tsx) | [src/features/tasks/domain/task-lifecycle.ts](../../../../../../src/features/tasks/domain/task-lifecycle.ts) | Checks allowed actions | Shared code |
+| [src/features/tasks/web/components/TaskDetails.tsx](../../../../../../src/features/tasks/web/components/TaskDetails.tsx) | [src/features/tasks/domain/task-detail.ts](../../../../../../src/features/tasks/domain/task-detail.ts) | Builds the dependency graph | Shared code |
+| [src/features/tasks/web/components/TaskReferences.tsx](../../../../../../src/features/tasks/web/components/TaskReferences.tsx) | [src/features/tasks/domain/task-references.ts](../../../../../../src/features/tasks/domain/task-references.ts) | Classifies references | Shared code |

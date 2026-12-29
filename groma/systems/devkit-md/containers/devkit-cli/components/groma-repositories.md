@@ -7,50 +7,50 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: engines/groma/src/history/comparison.ts
+      file: engines/groma/src/features/history/comparison.ts
     - scanner: typescript
-      file: engines/groma/src/viewers/source/diff-lines.ts
+      file: engines/groma/src/features/history/file-renames.ts
     - scanner: typescript
-      file: engines/groma/src/viewers/source/diff.ts
+      file: engines/groma/src/features/history/revisions.ts
     - scanner: typescript
-      file: engines/groma/src/history/file-renames.ts
+      file: engines/groma/src/features/history/snapshots.ts
     - scanner: typescript
-      file: engines/groma/src/origin.ts
+      file: engines/groma/src/features/history/supergraph-history.ts
     - scanner: typescript
-      file: engines/groma/src/project-cli.ts
+      file: engines/groma/src/features/model/origin.ts
     - scanner: typescript
-      file: engines/groma/src/project-discovery.ts
+      file: engines/groma/src/features/visualization/shared/source/diff-lines.ts
     - scanner: typescript
-      file: engines/groma/src/viewers/source/read.ts
+      file: engines/groma/src/features/visualization/shared/source/diff.ts
     - scanner: typescript
-      file: engines/groma/src/repository-listing.ts
+      file: engines/groma/src/features/visualization/shared/source/highlight.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/shared/source/read.ts
+    - scanner: typescript
+      file: engines/groma/src/features/visualization/shared/source/structure.ts
+    - scanner: typescript
+      file: engines/groma/src/features/workspaces/project-cli.ts
+    - scanner: typescript
+      file: engines/groma/src/features/workspaces/project-discovery.ts
+    - scanner: typescript
+      file: engines/groma/src/features/workspaces/supergraph-authoring.ts
+    - scanner: typescript
+      file: engines/groma/src/features/workspaces/supergraph-drafts.ts
+    - scanner: typescript
+      file: engines/groma/src/features/workspaces/supergraph-flows.ts
+    - scanner: typescript
+      file: engines/groma/src/features/workspaces/supergraph-id.ts
+    - scanner: typescript
+      file: engines/groma/src/features/workspaces/supergraph-links.ts
+    - scanner: typescript
+      file: engines/groma/src/features/workspaces/supergraph-row-blockers.ts
+    - scanner: typescript
+      file: engines/groma/src/features/workspaces/supergraph.ts
+    - scanner: typescript
+      file: engines/groma/src/features/workspaces/workspace-context.ts
+    - scanner: typescript
+      file: engines/groma/src/infrastructure/repository-listing.ts
       symbol: repositoryListing
-    - scanner: typescript
-      file: engines/groma/src/history/revisions.ts
-    - scanner: typescript
-      file: engines/groma/src/history/snapshots.ts
-    - scanner: typescript
-      file: engines/groma/src/viewers/source/structure.ts
-    - scanner: typescript
-      file: engines/groma/src/supergraph-authoring.ts
-    - scanner: typescript
-      file: engines/groma/src/supergraph-drafts.ts
-    - scanner: typescript
-      file: engines/groma/src/supergraph-flows.ts
-    - scanner: typescript
-      file: engines/groma/src/history/supergraph-history.ts
-    - scanner: typescript
-      file: engines/groma/src/supergraph-id.ts
-    - scanner: typescript
-      file: engines/groma/src/supergraph-links.ts
-    - scanner: typescript
-      file: engines/groma/src/supergraph-row-blockers.ts
-    - scanner: typescript
-      file: engines/groma/src/supergraph.ts
-    - scanner: typescript
-      file: engines/groma/src/viewers/source/highlight.ts
-    - scanner: typescript
-      file: engines/groma/src/workspace-context.ts
 description: Combines repository maps and compares Git revisions
 ---
 

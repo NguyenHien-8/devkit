@@ -6,43 +6,43 @@ groma:
   id: translations
   parent: web-ui
   code:
+    - scanner: react
+      file: src/shared/web/components/LanguageSwitcher.tsx
     - scanner: typescript
-      file: src/web/i18n/index.ts
+      file: src/shared/web/components/LanguageSwitcher.tsx
+      symbol: LanguageSwitcher
+    - scanner: react
+      file: src/shared/web/contexts/I18nContext.tsx
     - scanner: typescript
-      file: src/web/i18n/locales/de.ts
+      file: src/shared/web/contexts/I18nContext.tsx
+    - scanner: typescript
+      file: src/shared/web/i18n/index.ts
+    - scanner: typescript
+      file: src/shared/web/i18n/locales/de.ts
       symbol: de
     - scanner: typescript
-      file: src/web/i18n/locales/en.ts
+      file: src/shared/web/i18n/locales/en.ts
     - scanner: typescript
-      file: src/web/i18n/locales/es.ts
+      file: src/shared/web/i18n/locales/es.ts
       symbol: es
     - scanner: typescript
-      file: src/web/i18n/locales/fr.ts
+      file: src/shared/web/i18n/locales/fr.ts
       symbol: fr
     - scanner: typescript
-      file: src/web/i18n/locales/it.ts
+      file: src/shared/web/i18n/locales/it.ts
       symbol: it
     - scanner: typescript
-      file: src/web/i18n/locales/ja.ts
+      file: src/shared/web/i18n/locales/ja.ts
       symbol: ja
     - scanner: typescript
-      file: src/web/i18n/locales/ko.ts
+      file: src/shared/web/i18n/locales/ko.ts
       symbol: ko
     - scanner: typescript
-      file: src/web/i18n/locales/pt-BR.ts
+      file: src/shared/web/i18n/locales/pt-BR.ts
       symbol: ptBR
     - scanner: typescript
-      file: src/web/i18n/locales/zh-CN.ts
+      file: src/shared/web/i18n/locales/zh-CN.ts
       symbol: zhCN
-    - scanner: react
-      file: src/web/contexts/I18nContext.tsx
-    - scanner: typescript
-      file: src/web/contexts/I18nContext.tsx
-    - scanner: react
-      file: src/web/components/LanguageSwitcher.tsx
-    - scanner: typescript
-      file: src/web/components/LanguageSwitcher.tsx
-      symbol: LanguageSwitcher
 description: Interface text in nine languages
 ---
 

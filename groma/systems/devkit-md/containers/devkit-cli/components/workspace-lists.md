@@ -7,9 +7,9 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/superproject-queries.ts
+      file: src/features/workspaces/cli/subproject-read.ts
     - scanner: typescript
-      file: src/commands/subproject-read.ts
+      file: src/features/workspaces/services/superproject-queries.ts
 description: Runs lists and searches over all projects of a workspace
 ---
 
@@ -19,7 +19,7 @@ At a workspace root, the list, search and view commands for tasks, drafts, docum
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/superproject-queries.ts](../../../../../../src/core/superproject-queries.ts) | [src/file-system/workspace.ts](../../../../../../src/file-system/workspace.ts) | Finds workspace projects | In-process call |
-| [src/core/superproject-queries.ts](../../../../../../src/core/superproject-queries.ts) | [src/core/project-list-queries.ts](../../../../../../src/core/project-list-queries.ts) | Filters each project's records | In-process call |
-| [src/commands/subproject-read.ts](../../../../../../src/commands/subproject-read.ts) | [src/formatters/json-output.ts](../../../../../../src/formatters/json-output.ts) | Prints merged lists | In-process call |
-| [src/commands/subproject-read.ts](../../../../../../src/commands/subproject-read.ts) | [src/ui/superproject-tui.ts](../../../../../../src/ui/superproject-tui.ts) | Opens workspace lists | In-process call |
+| [src/features/workspaces/services/superproject-queries.ts](../../../../../../src/features/workspaces/services/superproject-queries.ts) | [src/infrastructure/storage/workspace.ts](../../../../../../src/infrastructure/storage/workspace.ts) | Finds workspace projects | In-process call |
+| [src/features/workspaces/services/superproject-queries.ts](../../../../../../src/features/workspaces/services/superproject-queries.ts) | [src/features/records/services/project-list-queries.ts](../../../../../../src/features/records/services/project-list-queries.ts) | Filters each project's records | In-process call |
+| [src/features/workspaces/cli/subproject-read.ts](../../../../../../src/features/workspaces/cli/subproject-read.ts) | [src/app/cli/json-output.ts](../../../../../../src/app/cli/json-output.ts) | Prints merged lists | In-process call |
+| [src/features/workspaces/cli/subproject-read.ts](../../../../../../src/features/workspaces/cli/subproject-read.ts) | [src/features/workspaces/tui/superproject-tui.ts](../../../../../../src/features/workspaces/tui/superproject-tui.ts) | Opens workspace lists | In-process call |

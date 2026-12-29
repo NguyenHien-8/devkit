@@ -7,13 +7,21 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/task-lifecycle.ts
+      file: src/features/tasks/domain/task-completion.ts
     - scanner: typescript
-      file: src/core/task-completion.ts
+      file: src/features/tasks/domain/task-lifecycle.ts
     - scanner: typescript
-      file: src/core/workflow-history.ts
+      file: src/features/tasks/domain/task-questions.ts
     - scanner: typescript
-      file: src/utils/task-questions.ts
+      file: src/features/tasks/domain/workflow-history.ts
+    - scanner: typescript
+      file: src/features/tasks/services/board-moves.ts
+    - scanner: typescript
+      file: src/features/tasks/domain/task-errors.ts
+    - scanner: typescript
+      file: src/features/tasks/services/task-update.ts
+    - scanner: typescript
+      file: src/features/tasks/types/tasks.ts
 description: Decides what a task allows and records its workflow history
 ---
 
@@ -23,5 +31,5 @@ Every interface asks this part which actions a task allows: archived tasks, copi
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/task-completion.ts](../../../../../../src/core/task-completion.ts) | [src/core/task-detail.ts](../../../../../../src/core/task-detail.ts) | Counts checked criteria | In-process call |
-| [src/core/task-lifecycle.ts](../../../../../../src/core/task-lifecycle.ts) | [src/utils/decision-source-question.ts](../../../../../../src/utils/decision-source-question.ts) | Matches answers to decisions | In-process call |
+| [src/features/tasks/domain/task-completion.ts](../../../../../../src/features/tasks/domain/task-completion.ts) | [src/features/tasks/domain/task-detail.ts](../../../../../../src/features/tasks/domain/task-detail.ts) | Counts checked criteria | In-process call |
+| [src/features/tasks/domain/task-lifecycle.ts](../../../../../../src/features/tasks/domain/task-lifecycle.ts) | [src/features/decisions/domain/decision-source-question.ts](../../../../../../src/features/decisions/domain/decision-source-question.ts) | Matches answers to decisions | In-process call |

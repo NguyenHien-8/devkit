@@ -1,46 +1,46 @@
 const PLATFORM_CONTRACT_FILES = [
 	// Filesystem, paths, locking, identity allocation, and real Git behavior.
-	"src/test/atomic-task-create.test.ts",
-	"src/test/auto-commit.test.ts",
-	"src/test/devkit-directory.test.ts",
-	"src/test/code-path.test.ts",
-	"src/test/docs-recursive.test.ts",
-	"src/test/duplicate-task-repair.test.ts",
-	"src/test/filesystem.test.ts",
-	"src/test/find-devkit-root.test.ts",
-	"src/test/git.test.ts",
-	"src/test/git-certificate-trust.test.ts",
-	"src/test/id-generation.test.ts",
-	"src/test/markdown.test.ts",
-	"src/test/stable-read.test.ts",
-	"src/test/task-identity-index.test.ts",
-	"src/test/task-watcher.test.ts",
-	"src/test/worktree-refresh.test.ts",
-	"src/test/worktree-task-id-allocation.test.ts",
+	"tests/core/atomic-task-create.test.ts",
+	"tests/core/auto-commit.test.ts",
+	"tests/core/devkit-directory.test.ts",
+	"tests/core/code-path.test.ts",
+	"tests/core/docs-recursive.test.ts",
+	"tests/core/duplicate-task-repair.test.ts",
+	"tests/core/filesystem.test.ts",
+	"tests/core/find-devkit-root.test.ts",
+	"tests/core/git.test.ts",
+	"tests/core/git-certificate-trust.test.ts",
+	"tests/core/id-generation.test.ts",
+	"tests/core/markdown.test.ts",
+	"tests/core/stable-read.test.ts",
+	"tests/core/task-identity-index.test.ts",
+	"tests/core/task-watcher.test.ts",
+	"tests/core/worktree-refresh.test.ts",
+	"tests/core/worktree-task-id-allocation.test.ts",
 
 	// Shipped CLI, executable resolution, and child-process boundaries.
-	"src/test/agent-instructions.test.ts",
-	"src/test/cli-browser-port.test.ts",
-	"src/test/cli-doctor.test.ts",
-	"src/test/cli-init-create.test.ts",
-	"src/test/cli-launcher.test.ts",
-	"src/test/cli-upgrade-v1.test.ts",
-	"src/test/config-commands.test.ts",
-	"src/test/offline-mode.test.ts",
-	"src/test/resolveBinary.test.ts",
-	"src/test/runtime-cwd.test.ts",
-	"src/test/status-callback.test.ts",
-	"src/test/unified-view-loading.test.ts",
+	"tests/core/agent-instructions.test.ts",
+	"tests/core/cli-browser-port.test.ts",
+	"tests/core/cli-doctor.test.ts",
+	"tests/core/cli-init-create.test.ts",
+	"tests/core/cli-launcher.test.ts",
+	"tests/core/cli-upgrade-v1.test.ts",
+	"tests/core/config-commands.test.ts",
+	"tests/core/offline-mode.test.ts",
+	"tests/core/resolveBinary.test.ts",
+	"tests/core/runtime-cwd.test.ts",
+	"tests/core/status-callback.test.ts",
+	"tests/core/unified-view-loading.test.ts",
 
 	// Network and stdio lifecycle boundaries.
-	"src/test/cli-json-watch.test.ts",
-	"src/test/cli-pipe-output.test.ts",
-	"src/test/watch-json.test.ts",
-	"src/test/server-browser-open.test.ts",
-	"src/test/server-hostname.test.ts",
-	"src/test/server-init.test.ts",
-	"src/test/server-assets.test.ts",
-	"src/test/server-project-files.test.ts",
+	"tests/core/cli-json-watch.test.ts",
+	"tests/core/cli-pipe-output.test.ts",
+	"tests/core/watch-json.test.ts",
+	"tests/core/server-browser-open.test.ts",
+	"tests/core/server-hostname.test.ts",
+	"tests/core/server-init.test.ts",
+	"tests/core/server-assets.test.ts",
+	"tests/core/server-project-files.test.ts",
 ] as const;
 
 const profileArgument = process.argv.find((argument) => argument.startsWith("--profile="));
@@ -70,13 +70,13 @@ if (profile === "platform") {
 	process.exit(await runBunTest(PLATFORM_CONTRACT_FILES, forwardedArguments, { skipDomPreload: true }));
 }
 
-// Bun's default test root is src. Pass explicit engine paths in a separate
+// Bun's default test root is tests/core. Pass explicit engine paths in a separate
 // process so upstream Git and watcher fixtures run without the DOM preload.
 const engineTests = [...new Bun.Glob("engines/groma/tests/**/*.test.{ts,tsx}").scanSync()]
 	.map((file) => `./${file.replaceAll("\\", "/")}`)
 	.sort();
 if (!engineTests.length) throw new Error("No architecture engine tests discovered");
-const allTestFiles = [...new Bun.Glob("src/**/*.test.{ts,tsx}").scanSync()]
+const allTestFiles = [...new Bun.Glob("tests/core/**/*.test.{ts,tsx}").scanSync()]
 	.map((file) => file.replaceAll("\\", "/"))
 	.sort();
 
@@ -92,7 +92,7 @@ const allTestFiles = [...new Bun.Glob("src/**/*.test.{ts,tsx}").scanSync()]
 // every other pass skips the preload via DEVKIT_TEST_SKIP_DOM_PRELOAD.
 // Files are detected by content: anything referencing jsdom, plus
 // react-dom-preload.test.ts, which loads jsdom through react-dom-preload.ts.
-const domTestFiles = new Set<string>(["src/test/react-dom-preload.test.ts"]);
+const domTestFiles = new Set<string>(["tests/core/react-dom-preload.test.ts"]);
 const jsdomReference = /["']jsdom["']/;
 for (const file of allTestFiles) {
 	if (jsdomReference.test(await Bun.file(file).text())) domTestFiles.add(file);

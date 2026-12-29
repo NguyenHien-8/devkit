@@ -6,27 +6,27 @@ groma:
   id: markdown-editor
   parent: web-ui
   code:
-    - scanner: react
-      file: src/web/components/MarkdownEditor.tsx
-    - scanner: typescript
-      file: src/web/components/MarkdownEditor.tsx
-    - scanner: typescript
-      file: src/web/components/markdown-editor/codemirror-setup.ts
-    - scanner: typescript
-      file: src/web/components/markdown-editor/commands.ts
-    - scanner: react
-      file: src/web/components/markdown-editor/EditorToolbar.tsx
-    - scanner: typescript
-      file: src/web/components/markdown-editor/EditorToolbar.tsx
-    - scanner: typescript
-      file: src/web/components/markdown-editor/html-to-markdown.ts
-    - scanner: typescript
-      file: src/web/components/markdown-editor/labels.ts
     - scanner: typescript
       file: shared/editor-decorations.ts
       symbol: viewportDecorations
     - scanner: typescript
       file: shared/markdown.ts
+    - scanner: typescript
+      file: src/shared/web/components/markdown-editor/codemirror-setup.ts
+    - scanner: typescript
+      file: src/shared/web/components/markdown-editor/commands.ts
+    - scanner: react
+      file: src/shared/web/components/markdown-editor/EditorToolbar.tsx
+    - scanner: typescript
+      file: src/shared/web/components/markdown-editor/EditorToolbar.tsx
+    - scanner: typescript
+      file: src/shared/web/components/markdown-editor/html-to-markdown.ts
+    - scanner: typescript
+      file: src/shared/web/components/markdown-editor/labels.ts
+    - scanner: react
+      file: src/shared/web/components/MarkdownEditor.tsx
+    - scanner: typescript
+      file: src/shared/web/components/MarkdownEditor.tsx
   technology: CodeMirror
 description: Editor for task, document and decision text with a live preview
 ---
@@ -37,14 +37,14 @@ Shows the text in write, split or preview mode and remembers the choice. The too
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/MarkdownEditor.tsx](../../../../../../src/web/components/MarkdownEditor.tsx) | [src/web/components/DocumentationDetail.tsx](../../../../../../src/web/components/DocumentationDetail.tsx) | Reports edited text | React props |
-| [src/web/components/MarkdownEditor.tsx](../../../../../../src/web/components/MarkdownEditor.tsx) | [src/web/components/DecisionEditor.tsx](../../../../../../src/web/components/DecisionEditor.tsx) | Reports edited text | React props |
-| [src/web/components/MarkdownEditor.tsx](../../../../../../src/web/components/MarkdownEditor.tsx) | [src/web/components/MermaidMarkdown.tsx](../../../../../../src/web/components/MermaidMarkdown.tsx) | Previews the text | In-process call |
-| [src/web/components/MarkdownEditor.tsx](../../../../../../src/web/components/MarkdownEditor.tsx) | [src/web/lib/api.ts](../../../../../../src/web/lib/api.ts) | Uploads attachments | In-process call |
+| [src/shared/web/components/MarkdownEditor.tsx](../../../../../../src/shared/web/components/MarkdownEditor.tsx) | [src/features/documents/web/components/DocumentationDetail.tsx](../../../../../../src/features/documents/web/components/DocumentationDetail.tsx) | Reports edited text | React props |
+| [src/shared/web/components/MarkdownEditor.tsx](../../../../../../src/shared/web/components/MarkdownEditor.tsx) | [src/features/decisions/web/components/DecisionEditor.tsx](../../../../../../src/features/decisions/web/components/DecisionEditor.tsx) | Reports edited text | React props |
+| [src/shared/web/components/MarkdownEditor.tsx](../../../../../../src/shared/web/components/MarkdownEditor.tsx) | [src/shared/web/components/MermaidMarkdown.tsx](../../../../../../src/shared/web/components/MermaidMarkdown.tsx) | Previews the text | In-process call |
+| [src/shared/web/components/MarkdownEditor.tsx](../../../../../../src/shared/web/components/MarkdownEditor.tsx) | [src/shared/web/lib/api.ts](../../../../../../src/shared/web/lib/api.ts) | Uploads attachments | In-process call |
 
 ## Derived relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/MarkdownEditor.tsx](../../../../../../src/web/components/MarkdownEditor.tsx) | [src/web/components/DecisionEditor.tsx](../../../../../../src/web/components/DecisionEditor.tsx) | Invokes supplied callback: onChange | react |
-| [src/web/components/MarkdownEditor.tsx](../../../../../../src/web/components/MarkdownEditor.tsx) | [src/web/components/DocumentationDetail.tsx](../../../../../../src/web/components/DocumentationDetail.tsx) | Invokes supplied callback: onChange | react |
+| [src/shared/web/components/MarkdownEditor.tsx](../../../../../../src/shared/web/components/MarkdownEditor.tsx) | [src/features/decisions/web/components/DecisionEditor.tsx](../../../../../../src/features/decisions/web/components/DecisionEditor.tsx) | Invokes supplied callback: onChange | react |
+| [src/shared/web/components/MarkdownEditor.tsx](../../../../../../src/shared/web/components/MarkdownEditor.tsx) | [src/features/documents/web/components/DocumentationDetail.tsx](../../../../../../src/features/documents/web/components/DocumentationDetail.tsx) | Invokes supplied callback: onChange | react |

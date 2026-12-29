@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import type { WorkItem, WorkSnapshot } from '../src/types.ts'
-import { pinsOf } from '../src/work/pins.ts'
-import { latestWorkChange, summarizeWork } from '../src/viewers/web/work/summary.ts'
+import type { WorkItem, WorkSnapshot } from '../src/features/model/types.ts'
+import { pinsOf } from '../src/features/work/pins.ts'
+import { latestWorkChange, summarizeWork } from '../src/features/work/web/work/summary.ts'
 import { box, worldOf } from './helpers.ts'
 
 function task(id: string, extra: Partial<WorkItem> = {}): WorkItem {

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { DEVKIT_DATA_VERSION } from "../src/constants/index.ts";
+import { DEVKIT_DATA_VERSION } from "../src/shared/constants/index.ts";
 
 const executablePath = process.argv[2];
 const expectedVersion = process.argv[3];

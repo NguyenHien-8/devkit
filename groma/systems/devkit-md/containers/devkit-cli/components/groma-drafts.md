@@ -7,41 +7,41 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: engines/groma/src/drafts/accept.ts
+      file: engines/groma/src/features/drafts/accept.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/edit.ts
+      file: engines/groma/src/features/drafts/drawn.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/graph.ts
+      file: engines/groma/src/features/drafts/edit.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/marks.ts
+      file: engines/groma/src/features/drafts/graph.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/names.ts
+      file: engines/groma/src/features/drafts/marks.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/page.ts
+      file: engines/groma/src/features/drafts/names.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/progress.ts
+      file: engines/groma/src/features/drafts/new-parts.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/drawn.ts
+      file: engines/groma/src/features/drafts/old-records.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/new-parts.ts
+      file: engines/groma/src/features/drafts/page.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/old-records.ts
+      file: engines/groma/src/features/drafts/part-ids.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/part-ids.ts
+      file: engines/groma/src/features/drafts/progress.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/resolve.ts
+      file: engines/groma/src/features/drafts/resolve.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/store.ts
+      file: engines/groma/src/features/drafts/store.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/stored-drafts.ts
+      file: engines/groma/src/features/drafts/stored-drafts.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/take-code.ts
+      file: engines/groma/src/features/drafts/take-code.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/upgrade-superproject.ts
+      file: engines/groma/src/features/drafts/upgrade-superproject.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/upgrade.ts
+      file: engines/groma/src/features/drafts/upgrade.ts
     - scanner: typescript
-      file: engines/groma/src/drafts/write-page.ts
+      file: engines/groma/src/features/drafts/write-page.ts
 description: Tracks proposed changes and accepts implemented components
 ---
 

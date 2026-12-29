@@ -4,11 +4,11 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
-import { addThing } from '../src/add.ts'
-import { addRelation } from '../src/relation.ts'
-import { createWebMapSession } from '../src/viewers/web/map-session.ts'
-import type { WebPayload, WebRevision } from '../src/viewers/web/payload.ts'
-import { listGromaRevisions, readGitRevision } from '../src/history/revisions.ts'
+import { addThing } from '../src/features/authoring/add.ts'
+import { addRelation } from '../src/features/relationships/relation.ts'
+import { createWebMapSession } from '../src/features/visualization/web/map-session.ts'
+import type { WebPayload, WebRevision } from '../src/features/visualization/web/payload.ts'
+import { listGromaRevisions, readGitRevision } from '../src/features/history/revisions.ts'
 
 test('a shallow Pages checkout labels only actual tags as releases', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'devkit-pages-revision-'))

@@ -7,64 +7,68 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/devkit.ts
+      file: shared/text.ts
     - scanner: typescript
-      file: src/index.ts
+      file: src/app/devkit.ts
     - scanner: typescript
-      file: src/utils/task-builders.ts
+      file: src/app/index.ts
     - scanner: typescript
-      file: src/utils/task-edit-builder.ts
-      symbol: buildTaskUpdateInput
+      file: src/features/records/domain/mutation-state.ts
     - scanner: typescript
-      file: src/types/task-edit-args.ts
-    - scanner: typescript
-      file: src/utils/assignee.ts
+      file: src/features/tasks/domain/assignee.ts
       symbol: normalizeAssignee
     - scanner: typescript
-      file: src/utils/due-date.ts
+      file: src/features/tasks/domain/due-date.ts
       symbol: normalizeDueDate
     - scanner: typescript
-      file: src/utils/task-updated-date.ts
+      file: src/features/tasks/domain/reorder.ts
+    - scanner: typescript
+      file: src/features/tasks/domain/status-callback.ts
+    - scanner: typescript
+      file: src/features/tasks/domain/task-builders.ts
+    - scanner: typescript
+      file: src/features/tasks/domain/task-edit-builder.ts
+      symbol: buildTaskUpdateInput
+    - scanner: typescript
+      file: src/features/tasks/domain/task-sorting.ts
+    - scanner: typescript
+      file: src/features/tasks/domain/task-updated-date.ts
       symbol: upsertTaskUpdatedDate
     - scanner: typescript
-      file: src/utils/status-callback.ts
+      file: src/features/tasks/types/task-edit-args.ts
     - scanner: typescript
-      file: src/utils/editor.ts
+      file: src/infrastructure/system/editor.ts
     - scanner: typescript
-      file: src/core/reorder.ts
+      file: src/shared/list-values.ts
     - scanner: typescript
-      file: src/utils/task-sorting.ts
+      file: src/shared/revision.ts
     - scanner: typescript
-      file: src/types/index.ts
+      file: src/shared/types/index.ts
     - scanner: typescript
-      file: src/utils/list-values.ts
+      file: src/shared/utc-timestamp.ts
     - scanner: typescript
-      file: src/core/mutation-state.ts
+      file: src/app/project-storage.ts
     - scanner: typescript
-      file: src/utils/utc-timestamp.ts
-    - scanner: typescript
-      file: src/utils/revision.ts
-    - scanner: typescript
-      file: shared/text.ts
+      file: src/features/records/types/records.ts
 description: Shared domain API every surface uses to read and change DevKit data
 ---
 
-The CLI, terminal and web server each use a Core for the project. It validates changes to tasks, drafts, docs, decisions and milestones, refuses a save when the file changed after it was read, keeps the content store current and opens the developer's editor for raw edits. It can also commit through Git and run the configured status change callback. The shared domain types live here too.
+The CLI, terminal and web server each use a Core for the project. It validates changes to tasks, drafts, docs, decisions and milestones, refuses a save when the file changed after it was read, keeps the content store current and opens the developer's editor for raw edits. It can also commit through Git and run the configured status change callback. Each feature owns its domain types and rules. Project storage binds the filesystem, Git, record IDs and readers to the same project. Switching projects replaces that binding after disposing the search and cache subscriptions.
 
 ## Relationships
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/file-system/operations.ts](../../../../../../src/file-system/operations.ts) | Saves and loads records | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/git/operations.ts](../../../../../../src/git/operations.ts) | Auto-commits changes | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/core/content-store.ts](../../../../../../src/core/content-store.ts) | Publishes saved tasks | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/core/task-loader.ts](../../../../../../src/core/task-loader.ts) | Loads branch task state | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/core/task-identity-index.ts](../../../../../../src/core/task-identity-index.ts) | Resolves task identities | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/utils/status.ts](../../../../../../src/utils/status.ts) | Validates statuses | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/core/content-reader.ts](../../../../../../src/core/content-reader.ts) | Reads docs and decisions | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/core/workflow-history.ts](../../../../../../src/core/workflow-history.ts) | Records workflow history | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/core/assets.ts](../../../../../../src/core/assets.ts) | Saves uploaded files | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/core/record-backlinks.ts](../../../../../../src/core/record-backlinks.ts) | Finds linked records | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/core/search-service.ts](../../../../../../src/core/search-service.ts) | Creates the search index | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/utils/task-links.ts](../../../../../../src/utils/task-links.ts) | Updates links to records | In-process call |
-| [src/core/devkit.ts](../../../../../../src/core/devkit.ts) | [src/git/branch-watch.ts](../../../../../../src/git/branch-watch.ts) | Watches other branches | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/infrastructure/storage/operations.ts](../../../../../../src/infrastructure/storage/operations.ts) | Saves and loads records | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/infrastructure/git/operations.ts](../../../../../../src/infrastructure/git/operations.ts) | Auto-commits changes | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/infrastructure/cache/content-store.ts](../../../../../../src/infrastructure/cache/content-store.ts) | Publishes saved tasks | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/features/tasks/services/task-loader.ts](../../../../../../src/features/tasks/services/task-loader.ts) | Loads branch task state | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/features/tasks/domain/task-identity-index.ts](../../../../../../src/features/tasks/domain/task-identity-index.ts) | Resolves task identities | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/shared/status.ts](../../../../../../src/shared/status.ts) | Validates statuses | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/infrastructure/storage/content-reader.ts](../../../../../../src/infrastructure/storage/content-reader.ts) | Reads docs and decisions | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/features/tasks/domain/workflow-history.ts](../../../../../../src/features/tasks/domain/workflow-history.ts) | Records workflow history | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/infrastructure/storage/assets.ts](../../../../../../src/infrastructure/storage/assets.ts) | Saves uploaded files | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/features/records/domain/record-backlinks.ts](../../../../../../src/features/records/domain/record-backlinks.ts) | Finds linked records | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/features/search/services/search-service.ts](../../../../../../src/features/search/services/search-service.ts) | Creates the search index | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/features/tasks/domain/task-links.ts](../../../../../../src/features/tasks/domain/task-links.ts) | Updates links to records | In-process call |
+| [src/app/devkit.ts](../../../../../../src/app/devkit.ts) | [src/infrastructure/git/branch-watch.ts](../../../../../../src/infrastructure/git/branch-watch.ts) | Watches other branches | In-process call |

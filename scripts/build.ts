@@ -33,9 +33,9 @@ try {
 	const assets = await architectureAssets(packed);
 	const result = await Bun.build({
 		entrypoints: [
-			"src/cli.ts",
-			"engines/groma/src/architecture-findings-worker.ts",
-			"engines/groma/src/scanner/scan-thread-worker.ts",
+			"src/app/cli.ts",
+			"engines/groma/src/features/validation/architecture-findings-worker.ts",
+			"engines/groma/src/features/scanning/runtime/scan-thread-worker.ts",
 		],
 		naming: { entry: "[name].[ext]" },
 		target: "bun",

@@ -7,12 +7,12 @@ groma:
   parent: web-ui
   code:
     - scanner: react
-      file: src/web/components/ArchitecturePage.tsx
+      file: src/features/architecture/web/components/ArchitecturePage.tsx
     - scanner: typescript
-      file: src/web/components/ArchitecturePage.tsx
+      file: src/features/architecture/web/components/ArchitecturePage.tsx
       symbol: ArchitecturePage
     - scanner: typescript
-      file: src/web/lib/groma-links.ts
+      file: src/features/architecture/web/lib/groma-links.ts
   technology: iframe
 description: Shows the project's Groma map inside the web UI
 ---
@@ -23,8 +23,8 @@ The Architecture tab opens the selected project in a same-origin frame. A live s
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/ArchitecturePage.tsx](../../../../../../src/web/components/ArchitecturePage.tsx) | [src/server/groma-plugin.ts](../../../../../../src/server/groma-plugin.ts) | Embeds the map viewer | iframe |
-| [src/web/components/ArchitecturePage.tsx](../../../../../../src/web/components/ArchitecturePage.tsx) | [src/web/lib/task-links.ts](../../../../../../src/web/lib/task-links.ts) | Opens tasks from the map | In-process call |
-| [src/web/components/ArchitecturePage.tsx](../../../../../../src/web/components/ArchitecturePage.tsx) | [src/web/lib/api.ts](../../../../../../src/web/lib/api.ts) | Reads map status and workspace links | In-process call |
-| [src/web/components/ArchitecturePage.tsx](../../../../../../src/web/components/ArchitecturePage.tsx) | [src/core/architecture-snapshot.ts](../../../../../../src/core/architecture-snapshot.ts) | Builds the task snapshot from published records | In-process call |
-| [src/web/components/ArchitecturePage.tsx](../../../../../../src/web/components/ArchitecturePage.tsx) | [engines/groma/src/viewers/web/embedding.ts](../../../../../../engines/groma/src/viewers/web/embedding.ts) | Sends published tasks and theme changes to the embedded map | postMessage |
+| [src/features/architecture/web/components/ArchitecturePage.tsx](../../../../../../src/features/architecture/web/components/ArchitecturePage.tsx) | [src/features/architecture/api/groma-plugin.ts](../../../../../../src/features/architecture/api/groma-plugin.ts) | Embeds the map viewer | iframe |
+| [src/features/architecture/web/components/ArchitecturePage.tsx](../../../../../../src/features/architecture/web/components/ArchitecturePage.tsx) | [src/features/tasks/web/lib/task-links.ts](../../../../../../src/features/tasks/web/lib/task-links.ts) | Opens tasks from the map | In-process call |
+| [src/features/architecture/web/components/ArchitecturePage.tsx](../../../../../../src/features/architecture/web/components/ArchitecturePage.tsx) | [src/shared/web/lib/api.ts](../../../../../../src/shared/web/lib/api.ts) | Reads map status and workspace links | In-process call |
+| [src/features/architecture/web/components/ArchitecturePage.tsx](../../../../../../src/features/architecture/web/components/ArchitecturePage.tsx) | [src/features/architecture/services/architecture-snapshot.ts](../../../../../../src/features/architecture/services/architecture-snapshot.ts) | Builds the task snapshot from published records | In-process call |
+| [src/features/architecture/web/components/ArchitecturePage.tsx](../../../../../../src/features/architecture/web/components/ArchitecturePage.tsx) | [engines/groma/src/features/visualization/web/embedding.ts](../../../../../../engines/groma/src/features/visualization/web/embedding.ts) | Sends published tasks and theme changes to the embedded map | postMessage |

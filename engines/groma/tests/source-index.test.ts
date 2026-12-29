@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { sourceIndex } from '../src/source-index.ts'
+import { sourceIndex } from '../src/features/model/source-index.ts'
 
 test.concurrent('queries reuse the snapshot index and replacement snapshots resolve their own ownership', () => {
   const oldOwner = { id: 'old', code: [{ file: 'src/shared.ts' }, { file: 'src/removed.ts' }] }

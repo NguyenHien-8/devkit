@@ -7,12 +7,12 @@ groma:
   parent: web-ui
   code:
     - scanner: react
-      file: src/web/components/TaskFlowView.tsx
+      file: src/features/tasks/web/components/TaskFlowView.tsx
     - scanner: typescript
-      file: src/web/components/TaskFlowView.tsx
+      file: src/features/tasks/web/components/TaskFlowView.tsx
       symbol: TaskFlowView
     - scanner: typescript
-      file: src/web/lib/flow-layout.ts
+      file: src/features/tasks/web/lib/flow-layout.ts
 description: Draws open tasks as a graph of dependency steps
 ---
 
@@ -22,5 +22,5 @@ The Flow layout of the Tasks page and of the workspace's All tasks page. It gets
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/web/components/TaskFlowView.tsx](../../../../../../src/web/components/TaskFlowView.tsx) | [src/web/components/TaskLink.tsx](../../../../../../src/web/components/TaskLink.tsx) | Opens a task | In-process call |
-| [src/web/components/TaskFlowView.tsx](../../../../../../src/web/components/TaskFlowView.tsx) | [src/core/task-flow.ts](../../../../../../src/core/task-flow.ts) | Computes the steps | Shared code |
+| [src/features/tasks/web/components/TaskFlowView.tsx](../../../../../../src/features/tasks/web/components/TaskFlowView.tsx) | [src/features/tasks/web/components/TaskLink.tsx](../../../../../../src/features/tasks/web/components/TaskLink.tsx) | Opens a task | In-process call |
+| [src/features/tasks/web/components/TaskFlowView.tsx](../../../../../../src/features/tasks/web/components/TaskFlowView.tsx) | [src/features/tasks/domain/task-flow.ts](../../../../../../src/features/tasks/domain/task-flow.ts) | Computes the steps | Shared code |

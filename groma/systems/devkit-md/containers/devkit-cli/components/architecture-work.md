@@ -7,11 +7,11 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/architecture-work.ts
-      symbol: architectureWorkSource
-    - scanner: typescript
-      file: src/core/architecture-snapshot.ts
+      file: src/features/architecture/services/architecture-snapshot.ts
       symbol: architectureSnapshot
+    - scanner: typescript
+      file: src/features/architecture/services/architecture-work.ts
+      symbol: architectureWorkSource
 description: Supplies DevKit project tasks to the architecture engine
 ---
 
@@ -21,6 +21,6 @@ The live adapter reads project tasks, loads details on demand and watches record
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/architecture-work.ts](../../../../../../src/core/architecture-work.ts) | [src/core/workspace.ts](../../../../../../src/core/workspace.ts) | Loads project tasks | In-process call |
-| [src/core/architecture-work.ts](../../../../../../src/core/architecture-work.ts) | [src/file-system/watch-project-records.ts](../../../../../../src/file-system/watch-project-records.ts) | Watches for task changes | In-process call |
-| [src/core/architecture-work.ts](../../../../../../src/core/architecture-work.ts) | [src/core/architecture-snapshot.ts](../../../../../../src/core/architecture-snapshot.ts) | Builds the live task snapshot from project records | In-process call |
+| [src/features/architecture/services/architecture-work.ts](../../../../../../src/features/architecture/services/architecture-work.ts) | [src/features/workspaces/services/workspace.ts](../../../../../../src/features/workspaces/services/workspace.ts) | Loads project tasks | In-process call |
+| [src/features/architecture/services/architecture-work.ts](../../../../../../src/features/architecture/services/architecture-work.ts) | [src/infrastructure/storage/watch-project-records.ts](../../../../../../src/infrastructure/storage/watch-project-records.ts) | Watches for task changes | In-process call |
+| [src/features/architecture/services/architecture-work.ts](../../../../../../src/features/architecture/services/architecture-work.ts) | [src/features/architecture/services/architecture-snapshot.ts](../../../../../../src/features/architecture/services/architecture-snapshot.ts) | Builds the live task snapshot from project records | In-process call |

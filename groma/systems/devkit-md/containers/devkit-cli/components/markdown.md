@@ -7,28 +7,28 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/markdown/parser.ts
+      file: src/features/tasks/domain/acceptance-criteria.ts
     - scanner: typescript
-      file: src/markdown/serializer.ts
-    - scanner: typescript
-      file: src/markdown/frontmatter.ts
-    - scanner: typescript
-      file: src/markdown/structured-sections.ts
-    - scanner: typescript
-      file: src/markdown/section-titles.ts
-    - scanner: typescript
-      file: src/markdown/document-file.ts
-    - scanner: typescript
-      file: src/markdown/document-title.ts
-    - scanner: typescript
-      file: src/markdown/task-body.ts
-    - scanner: typescript
-      file: src/markdown/task-questions.ts
-    - scanner: typescript
-      file: src/utils/task-comment.ts
+      file: src/features/tasks/domain/task-comment.ts
       symbol: commentInputError
     - scanner: typescript
-      file: src/utils/acceptance-criteria.ts
+      file: src/infrastructure/markdown/document-file.ts
+    - scanner: typescript
+      file: src/infrastructure/markdown/document-title.ts
+    - scanner: typescript
+      file: src/infrastructure/markdown/frontmatter.ts
+    - scanner: typescript
+      file: src/infrastructure/markdown/parser.ts
+    - scanner: typescript
+      file: src/infrastructure/markdown/section-titles.ts
+    - scanner: typescript
+      file: src/infrastructure/markdown/serializer.ts
+    - scanner: typescript
+      file: src/infrastructure/markdown/structured-sections.ts
+    - scanner: typescript
+      file: src/infrastructure/markdown/task-body.ts
+    - scanner: typescript
+      file: src/infrastructure/markdown/task-questions.ts
   technology: gray-matter, YAML
 description: Parses and writes task, doc and decision Markdown with YAML frontmatter
 ---

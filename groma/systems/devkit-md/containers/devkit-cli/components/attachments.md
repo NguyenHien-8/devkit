@@ -7,7 +7,7 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/core/assets.ts
+      file: src/infrastructure/storage/assets.ts
 description: Saves uploaded images and files in the project's assets folder
 ---
 
@@ -17,4 +17,4 @@ The browser's Markdown editor uploads files to the server, and Core saves them h
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/core/assets.ts](../../../../../../src/core/assets.ts) | [devkit/ folder](../../../../../externals/devkit-folder.md "devkit-folder") | Stores attachments | Files |
+| [src/infrastructure/storage/assets.ts](../../../../../../src/infrastructure/storage/assets.ts) | [devkit/ folder](../../../../../externals/devkit-folder.md "devkit-folder") | Stores attachments | Files |

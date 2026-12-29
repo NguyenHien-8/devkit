@@ -4,14 +4,14 @@ import { execFileSync } from 'node:child_process'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { resolveProjectTree } from '../src/project-discovery.ts'
-import type { WorkItem, WorkSnapshot } from '../src/types.ts'
-import { readTaskDiff } from '../src/viewers/source/diff.ts'
-import { initialState, reduceViewer, type ViewerState } from '../src/viewers/tui/navigation.ts'
-import { litOf } from '../src/viewers/tui/navigation-lit.ts'
-import { mapOf } from '../src/viewers/tui/map/map.ts'
-import type { Zoom } from '../src/viewers/tui/map/zoom.ts'
-import type { TerminalViewModel } from '../src/viewers/tui/model.ts'
+import { resolveProjectTree } from '../src/features/workspaces/project-discovery.ts'
+import type { WorkItem, WorkSnapshot } from '../src/features/model/types.ts'
+import { readTaskDiff } from '../src/features/visualization/shared/source/diff.ts'
+import { initialState, reduceViewer, type ViewerState } from '../src/features/visualization/tui/navigation.ts'
+import { litOf } from '../src/features/visualization/tui/navigation-lit.ts'
+import { mapOf } from '../src/features/visualization/tui/map/map.ts'
+import type { Zoom } from '../src/features/visualization/tui/map/zoom.ts'
+import type { TerminalViewModel } from '../src/features/visualization/tui/model.ts'
 import {
   toggleShownStatus,
   initialWorkFocus,
@@ -21,7 +21,7 @@ import {
   taskMarks,
   workGroups,
   type WorkFocus,
-} from '../src/viewers/tui/work/model.ts'
+} from '../src/features/work/tui/work/model.ts'
 import { SCREEN, mountProjects, navigationWorld, repositoryRoot, withFixture } from './helpers.ts'
 
 const snapshot = (items: WorkItem[] = []): WorkSnapshot => ({

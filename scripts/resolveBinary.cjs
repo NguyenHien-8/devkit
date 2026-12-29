@@ -4,7 +4,7 @@ const { join } = require("node:path");
 
 // A checkout builds its own executable. Installed launchers ship only scripts/.
 const packageRoot = join(__dirname, "..");
-const isSourceCheckout = existsSync(join(packageRoot, "src", "cli.ts"));
+const isSourceCheckout = existsSync(join(packageRoot, "src", "app", "cli.ts"));
 
 function resolveLauncherBinary() {
 	if (!isSourceCheckout) return resolveBinaryPath();

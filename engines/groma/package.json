@@ -2,7 +2,7 @@
   "name": "@devkit/architecture",
   "exports": {
     ".": { "types": "./index.d.ts", "default": "./index.ts" },
-    "./references": { "types": "./references.d.ts", "default": "./src/references.ts" }
+    "./references": { "types": "./references.d.ts", "default": "./src/features/model/references.ts" }
   },
   "version": "1.0.0",
   "description": "Your architecture as Markdown in Git, and one C4 map you can walk. Scanned from source, curated by people and agents.",

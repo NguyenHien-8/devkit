@@ -7,73 +7,73 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: src/ui/tui.ts
+      file: src/features/milestones/tui/milestone-title.ts
     - scanner: typescript
-      file: src/ui/components/generic-list.ts
+      file: src/features/records/tui/record-actions.ts
     - scanner: typescript
-      file: src/ui/components/filter-popup.ts
+      file: src/features/records/tui/record-panes.ts
+      symbol: createRecordPanes
     - scanner: typescript
-      file: src/ui/components/filter-header.ts
+      file: src/features/tasks/tui/acceptance-criteria-progress.ts
     - scanner: typescript
-      file: src/ui/components/confirm-popup.ts
-      symbol: openConfirmPopup
+      file: src/features/tasks/tui/checklist.ts
     - scanner: typescript
-      file: src/ui/components/help-popup.ts
-    - scanner: typescript
-      file: src/ui/heading.ts
-      symbol: formatHeading
-    - scanner: typescript
-      file: src/ui/footer-content.ts
-    - scanner: typescript
-      file: src/ui/loading.ts
-    - scanner: typescript
-      file: src/ui/utils/strip-tags.ts
-      symbol: stripBlessedFgTags
-    - scanner: typescript
-      file: src/ui/status-icon.ts
-    - scanner: typescript
-      file: src/ui/checklist.ts
-    - scanner: typescript
-      file: src/ui/code-path.ts
-    - scanner: typescript
-      file: src/ui/acceptance-criteria-progress.ts
-    - scanner: typescript
-      file: src/ui/task-type.ts
-      symbol: formatTaskTypeBadge
-    - scanner: typescript
-      file: src/ui/task-lifecycle.ts
-    - scanner: typescript
-      file: src/utils/clipboard.ts
-      symbol: copyToClipboard
-    - scanner: typescript
-      file: src/ui/components/action-bar.ts
-    - scanner: typescript
-      file: src/ui/components/text-prompt-popup.ts
-    - scanner: typescript
-      file: src/ui/theme.ts
-    - scanner: typescript
-      file: src/ui/task-row.ts
-    - scanner: typescript
-      file: src/ui/priority-marker.ts
-      symbol: formatPriorityMarker
-    - scanner: typescript
-      file: src/ui/components/task-yank-popup.ts
-      symbol: openTaskYankPopup
-    - scanner: typescript
-      file: src/ui/components/live-rows.ts
-    - scanner: typescript
-      file: src/ui/components/text-popup.ts
-      symbol: openTextPopup
-    - scanner: typescript
-      file: src/ui/milestone-title.ts
-    - scanner: typescript
-      file: src/ui/components/completion-prompt.ts
+      file: src/features/tasks/tui/completion-prompt.ts
       symbol: saveWithCompletionPrompt
     - scanner: typescript
-      file: src/ui/views/record-actions.ts
+      file: src/features/tasks/tui/filter-header.ts
     - scanner: typescript
-      file: src/ui/views/record-panes.ts
-      symbol: createRecordPanes
+      file: src/features/tasks/tui/filter-popup.ts
+    - scanner: typescript
+      file: src/features/tasks/tui/priority-marker.ts
+      symbol: formatPriorityMarker
+    - scanner: typescript
+      file: src/features/tasks/tui/task-lifecycle.ts
+    - scanner: typescript
+      file: src/features/tasks/tui/task-row.ts
+    - scanner: typescript
+      file: src/features/tasks/tui/task-type.ts
+      symbol: formatTaskTypeBadge
+    - scanner: typescript
+      file: src/features/tasks/tui/task-yank-popup.ts
+      symbol: openTaskYankPopup
+    - scanner: typescript
+      file: src/infrastructure/system/clipboard.ts
+      symbol: copyToClipboard
+    - scanner: typescript
+      file: src/shared/tui/code-path.ts
+    - scanner: typescript
+      file: src/shared/tui/components/action-bar.ts
+    - scanner: typescript
+      file: src/shared/tui/components/confirm-popup.ts
+      symbol: openConfirmPopup
+    - scanner: typescript
+      file: src/shared/tui/components/generic-list.ts
+    - scanner: typescript
+      file: src/shared/tui/components/help-popup.ts
+    - scanner: typescript
+      file: src/shared/tui/components/live-rows.ts
+    - scanner: typescript
+      file: src/shared/tui/components/text-popup.ts
+      symbol: openTextPopup
+    - scanner: typescript
+      file: src/shared/tui/components/text-prompt-popup.ts
+    - scanner: typescript
+      file: src/shared/tui/footer-content.ts
+    - scanner: typescript
+      file: src/shared/tui/heading.ts
+      symbol: formatHeading
+    - scanner: typescript
+      file: src/shared/tui/loading.ts
+    - scanner: typescript
+      file: src/shared/tui/status-icon.ts
+    - scanner: typescript
+      file: src/shared/tui/theme.ts
+    - scanner: typescript
+      file: src/shared/tui/utils/strip-tags.ts
+      symbol: stripBlessedFgTags
+    - scanner: typescript
+      file: src/shared/tui/tui.ts
   technology: neo-neo-bblessed
 description: Shared screens, lists, popups and formatting for the terminal UI
 ---
@@ -86,10 +86,10 @@ Docs, Decisions and Drafts share the list and reader layout, keyboard scrolling 
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/question-decision.ts](../../../../../../src/ui/components/question-decision.ts) | Invokes supplied callbacks: onDismiss, onHelpClick | typescript |
-| [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/splash-popup.ts](../../../../../../src/ui/components/splash-popup.ts) | Invokes supplied callback: onDismiss | typescript |
-| [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/task-architecture.ts](../../../../../../src/ui/components/task-architecture.ts) | Invokes supplied callback: onDismiss | typescript |
-| [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/task-comment.ts](../../../../../../src/ui/components/task-comment.ts) | Invokes supplied callbacks: onDismiss, onHelpClick | typescript |
-| [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/task-composer.ts](../../../../../../src/ui/components/task-composer.ts) | Invokes supplied callback: onDismiss | typescript |
-| [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/task-flow.ts](../../../../../../src/ui/components/task-flow.ts) | Invokes supplied callbacks: onDismiss, onHelpClick | typescript |
-| [src/ui/components/filter-popup.ts](../../../../../../src/ui/components/filter-popup.ts) | [src/ui/components/task-questions.ts](../../../../../../src/ui/components/task-questions.ts) | Invokes supplied callbacks: onDismiss, onHelpClick | typescript |
+| [src/features/tasks/tui/filter-popup.ts](../../../../../../src/features/tasks/tui/filter-popup.ts) | [src/features/tasks/tui/question-decision.ts](../../../../../../src/features/tasks/tui/question-decision.ts) | Invokes supplied callbacks: onDismiss, onHelpClick | typescript |
+| [src/features/tasks/tui/filter-popup.ts](../../../../../../src/features/tasks/tui/filter-popup.ts) | [src/shared/tui/components/splash-popup.ts](../../../../../../src/shared/tui/components/splash-popup.ts) | Invokes supplied callback: onDismiss | typescript |
+| [src/features/tasks/tui/filter-popup.ts](../../../../../../src/features/tasks/tui/filter-popup.ts) | [src/features/tasks/tui/task-architecture.ts](../../../../../../src/features/tasks/tui/task-architecture.ts) | Invokes supplied callback: onDismiss | typescript |
+| [src/features/tasks/tui/filter-popup.ts](../../../../../../src/features/tasks/tui/filter-popup.ts) | [src/features/tasks/tui/task-comment.ts](../../../../../../src/features/tasks/tui/task-comment.ts) | Invokes supplied callbacks: onDismiss, onHelpClick | typescript |
+| [src/features/tasks/tui/filter-popup.ts](../../../../../../src/features/tasks/tui/filter-popup.ts) | [src/features/tasks/tui/task-composer.ts](../../../../../../src/features/tasks/tui/task-composer.ts) | Invokes supplied callback: onDismiss | typescript |
+| [src/features/tasks/tui/filter-popup.ts](../../../../../../src/features/tasks/tui/filter-popup.ts) | [src/features/tasks/tui/task-flow.ts](../../../../../../src/features/tasks/tui/task-flow.ts) | Invokes supplied callbacks: onDismiss, onHelpClick | typescript |
+| [src/features/tasks/tui/filter-popup.ts](../../../../../../src/features/tasks/tui/filter-popup.ts) | [src/features/tasks/tui/task-questions.ts](../../../../../../src/features/tasks/tui/task-questions.ts) | Invokes supplied callbacks: onDismiss, onHelpClick | typescript |

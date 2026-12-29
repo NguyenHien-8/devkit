@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import upstream from '../src/upstream.json'
-import { updateNpmScanners, updateScanner } from '../src/scanner/modules/inventory.ts'
-import { readGromaConfig, writeGromaConfig } from '../src/config.ts'
-import { createScannerSession } from '../src/scanner/session.ts'
+import { updateNpmScanners, updateScanner } from '../src/features/scanning/runtime/modules/inventory.ts'
+import { readGromaConfig, writeGromaConfig } from '../src/infrastructure/config.ts'
+import { createScannerSession } from '../src/features/scanning/runtime/session.ts'
 
 async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-update-'))
@@ -116,7 +116,7 @@ test.concurrent('a one-shot CLI scan exits while its background registry check i
     gate = f.holdRegistry()
     const cli = process.env.DEVKIT_TEST_BINARY
       ? [process.env.DEVKIT_TEST_BINARY]
-      : [process.execPath, process.env.DEVKIT_TEST_CLI_BUNDLE || path.resolve(import.meta.dir, '../../../src/cli.ts')]
+      : [process.execPath, process.env.DEVKIT_TEST_CLI_BUNDLE || path.resolve(import.meta.dir, '../../../src/app/cli.ts')]
     child = Bun.spawn([...cli, 'architecture', 'scan'], {
       cwd: f.root, env: { ...process.env, DEVKIT_CWD: f.root, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe',
     })
