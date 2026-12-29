@@ -9,7 +9,7 @@ const { it } = require("node:test");
 const { promisify } = require("node:util");
 const execute = promisify(execFile);
 const script = path.join(__dirname, "update-nix.cjs");
-const fixture = path.join(__dirname, "../tests/core/fixtures/certificate-trust");
+const fixture = path.join(__dirname, "../tests/fixtures/certificate-trust");
 
 async function temporary(t) {
 	const root = await mkdtemp(path.join(os.tmpdir(), "devkit-update-nix-test-"));

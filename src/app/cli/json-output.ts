@@ -406,7 +406,7 @@ export function toWorkspaceEntryJson<ProjectEntry extends object>(
  * across a workspace; only its entries differ. Each signature names the entry a project prints. A
  * command run across a workspace passes that same entry with `project`, `treePath` and
  * `projectName` in front, built by `toWorkspaceEntryJson`. The compiler does not check this rule;
- * tests/core/integration/workspace-list.test.ts does. `page` is the window the entries were taken from.
+ * tests/integration/workspace-list.test.ts does. `page` is the window the entries were taken from.
  */
 
 /** A list cut by `--skip` or `--max-count` reports how many items matched and where the next window starts. */

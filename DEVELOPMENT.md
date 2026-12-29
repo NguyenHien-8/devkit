@@ -36,16 +36,16 @@ in `support/`.
 
 | Module | Test folders |
 | --- | --- |
-| `tests/core/` | `unit/` for isolated rules, `integration/` for project, filesystem, Git and workspace behavior, `cli/` for commands, `api/` for HTTP, `web/` for browser behavior, `tui/` for terminal views and `interactive/` for real terminal sessions |
+| `tests/` | `unit/` for isolated rules, `integration/` for project, filesystem, Git and workspace behavior, `cli/` for commands, `api/` for HTTP, `web/` for browser behavior, `tui/` for terminal views and `interactive/` for real terminal sessions |
 | `engines/groma/tests/` | `unit/` for model and layout rules, `integration/` for OKF, scanning and project operations, `web/` for the viewer and `upstream/` for the suites listed in `engines/groma/src/upstream.json` |
 
-Core fixtures live in `tests/core/fixtures/`. The engine keeps its upstream
+Core fixtures live in `tests/fixtures/`. The engine keeps its upstream
 fixture tree in `engines/groma/test/fixtures/`. Use the sync script below
 when updating pinned suites. The full CI runner discovers suites recursively
 and runs DOM tests serially. The platform profile lists specific paths in
 `scripts/run-ci-tests.ts`.
 
-Run a focused suite with `bun test ./tests/core/unit/lanes.test.ts` or
+Run a focused suite with `bun test ./tests/unit/lanes.test.ts` or
 `bun test ./engines/groma/tests/unit/sheet-compose.test.ts`.
 
 The four archive link tests create real file symlinks. On Windows, use a local
@@ -98,7 +98,7 @@ services, CLI, API, Web and TUI code together where it needs them.
 For example, follow a task edit from `features/tasks/cli/edit.ts` through
 Core to `features/tasks/services/task-update.ts` and the storage operations.
 The browser and terminal reuse the project operations. Regression tests live
-in `tests/core/`. Build tools and CI profiles live in `scripts/`. The root
+in `tests/`. Build tools and CI profiles live in `scripts/`. The root
 workspace files, Nix flake, Git hooks and workflows stay at their tool paths.
 
 ### Local storage
