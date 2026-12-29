@@ -3,11 +3,7 @@ import { DEFAULT_BROWSER_HOSTNAME } from "../utils/browser-host.ts";
 /** Bump only when project data needs a migration. CLI and instruction releases are independent. */
 export const DEVKIT_DATA_VERSION = "v2.0.2";
 
-/** Read old project files and migrate the keys in place on the next save. */
-export const LEGACY_CONFIG_KEYS = {
-	devkit_directory: "backlog_directory",
-	devkit_data_version: "backlog_data_version",
-} as const;
+export { LEGACY_CONFIG_KEYS } from "./legacy.ts";
 
 /**
  * Default directory structure for devkit projects

@@ -59,12 +59,12 @@ test.concurrent('Cmd/Ctrl+K goes to DevKit only when its address says DevKit ope
   const opened = readView(new URL('http://localhost/?embed=devkit&theme=devkit-dark&search=devkit'), world, [])
   // Every later view writes a fresh address that keeps only the entries the embedding page put there.
   const later = { ...readView(new URL('http://localhost/'), world, []), ...embeddingEntries(opened) }
-  const backlog = page(true)
-  backlog.window.location.search = writeView(later, world, [], '/')
-  devkitSearchRequest(backlog.window)?.()
-  assert.deepEqual(backlog.posted, [{ gromaOpenSearch: true }])
+  const devkit = page(true)
+  devkit.window.location.search = writeView(later, world, [], '/')
+  devkitSearchRequest(devkit.window)?.()
+  assert.deepEqual(devkit.posted, [{ gromaOpenSearch: true }])
   // Only DevKit, at the map's own origin, may receive the message; '*' would hand it to any page that frames the map.
-  assert.deepEqual(backlog.targetOrigins, ['http://localhost'])
+  assert.deepEqual(devkit.targetOrigins, ['http://localhost'])
 })
 
 function mapCamera() {

@@ -347,10 +347,8 @@ try {
 		await writeFile(join(scannerRoot, "groma", file), await readFile(join(smokeRoot, "groma", file)));
 	await verifyScanner(scannerRoot);
 	const architectureGuide = await run([executable, "architecture", "agent-instructions", "devkit"], smokeRoot);
-	assert(
-		architectureGuide.includes("devkit task edit") && !architectureGuide.includes("backlog task"),
-		"Missing embedded DevKit task guide",
-	);
+	assert(architectureGuide.includes("devkit task edit"), "Missing embedded DevKit task guide");
+	assert(!/backlog\s+task/i.test(architectureGuide), "Embedded guide still uses the legacy task CLI");
 	const map = await run([executable, "architecture", "view", "--plain"], smokeRoot);
 	assert(map.includes("Compiled Map"), "Architecture CLI failed to read the OKF project");
 	const plugins = await run([executable, "architecture", "plugin", "list", "--max-count", "1"], smokeRoot);

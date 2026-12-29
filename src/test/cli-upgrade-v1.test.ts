@@ -74,8 +74,9 @@ describe("DevKit 1.x first use", () => {
 		expect(await Promise.all([read(doc), read(task)])).toEqual(before);
 	});
 
-	for (const version of ["", "backlog_data_version: 2\n"]) {
-		it(`marks a ${version ? "2.0.1" : "versionless"} project once even without record changes`, async () => {
+	for (const key of ["", "devkit_data_version", "backlog_data_version"]) {
+		const version = key ? `${key}: 2\n` : "";
+		it(`marks a project once even without record changes (${key || "versionless"})`, async () => {
 			await Bun.write(file("devkit/config.yml"), config + version);
 			await Bun.write(file("CLAUDE.md"), oldBlock);
 			const archived = "devkit/archive/tasks/task-2 - Shipped.md";
@@ -122,15 +123,18 @@ Keep our rules.
 		expect(await read("CLAUDE.md")).toBe(customized);
 	});
 
-	it("preserves a newer data version on startup and init", async () => {
-		await Bun.write(file("devkit/config.yml"), `${config}backlog_data_version: v3.0.0\n`);
-		await Bun.write(file("AGENTS.md"), oldBlock);
-		await cli("task", "list", "--plain");
-		expect(await read("AGENTS.md")).toBe(oldBlock);
-		await cli("init", "Receipts", "--defaults", "--no-git");
-		expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ devkit_data_version: "v3.0.0" });
-		expect(await read("AGENTS.md")).toContain(currentVersion);
-	});
+	it.each(["devkit_data_version", "backlog_data_version"])(
+		"preserves a newer data version on startup and init (%s)",
+		async (key) => {
+			await Bun.write(file("devkit/config.yml"), `${config}${key}: v3.0.0\n`);
+			await Bun.write(file("AGENTS.md"), oldBlock);
+			await cli("task", "list", "--plain");
+			expect(await read("AGENTS.md")).toBe(oldBlock);
+			await cli("init", "Receipts", "--defaults", "--no-git");
+			expect(Bun.YAML.parse(await read("devkit/config.yml"))).toMatchObject({ devkit_data_version: "v3.0.0" });
+			expect(await read("AGENTS.md")).toContain(currentVersion);
+		},
+	);
 
 	it("routes concurrent creates using the upgraded config and assigns the next IDs once", async () => {
 		await Bun.write(file("devkit/config.yml"), `${config}projects: [Checkout]\n`);
@@ -147,28 +151,31 @@ Keep our rules.
 		expect(tasks.map((task: { id: string }) => task.id)).toEqual(Array.from({ length: 11 }, (_, i) => `TASK-${i + 1}`));
 	});
 
-	it("protects completed history on the first command in a root-config MCP project", async () => {
-		const custom =
-			"# Project rules\nA quote: <!-- DEVKIT GUIDELINES START --> in prose.\n<!-- groma:start -->\nGroma\n<!-- groma:end -->\n";
-		await Bun.write(file("AGENTS.md"), custom);
-		await Bun.write(file("devkit.config.yml"), `${config}backlog_directory: .devkit\n`);
-		const parked = finished.replaceAll("TASK-2", "TASK-3").replace("Released", "Open");
-		await Bun.write(file(".devkit/archive/tasks/task-2 - Shipped.md"), finished);
-		await Bun.write(file(".devkit/archive/tasks/task-3 - Parked.md"), parked);
-		const deletion = await cli("task", "delete", "2").nothrow();
-		expect(deletion.exitCode).toBe(1);
-		expect(deletion.stderr.toString()).toContain("--force");
-		expect(await read(".devkit/completed/task-2 - Shipped.md")).toBe(finished);
-		expect(await read(".devkit/archive/tasks/task-3 - Parked.md")).toBe(parked);
-		const upgraded = Bun.YAML.parse(await read("devkit.config.yml"));
-		expect(upgraded).toMatchObject({ devkit_data_version: "v2.0.2", devkit_directory: ".devkit" });
-		expect(upgraded).not.toHaveProperty("backlog_directory");
-		expect(await read("AGENTS.md")).toBe(custom);
-		await cli("init", "Receipts", "--defaults", "--no-git");
-		expect(await read("AGENTS.md")).toStartWith(custom);
-		expect(await read("AGENTS.md")).toContain(currentVersion);
-		expect(await read(".devkit/completed/task-2 - Shipped.md")).toBe(finished);
-	});
+	it.each(["devkit_directory", "backlog_directory"])(
+		"protects completed history on the first command in a root-config MCP project (%s)",
+		async (key) => {
+			const custom =
+				"# Project rules\nA quote: <!-- DEVKIT GUIDELINES START --> in prose.\n<!-- groma:start -->\nGroma\n<!-- groma:end -->\n";
+			await Bun.write(file("AGENTS.md"), custom);
+			await Bun.write(file("devkit.config.yml"), `${config}${key}: .devkit\n`);
+			const parked = finished.replaceAll("TASK-2", "TASK-3").replace("Released", "Open");
+			await Bun.write(file(".devkit/archive/tasks/task-2 - Shipped.md"), finished);
+			await Bun.write(file(".devkit/archive/tasks/task-3 - Parked.md"), parked);
+			const deletion = await cli("task", "delete", "2").nothrow();
+			expect(deletion.exitCode).toBe(1);
+			expect(deletion.stderr.toString()).toContain("--force");
+			expect(await read(".devkit/completed/task-2 - Shipped.md")).toBe(finished);
+			expect(await read(".devkit/archive/tasks/task-3 - Parked.md")).toBe(parked);
+			const upgraded = Bun.YAML.parse(await read("devkit.config.yml"));
+			expect(upgraded).toMatchObject({ devkit_data_version: "v2.0.2", devkit_directory: ".devkit" });
+			expect(upgraded).not.toHaveProperty("backlog_directory");
+			expect(await read("AGENTS.md")).toBe(custom);
+			await cli("init", "Receipts", "--defaults", "--no-git");
+			expect(await read("AGENTS.md")).toStartWith(custom);
+			expect(await read("AGENTS.md")).toContain(currentVersion);
+			expect(await read(".devkit/completed/task-2 - Shipped.md")).toBe(finished);
+		},
+	);
 
 	it("keeps readable documents available and retries a broken document after repair", async () => {
 		await Bun.write(file("devkit/config.yml"), config);

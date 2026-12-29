@@ -64,19 +64,19 @@ describe("resolveDevKitDirectory", () => {
 		expect(resolution.configPath).toBe(join(testDir, "devkit.config.yml"));
 	});
 
-	it("keeps root devkit.config.yml canonical even when the configured devkit directory does not exist yet", async () => {
-		await writeFile(
-			join(testDir, "devkit.config.yml"),
-			'project_name: "Test"\nbacklog_directory: "planning/devkit-data"\n',
-		);
+	it.each(["devkit_directory", "backlog_directory"])(
+		"keeps root devkit.config.yml canonical when the configured directory does not exist yet (%s)",
+		async (key) => {
+			await writeFile(join(testDir, "devkit.config.yml"), `project_name: "Test"\n${key}: "planning/devkit-data"\n`);
 
-		const resolution = resolveDevKitDirectory(testDir);
-		expect(resolution.source).toBe("custom");
-		expect(resolution.configSource).toBe("root");
-		expect(resolution.devkitDir).toBe("planning/devkit-data");
-		expect(resolution.devkitPath).toBe(join(testDir, "planning", "devkit-data"));
-		expect(resolution.configPath).toBe(join(testDir, "devkit.config.yml"));
-	});
+			const resolution = resolveDevKitDirectory(testDir);
+			expect(resolution.source).toBe("custom");
+			expect(resolution.configSource).toBe("root");
+			expect(resolution.devkitDir).toBe("planning/devkit-data");
+			expect(resolution.devkitPath).toBe(join(testDir, "planning", "devkit-data"));
+			expect(resolution.configPath).toBe(join(testDir, "devkit.config.yml"));
+		},
+	);
 
 	it("uses root devkit.config.yml with built-in devkit folder when devkit_directory is omitted", async () => {
 		await mkdir(join(testDir, "devkit", "tasks"), { recursive: true });
