@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { projectPageBase } from "../../../features/workspaces/web/lib/workspace.ts";
+import { browserSession } from "../../../shared/web/lib/browser-session";
 
 interface BrowserConnectionOptions {
 	enabled: boolean;
@@ -46,6 +47,7 @@ export function useBrowserConnection({
 			if (socket) return;
 			clearTimeout(retryTimer);
 			try {
+				if (browserSession.id) url.searchParams.set("session", browserSession.id);
 				socket = new WebSocket(url.href);
 			} catch (error) {
 				console.error("Failed to create browser WebSocket:", error);

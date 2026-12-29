@@ -6,7 +6,7 @@
 
 ### Added
 
-- Manage one or more Git checkouts from a [central workspace](../guides/EXTERNAL-STORAGE.md) with branch-independent records and architecture maps. Select repositories in the local browser, reconnect moved checkouts by key and transfer verified copies without deleting original records.
+- Manage one or more Git checkouts from a [central workspace](../guides/EXTERNAL-STORAGE.md) with branch-independent records and architecture maps. Use **Projects** in the local browser to initialize a folder, switch workspaces, import verified copies, and reconnect or restore projects by key. Other tabs must reload after a switch to avoid editing the wrong project.
 
 ### Fixed
 

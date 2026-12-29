@@ -14,7 +14,7 @@ import { REMOTE_ACCESS_WARNING } from "../../../shared/browser-host.ts";
 import { printTaskIntegrityWarnings } from "../../tasks/cli/task.ts";
 import type { BrowserExportSections } from "../services/browser-export.ts";
 export function registerBrowserCommands(program: Command, version: string) {
-	/** Serves the workspace or project the command starts in, or the setup screen in an uninitialized folder. */
+	/** Serves the workspace or project the command starts in, or Projects in an uninitialized folder. */
 	async function resolveBrowserTarget(context: DevKitContext | null) {
 		const targetProject: string | undefined = program.opts().project;
 		if (context?.kind === "workspace") {
@@ -37,11 +37,14 @@ export function registerBrowserCommands(program: Command, version: string) {
 			"--host <hostname>",
 			"listening hostname or IP for this run. DANGER: remote access is unauthenticated; see warning below",
 		)
-		.option("--setup <directory>", "open the local setup wizard with access to Git checkouts below this directory")
-		.option("--storage-parent <directory>", "allow the setup wizard to open or create workspaces here")
+		.option("--setup <directory>", "open Projects on loopback and allow checkouts below this directory")
+		.option("--storage-parent <directory>", "allow Projects to open or create external workspaces here")
 		.option("--no-open", "don't automatically open browser")
 		.option("--non-interactive", "automatically use next free port without asking")
-		.addHelpText("after", "\nOpen Architecture to set up a map or run devkit architecture --help.\n")
+		.addHelpText(
+			"after",
+			"\nOpen Projects to initialize this folder or switch projects.\nOpen Architecture to set up a map or run devkit architecture --help.\n",
+		)
 		.addHelpText("after", `\n${"=".repeat(72)}\n${REMOTE_ACCESS_WARNING}\n${"=".repeat(72)}\n`)
 		.action(async (options) => {
 			try {

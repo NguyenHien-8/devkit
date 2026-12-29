@@ -1,3 +1,4 @@
+import { browserSession } from "../../../../shared/web/lib/browser-session";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import type { Task } from "../../../tasks/types/tasks.ts";
@@ -57,7 +58,7 @@ export default function WorkspaceRecords({ onDependencyCleanup }: { onDependency
 	useEffect(() => {
 		void refresh();
 		const eventsPath = projectId ? `${projectPageBase(projectId)}/api/record-events` : "/workspace/api/record-events";
-		const changes = new EventSource(eventsPath);
+		const changes = new EventSource(browserSession.id ? `${eventsPath}?session=${browserSession.id}` : eventsPath);
 		changes.onopen = refresh;
 		changes.onmessage = refresh;
 		return () => {

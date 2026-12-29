@@ -1,9 +1,10 @@
+import {browserSession} from "../../../shared/web/lib/browser-session";
 import { ArchitectureIcon } from "../../../shared/web/components/ui/icons.tsx";
 import { useWorkspace } from '../../../features/workspaces/web/contexts/WorkspaceContext';
 import WorkspaceNavigation from '../../../features/workspaces/web/components/WorkspaceNavigation';
 import { useState, useEffect, useCallback, memo, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Tooltip } from 'react-tooltip';
 import { type Decision } from "../../../features/decisions/types/decisions.ts";
 import { type Document } from "../../../features/documents/types/documents.ts";
@@ -93,10 +94,11 @@ const Icons = {
 // row cannot miss the focus ring; call sites add only their layout.
 const navItemClass = (isActive: boolean) =>
 	`rounded-control transition-colors duration-200 focus-ring ${
-		isActive ? 'bg-surface font-medium text-ink ring-1 ring-line' : 'text-ink-2 hover:bg-hover hover:text-ink'
+		isActive ? 'bg-surface font-medium text-ink ring-1 ring-inset ring-line' : 'text-ink-2 hover:bg-hover hover:text-ink'
 	}`;
 
 interface SideNavigationProps {
+	projectsOnly?: boolean;
 	taskCount?: number;
 	waitingCount?: number;
 	milestoneCount?: number;
@@ -112,6 +114,7 @@ interface SideNavigationProps {
 }
 
 const SideNavigation = memo(function SideNavigation({ 
+	projectsOnly = false,
 	taskCount = 0,
 	waitingCount = 0,
 	milestoneCount,
@@ -126,7 +129,8 @@ const SideNavigation = memo(function SideNavigation({
 	const workspace = useWorkspace();
 	const inWorkspace = workspace !== null;
 	const selectedProject = workspace?.projects.find(project => project.id === workspace.selectedId);
-	const { canWrite, sections, canSearch, snapshot } = useBrowserAccess();
+	const { canWrite, sections, canSearch: searchEnabled, snapshot } = useBrowserAccess();
+	const canSearch = searchEnabled && !projectsOnly;
 	const { t } = useI18n();
 	const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
 		const saved = localStorage.getItem('sideNavCollapsed');
@@ -138,6 +142,7 @@ const SideNavigation = memo(function SideNavigation({
 	const [searchQuery, setSearchQuery] = useState('');
 	const [version, setVersion] = useState<string>('');
 	const location = useLocation();
+	const projectsPage = projectsOnly || location.pathname === '/projects';
 
 	useEffect(() => {
 		localStorage.setItem('sideNavCollapsed', JSON.stringify(desktopCollapsed));
@@ -211,7 +216,7 @@ const SideNavigation = memo(function SideNavigation({
 
 	const expandedRowSize = inWorkspace ? 'px-2 lg:h-7' : 'px-3 py-2 lg:h-[30px] lg:px-2 lg:py-0';
 	const rowSize = isCollapsed ? 'justify-center min-h-12' : `min-h-11 lg:min-h-0 ${expandedRowSize}`;
-	const pageItems = pageLinks.map(({ path, label, Icon, end, count }) => (
+	const pageItems = !projectsOnly && pageLinks.map(({ path, label, Icon, end, count }) => (
 		<li key={path}>
 			<NavLink
 				to={path}
@@ -231,6 +236,21 @@ const SideNavigation = memo(function SideNavigation({
 			</NavLink>
 		</li>
 	));
+
+	const projectsLink = {
+		'aria-current': projectsPage ? 'page' as const : undefined,
+		title: t('nav.projects'),
+		'aria-label': t('nav.projects'),
+		className: `flex items-center mb-1 ${isCollapsed ? 'mx-2' : 'mx-4 lg:ml-1.5 lg:mr-0.5'} ${rowSize} ${navItemClass(projectsPage)}`,
+	};
+	const projectsLabel = (
+		<>
+			<svg aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth={1.7} viewBox="0 0 24 24">
+				<path strokeLinejoin="round" d="M3 7V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Zm0 3h18" />
+			</svg>
+			{!isCollapsed && <span className="ml-3 text-sm lg:ml-[9px] lg:text-[13px]">{t('nav.projects')}</span>}
+		</>
+	);
 
 	const desktopSidebarSize = isCollapsed ? 'w-16 shrink-0' : 'w-56 shrink-0';
 	const sidebarSize = onCloseDrawer
@@ -296,6 +316,11 @@ const SideNavigation = memo(function SideNavigation({
 				</div>
 			))}
 
+			{canWrite && browserSession.manage && (
+				inWorkspace || projectsOnly
+					? <a href="/projects" {...projectsLink}>{projectsLabel}</a>
+					: <Link to="/projects" {...projectsLink}>{projectsLabel}</Link>
+			)}
 			{workspace ? <WorkspaceNavigation collapsed={isCollapsed}>
 				{pageItems}
 			</WorkspaceNavigation> : <nav className="flex-1 overflow-y-auto">
@@ -336,7 +361,7 @@ const SideNavigation = memo(function SideNavigation({
 			{/* The foot, in the project and the workspace view: Settings without a workspace file (in a workspace each project
 			    lists its own Settings), then the theme switch and the version. */}
 			<div className={`shrink-0 border-t border-line py-2 ${isCollapsed ? 'mx-2' : 'mx-4 lg:ml-1.5 lg:mr-0.5'}`}>
-				{!workspace && (!isCollapsed ? (
+				{!projectsOnly && !workspace && (!isCollapsed ? (
 					<NavLink
 						to={APP_PAGES.settings.path}
 						className={({ isActive }) =>

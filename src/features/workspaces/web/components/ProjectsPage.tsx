@@ -1,0 +1,289 @@
+import { useEffect, useState } from "react";
+import BrowserFrame from "../../../../app/web/components/BrowserFrame";
+import SideNavigation from "../../../../app/web/components/SideNavigation";
+import { Button, ButtonAnchor, INPUT_FIELD, PlusIcon } from "../../../../shared/web/components/ui";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { browserSession } from "../../../../shared/web/lib/browser-session";
+import { type Management, type Operation, type Project, managementRequest, projectLabels } from "../lib/management";
+import { useWorkspace } from "../contexts/WorkspaceContext";
+import { projectPageBase } from "../lib/workspace";
+import WorkspaceSetup from "./WorkspaceSetup";
+
+interface ProjectActions {
+	state: Management;
+	manage: (op: Operation) => void;
+}
+function ProjectRow({
+	state,
+	manage,
+	project,
+	status,
+	detached,
+}: ProjectActions & {
+	project: Project;
+	status: "unavailable" | "detached" | "offline" | "online";
+	detached: boolean;
+}) {
+	const { t, locale } = useI18n();
+	const l = projectLabels(locale);
+	const base = state.workspace ? projectPageBase(project.id) : "";
+
+	return (
+		<li className="flex flex-wrap items-center justify-between gap-4 p-4">
+			<div className="min-w-0 flex-1 basis-72">
+				<div className="flex flex-wrap items-center gap-2">
+					<h2 className="break-all font-semibold">{project.name || project.id}</h2>
+					<span
+						className={`rounded-full bg-paper px-2 py-0.5 text-xs ${project.error || project.sourceUnavailable ? "text-blocked" : "text-ink-2"}`}
+					>
+						{l[status]}
+					</span>
+				</div>
+				<p className="mt-1 break-all font-mono text-xs text-ink-2">{project.sourceRoot ?? project.path}</p>
+				<p className="mt-1 break-all text-xs text-ink-3">
+					{state.external ? l.external : l.local}{" "}
+					{state.workspace && (
+						<>
+							{" "}
+							· <code>{project.id}</code>
+						</>
+					)}
+				</p>
+				{project.error && <p className="mt-2 break-words text-blocked">{project.error}</p>}
+			</div>
+			<div role="group" aria-label={(project.name || project.id) + " " + project.id} className="flex flex-wrap gap-1.5">
+				{detached ? (
+					!project.error && (
+						<Button size="sm" onClick={() => manage({ kind: "restore", project })}>
+							{l.restore}
+						</Button>
+					)
+				) : (
+					<>
+						{!project.error && (
+							<>
+								<ButtonAnchor size="sm" href={base || "/"}>
+									{l.view}
+								</ButtonAnchor>
+								<ButtonAnchor size="sm" variant="quiet" href={base + "/settings"}>
+									{t("nav.settings")}
+								</ButtonAnchor>
+							</>
+						)}
+						{state.external && (
+							<>
+								{state.canDiscover && (
+									<Button size="sm" variant="quiet" onClick={() => manage({ kind: "relocate", project })}>
+										{l.relocate}
+									</Button>
+								)}
+								<Button size="sm" variant="quiet" onClick={() => manage({ kind: "detach", project })}>
+									{l.detach}
+								</Button>
+							</>
+						)}
+					</>
+				)}
+			</div>
+		</li>
+	);
+}
+
+function ProjectList({ state, manage }: ProjectActions) {
+	const { locale } = useI18n();
+	const l = projectLabels(locale);
+	const [query, setQuery] = useState("");
+	const [filter, setFilter] = useState("all");
+	const workspace = useWorkspace();
+	const members: Project[] = state.workspace
+		? (workspace?.projects.map((p) => ({ ...p, name: p.projectName ?? p.name })) ?? state.members)
+		: state.root && state.name
+			? [{ id: ".", path: state.root, name: state.name }]
+			: [];
+	const detachedIds = new Set(state.detached.map((p) => p.id));
+	const rows = [...members, ...state.detached].map((project) => {
+		const status = project.error
+			? "unavailable"
+			: detachedIds.has(project.id)
+				? "detached"
+				: project.sourceUnavailable
+					? "offline"
+					: "online";
+		return { project, status } as const;
+	});
+	if (!rows.length)
+		return (
+			<div className="rounded-panel border border-dashed border-line bg-paper px-5 py-12 text-center">
+				<h2 className="font-medium">{state.workspace ? l.blank : state.root ? l.unconfigured : l.none}</h2>
+				{state.root && !state.workspace && (
+					<Button variant="primary" className="mt-4" onClick={() => manage({ kind: "initialize" })}>
+						{l.initialize}
+					</Button>
+				)}
+			</div>
+		);
+	const filtered = rows.filter(
+		({ project, status }) =>
+			(filter === "all" || filter === status) &&
+			[project.id, project.name, project.sourceRoot, project.path]
+				.join(" ")
+				.toLowerCase()
+				.includes(query.trim().toLowerCase()),
+	);
+	return (
+		<>
+			<div className="flex flex-col gap-2 sm:flex-row">
+				<input
+					type="search"
+					className={INPUT_FIELD}
+					aria-label={l.search}
+					placeholder={l.search}
+					value={query}
+					onChange={(event) => setQuery(event.target.value)}
+				/>
+				<div className="sm:w-56 sm:shrink-0">
+					<select
+						className={INPUT_FIELD}
+						aria-label={l.all}
+						value={filter}
+						onChange={(event) => setFilter(event.target.value)}
+					>
+						{(["all", "online", "offline", "unavailable", "detached"] as const).map((key) => (
+							<option key={key} value={key}>
+								{l[key]} ({key === "all" ? rows.length : rows.filter((row) => row.status === key).length})
+							</option>
+						))}
+					</select>
+				</div>
+			</div>
+			<ul className="divide-y divide-line rounded-panel border border-line">
+				{filtered.map(({ project, status }) => {
+					return (
+						<ProjectRow
+							key={project.id}
+							state={state}
+							manage={manage}
+							project={project}
+							status={status}
+							detached={detachedIds.has(project.id)}
+						/>
+					);
+				})}
+			</ul>
+			{!filtered.length && (
+				<p role="status" className="text-ink-2">
+					{l.noMatch}
+				</p>
+			)}
+		</>
+	);
+}
+
+/** Workspaces and unconfigured folders do not have a single project's Layout. */
+export default function ProjectsPage() {
+	const workspace = useWorkspace();
+	return (
+		<BrowserFrame navigation={(drawer) => <SideNavigation {...drawer} projectsOnly={!workspace} />}>
+			<main className="flex-1 overflow-y-auto">
+				<ProjectsPanel />
+			</main>
+		</BrowserFrame>
+	);
+}
+
+export function ProjectsPanel() {
+	const { locale, t } = useI18n();
+	const l = projectLabels(locale);
+	const [state, setState] = useState<Management>();
+	const [operation, manage] = useState<Operation>();
+	const [error, setError] = useState("");
+	useEffect(() => {
+		if (!browserSession.manage) return;
+		const abort = new AbortController();
+		managementRequest<Management>(undefined, abort.signal).then(setState, (err) => {
+			if (!abort.signal.aborted) setError(String(err));
+		});
+		return () => abort.abort();
+	}, []);
+	const problem = !browserSession.manage ? l.localOnly : error || state?.problem;
+	return (
+		<div className="mx-auto max-w-6xl space-y-5 text-sm text-ink p-4 sm:p-7 lg:p-9">
+			<header className="flex flex-wrap items-center justify-between gap-3">
+				<h1 className="text-2xl font-semibold tracking-tight">{t("nav.projects")}</h1>
+				{state && (
+					<div className="flex flex-wrap gap-2">
+						{state.canDiscover && <Button onClick={() => manage({ kind: "checkout" })}>{l.checkout}</Button>}
+						{state.canCreate && (
+							<Button
+								variant={state.external ? "secondary" : "primary"}
+								leadingIcon={<PlusIcon />}
+								onClick={() => manage({ kind: "create" })}
+							>
+								{l.create}
+							</Button>
+						)}
+					</div>
+				)}
+			</header>
+			{!state && !problem && <p role="status">{l.loading}</p>}
+			{state && (
+				<section className="space-y-3 rounded-panel border border-line bg-paper p-4">
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						{state.workspaces.length ? (
+							<label className="min-w-0 flex-1 basis-56 text-xs font-medium text-ink-2">
+								{l.workspace}
+								<select
+									className={INPUT_FIELD + " mt-1 max-w-md block"}
+									value={state.folder}
+									onChange={(event) => manage({ kind: "open", folder: event.target.value })}
+								>
+									<option value="" disabled>
+										{l.select}
+									</option>
+									{state.workspaces.map((folder) => (
+										<option key={folder} value={folder}>
+											{folder === state.folder && state.name && state.name !== folder ? state.name + " · " : ""}
+											{folder === "." ? state.storage : folder}
+										</option>
+									))}
+								</select>
+							</label>
+						) : (
+							<h2 className="break-all font-semibold">{state.name || l.workspace}</h2>
+						)}
+						{state.external && state.canDiscover && !problem && (
+							<div className="flex flex-wrap gap-2">
+								<Button onClick={() => manage({ kind: "import" })}>{l.import}</Button>
+								<Button variant="primary" leadingIcon={<PlusIcon />} onClick={() => manage({ kind: "register" })}>
+									{l.register}
+								</Button>
+							</div>
+						)}
+					</div>
+					<div className="space-y-1 break-all text-xs text-ink-2">
+						<p>
+							{l.storage} · <code>{state.root ?? state.storage}</code>
+						</p>
+						{state.sources !== (state.root ?? state.storage) && (
+							<p>
+								{l.sources} · <code>{state.sources}</code>
+							</p>
+						)}
+					</div>
+				</section>
+			)}
+			{problem ? (
+				<section role="alert" className="space-y-2 break-words rounded-control border border-blocked p-4">
+					<h2 className="font-semibold">{state?.problem ? l.invalid : l.failed}</h2>
+					<p>{problem}</p>
+					{state?.problem && <p>{l.repair}</p>}
+					<Button onClick={() => window.location.reload()}>{t("common.retry")}</Button>
+				</section>
+			) : (
+				state && <ProjectList state={state} manage={manage} />
+			)}
+			{state && !state.canCreate && <p className="text-xs text-ink-3">{l.grant}</p>}
+			{operation && state && <WorkspaceSetup operation={operation} state={state} onClose={() => manage(undefined)} />}
+		</div>
+	);
+}

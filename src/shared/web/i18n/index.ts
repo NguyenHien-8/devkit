@@ -6,6 +6,7 @@ import { it } from "./locales/it";
 import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
 import { ptBR } from "./locales/pt-BR";
+import { vi } from "./locales/vi";
 import { zhCN } from "./locales/zh-CN";
 
 export type { TranslationDictionary, TranslationKey };
@@ -14,6 +15,7 @@ export const LOCALSTORAGE_LOCALE_KEY = "devkit-locale";
 
 export const SUPPORTED_LOCALES = [
 	{ code: "en", nativeName: "English", shortLabel: "EN" },
+	{ code: "vi", nativeName: "Tiếng Việt", shortLabel: "VI" },
 	{ code: "es", nativeName: "Español", shortLabel: "ES" },
 	{ code: "fr", nativeName: "Français", shortLabel: "FR" },
 	{ code: "de", nativeName: "Deutsch", shortLabel: "DE" },
@@ -31,6 +33,7 @@ export type TranslationParams = Record<string, string | number>;
 
 export const DICTIONARIES: Record<LocaleCode, TranslationDictionary> = {
 	en,
+	vi,
 	es,
 	fr,
 	de,
@@ -47,6 +50,7 @@ const SUPPORTED_CODE_MAP = new Map<string, LocaleCode>(
 
 const BASE_LANGUAGE_FALLBACKS: Record<string, LocaleCode> = {
 	en: "en",
+	vi: "vi",
 	es: "es",
 	fr: "fr",
 	de: "de",

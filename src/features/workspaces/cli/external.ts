@@ -18,12 +18,14 @@ export function registerExternalCommands(group: Command, workspace: () => Promis
 			for (const source of await discoverRepositories(await absolute(path))) console.log(source);
 		});
 	group
-		.command("external <directory> <repositories...>")
-		.description("create a new external workspace outside Git")
+		.command("external <directory> [repositories...]")
+		.description("create an external workspace outside Git, optionally with checkouts")
 		.option("--name <name>", "workspace title")
 		.option("--architecture", "initialize empty OKF maps")
 		.option("--import-local", "verify and copy the selected repositories’ local records")
 		.action(async (path: string, repos: string[], options) => {
+			if (!repos.length && (options.architecture || options.importLocal))
+				throw new Error("Choose a checkout for --architecture or --import-local.");
 			const target = await absolute(path);
 			const ids = await createExternal(
 				target,

@@ -1,324 +1,227 @@
-import { useState, useEffect } from "react";
-import type { SetupInput, setupOptions } from "../../services/setup";
-import type { Selection } from "../../services/external";
-import { INPUT_FIELD } from "../../../../shared/web/components/ui";
-import BrandMark from "../../../../shared/web/components/BrandMark";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button, CloseIcon, IconButton, INPUT_FIELD } from "../../../../shared/web/components/ui";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import ProjectInitializationForm from "../../../settings/web/components/ProjectInitializationForm";
+import { type Management, type Operation, managementRequest, projectLabels } from "../lib/management";
 
-type Options = Awaited<ReturnType<typeof setupOptions>>;
-async function request(input?: SetupInput) {
-	const response = await fetch("/api/setup", {
-		method: input ? "POST" : "GET",
-		headers: { "X-DevKit-Setup": "1", "Content-Type": "application/json" },
-		body: input ? JSON.stringify(input) : undefined,
-	});
-	if (response.status === 403)
-		throw new Error("Setup is closed. Restart the local browser with --setup and --storage-parent.");
-	const result = await response.json();
-	if (!response.ok) throw new Error(result.error);
-	return result;
-}
-
-const modes = [
-	["create", "New workspace", "Store records outside Git"],
-	["open", "Open workspace", "Use an existing directory"],
-	["local", "Repository-local", "Write to one checkout"],
-] as const;
-
-export default function WorkspaceSetup() {
-	const [options, setOptions] = useState<Options>();
-	const [mode, setMode] = useState<SetupInput["mode"]>("create");
-	const [action, setAction] = useState<SetupInput["action"]>();
-	const [key, setKey] = useState("");
-	function resetSelection() {
-		setProjects([]);
-		setConsent(false);
-		setKey("");
-		setAction(undefined);
-	}
-	const [name, setName] = useState("");
-	const [folder, setFolder] = useState("");
-	const [projects, setProjects] = useState<Selection[]>([]);
-	const [consent, setConsent] = useState(false);
-	const [busy, setBusy] = useState(false);
+function RepositoryPicker({ sources }: { sources: string }) {
+	const { locale, t } = useI18n();
+	const l = projectLabels(locale);
+	const [repositories, setRepositories] = useState<string[]>();
 	const [error, setError] = useState("");
-	const [refresh, setRefresh] = useState(0);
+	const [attempt, setAttempt] = useState(0);
 	useEffect(() => {
-		let active = true;
+		const abort = new AbortController();
 		setError("");
-		request().then(
-			(data) => {
-				if (active) setOptions(data);
-			},
+		setRepositories(undefined);
+		managementRequest<{ repositories: string[] }>(undefined, abort.signal, true).then(
+			(result) => setRepositories(result.repositories),
 			(err) => {
-				if (active) setError(err.message);
+				if (!abort.signal.aborted) setError(String(err));
 			},
 		);
-		return () => {
-			active = false;
-		};
-	}, [refresh]);
-	function update(source: string, patch: Partial<Selection>) {
-		setProjects((current) => current.map((item) => (item.source === source ? { ...item, ...patch } : item)));
-	}
-	async function submit() {
+		return () => abort.abort();
+	}, [attempt]);
+	return (
+		<div className="space-y-2">
+			<label className="block">
+				{l.repository}
+				<select name="source" required className={INPUT_FIELD} defaultValue="">
+					<option value="" disabled>
+						{l.choose}
+					</option>
+					{repositories?.map((path) => (
+						<option key={path} value={path}>
+							{path}
+						</option>
+					))}
+				</select>
+			</label>
+			<p className="break-all font-mono text-xs text-ink-3">{sources}</p>
+			{error ? (
+				<p role="alert" className="text-blocked">
+					{error}
+				</p>
+			) : !repositories ? (
+				<p role="status">{l.scanning}</p>
+			) : (
+				!repositories.length && <p role="status">{l.noRepos}</p>
+			)}
+			{(repositories || error) && (
+				<Button size="sm" onClick={() => setAttempt((a) => a + 1)}>
+					{error ? t("common.retry") : l.refresh}
+				</Button>
+			)}
+		</div>
+	);
+}
+
+function OperationFields({ state, kind, pick }: { state: Management; kind: Operation["kind"]; pick: boolean }) {
+	const { locale, t } = useI18n();
+	const l = projectLabels(locale);
+	return (
+		<>
+			{kind === "create" && (
+				<>
+					<label className="block">
+						{l.name}
+						<input name="name" className={INPUT_FIELD} required maxLength={120} />
+					</label>
+					<label className="block">
+						{l.folder}
+						<input
+							name="folder"
+							className={INPUT_FIELD}
+							required
+							pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,79}"
+							placeholder="my-workspace"
+						/>
+					</label>
+				</>
+			)}
+			{pick && <RepositoryPicker sources={state.sources} />}
+			{kind === "register" && (
+				<>
+					<div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+						<label>
+							{t("init.projectNameHeading")}
+							<input name="name" maxLength={120} className={INPUT_FIELD} />
+						</label>
+						<label>
+							{t("init.taskPrefix")}
+							<input name="prefix" pattern="[a-zA-Z]+" placeholder="task" className={INPUT_FIELD} />
+						</label>
+					</div>
+					<label className="flex items-center gap-2">
+						<input type="checkbox" name="architecture" />
+						{l.newMap}
+					</label>
+				</>
+			)}
+		</>
+	);
+}
+
+export default function WorkspaceSetup({
+	state,
+	operation,
+	onClose,
+}: {
+	state: Management;
+	operation: Operation;
+	onClose: () => void;
+}) {
+	const { locale, t } = useI18n();
+	const l = projectLabels(locale);
+	const { kind, project } = operation;
+	const dialog = useRef<HTMLDialogElement>(null);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	const pick = ["register", "import", "relocate", "checkout"].includes(kind);
+	useEffect(() => {
+		const element = dialog.current!;
+		element.showModal();
+		return () => element.close();
+	}, []);
+	async function submit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		if (busy || kind === "initialize") return;
+		const data = new FormData(event.currentTarget);
+		const value = (field: string) => String(data.get(field) ?? "").trim();
 		setBusy(true);
 		setError("");
 		try {
-			await request({ mode, name, folder, projects, consent, action, key });
-			window.location.replace("/");
+			await managementRequest({
+				mode: kind === "create" || kind === "checkout" ? kind : "open",
+				folder: operation.folder ?? (kind === "create" ? value("folder") : state.folder),
+				name: value("name"),
+				consent: true,
+				action: kind === "create" || kind === "checkout" || kind === "open" ? undefined : kind,
+				key: project?.id,
+				projects: pick
+					? [
+							{
+								source: value("source"),
+								name: value("name"),
+								prefix: value("prefix"),
+								architecture: data.has("architecture"),
+							},
+						]
+					: [],
+			});
+			window.location.assign(kind === "checkout" ? "/" : "/projects");
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 			setBusy(false);
 		}
 	}
-	const hasSelection = projects.length > 0;
-	const single = mode !== "create";
-	const managing = mode === "open" && action;
-	const needsRepository = mode !== "open" || action === "register" || action === "relocate";
-	const changeReady = (!needsRepository || hasSelection) && (!action || action === "register" || (key && consent));
-	const canSubmit =
-		options &&
-		((mode === "open" && folder && changeReady) ||
-			(mode === "local" && hasSelection && consent) ||
-			(mode === "create" && hasSelection && name.trim() && folder));
+	const note = {
+		create: l.createNote,
+		open: l.openNote,
+		import: l.importNote,
+		restore: l.restoreNote,
+		detach: l.detachNote,
+		relocate: l.relocateNote,
+		register: "",
+		checkout: "",
+		initialize: l.localNote,
+	}[kind];
 	return (
-		<main className="min-h-screen bg-paper text-ink px-5 py-10">
-			<form
-				className="mx-auto max-w-3xl space-y-6"
-				onSubmit={(event) => {
-					event.preventDefault();
-					void submit();
-				}}
-			>
-				<BrandMark />
-				<h1 className="text-2xl font-semibold">Set up your workspace</h1>
-				<fieldset disabled={busy} className="space-y-5">
-					<div className="grid gap-3 sm:grid-cols-3">
-						{modes.map(([id, label, detail]) => (
-							<button
-								key={id}
-								type="button"
-								aria-pressed={mode === id}
-								className={`rounded-panel border p-4 text-left ${mode === id ? "border-ink bg-surface shadow-xs" : "border-line hover:bg-surface"}`}
-								onClick={() => {
-									setMode(id);
-									resetSelection();
-									setFolder("");
-									setError("");
-								}}
-							>
-								<strong className="block text-sm">{label}</strong>
-								<span className="text-xs text-ink-3">{detail}</span>
-							</button>
-						))}
+		<dialog
+			ref={dialog}
+			aria-labelledby="operation-title"
+			onCancel={(event) => {
+				event.preventDefault();
+				if (!busy) onClose();
+			}}
+			className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-panel border border-line bg-surface p-5 text-sm text-ink shadow-xl backdrop:bg-black/40 sm:p-6"
+		>
+			<div className="absolute right-3 top-3">
+				<IconButton disabled={busy} label={t("common.close")} onClick={onClose}>
+					<CloseIcon />
+				</IconButton>
+			</div>
+			{kind === "initialize" ? (
+				<>
+					<p className="mb-3 pr-8 text-ink-2">{note}</p>
+					<ProjectInitializationForm onBusy={setBusy} onInitialized={() => window.location.assign("/")} />
+				</>
+			) : (
+				<form onSubmit={submit} className="space-y-4" aria-busy={busy}>
+					<h2 id="operation-title" className="pr-8 text-lg font-semibold tracking-tight">
+						{l[kind]}
+					</h2>
+					{project && (
+						<div className="break-all rounded-control bg-paper p-3">
+							<strong>{project.name || project.id}</strong>
+							<p className="font-mono text-xs text-ink-2">
+								{project.id} · {project.sourceRoot ?? project.path}
+							</p>
+						</div>
+					)}
+					{note && <p className="text-ink-2">{note}</p>}
+					{(kind === "open" || kind === "create") && (
+						<p className="break-all font-mono text-xs">
+							{state.storage}
+							{operation.folder && " / " + operation.folder}
+						</p>
+					)}
+					<OperationFields state={state} kind={kind} pick={pick} />
+					{error && (
+						<p className="break-words text-blocked" role="alert">
+							{error}
+						</p>
+					)}
+					<div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+						<Button disabled={busy} onClick={onClose}>
+							{t("common.cancel")}
+						</Button>
+						<Button type="submit" variant={kind === "detach" ? "destructive" : "primary"} loading={busy}>
+							{busy ? l.working : l[kind]}
+						</Button>
 					</div>
-					{options && mode !== "local" && (
-						<section className="rounded-panel border border-line bg-surface p-5 space-y-3">
-							<h2 className="font-semibold">Data directory</h2>
-							<p className="font-mono text-xs break-all text-ink-3">{options.storage}</p>
-							{mode === "open" ? (
-								<label className="block text-sm">
-									Workspace
-									<select
-										className={INPUT_FIELD}
-										value={folder}
-										onChange={(e) => {
-											resetSelection();
-											setFolder(e.target.value);
-										}}
-									>
-										<option value="">
-											{options.workspaces.length ? "Choose a workspace" : "No external workspaces found"}
-										</option>
-										{options.workspaces.map((item) => (
-											<option key={item}>{item}</option>
-										))}
-									</select>
-								</label>
-							) : (
-								<div className="grid gap-4 sm:grid-cols-2">
-									<label className="text-sm">
-										Workspace name
-										<input
-											required
-											className={INPUT_FIELD}
-											placeholder="Product engineering"
-											value={name}
-											onChange={(e) => setName(e.target.value)}
-										/>
-									</label>
-									<label className="text-sm">
-										New folder
-										<input
-											required
-											className={INPUT_FIELD}
-											pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,79}"
-											placeholder="product"
-											value={folder}
-											onChange={(e) => setFolder(e.target.value)}
-										/>
-									</label>
-								</div>
-							)}
-						</section>
-					)}
-					{options && mode === "open" && folder && (
-						<section className="rounded-panel border border-line bg-surface p-5 space-y-3">
-							<label className="block text-sm">
-								Project management
-								<select
-									className={INPUT_FIELD}
-									value={action ?? ""}
-									onChange={(e) => {
-										resetSelection();
-										setAction((e.target.value || undefined) as SetupInput["action"]);
-									}}
-								>
-									<option value="">Open without changes</option>
-									<option value="register">Add a repository</option>
-									<option value="relocate">Reconnect a moved repository</option>
-									<option value="detach">Detach a project and retain records</option>
-								</select>
-							</label>
-							{(action === "relocate" || action === "detach") && (
-								<>
-									<label className="block text-sm">
-										Project
-										<select
-											className={INPUT_FIELD}
-											value={key}
-											onChange={(e) => {
-												setConsent(false);
-												setKey(e.target.value);
-											}}
-										>
-											<option value="">Choose a project</option>
-											{options.members[folder]?.map((member) => (
-												<option key={member.id} value={member.id}>
-													{member.name} · {member.id}
-													{member.offline ? " (offline)" : ""}
-												</option>
-											))}
-										</select>
-									</label>
-									<label className="block text-sm">
-										<input checked={consent} type="checkbox" onChange={(e) => setConsent(e.target.checked)} /> Confirm
-										this change to the selected project
-									</label>
-								</>
-							)}
-						</section>
-					)}
-					{options && needsRepository && (
-						<section className="rounded-panel border border-line bg-surface p-5 space-y-3">
-							<div className="flex items-center justify-between">
-								<h2 className="font-semibold">Repositories</h2>
-								<span className="text-sm text-ink-3">{projects.length} selected</span>
-							</div>
-							<p className="font-mono text-xs text-ink-3 break-all">{options.sources}</p>
-							{!options.repositories.length && (
-								<p>No Git checkouts found. Choose another source folder with --setup.</p>
-							)}
-							{options.repositories.map((source) => {
-								const selected = projects.find((p) => p.source === source);
-								return (
-									<div key={source} className="space-y-3 border-t border-line pt-3">
-										<label className="flex gap-3 items-center text-sm break-all">
-											<input
-												type={single ? "radio" : "checkbox"}
-												name="repositories"
-												checked={!!selected}
-												onChange={(e) => {
-													setConsent(false);
-													setProjects(
-														e.target.checked
-															? [...(single ? [] : projects), { source, name: source.split(/[\\/]/).pop() }]
-															: projects.filter((p) => p.source !== source),
-													);
-												}}
-											/>
-											{source.slice(options.sources.length + 1) || source}
-										</label>
-										{selected && action !== "relocate" && (
-											<div className="grid gap-3 sm:grid-cols-3 items-center pl-6 text-sm">
-												<label>
-													Project name
-													<input
-														required
-														className={INPUT_FIELD}
-														value={selected.name}
-														onChange={(e) => update(source, { name: e.target.value })}
-													/>
-												</label>
-												<label>
-													Task prefix
-													<input
-														className={INPUT_FIELD}
-														placeholder="TASK"
-														pattern="[A-Za-z]*"
-														value={selected.prefix ?? ""}
-														onChange={(e) => update(source, { prefix: e.target.value })}
-													/>
-												</label>
-												<label>
-													<input
-														type="checkbox"
-														checked={!!selected.architecture}
-														onChange={(e) => update(source, { architecture: e.target.checked })}
-													/>{" "}
-													Initialize architecture
-												</label>
-											</div>
-										)}
-									</div>
-								);
-							})}
-							{mode === "local" && (
-								<label className="block text-sm">
-									<input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Allow
-									DevKit records and selected architecture files in this checkout.
-								</label>
-							)}
-						</section>
-					)}
-				</fieldset>
-				{error && (
-					<p role="alert" className="rounded-panel border border-line bg-surface p-4 text-sm">
-						{error}
-					</p>
-				)}
-				<div className="flex items-center justify-between gap-3">
-					<button
-						type="button"
-						className="text-sm underline"
-						disabled={busy}
-						onClick={() => {
-							setOptions(undefined);
-							resetSelection();
-							setFolder("");
-							setRefresh(refresh + 1);
-						}}
-					>
-						Refresh folders
-					</button>
-					<span role="status" className="text-sm">
-						{busy ? "Verifying workspace…" : !options && !error ? "Looking for repositories…" : ""}
-					</span>
-					<button
-						type="submit"
-						className="rounded-lg bg-ink text-paper px-5 py-2 text-sm font-semibold disabled:opacity-40"
-						disabled={!canSubmit || busy}
-					>
-						{managing
-							? "Apply and open"
-							: mode === "open"
-								? "Open workspace"
-								: mode === "local"
-									? "Initialize project"
-									: "Create workspace"}
-					</button>
-				</div>
-			</form>
-		</main>
+				</form>
+			)}
+		</dialog>
 	);
 }

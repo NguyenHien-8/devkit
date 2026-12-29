@@ -1,4 +1,4 @@
-import WorkspaceSetup from "../../features/workspaces/web/components/WorkspaceSetup";
+import { browserSession } from "../../shared/web/lib/browser-session";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { WorkspaceProject } from "../../infrastructure/storage/workspace";
@@ -8,7 +8,12 @@ import { WorkspaceProvider } from "../../features/workspaces/web/contexts/Worksp
 import { ApiClient } from "../../shared/web/lib/api";
 import { browserSnapshot } from "../../features/export/web/lib/browser-snapshot";
 import { readTaskRouteState } from "../../features/tasks/web/lib/task-links";
-import { fetchBrowserWorkspace, projectIdFromPath, projectPageBase, workspaceRouterOf } from "../../features/workspaces/web/lib/workspace";
+import {
+	fetchBrowserWorkspace,
+	projectIdFromPath,
+	projectPageBase,
+	workspaceRouterOf,
+} from "../../features/workspaces/web/lib/workspace";
 
 interface WorkspaceRouteSelection {
 	overview: boolean;
@@ -51,47 +56,64 @@ function resolveWorkspaceRoute(
 
 const root = createRoot(document.getElementById("root") as HTMLElement);
 async function openPage() {
-	if (!browserSnapshot && new URLSearchParams(location.search).get("setup") === "1") return <WorkspaceSetup />;
+	if (browserSnapshot) return <App />;
 	const path = window.location.pathname;
-	const selectedId = projectIdFromPath(path);
-	if (!browserSnapshot && (workspaceRouterOf(path) || selectedId)) {
-		const workspace = await fetchBrowserWorkspace();
-		if (workspace.mode === "workspace") {
-			const route = resolveWorkspaceRoute(path, workspace.projects, window.history.state?.usr);
-			if (route.selectedId) {
-				await new ApiClient({ projectId: route.selectedId }).openProject();
-			}
-			return (
-				<WorkspaceProvider
-					projects={workspace.projects}
-					selectedId={route.selectedId}
-					scopeId={route.scopeId}
-					hasArchitecture={workspace.hasArchitecture}
-					rootName={workspace.rootName}
-					showOverview={route.overview && !route.workspaceRecords}
-				>
-					{route.overview ? (
-						<WorkspacePage workspaceRecords={route.workspaceRecords} scopeId={route.scopeId} />
-					) : (
-						<App hasArchitecture={workspace.hasArchitecture} />
-					)}
-				</WorkspaceProvider>
-			);
+	const workspace = await fetchBrowserWorkspace();
+	const projectsPage =
+		browserSession.manage &&
+		(path === "/projects" ||
+			(browserSession.projects && path === "/") ||
+			new URLSearchParams(location.search).get("setup") === "1");
+	if (workspace.mode === "workspace") {
+		const route: WorkspaceRouteSelection = projectsPage
+			? { overview: false, workspaceRecords: false }
+			: resolveWorkspaceRoute(path, workspace.projects, window.history.state?.usr);
+		if (route.selectedId) {
+			await new ApiClient({ projectId: route.selectedId }).openProject();
 		}
-		return <App hasArchitecture={workspace.hasArchitecture} />;
+		return (
+			<WorkspaceProvider
+				projects={workspace.projects}
+				selectedId={route.selectedId}
+				scopeId={route.scopeId}
+				hasArchitecture={workspace.hasArchitecture}
+				rootName={workspace.rootName}
+				showOverview={route.overview && !route.workspaceRecords}
+			>
+				{route.overview ? (
+					<WorkspacePage workspaceRecords={route.workspaceRecords} scopeId={route.scopeId} />
+				) : (
+					<App projectsPage={projectsPage} hasArchitecture={workspace.hasArchitecture} />
+				)}
+			</WorkspaceProvider>
+		);
 	}
-	if (!browserSnapshot) {
-		const workspace = await fetchBrowserWorkspace().catch(() => null);
-		return <App hasArchitecture={workspace?.hasArchitecture} />;
-	}
-	return <App />;
+	return (
+		<App projectsPage={browserSession.manage && browserSession.projects} hasArchitecture={workspace.hasArchitecture} />
+	);
 }
+window.addEventListener("devkit-stale", () => {
+	const vi = document.documentElement.lang === "vi";
+	root.render(
+		<main role="alert" className="p-8 text-ink bg-surface">
+			{vi ? "Không gian làm việc đã thay đổi. " : "The workspace has changed. "}
+			<a className="underline" href="/projects">
+				{vi ? "Tải lại dự án" : "Reload Projects"}
+			</a>
+		</main>,
+	);
+});
 void openPage().then(
 	(page) => root.render(<StrictMode>{page}</StrictMode>),
 	(error) =>
 		root.render(
 			<main className="p-8" role="alert">
 				{error.message}
+				{browserSession.manage && (
+					<a className="ml-2 underline" href="/projects">
+						Projects
+					</a>
+				)}
 			</main>,
 		),
 );

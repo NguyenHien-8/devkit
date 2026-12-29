@@ -1,6 +1,6 @@
 ---
 type: C4 Component
-title: Setup
+title: Browser workspace management
 status: stable
 groma:
   id: setup
@@ -9,3 +9,5 @@ groma:
     - scanner: typescript
       file: src/features/workspaces/services/setup.ts
 ---
+
+The loopback management API lists workspaces under the authorized data parent and validates checkouts against the source directory. It delegates verified import and registry changes to external storage services. The browser server replaces project mounts and retires old connections when the active workspace changes.

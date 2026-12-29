@@ -1,6 +1,6 @@
 ---
 type: C4 Component
-title: WorkspaceSetup
+title: Projects and workspace management
 status: stable
 groma:
   id: workspacesetup
@@ -11,4 +11,13 @@ groma:
     - scanner: typescript
       file: src/features/workspaces/web/components/WorkspaceSetup.tsx
       symbol: WorkspaceSetup
+    - scanner: react
+      file: src/features/workspaces/web/components/ProjectsPage.tsx
+    - scanner: typescript
+      file: src/features/workspaces/web/components/ProjectsPage.tsx
+      symbol: ProjectsPage
+    - scanner: typescript
+      file: src/features/workspaces/web/lib/management.ts
 ---
+
+Projects shares the Browser frame and workspace navigation. It lists active and detached projects by key, filters availability and opens dialogs for workspace selection, local initialization, registration, import, relocation, detachment and restoration. Only checkout selection requests discovery.

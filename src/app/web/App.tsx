@@ -16,7 +16,8 @@ import MilestonesPage from '../../features/milestones/web/components/MilestonesP
 import TaskDetails from '../../features/tasks/web/components/TaskDetails';
 import TaskPageLayout from '../../features/tasks/web/components/TaskPageLayout';
 import { useCloseTaskRoute, useOpenTask } from '../../features/tasks/web/components/TaskLink';
-import InitializationScreen from '../../features/settings/web/components/InitializationScreen';
+import { browserSession } from '../../shared/web/lib/browser-session';
+import ProjectsPage, { ProjectsPanel } from '../../features/workspaces/web/components/ProjectsPage';
 import LoadingSpinner from '../../shared/web/components/LoadingSpinner';
 import { HealthIndicator } from '../../features/overview/web/components/HealthIndicator';
 import { SuccessToast } from '../../shared/web/components/SuccessToast';
@@ -142,7 +143,7 @@ export function AppContent({
         const status = await apiClient.checkStatus();
         setIsInitialized(status.initialized);
       } catch (error) {
-        // If we can't check status, assume not initialized
+        // Projects distinguishes invalid configuration from a new checkout.
         console.error('Failed to check initialization status:', error);
         setIsInitialized(false);
       }
@@ -150,9 +151,6 @@ export function AppContent({
     checkInitStatus();
   }, [canWrite]);
 
-  const handleInitialized = useCallback(() => {
-    setIsInitialized(true);
-  }, []);
 
   const applySearchResults = useCallback((results: SearchResult[]) => {
     const taskResults = results.filter((result): result is TaskSearchResult => result.type === 'task');
@@ -489,9 +487,9 @@ export function AppContent({
     );
   }
 
-  // Show initialization screen if not initialized
+  // A folder without records still opens in the Projects frame.
   if (isInitialized === false) {
-    return <InitializationScreen onInitialized={handleInitialized} />;
+    return <ProjectsPage />;
   }
 
   const tasksPage = (layout: TaskLayout) => (
@@ -675,6 +673,7 @@ export function AppContent({
               <Route path="drafts" element={<DraftsList onNewDraft={handleNewDraft} statuses={statuses} priorities={config?.priorities} dateFormat={config?.dateFormat} onDependencyCleanup={onDependencyCleanup} />} />
             )}
             {projectRecordRoutes}
+            {canWrite && browserSession.manage && !projectId && <Route path="projects" element={<ProjectsPanel />} />}
             <Route path="settings" element={<Settings />} />
             {!canWrite && <Route path="*" element={<Navigate to={landingPath} replace />} />}
           </Route>
@@ -709,7 +708,7 @@ export function AppContent({
   );
 }
 
-function App({ hasArchitecture = false }: { hasArchitecture?: boolean } = {}) {
+function App({ hasArchitecture = false, projectsPage = false }: { hasArchitecture?: boolean; projectsPage?: boolean } = {}) {
   const { onDependencyCleanup, toast } = useDependencyCleanupNotice();
   const projectId = browserSnapshot ? undefined : projectIdFromPath(window.location.pathname);
   const Router = browserSnapshot ? HashRouter : BrowserRouter;
@@ -720,7 +719,7 @@ function App({ hasArchitecture = false }: { hasArchitecture?: boolean } = {}) {
         <AddressBarLocationProvider>
           <I18nProvider>
             <ThemeProvider>
-              <AppContent hasArchitecture={hasArchitecture} onDependencyCleanup={onDependencyCleanup} />
+              {projectsPage ? <ProjectsPage /> : <AppContent hasArchitecture={hasArchitecture} onDependencyCleanup={onDependencyCleanup} />}
               {toast}
             </ThemeProvider>
           </I18nProvider>

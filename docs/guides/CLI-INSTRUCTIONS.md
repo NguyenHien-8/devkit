@@ -14,6 +14,8 @@ For new projects, `devkit init "My Project" --defaults --task-prefix DEV` create
 | Re-initialize | `devkit init` (preserves existing config, allows updates) |
 | Advanced settings wizard | `devkit config` (no args) — launches the full interactive configuration flow |
 
+For a graphical setup, run `devkit browser` in the project folder and choose **Initialize here** in **Projects**. To switch between checkouts and [external workspaces](EXTERNAL-STORAGE.md), run `devkit browser --setup <sources> --storage-parent <data-parent>` on loopback.
+
 `devkit init` keeps first-run setup focused on the essentials:
 - **Project name** – identifier for your devkit (defaults to the folder name on a first run and to the existing project name when init runs again).
 - **DevKit folder** – choose `devkit/`, `.devkit/`, or a custom project-relative path.

@@ -142,7 +142,9 @@ Moving a task to Done with unchecked acceptance criteria or Definition of Done i
 
 Choose [external storage](docs/guides/EXTERNAL-STORAGE.md) to keep a workspace and
 its projects outside source control. Start `devkit browser --setup ./checkouts --storage-parent ./data`
-with two existing directories. Choose the repositories and their settings in the browser.
+with two existing directories. In **Projects**, create an empty workspace or open an
+existing one, then add checkouts or import verified copies of local projects.
+Run `devkit browser` in an unconfigured folder to initialize a local project from the same page.
 Repository-local workspaces continue to use the following setup.
 
 List relative repo paths under `projects` in `devkit.config.yml` (or `devkit/config.yml`), or run `devkit workspace add ./services/api ./apps/web`, to turn any folder into a **workspace**:

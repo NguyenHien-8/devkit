@@ -4,18 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { DEFAULT_INIT_CONFIG } from "../../../../shared/constants/index.ts";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import BrandMark from "../../../../shared/web/components/BrandMark";
 import InitializationAdvancedSettings, {
 	type AdvancedInitConfig,
 	type DevKitDirectoryChoice,
 	type ConfigLocationChoice,
 } from "./InitializationAdvancedSettings";
-import LanguageSwitcher from "../../../../shared/web/components/LanguageSwitcher";
-import ThemeToggle from "../../../../shared/web/components/ThemeToggle";
 import { Button, INPUT_FIELD } from "../../../../shared/web/components/ui";
 
-interface InitializationScreenProps {
+interface ProjectInitializationFormProps {
 	onInitialized: () => void;
+	onBusy?: (busy: boolean) => void;
 }
 
 const INITIAL_ADVANCED_CONFIG: AdvancedInitConfig = {
@@ -30,9 +28,7 @@ const INITIAL_ADVANCED_CONFIG: AdvancedInitConfig = {
 	autoOpenBrowser: DEFAULT_INIT_CONFIG.autoOpenBrowser,
 };
 
-
-
-const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitialized }) => {
+const ProjectInitializationForm: React.FC<ProjectInitializationFormProps> = ({ onInitialized, onBusy }) => {
 	const { apiClient } = useBrowserAccess();
 	const { t } = useI18n();
 
@@ -63,7 +59,7 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 				setDevKitDirectory(suggestedDirectory);
 				setConfigLocation(status.configLocation ?? (suggestedSource === "custom" ? "root" : "folder"));
 			} catch {
-				// Keep built-in defaults when status lookup fails.
+				if (active) setError(t("init.failedToInitialize"));
 			}
 		};
 		void loadDefaults();
@@ -80,7 +76,7 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 	const isCustomDirValid =
 		devkitDirectorySource !== "custom" || normalizeRelativeDevKitDirectory(devkitDirectory) !== null;
 	const isAdvancedCustomized = JSON.stringify(advancedConfig) !== JSON.stringify(INITIAL_ADVANCED_CONFIG);
-	const canSubmit = projectName.trim().length > 0 && isCustomDirValid && !isInitializing;
+	const canSubmit = !!projectPath && projectName.trim().length > 0 && isCustomDirValid && !isInitializing;
 
 	const handleInitialize = async (event: React.FormEvent) => {
 		event.preventDefault();
@@ -90,13 +86,15 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 		}
 		if (!isCustomDirValid) return;
 
+		if (!canSubmit) return;
+		onBusy?.(true);
 		setIsInitializing(true);
 		setError(null);
 
 		try {
 			const normalizedDevKitDirectory =
 				devkitDirectorySource === "custom"
-					? normalizeRelativeDevKitDirectory(devkitDirectory) ?? devkitDirectory
+					? (normalizeRelativeDevKitDirectory(devkitDirectory) ?? devkitDirectory)
 					: devkitDirectory;
 			await apiClient.initializeProject({
 				projectName: projectName.trim(),
@@ -114,6 +112,7 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 			onInitialized();
 		} catch (err) {
 			setError(err instanceof Error ? err.message : t("init.failedToInitialize"));
+			onBusy?.(false);
 			setIsInitializing(false);
 		}
 	};
@@ -152,7 +151,9 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 					id="initTaskPrefix"
 					type="text"
 					value={advancedConfig.taskPrefix}
-					onChange={(e) => setAdvancedConfig({ ...advancedConfig, taskPrefix: e.target.value.replace(/[^a-zA-Z]/g, "") })}
+					onChange={(e) =>
+						setAdvancedConfig({ ...advancedConfig, taskPrefix: e.target.value.replace(/[^a-zA-Z]/g, "") })
+					}
 					placeholder="task"
 					className={`${INPUT_FIELD} w-28 font-mono text-xs`}
 				/>
@@ -162,62 +163,49 @@ const InitializationScreen: React.FC<InitializationScreenProps> = ({ onInitializ
 	);
 
 	return (
-		<div className="flex min-h-screen flex-col items-center justify-center bg-paper px-4 py-8 transition-colors duration-200">
-			<div className="w-full max-w-xl space-y-3">
-				<div className="flex items-center justify-between gap-3 px-1">
-					<BrandMark />
-					<div className="flex items-center gap-1.5">
-						<ThemeToggle />
-						<LanguageSwitcher variant="pill" />
-					</div>
-				</div>
-
-				<form
-					onSubmit={handleInitialize}
-					className="space-y-5 rounded-panel border border-line bg-surface p-6 shadow-xs"
-				>
-					<div className="space-y-1">
-						<h1 className="text-lg font-semibold tracking-tight text-ink">{t("init.title")}</h1>
-						{projectPath && (
-							<p className="truncate font-mono text-xs text-ink-3" title={projectPath}>
-								{projectPath}
-							</p>
-						)}
-					</div>
-
-					{error && (
-						<div
-							role="alert"
-							className="rounded-control border border-blocked bg-blocked-bg px-3 py-2 text-[13px] text-blocked"
-						>
-							{error}
-						</div>
-					)}
-
-					{projectFields}
-
-					<InitializationAdvancedSettings
-						isOpen={showAdvanced}
-						onToggle={toggleAdvanced}
-						devkitDirectorySource={devkitDirectorySource}
-						onDevKitDirectorySourceChange={handleDirectorySourceChange}
-						devkitDirectory={devkitDirectory}
-						onDevKitDirectoryChange={setDevKitDirectory}
-						configLocation={configLocation}
-						onConfigLocationChange={setConfigLocation}
-						advancedConfig={advancedConfig}
-						onAdvancedConfigChange={setAdvancedConfig}
-					/>
-
-					<div className="flex items-center justify-end border-t border-line-soft pt-4">
-						<Button type="submit" variant="primary" loading={isInitializing} disabled={!canSubmit}>
-							{submitLabel}
-						</Button>
-					</div>
-				</form>
+		<form onSubmit={handleInitialize} className="space-y-5">
+			<div className="space-y-1">
+				<h2 id="operation-title" className="text-lg font-semibold tracking-tight text-ink">
+					{t("init.title")}
+				</h2>
+				{projectPath && (
+					<p className="break-all font-mono text-xs text-ink-3" title={projectPath}>
+						{projectPath}
+					</p>
+				)}
 			</div>
-		</div>
+
+			{error && (
+				<div
+					role="alert"
+					className="rounded-control border border-blocked bg-blocked-bg px-3 py-2 text-[13px] text-blocked"
+				>
+					{error}
+				</div>
+			)}
+
+			{projectFields}
+
+			<InitializationAdvancedSettings
+				isOpen={showAdvanced}
+				onToggle={toggleAdvanced}
+				devkitDirectorySource={devkitDirectorySource}
+				onDevKitDirectorySourceChange={handleDirectorySourceChange}
+				devkitDirectory={devkitDirectory}
+				onDevKitDirectoryChange={setDevKitDirectory}
+				configLocation={configLocation}
+				onConfigLocationChange={setConfigLocation}
+				advancedConfig={advancedConfig}
+				onAdvancedConfigChange={setAdvancedConfig}
+			/>
+
+			<div className="flex items-center justify-end border-t border-line-soft pt-4">
+				<Button type="submit" variant="primary" loading={isInitializing} disabled={!canSubmit}>
+					{submitLabel}
+				</Button>
+			</div>
+		</form>
 	);
 };
 
-export default InitializationScreen;
+export default ProjectInitializationForm;
