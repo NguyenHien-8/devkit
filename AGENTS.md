@@ -21,21 +21,37 @@ or the manifesto.
 
 Use maintainer decisions in [DevKit Issues](https://github.com/NguyenHien-8/devkit/issues) to establish current priorities. The retained records in `devkit/tasks/` provide project history and context. A historical status, issue or comment alone does not approve new work.
 
-- Treat the explicit request and accepted task as the scope. Background, examples, and future plans explain the work but
-  do not authorize additions. Investigation, review, and design requests authorize analysis, not implementation.
+- An explicit implementation request authorizes its stated scope. Respect any accepted task criteria.
+  Background, examples, and future plans do not authorize additions. Investigation, review, and design requests
+  authorize analysis only.
 - Distinguish verified facts, assumptions, recommendations, and decisions made by the person requesting the work.
   If the requested solution does not fit the evidence or product, explain the problem and recommend a better approach.
 - Identify the actor, entry point, and expected result before changing behavior. For fixes and internal refactors,
   restore or preserve supported behavior; no new product example is needed.
-- Make routine implementation choices within approved scope. Ask when a missing decision would materially change the
-  result or scope. Respect requested plan reviews and the manifesto's review points; do not ask again for approval
-  already given. Pause only the affected work while waiting.
+- Make routine implementation choices within scope. Pause only affected work for an unresolved consequential
+  decision, approval to expand scope or a required review, including requested plan reviews and the manifesto's
+  review points. Do not seek approval again for a decision already made.
 - Every addition, including tests and documentation, must serve the requested outcome, an acceptance criterion, a
   documented contract, an approved example, a named invariant, or a reproduced failure. Do not add support, fallback,
   recovery, hardening, compatibility machinery, or extension points beyond that scope; propose them separately.
 - If you misread the request, stop affected work, explain what you assumed and changed, and resolve the interpretation.
 - Lead updates with the outcome, blocker, or decision needed. Report verified results, unchecked work, and limitations
-  plainly. Keep cleanup within the task.
+  plainly. Keep cleanup within scope.
+
+## Development workflow
+
+Choose the [development mode](CONTRIBUTING.md#development-workflow) for this repository.
+
+- **Direct Development** — Implement well-scoped, explicitly authorized work directly from the request.
+  No DevKit task, task ID or implementation plan is required by default. Honor explicit review requirements.
+- **Task-based Development** — Use DevKit Tasks when explicitly requested or when persistent planning,
+  dependencies, multi-agent coordination or continuity across sessions adds value. Search for and reuse a
+  suitable task before creating one. Follow `devkit agent-instructions` for task creation and execution,
+  including acceptance criteria, planning, verification and finalization. Use the CLI allocator and lock for
+  IDs. Never reserve them manually. Assign yourself with `-a @your-name` when picking up available work.
+
+We encourage using DevKit here. Its task instructions apply when working with tasks. Both modes follow the
+same engineering, security, verification, risk-based review, Git and release rules below.
 
 ## Design for a junior developer
 
@@ -105,10 +121,10 @@ misunderstanding or error, and never use it to restate the heading.
 | `bun run cli config get <key>` | Read a configuration value. |
 | `bun run cli config set <key> <value>` | Change a configuration value with validation. |
 
-Follow the task's Definition of Done: check types when TypeScript changes, run Biome when formatting or linting is
-affected, and run the full or focused tests it requires. These are separate checks; `bun run check` does not run types or
-tests. Repeat affected checks after fixes. Once checks pass, broaden or repeat them only for new changes, failures, or
-unresolved concerns.
+Check types when TypeScript changes, run Biome when formatting or linting is affected, and run the relevant full or
+focused tests. Meet additional checks in the request and any applicable Definition of Done.
+`bun run check` does not run types or tests. Repeat affected checks after fixes. Once checks pass, broaden or
+repeat them only for new changes, failures, or unresolved concerns.
 
 The [CI workflow](.github/workflows/ci.yml) also runs packaging, platform, and interactive TUI checks; reproduce relevant
 checks locally when changing those areas. The [CI test runner](scripts/ci/run-ci-tests.ts) separates parallel tests from the
@@ -119,9 +135,9 @@ configured overrides. The pre-commit hook runs the `lint-staged` rules in [packa
 matching staged files. Review the staged diff before committing and check the final commit diff for unexpected changes
 before pushing.
 
-For documentation and instruction edits, verify changed links and commands against the repository and run checks required
-by the task's Definition of Done. Test shipped help or instruction output when it proves a supported contract; do not freeze
-incidental wording or inventory documentation.
+For documentation and instruction edits, verify changed links and commands against the repository and run any additional
+checks required by the request or an applicable Definition of Done. Test shipped help or instruction output when
+it proves a supported contract. Avoid freezing incidental wording or inventory documentation.
 
 ## Tests
 
@@ -145,8 +161,8 @@ missing decision blocks the supported fix; continue evidence-based debugging wit
 
 ## Review and completion
 
-The agent performs its own specification and quality reviews. Compare the result with the task's acceptance criteria,
-Definition of Done, manifesto, and documented behavior. Trace the changed flow as a junior developer and ask:
+The agent performs its own specification and quality reviews. Compare the result with the request, manifesto, documented
+behavior and any applicable acceptance criteria and Definition of Done. Trace the changed flow as a junior developer and ask:
 
 - Can I find where a similar change belongs and follow the data and control flow?
 - Do names and contracts explain ownership and correct use?
@@ -161,7 +177,7 @@ Apply reasonable review findings within the approved scope and rerun affected ch
 applying a finding would change the scope. Prefer clearer structure over comments that explain hidden conventions.
 
 For substantial domain or architecture changes, or when explicitly requested, obtain one cold simplicity review after
-focused checks. Give that reviewer the task, diff, and repository without conversation history; ask it to explain the
+focused checks. Give that reviewer the scope, diff, and repository without conversation history; ask it to explain the
 flow and identify removable complexity. Apply in-scope findings, then perform the specification and quality reviews.
 Finally, obtain one separate complexity review with the full conversation context. Small fixes, small behavior-preserving
 refactors, and documentation changes use the agent's own review unless external review is explicitly requested.
@@ -172,42 +188,41 @@ reproduced failure in the supported flow. Keep other improvements as optional fo
 findings and regressions from their fixes; do not turn each round into a new general audit.
 
 Stop when the requested result is verified, required reviews are complete, and no supported blocking finding remains.
-Record evidence for the task's criteria and report what changed, how it was verified, and any remaining limitations.
+Record evidence against the requested outcome and any task criteria. Report what changed, how it was verified,
+and any remaining limitations.
 
 ## Maintainer workflow
 
 - Treat GitHub issues as reports, proposals, or evidence, not implementation specs. Evaluate the requested solution
   against the manifesto, public contracts, and current documented behavior before implementing it.
-- Ask a project maintainer to clarify ambiguous product behavior before implementation. PRs should normally link to
-  a scoped issue first. A broad feature PR without one needs an issue or discussion before implementation.
-- Every PR needs an associated DevKit task. Use the DevKit workflow below to search,
-  create, assign, plan, and finalize tasks. Assign yourself when picking up work with `-a @your-name`.
-- Use the CLI allocator and lock for task IDs; do not manually pick or reserve IDs.
+- Ask a project maintainer to resolve consequential product ambiguities before implementing affected changes.
+  A broad feature needs a scoped issue or discussion before implementation. Before opening any PR, obtain
+  maintainer approval for that PR in a GitHub issue and link the approval.
 - When posting publicly on behalf of a contributor or maintainer, use neutral language and say whose agent you are
   when attribution is needed. Keep private strategy, roadmap, and status framing out of public issues and PR discussions.
 
 ## Git workflow
 
-- When a project maintainer requests a documentation-only change, review and verify it, then commit and push it directly
-  to `main`. The maintainer's request is sufficient approval without a separate GitHub issue or PR.
-- Changes confined to `AGENTS.md` follow the same direct workflow and need no issue, DevKit task, feature branch, or PR.
-  Use a descriptive commit subject.
-- For other work, use a feature branch for the task, such as `tasks/back-123-feature-name`. Inspect current changes before
-  editing shared files. Preserve unrelated changes by other contributors and agents. Do not revert, reformat, or stage them.
-- For a task that needs a PR, once a maintainer has approved the scope, push the completed changes to the task branch
-  and open or update the PR. Get a project maintainer's approval before any other commit, push, or merge that places
-  commits on `main`.
-- For task work, use the exact task ID and title for both the commit subject and PR title: `BACK-123 - Title of the task`.
+- Inspect current changes before editing shared files. Preserve unrelated changes by other contributors and agents.
+  Do not revert, reformat, or stage them.
+- Respect explicit limits on Git actions and branch protections in both modes. A maintainer request for a
+  documentation-only change (including `AGENTS.md` alone) permits a direct commit and push to `main` after
+  review and verification, without an issue or PR, unless the request restricts those actions.
+- For other work, use a feature branch such as `feature/search-filters` or `tasks/back-123-feature-name`.
+  Once authorized, push verified changes to that branch and open or update the approved PR. Get a project
+  maintainer's approval before any other commit, push, or merge that places commits on `main`.
+- **Before every development commit**, [assess the changelog](CONTRIBUTING.md#changelog-and-release-preparation).
+  Consolidate meaningful changes under `Unreleased` in the relevant major changelog. Skip insignificant internal edits.
+- Use descriptive commit subjects and PR titles for direct work. For task-based work, use the exact task ID
+  and title for both, e.g. `BACK-123 - Title of the task`.
 - Use `gh` for GitHub work when available.
 
 ### PR descriptions
 
-Keep PR descriptions brief and include only what is not obvious from the code. Explain unclear reasons, tradeoffs,
-limitations, or dependencies in a few short sentences. Link to detailed validation or documentation instead of copying it.
-
-Do not repeat the diff, list changed files, or report routine passing checks and review steps. Omit template sections
-that add no useful context. Keep required issue or task links; if no explanation is needed, those links can be the
-whole description.
+Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Link the maintainer approval, summarize the purpose
+and explain relevant tradeoffs or dependencies. For task-based work, link the task and any applicable plan.
+Confirm the changelog update or explain why no entry is needed. Include concise verification results and
+limitations. Link to longer evidence and avoid repeating the diff.
 
 ### Releases
 

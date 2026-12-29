@@ -25,20 +25,32 @@ Consequences:
 
 ## The Core Loop
 
+DevKit supports this loop for work tracked in tasks. Teams can adapt the
+planning and review steps to the decisions and risks involved.
+
 ```text
-capture intent -> review scope -> plan -> review -> execute -> verify -> preserve the record
+capture intent -> review scope -> plan and review as needed -> execute -> verify -> preserve the record
 ```
 
 - **Capture intent:** describe a bounded piece of work with enough context to understand why it matters.
 - **Review scope:** refine descriptions and acceptance criteria before implementation makes misunderstandings expensive.
-- **Plan:** research the current system and record the intended approach close to execution time.
-- **Review the plan:** let a human steer architecture, behavior, and tradeoffs before code changes.
+- **Plan when useful or required.** Research the current system and record the approach close to execution time.
+- **Review consequential choices.** Give people a chance to steer architecture, behavior and tradeoffs. Honor explicit review requirements.
 - **Execute:** complete one understandable unit of work at a time.
 - **Verify:** test the actual behavior and compare it with the accepted scope.
 - **Preserve the record:** keep the completed task with its reasoning and outcome as durable project history.
 
 Humans may perform every step themselves. Agents are collaborators in the loop, not a
 separate mode with a different source of truth.
+
+## Developing DevKit
+
+We encourage using DevKit to develop DevKit. [Direct Development](CONTRIBUTING.md#development-workflow)
+lets contributors act on a clear, authorized request without creating a task or
+seeking routine plan approval. Task-based Development keeps a durable record when
+requested or valuable for planning, dependencies, coordination or handoffs.
+Both modes preserve human authority, review proportional to risk and verification.
+The [major changelogs](CHANGELOG.md) are the authoritative release history across both modes.
 
 ## The Source of Truth
 

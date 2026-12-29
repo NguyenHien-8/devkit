@@ -24,13 +24,13 @@ DevKit turns any repo or multi-repo workspace into a **self-contained project bo
 
 AI agents can write more code in an hour than you can carefully review in a day. The bottleneck is no longer writing code; it is your attention. You cannot properly review 15,000 generated lines at once, but you can read a short list of task specs with acceptance criteria before any code exists, and fix a misunderstanding while it is still one sentence instead of a rebuilt feature.
 
-DevKit structures agent work around **three review checkpoints**:
+For task-based work, you can use **three review checkpoints**.
 
-1. **Review the spec:** break an idea into small tasks with clear descriptions, acceptance criteria, and milestones before any code is written.
-2. **Review the plan:** the agent reads your codebase, writes an implementation plan in the task, and asks clarifying questions in **Waiting for you** before coding.
-3. **Review the code:** one task = one context window = one PR. Diffs stay small enough for a human to review properly.
+1. **Review the spec.** Break an idea into small tasks with clear descriptions, acceptance criteria, and milestones before any code is written.
+2. **Review the plan.** The agent reads your codebase, writes an implementation plan in the task, and asks clarifying questions in **Waiting for you** before coding.
+3. **Review the code.** Compare a focused diff with the agreed outcome and check the verification results.
 
-Afterwards, finished tasks stay in Git as a clear history of what was built and why. Nearly all of DevKit itself is built by AI agents using DevKit; you can read the full task history in this repo's [devkit folder](devkit/tasks).
+Afterwards, finished tasks stay in Git as a history of what was built and why. See [DevKit's own task records](devkit/tasks) for examples.
 
 ---
 
@@ -126,9 +126,11 @@ To keep the Web UI running automatically in the background, see [Running DevKit 
 
 DevKit works out of the box with Claude Code, Codex, Cursor, Kiro, Gemini CLI, GitHub Copilot, and any CLI-capable coding agent using **spec-driven AI development**.
 
+Here is one example of a task-based workflow with an explicit plan review.
+
 1. **Break down the idea (Review checkpoint #1):** ask your agent to split the feature into small tasks with clear descriptions and acceptance criteria, then review them before any code is written.
    > *"Add a search feature across tasks, docs, and decisions. Break this into small DevKit tasks."*
-2. **Plan one task at a time (Review checkpoint #2):** keep one task per agent session and one PR per task so context stays focused.
+2. **Plan one task at a time (Review checkpoint #2).** Ask for a plan review when you want to steer the approach before implementation.
    > *"Work on BACK-10 only. Read the codebase, ask any clarifying questions with `devkit task ask`, and write an implementation plan in the task. Wait for my approval before coding."*
 3. **Implement and verify (Review checkpoint #3):** once approved, let the agent implement, check off acceptance criteria, and write a final summary.
 
@@ -238,7 +240,13 @@ See [release history](CHANGELOG.md) for changes by major version.
 
 ## Contributing and attribution
 
-For current priorities, report issues and propose changes in [NguyenHien-8/devkit](https://github.com/NguyenHien-8/devkit/issues). The live board is a read-only product demonstration built from this repository's project records. See [CONTRIBUTING.md](CONTRIBUTING.md) for the review process.
+For current priorities, report issues and propose changes in [NguyenHien-8/devkit](https://github.com/NguyenHien-8/devkit/issues). The live board is a read-only product demonstration built from this repository's project records.
+
+Choose [Direct Development or Task-based Development](CONTRIBUTING.md#development-workflow).
+A clear, authorized change can proceed without a task or routine plan approval.
+Use DevKit Tasks when requested or useful for planning, dependencies, coordination or handoffs.
+Both modes follow the same review and verification standards. Before every development
+commit, [check whether the change belongs in Unreleased](CONTRIBUTING.md#changelog-and-release-preparation).
 
 ## License
 
