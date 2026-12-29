@@ -89,7 +89,7 @@ make it executable with `chmod +x devkit` on Linux or macOS, and put it on your 
 You can also [build from source](docs/development/DEVELOPMENT.md) with `bun install --linker=isolated` and `bun run build`.
 The executable is in `dist/`. On macOS, choose `devkit-bun-darwin-arm64` for Apple Silicon or `devkit-bun-darwin-x64` for Intel. For [Nix](docs/development/DEVELOPMENT.md#nix-packaging), try `nix run github:NguyenHien-8/devkit#devkit -- --version`.
 
-Run `devkit --version` to check the installed version. DevKit 1.0.0 tracks the project data format separately.
+Run `devkit --version` to check the installed version. DevKit 1.1.0 tracks the project data format separately.
 
 ### 2. Initialize
 

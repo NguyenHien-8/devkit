@@ -31,7 +31,7 @@ Humans can run `devkit instructions` (or `devkit instructions authoring`) to rea
 
 ## Opening an existing project
 
-DevKit 1.0.0 reads legacy project data. The executable version comes from `devkit --version`. The configuration field `devkit_data_version: v2.0.2` tracks data upgrades independently. JSON consumers should check [schemaVersion and kind](#stable-json-output).
+DevKit 1.1.0 reads legacy project data. The executable version comes from `devkit --version`. The configuration field `devkit_data_version: v2.0.2` tracks data upgrades independently. JSON consumers should check [schemaVersion and kind](#stable-json-output).
 
 **Commit or back up the project before its first use.** Leave the configuration file in place. Run `devkit doctor` to inspect the project before migration. If old categories trigger a project prompt, use `devkit --project . doctor`.
 
@@ -576,7 +576,7 @@ Dependents (2 direct, 2 total):
 |-------------|------------------------------------------------------|
 | Kanban board / 9-tab TUI | `devkit board` (interactive 9-tab terminal UI, press 'E' to edit in editor) |
 | Export board | `devkit board export [file]` (exports Kanban board to markdown) |
-| Export with version | `devkit board export --export-version "v1.0.0"` (includes version in export) |
+| Export with version | `devkit board export --export-version "v1.1.0"` (includes version in export) |
 
 ## Statistics & Overview
 

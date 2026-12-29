@@ -4,15 +4,18 @@
 
 ## Unreleased
 
+## v1.1.0 - 2026-12-29
+
 ### Added
 
-- Architecture projects can keep the OKF map in `docs/architecture/groma/`. Existing `groma/` and `.groma/` projects still open without migration. [Architecture guide](../architecture/README.md)
+- Architecture projects can keep the OKF map in `docs/architecture/groma/`. Existing `groma/` and `.groma/` projects still open without migration. [Architecture guide](https://github.com/NguyenHien-8/devkit/blob/2cc9452f9f3937184317b334e8ad951b6d27b71f/docs/architecture/README.md)
 - The release workflow checks the selected tag against the package version and uses the matching entry in the tagged changelog for the release draft.
 
 ### Changed
 
 - [Core and the embedded engine](https://github.com/NguyenHien-8/devkit/pull/1) now group code by feature. Local storage distinguishes project, data and Git checkout roots. Live caches subscribe to record writes independently.
-- [Tests are grouped by type](https://github.com/NguyenHien-8/devkit/compare/bc372cd...d48e780). The [documentation index](../README.md) links to the relocated guides, development notes and architecture map.
+- [Tests are grouped by type](https://github.com/NguyenHien-8/devkit/compare/bc372cd...d48e780). The [documentation index](https://github.com/NguyenHien-8/devkit/blob/2cc9452f9f3937184317b334e8ad951b6d27b71f/docs/README.md) links to the relocated guides, development notes and architecture map.
+- [Repository scripts](https://github.com/NguyenHien-8/devkit/blob/2cc9452f9f3937184317b334e8ad951b6d27b71f/docs/development/DEVELOPMENT.md#repository-scripts) now keep tests with the tools they cover. CI runs four preparation checks in parallel and shares one Apple Silicon runner for the native build and platform tests.
 
 ## v1.0.0 - 2026-12-29
 
