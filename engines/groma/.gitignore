@@ -18,7 +18,6 @@
 /scripts/*
 !/scripts/build.ts
 !/scripts/check-modules.ts
-/src/work/backlog-cli.ts
 node_modules/
 !/references.d.ts
 !/tests/

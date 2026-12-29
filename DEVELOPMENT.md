@@ -69,7 +69,7 @@ For an explicitly chosen upstream update, run `bun scripts/sync-architecture.ts 
 | Area | Owner and contents |
 | --- | --- |
 | Application and contracts | `src/`, `shared/` and `engines/groma/` contain the implementation. `src/core/config-schema.ts`, `src/file-system/config-serialization.ts` and the Markdown readers define how existing files are interpreted. The embedded engine owns OKF interpretation and scanner compatibility. |
-| Repository build and release | `package.json`, `bun.lock`, `flake.nix`, `scripts/` and `.github/workflows/` build and verify the product. Engine sync is optional maintenance. Build, release and Pages jobs have no need for an upstream checkout, credentials or backlog. |
+| Repository build and release | `package.json`, `bun.lock`, `flake.nix`, `scripts/` and `.github/workflows/` build and verify the product. Engine sync is optional maintenance. Build, release and Pages jobs have no need for an upstream checkout, credentials. |
 | Project records | `devkit/config.yml` and the task, doc, decision and milestone files are this checkout's project data. Workspace membership comes from project configuration. Other projects own their equivalent files and can choose a different data directory. Architecture Markdown and configuration under `groma/` use OKF 0.3 with the existing `groma` metadata. |
 | Runtime and generated files | Content indexes, watchers, lock files and scanner caches are runtime state. `dist/` and Pages artifacts are generated outputs. The Pages branch stores published copies of the board, the map and PR comparisons. The browser export is read-only and its included records become public when deployed. |
 

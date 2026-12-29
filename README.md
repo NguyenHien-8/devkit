@@ -244,8 +244,6 @@ Every new task inherits these checks by default (add more with `--dod` or skip d
 
 For current priorities, report issues and propose changes in [NguyenHien-8/devkit](https://github.com/NguyenHien-8/devkit/issues). The live board is a read-only product demonstration built from this repository's project records. See [CONTRIBUTING.md](CONTRIBUTING.md) for the review process.
 
-DevKit incorporates work from [Backlog.md](https://github.com/MrLesk/Backlog.md) and [Groma.md](https://github.com/MrLesk/groma.md). The [engine provenance record](engines/groma/src/upstream.json) records the imported Groma revision and scanner compatibility version.
-
 ## License
 
 DevKit is distributed under the [GNU Affero General Public License v3.0](LICENSE).
