@@ -28,6 +28,26 @@ Run tests:
 bun run test
 ```
 
+### Test layout
+
+Keep suites with the module they exercise. Choose the folder by the behavior
+under test. Use `*.test.ts` or `*.test.tsx` for suites and keep reusable setup
+in `support/`.
+
+| Module | Test folders |
+| --- | --- |
+| `tests/core/` | `unit/` for isolated rules, `integration/` for project, filesystem, Git and workspace behavior, `cli/` for commands, `api/` for HTTP, `web/` for browser behavior, `tui/` for terminal views and `interactive/` for real terminal sessions |
+| `engines/groma/tests/` | `unit/` for model and layout rules, `integration/` for OKF, scanning and project operations, `web/` for the viewer and `upstream/` for the suites listed in `engines/groma/src/upstream.json` |
+
+Core fixtures live in `tests/core/fixtures/`. The engine keeps its upstream
+fixture tree in `engines/groma/test/fixtures/`. Use the sync script below
+when updating pinned suites. The full CI runner discovers suites recursively
+and runs DOM tests serially. The platform profile lists specific paths in
+`scripts/run-ci-tests.ts`.
+
+Run a focused suite with `bun test ./tests/core/unit/lanes.test.ts` or
+`bun test ./engines/groma/tests/unit/sheet-compose.test.ts`.
+
 The four archive link tests create real file symlinks. On Windows, use a local
 NTFS volume and Developer Mode for a regular terminal, or run only
 `bun run test:archive-links` in an elevated terminal. A permission failure fails

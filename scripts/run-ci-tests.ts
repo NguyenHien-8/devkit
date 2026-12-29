@@ -1,46 +1,46 @@
 const PLATFORM_CONTRACT_FILES = [
 	// Filesystem, paths, locking, identity allocation, and real Git behavior.
-	"tests/core/atomic-task-create.test.ts",
-	"tests/core/auto-commit.test.ts",
-	"tests/core/devkit-directory.test.ts",
-	"tests/core/code-path.test.ts",
-	"tests/core/docs-recursive.test.ts",
-	"tests/core/duplicate-task-repair.test.ts",
-	"tests/core/filesystem.test.ts",
-	"tests/core/find-devkit-root.test.ts",
-	"tests/core/git.test.ts",
-	"tests/core/git-certificate-trust.test.ts",
-	"tests/core/id-generation.test.ts",
-	"tests/core/markdown.test.ts",
-	"tests/core/stable-read.test.ts",
-	"tests/core/task-identity-index.test.ts",
-	"tests/core/task-watcher.test.ts",
-	"tests/core/worktree-refresh.test.ts",
-	"tests/core/worktree-task-id-allocation.test.ts",
+	"tests/core/integration/atomic-task-create.test.ts",
+	"tests/core/integration/auto-commit.test.ts",
+	"tests/core/integration/devkit-directory.test.ts",
+	"tests/core/unit/code-path.test.ts",
+	"tests/core/integration/docs-recursive.test.ts",
+	"tests/core/integration/duplicate-task-repair.test.ts",
+	"tests/core/integration/filesystem.test.ts",
+	"tests/core/integration/find-devkit-root.test.ts",
+	"tests/core/integration/git.test.ts",
+	"tests/core/integration/git-certificate-trust.test.ts",
+	"tests/core/integration/id-generation.test.ts",
+	"tests/core/unit/markdown.test.ts",
+	"tests/core/integration/stable-read.test.ts",
+	"tests/core/unit/task-identity-index.test.ts",
+	"tests/core/integration/task-watcher.test.ts",
+	"tests/core/integration/worktree-refresh.test.ts",
+	"tests/core/integration/worktree-task-id-allocation.test.ts",
 
 	// Shipped CLI, executable resolution, and child-process boundaries.
-	"tests/core/agent-instructions.test.ts",
-	"tests/core/cli-browser-port.test.ts",
-	"tests/core/cli-doctor.test.ts",
-	"tests/core/cli-init-create.test.ts",
-	"tests/core/cli-launcher.test.ts",
-	"tests/core/cli-upgrade-v1.test.ts",
-	"tests/core/config-commands.test.ts",
-	"tests/core/offline-mode.test.ts",
-	"tests/core/resolveBinary.test.ts",
-	"tests/core/runtime-cwd.test.ts",
-	"tests/core/status-callback.test.ts",
-	"tests/core/unified-view-loading.test.ts",
+	"tests/core/integration/agent-instructions.test.ts",
+	"tests/core/cli/cli-browser-port.test.ts",
+	"tests/core/cli/cli-doctor.test.ts",
+	"tests/core/cli/cli-init-create.test.ts",
+	"tests/core/cli/cli-launcher.test.ts",
+	"tests/core/cli/cli-upgrade-v1.test.ts",
+	"tests/core/cli/config-commands.test.ts",
+	"tests/core/integration/offline-mode.test.ts",
+	"tests/core/cli/resolveBinary.test.ts",
+	"tests/core/integration/runtime-cwd.test.ts",
+	"tests/core/integration/status-callback.test.ts",
+	"tests/core/tui/unified-view-loading.test.ts",
 
 	// Network and stdio lifecycle boundaries.
-	"tests/core/cli-json-watch.test.ts",
-	"tests/core/cli-pipe-output.test.ts",
-	"tests/core/watch-json.test.ts",
-	"tests/core/server-browser-open.test.ts",
-	"tests/core/server-hostname.test.ts",
-	"tests/core/server-init.test.ts",
-	"tests/core/server-assets.test.ts",
-	"tests/core/server-project-files.test.ts",
+	"tests/core/cli/cli-json-watch.test.ts",
+	"tests/core/cli/cli-pipe-output.test.ts",
+	"tests/core/cli/watch-json.test.ts",
+	"tests/core/api/server-browser-open.test.ts",
+	"tests/core/api/server-hostname.test.ts",
+	"tests/core/api/server-init.test.ts",
+	"tests/core/api/server-assets.test.ts",
+	"tests/core/api/server-project-files.test.ts",
 ] as const;
 
 const profileArgument = process.argv.find((argument) => argument.startsWith("--profile="));
@@ -92,7 +92,7 @@ const allTestFiles = [...new Bun.Glob("tests/core/**/*.test.{ts,tsx}").scanSync(
 // every other pass skips the preload via DEVKIT_TEST_SKIP_DOM_PRELOAD.
 // Files are detected by content: anything referencing jsdom, plus
 // react-dom-preload.test.ts, which loads jsdom through react-dom-preload.ts.
-const domTestFiles = new Set<string>(["tests/core/react-dom-preload.test.ts"]);
+const domTestFiles = new Set<string>(["tests/core/web/react-dom-preload.test.ts"]);
 const jsdomReference = /["']jsdom["']/;
 for (const file of allTestFiles) {
 	if (jsdomReference.test(await Bun.file(file).text())) domTestFiles.add(file);

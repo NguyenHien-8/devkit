@@ -54,7 +54,7 @@
   },
   "scripts": {
     "test": "bun test --timeout=10000",
-    "test:archive-links": "bun test tests/core/cli-task-delete.test.ts tests/core/cli-task-restore.test.ts tests/core/server-drafts-endpoint.test.ts --timeout=10000 -t \"symlinked archived task|existing archive symlink\"",
+    "test:archive-links": "bun test tests/core/cli/cli-task-delete.test.ts tests/core/cli/cli-task-restore.test.ts tests/core/api/server-drafts-endpoint.test.ts --timeout=10000 -t \"symlinked archived task|existing archive symlink\"",
     "benchmark:task-loading": "bun scripts/benchmark-task-loading.ts",
     "format": "biome format --write .",
     "lint": "biome lint --write .",

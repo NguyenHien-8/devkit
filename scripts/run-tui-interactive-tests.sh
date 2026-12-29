@@ -8,10 +8,10 @@ fi
 
 echo "Running interactive TUI tests with expect..."
 RUN_INTERACTIVE_TUI_TESTS=1 bun test \
-	tests/core/tui-interactive-editor-handoff.test.ts \
-	tests/core/tui-draft-picker-pty.test.ts \
-	tests/core/tui-ready-filter-pty.test.ts \
-	tests/core/board-tui-multi-move-pty.test.ts \
-	tests/core/tui-task-list-order-pty.test.ts \
-	tests/core/tui-agent-instructions-refresh-pty.test.ts \
+	tests/core/interactive/tui-interactive-editor-handoff.test.ts \
+	tests/core/interactive/tui-draft-picker-pty.test.ts \
+	tests/core/interactive/tui-ready-filter-pty.test.ts \
+	tests/core/interactive/board-tui-multi-move-pty.test.ts \
+	tests/core/interactive/tui-task-list-order-pty.test.ts \
+	tests/core/interactive/tui-agent-instructions-refresh-pty.test.ts \
 	--timeout=30000

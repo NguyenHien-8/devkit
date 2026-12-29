@@ -7,11 +7,11 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
-      file: engines/groma/tests/helpers.ts
+      file: engines/groma/scripts/check-modules.ts
     - scanner: typescript
       file: engines/groma/test/fixtures/source-view/src/orders.ts
     - scanner: typescript
-      file: engines/groma/scripts/check-modules.ts
+      file: engines/groma/tests/support/helpers.ts
 description: Exercises the embedded engine against OKF bundles, scanner manifests, Git revisions, workspace routing and task pins.
 ---
 
