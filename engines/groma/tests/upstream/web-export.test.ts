@@ -30,7 +30,10 @@ function expectNoWork(payload: WebBootPayload): void {
   }
 }
 
-test.concurrent('working-tree export retains uncommitted source and contains one task-free snapshot', async () => {
+// The WASM renderer draws every theme synchronously on the test thread. Give
+// each delivery mode its own checkout and full site export without overlapping
+// unrelated renders on that thread.
+test('working-tree export retains uncommitted source and contains one task-free snapshot', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-export-tree-'))
   try {
     await cp(fixture, root, { recursive: true })
@@ -49,7 +52,7 @@ test.concurrent('working-tree export retains uncommitted source and contains one
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
-test.concurrent('a filtered export publishes neither an excluded component nor its source text', async () => {
+test('a filtered export publishes neither an excluded component nor its source text', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-export-filter-'))
   try {
     await cp(fixture, root, { recursive: true })
@@ -67,7 +70,7 @@ test.concurrent('a filtered export publishes neither an excluded component nor i
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
-test.concurrent('a filtered comparison publishes no source from the commit that excludes a component', async () => {
+test('a filtered comparison publishes no source from the commit that excludes a component', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-export-filter-commits-'))
   const git = async (...args: string[]) => {
     const process = Bun.spawn(['git', ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
@@ -93,7 +96,7 @@ test.concurrent('a filtered comparison publishes no source from the commit that 
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
-test.concurrent('commit export and its one older-to-newer comparison use only bundled commits independently of checkout', async () => {
+test.each(['single commit', 'older-to-newer comparison'])('%s export uses only bundled commits independently of checkout', async mode => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-export-commits-'))
   const git = async (...args: string[]) => {
     const process = Bun.spawn(['git', ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
@@ -116,34 +119,36 @@ test.concurrent('commit export and its one older-to-newer comparison use only bu
     const after = await git('rev-parse', 'HEAD')
     await git('checkout', '--quiet', before)
     await writeFile(path.join(root, 'src/orders.ts'), 'export const localOnly = true\n')
-    const single = await publish(root, { revision: after })
-    expectNoWork(single)
-    expect(single.revision).toMatchObject({ id: after, subject: 'Include delivery', body: 'Count the delivery line.' })
-    expect(single.revisions.map(item => item.id)).toEqual([after])
-    expect((await createWebDataSource(single).readSource('orders', 'src/orders.ts', after)).source).toBe(newSource)
-
-    // Naming the newer commit as the start still exports one comparison, from the older commit to the newer.
-    const boot = await publish(root, { from: after, revision: before })
-    expectNoWork(boot)
-    expect(boot.comparison?.from?.id).toBe(before)
-    expect(boot.revision?.id).toBe(after)
-    expect(boot.revisions.map(item => item.id)).toEqual([after, before])
-    expect(boot.delivery.kind === 'published' && boot.delivery.views.length).toBe(3)
-    expect(boot.comparison?.components.orders).toMatchObject({ status: 'modified', files: [{ status: 'modified', additions: 1, deletions: 1 }] })
-    const data = createWebDataSource(boot)
-    expect((await data.readWorld(after)).comparison).toBeUndefined()
-    expect((await data.readSource('orders', 'src/orders.ts', before)).source).toBe(oldSource)
-    const opened = openWebBoot(boot, { search: `?revision=${before}` })
-    expect(opened.comparison).toBeUndefined()
-    expect(opened.revision?.id).toBe(before)
-    await expect(data.readWorld()).rejects.toThrow()
-    await expect(data.readWorld('unbundled')).rejects.toThrow()
+    if (mode === 'single commit') {
+      const single = await publish(root, { revision: after })
+      expectNoWork(single)
+      expect(single.revision).toMatchObject({ id: after, subject: 'Include delivery', body: 'Count the delivery line.' })
+      expect(single.revisions.map(item => item.id)).toEqual([after])
+      expect((await createWebDataSource(single).readSource('orders', 'src/orders.ts', after)).source).toBe(newSource)
+    } else {
+      // Naming the newer commit as the start still exports one comparison, from the older commit to the newer.
+      const boot = await publish(root, { from: after, revision: before })
+      expectNoWork(boot)
+      expect(boot.comparison?.from?.id).toBe(before)
+      expect(boot.revision?.id).toBe(after)
+      expect(boot.revisions.map(item => item.id)).toEqual([after, before])
+      expect(boot.delivery.kind === 'published' && boot.delivery.views.length).toBe(3)
+      expect(boot.comparison?.components.orders).toMatchObject({ status: 'modified', files: [{ status: 'modified', additions: 1, deletions: 1 }] })
+      const data = createWebDataSource(boot)
+      expect((await data.readWorld(after)).comparison).toBeUndefined()
+      expect((await data.readSource('orders', 'src/orders.ts', before)).source).toBe(oldSource)
+      const opened = openWebBoot(boot, { search: `?revision=${before}` })
+      expect(opened.comparison).toBeUndefined()
+      expect(opened.revision?.id).toBe(before)
+      await expect(data.readWorld()).rejects.toThrow()
+      await expect(data.readWorld('unbundled')).rejects.toThrow()
+    }
     expect(await git('rev-parse', 'HEAD')).toBe(before)
     expect(await readFile(path.join(root, 'src/orders.ts'), 'utf8')).toContain('localOnly')
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
-test.concurrent('superproject export reads slice-prefixed sources and compares multi-repo <project>=<commit> tuples', async () => {
+test.each(['working tree', 'multi-repo <project>=<commit> comparison'])('superproject export reads slice-prefixed sources for %s', async mode => {
   const workspace = await mkdtemp(path.join(os.tmpdir(), 'groma-export-super-'))
   const gitIn = async (cwd: string, ...args: string[]) => {
     const process = Bun.spawn(
@@ -178,15 +183,18 @@ test.concurrent('superproject export reads slice-prefixed sources and compares m
       (async () => { await gitIn(hub, 'init', '--quiet'); await gitIn(hub, 'config', 'core.autocrlf', 'false'); return commitAll(hub, 'Hub v1') })(),
     ])
 
-    // Working-tree export on a superproject resolves slice-prefixed source files.
-    const liveExport = await publish(hub)
-    expectNoWork(liveExport)
-    const liveData = createWebDataSource(liveExport)
-    expect((await liveData.readSource('first::orders', 'first/src/orders.ts')).source).toBe(firstBeforeSource)
+    if (mode === 'working tree') {
+      // Working-tree export on a superproject resolves slice-prefixed source files.
+      const liveExport = await publish(hub)
+      expectNoWork(liveExport)
+      const liveData = createWebDataSource(liveExport)
+      expect((await liveData.readSource('first::orders', 'first/src/orders.ts')).source).toBe(firstBeforeSource)
 
-    // Independent sibling repositories reject bare single-commit --revision flags with clear guidance.
-    await expect(exportWebViewer(hub, path.join(workspace, 'bad-site'), { revision: 'HEAD' }))
-      .rejects.toThrow('<project>=<commit>')
+      // Independent sibling repositories reject bare single-commit --revision flags with clear guidance.
+      await expect(exportWebViewer(hub, path.join(workspace, 'bad-site'), { revision: 'HEAD' }))
+        .rejects.toThrow('<project>=<commit>')
+      return
+    }
 
     // Advance first, second, and cross-repo relationships in hub.
     const firstAfterSource = 'export const firstOrdersV2 = true\n'

@@ -85,6 +85,9 @@ test('central records own changes, history and source reads only in the selected
     await rm(path.join(a.source, 'src'), { recursive: true })
     await symlink(path.join(b.source, 'src'), path.join(a.source, 'src'), 'junction')
     expect(await outline()).toEqual([])
+    // Missing references can still be virtual, but their parent must stay in this project.
+    await rm(path.join(b.source, 'src/orders.ts'))
+    expect(await outline()).toEqual([])
     await symlink(b.source, path.join(a.source, 'linked'), 'junction')
     await expect(readSourceTexts(data, ['linked/other.ts'])).rejects.toThrow('outside checkout')
   } finally { await rm(dir, { recursive: true, force: true }) }

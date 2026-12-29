@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- Scanner outlines accept virtual files from project metadata and reject references that resolve outside the selected checkout, including through directory links.
 - The Windows browser now opens projects under short directory names such as `RUNNER~1` while still rejecting linked paths.
 - On Windows, status callbacks can use the shell supplied by Git for Windows when `sh` is missing from `PATH`. Linked worktree reads avoid repeated Git executable searches and extra launcher processes.
 

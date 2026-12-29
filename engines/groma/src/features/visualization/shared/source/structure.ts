@@ -1,4 +1,4 @@
-import { realpath } from 'node:fs/promises'
+import { lstat, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { inside, scanSource } from '../../../../../../../shared/external-storage.ts'
 import type { CodeFile, SourceReference } from '@groma/scanner'
@@ -57,6 +57,26 @@ export async function readCodeStructure(
   return withSourceRevision(repositoryRoot, revision, load)
 }
 
+// A scanner can outline a virtual file using metadata alone. Check its nearest
+// existing ancestor, including dangling links, before forwarding the reference.
+async function insideSnapshot(root: string, file: string): Promise<boolean> {
+  if (path.isAbsolute(file) || file.split(/[\\/]/).includes('..')) return false
+  let current = path.resolve(root, file)
+  if (!inside(root, current)) return false
+  while (path.relative(root, current)) {
+    try {
+      await lstat(current)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false
+      current = path.dirname(current)
+      continue
+    }
+    const target = await realpath(current).catch(() => undefined)
+    return target !== undefined && inside(root, target)
+  }
+  return true
+}
+
 /** Installed scanners belong to the repository; their source input can be an already-open Git snapshot. */
 export async function readSnapshotCodeStructure(
   repositoryRoot: string,
@@ -73,14 +93,10 @@ export async function readSnapshotCodeStructure(
     .filter((module): module is FoundScannerModule => module.status === 'found')
   const candidates = outlineRequests(element.code, new Set(modules.map(module => module.id)))
   if (!candidates.length) return []
-  // A saved Code reference can outlive its file or now point through a junction.
-  // Outline hooks may open it directly, independently of the scanner input list.
   const source = scanSource(snapshotRoot)
   const physical = await realpath(source)
   const requests = (await Promise.all(candidates.map(async request => {
-    const { file } = request.reference
-    const target = await realpath(path.join(source, file)).catch(() => undefined)
-    return target && inside(physical, target) ? request : undefined
+    return await insideSnapshot(physical, request.reference.file) ? request : undefined
   }))).filter(request => request !== undefined)
   const order = requests.map(request => request.reference.file)
   const config = await readGromaConfig(repositoryRoot)
