@@ -8,6 +8,10 @@
 
 - Manage one or more Git checkouts from a [central workspace](../guides/EXTERNAL-STORAGE.md) with branch-independent records and architecture maps. Select repositories in the local browser, reconnect moved checkouts by key and transfer verified copies without deleting original records.
 
+### Fixed
+
+- On Windows, status callbacks can use the shell supplied by Git for Windows when `sh` is missing from `PATH`. Linked worktree reads avoid repeated Git executable searches and extra launcher processes.
+
 ## v1.1.0 - 2026-12-29
 
 ### Added

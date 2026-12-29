@@ -1,16 +1,26 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+// A worktree scan can run hundreds of queries. Cache only the standard installation,
+// never a custom command, a missing executable or the result of a Git query.
+let windowsGit: { search: string; executable: string } | undefined;
+
 // The standard Git for Windows launcher starts another process for every query.
 // Use its adjacent binary for local plumbing only. Respect custom PATH entries,
 // and leave operations needing the launcher's shell, hooks or credentials alone.
 export function localGit(): string {
 	if (process.platform !== "win32" || !process.env.ProgramFiles) return "git";
+	const search = JSON.stringify([process.env.ProgramFiles, process.env.PATH, process.env.PATHEXT, process.cwd()]);
+	if (windowsGit?.search === search && existsSync(windowsGit.executable)) return windowsGit.executable;
+	windowsGit = undefined;
 	const installation = join(process.env.ProgramFiles, "Git");
-	const launcher = Bun.which("git");
-	if (launcher?.toLowerCase() !== join(installation, "cmd", "git.exe").toLowerCase()) return "git";
 	const executable = join(installation, "mingw64", "bin", "git.exe");
-	return existsSync(executable) ? executable : "git";
+	const selected = Bun.which("git", { PATH: process.env.PATH })?.toLowerCase();
+	const launcher = join(installation, "cmd", "git.exe");
+	if (selected !== launcher.toLowerCase() && selected !== executable.toLowerCase()) return "git";
+	if (!existsSync(executable)) return "git";
+	windowsGit = { search, executable };
+	return executable;
 }
 
 /** Probe or initialize a checkout without forwarding command output to the UI. */

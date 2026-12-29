@@ -1,5 +1,15 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { spawn } from "bun";
+
+// Git for Windows normally adds only Git\cmd to PowerShell's PATH.
+function callbackShell(): string {
+	if (process.platform !== "win32" || !process.env.ProgramFiles || Bun.which("sh", { PATH: process.env.PATH }))
+		return "sh";
+	const shell = join(process.env.ProgramFiles, "Git", "bin", "sh.exe");
+	return existsSync(shell) ? shell : "sh";
+}
 
 export class StatusCommandConflict extends Error {
 	constructor(readonly revision: string) {
@@ -55,7 +65,7 @@ export async function executeStatusCallback(options: StatusCallbackOptions): Pro
 		};
 
 		const proc = spawn({
-			cmd: ["sh", "-c", command],
+			cmd: [callbackShell(), "-c", command],
 			cwd,
 			env,
 			stdout: "pipe",
