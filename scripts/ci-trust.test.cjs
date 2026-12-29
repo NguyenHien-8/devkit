@@ -135,7 +135,15 @@ it("reserves release write access for explicit publication after every build and
 	for (const job of [version, build, assets]) assert.ok(!job.permissions || job.permissions.contents === "read");
 	assert.equal(build.needs, "version");
 	assert.equal(assets.needs, "build");
-	assert.equal(publish.needs, "assets");
+	assert.deepEqual(publish.needs, ["version", "assets"]);
+	const checkout = version.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+	assert.match(checkout.with.ref, /^\$\{\{ github\.sha \}\}$/);
+	const validation = version.steps.find((step) => step.id === "version");
+	assert.match(validation.run, /node scripts\/release-notes\.cjs "\$GITHUB_REF_NAME"/);
+	const publication = publish.steps.find((step) => step.env?.GH_TOKEN);
+	assert.match(publication.env.NOTES, /^\$\{\{ needs\.version\.outputs\.notes \}\}$/);
+	assert.match(publication.run, /-F body=@/);
+	assert.doesNotMatch(publication.run, /generate_release_notes/);
 	assert.equal(publish.permissions.contents, "write");
 	assert.equal(publish.if, "inputs.mode == 'publish' && github.ref_type == 'tag'");
 	const signing = build.steps.findIndex((step) => step.run?.includes("sign-macos.sh"));

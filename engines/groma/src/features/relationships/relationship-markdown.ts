@@ -1,3 +1,4 @@
+import { architectureRootOf } from '../../infrastructure/architecture-location.ts'
 import {
   collectNodes,
   nodeText,
@@ -67,7 +68,7 @@ function endpoint(
   // A link into the architecture folder names a concept. Any other link names a source file, which may have no owner
   // until the next scan, for example after a detach. The rows of a superproject also outlive a concept, in any project:
   // it can be gone, or a draft plans it since.
-  const architectureRoot = filename.split('/')[0]
+  const architectureRoot = architectureRootOf(filename)
   const isSuperprojectRoot = filename === `${architectureRoot}/relationships.md`
   if (resolved === null || (!isSuperprojectRoot && resolved.startsWith(`${architectureRoot}/`))) {
     invalid('UNKNOWN_RELATIONSHIP_TARGET', filename, `endpoint "${resolved}" names no architecture concept`)

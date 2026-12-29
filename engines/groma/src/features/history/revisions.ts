@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
+import { gromaDirectories } from '../../infrastructure/architecture-location.ts'
 import { directoryIdentity, type ProjectTree } from '../workspaces/project-discovery.ts'
 import { superprojectTreeIfConfigured } from '../workspaces/supergraph.ts'
 
@@ -194,9 +194,7 @@ export async function trackedSuperprojectHistoryPaths(
   const rootDir = (await directoryIdentity(repositoryRoot))?.canonicalRoot ?? path.resolve(repositoryRoot)
   const headTree = await listGitTreeEntries(repositoryRoot, 'HEAD')
   const gitlinks = headTree.gitlinks.map(entry => entry.path)
-  const paths: string[] = []
-  const rootFs = GromaFileSystem.find(repositoryRoot)
-  if (rootFs !== undefined) paths.push(rootFs.directory)
+  const paths: string[] = [...gromaDirectories]
 
   for (const project of tree.allProjects) {
     const trackedPath = trackedMountedProjectPath(rootDir, project, gitlinks, headTree.blobs)
@@ -213,7 +211,7 @@ export async function trackedSuperprojectHistoryPaths(
 export async function listGromaRevisions(repositoryRoot: string): Promise<GitRevision[]> {
   const superTree = await superprojectTreeIfConfigured(repositoryRoot)
   const paths = superTree === undefined
-    ? [GromaFileSystem.open(repositoryRoot).directory]
+    ? [...gromaDirectories]
     : await trackedSuperprojectHistoryPaths(repositoryRoot, superTree)
   return paths === undefined ? [] : readRevisionLog(repositoryRoot, paths)
 }

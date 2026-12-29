@@ -10,7 +10,7 @@ import { stepsSection } from '../relationships/flow-authoring.ts'
 import { resolveFlows, type FlowResolutionModel } from '../relationships/flow-model.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { parsedDocument, replaceLeadProse, type TagChanges, withDescription, withTags, withTitle } from '../okf/markdown-emitter.ts'
-import { kebabCase, requireText } from '../../shared/naming.ts'
+import { isArchitectureId, kebabCase, requireText } from '../../shared/naming.ts'
 import { FLOW_TYPE, isConcept, requireConceptType } from '../okf/okf-profile.ts'
 import type { ProjectTree } from './project-discovery.ts'
 import { sliceQualifiedFile, sliceQualifiedId } from './supergraph-id.ts'
@@ -32,7 +32,7 @@ import type {
 const STEPS_HEADING = '## Steps'
 
 export function hasSuperprojectFlow(repositoryRoot: string, id: string): boolean {
-  return GromaFileSystem.find(repositoryRoot)?.exists(`flows/${id}.md`) === true
+  return isArchitectureId(id) && GromaFileSystem.find(repositoryRoot)?.exists(`flows/${id}.md`) === true
 }
 
 /** What the drafts of a combined map only plan, addressed as the links of one superproject address what exists. Only flows of groma 1.0.0 lead there. */

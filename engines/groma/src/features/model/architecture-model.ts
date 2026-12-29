@@ -1,3 +1,4 @@
+import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
 import { deepFreeze, compareStrings } from '../../shared/values.ts'
 import path from 'node:path'
 import { elementOverview } from '../okf/architecture-markdown.ts'
@@ -270,11 +271,6 @@ function validateContainment(
       )
     }
   }
-}
-
-/** The path below the Groma directory, whichever of groma/ or .groma/ holds it. */
-function relativeToGromaRoot(sourceFilename: string): string {
-  return sourceFilename.split('/').slice(1).join('/')
 }
 
 function validateElementLocation(element: ArchitectureElement): void {

@@ -212,7 +212,7 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     .command('init')
     .description('Initialize this repository for DevKit Architecture')
     .argument('[project-name]', 'project name')
-    .option('--directory <directory>', 'groma or .groma')
+    .option('--directory <directory>', 'groma, .groma or docs/architecture/groma')
     .action(async (projectName: string | undefined, options) => {
       await initializeProject(projectName, options.directory)
     })

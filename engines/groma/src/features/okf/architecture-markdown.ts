@@ -1,3 +1,4 @@
+import { architectureRootOf } from '../../infrastructure/architecture-location.ts'
 import path from 'node:path'
 
 import { createMarkdownParser } from 'comark'
@@ -95,7 +96,7 @@ export function relationshipTargetFilename(sourceFilename: string, href: unknown
     || decodedHref.startsWith('//')
     || /^[a-z][a-z\d+.-]*:/i.test(decodedHref)
   ) return null
-  const base = decodedHref.startsWith('/') ? sourceFilename.split('/')[0]! : path.posix.dirname(sourceFilename)
+  const base = decodedHref.startsWith('/') ? architectureRootOf(sourceFilename) : path.posix.dirname(sourceFilename)
   return path.posix.join(base, decodedHref)
 }
 

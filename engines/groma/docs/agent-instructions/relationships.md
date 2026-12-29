@@ -93,7 +93,7 @@ To, and Action columns and links each endpoint to its C4 Markdown document.
 Type any text for an endpoint link: DevKit Architecture stores the element's title as the
 text and its ID as the link title, and keeps both current.
 Links resolve relative to that flow document, not the shell's working
-directory, and work the same under `groma/` and `.groma/`. Table order is
+directory, and work the same in all supported architecture directories. Table order is
 execution order, and each row must match an existing directed relationship.
 
 An endpoint link may name the element ID instead of the document path, and

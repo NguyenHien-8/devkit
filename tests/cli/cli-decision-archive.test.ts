@@ -657,7 +657,10 @@ describe("decision archive, restore and delete help and guides", () => {
 
 	it("is described in the shipped guides and in CLI-INSTRUCTIONS.md", async () => {
 		const recordsGuide = (await devkit("agent-instructions", "records")).stdout;
-		const cliInstructions = await readFile(join(import.meta.dir, "..", "..", "CLI-INSTRUCTIONS.md"), "utf8");
+		const cliInstructions = await readFile(
+			join(import.meta.dir, "..", "..", "docs", "guides", "CLI-INSTRUCTIONS.md"),
+			"utf8",
+		);
 
 		for (const guide of [recordsGuide, cliInstructions]) {
 			expect(guide).toContain("devkit decision archive decision-1");

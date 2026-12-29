@@ -1,3 +1,4 @@
+import { architectureRootOf } from '../../infrastructure/architecture-location.ts'
 import { isColorName } from '../../shared/colors.ts'
 import { isIconName } from '../../shared/icons.ts'
 import { firstFreeId, isArchitectureId, isReservedId, kebabCase } from '../../shared/naming.ts'
@@ -76,7 +77,7 @@ function refusedOn(surface: NamedPart, title: string, part: { kind: PartKind; ex
   if (!holdsNew(surface).includes(kind)) return `${title} is ${kindName(part)} and ${surface.title} is ${kindName(surface)}; ${surfaceRules[kind]}`
   if (surface.kind === 'group' && surface.parentId === null) return `the group ${surface.title} has no components yet, so the container of ${title} is unknown`
   // On a combined map the page belongs to one project and names the parts of all of them.
-  const isOwn = surface.sourceFilename === undefined || surface.sourceFilename.split('/')[0] === pageFilename.split('/')[0]
+  const isOwn = surface.sourceFilename === undefined || architectureRootOf(surface.sourceFilename) === architectureRootOf(pageFilename)
   return isOwn ? undefined : `${surface.title} belongs to another project; plan ${title} in a draft of that project`
 }
 

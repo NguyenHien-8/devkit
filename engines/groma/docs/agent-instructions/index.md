@@ -6,7 +6,7 @@ source before curating. A scan supplies evidence and initial placement; it
 does not settle the architecture.
 
 DevKit Architecture stores this repository's architecture as Markdown in the selected
-`groma/` or `.groma/` directory, written `<groma-root>` in these guides. Change
+`groma/`, `.groma/` or `docs/architecture/groma/` directory, written `<groma-root>` in these guides. Change
 that architecture only through the `devkit architecture` CLI.
 
 Outside an interactive terminal, `devkit architecture view` prints the map as plain text.

@@ -1,3 +1,4 @@
+import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
 import { collectNodes, elementOverview, nodeText, relationshipTargetFilename, tableHeaderNames } from '../okf/architecture-markdown.ts'
 import { ArchitectureModelError, tagsOf } from '../model/architecture-model.ts'
 import { requireGromaMapping } from '../okf/okf-profile.ts'
@@ -94,7 +95,7 @@ function flowId(document: ArchitectureDocument, ids: Set<string>): string {
   if (!isArchitectureId(id)) invalid(document, 'groma.id must be lowercase kebab-case')
   if (ids.has(id)) invalid(document, `duplicate id "${id}"`)
   ids.add(id)
-  if (document.sourceFilename.split('/').slice(1).join('/') !== `flows/${id}.md`) {
+  if (relativeToGromaRoot(document.sourceFilename) !== `flows/${id}.md`) {
     invalid(document, `flow must be stored at flows/${id}.md`)
   }
   if (Object.keys(groma).some(field => field !== 'id')) invalid(document, 'flow groma mapping only supports id')

@@ -4,14 +4,14 @@ import { statSync, watch } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 
-import { gromaDirectories } from '../../../infrastructure/groma-filesystem.ts'
+import { gromaDirectories } from '../../../infrastructure/architecture-location.ts'
 import type { ScannerRegistry, ScanBatch, ScanEvent } from './registry.ts'
 
 const SETTLE_MS = 150
 
 /** Top-level folders no scan reads: Git's and Groma's own, and node_modules while Git's ignore rules apply. */
-function skippedRoots(useGitignore: boolean): Set<string> {
-  return new Set(['.git', ...gromaDirectories, ...(useGitignore ? ['node_modules'] : [])])
+function skippedRoots(useGitignore: boolean): string[] {
+  return ['.git', ...gromaDirectories, ...(useGitignore ? ['node_modules'] : [])]
 }
 
 /** Whether a relative path leads out of the directory it starts from. A name such as `..notes` stays inside. */
@@ -69,11 +69,11 @@ export function repositoryFile(root: string, eventPath: string): string | undefi
 }
 
 /** Subscribes to changes below the root. The listener receives repository files only: see `repositoryFile`. */
-async function subscribeSources(root: string, skipped: Set<string>, listener: (error: Error | null, files: string[]) => void) {
+async function subscribeSources(root: string, skipped: string[], listener: (error: Error | null, files: string[]) => void) {
   if (process.platform !== 'win32') {
     return subscribe(root, (error, events) => {
       listener(error, events.map(event => repositoryFile(root, event.path)).filter(file => file !== undefined))
-    }, { ignore: [...skipped] })
+    }, { ignore: skipped })
   }
 
   // Bun's Windows fs.watch registers ReadDirectoryChangesW before returning.
@@ -83,7 +83,7 @@ async function subscribeSources(root: string, skipped: Set<string>, listener: (e
     // A change without a name, or with an empty one, names no file.
     if (!filename) return
     const file = filename.split(path.sep).join('/')
-    if (!skipped.has(file.split('/')[0]!)) listener(null, [file])
+    if (!skipped.some(dir => file === dir || file.startsWith(dir + '/'))) listener(null, [file])
   })
   watcher.on('error', error => listener(error, []))
   return {

@@ -79,7 +79,7 @@ readability or add abstractions for possible future needs.
   `task list --labels` are not mutations and keep their spelling. New task and draft list fields go in
   `TASK_LIST_FIELDS` in `src/features/tasks/cli/edit-options.ts` (labels keep their own checks; see its comment). Name a new field in the edit help
   (`EDIT_LIST_MUTATION_NOTE` in `src/features/tasks/cli/edit.ts`), `src/features/agent-instructions/guides/cli-instructions/records.md`, and the list paragraph in
-  `CLI-INSTRUCTIONS.md`.
+  `docs/guides/CLI-INSTRUCTIONS.md`.
 - Task state remains human-readable Markdown. Use product commands for semantic mutations, preserve supported data
   behavior, and follow the manifesto's identity, review, and recovery rules. Those existing requirements are in scope;
   do not treat them as speculative safeguards.
@@ -211,12 +211,11 @@ whole description.
 
 ### Releases
 
-1. Merge the reviewed changes after required CI checks pass and the required approval for the target branch is given.
-2. Create and publish a GitHub Release from the merged commit with a new `vMAJOR.MINOR.PATCH` tag.
-3. Monitor the Release workflow until all six standalone executables and SHA256SUMS are attached to the GitHub Release.
-   The workflow embeds the tag version in the binaries and keeps the root package private.
-
-Do not manually bump the root `package.json` version or start a release with a raw tag push.
+Follow [changelog conventions](CONTRIBUTING.md#changelog-and-release-preparation)
+and the [release procedure](docs/development/DEVELOPMENT.md#publishing-steps).
+Only an approved version tag matching the reviewed package and changelog can
+be published through the release workflow. Never manually bump the root package
+version, publish a draft by hand or move an existing tag.
 
 <!-- DEVKIT GUIDELINES START -->
 <!-- devkit-instructions-version: 2.0.0 -->
@@ -229,7 +228,7 @@ This project uses DevKit for tasks (plans, acceptance criteria, Q&A), drafts, mi
 <!-- DEVKIT GUIDELINES END -->
 
 <!-- groma:start -->
-<!-- groma-instructions-version: 2.2.0 -->
+<!-- groma-instructions-version: 2.2.1 -->
 ## DevKit Architecture
 
 This map covers the project's parts, files, connections, and flows. It can be incomplete or out of date; then the code is right.
@@ -239,5 +238,5 @@ This map covers the project's parts, files, connections, and flows. It can be in
 - Open a listed part, group, or flow with `devkit architecture view <id>`. Use `devkit architecture view <id> --markdown` for the full record.
 - See a file's part and connections with `devkit architecture view <path>`.
 - Skip it for local edits in known files or unrelated work.
-- Change `groma/` only with DevKit architecture commands (see `devkit architecture agent-instructions`).
+- Change architecture records in `groma/`, `.groma/` or `docs/architecture/groma/` only with DevKit architecture commands (see `devkit architecture agent-instructions`).
 <!-- groma:end -->

@@ -86,8 +86,8 @@ Download the DevKit executable for your OS and CPU from [GitHub Releases](https:
 Verify its SHA-256 against the release's `SHA256SUMS` file. Rename it to `devkit` (Windows uses `devkit.exe`),
 make it executable with `chmod +x devkit` on Linux or macOS, and put it on your `PATH`.
 
-You can also [build from source](DEVELOPMENT.md) with `bun install --linker=isolated` and `bun run build`.
-The executable is in `dist/`. On macOS, choose `devkit-bun-darwin-arm64` for Apple Silicon or `devkit-bun-darwin-x64` for Intel. For [Nix](DEVELOPMENT.md#nix-packaging), try `nix run github:NguyenHien-8/devkit#devkit -- --version`.
+You can also [build from source](docs/development/DEVELOPMENT.md) with `bun install --linker=isolated` and `bun run build`.
+The executable is in `dist/`. On macOS, choose `devkit-bun-darwin-arm64` for Apple Silicon or `devkit-bun-darwin-x64` for Intel. For [Nix](docs/development/DEVELOPMENT.md#nix-packaging), try `nix run github:NguyenHien-8/devkit#devkit -- --version`.
 
 Run `devkit --version` to check the installed version. DevKit 1.0.0 tracks the project data format separately.
 
@@ -104,7 +104,7 @@ devkit browser
 devkit init "Personal Planning" --no-git
 ```
 
-For an existing project, [back up and review the data upgrade steps](CLI-INSTRUCTIONS.md#opening-an-existing-project) before the first project command. Then run `devkit init` to install any missing agent instructions. It asks before adding a DevKit section to `AGENTS.md` and an existing `CLAUDE.md`. Scripted runs install by default. Use `--no-agent-instructions` to skip new sections.
+For an existing project, [back up and review the data upgrade steps](docs/guides/CLI-INSTRUCTIONS.md#opening-an-existing-project) before the first project command. Then run `devkit init` to install any missing agent instructions. It asks before adding a DevKit section to `AGENTS.md` and an existing `CLAUDE.md`. Scripted runs install by default. Use `--no-agent-instructions` to skip new sections.
 
 DevKit refreshes outdated sections during a data upgrade, when you open the terminal or web interface, and on `devkit init`. If you manage your own instructions, you can remove the section. Only `devkit init` can add it back. Humans can run `devkit instructions` to read the built-in guides.
 
@@ -211,11 +211,11 @@ The CLI, TUI, and Web UI read the same records across branches and linked Git wo
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `checkActiveBranches` | `true` | Include local branches and uncommitted changes from linked Git worktrees. Set to `false` to show only the current checkout. A few edits [still check other local branches](CLI-INSTRUCTIONS.md#branch-visibility-and-concurrent-edits). |
+| `checkActiveBranches` | `true` | Include local branches and uncommitted changes from linked Git worktrees. Set to `false` to show only the current checkout. A few edits [still check other local branches](docs/guides/CLI-INSTRUCTIONS.md#branch-visibility-and-concurrent-edits). |
 | `activeBranchDays` | `0` | Include all branch tips. A positive number limits older branches while keeping open worktrees visible. |
 | `remoteOperations` | `true` | Include fetched `origin` branches when branch checks are on. Set to `false` for strictly local operation. |
 
-Status, assignees, and labels track their own update times so edits on different branches merge cleanly. See [branch visibility and concurrent edits](CLI-INSTRUCTIONS.md#branch-visibility-and-concurrent-edits) for takeover confirmations (`--take-over`) and locking rules.
+Status, assignees, and labels track their own update times so edits on different branches merge cleanly. See [branch visibility and concurrent edits](docs/guides/CLI-INSTRUCTIONS.md#branch-visibility-and-concurrent-edits) for takeover confirmations (`--take-over`) and locking rules.
 
 ### Definition of Done defaults
 
@@ -232,13 +232,9 @@ Every new task inherits these checks by default (add more with `--dod` or skip d
 
 ### Documentation & guides
 
-| Guide | What it covers |
-| --- | --- |
-| **[CLI-INSTRUCTIONS.md](CLI-INSTRUCTIONS.md)** | Full CLI command reference, JSON output, document adoption, and cross-branch rules |
-| **[ADVANCED-CONFIG.md](ADVANCED-CONFIG.md)** | All configuration keys, defaults, custom folders, and workflow options |
-| **[MANIFESTO.md](MANIFESTO.md)** | Why task management belongs in Git as plain Markdown |
-| **[DEVELOPMENT.md](DEVELOPMENT.md)** | Building from source, running tests, and contributing to DevKit |
-| **[Running as a Service](devkit/docs/doc-003%20-%20Running-DevKit-Browser-as-a-Service.md)** | Keeping `devkit browser` running automatically in the background |
+Use the [documentation index](docs/README.md) for the CLI, configuration,
+[architecture map](docs/architecture/README.md) and contributor guides.
+See [release history](CHANGELOG.md) for changes by major version.
 
 ## Contributing and attribution
 

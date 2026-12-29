@@ -240,8 +240,8 @@ async function copyGromaBundleIfPresent(sourceRoot: string, destinationRoot: str
   if (fs === undefined) return
   const targetDir = path.join(destinationRoot, fs.directory)
   if (existsSync(targetDir)) return
-  await mkdir(destinationRoot, { recursive: true })
-  await cp(path.join(sourceRoot, fs.directory), targetDir, { recursive: true })
+  await mkdir(path.dirname(targetDir), { recursive: true })
+  await cp(fs.absolute(), targetDir, { recursive: true })
 }
 
 function assertKnownSpecProjects(entries: ReadonlyMap<string, string>, tree: ProjectTree): void {
