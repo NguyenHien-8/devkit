@@ -252,6 +252,7 @@ function directoryField(directory: GromaDirectory | undefined): string {
   return '<fieldset><legend>Architecture folder</legend><div class="directories">'
     + '<label class="directory"><input type="radio" name="directory" value="groma" checked>groma/</label>'
     + '<label class="directory"><input type="radio" name="directory" value=".groma">.groma/</label>'
+    + '<label class="directory"><input type="radio" name="directory" value="docs/architecture/groma">docs/architecture/groma/</label>'
     + '</div></fieldset>'
 }
 

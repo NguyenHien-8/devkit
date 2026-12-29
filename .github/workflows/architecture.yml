@@ -107,7 +107,7 @@ jobs:
         with:
           node-version: 26.13.1
       - name: Install checksum-verified Bun
-        run: node scripts/prepare-bun-runtime.cjs
+        run: node scripts/build/prepare-bun-runtime.cjs
       - name: Export the committed map and live board
         run: |
           bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
@@ -186,7 +186,7 @@ jobs:
           node-version: 26.13.1
       - name: Install checksum-verified Bun
         if: steps.pull.outputs.number != ''
-        run: node scripts/prepare-bun-runtime.cjs
+        run: node scripts/build/prepare-bun-runtime.cjs
       - name: Export committed architecture
         if: steps.pull.outputs.number != ''
         env:
@@ -235,7 +235,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PAGES_ARTIFACT: ${{ runner.temp }}/devkit-pages-artifact
-        run: node scripts/publish-pages.mjs store
+        run: node scripts/pages/publish-pages.mjs store
 
       - uses: actions/upload-pages-artifact@v5.0.0
         if: steps.store.outputs.site != ''
@@ -256,7 +256,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PAGE_URL: ${{ steps.deploy.outputs.page_url }}
           PAGES_ARTIFACT: ${{ runner.temp }}/devkit-pages-artifact
-        run: node scripts/publish-pages.mjs comment
+        run: node scripts/pages/publish-pages.mjs comment
 
   publish-comparison:
     needs: compare

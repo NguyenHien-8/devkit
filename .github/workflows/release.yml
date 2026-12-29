@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      notes: ${{ steps.version.outputs.notes }}
     steps:
       - &secure-tls
         name: Exclude compromised certificate trust before networking
@@ -103,6 +104,11 @@ jobs:
             signed|publish) [[ "$GITHUB_REF" == "refs/tags/v$version" ]] ;;
             *) exit 1 ;;
           esac
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+            node scripts/release/release-notes.cjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+            echo "notes=$(base64 -w0 "$RUNNER_TEMP/notes.md")" >> "$GITHUB_OUTPUT"
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   build:
@@ -140,7 +146,7 @@ jobs:
         with:
           node-version: 26.13.1
       - name: Install checksum-verified Bun
-        run: node scripts/prepare-bun-runtime.cjs "${{ matrix.target }}"
+        run: node scripts/build/prepare-bun-runtime.cjs "${{ matrix.target }}"
       - uses: actions/cache@v6.1.0
         id: cache
         with:
@@ -157,7 +163,7 @@ jobs:
           DEVKIT_BUILD_VERSION="$VERSION" \
             DEVKIT_BUILD_TARGET="${{ matrix.target }}" \
             DEVKIT_BUILD_OUTFILE="dist/${{ env.BIN }}" \
-            bun scripts/build.ts
+            bun scripts/build/build.ts
       - name: Make binary executable (non-Windows)
         if: ${{ !contains(matrix.target,'windows') }}
         run: chmod +x "dist/${{ env.BIN }}"
@@ -169,10 +175,10 @@ jobs:
           APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
           APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
-        run: bash scripts/sign-macos.sh "dist/$BIN"
+        run: bash scripts/release/sign-macos.sh "dist/$BIN"
         shell: bash
       - name: Smoke-test release binary
-        run: bun scripts/smoke-compiled-build.ts "dist/$BIN" "$VERSION"
+        run: bun scripts/build/tests/smoke-compiled-build.ts "dist/$BIN" "$VERSION"
         shell: bash
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -207,7 +213,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: assets
+    needs: [version, assets]
     if: inputs.mode == 'publish' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     concurrency: devkit-release-${{ github.ref }}
@@ -225,6 +231,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          NOTES: ${{ needs.version.outputs.notes }}
         shell: bash
         run: |
           set -euo pipefail
@@ -233,6 +240,8 @@ jobs:
             [[ "$(gh api "$repo/commits/$TAG" --jq .sha)" == "$GITHUB_SHA" ]]
           }
           verify_tag
+          printf '%s' "$NOTES" | base64 --decode > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
           files=(devkit-bun-{linux,darwin}-{x64,arm64} devkit-bun-windows-{x64,arm64}.exe)
           sha256sum --binary "${files[@]}" > expected
           diff -u SHA256SUMS expected
@@ -240,15 +249,15 @@ jobs:
           sha256sum --binary SHA256SUMS >> expected
           sort -o expected expected
           id=$(gh api -X POST "$repo/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" -f name="DevKit $TAG" \
-            -F draft=true -F generate_release_notes=true --jq .id)
+            -F draft=true -F body=@"$RUNNER_TEMP/notes.md" --jq .id)
           [[ "$id" =~ ^[0-9]+$ ]]
           for file in "${files[@]}"; do
             curl --fail --silent --show-error --output /dev/null \
               -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' \
               --data-binary "@$file" "https://uploads.github.com/$repo/releases/$id/assets?name=$file"
           done
-          gh api "$repo/releases/$id" | jq -er --arg tag "$TAG" '
-            select(.draft and .tag_name == $tag and (.assets | length == 7)) |
+          gh api "$repo/releases/$id" | jq -er --arg tag "$TAG" --rawfile notes "$RUNNER_TEMP/notes.md" '
+            select(.draft and .tag_name == $tag and .body == $notes and (.assets | length == 7)) |
             .assets[] | select(.state == "uploaded" and .size > 0) |
             (.digest | capture("^sha256:(?<hash>[0-9a-f]{64})$").hash) + " *" + .name
           ' | sort > uploaded

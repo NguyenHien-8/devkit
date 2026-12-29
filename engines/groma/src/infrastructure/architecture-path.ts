@@ -1,3 +1,4 @@
+import { relativeToGromaRoot } from './architecture-location.ts'
 import type { C4Kind } from '../features/model/types.ts'
 
 function posixDirname(filename: string): string {
@@ -32,7 +33,7 @@ export function draftRecordPath(root: string, id: string): string {
 
 /** A system stored under externals/ is outside the architecture boundary. */
 export function isExternalPath(sourceFilename: string): boolean {
-  return sourceFilename.split('/')[1] === 'externals'
+  return relativeToGromaRoot(sourceFilename).startsWith('externals/')
 }
 
 /** Names no element may take, since Markdown tooling reserves them. */

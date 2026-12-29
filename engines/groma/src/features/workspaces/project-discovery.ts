@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { readGromaConfig, updateGromaConfig, writeGromaConfig } from '../../infrastructure/config.ts'
+import { gromaDirectories } from '../../infrastructure/architecture-location.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { kebabCase } from '../../shared/naming.ts'
 import { loadProjectProfile } from './project-profile.ts'
@@ -87,7 +88,14 @@ export function findGromaRoot(startDir: string): string | undefined {
   const home = path.resolve(os.homedir())
   let current = path.resolve(startDir)
   for (;;) {
-    if (workspaceChildren(current)?.length || hasInitializedGromaMarker(current)) return current
+    if (workspaceChildren(current)?.length) return current
+    // The parent of a nested bundle also looks like a legacy project.
+    const insideLocation = gromaDirectories.some(dir => {
+      const parent = path.dirname(path.normalize(dir))
+      return parent !== '.' && current.endsWith(path.sep + parent)
+        && existsSync(path.join(current, path.basename(dir)))
+    })
+    if ((!insideLocation || existsSync(path.join(current, '.git'))) && hasInitializedGromaMarker(current)) return current
     if (existsSync(path.join(current, '.git'))) return undefined
     const parent = path.dirname(current)
     if (parent === current || parent === home) return undefined
@@ -313,7 +321,7 @@ export async function addConfiguredProjects(repositoryRoot: string, candidates: 
   let updatedList: string[] = []
   if (!existingFs.exists('config.json') && !existingFs.exists('scanners.json')) {
     updatedList = [...new Set(additions)]
-    await mkdir(path.join(root, 'groma'), { recursive: true })
+    await mkdir(existingFs.absolute(), { recursive: true })
     await writeGromaConfig(root, { scanners: [], workSources: [], projects: updatedList })
     return updatedList
   }

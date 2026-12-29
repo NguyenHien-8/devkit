@@ -205,6 +205,7 @@ export function createClackInitUi(): InitCommandUi {
       'Where should DevKit store the architecture?',
       [
         { label: 'groma/ (recommended)', value: 'groma', hint: 'Visible beside the source code' },
+        { label: 'docs/architecture/groma/', value: 'docs/architecture/groma', hint: 'Keep the map with the documentation' },
         { label: '.groma/', value: '.groma', hint: 'Hidden architecture directory' },
       ],
       accent,

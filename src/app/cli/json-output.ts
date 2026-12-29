@@ -35,7 +35,7 @@ import type { ListPage } from "../../shared/list-window.ts";
 
 /**
  * The `schemaVersion` every `--json` output prints. Removing, renaming or retyping a documented field, or
- * changing what it means, needs a new version; CLI-INSTRUCTIONS.md lists what changed since version 1.
+ * changing what it means, needs a new version; docs/guides/CLI-INSTRUCTIONS.md lists what changed since version 1.
  */
 export const JSON_SCHEMA_VERSION = 3;
 

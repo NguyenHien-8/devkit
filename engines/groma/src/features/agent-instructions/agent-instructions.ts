@@ -7,7 +7,7 @@ const instructionFiles = ['AGENTS.md', 'CLAUDE.md'] as const
 const managedBlockPattern = /^<!-- groma:start -->$.*?^<!-- groma:end -->$/gms
 
 // Bump only when the managed instructions change, independently of CLI releases.
-const instructionVersion = '2.2.0'
+const instructionVersion = '2.2.1'
 const managedAgentInstructions = `<!-- groma:start -->
 <!-- groma-instructions-version: ${instructionVersion} -->
 ## DevKit Architecture
@@ -19,7 +19,7 @@ This map covers the project's parts, files, connections, and flows. It can be in
 - Open a listed part, group, or flow with \`devkit architecture view <id>\`. Use \`devkit architecture view <id> --markdown\` for the full record.
 - See a file's part and connections with \`devkit architecture view <path>\`.
 - Skip it for local edits in known files or unrelated work.
-- Change \`groma/\` only with DevKit architecture commands (see \`devkit architecture agent-instructions\`).
+- Change architecture records in \`groma/\`, \`.groma/\` or \`docs/architecture/groma/\` only with DevKit architecture commands (see \`devkit architecture agent-instructions\`).
 <!-- groma:end -->`
 
 /** Printed above the guide index while the stored architecture is still an uncurated first scan. */
@@ -29,9 +29,12 @@ export const firstScanAgentNote = 'This architecture is still its first scan: no
 /** Guides printed by name; running the command without a name prints the index that routes to them. */
 export const agentGuideNames = ['draft', 'inspect', 'structure', 'describe', 'relationships', 'devkit'] as const
 
-function guideSource(name: string): string | URL {
+// Source runs and the engine build read the same guides, independently of the caller's working directory.
+export const agentGuideSourceDirectory = path.resolve(import.meta.dir, '../../../../../docs/architecture/agent-instructions')
+
+function guideSource(name: string): string {
   return compiledAsset('docs', 'agent-instructions', `${name}.md`)
-    ?? new URL(`../../../docs/agent-instructions/${name}.md`, import.meta.url)
+    ?? path.join(agentGuideSourceDirectory, `${name}.md`)
 }
 
 /** The index when no guide is named, a named guide's Markdown, or undefined for an unknown name. */

@@ -101,7 +101,7 @@ jobs:
         with:
           node-version: 26.13.1
       - name: Install checksum-verified Bun
-        run: node scripts/prepare-bun-runtime.cjs
+        run: node scripts/build/prepare-bun-runtime.cjs
       - uses: actions/cache@v6.1.0
         if: matrix.test_profile == 'full'
         id: cache
@@ -117,7 +117,7 @@ jobs:
             if: matrix.os == 'ubuntu-latest'
             run: |
               npm install --global --strict-ssl=true --cafile="$SSL_CERT_FILE" npm@12.2.3
-              node --test scripts/update-nix.test.cjs scripts/ci-trust.test.cjs scripts/publish-pages.test.mjs
+              bun run test:tooling
               bun run update-nix:ci
               git diff --exit-code -- bun.nix
           - name: Check types
@@ -127,7 +127,7 @@ jobs:
             run: bun run check
             if: matrix.test_profile == 'full'
           - name: Bundle CLI for integration tests
-            run: DEVKIT_BUILD_OUTDIR="$RUNNER_TEMP/devkit-test-cli" bun scripts/build.ts
+            run: DEVKIT_BUILD_OUTDIR="$RUNNER_TEMP/devkit-test-cli" bun scripts/build/build.ts
             shell: bash
       - name: Install Expect for interactive terminal tests
         if: matrix.test_profile == 'full'
@@ -141,7 +141,7 @@ jobs:
           DEVKIT_TEST_CLI_BUNDLE: ${{ runner.temp }}/devkit-test-cli/cli.js
         run: |
           # Ubuntu owns complete behavioral coverage. macOS and Windows focus on OS-sensitive contracts.
-          bun scripts/run-ci-tests.ts --profile=${{ matrix.test_profile }} --parallel=${{ matrix.test_workers }} --isolate --timeout=10000 --max-concurrency=${{ matrix.test_workers }} --reporter=junit --reporter-outfile=test-results.xml
+          bun scripts/ci/run-ci-tests.ts --profile=${{ matrix.test_profile }} --parallel=${{ matrix.test_workers }} --isolate --timeout=10000 --max-concurrency=${{ matrix.test_workers }} --reporter=junit --reporter-outfile=test-results.xml
         shell: bash
       - name: Verify archived file symlinks on Windows
         if: runner.os == 'Windows'
@@ -190,7 +190,7 @@ jobs:
         with:
           node-version: 26.13.1
       - name: Install checksum-verified Bun
-        run: node scripts/prepare-bun-runtime.cjs "${{ matrix.target }}"
+        run: node scripts/build/prepare-bun-runtime.cjs "${{ matrix.target }}"
       - uses: actions/cache@v6.1.0
         id: cache
         with:
@@ -208,25 +208,25 @@ jobs:
           DEVKIT_BUILD_VERSION="$VER" \
             DEVKIT_BUILD_TARGET="${{ matrix.target }}" \
             DEVKIT_BUILD_OUTFILE="$OUT" \
-            bun scripts/build.ts
+            bun scripts/build/build.ts
       - name: Smoke-test binary
         shell: bash
         run: |
           FILE="devkit-test${{ contains(matrix.target,'windows') && '.exe' || '' }}"
           VER="$(jq -r .version package.json)"
           chmod +x "$FILE"
-          bun scripts/smoke-compiled-build.ts "$FILE" "$VER"
+          bun scripts/build/tests/smoke-compiled-build.ts "$FILE" "$VER"
       - name: Test release signing with a temporary macOS identity
         if: runner.os == 'macOS'
         shell: bash
-        run: bash scripts/smoke-macos-signing.sh "devkit-test"
+        run: bash scripts/release/tests/smoke-macos-signing.sh "devkit-test"
       - name: Install Expect for compiled terminal tests
         if: matrix.target == 'bun-linux-x64'
         run: *install-expect
       - name: Run interactive TUI tests against compiled binary
         if: matrix.target == 'bun-linux-x64'
         shell: bash
-        run: TUI_TEST_CLI_RUNTIME= TUI_TEST_CLI_PATH="$PWD/devkit-test" bash scripts/run-tui-interactive-tests.sh
+        run: TUI_TEST_CLI_RUNTIME= TUI_TEST_CLI_PATH="$PWD/devkit-test" bash scripts/ci/run-tui-interactive-tests.sh
       - name: Upload compiled-binary interactive transcripts on failure
         if: failure() && matrix.target == 'bun-linux-x64'
         uses: actions/upload-artifact@v7.0.2

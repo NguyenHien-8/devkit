@@ -15,7 +15,7 @@ import {
 } from "../support/test-utils.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { getCandidatePackageNames } = require("../../scripts/resolveBinary.cjs");
+const { getCandidatePackageNames } = require("../../scripts/launcher/resolveBinary.cjs");
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 
 const isWindows = process.platform === "win32";
@@ -32,7 +32,7 @@ async function createLauncherDir(binaryContent?: string): Promise<string> {
 function runLauncher(dir: string, args: string[] = [], nodeArgs: string[] = []) {
 	// The published launcher has a Node shebang. Running it through the Bun test
 	// process can deadlock when a fixture executable exits via a Unix signal.
-	return spawnSync("node", [...nodeArgs, join(dir, "scripts", "cli.cjs"), ...args], {
+	return spawnSync("node", [...nodeArgs, join(dir, "scripts", "launcher", "cli.cjs"), ...args], {
 		encoding: "utf8",
 		timeout: 5000,
 	});
@@ -107,7 +107,7 @@ async function startSignalFixture(handledSignals: string[]) {
 }
 
 async function startLauncher(dir: string, args: string[]) {
-	const launcher = spawn("node", [join(dir, "scripts", "cli.cjs"), ...args], {
+	const launcher = spawn("node", [join(dir, "scripts", "launcher", "cli.cjs"), ...args], {
 		cwd: dir,
 		stdio: ["pipe", "pipe", "pipe"],
 		detached: true,

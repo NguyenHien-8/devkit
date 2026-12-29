@@ -2,7 +2,7 @@ import { subscribe } from '@parcel/watcher'
 import type { AsyncSubscription } from '@parcel/watcher'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, lstatSync } from 'node:fs'
 import type { Dirent } from 'node:fs'
 import {
   mkdir,
@@ -20,6 +20,7 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
 
+import { gromaDirectories } from './architecture-location.ts'
 import { OKF_VERSION } from '../features/okf/okf-profile.ts'
 
 type AccessMode = 'read' | 'write'
@@ -85,6 +86,7 @@ async function readRevision(filename: string): Promise<string | undefined> {
 async function markWrite(root: string): Promise<void> {
   const filename = revisionFile(root)
   const state = path.dirname(filename)
+  if (lstatSync(state, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('Unsafe architecture state directory')
   await mkdir(state, { recursive: true })
   const ignore = path.join(state, '.gitignore')
   if (!existsSync(ignore)) await writeFile(ignore, '*\n', { flag: 'wx' })
@@ -129,8 +131,6 @@ function indexFrontmatter(index: string): string {
   return frontmatterText || `okf_version: "${OKF_VERSION}"`
 }
 
-export const gromaDirectories = ['groma', '.groma'] as const
-
 /** The one sentence every command prints when the repository has no Groma directory. */
 export const NOT_INITIALIZED = 'DevKit Architecture is not initialized here. Run devkit architecture init.'
 
@@ -142,12 +142,24 @@ function isGromaDirectory(value: string): value is GromaDirectory {
 
 function selectedDirectory(repositoryRoot: string): GromaDirectory | undefined {
   const found = gromaDirectories.filter(directory => {
-    return existsSync(path.join(repositoryRoot, directory))
+    const location = path.join(repositoryRoot, directory)
+    try {
+      return lstatSync(location, { throwIfNoEntry: false }) !== undefined
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOTDIR') return false
+      throw error
+    }
   })
   if (found.length > 1) {
-    throw new Error('Both groma/ and .groma/ exist; keep one architecture directory')
+    throw new Error(`Both ${found.map(dir => dir + '/').join(' and ')} exist; keep one architecture directory`)
   }
   return found[0]
+}
+
+function checkRelative(relative: string): void {
+  if (relative && (/[\\:\0]/.test(relative) || relative.split('/').some(part => !part || part === '..' || part === '.'))) {
+    throw new Error(`Unsafe architecture path: ${relative}`)
+  }
 }
 
 export class GromaFileSystem {
@@ -157,6 +169,7 @@ export class GromaFileSystem {
   private constructor(repositoryRoot: string, directory: GromaDirectory) {
     this.repositoryRoot = path.resolve(repositoryRoot)
     this.directory = directory
+    this.absolute()
   }
 
   static find(repositoryRoot: string): GromaFileSystem | undefined {
@@ -187,12 +200,13 @@ export class GromaFileSystem {
       return new GromaFileSystem(root, existing)
     }
     if (requestedDirectory === undefined || !isGromaDirectory(requestedDirectory)) {
-      throw new Error('architecture directory must be groma or .groma')
+      throw new Error('architecture directory must be groma, .groma or docs/architecture/groma')
     }
     return new GromaFileSystem(root, requestedDirectory)
   }
 
   sourceFilename(relative = ''): string {
+    checkRelative(relative)
     return relative === ''
       ? this.directory
       : path.posix.join(this.directory, relative)
@@ -204,11 +218,20 @@ export class GromaFileSystem {
     if (!sourceFilename.startsWith(prefix)) {
       throw new Error(`${sourceFilename} is outside ${this.directory}/`)
     }
-    return sourceFilename.slice(prefix.length)
+    const relative = sourceFilename.slice(prefix.length)
+    checkRelative(relative)
+    return relative
   }
 
   absolute(relative = ''): string {
-    return path.join(this.repositoryRoot, this.directory, ...relative.split('/'))
+    let current = this.repositoryRoot
+    const location = this.sourceFilename(relative)
+    for (const part of location.split('/')) {
+      current = path.join(current, part)
+      const info = lstatSync(current, { throwIfNoEntry: false })
+      if (info?.isSymbolicLink()) throw new Error(`Unsafe architecture link: ${current}`)
+    }
+    return current
   }
 
   /** Protect a full write, including the reads that decide what it changes. */
@@ -227,6 +250,8 @@ export class GromaFileSystem {
     timeoutMs: number,
   ): Promise<T> {
     const held = access.getStore()
+    const selected = selectedDirectory(this.repositoryRoot)
+    if (selected !== undefined && selected !== this.directory) throw new Error('Architecture location changed; reopen the project')
     const absolute = this.absolute()
     let root = absolute
     if (!held?.has(absolute)) {

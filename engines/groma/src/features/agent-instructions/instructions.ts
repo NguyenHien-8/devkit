@@ -4,12 +4,12 @@ Run devkit architecture instructions for human guides. Run devkit architecture a
 
 export const overview = `# Overview
 
-DevKit Architecture is this repository's architecture in Git: Markdown that people and agents can read, and one C4 world that its viewers can walk. Solid boxes exist. Dashed boxes are drafts. DevKit Architecture is the only writer of files in the selected groma/ or .groma/ directory.
+DevKit Architecture is this repository's architecture in Git: Markdown that people and agents can read, and one C4 world that its viewers can walk. Solid boxes exist. Dashed boxes are drafts. DevKit Architecture is the only writer of files in the selected groma/, .groma/ or docs/architecture/groma/ directory.
 
 ## How it works
 
 \`\`\`text
-source code ──scan──▶ groma|.groma/*.md ──view──▶ maps
+source code ──scan──▶ <groma-root>/*.md ──view──▶ maps
                                  ▲
                     add · draft · edit · remove
 \`\`\`

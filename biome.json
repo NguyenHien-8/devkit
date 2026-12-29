@@ -16,7 +16,7 @@
 			"*.json",
 			"**/*.json",
 			"!.claude",
-			"!groma",
+			"!docs/architecture/groma",
 			"!!engines"
 		]
 	},

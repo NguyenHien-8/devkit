@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { resolveBinaryPath } = require("../../scripts/resolveBinary.cjs");
+const { resolveBinaryPath } = require("../../scripts/launcher/resolveBinary.cjs");
 
 function resolverFor(available: string[]) {
 	return (specifier: string) => {
