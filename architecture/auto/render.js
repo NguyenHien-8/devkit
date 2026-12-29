@@ -546,7 +546,7 @@ function tokenize(value, options) {
   }
   return retLines;
 }
-// engines/groma/src/tags.ts
+// engines/groma/src/features/model/tags.ts
 function parseTags(text) {
   const tags = text.split(",").map((tag) => tag.trim()).filter((tag) => tag !== "");
   return [...new Set(tags)];
@@ -572,7 +572,7 @@ function formatTags(tags) {
   return (tags ?? []).join(", ");
 }
 
-// engines/groma/src/drafts/edit.ts
+// engines/groma/src/features/drafts/edit.ts
 var DRAWN = "new:";
 function drawnId(number) {
   return `${DRAWN}${number}`;
@@ -671,7 +671,7 @@ function isSamePlan(one, other) {
   return planOf(one) === planOf(other);
 }
 
-// engines/groma/src/viewers/web/iso/painting/icon-camera.ts
+// engines/groma/src/features/visualization/web/iso/painting/icon-camera.ts
 var SCREEN_SIDE_CSS = "var(--icon-side) * var(--camera-scale, 1)";
 var STROKE = { min: 0.6, max: 1, perPixel: 1 / 34 };
 function iconStroke(side) {
@@ -679,7 +679,7 @@ function iconStroke(side) {
 }
 var ICON_STROKE_CSS = `calc(1px * clamp(${STROKE.min}, ${SCREEN_SIDE_CSS} * ${STROKE.perPixel.toFixed(4)}, ${STROKE.max}))`;
 
-// engines/groma/src/sheet/forces.ts
+// engines/groma/src/features/visualization/layout/forces.ts
 var GAP = 2;
 var NESTED_CONTENT_PAD = 2;
 var ISLAND_GAP = 3;
@@ -693,7 +693,7 @@ var PARTNER_ALIGN = 0.05;
 var SURFACE_GRAVITY = 0.01;
 var ENTRY_DRIFT = 0.1;
 
-// engines/groma/src/sheet/grid.ts
+// engines/groma/src/features/visualization/layout/grid.ts
 var PAD = 1;
 var ROOF_SHADOW = 0.5;
 function shadeOf(heightUnits) {
@@ -734,7 +734,7 @@ function clamp(value, minimum, maximum) {
 }
 var centre = (rect) => ({ x: rect.gx + rect.w / 2, y: rect.gy + rect.d / 2 });
 
-// engines/groma/src/sheet/name-order.ts
+// engines/groma/src/features/visualization/layout/name-order.ts
 var names = new Intl.Collator("en");
 var numbered = new Intl.Collator("en", { numeric: true });
 function compareNames(left, right) {
@@ -744,7 +744,7 @@ function compareNumbered(left, right) {
   return numbered.compare(left, right);
 }
 
-// engines/groma/src/sheet/route/space.ts
+// engines/groma/src/features/visualization/layout/route/space.ts
 var ROUTE_UNIT = 24;
 var ROUTE_CLEARANCE = ROUTE_UNIT / 2;
 var ROUTE_SPACING = ROUTE_UNIT / 8;
@@ -771,7 +771,7 @@ function connectionCounts(relationships) {
   return counts;
 }
 
-// engines/groma/src/sheet/measure.ts
+// engines/groma/src/features/visualization/layout/measure.ts
 var PLANE = ROUTE_UNIT;
 var ROOF_FONT = 11;
 var COMPONENT_FONT = 16;
@@ -971,7 +971,7 @@ function footprintOf(lines, shape, degree, size = ROOF_FONT, icon = false) {
   };
 }
 
-// engines/groma/src/viewers/web/icons/parts.ts
+// engines/groma/src/features/visualization/web/icons/parts.ts
 function accent(item) {
   return { ...item, accent: true };
 }
@@ -1023,7 +1023,7 @@ function arc(a, b, r, from, to) {
   return to - from === 360 ? points.slice(0, steps) : points;
 }
 
-// engines/groma/src/viewers/web/icons/objects/shared-outlines.ts
+// engines/groma/src/features/visualization/web/icons/objects/shared-outlines.ts
 var C = 0.5;
 function light(on, a, b, r = 0.03) {
   return block(on, circle(a, b, r));
@@ -1045,7 +1045,7 @@ function ellipse(a, b, ra, rb) {
   });
 }
 
-// engines/groma/src/viewers/web/icons/objects/people.ts
+// engines/groma/src/features/visualization/web/icons/objects/people.ts
 var HEADBAND = [...arc(C, 0.58, 0.38, 0, -180), ...arc(C, 0.58, 0.32, -180, 0)];
 var MIC_ARM = [[0.82, 0.84], [0.86, 0.84], [0.86, 0.96], [0.58, 0.96], [0.58, 0.92], [0.82, 0.92]];
 var peopleIcons = {
@@ -1099,7 +1099,7 @@ var peopleIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/clients.ts
+// engines/groma/src/features/visualization/web/icons/objects/clients.ts
 function pin(x, y) {
   return box(x, y, 0, 0.08, 0.08, 0.08);
 }
@@ -1163,7 +1163,7 @@ var clientsIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/compute.ts
+// engines/groma/src/features/visualization/web/icons/objects/compute.ts
 var CLOUD = [
   ...arc(0.27, 0.67, 0.19, -270, -95.1),
   ...arc(0.5, 0.52, 0.25, -171, 0),
@@ -1229,7 +1229,7 @@ var computeIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/traffic.ts
+// engines/groma/src/features/visualization/web/icons/objects/traffic.ts
 function globeMarks(x, y, r) {
   const chord = (dy) => Math.sqrt(r * r - dy * dy);
   const parallel = (dy) => line("top", x - chord(dy), y + dy, x + chord(dy), y + dy);
@@ -1317,7 +1317,7 @@ var trafficIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/data.ts
+// engines/groma/src/features/visualization/web/icons/objects/data.ts
 function page(x) {
   return [[x, 1], [x + 0.5, 1], [x + 0.5, 0.36], [x + 0.36, 0.2], [x, 0.2]];
 }
@@ -1437,7 +1437,7 @@ var dataIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/messaging.ts
+// engines/groma/src/features/visualization/web/icons/objects/messaging.ts
 function wave(x, y, inner, outer, from, to) {
   return [...arc(x, y, outer, from, to), ...arc(x, y, inner, to, from)];
 }
@@ -1509,7 +1509,7 @@ var messagingIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/security.ts
+// engines/groma/src/features/visualization/web/icons/objects/security.ts
 var SHACKLE = [
   [0.28, 0.54],
   ...arc(C, 0.34, 0.22, -180, 0),
@@ -1572,7 +1572,7 @@ var securityIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/watching.ts
+// engines/groma/src/features/visualization/web/icons/objects/watching.ts
 var CLIMB = [
   [0.14, 0.8],
   [0.34, 0.6],
@@ -1636,7 +1636,7 @@ var watchingIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/tooling.ts
+// engines/groma/src/features/visualization/web/icons/objects/tooling.ts
 var PIECE = [
   [0.14, 0.24],
   ...arc(0.42, 0.24, 0.1, 180, 0),
@@ -1804,7 +1804,7 @@ var toolingIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/ai.ts
+// engines/groma/src/features/visualization/web/icons/objects/ai.ts
 var SPARKLE = [[0.44, 0.14], [0.52, 0.46], [0.84, 0.54], [0.52, 0.62], [0.44, 0.94], [0.36, 0.62], [0.04, 0.54], [0.36, 0.46]];
 var SPARKLE_SMALL = [[0.8, 0.04], [0.83, 0.17], [0.96, 0.2], [0.83, 0.23], [0.8, 0.36], [0.77, 0.23], [0.64, 0.2], [0.77, 0.17]];
 var NET = [[[0.22, 0.36], [0.22, 0.64]], [[0.5, 0.24], [0.5, 0.5], [0.5, 0.76]], [[0.78, 0.36], [0.78, 0.64]]];
@@ -1826,7 +1826,7 @@ var aiIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/media.ts
+// engines/groma/src/features/visualization/web/icons/objects/media.ts
 var PIN = [...arc(C, 0.4, 0.26, 30, -210), [0.5, 0.96]];
 var CRADLE = [...arc(C, 0.5, 0.25, -180, -360), ...arc(C, 0.5, 0.2, -360, -180)];
 var MAP_SHEET = [[0.06, 0.24], [0.35, 0.16], [0.65, 0.24], [0.94, 0.16], [0.94, 0.76], [0.65, 0.84], [0.35, 0.76], [0.06, 0.84]];
@@ -1891,7 +1891,7 @@ var mediaIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/commerce.ts
+// engines/groma/src/features/visualization/web/icons/objects/commerce.ts
 var AWNING = [[0.06, 0.38], [0.94, 0.38], [0.94, 0.54], [0.8, 0.6], [0.66, 0.54], [0.5, 0.6], [0.34, 0.54], [0.2, 0.6], [0.06, 0.54]];
 var BASKET = [[0.24, 0.72], [0.78, 0.72], [0.9, 0.34], [0.14, 0.34]];
 var CART_HANDLE = [[0.02, 0.22], [0.06, 0.18], [0.2, 0.32], [0.14, 0.34]];
@@ -1963,7 +1963,7 @@ var commerceIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects/shapes.ts
+// engines/groma/src/features/visualization/web/icons/objects/shapes.ts
 var BANNER = [[0.25, 0.44], [0.86, 0.44], [0.72, 0.27], [0.86, 0.1], [0.25, 0.1]];
 var BOLT_UP = [[0.6, 0.08], [0.26, 0.56], [0.46, 0.56], [0.36, 0.96], [0.76, 0.44], [0.54, 0.44]];
 var STAR = Array.from({ length: 10 }, (_, step) => {
@@ -2003,7 +2003,7 @@ var shapesIcons = {
   ]
 };
 
-// engines/groma/src/viewers/web/icons/objects.ts
+// engines/groma/src/features/visualization/web/icons/objects.ts
 var iconObjects = {
   ...peopleIcons,
   ...clientsIcons,
@@ -2020,7 +2020,7 @@ var iconObjects = {
   ...shapesIcons
 };
 
-// engines/groma/src/viewers/web/iso/projection/blueprint.ts
+// engines/groma/src/features/visualization/web/iso/projection/blueprint.ts
 var MAX_SCALE = 3;
 var FRAME_MARGIN = 2.5;
 var COMPASS_RADIUS = 1.1;
@@ -2233,7 +2233,7 @@ function projectBlueprint(sheet, profile, project) {
   };
 }
 
-// engines/groma/src/viewers/web/iso/projection/project.ts
+// engines/groma/src/features/visualization/web/iso/projection/project.ts
 var CELL_X = 24;
 var CELL_Y = 12;
 var HEIGHT_UNIT = 12;
@@ -2504,7 +2504,7 @@ function projectScene(scene, profile, view = DEFAULT_PROJECTION) {
   };
 }
 
-// engines/groma/src/viewers/web/iso/painting/icon-faces.ts
+// engines/groma/src/features/visualization/web/iso/painting/icon-faces.ts
 var RAD2 = Math.PI / 180;
 var SEEN = 0.000001;
 var HEAD_ON = 0.000001;
@@ -2618,12 +2618,12 @@ function backToFront(parts, view) {
   return drawn;
 }
 
-// engines/groma/src/viewers/web/atoms/escape.ts
+// engines/groma/src/features/visualization/web/atoms/escape.ts
 function escaped(value) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-// engines/groma/src/viewers/web/iso/painting/svg.ts
+// engines/groma/src/features/visualization/web/iso/painting/svg.ts
 var NAMESPACE = "http://www.w3.org/2000/svg";
 var STROKED = new Set(["polygon", "polyline", "path", "line", "ellipse"]);
 function attributesOf(tag, attributes, className) {
@@ -2746,7 +2746,7 @@ function pointsAttribute(points) {
   return points.map((point) => `${round(point.x)},${round(point.y)}`).join(" ");
 }
 
-// engines/groma/src/viewers/web/iso/painting/icons.ts
+// engines/groma/src/features/visualization/web/iso/painting/icons.ts
 function onPlane(origin, x, y, view) {
   const offset = project(x / PLANE, y / PLANE, 0, view);
   return { x: origin.x + offset.x, y: origin.y + offset.y };
@@ -2794,24 +2794,24 @@ function iconSvg(box, view, still) {
   return node("g", { transform, style: lineStyle(box, still) }, "icon", objectSvg(box.name, box.side / PLANE, view));
 }
 
-// engines/groma/src/colors.ts
+// engines/groma/src/shared/colors.ts
 var COLOR_NAMES = ["red", "orange", "yellow", "blue", "violet", "pink"];
 function isColorName(value) {
   return COLOR_NAMES.includes(value);
 }
 
-// engines/groma/src/themes/mix.ts
+// engines/groma/src/features/settings/themes/mix.ts
 function mixColour(paper, ink, share) {
   const channel = (colour, index) => Number.parseInt(colour.slice(index, index + 2), 16);
   const channels = [1, 3, 5].map((index) => Math.round(channel(paper, index) * (1 - share) + channel(ink, index) * share).toString(16).padStart(2, "0")).join("");
   return `#${channels}`;
 }
 
-// engines/groma/src/brand.ts
+// engines/groma/src/shared/brand.ts
 var GROMA_ACCENT = "#1D9E75";
 var GROMA_ACCENT_ON_LIGHT = "#147A59";
 
-// engines/groma/src/values.ts
+// engines/groma/src/shared/values.ts
 function isMapping(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -2819,7 +2819,7 @@ function isElement(node) {
   return Array.isArray(node) && typeof node[0] === "string";
 }
 
-// engines/groma/src/themes/definition.ts
+// engines/groma/src/features/settings/themes/definition.ts
 var AUTO_THEME = "auto";
 var paletteFields = {
   paper: true,
@@ -2884,7 +2884,7 @@ function shownTheme(mode, themes, prefersDark) {
   return themes.find((theme) => theme.scheme === (prefersDark ? "dark" : "light")) ?? themes[0];
 }
 
-// engines/groma/src/themes/bundled.ts
+// engines/groma/src/features/settings/themes/bundled.ts
 var bundledThemes = [
   themeDefinition("light", {
     title: "Light",
@@ -2972,7 +2972,7 @@ function bundledTheme(id) {
   return bundledThemes.find((theme) => theme.id === id);
 }
 
-// engines/groma/src/viewers/web/atoms/theme.ts
+// engines/groma/src/features/visualization/web/atoms/theme.ts
 var webFontFamily = "'DejaVu Sans Mono', monospace";
 var accent2 = GROMA_ACCENT;
 var onColour = "#020B12";
@@ -3049,7 +3049,7 @@ function setupThemeScript(extraThemes = []) {
 }
 var savedThemeScript = setupThemeScript();
 
-// engines/groma/src/drafts/marks.ts
+// engines/groma/src/features/drafts/marks.ts
 function isPlanned(mark) {
   return mark === "drafted" || mark === "approved";
 }
@@ -3109,7 +3109,7 @@ function draftMarks({ elements, groups, drafts }) {
   return marks;
 }
 
-// engines/groma/src/viewers/web/iso/painting/scale.ts
+// engines/groma/src/features/visualization/web/iso/painting/scale.ts
 var LEVELS = ["island", "slab", "building", "route"];
 var STROKE_RATIO = 1.4;
 var TINT_RATIO = 1.8;
@@ -3148,7 +3148,7 @@ function surfacePatternsVisible(k) {
   return k * SURFACE_TILE >= 2;
 }
 
-// engines/groma/src/viewers/web/iso/painting/drafts.ts
+// engines/groma/src/features/visualization/web/iso/painting/drafts.ts
 var FOUNDATION_HEIGHT = 0.36;
 var FOUNDATION_FROM_ABOVE = 0.12;
 function plannedClass({ draftMark }) {
@@ -3297,7 +3297,7 @@ function draftCss(palette, zoom = 1) {
   `;
 }
 
-// engines/groma/src/viewers/web/iso/painting/layer-planes.ts
+// engines/groma/src/features/visualization/web/iso/painting/layer-planes.ts
 function layerPlanesSvg(scene) {
   if (scene.layerPlanes.length === 0)
     return [];
@@ -3347,7 +3347,7 @@ var layerCss = `
   #map .route.touched .lift, #map .route.lit .lift { opacity: 1; }
 `;
 
-// engines/groma/src/viewers/web/iso/painting/glow.ts
+// engines/groma/src/features/visualization/web/iso/painting/glow.ts
 var glowCss = `
   #map .highlight-glow {
     position: absolute; left: 0; top: 0; pointer-events: none;
@@ -3447,7 +3447,7 @@ function createGlows(layer, before) {
   };
 }
 
-// engines/groma/src/viewers/web/iso/painting/style.ts
+// engines/groma/src/features/visualization/web/iso/painting/style.ts
 var ink = { stroke: "var(--map-hatch)", "stroke-width": 0.75 };
 var dot2 = mark("circle", { cx: 4, cy: 4, r: 0.75, fill: "var(--map-hatch)" });
 var cross2 = mark("path", { d: "M4 2V6M2 4H6", ...ink });
@@ -3757,7 +3757,7 @@ var mapCss = `
   ${layerCss}
 `;
 
-// engines/groma/src/viewers/web/icons/glyph-element.ts
+// engines/groma/src/features/visualization/web/icons/glyph-element.ts
 var glyphCss = `
   .glyph { flex: none; overflow: visible; }
   ${iconCss(".glyph")}
@@ -3769,7 +3769,7 @@ function glyphElement(name, size) {
   return element;
 }
 
-// engines/groma/src/viewers/web/atoms/text.ts
+// engines/groma/src/features/visualization/web/atoms/text.ts
 function node2(tag, text = "", className = "") {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -3797,7 +3797,7 @@ function paragraph(className, text) {
   return row;
 }
 
-// engines/groma/src/element-order.ts
+// engines/groma/src/features/model/element-order.ts
 function meaningRank(element) {
   if (element.kind === "actor")
     return 0;
@@ -3809,7 +3809,7 @@ function compareSemanticElements(left, right) {
   return meaningRank(left) - meaningRank(right) || (left.representationId < right.representationId ? -1 : left.representationId > right.representationId ? 1 : 0);
 }
 
-// engines/groma/src/viewers/tui/tree.ts
+// engines/groma/src/features/visualization/tui/tree.ts
 function initialTree() {
   return { expanded: new Set, collapsed: new Set };
 }
@@ -3886,7 +3886,7 @@ function semanticTreeRows(world, selectionIds, tree) {
   return rows(world.elements, selectionIds, tree, compareSemanticElements);
 }
 
-// engines/groma/src/viewers/web/comparison/tree.ts
+// engines/groma/src/features/history/web/comparison/tree.ts
 var changeStatuses = ["added", "modified", "removed"];
 var changeMarks = { added: "+", modified: "~", removed: "−" };
 var changeLabels = { added: "Added", modified: "Modified", removed: "Removed" };
@@ -3941,7 +3941,7 @@ function nextChange(order, selected, direction) {
   return order[index < 0 ? direction > 0 ? 0 : order.length - 1 : (index + direction + order.length) % order.length];
 }
 
-// engines/groma/src/viewers/web/atoms/button.ts
+// engines/groma/src/features/visualization/web/atoms/button.ts
 function chromeButton(label, options = {}) {
   const button = document.createElement("button");
   button.type = "button";
@@ -3969,19 +3969,7 @@ function markdownTableLines(bodyRows, columns, cell) {
     ...Array.from({ length: bodyRows }, () => row(() => cell))
   ];
 }
-function basicTokenKind(token, lineComment, keywords) {
-  if (token.startsWith(lineComment) || lineComment === "//" && token.startsWith("/*"))
-    return "comment";
-  if (/^['"`]/.test(token))
-    return "string";
-  if (/^\d/.test(token))
-    return "number";
-  if (keywords.has(token))
-    return "keyword";
-}
-
-// engines/groma/src/viewers/source/highlight.ts
-var keywords = new Set([
+var KEYWORDS = new Set([
   "as",
   "async",
   "await",
@@ -4039,9 +4027,21 @@ var keywords = new Set([
   "while",
   "yield"
 ]);
+function basicTokenKind(token, lineComment) {
+  if (token.startsWith(lineComment) || lineComment === "//" && token.startsWith("/*"))
+    return "comment";
+  if (/^['"`]/.test(token))
+    return "string";
+  if (/^\d/.test(token))
+    return "number";
+  if (KEYWORDS.has(token))
+    return "keyword";
+}
+
+// engines/groma/src/features/visualization/shared/source/highlight.ts
 var tokenPattern = /\/\/.*|\/\*.*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][\w$]*\b/g;
 function tokenKind(token, rest) {
-  const basic = basicTokenKind(token, "//", keywords);
+  const basic = basicTokenKind(token, "//");
   if (basic)
     return basic;
   if (/^[A-Z]/.test(token))
@@ -4062,7 +4062,7 @@ function codeTokens(source) {
   return tokens;
 }
 
-// engines/groma/src/viewers/web/source/highlight.ts
+// engines/groma/src/features/visualization/web/source/highlight.ts
 function highlightedLine(source) {
   const line = document.createDocumentFragment();
   for (const token of codeTokens(source)) {
@@ -4078,7 +4078,7 @@ function highlightedLine(source) {
   return line;
 }
 
-// engines/groma/src/viewers/web/source/diff-view.ts
+// engines/groma/src/features/visualization/web/source/diff-view.ts
 var statusMark = { added: "A", removed: "D", modified: "M", unchanged: "·" };
 var statusLabel = { added: "Added", removed: "Removed", modified: "Modified", unchanged: "Unchanged" };
 function fileDiffRow(file, onOpen, shared = false) {
@@ -4174,7 +4174,7 @@ function leaveFileDiff(host) {
   host.querySelector(".tabs").classList.add("controls");
 }
 
-// engines/groma/src/viewers/web/comparison/details.ts
+// engines/groma/src/features/history/web/comparison/details.ts
 function changeBadge(status) {
   const badge = document.createElement("span");
   badge.className = "change-badge";
@@ -4352,7 +4352,7 @@ function comparisonFiles(body, change, onOpen) {
   body.append(heading("Files"), list);
 }
 
-// engines/groma/src/viewers/web/chrome/motion.ts
+// engines/groma/src/features/visualization/web/chrome/motion.ts
 function reducedMotion() {
   return matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -4433,7 +4433,7 @@ function animateRow(row, entering, height) {
   };
 }
 
-// engines/groma/src/viewers/web/comparison/control.ts
+// engines/groma/src/features/history/web/comparison/control.ts
 function filterComparisonScene(scene, world, comparison, enabled) {
   if (comparison === undefined || enabled.has("removed"))
     return scene;
@@ -4572,7 +4572,7 @@ function createComparisonControl(host, select, repaint) {
   };
 }
 
-// engines/groma/src/viewers/web/atoms/settings-dialog.ts
+// engines/groma/src/features/visualization/web/atoms/settings-dialog.ts
 function createSettingsDialog(id, title, content, options = {}) {
   const dialog = document.createElement("dialog");
   dialog.id = id;
@@ -4605,7 +4605,7 @@ function createSettingsDialog(id, title, content, options = {}) {
   } };
 }
 
-// engines/groma/src/viewers/web/markdown/styles.ts
+// engines/groma/src/features/visualization/web/markdown/styles.ts
 var markdownCss = `
   .md-editor-field { position: relative; display: grid; gap: 6px; text-transform: none; letter-spacing: normal; }
   .md-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -4810,7 +4810,7 @@ var markdownCss = `
   .verb-dialog { width: min(560px, calc(100vw - 32px)); }
 `;
 
-// engines/groma/src/viewers/web/atoms/write-form.ts
+// engines/groma/src/features/visualization/web/atoms/write-form.ts
 var writeFormCss = `
   /* A field: a small label over its control. A field that is not a plain label gives its title the class field-title. */
   .write-form label { display: grid; gap: 6px; }
@@ -4912,7 +4912,7 @@ function approvalBar(approveLabel, onWriting = () => {}) {
   };
 }
 
-// engines/groma/src/viewers/web/scanners/name.ts
+// engines/groma/src/features/scanning/web/scanners/name.ts
 var names2 = {
   typescript: "TypeScript",
   javascript: "JavaScript",
@@ -4923,12 +4923,12 @@ function scannerName(id) {
   return names2[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
 }
 
-// engines/groma/src/scanner/modules/package-name.ts
+// engines/groma/src/features/scanning/runtime/modules/package-name.ts
 function isNpmPackageName(value) {
   return /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(value);
 }
 
-// engines/groma/src/plugins/settings-model.ts
+// engines/groma/src/features/settings/plugins/settings-model.ts
 function pluginUpgradeAction(plugin, upgrades) {
   const version = plugin.source ? upgrades?.[plugin.source]?.version : undefined;
   return version ? { action: "update", id: plugin.id, source: `${plugin.name}@${version}` } : undefined;
@@ -4988,7 +4988,7 @@ function scannerMatchReason(scanner) {
   return `Found in ${folders[0]}${folders.length > 1 ? ` and ${folders.length - 1} more folders` : ""}`;
 }
 
-// engines/groma/src/viewers/web/settings/plugins.ts
+// engines/groma/src/features/settings/web/settings/plugins.ts
 function rowActions(plugin, upgrades) {
   const id = escaped(plugin.id);
   const button = (action, title) => `<button class="chrome-button" type="button" data-action="${action}" data-id="${id}">${title}</button>`;
@@ -5247,7 +5247,7 @@ function bindPluginSettings(data, host, onState) {
   } };
 }
 
-// engines/groma/src/viewers/web/atoms/popover.ts
+// engines/groma/src/features/visualization/web/atoms/popover.ts
 function bindPopover(root, options = {}) {
   const dismiss = options.dismiss ?? (() => root.removeAttribute("open"));
   document.addEventListener("pointerdown", (event) => {
@@ -5258,7 +5258,7 @@ function bindPopover(root, options = {}) {
   });
 }
 
-// engines/groma/src/viewers/web/settings/model.ts
+// engines/groma/src/features/settings/web/settings/model.ts
 function scannerWarning(settings) {
   if (settings?.notice.tone !== "warning" && settings?.notice.tone !== "error")
     return;
@@ -5270,7 +5270,7 @@ function scannerRecommendationCount(settings) {
   return settings?.plugins.filter((plugin) => plugin.kind === "scanner" && !plugin.listed && plugin.match === "matched").length ?? 0;
 }
 
-// engines/groma/src/viewers/web/settings/control.ts
+// engines/groma/src/features/settings/web/settings/control.ts
 function showRecommendations(control, name, count) {
   const badge = control.querySelector(".scanner-recommendations");
   badge.hidden = count === 0;
@@ -5335,7 +5335,7 @@ function createProjectSettings(data) {
   emptySetup.addEventListener("click", () => openPlugins(emptySetup));
 }
 
-// engines/groma/src/viewers/web/review/links.ts
+// engines/groma/src/features/validation/web/review/links.ts
 var linkReviewCss = `
   #link-issues { overflow-y: auto; padding-right: 8px; }
   .link-issue { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 0; border-top: 1px solid var(--hairline); }
@@ -5395,7 +5395,7 @@ function paintLinkIssues(panel, world, open) {
   panel.replaceChildren(rows);
 }
 
-// engines/groma/src/viewers/web/review/repair.ts
+// engines/groma/src/features/validation/web/review/repair.ts
 function replacementFiles(world, projectKey) {
   const files = [];
   for (const element of world.elements) {
@@ -5461,7 +5461,7 @@ function openLinkRepair(world, row, remove, writers) {
   dialog.showModal();
 }
 
-// engines/groma/src/viewers/web/duplicates/model.ts
+// engines/groma/src/features/validation/web/duplicates/model.ts
 function duplicateGroups(findings, owner, match) {
   return findings.filter((finding) => (match === "" || finding.match === match) && (owner === "" || finding.instances.some((instance) => instance.owner === owner)));
 }
@@ -5508,7 +5508,7 @@ function comparisonReader() {
   };
 }
 
-// engines/groma/src/viewers/web/duplicates/view.ts
+// engines/groma/src/features/validation/web/duplicates/view.ts
 function choice(label, entries, value, change) {
   const select = node2("select");
   select.setAttribute("aria-label", label);
@@ -5547,7 +5547,7 @@ function sourceColumn(instance, owner, lines, open) {
   return column;
 }
 
-// engines/groma/src/viewers/web/duplicates/control.ts
+// engines/groma/src/features/validation/web/duplicates/control.ts
 function createDuplicatesControl(options) {
   const panel = options.host;
   const detail = node2("section", "", "duplicate-detail");
@@ -5688,7 +5688,7 @@ function createDuplicatesControl(options) {
   };
 }
 
-// engines/groma/src/viewers/web/review/control.ts
+// engines/groma/src/features/validation/web/review/control.ts
 var projectReviewCss = `
   #duplicates-toggle { width: 32px; height: 32px; padding: 0; justify-content: center; color: var(--muted); position: relative; }
   #duplicates-toggle[data-findings="true"]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
@@ -5777,7 +5777,7 @@ function createProjectReview(options) {
   };
 }
 
-// engines/groma/src/source-index.ts
+// engines/groma/src/features/model/source-index.ts
 var indices = new WeakMap;
 function sourceIndex(elements) {
   const existing = indices.get(elements);
@@ -5802,7 +5802,7 @@ function sourceIndex(elements) {
   return index;
 }
 
-// engines/groma/src/supergraph-id.ts
+// engines/groma/src/features/workspaces/supergraph-id.ts
 var SUPERGRAPH_SEPARATOR = "::";
 function localTaskId(id, projectKey) {
   return projectKey && id.startsWith(`${projectKey}:`) ? id.slice(projectKey.length + 1) : id;
@@ -5834,7 +5834,7 @@ function splitSupergraphId(id) {
   };
 }
 
-// engines/groma/src/work/pins.ts
+// engines/groma/src/features/work/pins.ts
 var PIN_COLOURS = ["#E0685E", "#2F9ED6", "#8B5CF6", "#E8A317", "#1BA39C", "#D6409F", "#6B8E23", "#FF7A1A"];
 function monogram(assignee) {
   return assignee.replace(/^@/, "").slice(0, 2).toUpperCase();
@@ -5909,7 +5909,7 @@ function pinsOf(items, world, terminalStatus, defaultStatus) {
   return pins;
 }
 
-// engines/groma/src/viewers/atoms/kind.ts
+// engines/groma/src/features/visualization/shared/atoms/kind.ts
 var glyphs = {
   actor: "●",
   system: "■",
@@ -5931,7 +5931,7 @@ function kindLabel(kind, external = false) {
 }
 var unidentifiedContainerOverview = "DevKit could not determine which container these components belong to. " + "This group keeps them visible within their system; it does not represent an application or data store.";
 
-// engines/groma/src/viewers/web/markdown/context.ts
+// engines/groma/src/features/visualization/web/markdown/context.ts
 var EDITOR_MODE_STORAGE_KEY = "groma.markdownEditorMode";
 function isEditorMode(value) {
   return value === "write" || value === "split" || value === "preview";
@@ -17256,7 +17256,7 @@ GutterMarker.prototype.mapMode = MapMode.TrackBefore;
 GutterMarker.prototype.startSide = GutterMarker.prototype.endSide = -1;
 GutterMarker.prototype.point = true;
 
-// engines/groma/src/viewers/web/markdown/commands.ts
+// engines/groma/src/features/visualization/web/markdown/commands.ts
 var ALL_STYLE_OPTIONS = [
   { id: "p", label: "Normal text", sample: "Aa" },
   { id: "h2", label: "Heading 2", sample: "H2" },
@@ -27516,11 +27516,11 @@ var tsxLanguage = /* @__PURE__ */ javascriptLanguage.configure({
   props: [/* @__PURE__ */ sublanguageProp.add((n) => n.isTop ? [jsxSublanguage] : undefined)]
 }, "typescript");
 var kwCompletion = (name) => ({ label: name, type: "keyword" });
-var keywords2 = /* @__PURE__ */ "break case const continue default delete export extends false finally in instanceof let new return static super switch this throw true typeof var yield".split(" ").map(kwCompletion);
-var typescriptKeywords = /* @__PURE__ */ keywords2.concat(/* @__PURE__ */ ["declare", "implements", "private", "protected", "public"].map(kwCompletion));
+var keywords = /* @__PURE__ */ "break case const continue default delete export extends false finally in instanceof let new return static super switch this throw true typeof var yield".split(" ").map(kwCompletion);
+var typescriptKeywords = /* @__PURE__ */ keywords.concat(/* @__PURE__ */ ["declare", "implements", "private", "protected", "public"].map(kwCompletion));
 function javascript(config = {}) {
   let lang = config.jsx ? config.typescript ? tsxLanguage : jsxLanguage : config.typescript ? typescriptLanguage : javascriptLanguage;
-  let completions = config.typescript ? typescriptSnippets.concat(typescriptKeywords) : snippets.concat(keywords2);
+  let completions = config.typescript ? typescriptSnippets.concat(typescriptKeywords) : snippets.concat(keywords);
   return new LanguageSupport(lang, [
     javascriptLanguage.data.of({
       autocomplete: ifNotIn(dontComplete, completeFromList(completions))
@@ -28754,7 +28754,7 @@ var pasteURLAsLink = /* @__PURE__ */ EditorView.domEventHandlers({
   }
 });
 
-// engines/groma/src/viewers/web/markdown/html-to-markdown.ts
+// engines/groma/src/features/visualization/web/markdown/html-to-markdown.ts
 var VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "col", "source"]);
 var IGNORED_TAGS = new Set(["script", "style", "noscript", "head", "title", "meta", "link"]);
 var RICH_TAG_PATTERN = /<\s*(?:h[1-6]|strong|b|em|i|del|s|strike|code|pre|a|img|ul|ol|li|blockquote|table|hr)\b/i;
@@ -29021,7 +29021,7 @@ function htmlToMarkdown(html, options = {}) {
 `).trim();
 }
 
-// engines/groma/src/viewers/web/markdown/codemirror-setup.ts
+// engines/groma/src/features/visualization/web/markdown/codemirror-setup.ts
 function ensureDomEnvironment(host) {
   const win = host.ownerDocument.defaultView;
   if (!win)
@@ -45874,7 +45874,7 @@ function createHtmlRenderer(options) {
   };
 }
 
-// engines/groma/src/viewers/web/markdown/render-markdown.ts
+// engines/groma/src/features/visualization/web/markdown/render-markdown.ts
 var CALLOUT_TITLES = {
   note: "Note",
   tip: "Tip",
@@ -46110,7 +46110,7 @@ function markdownBlock(markdown, className = "overview") {
   return box;
 }
 
-// engines/groma/src/viewers/web/markdown/toolbar.ts
+// engines/groma/src/features/visualization/web/markdown/toolbar.ts
 var CALLOUT_CHOICES = [
   { kind: "NOTE", label: "Note" },
   { kind: "TIP", label: "Tip" },
@@ -46407,7 +46407,7 @@ function createEditorToolbar(options) {
   };
 }
 
-// engines/groma/src/viewers/web/markdown/editor.ts
+// engines/groma/src/features/visualization/web/markdown/editor.ts
 var MODES = [
   { id: "write", label: "Write" },
   { id: "split", label: "Split" },
@@ -46679,7 +46679,7 @@ function createMarkdownEditorField(options) {
   };
 }
 
-// engines/groma/src/viewers/web/chrome/add.ts
+// engines/groma/src/features/visualization/web/chrome/add.ts
 function createAddControl(button, add) {
   const dialog = document.createElement("dialog");
   dialog.id = "add-dialog";
@@ -46722,7 +46722,7 @@ function createAddControl(button, add) {
   });
 }
 
-// engines/groma/src/empty-world.ts
+// engines/groma/src/features/model/empty-world.ts
 function isEmptyWorld(world) {
   return world.elements.length === 0;
 }
@@ -46738,7 +46738,7 @@ var noComponentsHint = "Run devkit architecture scanner setup to review project 
 var firstScanTitle = "First scan";
 var firstScanHint = "Ask your coding agent to curate this architecture.";
 
-// engines/groma/src/viewers/web/chrome/empty.ts
+// engines/groma/src/features/visualization/web/chrome/empty.ts
 function emptyMessage(world) {
   if (isEmptyWorld(world))
     return { title: "Your map starts here", hint: "Add code when you're ready. Set up scanners to bring it into your map." };
@@ -46793,7 +46793,7 @@ function createEmptyState(host, draw) {
   };
 }
 
-// engines/groma/src/viewers/web/chrome/map-debug.ts
+// engines/groma/src/features/visualization/web/chrome/map-debug.ts
 var SAMPLE_MS = 500;
 function framesPerSecond(frames, elapsedMs) {
   return Math.round(frames * 1000 / elapsedMs);
@@ -46922,7 +46922,7 @@ function createMapDebugPanel(host, currentMap) {
   };
 }
 
-// engines/groma/src/viewers/web/atoms/kind-marks.ts
+// engines/groma/src/features/visualization/web/atoms/kind-marks.ts
 var kindMarks = {
   actor: '<circle cx="12" cy="12" r="7" fill="currentColor" stroke="none"/>',
   system: '<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/>',
@@ -46931,7 +46931,7 @@ var kindMarks = {
 };
 var connectionMark = '<path d="M4 12h16m-5-5 5 5-5 5"/>';
 
-// engines/groma/src/viewers/web/chrome/c4-filter.ts
+// engines/groma/src/features/visualization/web/chrome/c4-filter.ts
 var filters = [
   { filter: "actor", icon: kindMarks.actor },
   { filter: "system", icon: kindMarks.system },
@@ -46995,7 +46995,7 @@ function bindC4Filter(host, initial, onChange) {
   };
 }
 
-// engines/groma/src/viewers/web/chrome/map-view.ts
+// engines/groma/src/features/visualization/web/chrome/map-view.ts
 var MAP_CONTROLS_STORAGE_KEY = "groma.mapControls";
 var views = [
   { value: "iso", label: "Iso", title: "Isometric", icon: '<path d="m12 3 9 5v8l-9 5-9-5V8l9-5ZM3 8l9 5 9-5m-9 5v8M12 3v10"/>' },
@@ -47055,7 +47055,7 @@ function bindMapView(host, choose) {
   };
 }
 
-// engines/groma/src/drafts/part-ids.ts
+// engines/groma/src/features/drafts/part-ids.ts
 function withPartIds(draft, idOf) {
   const part = (named) => {
     if (named.state === "gone")
@@ -47089,7 +47089,7 @@ function namedPartIds(draft) {
   return ids;
 }
 
-// engines/groma/src/viewers/relationship-text.ts
+// engines/groma/src/features/visualization/shared/relationship-text.ts
 function relationshipPairs(relationships, selectedId, parentOf) {
   const pairs = new Map;
   for (const relationship of relationships) {
@@ -47144,7 +47144,7 @@ function promotedPeer(relationship, selectedId, parentOf) {
   return { outgoing, peerId: other[peerIndex] };
 }
 
-// engines/groma/src/tag-selection.ts
+// engines/groma/src/features/authoring/tag-selection.ts
 function tagFocusInUse(world, focus) {
   const used = new Set(knownTags(world));
   const excluded = [...new Set(focus.excluded)].filter((tag) => used.has(tag));
@@ -47211,7 +47211,7 @@ function selectByTags(world, focus) {
   return { lit, parents: parentsOfLitElements(lit, parentOf), matchingFlows: new Set(matchingFlows.map((flow) => flow.id)) };
 }
 
-// engines/groma/src/viewers/web/atoms/floating-bar.ts
+// engines/groma/src/features/visualization/web/atoms/floating-bar.ts
 function menuButton(label, icon) {
   const button = document.createElement("button");
   button.type = "button";
@@ -47224,7 +47224,7 @@ function menuButton(label, icon) {
   return button;
 }
 
-// engines/groma/src/viewers/web/tags/tag-list.ts
+// engines/groma/src/features/authoring/web/tags/tag-list.ts
 function tagListRow({ tag, count }, index, actions) {
   const row = document.createElement("div");
   row.id = `tag-option-${index}`;
@@ -47433,7 +47433,7 @@ function bindTagList(host, button, actions) {
   };
 }
 
-// engines/groma/src/viewers/web/tags/tag-focus.ts
+// engines/groma/src/features/authoring/web/tags/tag-focus.ts
 function tagChip(label, action) {
   const chip = document.createElement("button");
   chip.type = "button";
@@ -47573,7 +47573,7 @@ function bindTagFocus(world, initial, paintFocus, onCommit) {
   };
 }
 
-// engines/groma/src/viewers/web/atoms/chrome.ts
+// engines/groma/src/features/visualization/web/atoms/chrome.ts
 var NARROW_HEADER = "(max-width: 1080px)";
 var MOBILE_MAP_WIDTH = 900;
 var MOBILE_MAP = `(width < ${MOBILE_MAP_WIDTH}px)`;
@@ -47693,7 +47693,7 @@ var mapHeaderCss = `
   }
 `;
 
-// engines/groma/src/viewers/web/chrome/frame.ts
+// engines/groma/src/features/visualization/web/chrome/frame.ts
 function taskPinTarget(hosts, barTop) {
   const width = hosts.host.clientWidth;
   const x = width < MOBILE_MAP_WIDTH ? width / 2 : (hosts.hierarchyHost.getBoundingClientRect().right + hosts.detailsDock.getBoundingClientRect().left) / 2;
@@ -47722,7 +47722,7 @@ function mapFrame(map, header, hierarchy, details, hudVisible, welcome) {
   return { x, y, width: Math.max(right - x, 1), height: Math.max(bottom - y, 1) };
 }
 
-// engines/groma/src/viewers/web/selection.ts
+// engines/groma/src/features/visualization/web/selection.ts
 var noSelection = { kind: "none" };
 function initialSystem(world) {
   const systems = world.elements.filter((element) => element.kind === "system" && !element.external);
@@ -47794,7 +47794,7 @@ function retainLiveSelection(selection, world, zones, work) {
   return retainSelection(selection, (id) => isKnownArchitecture(id, world, zones));
 }
 
-// engines/groma/src/viewers/web/chrome/shortcuts.ts
+// engines/groma/src/features/visualization/web/chrome/shortcuts.ts
 var toggles = { F1: "hud", F2: "layers", F3: "debug" };
 var mapKeys = {
   t: "tags",
@@ -47824,7 +47824,7 @@ function bindShortcuts(actions) {
   });
 }
 
-// engines/groma/src/viewers/web/chrome/shell.ts
+// engines/groma/src/features/visualization/web/chrome/shell.ts
 var ZOOM_STEP = 1.25;
 function cameraActions(camera) {
   const press = (id, kind) => animateControl(document.getElementById(id), kind);
@@ -48025,7 +48025,7 @@ var mobileMapCss = `
   }
 `;
 
-// engines/groma/src/viewers/web/chrome/theme-control.ts
+// engines/groma/src/features/visualization/web/chrome/theme-control.ts
 function readSavedTheme(storage, themes) {
   const saved = storage.getItem(THEME_STORAGE_KEY);
   return isThemeMode(saved, themes) ? saved : AUTO_THEME;
@@ -48080,7 +48080,7 @@ function bindThemeControl(control, initial, themes, onChange, storage = localSto
   };
 }
 
-// engines/groma/src/viewers/web/chrome/stats.ts
+// engines/groma/src/features/visualization/web/chrome/stats.ts
 function c4Counts(world) {
   const counts = { system: 0, container: 0, component: 0 };
   for (const element of world.elements) {
@@ -48105,11 +48105,11 @@ function paintHeaderSummary(host, world, project) {
   host.append(name, counts);
 }
 
-// engines/groma/src/viewers/web/payload.ts
+// engines/groma/src/features/visualization/web/payload.ts
 var PUBLISHED_EVENT = "groma:published";
 var PUBLISHED_VERSION_EVENT = "groma:published-version";
 
-// engines/groma/src/viewers/web/data.ts
+// engines/groma/src/features/visualization/web/data.ts
 async function responseJson(path) {
   const response = await fetch(path);
   if (!response.ok)
@@ -48297,7 +48297,7 @@ function createWebDataSource(boot) {
   return boot.delivery.kind === "live" ? liveDataSource(boot.delivery) : publishedDataSource(boot);
 }
 
-// engines/groma/src/viewers/web/flow/state.ts
+// engines/groma/src/features/relationships/web/flow/state.ts
 function flowSelection(active) {
   const flow = active.at(-1);
   return flow === undefined ? { kind: "none" } : { kind: "flow", id: flow.id };
@@ -48334,7 +48334,7 @@ function flowFocus(active, world) {
   return focusedRoute === undefined ? [...routes] : [focusedRoute];
 }
 
-// engines/groma/src/viewers/web/url.ts
+// engines/groma/src/features/visualization/web/url.ts
 function devkitOwnsSearch(url) {
   const params = new URLSearchParams(url.search);
   return params.get("embed") === "devkit" && params.get("search") === "devkit";
@@ -48545,7 +48545,7 @@ function writeView(state, world, work, pathname, comparison, themes = bundledThe
   return pairs.length === 0 ? "" : `?${pairs.map(([key, value]) => `${key}=${value}`).join("&")}`;
 }
 
-// engines/groma/src/viewers/web/embedding.ts
+// engines/groma/src/features/visualization/web/embedding.ts
 function listenForEmbeddedViews(page, openView) {
   if (page.parent === page)
     return;
@@ -48969,7 +48969,7 @@ var sep = "/";
 var delimiter2 = ":";
 var posix = ((p) => (p.posix = p, p))({ resolve, normalize: normalize2, isAbsolute, join, relative, _makeLong, dirname, basename, extname, format: format2, parse, sep, delimiter: delimiter2, win32: null, posix: null });
 
-// engines/groma/src/architecture-markdown.ts
+// engines/groma/src/features/okf/architecture-markdown.ts
 var parseArchitectureMarkdown = createMarkdownParser2({
   registerDefaultPlugins: false,
   autoClose: false,
@@ -48977,7 +48977,7 @@ var parseArchitectureMarkdown = createMarkdownParser2({
 });
 var inlineLinkTarget = String.raw`\(\s*<?((?:[^()\s<>]|\([^()\s<>]*\))+)>?((?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?)\s*\)`;
 
-// engines/groma/src/naming.ts
+// engines/groma/src/shared/naming.ts
 function kebabCase2(name) {
   return name.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu)?.join("-") ?? "";
 }
@@ -48997,7 +48997,7 @@ function firstFreeId(wishes, isFree) {
   return `${wishes.at(-1)}-${number}`;
 }
 
-// engines/groma/src/drafts/names.ts
+// engines/groma/src/features/drafts/names.ts
 function pairOf(source, target) {
   return `${source}\x00${target}`;
 }
@@ -49008,7 +49008,7 @@ function isOnlySurface(part) {
   return part.state === "current" && part.change === undefined;
 }
 
-// engines/groma/src/drafts/progress.ts
+// engines/groma/src/features/drafts/progress.ts
 function askedParts(parts) {
   return parts.filter((part) => part.state === "planned" || part.state === "built");
 }
@@ -49033,7 +49033,7 @@ function draftState(draft, elements) {
   return isCounted ? `${state}, ${discovered} of ${asked} discovered` : state;
 }
 
-// engines/groma/src/viewers/web/draft/parts-tree.ts
+// engines/groma/src/features/drafts/web/draft/parts-tree.ts
 function flattened(parts) {
   return parts.flatMap((part) => [part, ...flattened(part.inside)]);
 }
@@ -49107,7 +49107,7 @@ function draftTree(draft, world) {
   return parts;
 }
 
-// engines/groma/src/viewers/web/draft/focus.ts
+// engines/groma/src/features/drafts/web/draft/focus.ts
 function draftFocus(selection, world) {
   const draft = selectedDraft(selection, world);
   if (draft === undefined)
@@ -49121,7 +49121,7 @@ function draftFocus(selection, world) {
   return { lit, parents: parentsOfLitElements(lit, (id) => surfaceOf.get(id) ?? null) };
 }
 
-// engines/groma/src/viewers/web/draft/miniature.ts
+// engines/groma/src/features/drafts/web/draft/miniature.ts
 var path = (name, d) => `<path class="${name}" d="${d}"/>`;
 var OUTLINE = {
   actor: "M13 5c6 0 10.5 2.2 10.5 5v2c0 2.8-4.5 5-10.5 5S2.5 14.8 2.5 12v-2C2.5 7.2 7 5 13 5Z",
@@ -49170,7 +49170,7 @@ function draftMiniature(draft, elements) {
   return miniature({ ...building, mark: draft.approved ? "approved" : "drafted" });
 }
 
-// engines/groma/src/viewers/web/draft/list.ts
+// engines/groma/src/features/drafts/web/draft/list.ts
 function draftOption(draft, elements, isCurrent) {
   const option = node2("button", "", "anchored-option draft-option");
   option.type = "button";
@@ -49261,7 +49261,7 @@ function bindDraftList(host, { open, draw }) {
   };
 }
 
-// engines/groma/src/viewers/web/iso/camera/camera.ts
+// engines/groma/src/features/visualization/web/iso/camera/camera.ts
 var ZOOM_MAX = 4;
 var FOCUS_ZOOM_MAX = 1;
 var FIT_MARGIN = 24;
@@ -49364,7 +49364,7 @@ function zoomReadout(camera, fit) {
   return percent === 100 ? "" : `${percent}%`;
 }
 
-// engines/groma/src/viewers/web/iso/view-motion/morph.ts
+// engines/groma/src/features/visualization/web/iso/view-motion/morph.ts
 var MORPH_DURATION_MS = 700;
 var MORPH_FASTEST_MS = 160;
 var MORPH_LIMIT = 500;
@@ -49487,7 +49487,7 @@ function sameSheet(displayed, next) {
   return displayed === next || JSON.stringify(displayed) === JSON.stringify(next);
 }
 
-// engines/groma/src/viewers/web/drawing/bar-names.ts
+// engines/groma/src/features/drafts/web/drawing/bar-names.ts
 var OPENS_AFTER = 90;
 var CLOSES_AFTER = 220;
 function middle(element) {
@@ -49547,7 +49547,7 @@ function bindBarNames(bar) {
   return { close };
 }
 
-// engines/groma/src/viewers/web/drawing/tools.ts
+// engines/groma/src/features/drafts/web/drawing/tools.ts
 var NEW_PARTS = {
   person: { kind: "actor", external: false, title: "Person" },
   external: { kind: "system", external: true, title: "External system" },
@@ -49568,7 +49568,7 @@ function partOf(tool) {
   return tool === "select" || tool === "connect" ? undefined : NEW_PARTS[tool];
 }
 
-// engines/groma/src/viewers/web/drawing/bar.ts
+// engines/groma/src/features/drafts/web/drawing/bar.ts
 function toolButton({ name, label, key, icon }, act) {
   const button = node2("button", "", "tool");
   button.type = "button";
@@ -49733,7 +49733,7 @@ var drawBarCss = `
   }
 `;
 
-// engines/groma/src/viewers/web/iso/painting/text.ts
+// engines/groma/src/features/visualization/web/iso/painting/text.ts
 var TITLE_STEPS = [
   { below: 0.25, size: 108, padding: 12 },
   { below: 0.5, size: 84, padding: 10 },
@@ -49791,7 +49791,7 @@ function surfaceLabel(text, layout, view, spacing) {
   ]);
 }
 
-// engines/groma/src/viewers/web/iso/painting/names.ts
+// engines/groma/src/features/visualization/web/iso/painting/names.ts
 function roofName(text, size, view, above, icon, still) {
   if (icon === undefined)
     return [surfaceText(text, size, "label", view)];
@@ -49810,7 +49810,7 @@ function surfaceTitle(text, size, view, spacing, zoom, icon, still) {
   return [label, iconSvg({ name: icon, corner, side: layout.icon.side }, view, still)];
 }
 
-// engines/groma/src/viewers/web/iso/painting/buildings.ts
+// engines/groma/src/features/visualization/web/iso/painting/buildings.ts
 function classOf(projected) {
   const { building } = projected;
   const kind = building.kind === "actor" ? "actor" : building.external ? "external" : "component";
@@ -49851,7 +49851,7 @@ function buildingsSvg(scene, still) {
   });
 }
 
-// engines/groma/src/viewers/web/iso/painting/ground.ts
+// engines/groma/src/features/visualization/web/iso/painting/ground.ts
 function pathOf(segments) {
   return segments.map((segment) => `M${round(segment.from.x)} ${round(segment.from.y)}L${round(segment.to.x)} ${round(segment.to.y)}`).join("");
 }
@@ -49960,7 +49960,7 @@ function slabsSvg(scene, zoom = 1, still) {
   });
 }
 
-// engines/groma/src/viewers/web/iso/view-motion/orbit.ts
+// engines/groma/src/features/visualization/web/iso/view-motion/orbit.ts
 var NESTED_POSE = { ...DEFAULT_PROJECTION, separation: 0, flatten: 0 };
 var OVERHEAD_POSE = { yaw: 0, pitch: 90, separation: 0, flatten: 1 };
 var EXPLODED_POSE = { yaw: 57, pitch: 36, separation: 1, flatten: 0 };
@@ -50001,7 +50001,7 @@ function orbitPose(pose, dx, dy) {
   };
 }
 
-// engines/groma/src/viewers/web/iso/projection/separation.ts
+// engines/groma/src/features/visualization/web/iso/projection/separation.ts
 var ARCHITECTURE_LAYERS = [
   "system",
   "container",
@@ -50118,7 +50118,7 @@ function sceneAtSeparation(scene, separation) {
   };
 }
 
-// engines/groma/src/viewers/web/iso/view-motion/presentation.ts
+// engines/groma/src/features/visualization/web/iso/view-motion/presentation.ts
 var EMPTY_SHEET = { sheet: { gx: 0, gy: 0, w: 0, d: 0 }, islands: [], zones: [], slabs: [], buildings: [], routes: [] };
 function ease2(progress) {
   return 1 - (1 - Math.min(1, Math.max(0, progress))) ** 3;
@@ -50337,11 +50337,11 @@ function createMapAnimator(motion, repaint) {
   };
 }
 
-// engines/groma/src/shared-islands.ts
+// engines/groma/src/features/model/shared-islands.ts
 var PEOPLE_ISLAND = "island:actors";
 var EXTERNAL_ISLAND = "island:external";
 
-// engines/groma/src/sheet/drafts/boxes.ts
+// engines/groma/src/features/visualization/layout/drafts/boxes.ts
 var SHEET = "sheet";
 function boxesOf(placement) {
   const boxes = new Map;
@@ -50403,7 +50403,7 @@ function groundOf(box) {
   return { gx: gx - shade, gy: gy - shade, w: w + shade, d: d + shade };
 }
 
-// engines/groma/src/sheet/drafts/seam.ts
+// engines/groma/src/features/visualization/layout/drafts/seam.ts
 var AXES = ["gx", "gy"];
 function isColumn(surface) {
   return surface.kind === "island" && surface.item.kind !== "system";
@@ -50442,7 +50442,7 @@ function open(seam, neighbors) {
   }
 }
 
-// engines/groma/src/sheet/drafts/surface.ts
+// engines/groma/src/features/visualization/layout/drafts/surface.ts
 function insetOf(surface) {
   return contentInset(surface.kind === "island" ? surface.item.kind : undefined);
 }
@@ -50475,7 +50475,7 @@ function emptySize(surface) {
   return { w: Math.max(EMPTY, nameWidth(surface)) + edges, d: EMPTY + edges + bandOf(surface) };
 }
 
-// engines/groma/src/element-children.ts
+// engines/groma/src/features/model/element-children.ts
 function withDirectChildren(elements) {
   const childrenByParent = new Map;
   for (const element of elements) {
@@ -50491,7 +50491,7 @@ function withDirectChildren(elements) {
   }));
 }
 
-// engines/groma/src/drafts/graph.ts
+// engines/groma/src/features/drafts/graph.ts
 function plannedElement({ state, parentId, ...part }, { id, approved, project }) {
   return {
     ...part,
@@ -50607,7 +50607,7 @@ function withDraft(map, draft) {
   });
 }
 
-// engines/groma/src/sheet/building.ts
+// engines/groma/src/features/visualization/layout/building.ts
 var PLATE_HEIGHT_UNITS = 0.25;
 var PLANNED_HEIGHT_UNITS = 3;
 function shapeOf(element) {
@@ -50638,7 +50638,7 @@ function measuredBuilding(element, ranges, connections) {
   };
 }
 
-// engines/groma/src/sheet/compose.ts
+// engines/groma/src/features/visualization/layout/compose.ts
 var SURFACE_INSET = 2;
 var UNIT_GAP = 3;
 var MIN_COLUMN_GAP = 2;
@@ -50884,7 +50884,7 @@ function composePlacement(placement, relationships) {
   return placement;
 }
 
-// engines/groma/src/sheet/pack-paths.ts
+// engines/groma/src/features/visualization/layout/pack-paths.ts
 class Buckets {
   cells = new Map;
   size = 16;
@@ -51037,7 +51037,7 @@ class PackingPaths {
   }
 }
 
-// engines/groma/src/sheet/pack.ts
+// engines/groma/src/features/visualization/layout/pack.ts
 function shelf(items, cols = Math.ceil(Math.sqrt(items.length))) {
   const at = new Map;
   if (items.length === 0)
@@ -51174,7 +51174,7 @@ function shelfAround(rects) {
   return { w: all.w + 2 * PAD, d: all.d + 2 * PAD, at };
 }
 
-// engines/groma/src/sheet/pack-forces.ts
+// engines/groma/src/features/visualization/layout/pack-forces.ts
 var ROUNDS = 240;
 var STEP = 1;
 var SWEEPS = 200;
@@ -51372,7 +51372,7 @@ function balance(items, start) {
   return shelfAround(new Map(bodies.map((body, i) => [items[i].key, { gx: body.x - body.w / 2, gy: body.y - body.d / 2, w: body.w, d: body.d }])));
 }
 
-// engines/groma/src/sheet/rank.ts
+// engines/groma/src/features/visualization/layout/rank.ts
 function flowRanks(order, entries, edges) {
   const fed = new Set([...edges.values()].flat());
   const touched = (key) => entries.has(key) || fed.has(key) || (edges.get(key)?.length ?? 0) > 0;
@@ -51409,7 +51409,7 @@ function flowRanks(order, entries, edges) {
   return rank;
 }
 
-// engines/groma/src/sheet/route/relationships.ts
+// engines/groma/src/features/visualization/layout/route/relationships.ts
 function dependencyCount(relationship) {
   const connections = relationship.connections ?? [];
   if (connections.some((connection) => connection.authored))
@@ -51437,7 +51437,7 @@ function mapRelationships(world) {
   });
 }
 
-// engines/groma/src/sheet/place.ts
+// engines/groma/src/features/visualization/layout/place.ts
 function item(element) {
   return {
     representationId: element.representationId,
@@ -51779,7 +51779,7 @@ function collect(islands, origins) {
   return placement;
 }
 
-// engines/groma/src/sheet/drafts/settle.ts
+// engines/groma/src/features/visualization/layout/drafts/settle.ts
 var PLACE_WORTH = 2;
 var middleOf = (rect, axis) => (rect[axis] + end(rect, axis)) / 2;
 var givesWay = (other, ground, axis) => !other.placed && middleOf(groundOf(other), axis) >= ground[axis];
@@ -51826,7 +51826,7 @@ function settle(surface) {
   }
 }
 
-// engines/groma/src/sheet/drafts/insert.ts
+// engines/groma/src/features/visualization/layout/drafts/insert.ts
 function growthFor(holder, ground, seam) {
   if (holder.kind === "sheet")
     return 0;
@@ -51912,7 +51912,7 @@ function growAround(surface) {
   makeRoom(surface, before);
 }
 
-// engines/groma/src/sheet/drafts/layer.ts
+// engines/groma/src/features/visualization/layout/drafts/layer.ts
 var isDrafted = ({ origin }) => origin === "draft";
 function hasDraftedParts({ elements, relationships, drafts }) {
   return drafts.some((draft) => askedParts(draft.parts).length > 0) || elements.some(isDrafted) || relationships.some(isDrafted);
@@ -51980,7 +51980,7 @@ function draftLayers({ drafts, ...world }, arrival) {
   return [...automatic, together];
 }
 
-// engines/groma/src/sheet/drafts/wish.ts
+// engines/groma/src/features/visualization/layout/drafts/wish.ts
 var middleOf2 = ({ gx, gy, w, d }) => ({ gx: gx + w / 2, gy: gy + d / 2 });
 function averageOf(points) {
   const sum = points.reduce((total, point) => ({ gx: total.gx + point.gx, gy: total.gy + point.gy }), { gx: 0, gy: 0 });
@@ -52012,7 +52012,7 @@ function wishFor(holder, box, partners) {
   return holder.kind === "sheet" ? besideTheMap(holder, box, points) : amidPartners(holder, box, points);
 }
 
-// engines/groma/src/sheet/drafts/lay.ts
+// engines/groma/src/features/visualization/layout/drafts/lay.ts
 function connectionsOf(box, relationships) {
   const inside = new Set(withContents(box).map((part) => part.key));
   const touching = relationships.filter(({ source, target }) => inside.has(source) || inside.has(target));
@@ -52159,7 +52159,7 @@ function placeMap(world) {
   return withMarks(hasDraftedParts(world) ? placementOf(layMap(world)) : placeWorld(world), draftMarks(world));
 }
 
-// engines/groma/src/viewers/web/drawing/pieces.ts
+// engines/groma/src/features/drafts/web/drawing/pieces.ts
 function isUsable({ world, draft }, id) {
   const part = world.elements.find((element) => element.id === id) ?? world.groups.find((group) => group.id === id);
   return part !== undefined && (part.draft === undefined || part.draft === draft.id);
@@ -52199,7 +52199,7 @@ function piecesOf(map, ids, { gx, gy }) {
   };
 }
 
-// engines/groma/src/viewers/web/drawing/ground.ts
+// engines/groma/src/features/drafts/web/drawing/ground.ts
 var SHEET_GROUND = { corner: { gx: 0, gy: 0 }, surface: { parentId: null } };
 function newSurfaces(nextId) {
   const system = newPart(nextId(), NEW_PARTS.system, null);
@@ -52241,7 +52241,7 @@ function foundationAt(version, part, cell, { system, container }) {
   return { ground: SHEET_GROUND, missing };
 }
 
-// engines/groma/src/viewers/web/drawing/hand.ts
+// engines/groma/src/features/drafts/web/drawing/hand.ts
 function placesIn(chain, wish, source) {
   return Object.fromEntries(chain.map((id, index) => {
     const { gx, gy } = index === 0 ? wish : difference(rectOf(source, id), rectOf(source, chain[index - 1]));
@@ -52310,7 +52310,7 @@ function takeInHand(part, version, nextId, grabbed) {
   return { part, isNew, over: (cell) => sharedIsland === undefined ? overSurface(cell) : overSharedIsland(cell, sharedIsland) };
 }
 
-// engines/groma/src/viewers/web/drawing/gestures.ts
+// engines/groma/src/features/drafts/web/drawing/gestures.ts
 function createGestures(session, { map, camera, motion }, { onTool, onPutDown, onConnect }) {
   let tool = "select";
   let held;
@@ -52447,7 +52447,7 @@ var gesturesCss = `
   #map .line-in-hand.lands { stroke: var(--highlight); }
 `;
 
-// engines/groma/src/viewers/web/drawing/keys.ts
+// engines/groma/src/features/drafts/web/drawing/keys.ts
 function keyAction(event) {
   if (event.key === "Escape")
     return "escape";
@@ -52463,7 +52463,7 @@ function keyAction(event) {
   return TOOLS.find(({ key }) => key === event.key.toUpperCase())?.tool;
 }
 
-// engines/groma/src/viewers/web/drawing/name-tag.ts
+// engines/groma/src/features/drafts/web/drawing/name-tag.ts
 var ABOVE = 52;
 var WIDTH = 222;
 var NAMING_ROOM = { left: 60, top: 120, right: WIDTH, bottom: 130 };
@@ -52538,7 +52538,7 @@ var nameTagCss = `
   @media (prefers-reduced-motion: reduce) { #name-tag { animation: none; } }
 `;
 
-// engines/groma/src/viewers/web/organisms/sidebar-row.ts
+// engines/groma/src/features/visualization/web/organisms/sidebar-row.ts
 function disclosureChevron() {
   const chevron = document.createElement("span");
   chevron.className = "chevron";
@@ -52601,7 +52601,7 @@ function sidebarRow(id, title, kind, fold, icon) {
   return treeRow(id, fold ? `${title} (${fold.count})` : title, mark, fold);
 }
 
-// engines/groma/src/viewers/web/organisms/sidebar-section.ts
+// engines/groma/src/features/visualization/web/organisms/sidebar-section.ts
 function sectionHeading(name, expanded, onToggle) {
   const heading = document.createElement("button");
   heading.type = "button";
@@ -52616,7 +52616,7 @@ function sectionHeading(name, expanded, onToggle) {
   return heading;
 }
 
-// engines/groma/src/viewers/web/flow/row.ts
+// engines/groma/src/features/relationships/web/flow/row.ts
 function flowRow(row, active, onToggle) {
   const selected = active.some((flow) => flow.id === row.flow.id);
   const button = document.createElement("button");
@@ -52637,7 +52637,7 @@ function flowRow(row, active, onToggle) {
   return button;
 }
 
-// engines/groma/src/viewers/web/flow/list.ts
+// engines/groma/src/features/relationships/web/flow/list.ts
 function groupedTitle(title, actorTitle) {
   const separator = title.indexOf(": ");
   if (separator < 0)
@@ -52715,7 +52715,7 @@ function createFlowList() {
   return { paint: paintFlows };
 }
 
-// engines/groma/src/authoring-conflict.ts
+// engines/groma/src/features/authoring/authoring-conflict.ts
 function changedEdit(original, values) {
   const changed = Object.keys(values).filter((field) => values[field] !== original[field]);
   return {
@@ -52724,7 +52724,7 @@ function changedEdit(original, values) {
   };
 }
 
-// engines/groma/src/removable.ts
+// engines/groma/src/features/authoring/removable.ts
 var {existsSync} = (() => ({}));
 function relationshipRemovalBlocker(hasVirtualEnd, flowIds, hasStaleEnd = false) {
   if (flowIds.length > 0)
@@ -52762,7 +52762,7 @@ function removalBlocker(world, id) {
   return draft === undefined ? undefined : `cannot remove ${id}: the draft ${draft.id} names it`;
 }
 
-// engines/groma/src/viewers/web/tags/tags-field.ts
+// engines/groma/src/features/authoring/web/tags/tags-field.ts
 var ADDED_CONTROL = "addTags";
 var REMOVED_CONTROL = "removeTags";
 function tagChanges(values) {
@@ -52928,7 +52928,7 @@ function tagsField({ label, carried, recordCount, suggestions }) {
   return field;
 }
 
-// engines/groma/src/viewers/web/organisms/color-swatches.ts
+// engines/groma/src/features/visualization/web/organisms/color-swatches.ts
 function colorChoices() {
   return [
     { value: "", label: "No color", className: "color-swatch none", paint: () => {} },
@@ -52941,7 +52941,7 @@ function colorChoices() {
   ];
 }
 
-// engines/groma/src/icons.ts
+// engines/groma/src/shared/icons.ts
 var ICON_KINDS = {
   people: ["person", "admin", "developer", "agent", "team", "guest", "support", "organization", "face"],
   clients: ["browser", "mobile", "desktop", "terminal", "chip", "camera", "laptop", "display", "device", "router", "pointer", "vehicle"],
@@ -52962,7 +52962,7 @@ function isIconName(value) {
   return ICON_NAMES.includes(value);
 }
 
-// engines/groma/src/viewers/web/organisms/icon-picker.ts
+// engines/groma/src/features/visualization/web/organisms/icon-picker.ts
 function iconChoices() {
   return [
     { value: "", label: "No icon", className: "", paint: () => {} },
@@ -52976,7 +52976,7 @@ function iconChoices() {
   ];
 }
 
-// engines/groma/src/viewers/web/organisms/choice-field.ts
+// engines/groma/src/features/visualization/web/organisms/choice-field.ts
 function choiceField(name, label, value, choices) {
   const field = document.createElement("div");
   field.className = "choice-field";
@@ -53099,7 +53099,7 @@ function filterBox(list, label) {
   return filter;
 }
 
-// engines/groma/src/viewers/web/organisms/write-view.ts
+// engines/groma/src/features/visualization/web/organisms/write-view.ts
 function isTagsField(field) {
   return "carried" in field;
 }
@@ -53261,7 +53261,7 @@ function fieldControl(field) {
   return label;
 }
 
-// engines/groma/src/viewers/web/organisms/commands.ts
+// engines/groma/src/features/visualization/web/organisms/commands.ts
 function editChanges(fields, values) {
   const opening = {};
   const picked = {};
@@ -53385,7 +53385,7 @@ function combineEntry(members, combine) {
   };
 }
 
-// engines/groma/src/viewers/web/atoms/fact-row.ts
+// engines/groma/src/features/visualization/web/atoms/fact-row.ts
 function factRow(title, content) {
   const row = document.createElement("div");
   row.className = "fact-row";
@@ -53398,7 +53398,7 @@ function factRow(title, content) {
   return row;
 }
 
-// engines/groma/src/viewers/web/organisms/record-rows.ts
+// engines/groma/src/features/visualization/web/organisms/record-rows.ts
 function linkedProjectRow(linked) {
   const link = document.createElement("a");
   link.className = "chrome-button";
@@ -53436,7 +53436,7 @@ function draftRows(part, drafts, onSelect) {
   ]));
 }
 
-// engines/groma/src/viewers/web/draft/tree.ts
+// engines/groma/src/features/drafts/web/draft/tree.ts
 var FITS = 20;
 function toggle(toggled, id) {
   if (!toggled.delete(id))
@@ -53479,7 +53479,7 @@ function paintDraftTree(host, parts, toggled, onSelect) {
   replaceTreeChildren(host, ...rowsOf(parts));
 }
 
-// engines/groma/src/viewers/web/draft/pane.ts
+// engines/groma/src/features/drafts/web/draft/pane.ts
 var FEW_CONNECTIONS = 8;
 function stateLine(draft, world) {
   const line = node2("div", "", "draft-state");
@@ -53588,7 +53588,7 @@ function createDraftPane() {
   };
 }
 
-// engines/groma/src/viewers/web/drawing/facts-form.ts
+// engines/groma/src/features/drafts/web/drawing/facts-form.ts
 function fieldOf({ name, label, size, known }) {
   const row = node2("label", label);
   const control = node2(size === undefined ? "input" : "textarea");
@@ -53643,7 +53643,7 @@ function createFactsForm() {
   };
 }
 
-// engines/groma/src/viewers/web/drawing/grouping.ts
+// engines/groma/src/features/drafts/web/drawing/grouping.ts
 function groupsBeside({ parentId }, version) {
   const { draft, world } = version;
   return partsOnMap(world, draft).filter(({ id, kind, parent }) => kind === "group" && parent === parentId && isUsable(version, id));
@@ -53668,7 +53668,7 @@ function intoGroup(part, name, version, nextId) {
   };
 }
 
-// engines/groma/src/viewers/web/drawing/pane.ts
+// engines/groma/src/features/drafts/web/drawing/pane.ts
 function createDrawingPane(host, { take, rename }) {
   const form = createFactsForm();
   const contents = node2("div");
@@ -53760,7 +53760,7 @@ var drawingPaneCss = `
   #details .draw-form .chrome-button { align-self: start; }
 `;
 
-// engines/groma/src/sheet/drafts/places.ts
+// engines/groma/src/features/visualization/layout/drafts/places.ts
 var MOST_ROUNDS = 8;
 var cellsBetween = (from, to) => Math.round(to - from) + 0;
 var isDraftedIsland = (box) => box.kind === "island" && box.item.kind !== "system" && !box.today;
@@ -53790,7 +53790,7 @@ function settledPlaces(world, draftId, arrival) {
   return places;
 }
 
-// engines/groma/src/sheet/route/geometry.ts
+// engines/groma/src/features/visualization/layout/route/geometry.ts
 var EPSILON3 = 0.001;
 function rectOf2(rect) {
   return {
@@ -53823,7 +53823,7 @@ function inside(point, polygon) {
   return contained;
 }
 
-// engines/groma/src/sheet/route/order.ts
+// engines/groma/src/features/visualization/layout/route/order.ts
 function keptSide(run, other, at, low) {
   const side = (r) => Math.abs((low ? r.low : r.high) - at) <= EPSILON3 ? low ? r.lowSide : r.highSide : 0;
   return Math.sign(side(run) - side(other));
@@ -53937,7 +53937,7 @@ function compareOnLine(routes, p, q) {
   return p.route - q.route || p.index - q.index;
 }
 
-// engines/groma/src/sheet/route/checks.ts
+// engines/groma/src/features/visualization/layout/route/checks.ts
 function closeLength(a, b, spacing) {
   if (a.horizontal !== b.horizontal || Math.abs(a.at - b.at) >= spacing - EPSILON3)
     return 0;
@@ -54026,14 +54026,14 @@ function crossingRouteIdsFor(endpoints, clearance = 0) {
   return (routes) => routes.filter((route) => routeCrosses(route, obstacles)).map((route) => route.id);
 }
 
-// engines/groma/src/sheet/route/costs.ts
+// engines/groma/src/features/visualization/layout/route/costs.ts
 var BEND = ROUTE_UNIT * 3;
 var CROSSING = BEND * 5;
 var OTHER_WALL = BEND / 4;
 var CROWDING = 2;
 var OVERFLOW = BEND * 40;
 
-// engines/groma/src/sheet/route/finish.ts
+// engines/groma/src/features/visualization/layout/route/finish.ts
 function routeEndRun(route, fromStart) {
   const indices = Array.from({ length: route.points.length }, (_, index) => fromStart ? index : route.points.length - 1 - index);
   const end = route.points[indices[0]];
@@ -54304,7 +54304,7 @@ function shortenDirect(endpoints, routes) {
   }
 }
 
-// engines/groma/src/sheet/route/graph.ts
+// engines/groma/src/features/visualization/layout/route/graph.ts
 var EAST = 0;
 var SOUTH = 1;
 var WEST = 2;
@@ -54633,7 +54633,7 @@ function linkLine(line, number, ids, nodes, strips, links) {
   return edges;
 }
 
-// engines/groma/src/sheet/route/nudge.ts
+// engines/groma/src/features/visualization/layout/route/nudge.ts
 var PINNED = 1e6;
 var PORT = 4;
 var movable = (item) => item.run !== undefined;
@@ -54957,7 +54957,7 @@ function nudgeRoutes(routes, boxes, ends) {
     nudgeAxis(routes, boxes, ends, horizontal);
 }
 
-// engines/groma/src/sheet/route/queue.ts
+// engines/groma/src/features/visualization/layout/route/queue.ts
 class SearchQueue {
   states = new Int32Array(1024);
   priorities = new Float64Array(1024);
@@ -55009,7 +55009,7 @@ class SearchQueue {
   }
 }
 
-// engines/groma/src/sheet/route/paths.ts
+// engines/groma/src/features/visualization/layout/route/paths.ts
 var OPPOSITE = [WEST, NORTH, EAST, SOUTH];
 var STEP_X = [1, 0, -1, 0];
 var STEP_Y = [0, 1, 0, -1];
@@ -55334,7 +55334,7 @@ class RoutePaths {
   }
 }
 
-// engines/groma/src/sheet/route/ports.ts
+// engines/groma/src/features/visualization/layout/route/ports.ts
 var PORT_CAPACITY = 3;
 function centre3(endpoint) {
   const { x, y, width, height } = rectOf2(endpoint.rect);
@@ -55556,7 +55556,7 @@ function portChoices(endpoints, requests) {
   });
 }
 
-// engines/groma/src/sheet/route/route.ts
+// engines/groma/src/features/visualization/layout/route/route.ts
 function routeOrder(requests) {
   const degree = new Map;
   for (const request of requests) {
@@ -55606,7 +55606,7 @@ function routeAll(endpoints, requests) {
   }));
 }
 
-// engines/groma/src/sheet/scene.ts
+// engines/groma/src/features/visualization/layout/scene.ts
 function measuredSheetScene(world) {
   const started = performance.now();
   const placement = placeMap(world);
@@ -55643,7 +55643,7 @@ function measuredSheetScene(world) {
   };
 }
 
-// engines/groma/src/viewers/web/drawing/session.ts
+// engines/groma/src/features/drafts/web/drawing/session.ts
 function createDrawingSession(stored, opened) {
   let now = opened === undefined ? { ...stored, draft: emptyDraft(drawnId(0)) } : { ...stored, draft: { ...opened, places: settledPlaces(stored.world, opened.id) } };
   let past = [];
@@ -55688,7 +55688,7 @@ function createDrawingSession(stored, opened) {
   };
 }
 
-// engines/groma/src/viewers/web/drawing/control.ts
+// engines/groma/src/features/drafts/web/drawing/control.ts
 var WAITING = '#revision, #draft-control, #tag-control, #add, #map-view [data-view="layers"]';
 function createDrawing(page) {
   let open;
@@ -55904,7 +55904,7 @@ var drawingCss = `
   ${drawBarCss}${gesturesCss}${nameTagCss}${drawingPaneCss}
 `;
 
-// engines/groma/src/viewers/web/tags/tag-row.ts
+// engines/groma/src/features/authoring/web/tags/tag-row.ts
 function tagRow(tags, focused, onToggle) {
   const chips = tags.map((tag) => {
     const chip = tagChip(tag, () => onToggle(tag));
@@ -55914,7 +55914,7 @@ function tagRow(tags, focused, onToggle) {
   return factRow("Tags", chips);
 }
 
-// engines/groma/src/viewers/web/flow/reader.ts
+// engines/groma/src/features/relationships/web/flow/reader.ts
 function button(label, action) {
   const control = document.createElement("button");
   control.type = "button";
@@ -55998,7 +55998,7 @@ function paintFlowReturn(host, active, readingFlow, world, onSelect, onBack, fil
   host.querySelector(".meta").before(back);
 }
 
-// engines/groma/src/viewers/web/iso/camera/layer.ts
+// engines/groma/src/features/visualization/web/iso/camera/layer.ts
 var SETTLE_MS = 250;
 function createCameraLayer(painter, userAgent = navigator.userAgent) {
   const element = document.createElement("div");
@@ -56096,7 +56096,7 @@ function createCameraLayer(painter, userAgent = navigator.userAgent) {
   };
 }
 
-// engines/groma/src/viewers/web/iso/painting/routes.ts
+// engines/groma/src/features/visualization/web/iso/painting/routes.ts
 function routesSvg(scene) {
   const basePathsByOrigin = new Map;
   const interactiveRoutes = scene.routes.map(({ route, points, arrow, lifts }) => {
@@ -56122,7 +56122,7 @@ function routesSvg(scene) {
   return [...base, ...interactiveRoutes];
 }
 
-// engines/groma/src/viewers/web/iso/grid.ts
+// engines/groma/src/features/visualization/web/iso/grid.ts
 var TILE_CELLS = 5;
 var TILE_SIZE = TILE_CELLS * PLANE;
 var MIN_ROW_PITCH_PX = 6;
@@ -56162,7 +56162,7 @@ function createGrid() {
   };
 }
 
-// engines/groma/src/viewers/web/iso/painting/map.ts
+// engines/groma/src/features/visualization/web/iso/painting/map.ts
 var FOOT_INSET = 10;
 function onSurface(points) {
   const west = points.reduce((best, point) => point.x < best.x ? point : best);
@@ -56468,7 +56468,7 @@ function createMap(host) {
   };
 }
 
-// engines/groma/src/viewers/flows.ts
+// engines/groma/src/features/visualization/shared/flows.ts
 function flowRouteIds(flow, world) {
   const steps = world.flows.find((item) => item.id === flow?.id)?.steps ?? [];
   return new Set((flow?.step === undefined ? steps : steps.slice(flow.step, flow.step + 1)).map((step) => step.relationshipId));
@@ -56481,7 +56481,7 @@ function flowsThrough(elementId, world) {
   return world.flows.filter((flow) => elementOnPath(elementId, flowRouteIds({ id: flow.id }, world), world));
 }
 
-// engines/groma/src/viewers/web/iso/highlights.ts
+// engines/groma/src/features/visualization/web/iso/highlights.ts
 function componentNeighborhood(selection, world) {
   const components = new Set(world.elements.filter((element) => element.kind === "component").map((element) => element.representationId));
   const selected = new Set(selectedArchitecture(selection).filter((id) => components.has(id)));
@@ -56507,7 +56507,7 @@ function createMapHighlights(map) {
   };
 }
 
-// engines/groma/src/viewers/web/iso/camera/pointer.ts
+// engines/groma/src/features/visualization/web/iso/camera/pointer.ts
 var DRAG_THRESHOLD = 4;
 var RELEASE_WINDOW_MS = 100;
 function bindMapPointer(host, map, actions) {
@@ -56639,7 +56639,7 @@ function bindMapPointer(host, map, actions) {
   });
 }
 
-// engines/groma/src/viewers/web/iso/camera/focus.ts
+// engines/groma/src/features/visualization/web/iso/camera/focus.ts
 function createCameraFocus(camera, shown) {
   function onArchitecture(ids) {
     const { scene, world } = shown();
@@ -56669,7 +56669,7 @@ function createCameraFocus(camera, shown) {
   };
 }
 
-// engines/groma/src/viewers/web/iso/camera/motion.ts
+// engines/groma/src/features/visualization/web/iso/camera/motion.ts
 var CAMERA_DURATION_MS = 220;
 var GLIDE_TIME_CONSTANT_MS = 500;
 var GLIDE_STOP_SPEED = 0.02;
@@ -56790,7 +56790,7 @@ function createCameraAnimator(initial, paint, approach) {
   };
 }
 
-// engines/groma/src/viewers/web/iso/camera/session.ts
+// engines/groma/src/features/visualization/web/iso/camera/session.ts
 function createCameraSession(options) {
   const fitTo = (frame) => pan(fitCamera(options.bounds(), frame), frame.x, frame.y);
   const focused = (frame, fitted) => {
@@ -56882,7 +56882,7 @@ function createCameraSession(options) {
   };
 }
 
-// engines/groma/src/architecture-findings.ts
+// engines/groma/src/features/validation/architecture-findings.ts
 var {Worker} = (() => ({}));
 var remembered = new Map;
 function findingsForOwner(findings, ownerId) {
@@ -56910,7 +56910,7 @@ function copiesOf(findings, file, line, name) {
   return copies.length === 0 ? undefined : { similar: found.finding.match === "similar", copies };
 }
 
-// engines/groma/src/viewers/web/work/component-tasks.ts
+// engines/groma/src/features/work/web/work/component-tasks.ts
 var stageLabel = {
   todo: "To do",
   progress: "In progress",
@@ -56943,7 +56943,7 @@ function paintElementWork(body, groups, onTask) {
   }
 }
 
-// engines/groma/src/viewers/web/organisms/code-lists.ts
+// engines/groma/src/features/visualization/web/organisms/code-lists.ts
 function countFact(count, singular, plural) {
   return `${count} ${count === 1 ? singular : plural}`;
 }
@@ -57124,7 +57124,7 @@ function codeList(references, structure, findings, elementId, onSource) {
   return list;
 }
 
-// engines/groma/src/viewers/web/organisms/relationship-card.ts
+// engines/groma/src/features/visualization/web/organisms/relationship-card.ts
 function endpoint3(end, label, onSelect, currentId) {
   const host = document.createElement("div");
   host.className = "relationship-end";
@@ -57205,7 +57205,7 @@ function relationshipPairCard(pair, onSelect, currentId, expanded, onToggle) {
   return host;
 }
 
-// engines/groma/src/viewers/web/organisms/details.ts
+// engines/groma/src/features/visualization/web/organisms/details.ts
 function inspectedChild({ representationId, title, kind, external, origin }) {
   return { id: representationId, title, kind, external, planned: origin === "draft" };
 }
@@ -57536,7 +57536,7 @@ function sharedElementFields(records, tagsInUse) {
   ];
 }
 
-// engines/groma/src/viewers/web/organisms/group-details.ts
+// engines/groma/src/features/visualization/web/organisms/group-details.ts
 function paintGroup(host, group, world, onSelect, focusTags, onToggleTag, writes) {
   if (writes !== undefined && isWriteViewOpen(host, group.id))
     return;
@@ -57560,7 +57560,7 @@ function paintGroup(host, group, world, onSelect, focusTags, onToggleTag, writes
     paintWriteEntries(host, group.id, [groupEditEntry(group, world, writes)], writes.onRead);
 }
 
-// engines/groma/src/viewers/web/organisms/relationship-details.ts
+// engines/groma/src/features/visualization/web/organisms/relationship-details.ts
 function derivedInteractions(count) {
   return `${count} derived file ${count === 1 ? "interaction" : "interactions"}`;
 }
@@ -57607,7 +57607,7 @@ function paintWrites(host, relationship, connection, ends, flows, writes) {
   ], onEdit, removable && onRemove !== undefined ? [removeEntry(title, onRemove)] : [])], onRead);
 }
 
-// engines/groma/src/viewers/web/organisms/selection-details.ts
+// engines/groma/src/features/visualization/web/organisms/selection-details.ts
 function nounOf(kinds) {
   return new Set(kinds).size === 1 ? `${kinds[0].toLowerCase()}s` : "elements";
 }
@@ -57638,7 +57638,7 @@ function paintSelection(host, ids, world, onSelect, writes) {
   return true;
 }
 
-// engines/groma/src/viewers/web/organisms/record-panes.ts
+// engines/groma/src/features/visualization/web/organisms/record-panes.ts
 function createRecordPanes({ host, writes, onSelect, onStep, onToggleFlow, onToggleTag }) {
   const draftPane = createDraftPane();
   function paintDraft(selection, world, { activeFlows }) {
@@ -57679,7 +57679,7 @@ function createRecordPanes({ host, writes, onSelect, onStep, onToggleFlow, onTog
   };
 }
 
-// engines/groma/src/viewers/web/organisms/hierarchy.ts
+// engines/groma/src/features/visualization/web/organisms/hierarchy.ts
 var unfolded = true;
 function hasLaterSibling(rows, index, depth) {
   for (const row of rows.slice(index + 1)) {
@@ -57838,7 +57838,7 @@ function createHierarchy(host, onSelect) {
   };
 }
 
-// engines/groma/src/viewers/web/markdown/details-history.ts
+// engines/groma/src/features/visualization/web/markdown/details-history.ts
 function createDetailsHistoryStack(maxDepth = 24) {
   const entries = [];
   return {
@@ -57953,17 +57953,17 @@ function bindMarkdownDetailsSession(bindings) {
   };
 }
 
-// engines/groma/src/viewers/web/atoms/marks.ts
+// engines/groma/src/features/visualization/web/atoms/marks.ts
 var MARKS = {
   antigravity: '<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg"><path fill="var(--ink)" d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z"/></svg>',
   claude: '<svg viewBox="0 0 256 257" xmlns="http://www.w3.org/2000/svg"><path fill="#D97757" d="M50.2278481,170.321013 L100.585316,142.063797 L101.427848,139.601013 L100.585316,138.24 L98.1225316,138.24 L89.6972152,137.721519 L60.921519,136.943797 L35.9696203,135.906835 L11.795443,134.610633 L5.70329114,133.31443 L0,125.796456 L0.583291139,122.037468 L5.70329114,118.602532 L13.0268354,119.250633 L29.2293671,120.352405 L53.5331646,122.037468 L71.161519,123.07443 L97.28,125.796456 L101.427848,125.796456 L102.011139,124.111392 L100.585316,123.07443 L99.4835443,122.037468 L74.3372152,104.992405 L47.116962,86.9751899 L32.8587342,76.6055696 L25.1463291,71.3559494 L21.2577215,66.4303797 L19.5726582,55.6718987 L26.5721519,47.9594937 L35.9696203,48.6075949 L38.3675949,49.2556962 L47.8946835,56.5792405 L68.2450633,72.3281013 L94.8172152,91.9007595 L98.7058228,95.1412658 L100.261266,94.0394937 L100.455696,93.2617722 L98.7058228,90.3453165 L84.2531646,64.2268354 L68.8283544,37.6546835 L61.958481,26.636962 L60.1437975,20.0263291 C59.4956962,17.3043038 59.0420253,15.0359494 59.0420253,12.2491139 L67.0136709,1.42582278 L71.4207595,-1.42108547e-14 L82.0496203,1.42582278 L86.521519,5.31443038 L93.1321519,20.4151899 L103.825823,44.2005063 L120.417215,76.5407595 L125.277975,86.1326582 L127.87038,95.0116456 L128.842532,97.7336709 L130.527595,97.7336709 L130.527595,96.1782278 L131.888608,77.9665823 L134.416203,55.6070886 L136.878987,26.8313924 L137.721519,18.7301266 L141.739747,9.00860759 L149.711392,3.75898734 L155.933165,6.74025316 L161.053165,14.0637975 L160.340253,18.7949367 L157.294177,38.5620253 L151.331646,69.5412658 L147.443038,90.2805063 L149.711392,90.2805063 L152.303797,87.6881013 L162.803038,73.7539241 L180.431392,51.718481 L188.208608,42.9691139 L197.282025,33.3124051 L203.114937,28.7108861 L214.132658,28.7108861 L222.233924,40.7655696 L218.604557,53.2091139 L207.262785,67.596962 L197.865316,79.7812658 L184.38481,97.9281013 L175.959494,112.44557 L176.737215,113.612152 L178.746329,113.417722 L209.207089,106.936709 L225.668861,103.955443 L245.306329,100.585316 L254.185316,104.733165 L255.157468,108.945823 L251.657722,117.56557 L230.659241,122.75038 L206.031392,127.675949 L169.348861,136.360506 L168.89519,136.684557 L169.413671,137.332658 L185.940253,138.888101 L193.004557,139.276962 L210.308861,139.276962 L242.519494,141.674937 L250.94481,147.248608 L256,154.053671 L255.157468,159.238481 L242.195443,165.849114 L224.696709,161.701266 L183.866329,151.979747 L169.867342,148.48 L167.923038,148.48 L167.923038,149.646582 L179.588861,161.053165 L200.976203,180.366582 L227.742785,205.253671 L229.103797,211.410633 L225.668861,216.271392 L222.039494,215.752911 L198.513418,198.059747 L189.44,190.088101 L168.89519,172.783797 L167.534177,172.783797 L167.534177,174.598481 L172.265316,181.533165 L197.282025,219.123038 L198.578228,230.659241 L196.763544,234.418228 L190.282532,236.686582 L183.153418,235.39038 L168.506329,214.84557 L153.40557,191.708354 L141.221266,170.969114 L139.730633,171.811646 L132.536709,249.259747 L129.166582,253.213165 L121.389367,256.19443 L114.908354,251.268861 L111.473418,243.297215 L114.908354,227.548354 L119.056203,207.003544 L122.426329,190.671392 L125.472405,170.385823 L127.287089,163.64557 L127.157468,163.191899 L125.666835,163.386329 L110.371646,184.38481 L87.1048101,215.817722 L68.6987342,235.52 L64.2916456,237.269873 L56.6440506,233.316456 L57.356962,226.252152 L61.6344304,219.96557 L87.1048101,187.560506 L102.46481,167.469367 L112.380759,155.868354 L112.315949,154.183291 L111.732658,154.183291 L44.0708861,198.124557 L32.0162025,199.68 L26.8313924,194.819241 L27.4794937,186.847595 L29.9422785,184.25519 L50.2926582,170.256203 L50.2278481,170.321013 Z"/></svg>',
   codex: '<svg viewBox="0 0 16.7 16.71" xmlns="http://www.w3.org/2000/svg"><path fill="var(--ink)" d="M5.05,5.67c.16-.1.33-.12.51-.08.18.05.32.15.41.31l1.27,2.11c.14.23.14.46,0,.69l-1.27,2.11c-.1.15-.24.24-.41.28s-.34.01-.49-.08c-.15-.09-.25-.22-.3-.4-.05-.17-.03-.34.05-.5l1.06-1.76-1.06-1.76c-.1-.16-.12-.33-.08-.51.05-.18.15-.32.31-.41M11.73,9.79c.19,0,.34.07.48.2.13.13.2.29.2.48s-.07.34-.2.48c-.13.13-.29.2-.48.2h-2.53c-.19,0-.34-.07-.48-.2-.13-.13-.2-.29-.2-.48s.07-.34.2-.48c.13-.13.29-.2.48-.2h2.53Z"/><path fill="var(--ink)" fill-rule="evenodd" d="M7.34,1.34c-.36,0-.7.06-1.04.17s-.65.28-.93.5c-.28.22-.52.47-.72.77s-.34.62-.44.96c-.07.25-.23.41-.48.48-.27.07-.53.18-.78.32-.25.14-.47.31-.67.51-.2.2-.37.42-.51.67s-.25.51-.32.78-.11.55-.11.84.04.56.11.84c.07.27.18.53.32.78.14.25.31.47.51.67.18.18.24.4.17.65-.07.27-.11.55-.11.84,0,.25.03.49.08.73.06.24.14.47.25.7.11.22.24.43.4.62s.33.36.53.51.41.28.63.38c.23.1.46.18.7.23.24.05.49.07.74.06.25,0,.49-.04.73-.11l.09-.02c.22-.03.4.04.56.19.2.2.42.37.67.51s.51.25.78.32.55.11.84.11.56-.04.84-.11.53-.18.78-.32c.25-.14.47-.31.67-.51s.37-.42.51-.67.25-.51.32-.78l.03-.08c.08-.2.23-.33.45-.39.34-.09.66-.24.96-.44s.55-.44.77-.72c.22-.28.38-.59.5-.93s.17-.68.17-1.04c0-.89-.36-1.7-.95-2.29-.18-.18-.24-.4-.17-.65.07-.27.11-.55.11-.84,0-.25-.03-.49-.08-.73-.06-.24-.14-.47-.25-.7-.11-.22-.24-.43-.4-.62-.16-.19-.33-.36-.53-.51-.2-.15-.41-.28-.63-.38-.23-.1-.46-.18-.7-.23s-.49-.07-.74-.06c-.25,0-.49.04-.73.11-.25.07-.47,0-.65-.17-.59-.59-1.29-.9-2.12-.94h-.17,0ZM7.34,0C8.47,0,9.5.41,10.3,1.09c.26-.05.54-.07.82-.07.33,0,.67.04.99.11.33.07.64.18.95.32.3.14.59.32.85.52.27.2.51.44.72.69.21.26.4.53.55.83.15.3.27.61.36.93.09.32.14.65.15.99.01.33,0,.67-.07,1,.24.28.44.59.61.92.16.33.29.68.37,1.04s.12.73.11,1.1c0,.37-.06.73-.15,1.09-.1.36-.23.7-.41,1.02s-.39.62-.64.89-.53.51-.84.72c-.31.2-.64.37-.98.49-.16.44-.38.85-.67,1.23-.29.38-.62.7-1.01.97-.39.27-.8.48-1.25.62s-.91.21-1.38.21c-1.12,0-2.11-.36-2.96-1.09-.26.05-.54.07-.82.07-.34,0-.67-.04-.99-.11-.33-.07-.64-.18-.95-.32-.3-.14-.59-.32-.85-.52s-.51-.44-.72-.69c-.21-.26-.4-.53-.55-.83s-.27-.61-.36-.93c-.09-.32-.14-.65-.15-.99s0-.67.07-1c-.68-.78-1.04-1.69-1.1-2.72v-.24c0-.47.06-.93.21-1.38.14-.45.35-.87.62-1.25.27-.39.59-.72.97-1.01.37-.29.78-.51,1.23-.67.16-.44.38-.85.67-1.23s.62-.7,1.01-.97.8-.48,1.25-.62C6.41.07,6.87,0,7.34,0"/></svg>'
 };
 
-// engines/groma/src/viewers/web/work/devkit-mark.ts
+// engines/groma/src/features/work/web/work/devkit-mark.ts
 var DEVKIT_MARK = '<span class="devkit-mark" aria-hidden="true"></span>';
 
-// engines/groma/src/viewers/web/work/badge.ts
+// engines/groma/src/features/work/web/work/badge.ts
 var RING_RADIUS = 18;
 var RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 var WORK_BADGE_FLIP_MS = 500;
@@ -58012,7 +58012,7 @@ function fillWorkBadge(host, pin, finishingAt) {
   host.querySelector(".ring .done").style.strokeDasharray = `${(pin.total === 0 ? 0 : pin.done / pin.total) * RING_LENGTH} ${RING_LENGTH}`;
 }
 
-// engines/groma/src/viewers/web/work/pin-layout.ts
+// engines/groma/src/features/work/web/work/pin-layout.ts
 var HEAD_GAP = 7;
 var STEM = 22;
 var UNBOUNDED = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
@@ -58077,7 +58077,7 @@ function createPinLayout(area) {
   };
 }
 
-// engines/groma/src/viewers/web/work/pins.ts
+// engines/groma/src/features/work/web/work/pins.ts
 var TRAVEL_MS = 850;
 function positionOf(pin, now, reducedMotion) {
   const travel = pin.travel;
@@ -58272,7 +58272,7 @@ function createPins(host, anchorOf, onToggle, tip, availableArea) {
   };
 }
 
-// engines/groma/src/viewers/web/organisms/tip.ts
+// engines/groma/src/features/visualization/web/organisms/tip.ts
 function createTip(host) {
   const bubble = document.createElement("div");
   bubble.id = "tip";
@@ -58295,7 +58295,7 @@ function createTip(host) {
   };
 }
 
-// engines/groma/src/viewers/web/project/editor.ts
+// engines/groma/src/features/workspaces/web/project/editor.ts
 var VIEWPORT_INSET = 16;
 var EDITOR_GAP = 24;
 function clamp3(value, minimum, maximum) {
@@ -58398,7 +58398,7 @@ function bindProjectPencil(map, edit, profile) {
   return open;
 }
 
-// engines/groma/src/viewers/web/authoring.ts
+// engines/groma/src/features/authoring/web/authoring.ts
 function createAuthoring(data, deps) {
   const { add, approve, edit, remove, storeDrawing: store } = data;
   function hasNoRecord(id) {
@@ -58488,7 +58488,7 @@ function createAuthoring(data, deps) {
   return { paneWrites, relationWrites, groupWrites, flowWrites, draftWrites, selectionWrites, storeDrawing };
 }
 
-// engines/groma/src/viewers/web/editing/appearance-preview.ts
+// engines/groma/src/features/authoring/web/editing/appearance-preview.ts
 function isSelected(surface, selected) {
   const id = "representationId" in surface ? surface.representationId : surface.groupId;
   return id !== undefined && selected.has(id);
@@ -58558,7 +58558,7 @@ function createAppearancePreview(detailsHost, selectedIds, repaintMap) {
   };
 }
 
-// engines/groma/src/viewers/web/revision/view.ts
+// engines/groma/src/features/history/web/revision/view.ts
 var motion = "calc(var(--chrome-motion) * 0.75) var(--chrome-ease)";
 var revisionCss = `
   .time-machine { position: relative; display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
@@ -58700,7 +58700,7 @@ function snapshotNotice(revision) {
   return `<div class="revision-snapshot">${metadata}</div><div class="revision-notice">No other revisions are available in this static DevKit Architecture.</div>`;
 }
 
-// engines/groma/src/viewers/web/revision/control.ts
+// engines/groma/src/features/history/web/revision/control.ts
 var placeholders = {
   revision: "Find a commit or message…",
   from: "Choose starting revision…",
@@ -60284,7 +60284,7 @@ Fuse.use = function(...plugins) {
 };
 var entry_default = Fuse;
 
-// engines/groma/src/search.ts
+// engines/groma/src/features/search/search.ts
 var fuzzyMatching = { threshold: 0.35, ignoreLocation: true, includeScore: true };
 function ancestorPaths(elements) {
   const byId = new Map(elements.map((element) => [element.representationId, element]));
@@ -60347,7 +60347,7 @@ function createGroupSearch(groups, elements) {
   };
 }
 
-// engines/groma/src/viewers/web/search/model.ts
+// engines/groma/src/features/search/web/search/model.ts
 function taskIndex(tasks) {
   return new entry_default(tasks, {
     ...fuzzyMatching,
@@ -60379,7 +60379,7 @@ function createWebSearch(elements, groups, tasks) {
   };
 }
 
-// engines/groma/src/viewers/web/search/view.ts
+// engines/groma/src/features/search/web/search/view.ts
 function rowContent(result) {
   if (result.kind === "task") {
     return { mark: "#", title: result.task.title, meta: `Task · ${result.task.status}`, path: result.task.id };
@@ -60441,7 +60441,7 @@ function paintSearchResults(host, results, activeIndex) {
   });
 }
 
-// engines/groma/src/viewers/web/search/control.ts
+// engines/groma/src/features/search/web/search/control.ts
 function editable2(target) {
   return target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]') !== null;
 }
@@ -60591,7 +60591,7 @@ function createSearchControl(options) {
   };
 }
 
-// engines/groma/src/viewers/web/search/session.ts
+// engines/groma/src/features/search/web/search/session.ts
 function reveal2(camera, point, frame) {
   if (point === undefined)
     return;
@@ -60654,7 +60654,7 @@ function createSearchSession(options) {
   });
 }
 
-// engines/groma/src/work/status-filter.ts
+// engines/groma/src/features/work/status-filter.ts
 function preservedWorkStatuses(previousConfigured, enabled) {
   return previousConfigured.length === 0 ? undefined : enabled;
 }
@@ -60675,7 +60675,7 @@ function toggleWorkStatus(state, status) {
   };
 }
 
-// engines/groma/src/viewers/web/work/summary.ts
+// engines/groma/src/features/work/web/work/summary.ts
 var workSummaryCss = `
   #work .mark { position: relative; display: grid; place-items: center; width: 28px; height: 28px; }
   #work .mark .devkit-mark { filter: grayscale(1); }
@@ -60782,7 +60782,7 @@ function createWorkSummary(tip) {
   };
 }
 
-// engines/groma/src/viewers/web/work/island.ts
+// engines/groma/src/features/work/web/work/island.ts
 var icon = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 var EYE_MARK = icon('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>');
 var CHEVRON = icon('<path d="M6 15l6-6 6 6"/>');
@@ -61038,7 +61038,7 @@ function createWorkIsland(host, map, tip) {
   };
 }
 
-// engines/groma/src/viewers/web/work/selection.ts
+// engines/groma/src/features/work/web/work/selection.ts
 function toggleWorkSelection(active, selected, clicked) {
   if (selected !== clicked) {
     return openWorkSelection(active, clicked);
@@ -61050,7 +61050,7 @@ function openWorkSelection(active, id) {
   return { active: active.includes(id) ? [...active] : [...active, id], selected: id };
 }
 
-// engines/groma/src/viewers/web/source/view.ts
+// engines/groma/src/features/visualization/web/source/view.ts
 function paintSource(host, component, file, line, payload, error, onBack) {
   leaveFileDiff(host);
   host.classList.add("file-open");
@@ -61115,7 +61115,7 @@ function leaveSource(host) {
   host.querySelector(".tabs").classList.add("controls");
 }
 
-// engines/groma/src/viewers/web/source/control.ts
+// engines/groma/src/features/visualization/web/source/control.ts
 function ownsFile(element, file, comparison) {
   return element.kind === "component" && (comparison?.files ?? element.code).some((reference) => reference.file === file);
 }
@@ -61290,7 +61290,7 @@ function createSourceControl(options) {
   };
 }
 
-// engines/groma/src/viewers/web/task-diff/updates.ts
+// engines/groma/src/features/work/web/task-diff/updates.ts
 function animateChange(node, added, offset = 0, changed = true) {
   for (const animation of node.getAnimations())
     animation.cancel();
@@ -61383,7 +61383,7 @@ function updateTaskSummary(host, next) {
   }
 }
 
-// engines/groma/src/viewers/web/task-diff/view.ts
+// engines/groma/src/features/work/web/task-diff/view.ts
 function marked(kind, external, text) {
   const row = document.createElement("span");
   const mark = document.createElement("span");
@@ -61564,7 +61564,7 @@ function paintTaskFile(host, item, payload, file, onBack) {
   paintFileDiff(host, file, `${item.id}${file.shared ? " · Shared" : ""}`, onBack, sourceIdentity(payload));
 }
 
-// engines/groma/src/viewers/web/task-diff/control.ts
+// engines/groma/src/features/work/web/task-diff/control.ts
 function diffKey(item) {
   return [item.projectKey, item.id, item.title, item.status, ...item.modifiedFiles].join("\x00");
 }
@@ -61690,7 +61690,7 @@ function createTaskDiffControl(options) {
   };
 }
 
-// engines/groma/src/viewers/web/render.ts
+// engines/groma/src/features/visualization/web/render.ts
 var embedded = isDevKitMap(window);
 if (embedded)
   document.body.dataset.embed = "devkit";
