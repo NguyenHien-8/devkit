@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runStatisticsCommand } from "../commands/statistics.ts";
@@ -12,8 +12,9 @@ import {
 } from "../formatters/statistics-plain-text.ts";
 import { DevKitServer } from "../server/index.ts";
 import type { Decision, Task } from "../types/index.ts";
+import { safeCleanup } from "./test-utils.ts";
 
-let tempRoots: string[] = [];
+const tempRoots: string[] = [];
 let activeServers: DevKitServer[] = [];
 
 afterEach(async () => {
@@ -21,10 +22,7 @@ afterEach(async () => {
 		await srv.stop();
 	}
 	activeServers = [];
-	for (const dir of tempRoots) {
-		await rm(dir, { recursive: true, force: true });
-	}
-	tempRoots = [];
+	await Promise.all(tempRoots.splice(0).map(safeCleanup));
 });
 
 async function createTempDir(prefix: string): Promise<string> {
@@ -299,16 +297,19 @@ describe("CLI statistics command and workspace HTTP endpoints", () => {
 
 		const repoDir = await createTempDir("devkit-cli-branch-scope-");
 		await $`git init -b main`.cwd(repoDir).quiet();
-		await $`git config user.name "Test User"`.cwd(repoDir).quiet();
-		await $`git config user.email "test@example.com"`.cwd(repoDir).quiet();
 
 		const core = await initLeafProject(repoDir, "Branch Scope Repo", "TASK");
-		await core.createTaskFromInput({ title: "Main branch baseline", status: "To Do" }, false);
+		const seedTask = (id: string, title: string, status: string) =>
+			core.createTask(
+				{ id, title, status, createdDate: "2026-01-01 09:00", assignee: [], labels: [], dependencies: [] },
+				false,
+			);
+		await seedTask("TASK-1", "Main branch baseline", "To Do");
 		await $`git add .`.cwd(repoDir).quiet();
 		await $`git commit -m "init main"`.cwd(repoDir).quiet();
 
 		await $`git checkout -b feature/other`.cwd(repoDir).quiet();
-		await core.createTaskFromInput({ title: "Feature branch exclusive token-xyz", status: "In Progress" }, false);
+		await seedTask("TASK-2", "Feature branch exclusive token-xyz", "In Progress");
 		await $`git add .`.cwd(repoDir).quiet();
 		await $`git commit -m "feature task"`.cwd(repoDir).quiet();
 
@@ -321,31 +322,35 @@ describe("CLI statistics command and workspace HTTP endpoints", () => {
 		const cliStats = JSON.parse(cliStatsRaw) as StatisticsSnapshot;
 		expect(cliStats.summary.totalTasks).toBe(2);
 
-		const list = await $`bun ${cliPath} task list --json`.cwd(repoDir).quiet();
+		const [list, detail] = await Promise.all([
+			$`bun ${cliPath} task list --json`.cwd(repoDir).quiet(),
+			$`bun ${cliPath} task view 2 --plain`.cwd(repoDir).quiet(),
+		]);
 		expect(JSON.parse(list.stdout.toString()).tasks.map((task: { id: string }) => task.id)).toEqual([
 			"TASK-1",
 			"TASK-2",
 		]);
-		const detail = await $`bun ${cliPath} task view 2 --plain`.cwd(repoDir).quiet();
 		expect(detail.stdout.toString()).toContain("Feature branch exclusive");
 		const edit = await $`bun ${cliPath} task edit 2 -s Done`.cwd(repoDir).quiet().nothrow();
 		expect(edit.exitCode).toBe(1);
 		expect(edit.stderr.toString()).toContain("feature/other");
 		expect(await core.fs.loadTask("TASK-2")).toBeNull();
 
-		const cliSearch = await $`bun ${cliPath} search "token-xyz" --plain`.cwd(repoDir).quiet().nothrow();
+		const exportPath = join(repoDir, "Exported-Board.md");
+		const [cliSearch, cliExport, tuiStats] = await Promise.all([
+			$`bun ${cliPath} search "token-xyz" --plain`.cwd(repoDir).quiet().nothrow(),
+			$`bun ${cliPath} board export ${exportPath} --force`.cwd(repoDir).quiet().nothrow(),
+			loadSingleProjectStatistics(new Core(repoDir), { includeCrossBranch: true }),
+		]);
 		expect(cliSearch.exitCode).toBe(0);
 		expect(cliSearch.stdout.toString()).toContain("Feature branch exclusive");
 
-		const exportPath = join(repoDir, "Exported-Board.md");
-		const cliExport = await $`bun ${cliPath} board export ${exportPath} --force`.cwd(repoDir).quiet().nothrow();
 		expect(cliExport.exitCode).toBe(0);
 		const exportedMd = await Bun.file(exportPath).text();
 		expect(exportedMd).toContain("Main branch baseline");
 		expect(exportedMd).toContain("Feature branch exclusive");
 
 		// Interactive TUI statistics (includeCrossBranch: true) sees both branches and preserves ambiguousIds
-		const tuiStats = await loadSingleProjectStatistics(new Core(repoDir), { includeCrossBranch: true });
 		expect(tuiStats.summary.totalTasks).toBe(2);
 
 		// Create a cross-branch duplicate claim on TASK-1 with different creation timestamp and verify ambiguousIds propagates

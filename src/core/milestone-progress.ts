@@ -3,6 +3,7 @@
  * milestone counts its own tasks and those of every milestone it is linked to (src/core/milestone-links.ts).
  */
 import { DEFAULT_STATUSES } from "../constants/index.ts";
+import { withRepositoryReads } from "../git/record-reader.ts";
 import type { Milestone, MilestoneBucket, Task } from "../types/index.ts";
 import { Core } from "./devkit.ts";
 import {
@@ -110,10 +111,12 @@ export async function listMilestonesWithTasks(
 	scope: MilestoneListScope,
 	openProjects: ReadonlyMap<string, Core> = new Map(),
 ): Promise<MilestoneRowWithTasks[]> {
-	const { namedFrom, root } = scope.workspace;
-	const reader = new MilestoneReader(await projectNamer(namedFrom ?? root), openProjects);
-	const milestones = await readProjects(scope, (project) => reader.readMilestones(project));
-	return await Promise.all(withoutLinked(milestones).map((milestone) => reader.toRow(milestone)));
+	return withRepositoryReads(async () => {
+		const { namedFrom, root } = scope.workspace;
+		const reader = new MilestoneReader(await projectNamer(namedFrom ?? root), openProjects);
+		const milestones = await readProjects(scope, (project) => reader.readMilestones(project));
+		return Promise.all(withoutLinked(milestones).map((milestone) => reader.toRow(milestone)));
+	});
 }
 
 /** The rows of `milestone list --archived`. The archived files are enough for them, so no tasks are read. */

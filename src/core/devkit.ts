@@ -946,6 +946,15 @@ export type EditorFile =
 	| { kind: "decision"; id: string }
 	| { kind: "document"; id: string; selectorKind?: DocumentSelectorKind };
 
+function projectGit(files: FileSystem): GitOperations {
+	return new GitOperations(
+		files.rootDir,
+		null,
+		() => files.loadConfig(),
+		() => files.projectCheckoutRoot().catch(() => undefined),
+	);
+}
+
 export class Core {
 	public fs: FileSystem;
 	public git: GitOperations;
@@ -1006,7 +1015,7 @@ export class Core {
 					}
 				: undefined,
 		);
-		this.git = new GitOperations(projectRoot, null, () => this.fs.loadConfig());
+		this.git = projectGit(this.fs);
 		this.branchTaskLoader = new BranchTaskLoader(this.git);
 		this.recordIds = new RecordIds(this.fs, this.git);
 		this.contentReader = new ContentReader(this.fs, this.git);
@@ -2416,7 +2425,7 @@ export class Core {
 		this.disposeSearchService();
 		this.disposeContentStore();
 		this.fs = new FileSystem(projectRoot);
-		this.git = new GitOperations(projectRoot, null, () => this.fs.loadConfig());
+		this.git = projectGit(this.fs);
 		this.branchTaskLoader = new BranchTaskLoader(this.git);
 		this.recordIds = new RecordIds(this.fs, this.git);
 		this.contentReader = new ContentReader(this.fs, this.git);

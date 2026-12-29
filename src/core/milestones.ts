@@ -355,13 +355,17 @@ export class MilestoneHandlers {
 			return;
 		}
 
+		const files = Array.from(options.taskFilePaths ?? []);
+		if (!options.sourcePath && !options.targetPath && files.length === 1 && files[0]) {
+			return this.core.git.addAndCommitFile(commitMessage, files[0]);
+		}
 		let repoRoot: string | null = null;
 		const commitPaths: string[] = [];
 		if (options.sourcePath && options.targetPath) {
 			repoRoot = await this.core.git.stageFileMove(options.sourcePath, options.targetPath);
 			commitPaths.push(options.sourcePath, options.targetPath);
 		}
-		for (const filePath of options.taskFilePaths ?? []) {
+		for (const filePath of files) {
 			await this.core.git.addFile(filePath);
 			commitPaths.push(filePath);
 		}

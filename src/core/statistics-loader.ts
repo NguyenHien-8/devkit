@@ -36,6 +36,11 @@ export async function readProjectStatisticsInput(
 	core: Core,
 	options: LoadProjectStatisticsOptions = {},
 ): Promise<ProjectStatisticsInput> {
+	// Tasks and the document library must see the same branch tips in a standalone report too.
+	return withRepositoryReads(() => readProjectRecords(core, options));
+}
+
+async function readProjectRecords(core: Core, options: LoadProjectStatisticsOptions): Promise<ProjectStatisticsInput> {
 	const fs = core.filesystem;
 	let tasks: Task[];
 	let drafts: Task[];

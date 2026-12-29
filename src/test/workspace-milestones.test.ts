@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { DEVKIT_DATA_VERSION } from "../constants/index.ts";
 import { Core } from "../core/devkit.ts";
+import { requireMilestoneId } from "../core/milestone-lifecycle.ts";
+import { formatMilestoneLink } from "../core/milestone-links.ts";
 import type { MilestoneRow } from "../core/milestone-progress.ts";
 import { MilestoneHandlers } from "../core/milestones.ts";
 import { loadWorkspaceStatistics } from "../core/statistics-loader.ts";
@@ -13,6 +15,7 @@ import { formatStatisticsPlainText } from "../formatters/statistics-plain-text.t
 import { DevKitServer } from "../server/index.ts";
 import { buildDeliveryGridRows } from "../ui/statistics-tui-model.ts";
 import { subtreeProjectsOfScope } from "../utils/subproject-tree.ts";
+import { formatUtcTimestamp } from "../utils/utc-timestamp.ts";
 import { projectField } from "../web/lib/workspace-milestones.ts";
 import { labelWorkspaceProjects, type WorkspaceProjectView } from "../web/lib/workspace-overview.ts";
 import { getTestCliPath } from "./test-cli.ts";
@@ -45,7 +48,48 @@ async function createProject(folder: string, name: string, options: { projects?:
 
 async function addTasks(folder: string, milestone: string, statuses: string[]) {
 	const core = new Core(join(root, folder));
-	for (const status of statuses) await core.createTaskFromInput({ title: `${folder} work`, milestone, status }, false);
+	const files = core.filesystem;
+	const id = requireMilestoneId(milestone, await files.listMilestones(), await files.listArchivedMilestones());
+	// These projects only append fixture tasks. No branch scan or ID allocation is needed per row.
+	let number = (await files.listTasks()).length;
+	for (const status of statuses) {
+		await core.createTask(
+			{
+				id: `TASK-${++number}`,
+				title: `${folder} work`,
+				milestone: id,
+				status,
+				createdDate: formatUtcTimestamp(),
+				labels: [],
+				assignee: [],
+				dependencies: [],
+			},
+			false,
+		);
+	}
+}
+
+// Seed the starting graph in one commit. The commands under test still commit each project separately.
+async function seedRelease(projects: string[], shopProjects: string[] = [], dueDate?: string, title = "Release 1.0") {
+	const create = async (folder: string, links: string[] = []) => {
+		const files = new Core(join(root, folder)).filesystem;
+		return files.createMilestoneFile("m-0", title, undefined, dueDate, links);
+	};
+	const shopLinks = [];
+	for (const child of shopProjects) {
+		shopLinks.push(formatMilestoneLink(child, await create(join("platform/shop", child))));
+	}
+	const links = [];
+	for (const project of projects) {
+		const folder = project === "billing" ? project : join("platform", project);
+		links.push(formatMilestoneLink(project, await create(folder, project === "shop" ? shopLinks : [])));
+	}
+	await create("platform", links);
+	await commitFixture();
+}
+
+async function commitFixture() {
+	await $`git add . && git commit -q -m "Prepare milestones"`.cwd(root);
 }
 
 /** Prepares milestones without the CLI, which would start a process for each one. */
@@ -92,7 +136,7 @@ describe("milestones of a workspace", () => {
 	beforeEach(async () => {
 		root = await realpath(await createTestDirOutsideRepository("workspace-milestones"));
 		platform = join(root, "platform");
-		await $`git init -q -b main && git config user.name Tester && git config user.email tester@example.com`.cwd(root);
+		await $`git init -q -b main`.cwd(root);
 		await createProject("platform", "Platform", { projects: ["./web", "./shop", "../billing"] });
 		await createProject("platform/web", "Web");
 		await createProject("platform/shop", "Shop", { projects: ["./pay", "./web"] });
@@ -107,8 +151,9 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("links a milestone in each project, also through a nested workspace, and counts each task once", async () => {
-		await new Core(join(root, "billing")).createMilestone("Release 1.0", undefined, "2027-01-20");
-		await new Core(join(root, "billing")).createMilestone("Invoices");
+		const billing = new Core(join(root, "billing")).filesystem;
+		await billing.createMilestoneFile("m-0", "Release 1.0", undefined, "2027-01-20");
+		await billing.createMilestoneFile("m-1", "Invoices");
 		await $`git add . && git commit -q -m "Billing milestones"`.cwd(root);
 		const base = await headCommit();
 
@@ -148,7 +193,13 @@ describe("milestones of a workspace", () => {
 			"[shop/pay] m-0: Release 1.0 (0/1 done)",
 		].map((row) => `    ${row}`);
 		const release = "m-0: Release 1.0 (5/9 done, due 2027-01-15)";
-		expect(await linesOf("milestone", "list")).toEqual([
+		const [allRows, ownRows, shopRows, page] = await Promise.all([
+			linesOf("milestone", "list"),
+			linesOf("--project", ".", "milestone", "list"),
+			devkitIn("platform/shop", "milestone", "list"),
+			devkit("milestone", "list", "--json", "--max-count", "1"),
+		]);
+		expect(allRows).toEqual([
 			"Active milestones (2):",
 			`  [.] ${release}`,
 			...linkedRows,
@@ -157,8 +208,8 @@ describe("milestones of a workspace", () => {
 			"Completed milestones (0):",
 			"  (none)",
 		]);
-		expect((await linesOf("--project", ".", "milestone", "list")).slice(1, 8)).toEqual([`  ${release}`, ...linkedRows]);
-		expect((await devkitIn("platform/shop", "milestone", "list")).stdout).toContain(
+		expect(ownRows.slice(1, 8)).toEqual([`  ${release}`, ...linkedRows]);
+		expect(shopRows.stdout).toContain(
 			[
 				"  [.] m-0: Release 1.0 (2/4 done)",
 				"    [pay] m-0: Release 1.0 (0/1 done)",
@@ -166,7 +217,7 @@ describe("milestones of a workspace", () => {
 			].join("\n"),
 		);
 
-		const json = JSON.parse((await devkit("milestone", "list", "--json", "--max-count", "1")).stdout);
+		const json = JSON.parse(page.stdout);
 		expect(json).toMatchObject({ kind: "milestone-list", total: 2, nextSkip: 1 });
 		expect(json.milestones).toHaveLength(1);
 		expect(json.milestones[0]).toMatchObject({ project: ".", projectName: "Platform", total: 9, doneCount: 5 });
@@ -180,9 +231,8 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("tells the browser which tasks each milestone counts, also after a task changed in an open project", async () => {
-		await milestonesOf("platform/web").addMilestone({ name: "Redesign" });
-		await milestonesOf("platform/shop").addMilestone({ name: "Release 1.0", linkProjects: ["pay", "web"] });
-		await milestonesOf("platform").addMilestone({ name: "Release 1.0", linkProjects: ["shop"] });
+		await new Core(join(platform, "web")).createMilestone("Redesign");
+		await seedRelease(["shop"], ["pay", "web"]);
 		await addTasks("platform", "m-0", ["Done"]);
 		await addTasks("platform/web", "m-0", ["To Do"]);
 		await addTasks("platform/shop/pay", "m-0", ["To Do", "Done"]);
@@ -280,12 +330,11 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("lists completed work under the workspace milestone and shows archived and broken links with the reason", async () => {
-		await milestonesOf("platform").addMilestone({ name: "Release 1.0", linkProjects: ["web", "shop", "billing"] });
+		await seedRelease(["web", "shop", "billing"]);
 		await addTasks("platform/web", "m-0", ["Done"]);
 		// The release is complete. Shop and billing have no tasks, but they are not active milestones of their own.
-		for (const flags of [[], ["--show-completed"]]) {
-			expect(await linesOf("milestone", "list", ...flags)).toContain("Active milestones (0):");
-		}
+		const lists = await Promise.all([linesOf("milestone", "list"), linesOf("milestone", "list", "--show-completed")]);
+		for (const rows of lists) expect(rows).toContain("Active milestones (0):");
 		await addTasks("platform/shop", "m-0", ["Done"]);
 		await addTasks("billing", "m-0", ["To Do"]);
 		await milestonesOf("platform/web").archiveMilestone({ name: "m-0" });
@@ -301,8 +350,10 @@ describe("milestones of a workspace", () => {
 			"  (none)",
 		]);
 
-		await milestonesOf("billing").archiveMilestone({ name: "m-0" });
-		await milestonesOf("billing").deleteMilestone({ name: "m-0" });
+		const billing = new Core(join(root, "billing"));
+		expect((await billing.archiveMilestone("m-0", false)).success).toBe(true);
+		expect((await billing.deleteArchivedMilestone("m-0", false)).success).toBe(true);
+		await commitFixture();
 		await rm(join(platform, "shop"), { recursive: true });
 		const broken = await linesOf("milestone", "list");
 		// Everything that can be counted is done, but the release is not complete while links are broken.
@@ -336,7 +387,7 @@ describe("milestones of a workspace", () => {
 	])(
 		"keeps the link of a $state project broken when another one has the same folder name",
 		async ({ state, reason }) => {
-			await milestonesOf("platform").addMilestone({ name: "Release 1.0", linkProjects: ["web"] });
+			await seedRelease(["web"]);
 			await milestonesOf("platform/shop/web").addMilestone({ name: "Beta" });
 			if (state === "missing") await rm(join(platform, "web"), { recursive: true });
 			else await createProject("platform", "Platform", { projects: ["./shop", "../billing"] });
@@ -384,7 +435,7 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("keeps a link broken while its nested workspace is missing and another one has the same folder name", async () => {
-		await milestonesOf("platform").addMilestone({ name: "Release 1.0", linkProjects: ["shop/pay"] });
+		await seedRelease(["shop/pay"]);
 		await createProject("platform", "Platform", { projects: ["./shop", "../repos/shop"] });
 		await createProject("repos/shop", "Repos shop", { projects: ["./pay"] });
 		await createProject("repos/shop/pay", "Repos pay");
@@ -417,12 +468,13 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("filters tasks and counts statistics by a workspace milestone and all milestones it is linked to", async () => {
-		await milestonesOf("platform").addMilestone({ name: "Release 1.0", linkProjects: ["web", "shop", "billing"] });
-		await milestonesOf("platform/shop").linkMilestone({ name: "Release 1.0", projects: ["pay", "web"] });
-		await milestonesOf("billing").renameMilestone({ from: "m-0", to: "Invoices" });
-		await milestonesOf("billing").addMilestone({ name: "Release 2.0" });
-		await milestonesOf("billing").addMilestone({ name: "Audit" });
-		await milestonesOf("platform").addMilestone({ name: "Security review" });
+		await seedRelease(["web", "shop", "billing"], ["pay", "web"]);
+		const billing = new Core(join(root, "billing"));
+		expect((await billing.renameMilestone("m-0", "Invoices", false)).success).toBe(true);
+		await billing.createMilestone("Release 2.0");
+		await billing.createMilestone("Audit");
+		await new Core(platform).createMilestone("Security review");
+		await commitFixture();
 		await addTasks("platform", "Security review", ["Done"]);
 		await addTasks("platform/web", "m-0", ["To Do", "Done"]);
 		await addTasks("platform/shop/pay", "m-0", ["Done"]);
@@ -487,11 +539,13 @@ describe("milestones of a workspace", () => {
 
 	it("follows only the active link for a reused title and still accepts the archived ID", async () => {
 		const workspace = milestonesOf("platform");
-		await workspace.addMilestone({ name: "Sprint", linkProjects: ["billing"] });
-		await milestonesOf("billing").renameMilestone({ from: "Sprint", to: "Delivery" });
+		await seedRelease(["billing"], [], undefined, "Sprint");
+		const billing = new Core(join(root, "billing"));
+		expect((await billing.renameMilestone("m-0", "Delivery", false)).success).toBe(true);
+		await new Core(join(platform, "web")).createMilestone("Earlier");
+		await commitFixture();
 		await addTasks("billing", "Delivery", ["To Do"]);
 		await workspace.archiveMilestone({ name: "Sprint" });
-		await milestonesOf("platform/web").addMilestone({ name: "Earlier" });
 		await workspace.addMilestone({ name: "Sprint", linkProjects: ["web"] });
 		await addTasks("platform/web", "Sprint", ["To Do"]);
 
@@ -505,7 +559,7 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("counts legacy milestone values in statistics under the same release as the milestone list", async () => {
-		await milestonesOf("platform").addMilestone({ name: "Launch", linkProjects: ["web"] });
+		await seedRelease(["web"], [], undefined, "Launch");
 		const web = new Core(join(platform, "web"));
 		await milestonesOf("platform/web").archiveMilestone({ name: "Launch" });
 		await milestonesOf("platform/web").addMilestone({ name: "Launch" });
@@ -535,11 +589,11 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("renames the linked milestones that still have the old title or date, each in a commit of its project", async () => {
-		const linkProjects = ["web", "shop", "billing"];
-		await milestonesOf("platform").addMilestone({ name: "Release 1.0", dueDate: "2027-01-15", linkProjects });
-		await milestonesOf("platform/shop").linkMilestone({ name: "Release 1.0", projects: ["web"] });
-		await milestonesOf("platform/web").renameMilestone({ from: "m-0", to: "Release 1.0", dueDate: "2027-02-01" });
-		await milestonesOf("billing").renameMilestone({ from: "m-0", to: "Invoices" });
+		await seedRelease(["web", "shop", "billing"], ["web"], "2027-01-15");
+		const web = new Core(join(platform, "web"));
+		const billing = new Core(join(root, "billing"));
+		expect((await web.renameMilestone("m-0", "Release 1.0", false, "2027-02-01")).success).toBe(true);
+		expect((await billing.renameMilestone("m-0", "Invoices", false)).success).toBe(true);
 		await addTasks("platform/shop/web", "m-0", ["To Do"]);
 		await $`git add . && git commit -q -m "Tasks"`.cwd(root);
 
@@ -577,10 +631,10 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("changes title, due date and linked projects in one edit, or nothing at all", async () => {
-		await milestonesOf("platform").addMilestone({ name: "Release 1.0", linkProjects: ["web", "shop"] });
-		await milestonesOf("platform/shop").linkMilestone({ name: "Release 1.0", projects: ["web"] });
-		await milestonesOf("platform/shop").addMilestone({ name: "Release 2.0" });
-		await milestonesOf("billing").addMilestone({ name: "Release 2.0" });
+		await seedRelease(["web", "shop"], ["web"]);
+		await new Core(join(platform, "shop")).createMilestone("Release 2.0");
+		await new Core(join(root, "billing")).createMilestone("Release 2.0");
+		await commitFixture();
 		const edit = { from: "Release 1.0", to: "Release 2.0", dueDate: "2027-03-01" };
 
 		const base = await headCommit();
@@ -594,7 +648,9 @@ describe("milestones of a workspace", () => {
 		expect(await headCommit()).toBe(base);
 		expect(await changedFiles()).toBe("");
 
-		await milestonesOf("platform/shop").archiveMilestone({ name: "Release 2.0" });
+		const shop = new Core(join(platform, "shop"));
+		expect((await shop.archiveMilestone("Release 2.0", false)).success).toBe(true);
+		await commitFixture();
 		await milestonesOf("platform").editMilestone({ ...edit, linkedProjects: ["shop", "billing", "shop/pay"] });
 		const [release] = await new Core(platform).filesystem.listMilestones();
 		expect(release).toMatchObject({ title: "Release 2.0", dueDate: "2027-03-01" });
@@ -612,7 +668,8 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("links the projects that a browser page of a nested workspace names", async () => {
-		for (const _ of ["m-0", "m-1"]) await new Core(join(root, "billing")).createMilestone("Release 3.0");
+		const billing = new Core(join(root, "billing")).filesystem;
+		for (const id of ["m-0", "m-1"]) await billing.createMilestoneFile(id, "Release 3.0");
 		const file = join(platform, "devkit", "config.yml");
 		const server = new DevKitServer({ root: platform, file, projects: await readWorkspaceProjects(platform) });
 		await server.start(0, false);
@@ -642,8 +699,10 @@ describe("milestones of a workspace", () => {
 			});
 			expect(created.status, await created.text()).toBe(201);
 			expect((await readShopProjectField()).linked).toEqual([shopWeb]);
-			await milestonesOf("platform/shop").addMilestone({ name: "Old plan" });
-			await milestonesOf("platform/shop").archiveMilestone({ name: "Old plan" });
+			const shop = new Core(join(platform, "shop"));
+			const oldPlan = await shop.createMilestone("Old plan");
+			expect((await shop.archiveMilestone(oldPlan.id, false)).success).toBe(true);
+			await commitFixture();
 			// A page adds an error to a project that it could not load. The link still leads to the same folder.
 			expect((await readShopProjectField("Failed to fetch")).linked).toEqual([shopWeb]);
 
@@ -680,7 +739,7 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("archives and restores a workspace milestone with its links and leaves the projects unchanged", async () => {
-		await milestonesOf("platform").addMilestone({ name: "Release 1.0", linkProjects: ["web", "billing"] });
+		await seedRelease(["web", "billing"]);
 		const linkedRows = ["    [web] m-0: Release 1.0 (0/0 done)", "    [billing] m-0: Release 1.0 (0/0 done)"];
 		const base = await headCommit();
 		await linesOf("milestone", "archive", "Release 1.0");
@@ -698,11 +757,12 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("refuses a link before anything is written", async () => {
-		await milestonesOf("platform").addMilestone({ name: "Release 1.0" });
-		await milestonesOf("platform").addMilestone({ name: "m-7" });
-		const billing = new Core(join(root, "billing"));
-		await billing.createMilestone("Release 1.0");
-		await billing.createMilestone("Release 1.0");
+		const owner = new Core(platform).filesystem;
+		await owner.createMilestoneFile("m-0", "Release 1.0");
+		await owner.createMilestoneFile("m-1", "m-7");
+		const billing = new Core(join(root, "billing")).filesystem;
+		await billing.createMilestoneFile("m-0", "Release 1.0");
+		await billing.createMilestoneFile("m-1", "Release 1.0");
 		await mkdir(join(platform, "shop", "devkit", "milestones"), { recursive: true });
 		await writeFile(
 			join(platform, "shop", "devkit", "milestones", "m-7 - payments.md"),
@@ -746,7 +806,7 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("names the link command when a task uses a milestone that only the workspace has", async () => {
-		await milestonesOf("platform").addMilestone({ name: "Release 1.0" });
+		await seedRelease([]);
 		const create = ["task", "create", "Checkout", "-m", "Release 1.0"];
 		const fromWorkspace = await devkit("--project", "web", ...create);
 		expect(fromWorkspace.exitCode).toBe(1);

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { $ } from "bun";
 import lockfile from "proper-lockfile";
-import { gitSucceeded } from "../../shared/git.ts";
+import { gitSucceeded, localGit } from "../../shared/git.ts";
 import type { DevKitConfig } from "../types/index.ts";
 import { buildGitHubFileUrl } from "../utils/github-file-url.ts";
 import { refreshOrigin } from "./refresh.ts";
@@ -15,6 +15,20 @@ type GitPathContext = {
 };
 
 type GitConfigLoader = () => Promise<DevKitConfig | null>;
+
+const localQueries = new Set([
+	"rev-parse",
+	"for-each-ref",
+	"worktree",
+	"ls-files",
+	"ls-tree",
+	"cat-file",
+	"config",
+	"merge-base",
+	"remote",
+	"diff-tree",
+	"log",
+]);
 
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -138,7 +152,12 @@ export class GitOperations {
 	private readonly repositoryChecks = new Map<string, Promise<boolean>>();
 	private readonly fetches = new Map<string, Promise<void>>();
 
-	constructor(projectRoot: string, config: DevKitConfig | null = null, configLoader?: GitConfigLoader) {
+	constructor(
+		projectRoot: string,
+		config: DevKitConfig | null = null,
+		configLoader?: GitConfigLoader,
+		private readonly checkoutRoot?: () => Promise<string | null | undefined>,
+	) {
 		this.projectRoot = projectRoot;
 		this.config = config;
 		this.configLoader = configLoader;
@@ -190,6 +209,10 @@ export class GitOperations {
 	}
 
 	private async detectRepository(cwd: string): Promise<boolean> {
+		if (cwd === this.projectRoot && this.checkoutRoot) {
+			const root = await this.checkoutRoot();
+			if (root !== undefined) return root !== null;
+		}
 		return await isGitRepository(cwd);
 	}
 
@@ -233,6 +256,23 @@ export class GitOperations {
 		// Convert absolute paths to relative paths from project root to avoid Windows encoding issues
 		const relativePath = relative(this.projectRoot, filePath).replace(/\\/g, "/");
 		await this.updateIndex(["add", "--", relativePath]);
+	}
+
+	/** Keep the resolved path and the index lock through staging and committing one record. */
+	async addAndCommitFile(message: string, filePath: string): Promise<void> {
+		const context = await this.getPathContext(filePath);
+		const root = context?.repoRoot ?? this.projectRoot;
+		if (!(await this.isRepository(root))) return;
+		const path = context?.relativePath ?? this.normalizeGitPath(relative(root, filePath));
+		return this.withIndexLock(root, async () => {
+			await this.execGit(["add", "--", path], { cwd: root });
+			try {
+				await this.commitFiles(message, [filePath], root);
+			} catch (error) {
+				await this.resetPaths([filePath], root);
+				throw error;
+			}
+		});
 	}
 
 	async addFiles(filePaths: string[]): Promise<void> {
@@ -670,6 +710,10 @@ export class GitOperations {
 	}
 
 	async getRepositoryRoot(cwd = this.projectRoot): Promise<string | null> {
+		if (cwd === this.projectRoot && !this.config?.filesystemOnly) {
+			const root = await this.checkoutRoot?.();
+			if (root !== undefined) return root;
+		}
 		return await this.resolveRepoRoot(cwd);
 	}
 
@@ -1037,7 +1081,9 @@ export class GitOperations {
 		}
 
 		const useProcessGroup = options?.timeoutMs !== undefined && process.platform !== "win32";
-		const subprocess = Bun.spawn(["git", ...args], {
+		const command = args[0] === "--literal-pathspecs" ? args[1] : args[0];
+		const executable = options?.readOnly && command && localQueries.has(command) ? localGit() : "git";
+		const subprocess = Bun.spawn([executable, ...args], {
 			cwd: options?.cwd ?? this.projectRoot,
 			stdin: options?.input === undefined ? "ignore" : "pipe",
 			stdout: "pipe",
@@ -1167,7 +1213,10 @@ export class GitOperations {
 		try {
 			const { stdout } = await this.execGit(["rev-parse", "--show-toplevel"], { readOnly: true, cwd: startDir });
 			const root = stdout.trim();
-			if (root) this.repositories.add(resolve(startDir));
+			if (root) {
+				this.repositories.add(resolve(startDir));
+				this.repositories.add(resolve(root));
+			}
 			return root.length > 0 ? root : null;
 		} catch {
 			return null;

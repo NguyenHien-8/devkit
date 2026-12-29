@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { mkdir, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
@@ -91,8 +91,11 @@ describe("ID allocation across git worktrees", () => {
 		const siblingMilestone = await new Core(sibling).createMilestone("Sibling milestone");
 		expect(siblingMilestone.id).toBe("m-0");
 
-		const mainMilestone = await new Core(mainRepo).createMilestone("Main milestone");
+		const main = new Core(mainRepo);
+		const worktrees = spyOn(main.git, "listWorktrees");
+		const mainMilestone = await main.createMilestone("Main milestone");
 		expect(mainMilestone.id).toBe("m-1");
+		expect(worktrees).toHaveBeenCalledTimes(1);
 	});
 
 	it("allocates after a task archived in a sibling worktree", async () => {

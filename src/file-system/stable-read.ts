@@ -16,6 +16,8 @@ export function moveLockPath(devkitDir: string): string {
 }
 
 export interface GitCheckout {
+	/** Working tree root reported by Git, distinct from the shared metadata directory. */
+	root?: string;
 	/** The shared Git folder. All worktrees of a repository have the same one. */
 	directory: string;
 	prefix: string;

@@ -159,13 +159,13 @@ describe("CLI milestone management", () => {
 		const plainView = async (...args: string[]) =>
 			(await $`bun ${cliPath} ${args} --plain`.cwd(TEST_DIR).quiet()).stdout.toString();
 
-		await $`bun ${cliPath} milestone add "Release 1.0"`.cwd(TEST_DIR).quiet();
-		await $`bun ${cliPath} milestone add "Beta"`.cwd(TEST_DIR).quiet();
-		await $`bun ${cliPath} task create "Ship it" -m "Release 1.0"`.cwd(TEST_DIR).quiet();
-		await $`bun ${cliPath} task create "Try it" -m Beta`.cwd(TEST_DIR).quiet();
-		await $`bun ${cliPath} task create "Lost milestone"`.cwd(TEST_DIR).quiet();
+		await core.createMilestone("Release 1.0");
+		await core.createMilestone("Beta");
+		await core.createTaskFromInput({ title: "Ship it", milestone: "Release 1.0" });
+		await core.createTaskFromInput({ title: "Try it", milestone: "Beta" });
+		await core.createTaskFromInput({ title: "Lost milestone" });
 		await storeMilestoneText(core, "task-3", "m-9");
-		await $`bun ${cliPath} task create "Plan it" --draft -m "Release 1.0"`.cwd(TEST_DIR).quiet();
+		await core.createTaskFromInput({ title: "Plan it", status: "Draft", milestone: "Release 1.0" });
 
 		expect(await plainView("task", "view", "TASK-1")).toContain("Milestone: Release 1.0 (m-0)");
 		expect(await plainView("draft", "view", "DRAFT-1")).toContain("Milestone: Release 1.0 (m-0)");
@@ -465,19 +465,19 @@ describe("CLI milestone management", () => {
 
 		it("removes it from every task and draft that names it by ID or title, so a new milestone with its ID starts empty", async () => {
 			const core = new Core(TEST_DIR);
-			await devkit("milestone", "add", "Beta 2");
-			await devkit("milestone", "add", "Beta");
-			await devkit("task", "create", "On the board", "-m", "Beta");
-			await devkit("task", "create", "Finished", "-m", "Beta", "-s", "Done");
-			await devkit("task", "archive", "2");
-			await devkit("task", "create", "Parked", "-m", "Beta");
-			await devkit("task", "archive", "3");
-			await devkit("task", "create", "Older file");
+			await core.createMilestone("Beta 2");
+			await core.createMilestone("Beta");
+			await core.createTaskFromInput({ title: "On the board", milestone: "Beta" });
+			await core.createTaskFromInput({ title: "Finished", milestone: "Beta", status: "Done" });
+			expect(await core.archiveTask("TASK-2")).toBe(true);
+			await core.createTaskFromInput({ title: "Parked", milestone: "Beta" });
+			expect(await core.archiveTask("TASK-3")).toBe(true);
+			await core.createTaskFromInput({ title: "Older file" });
 			await storeMilestoneText(core, "task-4", "Beta");
-			await devkit("task", "create", "Similar title", "-m", "Beta 2");
-			await devkit("task", "create", "Idea", "--draft", "-m", "Beta");
-			await devkit("task", "create", "Shelved idea", "--draft", "-m", "Beta");
-			await devkit("draft", "archive", "2");
+			await core.createTaskFromInput({ title: "Similar title", milestone: "Beta 2" });
+			await core.createTaskFromInput({ title: "Idea", status: "Draft", milestone: "Beta" });
+			await core.createTaskFromInput({ title: "Shelved idea", status: "Draft", milestone: "Beta" });
+			expect(await core.archiveDraft("DRAFT-2")).toBe(true);
 			await devkit("milestone", "archive", "Beta");
 
 			const deleted = await devkit("milestone", "delete", "Beta");

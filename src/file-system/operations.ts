@@ -4,6 +4,7 @@ import { link, lstat, mkdir, open, readdir, readFile, realpath, rename, stat, un
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import lockfile from "proper-lockfile";
 import { isMap, isScalar, parseDocument as parseYamlDocument } from "yaml";
+import { localGit } from "../../shared/git.ts";
 import { trimmedValues } from "../../shared/text.ts";
 import { DEFAULT_DIRECTORIES, DEFAULT_FILES, DEFAULT_STATUSES, LEGACY_CONFIG_KEYS } from "../constants/index.ts";
 import { moveWithoutReplacing } from "../core/archived-task-move.ts";
@@ -453,18 +454,18 @@ export class CheckoutChangedError extends Error {
 }
 
 /**
- * The top folder of the Git checkout that has this folder: the closest folder upwards with a `.git` entry, or null. Links
+ * The closest folder upwards with the requested Git marker, or null. Links
  * are followed. An entry that cannot be checked counts too, so that Git is asked and reports the problem.
  */
-async function checkoutRoot(folder: string): Promise<string | null> {
+async function checkoutRoot(folder: string, marker = ".git"): Promise<string | null> {
 	const current = await realpath(folder).catch(() => folder);
-	const hasGitEntry = await lstat(join(current, ".git")).then(
+	const hasGitEntry = await lstat(join(current, marker)).then(
 		() => true,
 		(error) => error.code !== "ENOENT",
 	);
 	if (hasGitEntry) return current;
 	const parent = dirname(current);
-	return parent === current ? null : checkoutRoot(parent);
+	return parent === current ? null : checkoutRoot(parent, marker);
 }
 
 export class FileSystem {
@@ -474,7 +475,7 @@ export class FileSystem {
 	private resolvedConfigPath: string;
 	private configSource: DevKitConfigSource;
 	private readonly projectRoot: string;
-	private readonly gitCheckouts = new Map<string, GitCheckout>();
+	private readonly gitCheckouts = new Map<string, Promise<GitCheckout | null>>();
 	private cachedConfig: DevKitConfig | null = null;
 	private cachedConfigSnapshot: { path: string; content: string } | null = null;
 	private readonly parsedTaskFiles = new Map<string, ParsedTaskFile>();
@@ -807,6 +808,15 @@ export class FileSystem {
 		return error instanceof Error ? error : new Error(String(error));
 	}
 
+	/** A missing checkout is conclusive for ordinary folders. Leave bare repositories
+	 * (HEAD without .git) and unusual Git environments to Git itself. Never cache a miss. */
+	async projectCheckoutRoot(): Promise<string | null | undefined> {
+		const checkout = await this.getGitCheckout();
+		if (checkout) return checkout.root;
+		if (process.env.GIT_DIR || (await checkoutRoot(this.projectRoot, "HEAD"))) return undefined;
+		return null;
+	}
+
 	/** The checkout of a project root, for locks and edits. A read of record files needs `getRecordCheckouts`, because the
 	 * files can be in another checkout. */
 	async getGitCheckout(projectRoot = this.projectRoot): Promise<GitCheckout | null> {
@@ -821,7 +831,7 @@ export class FileSystem {
 	 */
 	async getRecordCheckouts(folders: string[]): Promise<RecordCheckouts> {
 		const checkouts: GitCheckout[] = [];
-		for (const root of new Set(await Promise.all(folders.map(checkoutRoot)))) {
+		for (const root of new Set(await Promise.all(folders.map((folder) => checkoutRoot(folder))))) {
 			const checkout = await this.findRecordCheckout(root);
 			if (checkout === "unknown") return "unknown";
 			if (checkout) checkouts.push(checkout);
@@ -844,6 +854,19 @@ export class FileSystem {
 	private async findGitCheckout(folder: string): Promise<GitCheckout | null> {
 		const known = this.gitCheckouts.get(folder);
 		if (known) return known;
+		const pending = this.discoverGitCheckout(folder);
+		this.gitCheckouts.set(folder, pending);
+		try {
+			const checkout = await pending;
+			if (!checkout) this.gitCheckouts.delete(folder);
+			return checkout;
+		} catch (error) {
+			this.gitCheckouts.delete(folder);
+			throw error;
+		}
+	}
+
+	private async discoverGitCheckout(folder: string): Promise<GitCheckout | null> {
 		const realFolder = await realpath(folder).catch((error) => {
 			if (error.code === "ENOENT") return null;
 			throw error;
@@ -854,7 +877,17 @@ export class FileSystem {
 		if (!process.env.GIT_DIR && !(await checkoutRoot(realFolder))) return null;
 		try {
 			const subprocess = Bun.spawn(
-				["git", "rev-parse", "--git-common-dir", "--git-path", "index", "--git-path", "HEAD", "--show-prefix"],
+				[
+					localGit(),
+					"rev-parse",
+					"--git-common-dir",
+					"--git-path",
+					"index",
+					"--git-path",
+					"HEAD",
+					"--show-prefix",
+					"--show-toplevel",
+				],
 				{
 					cwd: folder,
 					stdin: "ignore",
@@ -864,16 +897,15 @@ export class FileSystem {
 				},
 			);
 			const [exitCode, stdout] = await Promise.all([subprocess.exited, new Response(subprocess.stdout).text()]);
-			const [commonDir, index, head, prefix = ""] = stdout.split(/\r?\n/);
+			const [commonDir, index, head, prefix = "", root] = stdout.split(/\r?\n/);
 			if (exitCode !== 0 || !commonDir || !index || !head) throw new Error("Cannot locate the Git checkout.");
-			const checkout = {
+			return {
+				root,
 				directory: await realpath(resolve(folder, commonDir)),
 				index: resolve(folder, index),
 				head: resolve(folder, head),
 				prefix,
 			};
-			this.gitCheckouts.set(folder, checkout);
-			return checkout;
 		} catch (cause) {
 			throw new Error(`Cannot locate the shared Git lock for ${folder}. Check the checkout before writing.`, {
 				cause,

@@ -134,6 +134,10 @@ function reserveFiles(
 	}
 }
 
+function orderByHead(tips: GitBranchTip[], head: string | undefined) {
+	return tips.toSorted((a, b) => Number(b.commit === head) - Number(a.commit === head));
+}
+
 interface Reservations {
 	ids: string[];
 	positions: BoardOrder;
@@ -173,6 +177,17 @@ export class RecordIds {
 			return { ids: prepareOnly ? [] : await currentIds(this.fs, type, prefix, positions), positions };
 		}
 
+		const folders = recordFolders(type, directory);
+		if (prepareOnly) {
+			// Only immutable objects can be reused. Discover live checkouts once, under the lock.
+			if (config.checkActiveBranches !== false) {
+				const tips = await this.git.listRecentBranchTips(0);
+				const head = tips.find((tip) => tip.current)?.commit;
+				if (tips.length) await this.committed(orderByHead(tips, head), type, prefix, folders);
+			}
+			return { ids: [], positions };
+		}
+
 		const [root, worktrees, tips] = await Promise.all([
 			this.git.getRepositoryRoot(),
 			this.git.listWorktrees(),
@@ -186,11 +201,9 @@ export class RecordIds {
 		// Choose the local commit as the base tree for board order. A deleted
 		// file still reserves its number until the deletion is committed.
 		const head = checkouts.get(root);
-		const ordered = tips.toSorted((a, b) => Number(b.commit === head) - Number(a.commit === head));
+		const ordered = orderByHead(tips, head);
 		const retained = new Set(ordered.map((tip) => tip.commit));
-		const folders = recordFolders(type, directory);
 		const stored = retained.size ? await this.committed(ordered, type, prefix, folders) : undefined;
-		if (prepareOnly) return { ids: [], positions };
 		const ids = new Set(stored?.ids);
 		for (const [path, commit] of checkouts) {
 			const local = path === root;
