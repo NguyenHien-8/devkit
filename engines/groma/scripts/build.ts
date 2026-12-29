@@ -3,6 +3,7 @@ import { cp, copyFile, mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import packageJson from '../package.json' with { type: 'json' }
+import { agentGuideSourceDirectory } from '../src/features/agent-instructions/agent-instructions.ts'
 import { browserRenderer } from '../src/features/visualization/web/renderer-asset.ts'
 
 const engine = path.resolve(import.meta.dir, '..')
@@ -45,6 +46,6 @@ async function prepareRendererAsset(root: string): Promise<string> {
 
 export async function architectureAssets(root: string) {
   const docs = path.join(root, 'docs')
-  await cp(path.join(engine, 'docs/agent-instructions'), path.join(docs, 'agent-instructions'), { recursive: true })
+  await cp(agentGuideSourceDirectory, path.join(docs, 'agent-instructions'), { recursive: true })
   return [...await prepareCreditAssets(root), await prepareRendererAsset(root), docs]
 }

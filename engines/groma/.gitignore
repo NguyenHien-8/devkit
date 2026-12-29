@@ -8,9 +8,6 @@
 !/index.d.ts
 !/src/
 !/packages/
-!/docs/
-/docs/*
-!/docs/agent-instructions/
 !/patches/
 /patches/*
 !/patches/@parcel%2Fwatcher@2.6.0.patch

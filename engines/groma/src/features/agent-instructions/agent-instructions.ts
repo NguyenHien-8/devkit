@@ -29,9 +29,12 @@ export const firstScanAgentNote = 'This architecture is still its first scan: no
 /** Guides printed by name; running the command without a name prints the index that routes to them. */
 export const agentGuideNames = ['draft', 'inspect', 'structure', 'describe', 'relationships', 'devkit'] as const
 
-function guideSource(name: string): string | URL {
+// Source runs and the engine build read the same guides, independently of the caller's working directory.
+export const agentGuideSourceDirectory = path.resolve(import.meta.dir, '../../../../../docs/architecture/agent-instructions')
+
+function guideSource(name: string): string {
   return compiledAsset('docs', 'agent-instructions', `${name}.md`)
-    ?? new URL(`../../../docs/agent-instructions/${name}.md`, import.meta.url)
+    ?? path.join(agentGuideSourceDirectory, `${name}.md`)
 }
 
 /** The index when no guide is named, a named guide's Markdown, or undefined for an unknown name. */

@@ -13,10 +13,16 @@ devkit architecture view src/app/devkit.ts --plain
 devkit architecture lint
 ```
 
-Use `devkit architecture scan` to refresh source ownership and
-`devkit architecture agent-instructions` for authoring commands. In the browser,
+Use `devkit architecture scan` to refresh source ownership. In the browser,
 open a task’s architecture reference to see its component. Select a task pin
 on the map to return to the task.
+
+## Agent guides
+
+Run `devkit architecture agent-instructions` for the [guide index](agent-instructions/index.md).
+Append a guide name to read it in the terminal, or follow its link here.
+
+[inspect](agent-instructions/inspect.md) · [structure](agent-instructions/structure.md) · [describe](agent-instructions/describe.md) · [relationships](agent-instructions/relationships.md) · [draft](agent-instructions/draft.md) · [devkit](agent-instructions/devkit.md)
 
 ## Storage and history
 
