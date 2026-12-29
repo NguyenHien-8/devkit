@@ -10,7 +10,7 @@ import { TaskIdentityIndex, type TaskIdentityRecord } from "../core/task-identit
 import { FileSystem } from "../file-system/operations.ts";
 import { parseDecision, parseTask } from "../markdown/parser.ts";
 import { serializeDocument, serializeTask } from "../markdown/serializer.ts";
-import type { Decision, DevKitConfig, Document, Task } from "../types/index.ts";
+import type { Decision, DevKitConfig, Document, ManagedDocument, Task } from "../types/index.ts";
 import { normalizeTaskIdentity } from "../utils/task-path.ts";
 import {
 	createUniqueTestDir,
@@ -27,35 +27,9 @@ describe("ContentStore", () => {
 	let filesystem: FileSystem;
 	let store: ContentStore;
 
-	const sampleTask: Task = {
-		id: "task-1",
-		title: "Sample Task",
-		status: "To Do",
-		assignee: [],
-		createdDate: "2025-09-19 10:00",
-		labels: [],
-		dependencies: [],
-		rawContent: "## Description\nSeed content",
-	};
-
-	const sampleDecision: Decision = {
-		id: "decision-1",
-		title: "Adopt shared cache",
-		date: "2025-09-19",
-		status: "proposed",
-		context: "Context",
-		decision: "Decision text",
-		consequences: "Consequences",
-		rawContent: "## Context\nContext\n\n## Decision\nDecision text\n\n## Consequences\nConsequences",
-	};
-
-	const sampleDocument: Document = {
-		id: "doc-1",
-		title: "Architecture Guide",
-		labels: ["guide"],
-		createdDate: "2025-09-19",
-		rawContent: "# Architecture Guide",
-	};
+	let sampleTask: Task;
+	let sampleDecision: Decision;
+	let sampleDocument: ManagedDocument;
 
 	const branchSnapshotLoader = (branchPaths: string | string[]): (() => Promise<TaskCorpusSnapshot>) => {
 		return async () => {
@@ -113,10 +87,37 @@ describe("ContentStore", () => {
 	};
 
 	beforeEach(async () => {
-		// Saves attach a revision or path to their input. A new fixture has neither.
-		delete sampleTask.fileRevision;
-		delete sampleDocument.path;
-		delete sampleDecision.path;
+		// Saves mutate their input, including paths and revisions specific to this test directory.
+		sampleTask = {
+			id: "task-1",
+			title: "Sample Task",
+			status: "To Do",
+			assignee: [],
+			createdDate: "2025-09-19 10:00",
+			labels: [],
+			dependencies: [],
+			rawContent: "## Description\nSeed content",
+		};
+
+		sampleDecision = {
+			id: "decision-1",
+			title: "Adopt shared cache",
+			date: "2025-09-19",
+			status: "proposed",
+			context: "Context",
+			decision: "Decision text",
+			consequences: "Consequences",
+			rawContent: "## Context\nContext\n\n## Decision\nDecision text\n\n## Consequences\nConsequences",
+		};
+
+		sampleDocument = {
+			id: "doc-1",
+			title: "Architecture Guide",
+			labels: ["guide"],
+			createdDate: "2025-09-19",
+			rawContent: "# Architecture Guide",
+		};
+
 		TEST_DIR = createUniqueTestDir("test-content-store");
 		filesystem = new FileSystem(TEST_DIR);
 		await filesystem.ensureDevKitStructure();
