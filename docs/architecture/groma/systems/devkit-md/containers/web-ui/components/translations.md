@@ -43,7 +43,10 @@ groma:
     - scanner: typescript
       file: src/shared/web/i18n/locales/zh-CN.ts
       symbol: zhCN
-description: Interface text in nine languages
+    - scanner: typescript
+      file: src/shared/web/i18n/locales/vi.ts
+      symbol: vi
+description: Interface languages and English fallback
 ---
 
-Pages ask for their text by key. The language follows the browser's settings until a person picks one in the sidebar, in Settings or on the setup screen, and that choice is kept in the browser. English is used when the browser asks for a language the app does not have. Text written by people, such as task titles, is not translated.
+Pages ask for text by key. The browser language applies until a person chooses a language in the sidebar or Settings. Vietnamese covers Projects, navigation and initialization. Other pages use English where a translation is unavailable. User content stays unchanged.

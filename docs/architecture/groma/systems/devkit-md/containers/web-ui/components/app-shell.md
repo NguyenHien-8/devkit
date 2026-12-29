@@ -123,4 +123,5 @@ Starts the React app and picks the project or workspace pages from the address. 
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
+| [src/app/web/components/BrowserFrame.tsx](../../../../../../../../src/app/web/components/BrowserFrame.tsx) | [src/features/workspaces/web/components/ProjectsPage.tsx](../../../../../../../../src/features/workspaces/web/components/ProjectsPage.tsx) | Invokes supplied callback: navigation | react |
 | [src/app/web/components/BrowserFrame.tsx](../../../../../../../../src/app/web/components/BrowserFrame.tsx) | [src/features/workspaces/web/components/WorkspacePage.tsx](../../../../../../../../src/features/workspaces/web/components/WorkspacePage.tsx) | Invokes supplied callback: navigation | react |

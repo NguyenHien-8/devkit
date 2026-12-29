@@ -17,6 +17,7 @@ export function hasGromaArchitecture(rootDir: string, subprojects?: readonly Wor
 
 /** One lazy, in-process architecture router per DevKit server. */
 export class GromaPluginHost {
+	basePath = GROMA_PLUGIN_PREFIX;
 	private site?: Promise<Site>;
 	constructor(
 		private readonly rootDir: string,
@@ -98,7 +99,7 @@ export class GromaPluginHost {
 		const { createWebSiteRouter } = await import("@devkit/architecture");
 		try {
 			const router = await createWebSiteRouter(this.rootDir, {
-				basePath: GROMA_PLUGIN_PREFIX,
+				basePath: this.basePath,
 				registry: await architectureRegistry(this.rootDir, this.workspace?.()),
 				scan: false,
 				workSourceFor: (root) => this.workSourceFor(root),
@@ -112,7 +113,7 @@ export class GromaPluginHost {
 	}
 	async handleRequest(req: Request, disableTimeout?: (req: Request) => void): Promise<Response> {
 		const incoming = new URL(req.url);
-		const suffix = incoming.pathname.slice(GROMA_PLUGIN_PREFIX.length);
+		const suffix = incoming.pathname.slice(this.basePath.length);
 		if (suffix.startsWith("//") || suffix.includes("\\")) {
 			return new Response("Invalid architecture path", { status: 400 });
 		}

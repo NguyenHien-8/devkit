@@ -46,6 +46,7 @@ export async function repository(path: string) {
 export async function discoverRepositories(folder: string) {
 	const repos: string[] = [];
 	async function visit(root: string) {
+		if (exists(join(root, workspaceMarker))) return;
 		if (exists(join(root, ".git"))) {
 			try {
 				repos.push(await repository(root));
@@ -112,19 +113,24 @@ async function register(root: string, choices: Selection[]) {
 	if (!config) throw new Error("Missing workspace configuration.");
 	const projects = [...(config.projects ?? [])];
 	const seen = new Set<string>();
+	const sources = new Set<string>();
 	for (const id of await readdir(parent)) {
 		if (id.startsWith(".")) continue;
 		const binding = sourceBinding(join(parent, id));
-		if (binding) seen.add(binding.identity);
+		if (binding) {
+			seen.add(binding.identity);
+			sources.add(binding.source);
+		}
 	}
 	const ids: string[] = [];
 	for (const choice of choices) {
 		const binding = await prepare(root, choice);
 		const { id, identity, source } = binding;
 		const data = join(parent, id);
-		if (exists(data) || seen.has(identity))
+		if (exists(data) || seen.has(identity) || sources.has(source))
 			throw new Error("Project or key already registered. Use relocate or restore a detached key.");
 		seen.add(identity);
+		sources.add(source);
 		const stage = join(parent, ".pending-" + randomUUID());
 		await mkdir(stage);
 		await writeFile(join(stage, sourceMarker), JSON.stringify({ ...binding, id: basename(stage) }), { flag: "wx" });
@@ -154,14 +160,13 @@ export async function createExternal(destination: string, name: string, choices:
 	const target = resolve(destination);
 	const parent = directory(dirname(target));
 	assertOutsideGit(parent);
-	if (exists(target) || !choices.length)
-		throw new Error("Choose a new workspace directory and at least one repository.");
+	if (exists(target)) throw new Error("Choose a new workspace directory.");
 	const stage = join(parent, ".pending-" + randomUUID());
 	await mkdir(stage, { mode: 0o700 });
 	await writeFile(join(stage, workspaceMarker), JSON.stringify({ version: 1 }), { flag: "wx" });
 	await mkdir(join(stage, "projects"));
 	await setupProject(stage, { name, source: stage }, true);
-	const ids = await register(stage, choices);
+	const ids = choices.length ? await register(stage, choices) : [];
 	const failed = (await readWorkspaceProjects(stage)).find((entry) => entry.error);
 	if (failed) throw new Error(failed.error);
 	if (exists(target)) throw new Error("Workspace destination is in use.");
@@ -201,7 +206,9 @@ export function changeRegistration(root: string, id: string, action: "detach" | 
 			if (!path) throw new Error("Choose the new checkout path.");
 			const next = await prepare(root, { id, source: path });
 			for (const other of await readdir(parent)) {
-				if (other !== id && !other.startsWith(".") && sourceBinding(join(parent, other))?.identity === next.identity)
+				if (other === id || other.startsWith(".")) continue;
+				const saved = sourceBinding(join(parent, other));
+				if (saved?.identity === next.identity || saved?.source === next.source)
 					throw new Error("Checkout already registered.");
 			}
 			await atomicFile(join(data, sourceMarker), JSON.stringify(next, null, 2));
@@ -209,6 +216,13 @@ export function changeRegistration(root: string, id: string, action: "detach" | 
 		}
 		if (action === "restore" ? projects.includes(key) : !projects.includes(key))
 			throw new Error("Check the project registration status.");
+		if (action === "restore") {
+			const restored = await new FileSystem(data).loadConfig();
+			if (!restored || restored.projects?.length) throw new Error("Invalid stored project.");
+			for (const entry of await readWorkspaceProjects(root)) {
+				if (sourceBinding(entry.path)?.identity === binding.identity) throw new Error("Checkout already registered.");
+			}
+		}
 		await fs.saveConfig({
 			...config,
 			projects: action === "restore" ? [...projects, key] : projects.filter((p) => p !== key),

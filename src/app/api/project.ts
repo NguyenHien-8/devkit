@@ -18,6 +18,7 @@ import { WorkspaceWatch } from "../../features/workspaces/services/workspace-wat
 import { projectPageBase } from "../../features/workspaces/web/lib/workspace.ts";
 import type { ContentStore } from "../../infrastructure/cache/content-store.ts";
 import { backgroundRefresh } from "../../infrastructure/git/refresh.ts";
+import { resolveDevKitDirectory } from "../../infrastructure/storage/devkit-directory.ts";
 import { ProjectFileError } from "../../infrastructure/storage/operations.ts";
 import type { BrowserLoadingState } from "../../shared/browser-loading-state.ts";
 import { Core } from "../devkit.ts";
@@ -348,7 +349,7 @@ export class BrowserProject {
 
 	private async handleGetStatus(): Promise<Response> {
 		try {
-			const config = await this.core.filesystem.loadConfig();
+			const config = await this.core.filesystem.loadConfig({ useCache: false });
 			const devkitResolution = this.core.filesystem.resolveDevKitDirectoryInfo();
 			return Response.json({
 				initialized: !!config,
@@ -360,16 +361,7 @@ export class BrowserProject {
 				rootConfigPath: devkitResolution.rootConfigPath,
 			});
 		} catch (error) {
-			console.error("Error getting status:", error);
-			return Response.json({
-				initialized: false,
-				defaultProjectName: defaultProjectName(this.core.filesystem.rootDir),
-				projectPath: this.core.filesystem.rootDir,
-				devkitDirectory: null,
-				devkitDirectorySource: null,
-				configLocation: null,
-				rootConfigPath: null,
-			});
+			return Response.json({ error: String(error) }, { status: 422 });
 		}
 	}
 
@@ -401,8 +393,9 @@ export class BrowserProject {
 			}
 
 			// Check if already initialized (for browser, we don't allow re-init)
-			const existingConfig = await this.core.filesystem.loadConfig();
-			if (existingConfig) {
+			// A root config may have appeared since this Core selected its default folder.
+			const current = resolveDevKitDirectory(this.core.filesystem.rootDir);
+			if (current.rootConfigExists || current.configPath) {
 				return Response.json({ error: "Project is already initialized" }, { status: 400 });
 			}
 

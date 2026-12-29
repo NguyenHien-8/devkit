@@ -17,7 +17,7 @@ interface LanguageSwitcherProps {
 	/**
 	 * - `sidebar`: compact icon + short code button in the sidebar footer beside ThemeToggle
 	 * - `field`: property-field control for Settings
-	 * - `pill`: compact header control for the top bar of InitializationScreen
+	 * - `pill`: compact header control for compact headers
 	 */
 	variant?: "sidebar" | "field" | "pill";
 	collapsed?: boolean;

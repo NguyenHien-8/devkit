@@ -1,4 +1,5 @@
 import type { WorkspaceProject } from "../../../../infrastructure/storage/workspace.ts";
+import { browserSession, sessionFetch } from "../../../../shared/web/lib/browser-session";
 
 export type BrowserWorkspace =
 	| { mode: "single"; hasArchitecture?: boolean }
@@ -83,7 +84,14 @@ export function projectIdFromPath(pathname: string): string | undefined {
 }
 
 export async function fetchBrowserWorkspace(): Promise<BrowserWorkspace> {
-	const response = await fetch("/api/workspace");
+	const response = await sessionFetch("/api/workspace");
+	if (!browserSession.id) {
+		browserSession.id = response.headers.get("X-DevKit-Session") ?? "";
+		browserSession.manage = response.headers.has("X-DevKit-Manage");
+		browserSession.projects = response.headers.has("X-DevKit-Projects");
+		browserSession.map = response.headers.get("X-DevKit-Map") ?? browserSession.map;
+	}
+	if (response.status === 422 && browserSession.manage && browserSession.projects) return { mode: "single" };
 	if (!response.ok) throw new Error(`Unable to load the workspace (${response.status}).`);
 	return response.json();
 }

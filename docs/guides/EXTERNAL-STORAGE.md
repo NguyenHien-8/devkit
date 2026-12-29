@@ -7,32 +7,49 @@ local discovery. Open the data workspace to use external records.
 
 ## Set up in the browser
 
-Start with an existing source directory and a trusted, private data parent
-outside Git. Use absolute paths if the directories live on different volumes.
+Run `devkit browser` to open the current project or workspace. In a new
+folder, **Projects** opens first. **Initialize here** writes local project
+files only after you submit the form. Expand **Advanced Settings** to choose
+the data folder, Git options and browser defaults. If a configuration fails
+validation, correct the reported file before retrying. Never initialize over it.
+
+To work across checkouts and workspaces, grant access to two existing directories.
+Keep the data parent private and outside Git. Absolute paths work across volumes.
 
 ```sh
 devkit browser --setup ./checkouts --storage-parent ./data
 ```
 
-The setup address opens on loopback. Choose **New workspace**, enter a workspace
-name and a new folder name, select one or more checkouts and set their display
-names and task prefixes. Select **Initialize architecture** for an empty OKF
-map. **Open workspace** reopens an existing external workspace under the data
-parent. Under **Project management**, optionally add a checkout, reconnect a
-moved checkout or detach one project. Confirm the selected key before changing
-its binding. For safety, open with a source parent covering all active checkouts.
-**Repository-local** requires permission to create files in one checkout.
-For an existing local project, run `devkit browser` in that project.
+On loopback, open **Projects** from the sidebar at any time.
 
-Discovery stops at a checkout boundary, skips links and `node_modules`, and
-never initializes Git. Point discovery directly at a nested checkout to select
-it. Setup does not install scanners or agent instructions. Treat scanner
-packages as executable code and only install reviewed packages.
+1. Select an existing workspace or choose **New workspace** and enter its name
+   and folder. An empty workspace can hold shared records before you add projects.
+2. Choose **Add project** for new records. Select a checkout, optionally set its
+   display name and task prefix, and choose whether to initialize an OKF map.
+   Choose **Import project** to copy and verify an existing local project instead.
+   Its original files stay in place. **Open local project** uses the checkout's
+   own records, independently of any external copy.
+3. Filter by availability or search by name, key or path. The sidebar search
+   (Ctrl+K or Cmd+K) still finds records across the workspace. **Open** and
+   **Settings** target that row. For a moved checkout, use **Relocate**.
+   **Detach** retains data. Select **Detached** and **Restore** to reuse the key.
+4. Switching changes the server's active workspace. Reload Projects in other
+   tabs before continuing. If a change fails, inspect the list before retrying.
+
+Launching directly inside an external workspace grants its existing bindings.
+To add, import or relocate, use the flags above with a source parent covering all
+active checkouts. Discovery runs only when choosing a checkout. It stops at a
+checkout boundary, skips links, external workspaces and `node_modules`, and never
+initializes Git. Point discovery directly at a nested checkout to select it.
+Projects does not install scanners or agent instructions. Treat scanner packages
+as executable code and only install reviewed packages.
 
 ## Use the CLI and terminal
 
 ```sh
 devkit workspace discover ./checkouts
+# Create an empty workspace, or supply checkouts as in the next command.
+devkit workspace external ./data/empty --name Empty
 devkit workspace external ./data/team ./checkouts/api --name Team --architecture
 cd ./data/team
 devkit workspace register ../../checkouts/web --id web --prefix WEB --architecture

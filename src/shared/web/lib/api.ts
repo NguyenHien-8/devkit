@@ -74,6 +74,7 @@ import { projectPageBase } from "../../../features/workspaces/web/lib/workspace.
 import { DEFAULT_DECISION_STATUSES } from "../../constants/index.ts";
 import { isAmbiguousIdError, RecordRefusedError } from "../../entity-id.ts";
 import { overviewTaskCounts } from "../../terminal-status.ts";
+import { sessionFetch } from "./browser-session";
 
 const API_BASE = "/api";
 
@@ -368,7 +369,7 @@ export class ApiClient {
 
 	private async fetchLive(url: string, options?: RequestInit): Promise<Response> {
 		if (this.snapshot) throw new ApiError("This operation is unavailable in a static export.", 405);
-		return fetch(this.routeBase + url, options);
+		return sessionFetch(this.routeBase + url, options);
 	}
 
 	// Enhanced fetch with retry logic and better error handling
@@ -1037,12 +1038,12 @@ export class ApiClient {
 		if (options?.scopeId) {
 			const base = projectPageBase(options.scopeId);
 			const suffix = params.size ? `?${params}` : "";
-			const response = await fetch(`${base}/api/statistics${suffix}`);
+			const response = await sessionFetch(`${base}/api/statistics${suffix}`);
 			if (!response.ok) throw await toApiError(response, "Failed to fetch workspace statistics");
 			return response.json();
 		}
 		const suffix = params.size ? `?${params}` : "";
-		const response = await fetch(`/workspace/api/statistics${suffix}`);
+		const response = await sessionFetch(`/workspace/api/statistics${suffix}`);
 		if (!response.ok) throw await toApiError(response, "Failed to fetch workspace statistics");
 		return response.json();
 	}
@@ -1125,7 +1126,7 @@ export const apiClient = new ApiClient({}, browserSnapshot);
 
 export async function fetchGromaStatus(projectId?: string): Promise<GromaStatusResponse> {
 	const query = projectId ? `?${new URLSearchParams({ project: projectId }).toString()}` : "";
-	const response = await fetch(`/api/groma/status${query}`);
+	const response = await sessionFetch(`/api/groma/status${query}`);
 	if (!response.ok) {
 		throw ApiError.fromResponse(response, await response.json().catch(() => null));
 	}

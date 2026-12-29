@@ -7,6 +7,8 @@ import type { Decision } from "../../src/features/decisions/types/decisions.ts";
 import type { Document } from "../../src/features/documents/types/documents.ts";
 import type { SearchResult } from "../../src/features/search/types/search.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
+import ProjectsPage from "../../src/features/workspaces/web/components/ProjectsPage";
+import { browserSession } from "../../src/shared/web/lib/browser-session";
 import SideNavigation from "../../src/app/web/components/SideNavigation";
 import { BrowserAccessProvider } from "../../src/shared/web/contexts/BrowserAccessContext";
 import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext";
@@ -495,6 +497,34 @@ describe("search dialog in a workspace", () => {
 		document.addEventListener("click", onClick, true);
 		return loads;
 	};
+
+	it("keeps sidebar search and project-specific results available on Projects", async () => {
+		const previous = browserSession.manage;
+		browserSession.manage = true;
+		try {
+			await render(
+				<WorkspaceProvider projects={PROJECTS} showOverview={false}>
+					<ProjectsPage />
+				</WorkspaceProvider>,
+				{
+					path: "/projects",
+					answer: (url) => url.pathname === "/api/management"
+						? Response.json({ name: "Team", workspace: true, workspaces: [], members: PROJECTS, detached: [] })
+						: answerProjects(url),
+				},
+			);
+			expect(sidebarSearch()).toBeTruthy();
+			await openSearch();
+			await typeQuery("invoice");
+			expect(optionWithId("ORCH-1")?.getAttribute("href")).toContain("/projects/orchard/");
+			expect(optionWithId("PEAR-1")?.getAttribute("href")).toContain("/projects/pear/");
+			await press(field(), "Escape");
+			await press(document.body, "k", { ctrlKey: true });
+			expect(document.activeElement).toBe(field());
+		} finally {
+			browserSession.manage = previous;
+		}
+	});
 
 	it("selects the workspace task first and opens root records on the workspace pages", async () => {
 		const rootTask = task("ORB-1", "Check billing", "In Progress");

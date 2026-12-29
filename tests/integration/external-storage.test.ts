@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listProjects, runArchitecture } from "@devkit/architecture";
@@ -289,4 +289,187 @@ it("serializes competing changes to the same workspace registry", async () => {
 	const entries = await readWorkspaceProjects(root);
 	expect(entries.filter((entry) => entry.sourceRoot === b)).toHaveLength(1);
 	expect(entries.find((entry) => entry.id === "one")?.sourceRoot).toBe(a);
+});
+
+it("manages empty workspaces, imports and switches the live browser without reusing a stale tab", async () => {
+	await setupProject(a, { source: a, prefix: "APP" }, false);
+	const original = await readFile(join(a, "devkit", "config.yml"), "utf8");
+	const server = new DevKitServer(base, { sources: base, storage: base });
+	await server.start(0, false);
+	try {
+		const origin = "http://127.0.0.1:" + server.getPort();
+		const headers = { "X-DevKit-Setup": "1", "Content-Type": "application/json", origin, "X-DevKit-Session": "" };
+		const state = async () => {
+			const response = await fetch(origin + "/api/management", { headers: { "X-DevKit-Setup": "1" } });
+			expect(response.status).toBe(200);
+			headers["X-DevKit-Session"] = response.headers.get("X-DevKit-Session") ?? "";
+			return response.json();
+		};
+		const post = (data: object) =>
+			fetch(origin + "/api/management", {
+				headers,
+				method: "POST",
+				body: JSON.stringify({ mode: "open", folder: "vault", projects: [], ...data }),
+			});
+		expect((await fetch(origin + "/api/management")).status).toBe(403);
+		expect((await state()).repositories).toBeUndefined();
+		expect((await (await fetch(origin + "/api/management/discover", { headers })).json()).repositories).toEqual([a, b]);
+		const create = { mode: "create", name: "Team" };
+		const responses = await Promise.all([post(create), post(create)]);
+		expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+		expect((await state()).members).toEqual([]);
+		expect((await post({ action: "import", projects: [{ source: a }] })).status).toBe(400);
+		expect((await post({ action: "import", consent: true, projects: [{ source: a }] })).status).toBe(200);
+		const id = (await state()).members[0].id;
+		expect(await readFile(join(a, "devkit", "config.yml"), "utf8")).toBe(original);
+		const stale = { ...headers };
+		const url = origin + "/projects/" + id + "/api/status";
+		expect((await fetch(url, { headers })).status).toBe(200);
+		expect((await post({ action: "detach", key: id, consent: true })).status).toBe(200);
+		expect((await state()).detached[0].id).toBe(id);
+		expect((await post({ action: "restore", key: id, consent: true })).status).toBe(200);
+		expect((await state()).members[0].id).toBe(id);
+		expect((await fetch(url, { headers: stale })).status).toBe(409);
+		const open = origin + "/projects/" + id + "/api/open";
+		expect((await fetch(open, { method: "POST" })).status).toBe(409);
+		const blocked = await fetch(open, { headers: stale, method: "POST" });
+		expect(blocked.status).toBe(409);
+		expect(blocked.headers.get("X-DevKit-Stale")).toBe("1");
+		expect((await fetch(open, { headers, method: "POST" })).status).toBe(204);
+		expect(
+			(
+				await fetch(origin + "/api/management", {
+					headers: stale,
+					method: "POST",
+					body: JSON.stringify({ mode: "open", folder: "vault", action: "detach", key: id, consent: true }),
+				})
+			).status,
+		).toBe(409);
+		const same = headers["X-DevKit-Session"];
+		expect((await post({ action: "relocate", key: id, consent: true, projects: [{ source: a }] })).status).toBe(200);
+		await state();
+		expect(headers["X-DevKit-Session"]).toBe(same);
+		expect((await post({ action: "relocate", key: id, consent: true, projects: [{ source: b }] })).status).toBe(200);
+		expect((await state()).members[0].sourceRoot).toBe(b);
+		expect((await post({ ...create, folder: "other" })).status).toBe(200);
+		expect((await state()).members).toEqual([]);
+		expect((await post({})).status).toBe(200);
+		expect((await state()).members[0].id).toBe(id);
+		expect(await readdir(b)).toEqual([".git"]);
+	} finally {
+		await server.stop();
+	}
+});
+
+it("keeps a blank launch usable and refuses initialization over broken local settings", async () => {
+	const server = new DevKitServer(base);
+	await server.start(0, false);
+	try {
+		const origin = "http://127.0.0.1:" + server.getPort();
+		const info = await fetch(origin + "/api/workspace");
+		const headers = {
+			origin,
+			"Content-Type": "application/json",
+			"X-DevKit-Setup": "1",
+			"X-DevKit-Session": info.headers.get("X-DevKit-Session") ?? "",
+		};
+		const manage = () => fetch(origin + "/api/management", { headers }).then((r) => r.json());
+		expect((await manage()).members).toEqual([]);
+		expect((await fetch(origin + "/projects")).headers.get("content-type")).toContain("text/html");
+		const path = join(base, "devkit.config.yml");
+		const invalid = "projects: wrong\n";
+		await writeFile(path, invalid);
+		expect((await manage()).problem).toContain("projects");
+		const init = await fetch(origin + "/api/init", {
+			method: "POST",
+			headers,
+			body: JSON.stringify({ projectName: "Unsafe" }),
+		});
+		expect(init.ok).toBe(false);
+		expect(await readFile(path, "utf8")).toBe(invalid);
+	} finally {
+		await server.stop();
+	}
+});
+
+it("isolates identical task IDs across live project reads, search and edits after mounting an empty workspace", async () => {
+	await Bun.$`bun ${getTestCliPath()} workspace external ${root} --name Team`.cwd(base).quiet();
+	expect(await readWorkspaceProjects(root)).toEqual([]);
+	for (const [source, id, title] of [
+		[a, "front", "Orchard"],
+		[b, "back", "Summit"],
+	] as const) {
+		await registerProject(root, { source, id });
+		const core = new Core(join(root, "projects", id), { enableWatchers: false });
+		await core.createTaskFromInput({ title }, false);
+	}
+	const server = new DevKitServer(base, { sources: base, storage: base });
+	await server.start(0, false);
+	try {
+		const origin = "http://127.0.0.1:" + server.getPort();
+		const session = async () => (await fetch(origin + "/api/workspace")).headers.get("X-DevKit-Session") ?? "";
+		const headers = {
+			origin,
+			"Content-Type": "application/json",
+			"X-DevKit-Setup": "1",
+			"X-DevKit-Session": await session(),
+		};
+		expect(
+			(
+				await fetch(origin + "/api/management", {
+					method: "POST",
+					headers,
+					body: JSON.stringify({ mode: "open", folder: "vault" }),
+				})
+			).status,
+		).toBe(200);
+		headers["X-DevKit-Session"] = await session();
+		const api = (id: string, path: string, init?: RequestInit) =>
+			fetch(origin + "/projects/" + id + "/api/" + path, { ...init, headers });
+		// Replace the data directory with an identical copy before opening watchers.
+		const old = join(root, "projects", "front");
+		await rename(old, join(root, "parked"));
+		await cp(join(root, "parked"), old, { recursive: true });
+		expect(
+			(await api("front", "tasks/TASK-1", { method: "PUT", body: JSON.stringify({ title: "Wrong" }) })).status,
+		).toBe(409);
+		headers["X-DevKit-Session"] = await session();
+		expect((await (await api("front", "task/TASK-1")).json()).title).toBe("Orchard");
+		expect(
+			(await api("front", "tasks/TASK-1", { method: "PUT", body: JSON.stringify({ title: "Willow" }) })).status,
+		).toBe(200);
+		expect((await (await api("back", "task/TASK-1")).json()).title).toBe("Summit");
+		expect(await (await api("front", "search?type=task&query=Willow")).json()).toHaveLength(1);
+		expect(await (await api("back", "search?type=task&query=Willow")).json()).toHaveLength(0);
+	} finally {
+		await server.stop();
+	}
+});
+
+it("refuses newly out-of-scope registrations without trapping the browser in a damaged workspace", async () => {
+	await createExternal(root, "Team", [{ source: a, id: "first" }]);
+	const server = new DevKitServer(base, { sources: join(base, "one"), storage: base });
+	await server.start(0, false);
+	try {
+		const origin = "http://127.0.0.1:" + server.getPort();
+		const headers = { origin, "X-DevKit-Setup": "1", "Content-Type": "application/json", "X-DevKit-Session": "" };
+		const session = async () => {
+			const response = await fetch(origin + "/api/workspace");
+			headers["X-DevKit-Session"] = response.headers.get("X-DevKit-Session") ?? "";
+		};
+		const post = (body: object) =>
+			fetch(origin + "/api/management", { method: "POST", headers, body: JSON.stringify(body) });
+		await session();
+		expect((await post({ mode: "open", folder: "vault" })).status).toBe(200);
+		await session();
+		await changeRegistration(root, "first", "relocate", b);
+		expect((await fetch(origin + "/api/workspace", { headers })).status).toBe(422);
+		expect((await fetch(origin + "/projects/first/api/status", { headers })).status).toBe(422);
+		const info = await (await fetch(origin + "/api/management", { headers })).json();
+		expect(info.problem).toContain("outside");
+		expect(info.members).toEqual([]);
+		expect((await post({ mode: "create", folder: "other", name: "Other", projects: [] })).status).toBe(200);
+	} finally {
+		await server.stop();
+	}
 });

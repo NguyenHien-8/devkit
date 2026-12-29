@@ -4,7 +4,7 @@ import net from "node:net";
 import { join, resolve } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import pc from "picocolors";
-import { externalWorkspace } from "../../../shared/external-storage.ts";
+import { directoryIdentity, externalWorkspace, sourceBinding } from "../../../shared/external-storage.ts";
 import {
 	GROMA_PLUGIN_PREFIX,
 	GromaPluginHost,
@@ -21,7 +21,14 @@ import { BrowserRecords } from "../../features/records/api/record-routes.ts";
 import { parseStatisticsWindowParam } from "../../features/statistics/domain/statistics.ts";
 import { loadWorkspaceStatistics } from "../../features/statistics/services/statistics-loader.ts";
 import { statisticsWithTaskRows } from "../../features/tasks/api/task-rows.ts";
-import { configureWorkspace, type SetupAccess, setupOptions } from "../../features/workspaces/services/setup.ts";
+import { discoverRepositories } from "../../features/workspaces/services/external.ts";
+import {
+	authorizedProjects,
+	configureWorkspace,
+	managementOptions,
+	type SetupAccess,
+	setupOptions,
+} from "../../features/workspaces/services/setup.ts";
 import {
 	collectSuperprojectDecisions,
 	collectSuperprojectDocuments,
@@ -223,6 +230,12 @@ const projectPagePaths = [
 export class DevKitServer {
 	standaloneProject?: BrowserProject;
 	private configuring = false;
+	private activeWrites = 0;
+	private readonly access: SetupAccess;
+	private session = crypto.randomUUID();
+	private managed = false;
+	private readonly bindings = new WeakMap<BrowserProject, string>();
+
 	private workspace?: { root: string; file: string; projects: WorkspaceProject[] };
 	private gromaPlugin: GromaPluginHost;
 	private readonly overviewWatch = new WorkspaceWatch();
@@ -236,16 +249,56 @@ export class DevKitServer {
 	private rebuildRoutes?: () => void;
 	private recordConnections = new AbortController();
 
+	private binding(path: string) {
+		return JSON.stringify([directoryIdentity(path), sourceBinding(path)]);
+	}
+	private current(project: BrowserProject | undefined) {
+		if (!project) return false;
+		try {
+			return this.bindings.get(project) === this.binding(project.core.fs.rootDir);
+		} catch {
+			return false;
+		}
+	}
+	private rotateSession() {
+		this.session = crypto.randomUUID();
+		this.gromaPlugin.basePath = GROMA_PLUGIN_PREFIX + "/session-" + this.session;
+		this.recordConnections.abort();
+		this.recordConnections = new AbortController();
+	}
+	private stale() {
+		return Response.json(
+			{ error: "Workspace changed. Reload Projects." },
+			{ status: 409, headers: { "X-DevKit-Stale": "1" } },
+		);
+	}
+	private sessionHeaders() {
+		const headers = new Headers({
+			"X-DevKit-Session": this.session,
+			"X-DevKit-Map": this.gromaPlugin.basePath,
+			"Cache-Control": "no-store",
+		});
+		if (this.loopbackOnly) headers.set("X-DevKit-Manage", "1");
+		if (this.setup) headers.set("X-DevKit-Projects", "1");
+		return headers;
+	}
+	private staleSession(req: Request) {
+		const token = req.headers.get("x-devkit-session") ?? new URL(req.url).searchParams.get("session");
+		return !!token && token !== this.session;
+	}
+
 	constructor(
 		project: string | { root?: string; file: string; projects: WorkspaceProject[] },
 		private setup?: SetupAccess,
 	) {
 		if (typeof project === "string") {
 			const rootDir = resolve(project);
+			this.access = setup ?? { sources: rootDir, storage: rootDir, launchRoot: rootDir };
 			if (!setup) this.standaloneProject = new BrowserProject(rootDir);
 			this.gromaPlugin = new GromaPluginHost(rootDir, () => (this.standaloneProject ? [this.standaloneProject] : []));
 		} else {
 			const rootDir = project.root ? resolve(project.root) : resolveSuperprojectRoot(project.file);
+			this.access = { sources: rootDir, storage: rootDir, launchRoot: rootDir };
 			this.workspace = {
 				root: rootDir,
 				file: project.file,
@@ -271,7 +324,7 @@ export class DevKitServer {
 			if (entry.error) continue;
 			try {
 				let project = this.projects.get(entry.id);
-				if (project?.core.fs.rootDir !== entry.path) {
+				if (project?.core.fs.rootDir !== entry.path || !this.current(project)) {
 					project = new BrowserProject(
 						entry.path,
 						entry.id,
@@ -280,6 +333,7 @@ export class DevKitServer {
 						this.mountedProject,
 					);
 				}
+				this.bindings.set(project, this.binding(entry.path));
 				await readProjectName(project);
 				next.set(entry.id, project);
 			} catch (error) {
@@ -294,11 +348,16 @@ export class DevKitServer {
 		if (this.workspaceRefresh) return this.workspaceRefresh;
 		const workspace = this.workspace;
 		this.workspaceRefresh = (async () => {
-			const entries = await readWorkspaceProjects(workspace.root);
-			if (JSON.stringify(entries) === JSON.stringify(workspace.projects)) return;
+			const entries = await authorizedProjects(this.access, workspace.root);
+			if (
+				JSON.stringify(entries) === JSON.stringify(workspace.projects) &&
+				[...this.projects.values()].every((p) => this.current(p))
+			)
+				return;
 			const next = await this.loadWorkspaceProjects(entries);
-			if (this.stopping) return;
+			if (this.stopping || this.workspace !== workspace) return;
 			const retired = [...this.projects].filter(([id, project]) => next.get(id) !== project);
+			if (retired.length || this.projects.size !== next.size) this.rotateSession();
 			this.projects = next;
 			workspace.projects = entries;
 			await this.gromaPlugin.stop();
@@ -371,44 +430,76 @@ export class DevKitServer {
 		return await backgroundRefresh.run(true, () => listMilestones(listed, openProjects));
 	}
 
-	/** A tab can outlive its membership. Never send its edit to a replacement checkout. */
-	private async projectWriteConflict(project: BrowserProject): Promise<Response | undefined> {
-		if (!project.id) return;
-		await this.reconcileWorkspace();
-		if (this.projects.get(project.id) === project) return;
-		return Response.json({ error: "Workspace project changed. Reload the workspace." }, { status: 409 });
+	private async mount(root: string) {
+		const file = resolveDevKitDirectory(root).configPath;
+		const entries = file ? await authorizedProjects(this.access, root) : [];
+		const workspace =
+			file && (entries.length || externalWorkspace(root)) ? { root, file, projects: entries } : undefined;
+		const primary = workspace
+			? new BrowserProject(root, ".", this.overviewWatch, root, this.mountedProject)
+			: new BrowserProject(root);
+		this.bindings.set(primary, this.binding(root));
+		await primary.core.filesystem.loadConfig();
+		await this.workspaceRefresh;
+		if (this.stopping) throw new Error("Server is stopping.");
+		const old = this.standaloneProject ? [this.standaloneProject] : [...this.projects.values()];
+		await this.gromaPlugin.stop();
+		for (const project of old) {
+			project.closeSockets();
+			await project.stop();
+		}
+		this.workspace = workspace;
+		this.standaloneProject = workspace ? undefined : primary;
+		this.projects = new Map();
+		if (workspace) {
+			this.projects.set(".", primary);
+			this.projects = await this.loadWorkspaceProjects(entries);
+		}
+		this.gromaPlugin = new GromaPluginHost(
+			root,
+			() => (this.standaloneProject ? [this.standaloneProject] : [...this.projects.values()]),
+			() => this.workspace?.projects,
+		);
+		this.setup = undefined;
+		this.rotateSession();
+		this.rebuildRoutes?.();
 	}
 
 	private async setupRequest(req: Request) {
-		if (!this.loopbackOnly || !this.setup || req.headers.get("x-devkit-setup") !== "1" || this.stopping)
+		const path = new URL(req.url).pathname;
+		const legacy = path === "/api/setup";
+		if (!this.loopbackOnly || (legacy && !this.setup) || req.headers.get("x-devkit-setup") !== "1" || this.stopping)
 			return new Response("Forbidden", { status: 403 });
-		if (this.configuring) return Response.json({ error: "Setup already in progress." }, { status: 409 });
 		const writing = req.method === "POST";
-		if (writing) this.configuring = true;
-		try {
-			if (req.method === "GET") return Response.json(await setupOptions(this.setup));
+		if (this.staleSession(req)) return this.stale();
+		if (this.configuring || (writing && this.activeWrites))
+			return Response.json({ error: "Another operation is in progress. Retry shortly." }, { status: 409 });
+		if (writing) {
 			if (req.headers.get("content-type") !== "application/json" || !req.headers.has("origin"))
 				return new Response("Forbidden", { status: 403 });
-			const root = await configureWorkspace(this.setup, await req.json());
-			const file = resolveDevKitDirectory(root).configPath;
-			if (!file) throw new Error("Configuration not found. Reopen the workspace to retry.");
-			const projects = await readWorkspaceProjects(root);
-			if (this.stopping) throw new Error("Server is stopping. Reopen the workspace.");
-			if (projects.length || externalWorkspace(root)) {
-				this.workspace = { root, file, projects };
-				this.projects.set(".", new BrowserProject(root, ".", this.overviewWatch, root, this.mountedProject));
-				this.projects = await this.loadWorkspaceProjects(projects);
-				this.gromaPlugin = new GromaPluginHost(
-					root,
-					() => [...this.projects.values()],
-					() => this.workspace?.projects,
-				);
-			} else {
-				this.standaloneProject = new BrowserProject(root);
-				this.gromaPlugin = new GromaPluginHost(root, () => (this.standaloneProject ? [this.standaloneProject] : []));
+			if (!legacy && req.headers.get("x-devkit-session") !== this.session) return this.stale();
+			this.configuring = true;
+		}
+		try {
+			if (!writing) {
+				if (legacy) return Response.json(await setupOptions(this.access));
+				const data = path.endsWith("/discover")
+					? { repositories: await discoverRepositories(this.access.sources) }
+					: await managementOptions(this.access, this.workspace?.root ?? this.standaloneProject?.core.fs.rootDir);
+				return Response.json(data, { headers: this.sessionHeaders() });
 			}
-			this.setup = undefined;
-			this.rebuildRoutes?.();
+			const input = await req.json();
+			if (input.action) await this.reconcileWorkspace();
+			if (this.staleSession(req)) return this.stale();
+			if (input.action && !legacy) {
+				const root = this.workspace?.root;
+				if (!root || !this.current(this.projects.get(".")) || resolve(this.access.storage, input.folder) !== root)
+					return this.stale();
+			}
+			const root = await configureWorkspace(this.access, input);
+			if (root === this.workspace?.root && input.action) await this.reconcileWorkspace();
+			else await this.mount(root);
+			if (!legacy) this.managed = true;
 			return Response.json({ root });
 		} catch (error) {
 			return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });
@@ -417,28 +508,67 @@ export class DevKitServer {
 		}
 	}
 
+	/** Keep writes on their original mount until the handler completes, including asynchronous record moves. */
+	private async serveBoundRequest(
+		req: Parameters<RouteHandler>[0],
+		handler: RouteHandler,
+		path: string,
+		project?: BrowserProject,
+	) {
+		if (this.configuring) return Response.json({ error: "Workspace change in progress." }, { status: 409 });
+		const writing = req.method !== "GET";
+		if (writing && this.managed && req.headers.get("x-devkit-session") !== this.session) return this.stale();
+		if (path.endsWith("/api/init")) {
+			if (!this.loopbackOnly || !req.headers.has("origin") || project !== this.standaloneProject)
+				return new Response("Forbidden", { status: 403 });
+			if (this.activeWrites) return Response.json({ error: "Initialization already in progress." }, { status: 409 });
+		}
+		if (writing) this.activeWrites++;
+		try {
+			if (
+				this.workspace &&
+				(writing ||
+					(project && req.headers.has("x-devkit-session")) ||
+					(this.managed && path !== "/api/workspace" && path !== "/api/version"))
+			) {
+				try {
+					await this.reconcileWorkspace();
+				} catch (error) {
+					return Response.json({ error: String(error) }, { status: 422 });
+				}
+			}
+			if (this.staleSession(req)) return this.stale();
+			if (this.workspace && this.projects.has(".") && !this.current(this.projects.get("."))) return this.stale();
+			if (
+				project &&
+				(!this.current(project) || (project.id ? this.projects.get(project.id) : this.standaloneProject) !== project)
+			)
+				return this.stale();
+			return await handler(req);
+		} finally {
+			if (writing) this.activeWrites--;
+		}
+	}
+
 	/** A route that answers with several tasks or drafts sends each through `taskRow` (src/features/tasks/api/task-rows.ts). */
 	private routes(rejectUntrustedBrowserRequest: (req: Request) => Response | undefined): Routes {
-		const routes: Routes = { "/": spaIndexHtml };
+		const routes: Routes = { "/": spaIndexHtml, "/projects": spaIndexHtml };
 		// Bun serves these handlers without going through fetch. Only the static shell contains no project data.
 		const addHandlers = (path: string, methods: Record<string, RouteHandler>, project?: BrowserProject) => {
 			for (const [method, handler] of Object.entries(methods)) {
 				methods[method] = async (req) => {
 					const rejected = rejectUntrustedBrowserRequest(req) ?? (project && directoryConflict(project));
 					if (rejected) return rejected;
-					if (project && method !== "GET") {
-						const conflict = await this.projectWriteConflict(project);
-						if (conflict) return conflict;
-					}
-					return handler(req);
+					if (path === "/api/setup" || path.startsWith("/api/management")) return handler(req);
+					return this.serveBoundRequest(req, handler, path, project);
 				};
 			}
 			routes[path] = methods;
 		};
-		if (this.setup) {
-			addHandlers("/api/setup", { GET: (req) => this.setupRequest(req), POST: (req) => this.setupRequest(req) });
-			return routes;
-		}
+		const manage = (req: Request) => this.setupRequest(req);
+		if (this.setup) addHandlers("/api/setup", { GET: manage, POST: manage });
+		addHandlers("/api/management", { GET: manage, POST: manage });
+		addHandlers("/api/management/discover", { GET: manage });
 		// The workspace pages of a scope, the workspace root or a parent project (WORKSPACE_PAGE_ROUTERS).
 		const addWorkspacePages = (scopeId?: string) => {
 			for (const { address, router } of workspacePageAddresses(scopeId)) {
@@ -447,7 +577,19 @@ export class DevKitServer {
 			}
 		};
 
-		addHandlers("/api/workspace", { GET: async () => Response.json(await this.describeWorkspace()) });
+		addHandlers("/api/workspace", {
+			GET: async (req) => {
+				try {
+					const workspace = await this.describeWorkspace();
+					if (this.staleSession(req)) return this.stale();
+					return Response.json(workspace, { headers: this.sessionHeaders() });
+				} catch (error) {
+					const headers = this.sessionHeaders();
+					headers.set("X-DevKit-Projects", "1");
+					return Response.json({ error: String(error) }, { status: 422, headers });
+				}
+			},
+		});
 		addHandlers("/api/version", { GET: async () => Response.json({ version: await getVersion() }) });
 		addHandlers("/api/groma/status", {
 			GET: async (req) => {
@@ -672,6 +814,8 @@ export class DevKitServer {
 			this.projects = await this.loadWorkspaceProjects(projects);
 		}
 
+		for (const project of this.standaloneProject ? [this.standaloneProject] : this.projects.values())
+			this.bindings.set(project, this.binding(project.core.fs.rootDir));
 		// Use config default port if no port specified
 		const finalPort = port ?? config?.defaultPort ?? 6420;
 		const { hostname, address } = resolvedHost ?? (await resolveBrowserHost(config?.browserHostname));
@@ -727,9 +871,25 @@ export class DevKitServer {
 					const url = new URL(req.url);
 					const rejected = rejectUntrustedBrowserRequest(req);
 					if (rejected) return rejected;
-					if (this.setup) return new Response("Setup required", { status: 403 });
+					if (this.configuring) return new Response("Workspace change in progress.", { status: 409 });
+					if (this.staleSession(req)) return this.stale();
 					if (url.pathname === GROMA_PLUGIN_PREFIX || url.pathname.startsWith(`${GROMA_PLUGIN_PREFIX}/`)) {
-						return await this.gromaPlugin.handleRequest(req, (r) => server.timeout(r, 0));
+						if (this.managed || req.method !== "GET") {
+							try {
+								await this.reconcileWorkspace();
+							} catch (error) {
+								return Response.json({ error: String(error) }, { status: 422 });
+							}
+						}
+						const prefix = this.gromaPlugin.basePath;
+						if (this.configuring || this.setup || (url.pathname !== prefix && !url.pathname.startsWith(prefix + "/")))
+							return this.stale();
+						this.activeWrites++;
+						try {
+							return await this.gromaPlugin.handleRequest(req, (r) => server.timeout(r, 0));
+						} finally {
+							this.activeWrites--;
+						}
 					}
 					const res = this.handleRequest(req, server);
 
@@ -775,7 +935,9 @@ export class DevKitServer {
 			}
 			runUiStartup();
 			// Port 0 asks for any free port, so the address uses the port the server got.
-			const url = browserUrl(address, this.getPort() ?? finalPort) + (this.setup ? "/?setup=1" : "");
+			const url =
+				browserUrl(address, this.getPort() ?? finalPort) +
+				(this.loopbackOnly && this.workspace?.projects.length === 0 ? "/projects" : "");
 			console.log(`🚀 DevKit browser interface running at ${url}`);
 			console.log(
 				this.workspace
@@ -868,6 +1030,7 @@ export class DevKitServer {
 			}
 		}
 		if (project && opensSocket && (!this.workspace || path === `${project.basePath}/ws`)) {
+			if (!this.current(project)) return this.stale();
 			const conflict = directoryConflict(project);
 			if (conflict) return conflict;
 			const overview = Boolean(this.workspace) && url.searchParams.get("view") === "overview";

@@ -1,3 +1,4 @@
+import { browserSession } from "../../../../shared/web/lib/browser-session";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { architectureSnapshot } from "../../services/architecture-snapshot";
@@ -15,7 +16,7 @@ import { useCloseTaskRoute } from "../../../tasks/web/components/TaskLink";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "../../../../shared/web/components/ui/controls";
 import { ArchitectureIcon } from "../../../../shared/web/components/ui/icons";
 
-const GROMA_PLUGIN_PREFIX = "/plugins/groma";
+
 
 function gromaThemeId(theme: "light" | "dark"): string {
 	return `devkit-${theme}`;
@@ -167,8 +168,8 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 	const iframeSrc = useMemo(() => {
 		const path = snapshot?.architectureMap?.replace(/\/?$/, "/") ?? (mountKey
-			? `${GROMA_PLUGIN_PREFIX}/projects/${encodeURIComponent(mountKey)}/`
-			: `${GROMA_PLUGIN_PREFIX}/`);
+			? `${browserSession.map}/projects/${encodeURIComponent(mountKey)}/`
+			: `${browserSession.map}/`);
 		const params = new URLSearchParams({
 			embed: "devkit",
 			...(canSearch && { search: "devkit" }),

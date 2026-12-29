@@ -4,7 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import type { GromaStatusResponse } from "../../src/features/architecture/types/groma.ts";
-import InitializationScreen from "../../src/features/settings/web/components/InitializationScreen";
+import ProjectInitializationForm from "../../src/features/settings/web/components/ProjectInitializationForm";
 import ArchitecturePage from "../../src/features/architecture/web/components/ArchitecturePage.tsx";
 import SideNavigation from "../../src/app/web/components/SideNavigation.tsx";
 import TaskFileList from "../../src/features/tasks/web/components/TaskFileList.tsx";
@@ -122,7 +122,7 @@ async function sendMapMessage(data: object, origin = window.location.origin) {
 describe("Architecture navigation and Groma onboarding states", () => {
 	it("shows the task prefix before Advanced Settings and remembers the config location across Custom", async () => {
 		globalThis.fetch = (async () => Response.json({ initialized: false, defaultProjectName: "Shop", projectPath: "/work/shop" })) as unknown as typeof fetch;
-		await renderWithProviders(<InitializationScreen onInitialized={() => {}} />);
+		await renderWithProviders(<ProjectInitializationForm onInitialized={() => {}} />);
 		const form = document.querySelector("form")!;
 		expect(form.querySelector<HTMLInputElement>("#initProjectName")?.value).toBe("Shop");
 		expect(form.querySelector("#initTaskPrefix")).toBeTruthy();
