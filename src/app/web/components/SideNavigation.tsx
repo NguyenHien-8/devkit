@@ -94,7 +94,7 @@ const Icons = {
 // row cannot miss the focus ring; call sites add only their layout.
 const navItemClass = (isActive: boolean) =>
 	`rounded-control transition-colors duration-200 focus-ring ${
-		isActive ? 'bg-surface font-medium text-ink ring-1 ring-line' : 'text-ink-2 hover:bg-hover hover:text-ink'
+		isActive ? 'bg-surface font-medium text-ink ring-1 ring-inset ring-line' : 'text-ink-2 hover:bg-hover hover:text-ink'
 	}`;
 
 interface SideNavigationProps {
@@ -241,7 +241,7 @@ const SideNavigation = memo(function SideNavigation({
 		'aria-current': projectsPage ? 'page' as const : undefined,
 		title: t('nav.projects'),
 		'aria-label': t('nav.projects'),
-		className: `flex items-center mx-2 mb-1 ${rowSize} ${navItemClass(projectsPage)}`,
+		className: `flex items-center mb-1 ${isCollapsed ? 'mx-2' : 'mx-4 lg:ml-1.5 lg:mr-0.5'} ${rowSize} ${navItemClass(projectsPage)}`,
 	};
 	const projectsLabel = (
 		<>
