@@ -21,7 +21,7 @@ export async function buildPackage(destination: string): Promise<void> {
   await cp(path.join(grammar, 'tree-sitter-r.wasm'), path.join(dist, 'tree-sitter-r.wasm'))
   await cp(path.join(path.dirname(runtime), 'LICENSE'), path.join(destination, 'TREE-SITTER-LICENSE'))
   await cp(path.join(grammar, 'LICENSE'), path.join(destination, 'R-GRAMMAR-LICENSE'))
-  await cp(path.join(root, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   await cp(path.join(root, '../../../../../docs/architecture/scanners/r/index.md'), path.join(destination, 'README.md'))
   await cp(path.join(root, '../../../../../docs/architecture/scanners/r/validation.md'), path.join(destination, 'validation.md'))
   const { dependencies: _, devDependencies: _dev, ...manifest } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))

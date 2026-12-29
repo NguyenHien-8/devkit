@@ -1,3 +1,4 @@
+import { scannerRepository } from '../plugins/scanners/package-metadata.ts'
 import { chmod, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -6,7 +7,7 @@ import { run } from '../plugins/scanners/csharp/src/process.ts'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const source = path.join(root, 'plugins/scanners/csharp')
 const dist = path.join(source, 'dist')
-const repository = { type: 'git', url: 'git+https://github.com/MrLesk/groma.md.git' }
+const repository = scannerRepository('csharp')
 
 async function manifest(directory: string) {
   return JSON.parse(await readFile(path.join(directory, 'package.json'), 'utf8'))
@@ -37,8 +38,8 @@ export async function buildPackage(destination: string): Promise<void> {
     '-o', path.join(runtime, 'worker'),
   ], { cwd: root, timeoutSeconds: 120 })
   await rm(runtimeLock)
-  await cp(path.join(root, 'plugins/LICENSE'), path.join(runtime, 'LICENSE'))
-  await writeManifest(runtime, { name, version: value.version, license: 'MIT', repository,
+  await cp(path.join(root, 'LICENSE'), path.join(runtime, 'LICENSE'))
+  await writeManifest(runtime, { name, version: value.version, license: value.license, repository,
     description: `Self-contained C# scanner runtime for ${platform}`,
     os: [process.platform], cpu: [process.arch], files: ['worker', 'LICENSE'], publishConfig: { access: 'public' } })
   const build = await Bun.build({ entrypoints: [path.join(source, 'src/index.ts')], target: 'bun', outdir: dist })
@@ -48,9 +49,9 @@ export async function buildPackage(destination: string): Promise<void> {
   await rm(path.join(destination, 'node_modules'), { recursive: true, force: true })
   await cp(dist, path.join(destination, 'dist'), { recursive: true })
   await cp(runtime, path.join(destination, 'node_modules', name), { recursive: true })
-  await cp(path.join(root, 'plugins/LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(root, 'LICENSE'), path.join(destination, 'LICENSE'))
   await writeManifest(destination, {
-    name: value.name, version: value.version, private: value.private, type: 'module', license: 'MIT', repository,
+    name: value.name, version: value.version, private: value.private, type: 'module', license: value.license, repository,
     description: value.description, publishConfig: { access: 'public' },
     exports: './dist/index.js', files: ['dist', 'LICENSE', 'README.md'], os: [process.platform], cpu: [process.arch],
     optionalDependencies: { [name]: value.version },

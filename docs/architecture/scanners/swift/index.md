@@ -2,11 +2,11 @@
 
 The Swift scanner reads source with SwiftParser and SwiftSyntax. Its package
 includes the native worker and parser libraries. Scanning requires Git and
-groma.md, but no Xcode, Swift SDK, package resolution, or application build.
+DevKit, but no Xcode, Swift SDK, package resolution, or application build.
 Release builds target macOS 14 or later on Apple Silicon (arm64), Linux x64
 and arm64, and Windows x64 and arm64. Linux packages are built on Ubuntu 24.04
 and use the host's glibc and C++ system libraries. Intel Mac packages are not
-part of groma.md's release targets.
+part of the Swift scanner's supported targets.
 
 Version 0.1.2 adds Linux and Windows packaging. The 0.1.0 and 0.1.1 packages
 support only macOS; see the [validation record](validation.md) for release
@@ -20,7 +20,7 @@ devkit architecture scanner check
 devkit architecture scan
 ```
 
-groma.md records the selected exact version in the project's scanner settings.
+DevKit records the selected exact version in the project's scanner settings.
 On another checkout, `devkit architecture plugin install` restores that selection before
 `devkit architecture scan`. Local package paths remain available for maintainer validation.
 
@@ -103,7 +103,7 @@ access during packaging. Windows builds also use the toolchain's linker and
 `llvm-readobj`, with the Windows SDK and Visual C++ build tools available on CI.
 
 ```sh
-bun plugins/scanners/swift/build.ts /tmp/groma-scanner-swift
+bun engines/groma/plugins/scanners/swift/build.ts /tmp/groma-scanner-swift
 GROMA_TEST_SWIFT_PACKAGE=/tmp/groma-scanner-swift bun test test-bun/swift-scanner.test.ts
 ```
 

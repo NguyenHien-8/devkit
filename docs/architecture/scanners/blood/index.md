@@ -6,12 +6,12 @@ project dependencies, network access or build. It never runs project code.
 
 ## Install a local build
 
-From the Groma checkout, build the plugin into a folder in the project
+From the DevKit checkout, build the plugin into a folder in the project
 you want to scan. Use a new folder for the package.
 
 ```sh
-bun install --ignore-scripts
-bun plugins/scanners/blood/build.ts /path/to/project/tools/blood-scanner
+bun install --cwd engines/groma/plugins --frozen-lockfile --ignore-scripts --linker=isolated
+bun engines/groma/plugins/scanners/blood/build.ts /path/to/project/tools/blood-scanner
 ```
 
 From that project's root, run `devkit architecture init` if needed, then run

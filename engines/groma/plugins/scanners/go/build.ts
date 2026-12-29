@@ -21,11 +21,11 @@ export async function buildPackage(destination: string, go = 'go'): Promise<void
   if (!built.success) throw new Error(built.logs.join('\n'))
   const manifest = JSON.parse(await readFile(path.join(pluginRoot, 'package.json'), 'utf8'))
   await writeFile(path.join(destination, 'package.json'), `${JSON.stringify({
-    name: manifest.name, version: manifest.version, description: manifest.description, private: manifest.private, type: 'module', license: 'MIT',
+    name: manifest.name, version: manifest.version, description: manifest.description, private: manifest.private, type: 'module', license: manifest.license,
     os: [process.platform], cpu: [process.arch],
     groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
   }, null, 2)}\n`)
-  await cp(path.join(pluginRoot, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(pluginRoot, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   const goRoot = (await run(go, ['env', 'GOROOT'], pluginRoot)).trim()
   const license = path.join(goRoot, 'LICENSE')
   const licensePath = await access(license).then(() => license, () => path.join(goRoot, '../LICENSE'))

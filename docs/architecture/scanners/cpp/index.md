@@ -20,7 +20,7 @@ For development before publication, build and install a local package:
 ```sh
 export TREE_SITTER_WASI_SDK_PATH=/path/to/wasi-sdk-34
 export TREE_SITTER_BINARYEN_PATH=/path/to/binaryen-version_133
-bun plugins/scanners/cpp/build.ts /tmp/groma-cpp-package
+bun engines/groma/plugins/scanners/cpp/build.ts /tmp/groma-cpp-package
 devkit architecture plugin add /tmp/groma-cpp-package
 ```
 
@@ -146,7 +146,7 @@ To change it, a maintainer uses Tree-sitter CLI 0.27.1, WASI SDK 34, and Binarye
 ```sh
 export TREE_SITTER_WASI_SDK_PATH=/path/to/wasi-sdk-34
 export TREE_SITTER_BINARYEN_PATH=/path/to/binaryen-version_133
-bun plugins/scanners/cpp/generate-parser.ts /path/to/tree-sitter
+bun engines/groma/plugins/scanners/cpp/generate-parser.ts /path/to/tree-sitter
 ```
 
 This explicit maintainer command may download the compiler SDK. Scanning and

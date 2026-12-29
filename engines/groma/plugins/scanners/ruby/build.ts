@@ -21,7 +21,7 @@ export async function buildPackage(destination: string): Promise<void> {
     files: ['src', 'dist', 'LICENSE', 'TREE-SITTER-LICENSE', 'RUBY-GRAMMAR-LICENSE', 'INFLECTION-LICENSE', 'README.md', 'validation.md'],
     groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
   }, null, 2)}\n`)
-  await cp(path.join(root, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   await cp(path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE'), path.join(destination, 'TREE-SITTER-LICENSE'))
   await cp(path.join(grammar, 'LICENSE'), path.join(destination, 'RUBY-GRAMMAR-LICENSE'))
   await cp(path.join(path.dirname(require.resolve('inflection/package.json')), 'LICENSE'), path.join(destination, 'INFLECTION-LICENSE'))

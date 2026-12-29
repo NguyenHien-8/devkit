@@ -227,14 +227,14 @@ architecture kind or metadata.
 Maintainers need Bun, a JDK with `java` and `jlink`, and network access:
 
 ```sh
-bun plugins/scanners/kotlin/build.ts
+bun run --cwd engines/groma/plugins build kotlin
 ```
 
 The build downloads the pinned compiler jars from Maven Central, rejects a jar
 whose SHA-256 differs from the one recorded in `build.ts`, and compiles the
 worker with that same compiler, so it needs no installed Kotlin compiler or
 Gradle. This build-time tooling is not part of scanning. The result is
-`plugins/scanners/kotlin/dist/package`; use this local package when working on
+`engines/groma/plugins/dist/kotlin`; use this local package when working on
 the scanner before publication. To change the parser version, change `kotlin`
 and the jar checksums in `build.ts`, and the version named in
 `THIRD-PARTY-NOTICES.txt` and on this page.
@@ -242,8 +242,7 @@ and the jar checksums in `build.ts`, and the version named in
 `build.ts` owns the worker compilation; `plugins/scanners/jvm-package.ts`
 assembles the package around it, as it does for the Scala scanner.
 
-The existing scanner release workflow builds each supported host and combines
-the runtimes. The package contains bundled JavaScript, `dist/worker.jar`, the
+DevKit builds the worker and runtime for the selected host. The package contains bundled JavaScript, `dist/worker.jar`, the
 unmodified compiler jars under `dist/lib`, a runtime under
 `dist/<host>/runtime`, and third-party notices. The runtime's licenses remain in
 its `legal/` directory. There are no install scripts or scan-time downloads.

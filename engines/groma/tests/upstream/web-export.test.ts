@@ -38,8 +38,8 @@ test('working-tree export retains uncommitted source and contains one task-free 
   try {
     await cp(fixture, root, { recursive: true })
     await writeFile(path.join(root, 'src/orders.ts'), 'export const uncommitted = true\n')
-    await mkdir(path.join(root, 'backlog', 'tasks'), { recursive: true })
-    await writeFile(path.join(root, 'backlog', 'tasks', 'task-1.md'), 'Private task text must stay outside the export')
+    await mkdir(path.join(root, 'devkit', 'tasks'), { recursive: true })
+    await writeFile(path.join(root, 'devkit', 'tasks', 'task-1 - Private.md'), 'Private task text must stay outside the export')
     const boot = await publish(root)
     expectNoWork(boot)
     expect(boot.revision).toBeNull()

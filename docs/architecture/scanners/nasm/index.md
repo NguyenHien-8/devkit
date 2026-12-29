@@ -93,7 +93,7 @@ Maintainers build with Bun and a C compiler: `make` on Unix, or Visual Studio
 C tools and `nmake` on Windows.
 
 ```sh
-bun plugins/scanners/nasm/build.ts
+bun run --cwd engines/groma/plugins build nasm
 bun test test-bun/nasm-scanner.test.ts
 ```
 

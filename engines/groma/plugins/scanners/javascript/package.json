@@ -3,7 +3,7 @@
   "version": "0.2.6",
   "private": false,
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0",
   "description": "JavaScript source declarations, outlines and operation bodies without project dependencies.",
   "groma": {
     "scanner": {

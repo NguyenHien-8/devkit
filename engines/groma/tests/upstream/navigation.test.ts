@@ -184,7 +184,7 @@ test.concurrent('component Tasks and global Work open the same record, diff and 
   assert.equal(component.zoom, 'components')
 })
 
-test.concurrent('folding the Backlog hierarchy leaves map arrows usable', () => {
+test.concurrent('folding the DevKit task hierarchy leaves map arrows usable', () => {
   const model = actionWorld()
   const before = initialState(model, SCREEN)
   let state = reduceViewer(model, before, 'toggle-work')

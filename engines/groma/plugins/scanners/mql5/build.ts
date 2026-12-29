@@ -16,7 +16,7 @@ export async function buildPackage(output: string): Promise<void> {
     files: ['src', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'README.md'],
     groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
   }, null, 2)}\n`)
-  await cp(path.join(root, '../../LICENSE'), path.join(output, 'LICENSE'))
+  await cp(path.join(root, '../../../LICENSE'), path.join(output, 'LICENSE'))
   await cp(path.join(root, '../../../../../docs/architecture/scanners/mql5/index.md'), path.join(output, 'README.md'))
   const require = createRequire(import.meta.url)
   const runtimeLicense = path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE')

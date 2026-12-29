@@ -41,11 +41,11 @@ export async function buildPackage(destination: string): Promise<void> {
   await writeNpmNotices('The Java scanner module bundles these npm packages. Their license texts follow.\n',
     Object.keys(built.metafile?.inputs ?? {}), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
   await writeFile(path.join(destination, 'package.json'), `${JSON.stringify({
-    name: manifest.name, version: manifest.version, description: manifest.description, private: manifest.private, type: 'module', license: 'MIT',
+    name: manifest.name, version: manifest.version, description: manifest.description, private: manifest.private, type: 'module', license: manifest.license,
     os: [process.platform], cpu: [process.arch],
     groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
   }, null, 2)}\n`)
-  await cp(path.join(pluginRoot, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(pluginRoot, '../../../LICENSE'), path.join(destination, 'LICENSE'))
 }
 
 if (import.meta.main) {

@@ -3,7 +3,7 @@
   "version": "0.1.2",
   "private": false,
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0",
   "description": "Experimental Elixir declarations, code outlines, Phoenix routes and Ash actions, code interfaces and JSON:API routes.",
   "groma": {
     "scanner": {

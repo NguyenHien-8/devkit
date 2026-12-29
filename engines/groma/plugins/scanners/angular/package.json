@@ -3,7 +3,7 @@
   "version": "0.2.9",
   "private": false,
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0",
   "groma": {
     "scanner": {
       "id": "angular",

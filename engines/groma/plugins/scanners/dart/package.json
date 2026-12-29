@@ -3,7 +3,7 @@
   "version": "0.1.4",
   "private": false,
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0",
   "description": "Experimental Dart source declarations, outlines and bounded call evidence for Flutter and Serverpod source.",
   "groma": {
     "scanner": {

@@ -219,7 +219,8 @@ test.concurrent('CodeMirror commands, mode persistence, fixed 140px dropdown, an
   expect(listState.doc.toString()).toBe('- [ ] First\n- [ ] Second')
 
   const linked = EditorState.create({ doc: 'Docs', selection: EditorSelection.range(0, 4) })
-  expect(linked.update(insertLinkSpec(linked, 'https://groma.md')).state.doc.toString()).toBe('[Docs](https://groma.md)')
+  const docs = 'https://github.com/NguyenHien-8/devkit/tree/main/engines/groma'
+  expect(linked.update(insertLinkSpec(linked, docs)).state.doc.toString()).toBe(`[Docs](${docs})`)
 
   const callout = EditorState.create({ doc: 'Important constraint', selection: EditorSelection.range(0, 20) })
   expect(callout.update(insertCalloutSpec(callout, 'IMPORTANT')).state.doc.toString()).toContain('> [!IMPORTANT]\n> Important constraint')
@@ -236,7 +237,7 @@ test.concurrent('CodeMirror commands, mode persistence, fixed 140px dropdown, an
   expect(pasted).toBe('### Service Overview\n\nCalls **Orders** via [HTTP](https://example.com).\n\n- Fast')
 })
 
-test.concurrent('sanitized Markdown renderer auto-links C4 and Backlog IDs, normalizes assets, and Back stack restores scroll', async () => {
+test.concurrent('sanitized Markdown renderer auto-links C4 and DevKit task IDs, normalizes assets, and Back stack restores scroll', async () => {
   const root = await emptyRepoFixture()
   try {
     await mkdir(path.join(root, 'groma/flows'), { recursive: true })

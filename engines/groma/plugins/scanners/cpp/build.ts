@@ -12,7 +12,7 @@ export async function buildPackage(destination: string): Promise<void> {
     outdir: path.join(destination, 'dist'), target: 'bun', format: 'esm', naming: 'index.js' })
   if (!result.success) throw new Error(result.logs.join('\n'))
   const require = createRequire(import.meta.url)
-  await cp(path.join(root, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   await cp(path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE'), path.join(destination, 'TREE-SITTER-LICENSE'))
   await cp(path.join(path.dirname(require.resolve('tree-sitter-cpp/package.json')), 'LICENSE'), path.join(destination, 'CPP-GRAMMAR-LICENSE'))
   const { dependencies: _, devDependencies: __, ...manifest } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))

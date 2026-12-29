@@ -91,7 +91,7 @@ without this scanner; no Dart-specific architecture metadata or C4 level is adde
 Maintainers need Dart SDK 3.14.5 only when building the package:
 
 ```bash
-bun plugins/scanners/dart/build.ts /tmp/scanner-packages/dart
+bun engines/groma/plugins/scanners/dart/build.ts /tmp/scanner-packages/dart
 GROMA_TEST_PACKAGES=/tmp/scanner-packages bun test test-bun/scanner-fresh-checkout.test.ts -t 'dart package'
 ```
 

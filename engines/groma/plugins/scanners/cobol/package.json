@@ -3,7 +3,7 @@
   "version": "0.1.5",
   "private": false,
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0",
   "description": "IBM fixed-format COBOL programs, local copybooks and bounded CALL evidence.",
   "groma": {
     "scanner": {

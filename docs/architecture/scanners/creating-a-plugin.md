@@ -50,7 +50,7 @@ Declare the module entry and what the scanner reads in the package manifest:
 The manifest ID must match the default export. The entry must be a file inside
 the package. Scanner packages are TypeScript or JavaScript modules and must not
 depend on installation scripts. Bundle executable package imports into the entry
-before distribution, as the authoring example does. groma.md loads the bundled
+before distribution, as the authoring example does. DevKit loads the bundled
 entry and packaged assets; consumers do not build the plugin.
 
 ## Validate across frameworks
@@ -104,7 +104,7 @@ project writes them into its entry in `config.json`, where people edit them;
 an update never rewrites them. [Selecting source files](index.md#selecting-source-files)
 describes how the lists combine with the global list and `useGitignore`.
 
-groma.md lists the repository once, keeps the files the scanner's `include` list
+DevKit lists the repository once, keeps the files the scanner's `include` list
 names, drops those the global and then the scanner's own exclusions name, and,
 while `useGitignore` holds, those Git ignores. `scan(repositoryRoot, settings, files, context)`
 receives the rest as repository-relative paths with `/` separators, plus an optional
@@ -116,18 +116,18 @@ file that a manifest or setting names, such as a configured input, a path
 dependency or a command, is read only when it is among `files`. A build file the
 compiler follows from a selected input, such as an MSBuild import or a tsconfig
 `extends`, is read as the build reads it. Code keeps only the build rules globs
-cannot express, such as which source roots a project compiles. groma.md also
+cannot express, such as which source roots a project compiles. DevKit also
 filters returned evidence by the exclusions.
 
 The same lists decide which changes trigger a rescan: a change to a file the
 scanner's `include` list names and no exclusion names schedules it. Plugins
 declare no watch patterns, create no watchers and match no changed paths.
 
-`id` identifies the scanner inside groma.md. The scan returns one complete
+`id` identifies the scanner inside DevKit. The scan returns one complete
 observation, replacing this scanner's previous observation in the session.
 Unaffected scanners retain their evidence for core's combined view.
 
-Every scan runs in a thread of its own, which ends with the scan. groma.md loads
+Every scan runs in a thread of its own, which ends with the scan. DevKit loads
 the scanner anew each time, so a module variable keeps nothing for the next scan.
 
 ## Explicit source units
@@ -186,7 +186,7 @@ When a file has Code links from several configured scanners, the one with the
 lowest id outlines it, with the symbols of all those links. The lowest id wins
 among every configured scanner, so a file whose lowest one has no
 `readCodeStructure` gets no outline. Return one `CodeFile`
-(`{ file, declarations }`) per reference; omit files without declarations. groma.md
+(`{ file, declarations }`) per reference; omit files without declarations. DevKit
 orders the files by the component's Code. List `declarations` in source order.
 
 Top-level means directly in the file or inside a namespace, package, or module
@@ -313,7 +313,7 @@ running a project tool such as Maven, Gradle, `dotnet`, `go` or `cargo`. Tests,
 generated output, vendored code and build directories belong in the scanner's
 default `exclude` list rather than in its listing code.
 
-groma.md uses the listing only to explain a file with no architecture owner, so a
+DevKit uses the listing only to explain a file with no architecture owner, so a
 listing that throws never fails a scan. Because it runs before exclusions, a
 listing meets broken inputs in excluded folders: a manifest the build cannot read
 names nothing.
@@ -334,7 +334,7 @@ scanner makes:
 A listing must never leave out a file the scan does read: that would report the
 file as read by no enabled scanner.
 
-groma.md uses the listing to explain a file with no architecture owner. `devkit architecture view`
+DevKit uses the listing to explain a file with no architecture owner. `devkit architecture view`
 on such a file exits non-zero with one reason: it is not a repository file, a
 named `config.json` pattern excludes it, no enabled scanner reads it, or it
 waits for a scan by the scanners that read it, because it is new or was
@@ -398,10 +398,10 @@ coverage gap.
 | `toml` | `tables`: at least one named top-level table must exist. `versionPath`: keys leading to the version string. `declaration` explains the clue. |
 | `text` | `versionPattern`: regular expression evaluated with the multiline flag; the first capture is the version. `declaration` explains the clue. |
 
-Declare the minimum groma.md API version the scanner needs in `compatibility.groma`,
-such as `>=0.5.0`. Later stable groma.md versions remain eligible. Raise the minimum
-only when the scanner uses an API introduced in a newer groma.md version.
-groma.md uses that requirement and standard npm `os`/`cpu` fields to choose a published release
+Declare the minimum scanner host API version the scanner needs in `compatibility.groma`,
+such as `>=0.5.0`. Later stable scanner host versions remain eligible. Raise the minimum
+only when the scanner uses an API introduced in a newer scanner host version.
+DevKit uses that requirement and standard npm `os`/`cpu` fields to choose a published release
 when the user installs a package by name. Language versions are discovery evidence,
 not installation restrictions. Validate supported source configuration and
 scanner-owned tools inside `scan`, with concrete instructions when something is
@@ -409,13 +409,13 @@ missing or unsupported. A tested example version is not a supported-version rang
 
 The official catalog imports selected plugin manifests and is embedded by
 `bun run build`. Updating metadata for an existing selected plugin needs no
-technology-specific groma.md code change. A new form of detection outside these
+technology-specific DevKit code change. A new form of detection outside these
 rule types requires a change to the shared reader. Unlisted third-party packages
-remain installable by name, but groma.md has no third-party discovery index.
+remain installable by name, but DevKit has no third-party discovery index.
 
 ## Scanner settings
 
-All groma.md scanner settings belong in the single `config.json` inside the
+All DevKit scanner settings belong in the single `config.json` inside the
 selected `groma/` or `.groma/` directory. Put optional `settings` on the
 existing scanner entry beside `id` and `source`:
 
@@ -431,7 +431,7 @@ existing scanner entry beside `id` and `source`:
 }
 ```
 
-groma.md validates that `settings` is an object, preserves it during scanner
+DevKit validates that `settings` is an object, preserves it during scanner
 management, and passes only that entry's settings as the second argument to
 both `checkReadiness` and `scan`. Omitted settings arrive as `undefined`.
 Use a default parameter when the scanner has defaults:
@@ -451,13 +451,13 @@ and make errors identify the scanner and setting to correct. Resolve project
 selection paths relative to the supplied repository root.
 
 Scanners must not read `config.json` themselves or introduce separate
-groma.md configuration files. Keep native compiler settings in native project
+DevKit configuration files. Keep native compiler settings in native project
 files such as `tsconfig.json`, `Cargo.toml` and `.csproj`. Pass parsed
 settings to a native worker through its existing invocation interface.
 
-Settings load when groma.md creates the scanner session. After editing them, run
+Settings load when DevKit creates the scanner session. After editing them, run
 a new scan or restart the active viewer or watch session. A change to a file the
-scanner's `include` list names triggers a rescan; it does not reload groma.md
+scanner's `include` list names triggers a rescan; it does not reload DevKit
 settings.
 
 ## Observation contract
@@ -546,7 +546,7 @@ contexts; the shared contract does not extend that scanner's supported analysis.
 ### Symbols, operations, and invocations
 
 A symbol describes a declaration in a file. Its `id` is chosen by the scanner
-and is local to its observation; it is not a groma.md architecture ID. `name` is
+and is local to its observation; it is not a DevKit architecture ID. `name` is
 the readable declaration name and `kind` its source category. Core uses symbols
 for named Code references. A class, interface, type alias, or constant can be a
 symbol without being executable work.
@@ -670,7 +670,7 @@ devkit architecture plugin add git+https://github.com/example/python-scanner.git
 
 `add` validates the installed package before writing `config.json` in the
 selected `groma/` or `.groma/` directory.
-Npm and Git packages live in groma.md's shared `~/.groma/cache/plugins` cache. Local
+Npm and Git packages live in DevKit's shared `~/.groma/cache/scanners` cache. Local
 packages run directly from the configured path.
 
 ```sh
@@ -683,7 +683,7 @@ devkit architecture plugin remove python
 deleting shared cache data.
 
 For a runnable example, use the [inventory teaching scanner](https://github.com/MrLesk/groma-scanner-example/tree/v0.1.0)
-with its supplied project fixture and groma.md 0.3.0 or later:
+with its supplied project fixture and the DevKit architecture CLI:
 
 ```sh
 devkit architecture plugin add 'git+https://github.com/MrLesk/groma-scanner-example.git#v0.1.0'
@@ -691,9 +691,9 @@ devkit architecture plugin add 'git+https://github.com/MrLesk/groma-scanner-exam
 
 A Git source must use public HTTPS and contain one runnable scanner package at
 its repository root. Include bundled entry code and required worker assets in
-the selected tag or commit. groma.md installs declared dependencies with installation
+the selected tag or commit. DevKit installs declared dependencies with installation
 scripts disabled; it does not compile the scanner. Git must be available locally.
-groma.md resolves a tag to its full commit and records that commit in `config.json`.
+DevKit resolves a tag to its full commit and records that commit in `config.json`.
 Commit this project configuration so teammates restore the same scanner even
 when a tag moves. Local paths stay local; package downloads are shared, but each
 project chooses its own scanners and settings. Scan and watch never install packages, search global
@@ -712,18 +712,15 @@ devkit architecture plugin update python @example/groma-scanner-python@1.1.0
 devkit architecture plugin update python git+https://github.com/example/python-scanner.git#v1.1.0
 ```
 
-groma.md installs and validates the replacement before recording its exact source.
+DevKit installs and validates the replacement before recording its exact source.
 The scanner ID must remain the same. A failed or rejected replacement leaves
 project configuration unchanged. Scanner settings, project exclusions and
 other scanner selections are preserved. Other projects keep their own versions.
 Use `devkit architecture plugin list` and `devkit architecture scanner check` to inspect the result;
 `devkit architecture plugin install` restores the recorded version or commit.
 
-Updates are explicit. Scanning, starting a viewer or upgrading groma.md does not
-select a newer scanner. Local plugins continue to run from their configured
-folder. Start a new groma.md process after editing a local plugin. Rebuild it
+Use `automaticUpdates: false` in the architecture configuration to keep npm updates explicit. Local plugins continue to run from their configured
+folder. Start a new DevKit process after editing a local plugin. Rebuild it
 first if its entry points to a generated file.
 
-In the groma.md checkout, the Angular, React, and Vue scanner entries point to
-TypeScript source. Run `bun install --frozen-lockfile --ignore-scripts` in the
-checkout to install their dependencies.
+Use the [scanner build workspace](../../development/DEVELOPMENT.md#building-scanner-packages) to build the Angular, React and Vue scanners from TypeScript.

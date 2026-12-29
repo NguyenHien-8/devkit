@@ -1,13 +1,16 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import engine from "../../engines/groma/package.json";
 import { officialScannerCatalog } from "../../engines/groma/src/features/scanning/runtime/modules/official-catalog.ts";
-import pin from "../../engines/groma/src/upstream.json";
+import pin from "./upstream.json";
 
-// bun scripts/architecture/sync-architecture.ts ../groma.md [--write] [--revision=<full SHA>]
+// bun scripts/architecture/sync-architecture.ts <reference-checkout> [--write] [--revision=<full SHA>]
 // Compare pinned sources without installing or running anything from the reference checkout.
 const args = process.argv.slice(2);
-const checkout = resolve(args.find((arg) => !arg.startsWith("--")) ?? "../groma.md");
+const reference = args.find((arg) => !arg.startsWith("--"));
+if (!reference) throw new Error("Specify a local reference checkout for this optional comparison");
+const checkout = resolve(reference);
 const revision = args.find((arg) => arg.startsWith("--revision="))?.slice(11) ?? pin.revision;
 if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error("Expected a full commit SHA");
 const at = (ref: string, file: string) =>
@@ -46,8 +49,7 @@ function identical(a: Buffer, b: Buffer) {
 	return a.toString().replaceAll("\r\n", "\n") === b.toString().replaceAll("\r\n", "\n");
 }
 
-function sync(file: string, content: (ref: string) => string | Buffer) {
-	const path = target + file;
+function sync(path: string, content: (ref: string) => string | Buffer) {
 	const current = existsSync(path) ? readFileSync(path) : undefined;
 	const next = Buffer.from(content(revision));
 	if (current && identical(current, next)) return;
@@ -56,17 +58,37 @@ function sync(file: string, content: (ref: string) => string | Buffer) {
 	updates.set(path, next);
 }
 
-// Keep compiler inputs including WASM, grammar licenses and worker lockfiles byte-for-byte.
-// Only package resource locations and the isolated Volar TypeScript peer differ.
+// Only adapt first-party packaging. Third-party licenses, fixtures and parser metadata stay intact.
 function adapt(file: string, bytes: Buffer) {
-	if (!file.endsWith(".ts") || file.startsWith("test/")) return bytes;
-	return bytes
+	if (file.startsWith("test/")) return bytes;
+	if (/^plugins\/scanners\/[^/]+\/package\.json$/.test(file)) {
+		const text = bytes.toString();
+		const { license } = JSON.parse(text);
+		if (license !== undefined && license !== "MIT") throw new Error(`Review changed license in ${file}`);
+		return license
+			? text.replace('"license": "MIT"', `"license": "${engine.license}"`)
+			: text.replace('"type": "module",', `"type": "module",\n  "license": "${engine.license}",`);
+	}
+	if (file === "plugins/scanners/rust/native/Cargo.toml")
+		return bytes.toString().replace('license = "MIT"', 'license = "AGPL-3.0-only"');
+	if (!file.endsWith(".ts")) return bytes;
+	const text = bytes
 		.toString()
 		.replaceAll("docs/scanners", "../../docs/architecture/scanners")
-		.replaceAll("../../../LICENSE'", "../../LICENSE'")
-		.replaceAll("root, 'LICENSE'", "root, 'plugins/LICENSE'")
-		.replaceAll("repository, 'LICENSE'", "repository, 'plugins/LICENSE'")
 		.replace("proxyCreateProgram(vueTypeScript, ts.createProgram", "proxyCreateProgram(ts, ts.createProgram");
+	const csharp = file === "scripts/package-csharp-scanner.ts";
+	if (!csharp && !file.endsWith("/build.ts") && !file.endsWith("-package.ts")) return text;
+	const manifest = csharp ? "value" : file === "plugins/scanners/rust/build.ts" ? "source" : "manifest";
+	const result = text
+		.replaceAll("license: 'MIT'", `license: ${manifest}.license`)
+		.replace(
+			/repository: \{ type: 'git', url: '[^']+', directory: 'plugins\/scanners\/(\w+)' \}/,
+			"repository: scannerRepository('$1')",
+		)
+		.replace(/const repository = \{ type: 'git', url: '[^']+' \}/, "const repository = scannerRepository('csharp')");
+	if (!result.includes("scannerRepository(")) return result;
+	const base = csharp ? "../plugins/scanners/" : "../";
+	return `import { scannerRepository } from '${base}package-metadata.ts'\n${result}`;
 }
 
 // Read the Git blobs directly. The index, working tree, platform line endings and
@@ -109,9 +131,14 @@ for (const { id, file } of entries) {
 	offset = end + 1;
 	if (file.includes("\\") || file.split("/").includes("..") || file.startsWith("/"))
 		throw new Error(`Unsafe path: ${file}`);
-	const dest = file === "LICENSE" || file.startsWith("patches/") ? `plugins/${file}` : file;
+	if (file === "LICENSE") {
+		const license = readFileSync(`${target}LICENSE`, "utf8").replaceAll("\r\n", "\n");
+		if (!license.endsWith(bytes.toString())) throw new Error("Review the upstream notice in the engine LICENSE");
+		continue;
+	}
+	const dest = file.startsWith("patches/") ? `plugins/${file}` : file;
 	const next = adapt(file, bytes);
-	sync(dest, (ref) =>
+	sync(target + dest, (ref) =>
 		ref === revision
 			? next
 			: adapt(file, execFileSync("git", ["-C", checkout, "show", `${ref}:${file}`], { maxBuffer: 32 * 1024 * 1024 })),
@@ -153,7 +180,7 @@ if (json(excluded) !== json([...pin.excludedSuites].sort()))
 	throw new Error(`Review upstream test coverage: ${excluded.join(", ")}`);
 
 for (const name of pin.tests)
-	sync(`tests/upstream/${name}.test.ts`, (ref) =>
+	sync(`${target}tests/upstream/${name}.test.ts`, (ref) =>
 		at(ref, `test-bun/${name}.test.ts`)
 			.replaceAll("@groma/work-source", "@devkit/work-source")
 			.replaceAll("from './helpers.ts'", "from '../support/helpers.ts'")
@@ -163,8 +190,10 @@ for (const name of pin.tests)
 			.replaceAll("../src/viewers/web/work/", "../../src/features/work/web/work/")
 			.replaceAll("../src/viewers/web/iso/", "../../src/features/visualization/web/iso/"),
 	);
-sync("src/upstream.json", (ref) =>
-	json({ ...pin, revision: ref, scannerHost: JSON.parse(at(ref, "package.json")).version }),
+sync(
+	"scripts/architecture/upstream.json",
+	(ref) =>
+		`${JSON.stringify({ ...pin, revision: ref, scannerHost: JSON.parse(at(ref, "package.json")).version }, null, "\t")}\n`,
 );
 for (const [file, content] of updates) {
 	console.log(file);

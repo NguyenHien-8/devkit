@@ -1,6 +1,6 @@
 # Vue scanner
 
-The Vue scanner adds single-file component (SFC) event bindings to groma.md's
+The Vue scanner adds single-file component (SFC) event bindings to DevKit's
 TypeScript scanner evidence. Its bundled compiler tools read local source
 without project dependencies. The scanner uses each selected project's
 `tsconfig.json`, or the nearest one above that package. A package without an
@@ -10,14 +10,14 @@ A `package.json` name supplies the package's root name when present; otherwise
 the directory name is used.
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
-bun plugins/scanners/vue/build.ts
+bun install --cwd engines/groma/plugins --frozen-lockfile --ignore-scripts --linker=isolated
+bun run --cwd engines/groma/plugins build vue
 ```
 
 In the project being scanned:
 
 ```sh
-devkit architecture plugin add /absolute/path/to/groma/plugins/scanners/vue/dist/package
+devkit architecture plugin add /absolute/path/to/devkit/engines/groma/plugins/dist/vue
 devkit architecture scan
 ```
 
@@ -49,7 +49,7 @@ The package declares the default
 HTML pages, `tsconfig*.json` configs, and the `package.json`, `project.json` and
 `nx.json` files the entry reader reads. It excludes `node_modules`, `dist`,
 `build` and `coverage` folders. The scan and the readiness check read only the
-files groma.md hands them, even when the project's `tsconfig.json` includes
+files DevKit hands them, even when the project's `tsconfig.json` includes
 more; a source they read can still import another file as compiler context, and
 an external `src` block outside the files is left out of its component.
 
@@ -116,7 +116,7 @@ include list names triggers a rescan.
 
 In OKF, the result is ordinary source links and relationship Markdown. An SFC
 is source evidence; it does not automatically define a C4 responsibility or
-add a containment level. groma.md's existing ownership and relationship model
+add a containment level. DevKit's existing ownership and relationship model
 owns that interpretation. No new architecture metadata is added.
 
 See [fresh-checkout validation](../fresh-checkout-validation.md) for the pinned project and executed release
@@ -250,7 +250,7 @@ TypeScript scanner compares.
 
 ## Nested projects
 
-Run groma.md from the repository root. The scanner finds package declarations
+Run `devkit architecture scan` from the repository root. The scanner finds package declarations
 among its files, including nested apps and libraries. Dependencies, dev
 dependencies, peer dependencies and optional dependencies identify candidates.
 A candidate also needs Vue source files belonging to that package, outside

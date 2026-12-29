@@ -117,7 +117,7 @@ collects macro definitions through `preprocessing.ts`, and owns parser trees.
 operations, unresolved calls, diagnostics and conservative entries.
 
 ```sh
-bun plugins/scanners/mql5/build.ts
+bun run --cwd engines/groma/plugins build mql5
 bun test test-bun/scanner-mql5.test.ts test-bun/scanner-mql5-preprocessing.test.ts
 GROMA_TEST_PACKAGES=/path/to/staged-packages bun test test-bun/scanner-fresh-checkout.test.ts -t 'mql5 package'
 ```

@@ -35,10 +35,10 @@ export default function getExePath() {
   const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
   await writeFile(path.join(destination, 'package.json'), `${JSON.stringify({
     name: manifest.name, version: manifest.version, description: manifest.description,
-    private: manifest.private, type: 'module', license: 'MIT', os: [process.platform], cpu: [process.arch],
+    private: manifest.private, type: 'module', license: manifest.license, os: [process.platform], cpu: [process.arch],
     groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
   }, null, 2)}\n`)
-  await cp(path.join(root, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   await cp(path.join(compiler, 'LICENSE'), path.join(destination, 'TYPESCRIPT-LICENSE'))
   await cp(path.join(compiler, 'NOTICE.txt'), path.join(destination, 'TYPESCRIPT-NOTICE.txt'))
 }

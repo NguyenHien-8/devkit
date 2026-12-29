@@ -241,10 +241,10 @@ From this repository, with its locked Bun dependencies installed:
 ```sh
 export TREE_SITTER_WASI_SDK_PATH=/path/to/wasi-sdk-34
 export TREE_SITTER_BINARYEN_PATH=/path/to/binaryen-version_133
-bun plugins/scanners/c/build.ts
+bun run --cwd engines/groma/plugins build c
 ```
 
-The result is `plugins/scanners/c/dist/package`. Before publication, install that
+The result is `engines/groma/plugins/dist/c`. Before publication, install that
 local package with `devkit architecture plugin add /absolute/path/to/package` from a target
 project. Publication is a separate release step.
 
@@ -259,7 +259,7 @@ Only maintainers changing `grammar/grammar.cjs` regenerate the checked-in binary
 ```sh
 export TREE_SITTER_WASI_SDK_PATH=/path/to/wasi-sdk-34
 export TREE_SITTER_BINARYEN_PATH=/path/to/binaryen-version_133
-bun plugins/scanners/c/generate-parser.ts /path/to/tree-sitter
+bun engines/groma/plugins/scanners/c/generate-parser.ts /path/to/tree-sitter
 ```
 
 The generator requires Tree-sitter CLI 0.27.1 and its supported WASM build toolchain

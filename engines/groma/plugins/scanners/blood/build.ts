@@ -13,7 +13,7 @@ export async function buildPackage(destination: string): Promise<void> {
   const { dependencies: _, ...manifest } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
   manifest.groma.scanner.entry = './dist/index.js'
   await writeFile(path.join(destination, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
-  await cp(path.join(root, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   await cp(path.join(root, 'THIRD-PARTY-NOTICES.txt'), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
   await cp(new URL('./LICENSE', import.meta.resolve('web-tree-sitter')), path.join(destination, 'tree-sitter.LICENSE'))
   const docs = path.join(root, '../../../../../docs/architecture/scanners/blood')

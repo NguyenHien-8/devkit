@@ -50,8 +50,8 @@ export async function buildJvmPackage(
   const manifest = JSON.parse(await readFile(path.join(pluginRoot, 'package.json'), 'utf8'))
   await writeFile(path.join(destination, 'package.json'), `${JSON.stringify({
     name: manifest.name, version: manifest.version, description: manifest.description,
-    private: manifest.private, type: 'module', license: 'MIT', os: [process.platform], cpu: [process.arch],
+    private: manifest.private, type: 'module', license: manifest.license, os: [process.platform], cpu: [process.arch],
     groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
   }, null, 2)}\n`)
-  await cp(path.join(pluginRoot, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(pluginRoot, '../../../LICENSE'), path.join(destination, 'LICENSE'))
 }

@@ -70,16 +70,15 @@ architecture kind or metadata.
 Maintainers need Bun, a JDK with `java` and `jlink`, and network access:
 
 ```sh
-bun plugins/scanners/scala/build.ts
+bun run --cwd engines/groma/plugins build scala
 ```
 
 The build downloads the pinned sbt launcher and compiles the worker in a temporary
 directory. It does not require an installed sbt. This build-time tooling is not
-part of scanning. The result is `plugins/scanners/scala/dist/package`; use this
+part of scanning. The result is `engines/groma/plugins/dist/scala`; use this
 local package when working on the scanner before publication.
 
-The existing scanner release workflow builds each supported host and combines
-the runtimes. The package contains bundled JavaScript, `dist/worker.jar`, a
+DevKit builds the worker and runtime for the selected host. The package contains bundled JavaScript, `dist/worker.jar`, a
 runtime under `dist/<host>/runtime`, and third-party notices. The runtime's
 licenses remain in its `legal/` directory. There are no install scripts or
 scan-time downloads.

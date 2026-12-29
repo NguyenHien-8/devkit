@@ -6,7 +6,7 @@ import type { ScannerDiscoveryRule } from '@groma/scanner'
 import { compileWatchPatterns } from '../watch-patterns.ts'
 import { discoveryRuleFindings } from './discovery-rules.ts'
 
-import upstream from '../../../../upstream.json'
+import engine from '../../../../../package.json'
 import { GromaFileSystem } from '../../../../infrastructure/groma-filesystem.ts'
 import { repositoryListing } from '../../../../infrastructure/repository-listing.ts'
 import { officialScannerCatalog, recommendScanners } from './catalog.ts'
@@ -134,7 +134,7 @@ export async function discoverScanners(
   const recommendations = recommendScanners(findings, inventory, catalog).map(candidate => {
     const scanner = installed.find(scanner => scanner.id === candidate.id)
     const required = scanner?.compatibility?.groma
-    return required && !Bun.semver.satisfies(upstream.scannerHost, required)
+    return required && !Bun.semver.satisfies(engine.version, required)
       ? { ...candidate, status: 'incompatible' as const, reason: `Requires Groma scanner host ${required}. Update DevKit to use this scanner.` }
       : candidate
   })

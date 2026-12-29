@@ -8,14 +8,14 @@ physical source file.
 ## Build and install
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
-bun plugins/scanners/react/build.ts
+bun install --cwd engines/groma/plugins --frozen-lockfile --ignore-scripts --linker=isolated
+bun run --cwd engines/groma/plugins build react
 ```
 
 From the project being scanned:
 
 ```sh
-devkit architecture plugin add /absolute/path/to/groma/plugins/scanners/react/dist/package
+devkit architecture plugin add /absolute/path/to/devkit/engines/groma/plugins/dist/react
 devkit architecture scanner check
 devkit architecture scan
 ```
@@ -26,7 +26,7 @@ or installation script is required. Public naming and publication are separate
 release decisions.
 
 The scanner reads each selected package's nearest `tsconfig.json` and owned TSX
-files using its bundled TypeScript compiler. It reads only the files groma.md
+files using its bundled TypeScript compiler. It reads only the files DevKit
 hands it, never declaration files as sources, and a syntax error only fails the
 scan in a file it reads. The package declares the default
 [include and exclude lists](../index.md#selecting-source-files): it includes
@@ -221,7 +221,7 @@ the executed artifact checks and remaining release gates.
 
 ## Nested projects
 
-Run groma.md from the repository root. The scanner finds package declarations
+Run `devkit architecture scan` from the repository root. The scanner finds package declarations
 among its files, including nested apps and libraries. Dependencies, dev
 dependencies, peer dependencies and optional dependencies identify candidates.
 A candidate also needs a `tsconfig.json` among its files in its directory or a

@@ -22,7 +22,7 @@ export async function buildPackage(destination: string): Promise<void> {
   const runtime = path.dirname(require.resolve('pyodide/package.json'))
   await cp(runtime, path.join(destination, 'dist/runtime'), { recursive: true })
   await cp(path.join(root, 'THIRD-PARTY-NOTICES.txt'), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
-  await cp(path.join(root, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   const { dependencies: _, ...manifest } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
   await writeFile(path.join(destination, 'package.json'), `${JSON.stringify({ ...manifest,
     groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },

@@ -1,3 +1,4 @@
+import { scannerRepository } from '../package-metadata.ts'
 import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -30,11 +31,11 @@ export async function buildPackage(destination: string): Promise<void> {
     const { dependencies: _, ...manifest } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
     await writeFile(path.join(destination, 'package.json'), `${JSON.stringify({ ...manifest,
       os: [process.platform], cpu: [process.arch],
-      repository: { type: 'git', url: 'https://github.com/MrLesk/groma.md.git', directory: 'plugins/scanners/dart' },
+      repository: scannerRepository('dart'),
       publishConfig: { access: 'public' }, files: ['src', 'dist', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'README.md'],
       groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
     }, null, 2)}\n`)
-    await cp(path.join(root, '../../LICENSE'), path.join(destination, 'LICENSE'))
+    await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
     await cp(path.join(root, '../../../../../docs/architecture/scanners/dart/index.md'), path.join(destination, 'README.md'))
     await notices(temporary, dart, destination)
   } finally { await rm(temporary, { recursive: true, force: true }) }

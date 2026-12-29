@@ -11,7 +11,7 @@ application build or network access. It never evaluates application or package c
 Build a local package from the Groma repository:
 
 ```sh
-bun plugins/scanners/ruby/build.ts /tmp/ruby-scanner
+bun engines/groma/plugins/scanners/ruby/build.ts /tmp/ruby-scanner
 ```
 
 Copy it into the consumer repository as `tools/ruby-scanner`, then run:

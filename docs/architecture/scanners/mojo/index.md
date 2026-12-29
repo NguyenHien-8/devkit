@@ -69,7 +69,7 @@ collaborations.
 ## Development
 
 ```sh
-bun plugins/scanners/mojo/build.ts /tmp/scanner-packages/mojo
+bun engines/groma/plugins/scanners/mojo/build.ts /tmp/scanner-packages/mojo
 bun test test-bun/mojo-scanner.test.ts
 GROMA_TEST_PACKAGES=/tmp/scanner-packages bun test test-bun/scanner-fresh-checkout.test.ts -t 'mojo package'
 ```

@@ -28,12 +28,12 @@ export async function buildPackage(output: string): Promise<void> {
   await chmod(binary, 0o755)
   const source = JSON.parse(await readFile(path.join(directory, 'package.json'), 'utf8'))
   await writeFile(path.join(output, 'package.json'), `${JSON.stringify({
-    name: source.name, version: source.version, description: source.description, private: source.private, type: 'module', license: 'MIT',
+    name: source.name, version: source.version, description: source.description, private: source.private, type: 'module', license: source.license,
     os: [process.platform], cpu: [process.arch],
     groma: { scanner: { ...source.groma.scanner, entry: './src/index.js' } },
     files: ['src', 'dist/bin', 'LICENSE', 'THIRD_PARTY_NOTICES.md'],
   }, null, 2)}\n`)
-  await copyFile(path.join(directory, '../../LICENSE'), path.join(output, 'LICENSE'))
+  await copyFile(path.join(directory, '../../../LICENSE'), path.join(output, 'LICENSE'))
   await writeNotices(manifest, output)
 }
 

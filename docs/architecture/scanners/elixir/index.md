@@ -17,7 +17,7 @@ it. There is no separate Phoenix or Ash scanner.
 Build a local package from the Groma repository:
 
 ```sh
-bun plugins/scanners/elixir/build.ts /tmp/elixir-scanner
+bun engines/groma/plugins/scanners/elixir/build.ts /tmp/elixir-scanner
 ```
 
 Copy it into the consumer repository as `tools/elixir-scanner`, then run:

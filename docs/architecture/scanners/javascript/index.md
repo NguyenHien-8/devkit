@@ -1,19 +1,19 @@
 # JavaScript scanner
 
 The JavaScript scanner reads the `.js`, `.mjs`, `.cjs` and `.jsx` files
-groma.md hands it, covering ECMAScript modules, CommonJS modules and browser scripts.
+DevKit hands it, covering ECMAScript modules, CommonJS modules and browser scripts.
 It does not require Node.js, installed packages, a bundler, a project build or a
 `tsconfig.json`. Discovery matches JavaScript source directly, even without a
 package manifest.
 
 ```sh
-bun plugins/scanners/javascript/build.ts
+bun run --cwd engines/groma/plugins build javascript
 ```
 
 From the project being scanned:
 
 ```sh
-devkit architecture plugin add /absolute/path/to/groma/plugins/scanners/javascript/dist/package
+devkit architecture plugin add /absolute/path/to/devkit/engines/groma/plugins/dist/javascript
 devkit architecture scan
 ```
 

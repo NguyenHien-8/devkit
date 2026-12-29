@@ -30,10 +30,10 @@ export async function buildFrameworkPackage(root: string, destination: string,
     }
   }
   await writeFile(path.join(destination, 'package.json'), `${JSON.stringify({
-    name: manifest.name, version: manifest.version, description: manifest.description, private: manifest.private, type: 'module', license: 'MIT',
+    name: manifest.name, version: manifest.version, description: manifest.description, private: manifest.private, type: 'module', license: manifest.license,
     groma: { scanner: { ...manifest.groma.scanner, entry: './dist/index.js' } },
   }, null, 2)}\n`)
-  await cp(path.join(root, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   await cp(path.join(root, '../../../../../docs/architecture/scanners', id, 'index.md'), path.join(destination, 'README.md'))
   await cp(path.join(root, '../../../../../docs/architecture/scanners', id, 'validation.md'), path.join(destination, 'validation.md'))
   return declarations

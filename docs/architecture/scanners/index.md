@@ -31,7 +31,7 @@ architecture.
 
 Core keeps curated file membership authoritative. Files already assigned to one component stay together. An explicit scanner source unit can associate unowned companion files with one component; other unknown files become singleton components. A scan never matches a file with a drafted part; `devkit architecture accept` does.
 
-The first scan with source files creates one system named from the project profile when no internal system is declared. This is groma.md's starting model; curation defines the actual system boundaries. Later scans reuse declared systems and never create additional systems from source roots. If several systems exist and a new file has no identifiable system, the scan reports the file as an error.
+The first scan with source files creates one system named from the project profile when no internal system is declared. This is DevKit's starting model; curation defines the actual system boundaries. Later scans reuse declared systems and never create additional systems from source roots. If several systems exist and a new file has no identifiable system, the scan reports the file as an error.
 
 Source roots do not establish application boundaries. Core collects placement evidence across scanners before choosing a parent. Existing ownership or a matching declared boundary can identify a container. [Execution-entry evidence](evidence.md#execution-entries-and-container-placement) can establish an application container automatically. Core merges facts about the same physical entry, places its own unambiguous components, and leaves shared or uncertain sources directly under their known system. These components appear in an **Unidentified container** group. File counts and scanner order do not settle conflicting placement.
 
@@ -68,7 +68,7 @@ previous observation. Closing a session releases its watcher and waits for
 active analysis and publication.
 
 The source runtime emits observations without accessing architecture records.
-The groma.md adapter sends them to core for reconciliation.
+The DevKit adapter sends them to core for reconciliation.
 
 `devkit architecture scan --watch` publishes after source changes; its first batch establishes
 the session baseline and updates architecture. Starting a watch does not scan
@@ -123,8 +123,8 @@ optional `settings` object to the relevant entry, preserving its installed
 ```
 
 Each scanner documents its settings and defaults. Project paths are relative
-to the repository root. groma.md passes these settings to readiness checks and
-scans; plugins do not read separate groma.md configuration files. Compiler options
+to the repository root. DevKit passes these settings to readiness checks and
+scans; plugins do not read separate DevKit configuration files. Compiler options
 remain in native project files. Run a new scan or restart an active viewer or
 watch session after changing settings. Scanner add and remove preserve settings
 on retained entries. See the [plugin contract](creating-a-plugin.md#scanner-settings).
@@ -169,7 +169,7 @@ cannot restore a file inside an excluded parent directory. `*`, `?`, character
 ranges such as `[0-9]`, comments starting with `#`, and backslash escapes follow
 the same Git ignore rules. In JSON, write a backslash as `\\`.
 
-The global `exclude` list is the project's own; groma.md never writes it. It
+The global `exclude` list is the project's own; DevKit never writes it. It
 selects new evidence from every enabled scanner, including files tracked by Git.
 A scanner's own `exclude` list applies after it and to that scanner alone, so it
 can add patterns, or restore with `!` a file the global list excludes, as
@@ -186,7 +186,7 @@ Only the language's own build rules stay built into a scanner, such as which
 source roots a project compiles; `!` does not restore a file those rules leave
 out. A symlink to another listed file is listed once, through the file it points
 to. When a scanner's `include` list names files and its exclusions name all of
-them, groma.md skips its readiness check and scan. This keeps excluded test
+them, DevKit skips its readiness check and scan. This keeps excluded test
 projects from blocking a scan on incomplete fixture inputs. When included
 sources remain, compiler analysis can still read excluded files as context. A
 failed scanner keeps its saved evidence while successful scanners publish their

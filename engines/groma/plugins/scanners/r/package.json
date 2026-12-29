@@ -3,7 +3,7 @@
   "version": "0.1.1",
   "private": false,
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0",
   "description": "Experimental R source inventory and named function outlines through tree-sitter.",
   "groma": {
     "scanner": {

@@ -20,8 +20,8 @@ devkit architecture scan
 ```
 
 For local development, a maintainer with JDK 25 builds the package with
-`bun plugins/scanners/java/build.ts`, then adds the resulting
-`plugins/scanners/java/dist/package` directory to groma.md. The package contains
+`bun run --cwd engines/groma/plugins build java`, then adds the resulting
+`engines/groma/plugins/dist/java` directory to DevKit. The package contains
 bundled JavaScript, a precompiled worker JAR and a platform-specific compiler
 runtime. The runtime includes its upstream license notices;
 `THIRD-PARTY-NOTICES.txt` carries the license texts of the bundled npm

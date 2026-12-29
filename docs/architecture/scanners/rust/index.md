@@ -9,7 +9,7 @@ devkit architecture plugin add @groma/scanner-rust
 devkit architecture scan
 ```
 
-Maintainers build with Bun and Rust using `bun plugins/scanners/rust/build.ts`.
+Maintainers build with Bun and Rust using `bun run --cwd engines/groma/plugins build rust`.
 The resulting package contains the native worker, bundled adapter and licenses.
 Scanner consumers do not build the worker or install a separate language runtime.
 

@@ -8,12 +8,12 @@ project build, or network access while scanning. Project code is never run.
 
 ## Build and install locally
 
-The scanner has not been published yet. Build its package in the groma.md
+The scanner has not been published yet. Build its package in the DevKit
 checkout, then copy that folder into the project:
 
 ```sh
-bun install --ignore-scripts
-bun plugins/scanners/r/build.ts /tmp/r-scanner
+bun install --cwd engines/groma/plugins --frozen-lockfile --ignore-scripts --linker=isolated
+bun engines/groma/plugins/scanners/r/build.ts /tmp/r-scanner
 # Copy /tmp/r-scanner into your project's tools/r-scanner, then:
 devkit architecture plugin add ./tools/r-scanner
 devkit architecture scanner check

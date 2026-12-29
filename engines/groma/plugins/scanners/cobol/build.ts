@@ -93,7 +93,7 @@ export async function buildPackage(destination: string): Promise<void> {
       os: [process.platform], cpu: [process.arch],
       groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
     }, null, 2)}\n`)
-    await cp(path.join(root, '../../LICENSE'), path.join(destination, 'LICENSE'))
+    await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
     await cp(path.join(root, 'THIRD-PARTY-NOTICES.txt'), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
   } finally { await rm(temporary, { recursive: true, force: true }) }
 }

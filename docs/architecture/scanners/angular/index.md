@@ -6,17 +6,17 @@ supported Maven and Angular application. Healthy scanners update the map; failed
 
 ## Build and install
 
-From the groma.md checkout:
+From the DevKit checkout:
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
-bun plugins/scanners/angular/build.ts
+bun install --cwd engines/groma/plugins --frozen-lockfile --ignore-scripts --linker=isolated
+bun run --cwd engines/groma/plugins build angular
 ```
 
 From the project being scanned:
 
 ```sh
-devkit architecture plugin add /absolute/path/to/groma/plugins/scanners/angular/dist/package
+devkit architecture plugin add /absolute/path/to/devkit/engines/groma/plugins/dist/angular
 devkit architecture scan
 ```
 
@@ -42,7 +42,7 @@ or an extended config the checkout lacks, produces an `angular-unreadable-config
 warning; the rest of the config applies.
 The TypeScript scanner uses the native TypeScript 7 SDK. The package build resolves every
 compiler TypeScript import to the scanner's own installation before bundling,
-so workspace dependency hoisting cannot substitute groma.md's compiler.
+so workspace dependency hoisting cannot substitute DevKit's compiler.
 
 Angular's template parser and selector matcher read template syntax. TypeScript
 resolves local class, property and handler identities. The adapter recognizes
@@ -180,7 +180,7 @@ real-project result and remaining release gates.
 
 ## Projects
 
-Run groma.md from the repository root. The scanner finds package declarations
+Run `devkit architecture scan` from the repository root. The scanner finds package declarations
 among its files, including nested apps and libraries. Dependencies, dev
 dependencies, peer dependencies and optional dependencies identify candidates;
 a `package.json` that is not JSON declares none. A candidate also needs a
@@ -191,7 +191,7 @@ candidates. Declaration files and inactive fixtures with a `.fixture`
 suffix do not qualify. Packages with only framework tooling dependencies are
 skipped. No matching project produces no evidence.
 
-A project compiles its own TypeScript sources among the files groma.md hands
+A project compiles its own TypeScript sources among the files DevKit hands
 it. The package declares the default
 [include and exclude lists](../index.md#selecting-source-files): it includes
 `.ts` sources, HTML templates and stylesheets, `tsconfig*.json` configs, and the

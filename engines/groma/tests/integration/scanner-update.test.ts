@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import upstream from '../../src/upstream.json'
+import engine from '../../package.json'
 import { updateNpmScanners, updateScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
 import { readGromaConfig, writeGromaConfig } from '../../src/infrastructure/config.ts'
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
@@ -34,7 +34,7 @@ async function fixture() {
     await mkdir(pkg)
     for (const version of ['1.0.0', '1.1.0', '2.0.0']) {
       const manifest = { name, version, groma: { scanner: { id: 'sample', entry: './index.js', include: ['**/*.sample'], exclude: ['**/*.snap'], discovery: {
-        technologies: ['sample'], rules: [], compatibility: { groma: version === '2.0.0' ? '^9.0.0' : upstream.scannerHost },
+        technologies: ['sample'], rules: [], compatibility: { groma: version === '2.0.0' ? '^9.0.0' : engine.version },
       } } } }
       await writeFile(path.join(pkg, 'package.json'), JSON.stringify(manifest))
       await writeFile(path.join(pkg, 'index.js'), `import { appendFile } from 'node:fs/promises';

@@ -37,7 +37,7 @@ in `support/`.
 | Module | Test folders |
 | --- | --- |
 | `tests/` | `unit/` for isolated rules, `integration/` for project, filesystem, Git and workspace behavior, `cli/` for commands, `api/` for HTTP, `web/` for browser behavior, `tui/` for terminal views and `interactive/` for real terminal sessions |
-| `engines/groma/tests/` | `unit/` for model and layout rules, `integration/` for OKF, scanning and project operations, `web/` for the viewer and `upstream/` for the suites listed in `engines/groma/src/upstream.json` |
+| `engines/groma/tests/` | `unit/` for model and layout rules, `integration/` for OKF, scanning and project operations, `web/` for the viewer and `upstream/` for adapted regression suites |
 
 Core fixtures live in `tests/fixtures/`. The engine keeps its upstream
 fixture tree in `engines/groma/test/fixtures/`. Use the sync script below
@@ -183,13 +183,23 @@ The `scanners` job in [CI](../../.github/workflows/ci.yml) lists the native tool
 builds all host packages with `build --all`, runs the .NET tests and sets the package paths
 for `bun run --cwd engines/groma/plugins test`. No sibling checkout is used.
 
-### Updating the upstream baseline
+### Independent maintenance and provenance
 
-`engines/groma/src/upstream.json` pins the reviewed Groma inputs, scanner host version,
-experimental IDs and suite exclusions. The DevKit version is independent.
-Run `bun scripts/architecture/sync-architecture.ts ../groma.md` only for upstream maintenance.
-It checks the scanner tree, fixtures, license, compiler patch and C# packager with path adaptations,
-checks six ported suites by content and accounts for the other suites by name.
+DevKit builds, tests and runs its own engine, scanner sources and work source adapter.
+The scanner host version comes from `engines/groma/package.json` and is independent of
+the DevKit CLI version. Preserve the `@groma/scanner` package names and `compatibility.groma`
+contract when maintaining plugins. Git tracks sources, manifests, locks, licenses and
+fixtures. Generated packages, dependencies and compiler output stay out of Git.
+
+The engine and DevKit scanner distributions use AGPL-3.0. Each package includes the
+[engine license](../../engines/groma/LICENSE) with the original permission notice.
+Keep separate grammar, SDK and runtime notices with their respective assets.
+
+`scripts/architecture/upstream.json` records the historical reference, host at import,
+experimental IDs and suite exclusions for optional comparisons. For a specific local
+reference checkout, run `bun scripts/architecture/sync-architecture.ts <reference-checkout>`.
+The script checks the scanner tree, fixtures, notices, compiler patch and C# packager
+with DevKit adaptations. It checks six ported suites by content and accounts for the others by name.
 A suite name does not prove equivalent assertions. The exclusions cover standalone launch,
 onboarding, Backlog, publishing and upstream tooling. DevKit retains its project manager,
 work source, CLI and browser. Run the adapted tests and compare scanner evidence,

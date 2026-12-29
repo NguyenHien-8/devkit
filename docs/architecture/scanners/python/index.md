@@ -20,11 +20,11 @@ devkit architecture scanner check
 devkit architecture scan
 ```
 
-For local development, build a runnable package from the groma.md repository,
+For local development, build a runnable package from the DevKit repository,
 copy that package into the consumer repository, and add its relative path:
 
 ```sh
-bun plugins/scanners/python/build.ts /tmp/python-scanner
+bun engines/groma/plugins/scanners/python/build.ts /tmp/python-scanner
 # In the consumer repository, after copying the folder to tools/python-scanner:
 devkit architecture plugin add ./tools/python-scanner
 devkit architecture scanner check
@@ -69,7 +69,7 @@ the [HTTP facts](#http-facts) below. Every observation includes a
 
 Source is parsed and compiled for syntax and scope validation, including valid
 module-level `await`, but the code object is never executed. Invalid source or project TOML fails the whole Python
-observation. Other healthy scanners follow groma.md's existing failure isolation.
+observation. Other healthy scanners follow DevKit's existing failure isolation.
 Correct reported syntax errors or use a scanner release supporting the source
 language version. Readiness checks source availability and the packaged worker;
 full syntax validation happens during the scan.
@@ -281,7 +281,7 @@ The eight [producer decisions](../evidence.md#producer-checklist) for Python:
 
 ## Architecture meaning
 
-Python roots, symbols and operations are temporary scanner evidence. groma.md
+Python roots, symbols and operations are temporary scanner evidence. DevKit
 core owns initial placement and preserves curated file ownership. Framework
 dependencies and imports alone do not establish C4 collaborations. The same
 rules apply across Python projects, without assuming a web framework or

@@ -11,7 +11,7 @@ export async function buildPackage(destination: string): Promise<void> {
   const result = await Bun.build({ entrypoints: [path.join(root, 'src/index.ts')],
     outdir: path.join(destination, 'dist'), target: 'bun', format: 'esm', naming: 'index.js' })
   if (!result.success) throw new Error(result.logs.join('\n'))
-  await cp(path.join(root, '../../LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   const require = createRequire(import.meta.url)
   await cp(path.join(path.dirname(require.resolve('php-parser/package.json')), 'LICENSE'),
     path.join(destination, 'php-parser.LICENSE'))

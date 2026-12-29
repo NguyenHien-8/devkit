@@ -9,7 +9,7 @@ devkit architecture plugin add @groma/scanner-go
 devkit architecture scan
 ```
 
-Maintainers build with `bun plugins/scanners/go/build.ts`. Building requires
+Maintainers build with `bun run --cwd engines/groma/plugins build go`. Building requires
 Go and the scanner's own build dependencies. The resulting package includes
 the adapter, native worker and upstream licenses, with no installation scripts.
 

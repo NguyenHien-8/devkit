@@ -22,7 +22,7 @@ export async function buildPackage(destination: string): Promise<void> {
     files: ['src', 'dist', 'LICENSE', 'TREE-SITTER-LICENSE', 'ELIXIR-GRAMMAR-LICENSE', 'ELIXIR-GRAMMAR-NOTICE', 'README.md', 'validation.md'],
     groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
   }, null, 2)}\n`)
-  await cp(path.join(repository, 'plugins/LICENSE'), path.join(destination, 'LICENSE'))
+  await cp(path.join(repository, 'LICENSE'), path.join(destination, 'LICENSE'))
   await cp(path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE'), path.join(destination, 'TREE-SITTER-LICENSE'))
   // The grammar is Apache-2.0: its license and the notice from its repository travel with the parser.
   await cp(path.join(grammar, 'LICENSE'), path.join(destination, 'ELIXIR-GRAMMAR-LICENSE'))

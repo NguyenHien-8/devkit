@@ -7,13 +7,13 @@ Composer, PHP, WordPress, project dependencies, or application execution.
 Discovery matches PHP source directly, even without a package manifest.
 
 ```sh
-bun plugins/scanners/php/build.ts
+bun run --cwd engines/groma/plugins build php
 ```
 
 From the project being scanned:
 
 ```sh
-devkit architecture plugin add /absolute/path/to/groma/plugins/scanners/php/dist/package
+devkit architecture plugin add /absolute/path/to/devkit/engines/groma/plugins/dist/php
 devkit architecture scan
 ```
 

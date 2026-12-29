@@ -98,7 +98,7 @@ The shared outline contract owns `kind: 'program'`. Viewers only render it.
 Maintainers build with a JDK supporting Java 21 or later and Bun:
 
 ```sh
-bun plugins/scanners/cobol/build.ts
+bun run --cwd engines/groma/plugins build cobol
 bun test test-bun/cobol-scanner.test.ts
 ```
 

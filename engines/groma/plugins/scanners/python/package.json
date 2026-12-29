@@ -3,7 +3,7 @@
   "version": "0.2.6",
   "private": false,
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0",
   "description": "Python source evidence through the standard Python parser.",
   "groma": {
     "scanner": {

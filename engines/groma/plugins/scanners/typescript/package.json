@@ -2,6 +2,7 @@
   "name": "@groma/scanner-typescript",
   "version": "0.2.8",
   "type": "module",
+  "license": "AGPL-3.0",
   "exports": {
     ".": "./src/index.ts"
   },

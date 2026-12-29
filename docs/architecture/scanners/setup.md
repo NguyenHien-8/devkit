@@ -1,16 +1,14 @@
 # Project plugin settings
 
-[`config.json`](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/config.md) lists the project's plugins; its page explains how a colleague
-restores them. This page covers the plugins screen and scanner setup.
-
-Open **Plugins** from the groma.md splash screen (`s`), or on a project's own map
-with `Shift+S` in the terminal or **Settings → Plugins** in the web toolbar; a combined
-superproject map has none.
+Each project records its scanners in its architecture `config.json`.
+Use `devkit architecture plugin install` to restore configured packages.
+Open **Plugins** on the selected project's map with `Shift+S` in the terminal
+or **Settings → Plugins** in the browser.
 `devkit architecture scanner settings` opens the same terminal
 screen; without a terminal it prints the shared settings snapshot as JSON.
 
 Within **Scanners**, the screen groups **Installed**, **Missing on this computer**,
-and **Recommended**. **Work sources** lists Backlog.md: listed, or offered with **Install**. Empty groups are hidden. Search filters the list by
+and **Recommended**. DevKit provides tasks through its built-in work source. Empty groups are hidden. Search filters the list by
 scanner name, package or technology. Web rows keep the scanner name, version,
 origin and available action together. **Matching files** expands the source
 detection evidence; **Scanner details** reveals diagnostics for failures.
@@ -20,7 +18,7 @@ recommendation has one **Install** button; multiple recommendations also offer
 A warning appears only when scanning needs attention and opens the affected
 scanner in Settings. Potential duplicates belong to the separate Project review.
 
-**Install** selects a published stable release for this groma.md version and
+**Install** selects a published stable release for this scanner host version and
 computer, saves its exact version, and scans. **Install recommended scanners**
 performs that flow for all current recommendations. **Install missing plugins**
 selects the newest compatible releases of configured npm scanners, restores
@@ -50,7 +48,7 @@ readiness. **Remove from project** and **Choose version** are in Details.
 `automaticUpdates` enabled, background updates can replace it. Git updates
 require a tag or commit in the same repository and keep that revision.
 
-Release selection and download both use the package manager built into groma.md,
+Release selection and download both use the package manager built into DevKit,
 so they follow the same npm settings. They read the default registry
 (`registry=`), a scope's registry (`@scope:registry=`) and registry tokens
 (`//host/:_authToken=`) from the `.npmrc` in your home directory, and the
@@ -78,7 +76,7 @@ Scanners validate project requirements when scanning. A failed scanner shows its
 error and **Retry** after fixing the problem. Download and release-selection
 failures show the affected package, the next step and **Retry installation**.
 Full error output is available inline through Details; the web shows **Needs
-attention** on the row and keeps the full diagnostic in **Error details**. groma.md does
+attention** on the row and keeps the full diagnostic in **Error details**. DevKit does
 not install project dependencies or development tools on the user's behalf.
 
 In the terminal, `i` installs recommended scanners, `m` installs missing plugins,
@@ -98,7 +96,7 @@ that scan wait for the current batch to finish.
 The live session watches relevant source declarations through the scanner adapter,
 including with no scanner selected so new projects can appear in settings. Only
 installed project selections without known metadata incompatibilities execute scans.
-An incompatible groma.md API version blocks the plugin before its
+An incompatible scanner host API version blocks the plugin before its
 code is loaded, including preparation checks. Settings show the reason; other
 eligible scanners can still run. An empty observation set does not
 write architecture. Missing packages do not prevent available scanners from
@@ -106,7 +104,7 @@ running. Partial scans keep Code and relationships from absent scanners, includi
 relationships that need several scanners. An active scanner failure keeps that scanner's
 saved result while successful scanners update theirs. Each failed scanner shows
 its own error. Setup reports readiness problems and continues to the scan. Package changes and exclusion lists update
-subscriptions without restarting. Architecture and Backlog updates have separate
+subscriptions without restarting. Architecture and task updates have separate
 subscriptions.
 
 ## Initialization and command-line setup
@@ -134,7 +132,7 @@ selections automatically when enabled. Disable an existing scanner explicitly wi
 
 `devkit architecture scanner discover` reads declarations and reports project matches and official candidates;
 it does not run plugins or install anything. Detection offers a package name.
-Install resolves a published release for groma.md and this computer; the scanner
+Install resolves a published release for DevKit and this computer; the scanner
 then validates source inputs and language support.
 
 `devkit architecture plugin list` reports whether each listed plugin is on this computer without executing scanner code. `devkit architecture scanner check` separately loads

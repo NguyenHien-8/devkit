@@ -91,7 +91,7 @@ test.concurrent('explicit refresh updates only older instructions in the selecte
   const block = (version: string) =>
     `<!-- groma:start -->\n<!-- groma-instructions-version: ${version} -->\nOld\n<!-- groma:end -->`
   const header = 'Keep <!-- groma:start --> and <!-- groma:end -->.\n'
-    + '<!-- BACKLOG.MD GUIDELINES START -->\nKeep this\n<!-- BACKLOG.MD GUIDELINES END -->\n'
+    + '<!-- DEVKIT GUIDELINES START -->\nKeep this\n<!-- DEVKIT GUIDELINES END -->\n'
   try {
     await writeTree(workspace, {
       'groma/config.json': JSON.stringify({ projects: ['./shop'] }),

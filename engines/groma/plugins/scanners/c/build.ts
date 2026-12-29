@@ -16,7 +16,7 @@ export async function buildPackage(output: string): Promise<void> {
   const grammar = path.dirname(require.resolve('tree-sitter-c/package.json'))
   await copyFile(path.join(runtime, 'web-tree-sitter.wasm'), path.join(output, 'dist/web-tree-sitter.wasm'))
   await copyFile(path.join(directory, 'grammar/tree-sitter-c.wasm'), path.join(output, 'dist/tree-sitter-c.wasm'))
-  await copyFile(path.join(directory, '../../LICENSE'), path.join(output, 'LICENSE'))
+  await copyFile(path.join(directory, '../../../LICENSE'), path.join(output, 'LICENSE'))
   await copyFile(path.join(runtime, 'LICENSE'), path.join(output, 'web-tree-sitter.LICENSE'))
   await copyFile(path.join(grammar, 'LICENSE'), path.join(output, 'tree-sitter-c.LICENSE'))
   const { dependencies: _, devDependencies: __, ...manifest } = JSON.parse(await readFile(path.join(directory, 'package.json'), 'utf8'))
