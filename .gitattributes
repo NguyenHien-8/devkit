@@ -4,6 +4,7 @@
 # Match Biome on Windows and Unix checkouts.
 *.ts text eol=lf
 *.cjs text eol=lf
+*.mjs text eol=lf
 *.json text eol=lf
 
 # Bash entry points must also run from Windows checkouts and archives.

@@ -43,9 +43,15 @@ Core fixtures live in `tests/fixtures/`. The engine keeps its upstream
 fixture tree in `engines/groma/test/fixtures/`. Use the sync script below
 when updating pinned suites. The full CI runner discovers suites recursively
 and runs DOM tests serially. The platform profile lists specific paths in
-`scripts/ci/run-ci-tests.ts`. On macOS, the Apple Silicon build job also
-runs that profile and uploads its JUnit report. Sharing a runner avoids a
-second queue for the same hardware. The Intel build runs separately.
+`scripts/ci/run-ci-tests.ts`. On Ubuntu, [test preparation](../../scripts/ci/prepare-tests.sh)
+runs the tooling and Nix lock check, type check, lint and CLI bundle in parallel.
+All four must pass before the test suite starts.
+
+The Apple Silicon build and platform tests share one runner and upload JUnit
+results. CI requests `macos-15` first. If GitHub reports that no hosted runner
+acquired the job, rerun the failed job to request `macos-latest`, the release
+image. Both labels require Apple Silicon and are subject to GitHub capacity.
+The check name stays stable across attempts. The Intel build runs separately.
 
 Run a focused suite with `bun test ./tests/unit/lanes.test.ts` or
 `bun test ./engines/groma/tests/unit/sheet-compose.test.ts`.

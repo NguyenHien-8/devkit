@@ -109,23 +109,9 @@ jobs:
             ${{ runner.os }}-${{ matrix.os }}-bun-${{ env.BUN_VERSION }}-
       - shell: bash
         run: bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
-      - parallel:
-          - name: Verify bun2nix dependency lock
-            if: matrix.os == 'ubuntu-latest'
-            run: |
-              npm install --global --strict-ssl=true --cafile="$SSL_CERT_FILE" npm@12.2.3
-              bun run test:tooling
-              bun run update-nix:ci
-              git diff --exit-code -- bun.nix
-          - name: Check types
-            run: bun run check:types
-            if: matrix.test_profile == 'full'
-          - name: Check formatting and lint
-            run: bun run check
-            if: matrix.test_profile == 'full'
-          - name: Bundle CLI for integration tests
-            run: &bundle-cli DEVKIT_BUILD_OUTDIR="$RUNNER_TEMP/devkit-test-cli" bun scripts/build/build.ts
-            shell: bash
+      - name: Prepare tests (${{ matrix.test_profile }})
+        shell: bash
+        run: &prepare-tests bash scripts/ci/prepare-tests.sh "${{ matrix.test_profile }}"
       - name: Install Expect for interactive terminal tests
         if: matrix.test_profile == 'full'
         run: &install-expect |
@@ -174,8 +160,9 @@ jobs:
             target: bun-linux-arm64
           - os: macos-26-intel
             target: bun-darwin-x64
-          # Both native checks share one allocation from the capacity-limited Apple Silicon pool.
+          # Keep one native allocation. A rerun uses the release image instead of requesting 15 again.
           - os: macos-latest
+            first_runner: macos-15
             target: bun-darwin-arm64
             test_profile: platform
             test_workers: 4
@@ -183,7 +170,7 @@ jobs:
             target: bun-windows-x64
           - os: windows-11-arm
             target: bun-windows-arm64
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ github.run_attempt == '1' && matrix.first_runner || matrix.os }}
     steps:
       - *secure-tls
       - uses: actions/checkout@v7.0.1
@@ -227,7 +214,7 @@ jobs:
         id: bundle
         if: matrix.target == 'bun-darwin-arm64' && !cancelled() && steps.install.outcome == 'success'
         shell: bash
-        run: *bundle-cli
+        run: *prepare-tests
       - name: Run macOS platform tests
         if: "!cancelled() && steps.bundle.outcome == 'success'"
         env: *test-env
