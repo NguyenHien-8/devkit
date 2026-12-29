@@ -69,7 +69,7 @@
             nativeBuildInputs = [ nodeRuntime ];
           } ''
             node -e 'require("node:fs").writeFileSync("node-roots.pem", require("node:tls").rootCertificates.join("\n"))'
-            node ${./scripts/filter-trusted-cas.cjs} node-roots.pem "$out"
+            node ${./scripts/nix/filter-trusted-cas.cjs} node-roots.pem "$out"
           '';
           # Git has no proxy CApath setting. A path beneath this regular file cannot
           # load, blocking HTTPS proxies before HTTP/auth; empty CAfiles can fall back.
@@ -114,7 +114,7 @@
 
               DEVKIT_BUILD_VERSION="$version" \
                 DEVKIT_BUILD_OUTDIR=dist/nix \
-                ${bunRuntime}/bin/bun scripts/build.ts
+                ${bunRuntime}/bin/bun scripts/build/build.ts
 
               runHook postBuild
             '';
@@ -141,7 +141,7 @@
             installCheckPhase = ''
               runHook preInstallCheck
 
-              ${bunRuntime}/bin/bun scripts/smoke-compiled-build.ts "$out/bin/devkit" "$version"
+              ${bunRuntime}/bin/bun scripts/build/tests/smoke-compiled-build.ts "$out/bin/devkit" "$version"
 
               ${pkgs.lib.optionalString (system == "x86_64-linux") ''
                 mkdir -p "$TMPDIR/avx2-bun"

@@ -2,8 +2,8 @@ const { execFileSync } = require("node:child_process");
 const { existsSync } = require("node:fs");
 const { join } = require("node:path");
 
-// A checkout builds its own executable. Installed launchers ship only scripts/.
-const packageRoot = join(__dirname, "..");
+// A checkout builds its own executable. Installed launchers ship only scripts/launcher/.
+const packageRoot = join(__dirname, "../..");
 const isSourceCheckout = existsSync(join(packageRoot, "src", "app", "cli.ts"));
 
 function resolveLauncherBinary() {

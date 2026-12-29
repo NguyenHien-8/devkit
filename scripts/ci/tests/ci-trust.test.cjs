@@ -10,7 +10,7 @@ const yaml = createRequire(require.resolve("gray-matter"))("js-yaml");
 
 for (const workflow of ["ci.yml", "release.yml", "architecture.yml"]) {
 	it(`${workflow} prepares strict Git trust before network steps and preserves inherited authentication`, () => {
-		const document = yaml.load(readFileSync(path.join(__dirname, "../.github/workflows", workflow), "utf8"));
+		const document = yaml.load(readFileSync(path.join(__dirname, "../../../.github/workflows", workflow), "utf8"));
 		assert.equal(document.env.NODE_OPTIONS, "--use-openssl-ca");
 		const jobs = Object.values(document.jobs);
 		const bootstrap = jobs[0].steps[0].run;
@@ -63,7 +63,7 @@ for (const workflow of ["ci.yml", "release.yml", "architecture.yml"]) {
 			assert.notEqual(path.dirname(settings.GIT_PROXY_SSL_CAINFO), settings.GIT_SSL_CAPATH);
 			// Keep the server and client in one child so synchronous execution cannot
 			// block the fixture's TLS handshake. No operating-system store is changed.
-			const peer = path.join(__dirname, "../tests/fixtures/certificate-trust");
+			const peer = path.join(__dirname, "../../../tests/fixtures/certificate-trust");
 			const probe = `
 				const https = require('node:https'), fs = require('node:fs'), path = require('node:path');
 				let requests = 0;
@@ -127,7 +127,7 @@ for (const workflow of ["ci.yml", "release.yml", "architecture.yml"]) {
 }
 
 it("reserves release write access for explicit publication after every build and verification", () => {
-	const workflow = yaml.load(readFileSync(path.join(__dirname, "../.github/workflows/release.yml"), "utf8"));
+	const workflow = yaml.load(readFileSync(path.join(__dirname, "../../../.github/workflows/release.yml"), "utf8"));
 	assert.deepEqual(Object.keys(workflow.on), ["workflow_dispatch"]);
 	assert.equal(workflow.on.workflow_dispatch.inputs.mode.default, "verify");
 	assert.equal(workflow.permissions.contents, "read");
@@ -139,7 +139,7 @@ it("reserves release write access for explicit publication after every build and
 	const checkout = version.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
 	assert.match(checkout.with.ref, /^\$\{\{ github\.sha \}\}$/);
 	const validation = version.steps.find((step) => step.id === "version");
-	assert.match(validation.run, /node scripts\/release-notes\.cjs "\$GITHUB_REF_NAME"/);
+	assert.match(validation.run, /node scripts\/release\/release-notes\.cjs "\$GITHUB_REF_NAME"/);
 	const publication = publish.steps.find((step) => step.env?.GH_TOKEN);
 	assert.match(publication.env.NOTES, /^\$\{\{ needs\.version\.outputs\.notes \}\}$/);
 	assert.match(publication.run, /-F body=@/);

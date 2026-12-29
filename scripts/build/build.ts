@@ -3,7 +3,7 @@ import { link, lstat, mkdir, mkdtemp, readdir, rename, rm, unlink } from "node:f
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import tailwind from "bun-plugin-tailwind";
-import { architectureAssets } from "../engines/groma/scripts/build.ts";
+import { architectureAssets } from "../../engines/groma/scripts/build.ts";
 
 type PackageJson = {
 	version: string;

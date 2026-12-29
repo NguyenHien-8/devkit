@@ -111,7 +111,7 @@ tests. Repeat affected checks after fixes. Once checks pass, broaden or repeat t
 unresolved concerns.
 
 The [CI workflow](.github/workflows/ci.yml) also runs packaging, platform, and interactive TUI checks; reproduce relevant
-checks locally when changing those areas. The [CI test runner](scripts/run-ci-tests.ts) separates parallel tests from the
+checks locally when changing those areas. The [CI test runner](scripts/ci/run-ci-tests.ts) separates parallel tests from the
 serial DOM pass; preserve that distinction when changing test execution.
 
 Follow [biome.json](biome.json) for formatting and lint rules: tabs and double quotes for supported source files, with

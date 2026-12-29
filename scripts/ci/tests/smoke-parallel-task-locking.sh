@@ -4,7 +4,7 @@ set -euo pipefail
 shopt -s nullglob
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 CLI_PATH="${DEVKIT_SMOKE_CLI:-${REPO_ROOT}/src/app/cli.ts}"
 BUN_BIN="${BUN_BIN:-bun}"
 JOB_COUNT="${JOB_COUNT:-8}"

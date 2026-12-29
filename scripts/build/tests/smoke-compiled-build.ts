@@ -2,13 +2,13 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { DEVKIT_DATA_VERSION } from "../src/shared/constants/index.ts";
+import { DEVKIT_DATA_VERSION } from "../../../src/shared/constants/index.ts";
 
 const executablePath = process.argv[2];
 const expectedVersion = process.argv[3];
 
 if (!executablePath || !expectedVersion) {
-	throw new Error("Usage: bun scripts/smoke-compiled-build.ts <executable-path> <expected-version>");
+	throw new Error("Usage: bun scripts/build/tests/smoke-compiled-build.ts <executable-path> <expected-version>");
 }
 
 const executable = resolve(executablePath);

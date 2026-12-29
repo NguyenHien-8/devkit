@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { releaseNotes } = require("./release-notes.cjs");
+const { releaseNotes } = require("../release-notes.cjs");
 
 const heading = "## v1.2.0 - 2026-12-29";
 const select = (text) => releaseNotes("v1.2.0", "1.2.0", text);

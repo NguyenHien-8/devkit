@@ -106,7 +106,7 @@ jobs:
           esac
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-            node scripts/release-notes.cjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+            node scripts/release/release-notes.cjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
             echo "notes=$(base64 -w0 "$RUNNER_TEMP/notes.md")" >> "$GITHUB_OUTPUT"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -146,7 +146,7 @@ jobs:
         with:
           node-version: 26.13.1
       - name: Install checksum-verified Bun
-        run: node scripts/prepare-bun-runtime.cjs "${{ matrix.target }}"
+        run: node scripts/build/prepare-bun-runtime.cjs "${{ matrix.target }}"
       - uses: actions/cache@v6.1.0
         id: cache
         with:
@@ -163,7 +163,7 @@ jobs:
           DEVKIT_BUILD_VERSION="$VERSION" \
             DEVKIT_BUILD_TARGET="${{ matrix.target }}" \
             DEVKIT_BUILD_OUTFILE="dist/${{ env.BIN }}" \
-            bun scripts/build.ts
+            bun scripts/build/build.ts
       - name: Make binary executable (non-Windows)
         if: ${{ !contains(matrix.target,'windows') }}
         run: chmod +x "dist/${{ env.BIN }}"
@@ -175,10 +175,10 @@ jobs:
           APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
           APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
-        run: bash scripts/sign-macos.sh "dist/$BIN"
+        run: bash scripts/release/sign-macos.sh "dist/$BIN"
         shell: bash
       - name: Smoke-test release binary
-        run: bun scripts/smoke-compiled-build.ts "dist/$BIN" "$VERSION"
+        run: bun scripts/build/tests/smoke-compiled-build.ts "dist/$BIN" "$VERSION"
         shell: bash
       - uses: actions/upload-artifact@v7.0.2
         with:

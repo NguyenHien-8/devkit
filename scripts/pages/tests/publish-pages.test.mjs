@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { storeSite } from "./publish-pages.mjs";
+import { storeSite } from "../publish-pages.mjs";
 
 test("publishes DevKit and PR previews without replacing other Pages paths", (t) => {
 	const directory = mkdtempSync(join(tmpdir(), "devkit-pages-test-"));

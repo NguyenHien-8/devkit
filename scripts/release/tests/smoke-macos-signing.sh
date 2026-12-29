@@ -59,7 +59,7 @@ APPLE_NOTARY_ISSUER_ID=fixture
     echo '{"status":"Accepted"}'
   }
 
-  source scripts/sign-macos.sh "$fixture/cli"
+  source scripts/release/sign-macos.sh "$fixture/cli"
 )
 
 security list-keychains -d user | cmp "$fixture/before" -

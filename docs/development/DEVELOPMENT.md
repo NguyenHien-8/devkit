@@ -43,7 +43,7 @@ Core fixtures live in `tests/fixtures/`. The engine keeps its upstream
 fixture tree in `engines/groma/test/fixtures/`. Use the sync script below
 when updating pinned suites. The full CI runner discovers suites recursively
 and runs DOM tests serially. The platform profile lists specific paths in
-`scripts/run-ci-tests.ts`.
+`scripts/ci/run-ci-tests.ts`.
 
 Run a focused suite with `bun test ./tests/unit/lanes.test.ts` or
 `bun test ./engines/groma/tests/unit/sheet-compose.test.ts`.
@@ -52,6 +52,24 @@ The four archive link tests create real file symlinks. On Windows, use a local
 NTFS volume and Developer Mode for a regular terminal, or run only
 `bun run test:archive-links` in an elevated terminal. A permission failure fails
 the tests. Hard links and directory junctions cannot test relative file targets.
+
+### Repository scripts
+
+Group tools under `scripts/` by responsibility. Keep each module's Node suites
+and executable smoke checks in its own `tests/` directory. Run `bun run test:tooling`
+to discover the `*.test.cjs` and `*.test.mjs` suites. Run the smoke checks separately
+with the required binary or platform.
+
+| Module | Responsibility |
+| --- | --- |
+| [architecture](../../scripts/architecture/) | Verify and synchronize the pinned engine sources |
+| [benchmarks](../../scripts/benchmarks/) | Measure task loading |
+| [build](../../scripts/build/) | Prepare Bun, build the CLI and smoke-test the executable |
+| [ci](../../scripts/ci/) | Run CI profiles and interactive tests, check workflow trust and concurrent writes |
+| [launcher](../../scripts/launcher/) | Locate and launch the platform binary from the npm package |
+| [nix](../../scripts/nix/) | Filter trusted certificates and regenerate the dependency lock |
+| [pages](../../scripts/pages/) | Publish the static site and pull request previews |
+| [release](../../scripts/release/) | Extract release notes and sign macOS builds |
 
 Type-check with Bun's built-in checker:
 
@@ -122,7 +140,7 @@ The location selection is local only. No new configuration or migration is neede
 
 ## Architecture engine
 
-The root Bun workspace includes `@devkit/architecture` and `@devkit/work-source`. The scanner SDK retains the upstream `@groma/scanner` contract. The OKF 0.3 records retain their `groma` metadata. Use `bun src/app/cli.ts architecture view --plain` to inspect the map. The full CI profile runs the application and engine tests with `bun scripts/run-ci-tests.ts --isolate --timeout=10000`.
+The root Bun workspace includes `@devkit/architecture` and `@devkit/work-source`. The scanner SDK retains the upstream `@groma/scanner` contract. The OKF 0.3 records retain their `groma` metadata. Use `bun src/app/cli.ts architecture view --plain` to inspect the map. The full CI profile runs the application and engine tests with `bun scripts/ci/run-ci-tests.ts --isolate --timeout=10000`.
 
 Inside `engines/groma/src/`, `app/` wires the public entrypoints and shells.
 Use `features/model/` and `features/okf/` for model and format changes.
@@ -131,11 +149,11 @@ validation, drafts, workspaces, visualization and export keep their respective
 operations and views together. Keep engine code independent of Core. Integrate
 through the workspace exports and the work-source contract. When moving a
 worker, check both the source URL and the standalone build entry in
-`scripts/build.ts`.
+`scripts/build/build.ts`.
 
 ### Updating the embedded architecture engine
 
-For an explicitly chosen upstream update, run `bun scripts/sync-architecture.ts ../groma.md` against a local Git checkout to verify the pinned catalog and upstream test suites. The sync script maps only the upstream import paths to their local modules before comparing test content. To preview an update, append `--revision=<full-commit-sha>`. Review the upstream runtime diff and scanner host version, then repeat with `--write` to update the selected metadata, tests and pin. Integrate runtime changes separately to preserve DevKit adapters. Run the full CI test profile and compiled smoke checks before committing. The host compatibility version tracks the upstream engine independently of the DevKit release.
+For an explicitly chosen upstream update, run `bun scripts/architecture/sync-architecture.ts ../groma.md` against a local Git checkout to verify the pinned catalog and upstream test suites. The sync script maps only the upstream import paths to their local modules before comparing test content. To preview an update, append `--revision=<full-commit-sha>`. Review the upstream runtime diff and scanner host version, then repeat with `--write` to update the selected metadata, tests and pin. Integrate runtime changes separately to preserve DevKit adapters. Run the full CI test profile and compiled smoke checks before committing. The host compatibility version tracks the upstream engine independently of the DevKit release.
 
 ## Repository and data boundaries
 
@@ -162,12 +180,12 @@ architecture. The build uses bytecode and retains the JIT for scanner WebAssembl
 
 The build embeds the browser files and sets the `embedded-browser` flag.
 Only a source run of `devkit browser export` needs the browser builder.
-Run `bun scripts/smoke-compiled-build.ts dist/devkit "$(bun -p 'require("./package.json").version')"`
+Run `bun scripts/build/tests/smoke-compiled-build.ts dist/devkit "$(bun -p 'require("./package.json").version')"`
 to check the packaged CLI, static export and live browser.
 On macOS this also opens both task pages in WebKit and checks that the edited
 task appears after the JavaScript runs.
 
-For cross compilation, run `node scripts/prepare-bun-runtime.cjs <target>` with
+For cross compilation, run `node scripts/build/prepare-bun-runtime.cjs <target>` with
 patched Node first, then set `DEVKIT_BUILD_EXECUTABLE_PATH` to its printed
 executable path. The helper verifies the official release SHA-256 before
 extracting the target runtime. CI exports this path automatically, keeping
@@ -254,7 +272,7 @@ in Actions. This default mode cannot publish a release.
 ### macOS release signing
 
 The release workflow builds the Apple Silicon and Intel CLIs. Only the macOS release jobs need Apple credentials.
-[Release](../../.github/workflows/release.yml) runs [the signing script](../../scripts/sign-macos.sh) before uploading
+[Release](../../.github/workflows/release.yml) runs [the signing script](../../scripts/release/sign-macos.sh) before uploading
 the binary to GitHub. Apple must accept the submission and the signed CLI must launch.
 The ZIP is only for submission. macOS looks up the ticket online because
 [Apple cannot attach a ticket to a standalone executable](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).

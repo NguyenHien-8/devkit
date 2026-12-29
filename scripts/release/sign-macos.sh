@@ -40,7 +40,7 @@ done < "$work/search-list"
 security list-keychains -d user -s "${keychains[@]}"
 
 codesign --force --sign "$identity" --identifier md.devkit.cli \
-  --options runtime --timestamp --entitlements scripts/macos-entitlements.plist "$binary"
+  --options runtime --timestamp --entitlements scripts/release/macos-entitlements.plist "$binary"
 codesign --verify --strict --verbose=2 "$binary"
 
 # Apple accepts a ZIP for submission. The ticket belongs to the signed executable inside.

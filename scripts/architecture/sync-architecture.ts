@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseScannerDiscovery } from "../engines/groma/packages/scanner/src/index.ts";
-import pin from "../engines/groma/src/upstream.json";
+import { parseScannerDiscovery } from "../../engines/groma/packages/scanner/src/index.ts";
+import pin from "../../engines/groma/src/upstream.json";
 
-// bun scripts/sync-architecture.ts ../groma.md [--write] [--revision=<full SHA>]
+// bun scripts/architecture/sync-architecture.ts ../groma.md [--write] [--revision=<full SHA>]
 // Import only unmodified tests and discovery metadata. Review adapter changes separately.
 const args = process.argv.slice(2);
 const checkout = resolve(args.find((arg) => !arg.startsWith("--")) ?? "../groma.md");

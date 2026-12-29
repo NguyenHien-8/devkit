@@ -21,6 +21,6 @@ so links work on GitHub Releases. For a new major, create
 `docs/changelogs/CHANGELOG_V<MAJOR>.md` and link it in [the index](CHANGELOG.md).
 
 The tag must match the reviewed package version. Preview the body from the
-checkout with `node scripts/release-notes.cjs v1.0.0` using the intended tag.
+checkout with `node scripts/release/release-notes.cjs v1.0.0` using the intended tag.
 Follow the [release procedure](docs/development/DEVELOPMENT.md#publishing-steps)
 for approval, signing and publication.
