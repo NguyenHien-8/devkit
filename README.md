@@ -13,9 +13,9 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/NguyenHien-8/devkit" alt="AGPL-3.0 license"></a>
-  <a href="https://github.com"><img src="https://img.shields.io/github/v/release/NguyenHien-8/devkit" alt="Release"></a>
-  <a href="https://github.com"><img src="https://img.shields.io/github/repo-size/NguyenHien-8/devkit" alt="repo size"></a>
-  <a href="https://github.com"><img src="https://img.shields.io/github/actions/workflow/status/NguyenHien-8/devkit/ci.yml" alt="CI"></a>
+  <a href="https://github.com/NguyenHien-8/devkit/releases/tag/"><img src="https://img.shields.io/github/v/release/NguyenHien-8/devkit" alt="Release"></a>
+  <a href="https://github.com/NguyenHien-8/devkit"><img src="https://img.shields.io/github/repo-size/NguyenHien-8/devkit" alt="repo size"></a>
+  <a href="https://github.com/NguyenHien-8/devkit/actions"><img src="https://img.shields.io/github/actions/workflow/status/NguyenHien-8/devkit/ci.yml" alt="CI"></a>
 </p>
 
 <p align="center">
