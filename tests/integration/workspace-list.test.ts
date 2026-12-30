@@ -814,7 +814,7 @@ function plainListRows(output: string): Array<{ heading: string; row: string }> 
 }
 
 describe("workspace plain rows", () => {
-	it("prints each task, draft, search, document and decision row as its project prints it, after the project tag", async () => {
+	beforeEach(async () => {
 		const api = await createProject("api", ["To Do", "In Progress", "Done"]);
 		const web = await createProject("shop/web", ["To Do", "Done"]);
 		await mkdir(join(root, "shop", "devkit"), { recursive: true });
@@ -844,28 +844,31 @@ describe("workspace plain rows", () => {
 		await web.createDecisionFromInput({ title: "Show the cart count on the badge" });
 		await web.createTaskFromInput({ title: "Cart badge", status: "Done", priority: "medium" });
 		await web.createTaskFromInput({ title: "Cart idea", status: "Draft" });
+	});
 
-		// A workspace list has no status headings, so its task rows are the project's flat rows, which
-		// `--sort priority` prints. Workspace search names the record type that a project prints as a heading.
-		const searchRecordTypes: Record<string, string> = {
-			"Tasks:": "(task) ",
-			"Documents:": "(document) ",
-			"Decisions:": "(decision) ",
-		};
-		const reads = [
-			{ args: ["task", "list", "--plain"], projectArgs: ["--sort", "priority"], namesRecordType: false },
-			{ args: ["draft", "list", "--plain"], projectArgs: [], namesRecordType: false },
-			{ args: ["search", "cart", "--plain"], projectArgs: [], namesRecordType: true },
-			{ args: ["doc", "list", "--plain"], projectArgs: [], namesRecordType: false },
-			{ args: ["doc", "search", "cart", "--plain"], projectArgs: [], namesRecordType: false },
-			{ args: ["decision", "list", "--plain"], projectArgs: [], namesRecordType: false },
-			{ args: ["decision", "search", "cart", "--plain"], projectArgs: [], namesRecordType: false },
-		];
-		for (const { args, projectArgs, namesRecordType } of reads) {
+	// A workspace list has no status headings, so its task rows are the project's flat rows, which
+	// `--sort priority` prints. Workspace search names the record type that a project prints as a heading.
+	const searchRecordTypes: Record<string, string> = {
+		"Tasks:": "(task) ",
+		"Documents:": "(document) ",
+		"Decisions:": "(decision) ",
+	};
+	it.each([
+		{ args: ["task", "list", "--plain"], projectArgs: ["--sort", "priority"], namesRecordType: false },
+		{ args: ["draft", "list", "--plain"], projectArgs: [], namesRecordType: false },
+		{ args: ["search", "cart", "--plain"], projectArgs: [], namesRecordType: true },
+		{ args: ["doc", "list", "--plain"], projectArgs: [], namesRecordType: false },
+		{ args: ["doc", "search", "cart", "--plain"], projectArgs: [], namesRecordType: false },
+		{ args: ["decision", "list", "--plain"], projectArgs: [], namesRecordType: false },
+		{ args: ["decision", "search", "cart", "--plain"], projectArgs: [], namesRecordType: false },
+	])(
+		"prints $args rows as each project prints them, after the project tag",
+		async ({ args, projectArgs, namesRecordType }) => {
 			const expected: string[] = [];
 			// Each tag is the value --project takes to select those rows. "." is the workspace root's own records.
 			for (const selector of [".", "api", "shop/web"]) {
 				const own = await cli(root, "--project", selector, ...args, ...projectArgs);
+				expect(own.exitCode, own.stderr.toString()).toBe(0);
 				for (const { heading, row } of plainListRows(own.text())) {
 					const recordType = namesRecordType ? searchRecordTypes[heading] : "";
 					expected.push(`[${selector}] ${recordType}${row}`);
@@ -874,9 +877,10 @@ describe("workspace plain rows", () => {
 			const workspace = await cli(root, ...args);
 			expect(workspace.exitCode, workspace.stderr.toString()).toBe(0);
 			const workspaceRows = plainListRows(workspace.text()).map(({ row }) => row);
+			expect(expected.length).toBeGreaterThan(0);
 			expect(workspaceRows.sort(), args.join(" ")).toEqual(expected.sort());
-		}
-	});
+		},
+	);
 });
 
 describe("unknown --project value", () => {
@@ -896,9 +900,10 @@ describe("unknown --project value", () => {
 });
 
 describe("lists scoped to a parent project with --project", () => {
-	it("names every project as the folder where the command ran names it", async () => {
+	let shop: Core;
+	beforeEach(async () => {
 		// Commerce mounts shop, and both number their tasks WK-1, so `task view WK-1` finds two projects.
-		const shop = await createProject("commerce/shop", ["To Do", "Done"]);
+		shop = await createProject("commerce/shop", ["To Do", "Done"]);
 		const commerce = await createProject("commerce", ["To Do", "Done"]);
 		await addConfiguredSubprojects(join(root, "commerce"), ["./shop"]);
 		const platform = new Core(root);
@@ -910,28 +915,32 @@ describe("lists scoped to a parent project with --project", () => {
 			await project.createDocumentFromInput({ title: "Cart guide", content: "How the cart works." });
 			await project.createDecisionFromInput({ title: "Keep the cart" });
 		}
-		type Entry = { project: string; treePath: string; projectName: string };
-		const projectFields = (entries: Entry[]) =>
-			entries.map(({ project, treePath, projectName }) => JSON.stringify({ project, treePath, projectName })).sort();
+	});
 
-		// With --project commerce, each row is named as the unscoped list at the root names it.
-		const reads = [
-			{ args: ["task", "list"], entries: "tasks" },
-			{ args: ["draft", "list"], entries: "drafts" },
-			{ args: ["doc", "list"], entries: "documents" },
-			{ args: ["decision", "list"], entries: "decisions" },
-			{ args: ["search", "cart"], entries: "results" },
-		];
-		for (const { args, entries } of reads) {
-			const everyProject: Entry[] = (await cli(root, ...args, "--json")).json()[entries];
-			const scoped = await cli(root, "--project", "commerce", ...args, "--json");
-			expect(scoped.exitCode, scoped.stderr.toString()).toBe(0);
-			expect(projectFields(scoped.json()[entries]), args.join(" ")).toEqual(
-				projectFields(everyProject.filter((entry) => entry.project !== ".")),
-			);
-		}
+	type Entry = { project: string; treePath: string; projectName: string };
+	const projectFields = (entries: Entry[]) =>
+		entries.map(({ project, treePath, projectName }) => JSON.stringify({ project, treePath, projectName })).sort();
 
-		// The plain tags are the JSON tree paths, and each selects its project with --project from the root.
+	// With --project commerce, each row is named as the unscoped list at the root names it.
+	it.each([
+		{ args: ["task", "list"], entries: "tasks" },
+		{ args: ["draft", "list"], entries: "drafts" },
+		{ args: ["doc", "list"], entries: "documents" },
+		{ args: ["decision", "list"], entries: "decisions" },
+		{ args: ["search", "cart"], entries: "results" },
+	])("names projects in $args relative to the original workspace", async ({ args, entries }) => {
+		const full = await cli(root, ...args, "--json");
+		expect(full.exitCode, full.stderr.toString()).toBe(0);
+		const everyProject: Entry[] = full.json()[entries];
+		expect(everyProject.length).toBeGreaterThan(0);
+		const scoped = await cli(root, "--project", "commerce", ...args, "--json");
+		expect(scoped.exitCode, scoped.stderr.toString()).toBe(0);
+		expect(projectFields(scoped.json()[entries]), args.join(" ")).toEqual(
+			projectFields(everyProject.filter((entry) => entry.project !== ".")),
+		);
+	});
+
+	it("uses JSON tree paths as plain tags that select the same project from the root", async () => {
 		const scopedTasks: Entry[] = (await cli(root, "--project", "commerce", "task", "list", "--json")).json().tasks;
 		const plain = await cli(root, "--project", "commerce", "task", "list", "--plain");
 		const tags = plain
@@ -944,7 +953,9 @@ describe("lists scoped to a parent project with --project", () => {
 			const selected = await cli(root, "--project", entry.treePath, "config", "get", "projectName");
 			expect(selected.text().trim()).toBe(entry.projectName);
 		}
+	});
 
+	it("distinguishes parent, root and single-project statistics", async () => {
 		const stats = (await cli(root, "--project", "commerce", "statistics", "--json")).json();
 		expect(stats.scope.id).toBe("commerce");
 		const scopedReport = (await cli(root, "--project", "commerce", "statistics", "--plain")).text();
@@ -958,14 +969,17 @@ describe("lists scoped to a parent project with --project", () => {
 		expect(fullReport).toContain("[.] decision-1");
 		const single = (await cli(root, "--project", ".", "statistics", "--plain")).text();
 		expect(single).not.toContain("[.]");
+	});
 
+	it("scopes task flow and local tree paths to the selected parent", async () => {
 		const flow = (await cli(root, "--project", "commerce", "task", "flow", "--json")).json();
 		expect(flow.projects.map((project: { project: string }) => project.project)).toEqual(["commerce", "shop"]);
 		// Inside the parent's own folder, the parent is the workspace, so its own records stay ".".
 		const inCommerce = (await cli(join(root, "commerce"), "task", "list", "--json")).json();
 		expect(inCommerce.tasks.map((entry: Entry) => entry.treePath)).toEqual([".", "shop"]);
+	});
 
-		// Editing and viewing the same qualified ID must select the same owner.
+	it("keeps the same owner for edits and views and reports ambiguous child IDs", async () => {
 		const parent = (...args: string[]) => cli(root, "--project", "commerce", ...args);
 		expect((await parent("task", "edit", "WK-1", "-t", "Parent cart")).exitCode).toBe(0);
 		for (const command of [["task", "view"], ["task"]]) {

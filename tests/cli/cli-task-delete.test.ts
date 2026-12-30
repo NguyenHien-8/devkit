@@ -827,8 +827,6 @@ describe("links when task and draft IDs change", () => {
 	beforeEach(async () => {
 		TEST_DIR = await createTestDirOutsideRepository("test-cli-move-links");
 		await $`git init -b main`.cwd(TEST_DIR).quiet();
-		await $`git config user.name "Test User"`.cwd(TEST_DIR).quiet();
-		await $`git config user.email test@example.com`.cwd(TEST_DIR).quiet();
 		await initializeTestProject(new Core(TEST_DIR), "Move Links", true);
 	});
 
@@ -836,48 +834,81 @@ describe("links when task and draft IDs change", () => {
 		await safeCleanup(TEST_DIR);
 	});
 
-	it("keeps all dependents on the same work through both moves and reuse of both old IDs", async () => {
-		const core = new Core(TEST_DIR);
-		await task("create", "Active");
-		await task("create", "Finished", "-s", "Done");
-		await task("create", "Archived");
-		await task("create", "Blocker");
-		for (const id of ["1", "2", "3"]) {
-			await task("edit", id, "--dep", "TASK-4", "--ref", "TASK-04,TASK-4,https://example.com/TASK-4");
-		}
-		await task("archive", "2");
-		await task("archive", "3");
-		for (const title of ["Active idea", "Old idea"]) {
-			await draft("create", title);
-		}
-		for (const id of ["DRAFT-1", "DRAFT-2"]) await draft("edit", id, "--dep", "TASK-4", "--ref", "TASK-4");
-		await draft("archive", "DRAFT-2");
-		const config = await core.filesystem.loadConfig();
-		if (!config) throw new Error("Missing project config");
-		await core.filesystem.saveConfig({ ...config, autoCommit: true });
-		await $`git add -A`.cwd(TEST_DIR).quiet();
-		await $`git commit -m "Initial records"`.cwd(TEST_DIR).quiet();
-		const checkMove = async (result: Awaited<ReturnType<typeof task>>, id: string, previous: string) => {
-			expect(result.exitCode).toBe(0);
+	describe("a blocker linked from active, completed and archived records", () => {
+		beforeEach(async () => {
+			// Seed the Git snapshot through Core. The moves and both ID reuses below run through the shipped CLI.
+			const core = new Core(TEST_DIR);
+			const base = { status: "To Do", assignee: [], createdDate: "2025-01-01", labels: [] };
+			const linked = {
+				...base,
+				dependencies: ["TASK-4"],
+				references: ["TASK-04", "TASK-4", "https://example.com/TASK-4"],
+			};
+			await core.createTask({ ...base, id: "TASK-4", title: "Blocker", dependencies: [] }, false);
+			await core.createTask({ ...linked, id: "TASK-1", title: "Active" }, false);
+			await core.createTask({ ...linked, id: "TASK-2", title: "Finished", status: "Done" }, false);
+			await core.createTask({ ...linked, id: "TASK-3", title: "Archived" }, false);
+			expect(await core.archiveTask("TASK-2", false)).toBe(true);
+			expect(await core.archiveTask("TASK-3", false)).toBe(true);
+			const idea = { ...linked, status: "Draft", references: ["TASK-4"] };
+			await core.filesystem.saveDraft({ ...idea, id: "DRAFT-1", title: "Active idea" });
+			await core.filesystem.saveDraft({ ...idea, id: "DRAFT-2", title: "Old idea" });
+			expect(await core.archiveDraft("DRAFT-2", false)).toBe(true);
+			const config = await core.filesystem.loadConfig();
+			if (!config) throw new Error("Missing project config");
+			await core.filesystem.saveConfig({ ...config, autoCommit: true });
+			await $`git add -A`.cwd(TEST_DIR).quiet();
+			await $`git commit -m "Initial records"`.cwd(TEST_DIR).quiet();
+		});
+
+		const dependents = ["TASK-1", "TASK-2", "TASK-3", "DRAFT-1", "DRAFT-2"];
+		const checkLinks = async (id: string) => {
 			const links = await storedLinks();
-			for (const record of ["TASK-1", "TASK-2", "TASK-3", "DRAFT-1", "DRAFT-2"]) {
+			for (const record of dependents) {
 				expect(links[record]).toEqual({
 					dependencies: [id],
 					references: record.startsWith("TASK") ? [id, "https://example.com/TASK-4"] : [id],
 				});
-				expect(result.stdout).toContain(record);
 			}
+		};
+		const checkMove = async (result: Awaited<ReturnType<typeof task>>, id: string, previous: string) => {
+			expect(result.exitCode, result.stderr).toBe(0);
+			await checkLinks(id);
+			for (const record of dependents) expect(result.stdout).toContain(record);
 			expect((await $`git rev-list --count ${previous}..HEAD`.cwd(TEST_DIR).text()).trim()).toBe("1");
 			expect((await $`git status --porcelain`.cwd(TEST_DIR).text()).trim()).toBe("");
 		};
 		const head = async () => (await $`git rev-parse HEAD`.cwd(TEST_DIR).text()).trim();
-		const initial = await head();
-		await checkMove(await task("demote", "4"), "DRAFT-3", initial);
-		expect((await task("create", "Different task")).stdout).toContain("TASK-4");
-		const beforePromotion = await head();
-		await checkMove(await draft("promote", "DRAFT-3"), "TASK-5", beforePromotion);
-		expect((await draft("create", "Different draft")).stdout).toContain("DRAFT-3");
-		expect((await storedLinks())["TASK-1"]?.dependencies).toEqual(["TASK-5"]);
+
+		// Each case starts from a real CLI demotion in its own repository.
+		beforeEach(async () => {
+			const initial = await head();
+			await checkMove(await task("demote", "4"), "DRAFT-3", initial);
+		});
+
+		const reuseTaskId = async () => {
+			const created = await task("create", "Different task");
+			expect(created.exitCode, created.stderr).toBe(0);
+			expect(created.stdout).toContain("TASK-4");
+		};
+
+		it("keeps dependents on the demoted draft when a new task takes the original ID", async () => {
+			await reuseTaskId();
+			await checkLinks("DRAFT-3");
+		});
+
+		describe("after a new task takes the original ID", () => {
+			beforeEach(reuseTaskId);
+
+			it("keeps all dependents on the same work through both moves and reuse of both old IDs", async () => {
+				const beforePromotion = await head();
+				await checkMove(await draft("promote", "DRAFT-3"), "TASK-5", beforePromotion);
+				const created = await draft("create", "Different draft");
+				expect(created.exitCode, created.stderr).toBe(0);
+				expect(created.stdout).toContain("DRAFT-3");
+				await checkLinks("TASK-5");
+			});
+		});
 	});
 
 	it("reports changed links when task edit changes the record's status in either direction", async () => {
