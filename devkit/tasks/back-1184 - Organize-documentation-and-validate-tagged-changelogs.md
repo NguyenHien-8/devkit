@@ -5,10 +5,10 @@ status: Done
 assignee:
   - '@codex'
 created_date: '2026-12-29T05:22:16Z'
-updated_date: '2026-12-29T05:40:46Z'
+updated_date: '2026-12-29T23:58:22Z'
 field_updated_at:
   status: '2026-12-29T05:40:46.460Z'
-  content: '2026-12-29T05:40:46.460Z'
+  content: '2026-12-29T23:58:22.837Z'
 labels: []
 dependencies: []
 modified_files:
@@ -97,8 +97,6 @@ modified_files:
     docs/architecture/groma/systems/devkit-md/containers/devkit-cli/components/groma-terminal.md
   - >-
     docs/architecture/groma/systems/devkit-md/containers/devkit-cli/components/groma-work.md
-  - >-
-    docs/architecture/groma/systems/devkit-md/containers/devkit-cli/components/groma.md
   - >-
     docs/architecture/groma/systems/devkit-md/containers/devkit-cli/components/markdown.md
   - >-
@@ -242,6 +240,8 @@ modified_files:
   - tests/cli/cli-decision-archive.test.ts
   - tests/cli/cli-doc-archive.test.ts
   - tests/cli/cli-doc-restore-delete.test.ts
+  - >-
+    docs/architecture/groma/systems/devkit-md/containers/devkit-cli/components/devkit.md
 ordinal: 722000
 workflow_history:
   - at: '2026-12-29T05:22:18Z'

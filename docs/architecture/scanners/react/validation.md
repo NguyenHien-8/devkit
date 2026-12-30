@@ -1,57 +1,51 @@
 # React scanner validation
 
-The approved source is Backlog.md commit
-`660cb98206660a43dfd6e52a8038fde50693074a`, archived into a disposable project.
-The original working tree is untouched. Its frozen Bun lockfile installs React
-19.2.7, `@types/react` 19.2.17, and project TypeScript 7.0.2. The scanner uses
-its own TypeScript 6.0.3.
+## DevKit fixture
 
-The selected interaction is under `src/web/components/`:
+The source snapshot is DevKit commit `098ad2a5a72bc0fde9a37bdc81d57d2bdfbae82b`.
+The fixture contains `src/`, `shared/`, `package.json` and `tsconfig.json` from
+`git archive` in a temporary Git repository with an empty OKF 0.3 project.
+It uses the default file selectors from the local scanner packages.
 
-| Evidence | Source |
-| --- | --- |
-| Invoking operation | `CleanupModal.tsx`, `handleExecuteCleanup`, line 58, UTF-16 offset 1703 |
-| Callback invocation | `CleanupModal.tsx`, `onSuccess(result.movedCount)`, line 68, UTF-16 offset 1898 |
-| Concrete binding | `TaskList.tsx`, `onSuccess={handleCleanupSuccess}`, line 994, offset 37623 |
-| Handler | `TaskList.tsx`, async `handleCleanupSuccess` arrow, line 521, offset 18551 |
+The selected interaction is under `src/features/tasks/web/components/`.
+Lines start at one and UTF-16 offsets start at zero in the archived files with LF endings.
 
-The compiler resolves the imported component, destructured prop symbol, and
-supplied handler. Root configuration and syntax checks passed. The selected
-TSX source has no semantic errors. A separate server MCP source has an existing
-`Bun.HTMLBundle` versus string type mismatch under this compiler; the scanner
-does not claim whole-project type-check success.
+| Evidence | Source | Line | Offset |
+| --- | --- | ---: | ---: |
+| Invoking operation | `CleanupModal.tsx`, `handleExecuteCleanup` | 83 | 2869 |
+| Callback invocation | `CleanupModal.tsx`, `onSuccess(result.message)` | 98 | 3503 |
+| Concrete binding | `TasksPage.tsx`, `onSuccess={handleCleanupSuccess}` | 503 | 21127 |
+| Handler | `TasksPage.tsx`, async `handleCleanupSuccess` arrow | 246 | 10902 |
 
-## Executed checks
+## Observations
 
-The actual npm-packed plugin was served by the local artifact registry and
-installed by compiled groma.md through its ordinary `scanner add` and `scanner
-install` commands. Both the pinned Backlog project and independent two-file
-fixture completed discovery, readiness, scan, curation, repeated scan, source
-edit, failed scan, restored scan, and map export.
+On Windows x64 with Bun 1.5.0, the [TypeScript scan](../typescript/observation-devkit.txt)
+reported 490 files and 22 inferred relationships. TypeScript alone found no
+callback edge from `CleanupModal` to `TasksPage`.
 
-The Backlog observation contained 83 TSX files, 25 concrete callback bindings,
-and 166 unsupported-binding diagnostics. These counts describe this snapshot,
-not general React coverage. The selected files retained one owner with separate
-`typescript` and `react` Code references. The repeat scan preserved all 316
-architecture documents, including the curated overview and authored reverse
-relationship. Removing the callback call in the disposable copy removed its
-derived interaction. A syntax error preserved the previous complete map.
-After restoration, 507 source and configuration files matched the pinned
-commit byte for byte. The selected source SHA-256 is
-`738bdb61f8f4e46c1db920ba748d7fdf4d5046cec6c716f9e65c81bd14a858b2`.
+The React scanner 0.2.7 used TypeScript 6.0.3. It reported 137 TSX files,
+119 callback invocations and 79 `unsupported-react-binding` diagnostics.
+A repeated React scan produced an identical observation. These counts are specific
+to this snapshot. Unsupported bindings remain unresolved.
 
-The independent concurrent tests cover deterministic observations, original
-source positions, evidence absent from TypeScript alone, conditional-handler
-and spread abstention, actionable missing prerequisites, conflicts in both
-scanner orders, preserved ownership, actual TSX watcher dispatch, and failure
-preservation. Four tests passed with 30 assertions. Scoped lint and the
-repository TypeScript check passed.
+After reconciliation, each of the two files retained one owner with separate
+`typescript` and `react` code references. The combined map contained 490 components
+and 72 observed relationships, including the React callbacks `onClose` and
+`onSuccess` from `CleanupModal` to `TasksPage`. These observations describe
+source evidence and do not establish authored relationships.
+
+## Regression checks
+
+Run the scanner build and the focused fixture tests from the DevKit root.
 
 ```sh
-bun test --timeout 20000 test-bun/react-scanner.test.ts
-bun run biome lint plugins/scanners/react/src plugins/scanners/react/build.ts test-bun/react-scanner.test.ts
-bun run typecheck
+bun run --cwd engines/groma/plugins build typescript react
+bun test --timeout=20000 --max-concurrency 1 ./engines/groma/plugins/tests/react-scanner.test.ts
 ```
 
-The executed environment is macOS arm64, Bun 1.4.1, and compiled groma.md. Public
-publication and unexecuted platforms are not qualified by this record.
+The suite covers source positions, handler resolution, ambiguous bindings,
+overlapping ownership in both scanner orders and packaged component outlines.
+It uses its own small fixtures. To inspect the snapshot above, run `scannerFiles`
+and each package's `scan` on the archive, reconcile TypeScript first, then
+reconcile both observations with `reconcileScanObservations` and read the result
+with `loadAnnotatedArchitecture`.

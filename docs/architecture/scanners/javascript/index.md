@@ -123,7 +123,7 @@ their name is private.
 ## Compared operations
 
 `devkit architecture lint` and scan findings compare JavaScript operations under the
-[shared rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md#compared-operations). The
+[shared rule](../evidence.md#compared-operations). The
 JavaScript, Vue and TypeScript scanners share one rule and one tokenizer, so the
 operations the [TypeScript scanner](../typescript/index.md#compared-operations)
 compares, those it does not compare yet, and the tokens that page lists apply

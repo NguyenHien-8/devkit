@@ -103,7 +103,7 @@ uncertain signatures never prove entries. The scanner does not join arbitrary
 configured fragments into guessed declarations.
 
 Malformed or unsupported syntax fails the whole request with a source location.
-The [repository trials](https://github.com/MrLesk/groma.md/blob/main/docs/scanners/mql5/validation.md)
+The [repository trials](validation.md)
 record full selected-file coverage separately from missing architecture evidence.
 A successful parse does not mean all generated APIs or collaborations are known.
 Classes, filenames and imports do not establish architecture boundaries.

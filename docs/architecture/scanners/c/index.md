@@ -5,9 +5,7 @@ The experimental C scanner reads selected `.c` and `.h` source files using the
 with a small C-owned extension for macro syntax.
 The package includes its parser and WebAssembly runtime. Scanning needs no C
 compiler, system headers, build tools, project dependencies or network access.
-The portable package passed [fresh-checkout fixture checks](https://github.com/MrLesk/groma.md/actions/runs/38817786034)
-on Windows x64/ARM64, Linux x64/ARM64 and macOS ARM64. Real-project trials ran
-on macOS ARM64.
+See the [fresh-checkout validation](../fresh-checkout-validation.md) for the package test procedure.
 
 ## Source selection
 

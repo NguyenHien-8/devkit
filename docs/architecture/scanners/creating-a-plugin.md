@@ -1,7 +1,9 @@
 # Creating a scanner
 
-Start with the [runnable authoring example](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/examples/scanner/README.md). Copy it
-outside this repository to try local installation, scanning, and implementation changes.
+Start with DevKit's [PHP scanner](../../../engines/groma/plugins/scanners/php/).
+Follow the [local build guide](../../development/DEVELOPMENT.md#building-scanner-packages)
+to build the package, then install it in a disposable project. Rebuild the package
+after changing its source and run `devkit architecture scan` again.
 
 A scanner is an ECMAScript module that implements `ScannerPlugin` from
 `@groma/scanner`. It translates one source ecosystem into a complete
@@ -13,7 +15,7 @@ whether existing ownership permits one component for those files.
 This page describes the executable plugin contract. The
 [evidence semantics](evidence.md) define operations, canonical targets,
 concrete callback bindings, and unresolved alternatives. Architecture interpretation
-belongs to [core's shared policy](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md), not to each
+belongs to [core's shared policy](evidence.md#relationship-inference), not to each
 language plugin. Plugins that do not extract operations omit both optional
 operation fields; they still supply source inventory and root membership.
 
@@ -573,7 +575,7 @@ sequence of the operation body. Local names become slots; operators, literals,
 property names, and unresolved identifiers stay visible. Core compares those
 tokens to report architecture findings; the scanner does not decide that
 duplication is a problem. The
-[compared operations rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md#compared-operations)
+[compared operations rule](evidence.md#compared-operations)
 states which operations carry tokens, so a scanner tokenizes no anonymous
 callback and filters no body by size. Plugins that do not tokenize omit these
 fields. The map shows an operation's copies under its outline row only when the
@@ -664,7 +666,7 @@ Use an exact npm version, a Git tag or full commit, or a project-relative local 
 
 ```sh
 devkit architecture plugin add @example/groma-scanner-python@1.0.0
-devkit architecture plugin add ./plugins/scanners/python
+devkit architecture plugin add /absolute/path/to/engines/groma/plugins/dist/python
 devkit architecture plugin add git+https://github.com/example/python-scanner.git#v1.0.0
 ```
 
@@ -681,13 +683,6 @@ devkit architecture plugin remove python
 
 `install` restores configured npm and Git packages. `remove` disables a scanner without
 deleting shared cache data.
-
-For a runnable example, use the [inventory teaching scanner](https://github.com/MrLesk/groma-scanner-example/tree/v0.1.0)
-with its supplied project fixture and the DevKit architecture CLI:
-
-```sh
-devkit architecture plugin add 'git+https://github.com/MrLesk/groma-scanner-example.git#v0.1.0'
-```
 
 A Git source must use public HTTPS and contain one runnable scanner package at
 its repository root. Include bundled entry code and required worker assets in

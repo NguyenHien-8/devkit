@@ -16,12 +16,7 @@ directories keeps one file identity with the existing multiple-context diagnosti
 The packaged scanner reproduced the full-repository result independently.
 
 The published `@groma/scanner-rust@0.1.2` package reproduced the same Codex
-counts after installation from npm. groma.md 0.3.3 also passed readiness and scanned
-the regression fixture after a fresh npm installation and a second-checkout
-restore. Release run [35470904452](https://github.com/MrLesk/Groma.md/actions/runs/35470904452)
-passed repository checks and the packaged fresh-checkout suite on macOS arm64,
-Linux x64/arm64 and Windows x64/arm64. The release's unrelated C# size and
-JavaScript first-publication failures did not prevent Rust publication.
+counts after installation from npm.
 
 Focused validation passed 24 tests across the Rust, workspace and source-listing
 suites. `bun run check` passed 16 Node tests and 609 Bun tests, with 36 opt-in
@@ -33,7 +28,7 @@ Validation date: 9 September 2026. Platform: macOS arm64. Toolchain:
 Rust/Cargo 1.91.1 with rust-src, Bun 1.4.1, and rust-analyzer HIR 0.0.301
 locked in the scanner's Cargo.lock.
 
-## Engine choice and research reuse
+## Provider resolution
 
 The wrong-provider fixture contains a dependency crate named `worker`, a local
 module imported with `use local::*`, and a call to `worker::run()`.
@@ -41,16 +36,7 @@ Cargo runs the program successfully with its assertion that the local result
 is 2. The scanner identifies `app/src/local.rs` as the certain target.
 The dependency's implementation is not selected.
 
-The native adapter process, package layout, license-notice generation, and
-registered-package curation/failure proof reuse useful work from
-[the Rust prototype](https://github.com/MrLesk/Groma.md/tree/research/rust-scanner-prototype)
-at `6d465f8909f00beb163128ae93f8e66a15c1b0e8`. The handwritten semantic
-resolver is not included.
-
-[The Codex experiment](https://github.com/MrLesk/Groma.md/tree/research/rust-codex-validation)
-at `6e211e0` supplies the pinned-input and original-source-preservation
-validation pattern and the shared-source counterexample. This implementation
-uses one smaller library/binary fixture to establish the declared behavior:
+The shared-source fixture checks the case where
 `src/shared.rs` has two engine contexts, one physical file entry, and no
 guessed operation/call provider. Both targets use existing placement scaffolding,
 not target-specific C4 elements. The earlier reduced Codex workspace is not
@@ -67,7 +53,7 @@ Git submodule entries are excluded from that file comparison.
 
 Dependencies were prepared with `cargo fetch --locked`. A disposable full
 checkout selected the globset manifest explicitly; the scanner
-and compiled groma.md then used the original workspace. The other ripgrep packages
+then used the original workspace. The other ripgrep packages
 were not included in the emitted inventory.
 
 | Observation | Result |
@@ -92,7 +78,7 @@ Selected source witnesses were checked against the emitted targets:
 | `Candidate::new`, `crates/globset/src/lib.rs:543` | Host-selected `normalize_path` in `crates/globset/src/pathutil.rs` |
 | `Candidate::new`, `crates/globset/src/lib.rs:544-545` | `file_name` and `file_name_ext` in `crates/globset/src/pathutil.rs` |
 
-Compiled groma.md produced one system, one existing manifest scope/container, and
+The compiled test host produced one system, one existing manifest scope/container, and
 four source components. The coordinator accepted the rendered map and exact
 Rust source view under the user's delegated acceptance. This is a reviewed
 scan result, not a claim that the file-shaped inventory is curated application
@@ -101,14 +87,18 @@ supplied-callback relationship policy.
 
 ## Reproduce the checks
 
-Build the local package, then run the opt-in native suite:
+Build the local package from the DevKit root and set `GROMA_TEST_RUST` to the
+worker inside the resulting package. The Linux x64 commands are shown below.
 
 ```sh
-bun plugins/scanners/rust/build.ts
-GROMA_TEST_RUST="$PWD/plugins/scanners/rust/dist/bin/$(node -p '`${process.platform}-${process.arch}`')/groma-rust-scanner" \
-  bun test --timeout 60000 test-bun/rust-scanner.test.ts
-cargo clippy --locked --manifest-path plugins/scanners/rust/native/Cargo.toml -- -D warnings
+bun run --cwd engines/groma/plugins build rust typescript
+export GROMA_TEST_RUST="$PWD/engines/groma/plugins/dist/rust/dist/bin/linux-x64/groma-rust-scanner"
+bun test --timeout 20000 --max-concurrency 1 ./engines/groma/plugins/tests/rust-scanner.test.ts ./engines/groma/plugins/tests/rust-workspace.test.ts
 ```
+
+Run `devkit architecture scanner check` and `devkit architecture scan` in a
+disposable project after adding the local package. Check source ownership
+and confirm a failed scan preserves the previous map.
 
 The suite covers canonical aliases, inherent calls, uncertain trait/function
 pointer dispatch, deferred closure bodies, distinct chained calls at one source
@@ -134,10 +124,10 @@ The 9 September focused run, before the lint case existed, passed 6 tests and
 native Rust and Go suites were enabled. Native Clippy with warnings denied,
 targeted Biome, and TypeScript checks also passed. On 18 September 2026, with
 the lint, outline and HTTP cases, the focused run of
-`test-bun/rust-scanner.test.ts` passed 9 tests and 34 assertions.
+`engines/groma/plugins/tests/rust-scanner.test.ts` passed 9 tests and 34 assertions.
 
 The historical smoke run used `npm pack` and extracted that actual artifact before
-loading it into compiled groma.md. It verified `scanner check`, a successful
+loading it into the compiled test host. It verified `scanner check`, a successful
 scan, curated repeat scans, and unchanged Markdown after malformed Rust fails.
 Only macOS arm64 was exercised.
 
@@ -147,7 +137,6 @@ Only macOS arm64 was exercised.
 | --- | --- |
 | Native macOS arm64 worker | `321f97ab9ca9b606d697a7d8bf9a98992c6b251cd681e1d810f384ba4ca0f5a5` |
 | npm-packed local scanner | `4c945603bd7f4d1e13a9fcc44a1ecbeb2b23ff7dee9cfb7858a3c2a8075b3a54` |
-| Compiled groma.md used for smoke | `91d3652d05721cbe0b0bb89525dc3485b30162d779bacc766458a22dd98e2338` |
 | Final globset observation | `ce5a79ff5c6d84349f0825348edf54cc2fce7fefc6d5417ae75020e876eeb617` |
 
 The package is private and carries the prototype version `0.1.0`; this is not

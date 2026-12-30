@@ -222,7 +222,7 @@ struct and route chains such as `r.Path(...).HandlerFunc(...)`,
 ## Compared operations
 
 `devkit architecture lint` and scan findings compare Go operations under the
-[shared rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md#compared-operations). The scanner
+[shared rule](../evidence.md#compared-operations). The scanner
 attaches a source range and body tokens to:
 
 - functions and methods with a body, except `init` and blank `_` functions;

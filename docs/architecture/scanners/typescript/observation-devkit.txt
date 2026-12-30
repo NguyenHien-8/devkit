@@ -1,0 +1,529 @@
+DevKit TypeScript scanner observations
+
+Revision 098ad2a5a72bc0fde9a37bdc81d57d2bdfbae82b
+Inputs from src/, shared/, package.json and tsconfig.json with default file selection.
+Scanner 0.2.8, TypeScript SDK 7.1.2, Windows x64.
+
+Each row gives the element ID, kind, source file and optional symbol.
+The hierarchy and relationships are inferred from this snapshot.
+
+devkit  system
+|-- devkit-cli  container
+|   |-- acceptance-criteria-progress  component  src/features/tasks/tui/acceptance-criteria-progress.ts
+|   |-- action-bar  component  src/shared/tui/components/action-bar.ts
+|   |-- advanced-config-wizard  component  src/features/settings/cli/advanced-config-wizard.ts
+|   |-- agent-instructions  component  src/features/agent-instructions/agent-instructions.ts
+|   |-- api-index  component  src/app/api/index.ts
+|   |-- api-project  component  src/app/api/project.ts
+|   |-- app-index  component  src/app/index.ts
+|   |-- app-shell  component  src/app/tui/app-shell.ts
+|   |-- architecture  component  src/features/architecture/cli/architecture.ts  registerArchitectureCommands
+|   |-- architecture-work  component  src/features/architecture/services/architecture-work.ts
+|   |-- board-column  component  src/features/tasks/tui/board-column.ts
+|   |-- board-lanes  component  src/features/tasks/tui/board-lanes.ts
+|   |-- browser  component  src/features/export/cli/browser.ts  registerBrowserCommands
+|   |-- browser-export  component  src/features/export/services/browser-export.ts
+|   |-- browser-export-assets  component  src/features/export/services/browser-export-assets.ts  copyBrowserAttachments
+|   |-- browser-launch  component  src/infrastructure/system/browser-launch.ts
+|   |-- checklist  component  src/features/tasks/tui/checklist.ts
+|   |-- cleanup  component  src/features/tasks/cli/cleanup.ts  registerCleanupCommands
+|   |-- cli  component  src/app/cli.ts
+|   |-- cli-board  component  src/features/tasks/cli/board.ts  registerBoardCommands
+|   |-- cli-commands  component  src/features/records/cli/commands.ts  registerRecordCommands
+|   |-- cli-external  component  src/features/workspaces/cli/external.ts  registerExternalCommands
+|   |-- cli-init  component  src/features/settings/cli/init.ts  registerInitCommands
+|   |-- cli-instructions-index  component  src/features/agent-instructions/guides/cli-instructions/index.ts
+|   |-- cli-overview  component  src/features/overview/cli/overview.ts  registerOverviewCommands
+|   |-- cli-parent  component  src/app/cli/cli-parent.ts
+|   |-- cli-project  component  src/app/cli/project.ts
+|   |-- cli-search  component  src/features/search/cli/search.ts  registerSearchCommands
+|   |-- cli-statistics  component  src/features/statistics/cli/statistics.ts
+|   |-- cli-task-flow  component  src/features/tasks/cli/task-flow.ts  runTaskFlow
+|   |-- cli-workspace  component  src/features/workspaces/cli/workspace.ts
+|   |-- clipboard  component  src/infrastructure/system/clipboard.ts
+|   |-- code-path  component  src/shared/tui/code-path.ts
+|   |-- command-structure  component  src/app/cli/completions/command-structure.ts
+|   |-- completion  component  src/app/cli/completion.ts
+|   |-- composer-input  component  src/shared/tui/components/composer-input.ts
+|   |-- config  component  src/features/settings/cli/config.ts
+|   |-- configure-advanced-settings  component  src/features/settings/cli/configure-advanced-settings.ts  configureAdvancedSettings
+|   |-- confirm-popup  component  src/shared/tui/components/confirm-popup.ts
+|   |-- data-providers  component  src/app/cli/completions/data-providers.ts
+|   |-- decision-plain-text  component  src/features/decisions/cli/decision-plain-text.ts  formatDecisionPlainText
+|   |-- decisions-view  component  src/features/decisions/tui/decisions-view.ts  mountDecisionsTab
+|   |-- dependency-graph-text  component  src/features/tasks/cli/dependency-graph-text.ts
+|   |-- docs-view  component  src/features/documents/tui/docs-view.ts  mountDocsTab
+|   |-- doctor  component  src/features/records/cli/doctor.ts  registerDoctorCommands
+|   |-- draft  component  src/features/drafts/cli/draft.ts  registerDraftCommands
+|   |-- drafts-api-routes  component  src/features/drafts/api/routes.ts  draftsRoutes
+|   |-- drafts-view  component  src/features/drafts/tui/drafts-view.ts  mountDraftsTab
+|   |-- edit  component  src/features/tasks/cli/edit.ts
+|   |-- edit-options  component  src/features/tasks/cli/edit-options.ts
+|   |-- filter-header  component  src/features/tasks/tui/filter-header.ts
+|   |-- filter-popup  component  src/features/tasks/tui/filter-popup.ts
+|   |-- footer-content  component  src/shared/tui/footer-content.ts
+|   |-- format-flow  component  src/features/tasks/cli/format-flow.ts
+|   |-- generic-list  component  src/shared/tui/components/generic-list.ts
+|   |-- groma-plugin  component  src/features/architecture/api/groma-plugin.ts
+|   |-- groma-references  component  src/features/architecture/domain/groma-references.ts
+|   |-- guides-index  component  src/features/agent-instructions/guides/index.ts
+|   |-- heading  component  src/shared/tui/heading.ts  formatHeading
+|   |-- help-popup  component  src/shared/tui/components/help-popup.ts
+|   |-- help-schema  component  src/app/cli/help-schema.ts
+|   |-- helper  component  src/app/cli/completions/helper.ts
+|   |-- human-instructions-index  component  src/features/agent-instructions/guides/human-instructions/index.ts
+|   |-- instructions  component  src/features/agent-instructions/cli/instructions.ts
+|   |-- json-output  component  src/app/cli/json-output.ts
+|   |-- lane-rows  component  src/features/tasks/tui/lane-rows.ts
+|   |-- list-row-plain-text  component  src/app/cli/list-row-plain-text.ts
+|   |-- live-rows  component  src/shared/tui/components/live-rows.ts
+|   |-- loading  component  src/shared/tui/loading.ts
+|   |-- markdown-document  component  src/shared/tui/markdown-document.ts  viewMarkdownDocument
+|   |-- milestone  component  src/features/milestones/cli/milestone.ts  registerMilestoneCommands
+|   |-- milestone-actions  component  src/features/milestones/tui/milestone-actions.ts
+|   |-- milestone-list  component  src/features/milestones/cli/milestone-list.ts  runMilestoneList
+|   |-- milestone-panes  component  src/features/milestones/tui/milestone-panes.ts
+|   |-- milestone-title  component  src/features/milestones/tui/milestone-title.ts
+|   |-- milestones-api-routes  component  src/features/milestones/api/routes.ts  milestonesRoutes
+|   |-- milestones-view  component  src/features/milestones/tui/milestones-view.ts  mountMilestonesTab
+|   |-- options  component  src/app/cli/options.ts
+|   |-- overview-row  component  src/features/overview/tui/overview-row.ts
+|   |-- overview-view  component  src/features/overview/tui/overview-view.ts  mountOverviewTab
+|   |-- priority-marker  component  src/features/tasks/tui/priority-marker.ts  formatPriorityMarker
+|   |-- question-decision  component  src/features/tasks/tui/question-decision.ts  openQuestionDecision
+|   |-- read-output-mode  component  src/app/cli/read-output-mode.ts
+|   |-- readme  component  src/app/readme.ts  updateReadmeWithBoard
+|   |-- record-actions  component  src/features/records/tui/record-actions.ts
+|   |-- record-events  component  src/features/records/api/record-events.ts  workspaceRecordEvents
+|   |-- record-panes  component  src/features/records/tui/record-panes.ts  createRecordPanes
+|   |-- record-responses  component  src/features/records/api/record-responses.ts
+|   |-- record-routes  component  src/features/records/api/record-routes.ts
+|   |-- register  component  src/features/statistics/cli/register.ts  registerStatisticsCommands
+|   |-- report-refusal  component  src/app/cli/report-refusal.ts  reportRefusal
+|   |-- root-entry  component  src/app/tui/root-entry.ts
+|   |-- search-api-routes  component  src/features/search/api/routes.ts
+|   |-- services-board  component  src/features/tasks/services/board.ts
+|   |-- services-milestones  component  src/features/milestones/services/milestones.ts
+|   |-- settings-api-routes  component  src/features/settings/api/routes.ts  settingsRoutes
+|   |-- settings-view  component  src/features/settings/tui/settings-view.ts  mountSettingsTab
+|   |-- splash-popup  component  src/shared/tui/components/splash-popup.ts
+|   |-- startup  component  src/app/tui/startup.ts
+|   |-- statistics-api-routes  component  src/features/statistics/api/routes.ts  statisticsRoutes
+|   |-- statistics-loader  component  src/features/statistics/services/statistics-loader.ts
+|   |-- statistics-plain-text  component  src/features/statistics/cli/statistics-plain-text.ts
+|   |-- statistics-tui  component  src/features/statistics/tui/statistics-tui.ts
+|   |-- statistics-tui-model  component  src/features/statistics/tui/statistics-tui-model.ts
+|   |-- status-icon  component  src/shared/tui/status-icon.ts
+|   |-- strip-tags  component  src/shared/tui/utils/strip-tags.ts  stripBlessedFgTags
+|   |-- subproject-read  component  src/features/workspaces/cli/subproject-read.ts
+|   |-- superproject-overview-model  component  src/features/workspaces/tui/superproject-overview-model.ts
+|   |-- superproject-overview-tui  component  src/features/workspaces/tui/superproject-overview-tui.ts  runSuperprojectOverviewTui
+|   |-- superproject-session  component  src/features/workspaces/tui/superproject-session.ts
+|   |-- superproject-tui  component  src/features/workspaces/tui/superproject-tui.ts
+|   |-- system-version  component  src/infrastructure/system/version.ts  getVersion
+|   |-- task  component  src/features/tasks/cli/task.ts
+|   |-- task-architecture  component  src/features/tasks/tui/task-architecture.ts
+|   |-- task-composer  component  src/features/tasks/tui/task-composer.ts
+|   |-- task-edit-args  component  src/features/tasks/types/task-edit-args.ts
+|   |-- task-edit-builder  component  src/features/tasks/domain/task-edit-builder.ts  buildTaskUpdateInput
+|   |-- task-outline  component  src/features/tasks/tui/task-outline.ts
+|   |-- task-plain-text  component  src/features/tasks/cli/task-plain-text.ts
+|   |-- task-row  component  src/features/tasks/tui/task-row.ts
+|   |-- task-rows  component  src/features/tasks/api/task-rows.ts
+|   |-- task-type  component  src/features/tasks/tui/task-type.ts  formatTaskTypeBadge
+|   |-- task-viewer-with-search  component  src/features/tasks/tui/task-viewer-with-search.ts
+|   |-- task-wizard  component  src/features/tasks/cli/task-wizard.ts
+|   |-- task-yank-popup  component  src/features/tasks/tui/task-yank-popup.ts  openTaskYankPopup
+|   |-- tasks-api-routes  component  src/features/tasks/api/routes.ts  taskRoutes
+|   |-- text-popup  component  src/shared/tui/components/text-popup.ts  openTextPopup
+|   |-- text-prompt-popup  component  src/shared/tui/components/text-prompt-popup.ts
+|   |-- theme  component  src/shared/tui/theme.ts
+|   |-- top-nav  component  src/app/tui/top-nav.ts
+|   |-- tui  component  src/shared/tui/tui.ts
+|   |-- tui-board  component  src/features/tasks/tui/board.ts
+|   |-- tui-completion-prompt  component  src/features/tasks/tui/completion-prompt.ts  saveWithCompletionPrompt
+|   |-- tui-task-comment  component  src/features/tasks/tui/task-comment.ts  addTaskComment
+|   |-- tui-task-flow  component  src/features/tasks/tui/task-flow.ts  openTaskFlow
+|   |-- tui-task-lifecycle  component  src/features/tasks/tui/task-lifecycle.ts
+|   |-- tui-task-questions  component  src/features/tasks/tui/task-questions.ts  editTaskQuestions
+|   |-- unified-view  component  src/app/tui/unified-view.ts
+|   |-- view-types  component  src/shared/tui/views/view-types.ts
+|   |-- watch-json  component  src/app/cli/watch-json.ts
+|   |-- watch-project-records  component  src/infrastructure/storage/watch-project-records.ts
+|   |-- workspace-board-cards  component  src/features/workspaces/tui/workspace-board-cards.ts
+|   |-- workspace-board-columns  component  src/features/workspaces/tui/workspace-board-columns.ts
+|   |-- workspace-board-view  component  src/features/workspaces/tui/workspace-board-view.ts  mountWorkspaceBoardTab
+|   |-- workspace-links  component  src/features/workspaces/domain/workspace-links.ts  prepareRecordMove
+|   |-- workspace-milestones-view  component  src/features/workspaces/tui/workspace-milestones-view.ts  mountWorkspaceMilestonesTab
+|   |-- workspace-records  component  src/features/workspaces/services/workspace-records.ts
+|   `-- workspace-watch  component  src/features/workspaces/services/workspace-watch.ts
+|-- web  container
+|   |-- acceptancecriteriaeditor  component  src/features/tasks/web/components/AcceptanceCriteriaEditor.tsx  AcceptanceCriteriaEditor
+|   |-- acceptancecriteriaprogress  component  src/features/tasks/web/components/AcceptanceCriteriaProgress.tsx
+|   |-- actionsmenu  component  src/shared/web/components/ActionsMenu.tsx
+|   |-- activityheatmap  component  src/shared/web/components/charts/ActivityHeatmap.tsx
+|   |-- addressbarlocationcontext  component  src/shared/web/contexts/AddressBarLocationContext.tsx
+|   |-- ambiguousidnotice  component  src/features/tasks/web/components/AmbiguousIdNotice.tsx  AmbiguousIdNotice
+|   |-- api  component  src/shared/web/lib/api.ts
+|   |-- app  component  src/app/web/App.tsx
+|   |-- app-pages  component  src/app/web/lib/app-pages.ts
+|   |-- architecturepage  component  src/features/architecture/web/components/ArchitecturePage.tsx  ArchitecturePage
+|   |-- boardcolumn  component  src/features/tasks/web/components/BoardColumn.tsx
+|   |-- boardloadingskeleton  component  src/features/tasks/web/components/BoardLoadingSkeleton.tsx  BoardLoadingSkeleton
+|   |-- branchindexingindicator  component  src/features/tasks/web/components/BranchIndexingIndicator.tsx  BranchIndexingIndicator
+|   |-- brandmark  component  src/shared/web/components/BrandMark.tsx  BrandMark
+|   |-- browseraccesscontext  component  src/shared/web/contexts/BrowserAccessContext.tsx
+|   |-- browserframe  component  src/app/web/components/BrowserFrame.tsx  BrowserFrame
+|   |-- button  component  src/shared/web/components/ui/Button.tsx
+|   |-- charts-index  component  src/shared/web/components/charts/index.ts
+|   |-- chipinput  component  src/shared/web/components/ChipInput.tsx  ChipInput
+|   |-- cleanupbutton  component  src/features/tasks/web/components/CleanupButton.tsx  CleanupButton
+|   |-- cleanupmodal  component  src/features/tasks/web/components/CleanupModal.tsx  CleanupModal
+|   |-- code-tokens  component  src/shared/web/lib/code-tokens.ts
+|   |-- codemirror-setup  component  src/shared/web/components/markdown-editor/codemirror-setup.ts
+|   |-- collapsible  component  src/shared/web/components/ui/Collapsible.tsx
+|   |-- columnquickadd  component  src/features/tasks/web/components/ColumnQuickAdd.tsx  ColumnQuickAdd
+|   |-- components-board  component  src/features/tasks/web/components/Board.tsx  Board
+|   |-- components-settings  component  src/features/settings/web/components/Settings.tsx  Settings
+|   |-- components-statistics  component  src/features/statistics/web/components/Statistics.tsx
+|   |-- controls  component  src/shared/web/components/ui/controls.ts
+|   |-- date-display  component  src/shared/web/utils/date-display.ts
+|   |-- de  component  src/shared/web/i18n/locales/de.ts  de
+|   |-- decisioncontent  component  src/features/decisions/web/components/DecisionContent.tsx
+|   |-- decisiondetail  component  src/features/decisions/web/components/DecisionDetail.tsx  DecisionDetail
+|   |-- decisioneditor  component  src/features/decisions/web/components/DecisionEditor.tsx  DecisionEditor
+|   |-- decisionlog  component  src/features/decisions/web/components/DecisionLog.tsx  DecisionLog
+|   |-- decisionpagelayout  component  src/features/decisions/web/components/DecisionPageLayout.tsx  DecisionPageLayout
+|   |-- decisionreader  component  src/features/decisions/web/components/DecisionReader.tsx  DecisionReader
+|   |-- decisionreview  component  src/features/decisions/web/components/DecisionReview.tsx
+|   |-- decisionreviewdrawer  component  src/features/decisions/web/components/DecisionReviewDrawer.tsx  DecisionReviewDrawer
+|   |-- decisionstatus  component  src/features/decisions/web/components/DecisionStatus.tsx
+|   |-- dependencygraphsection  component  src/features/tasks/web/components/DependencyGraphSection.tsx  DependencyGraphSection
+|   |-- dependencyinput  component  src/features/tasks/web/components/DependencyInput.tsx  DependencyInput
+|   |-- documentationdetail  component  src/features/documents/web/components/DocumentationDetail.tsx  DocumentationDetail
+|   |-- documentationindex  component  src/features/documents/web/components/DocumentationIndex.tsx
+|   |-- domainrollupcard  component  src/features/overview/web/components/DomainRollupCard.tsx  DomainRollupCard
+|   |-- donutchart  component  src/shared/web/components/charts/DonutChart.tsx
+|   |-- draftslist  component  src/features/drafts/web/components/DraftsList.tsx  DraftsList
+|   |-- drawer  component  src/shared/web/components/ui/Drawer.tsx
+|   |-- duplicateidrepairmodal  component  src/features/tasks/web/components/DuplicateIdRepairModal.tsx  DuplicateIdRepairModal
+|   |-- duplicateidwarning  component  src/features/tasks/web/components/DuplicateIdWarning.tsx  DuplicateIdWarning
+|   |-- editor-decorations  component  shared/editor-decorations.ts  viewportDecorations
+|   |-- editortoolbar  component  src/shared/web/components/markdown-editor/EditorToolbar.tsx
+|   |-- emptyprojectbanner  component  src/features/overview/web/components/EmptyProjectBanner.tsx  EmptyProjectBanner
+|   |-- en  component  src/shared/web/i18n/locales/en.ts
+|   |-- errorboundary  component  src/app/web/components/ErrorBoundary.tsx  ErrorBoundary
+|   |-- es  component  src/shared/web/i18n/locales/es.ts  es
+|   |-- flow-layout  component  src/features/tasks/web/lib/flow-layout.ts
+|   |-- fr  component  src/shared/web/i18n/locales/fr.ts  fr
+|   |-- gaugering  component  src/shared/web/components/charts/GaugeRing.tsx
+|   |-- groma-links  component  src/features/architecture/web/lib/groma-links.ts
+|   |-- healthindicator  component  src/features/overview/web/components/HealthIndicator.tsx  HealthIndicator
+|   |-- histogramchart  component  src/shared/web/components/charts/HistogramChart.tsx
+|   |-- html-to-markdown  component  src/shared/web/components/markdown-editor/html-to-markdown.ts
+|   |-- i18n-index  component  src/shared/web/i18n/index.ts
+|   |-- i18ncontext  component  src/shared/web/contexts/I18nContext.tsx
+|   |-- iconbutton  component  src/shared/web/components/ui/IconButton.tsx
+|   |-- icons  component  src/shared/web/components/ui/icons.tsx
+|   |-- initializationadvancedsettings  component  src/features/settings/web/components/InitializationAdvancedSettings.tsx
+|   |-- it  component  src/shared/web/i18n/locales/it.ts  it
+|   |-- ja  component  src/shared/web/i18n/locales/ja.ts  ja
+|   |-- ko  component  src/shared/web/i18n/locales/ko.ts  ko
+|   |-- labelfilterdropdown  component  src/features/tasks/web/components/LabelFilterDropdown.tsx  LabelFilterDropdown
+|   |-- labels  component  src/shared/web/components/markdown-editor/labels.ts
+|   |-- lanes  component  src/features/milestones/web/lib/lanes.ts
+|   |-- languageswitcher  component  src/shared/web/components/LanguageSwitcher.tsx  LanguageSwitcher
+|   |-- layout  component  src/app/web/components/Layout.tsx
+|   |-- lib-completion-prompt  component  src/features/tasks/web/lib/completion-prompt.ts  saveWithCompletionPrompt
+|   |-- lib-task-links  component  src/features/tasks/web/lib/task-links.ts
+|   |-- loadingspinner  component  src/shared/web/components/LoadingSpinner.tsx
+|   |-- main  component  src/app/web/main.tsx
+|   |-- management  component  src/features/workspaces/web/lib/management.ts
+|   |-- markdown  component  shared/markdown.ts
+|   |-- markdown-editor-commands  component  src/shared/web/components/markdown-editor/commands.ts
+|   |-- markdowneditor  component  src/shared/web/components/MarkdownEditor.tsx
+|   |-- mermaid  component  src/shared/web/utils/mermaid.ts  renderMermaidIn
+|   |-- mermaidmarkdown  component  src/shared/web/components/MermaidMarkdown.tsx  MermaidMarkdown
+|   |-- milestonedialog  component  src/features/milestones/web/components/MilestoneDialog.tsx
+|   |-- milestonegroups  component  src/features/milestones/web/components/MilestoneGroups.tsx
+|   |-- milestonelanes  component  src/features/milestones/web/components/MilestoneLanes.tsx  MilestoneLanes
+|   |-- milestoneprogress  component  src/features/milestones/web/components/MilestoneProgress.tsx  MilestoneProgress
+|   |-- milestonespage  component  src/features/milestones/web/components/MilestonesPage.tsx  MilestonesPage
+|   |-- milestonetaskrow  component  src/features/milestones/web/components/MilestoneTaskRow.tsx
+|   |-- modal  component  src/shared/web/components/Modal.tsx
+|   |-- motion  component  src/shared/web/components/ui/motion.tsx
+|   |-- newerversionnotice  component  src/app/web/components/NewerVersionNotice.tsx  NewerVersionNotice
+|   |-- openineditor  component  src/shared/web/components/OpenInEditor.tsx
+|   |-- openquestionsmark  component  src/features/tasks/web/components/OpenQuestionsMark.tsx
+|   |-- overviewprimitives  component  src/features/overview/web/components/OverviewPrimitives.tsx
+|   |-- pageheader  component  src/shared/web/components/PageHeader.tsx
+|   |-- prioritybars  component  src/features/overview/web/components/PriorityBars.tsx  PriorityBars
+|   |-- projectcontext  component  src/shared/web/contexts/ProjectContext.tsx
+|   |-- projectinitializationform  component  src/features/settings/web/components/ProjectInitializationForm.tsx  ProjectInitializationForm
+|   |-- projectmark  component  src/shared/web/components/ProjectMark.tsx
+|   |-- projectoverview  component  src/features/overview/web/components/ProjectOverview.tsx  ProjectOverview
+|   |-- projectspage  component  src/features/workspaces/web/components/ProjectsPage.tsx
+|   |-- propertyselect  component  src/shared/web/components/PropertySelect.tsx  PropertySelect
+|   |-- pt-br  component  src/shared/web/i18n/locales/pt-BR.ts  ptBR
+|   |-- questiondecision  component  src/features/tasks/web/components/QuestionDecision.tsx  QuestionDecision
+|   |-- reading-markdown  component  src/shared/web/utils/reading-markdown.ts
+|   |-- reconcile  component  src/shared/web/utils/reconcile.ts
+|   |-- record-panel  component  src/features/records/web/lib/record-panel.ts
+|   |-- recordarchive  component  src/features/records/web/components/RecordArchive.tsx
+|   |-- recordinspectpanel  component  src/features/records/web/components/RecordInspectPanel.tsx
+|   |-- recordpage  component  src/features/records/web/components/RecordPage.tsx
+|   |-- recordprojects  component  src/features/records/web/components/RecordProjects.tsx
+|   |-- recordreadactions  component  src/features/records/web/components/RecordReadActions.tsx  RecordReadActions
+|   |-- scales  component  src/shared/web/components/charts/scales.ts
+|   |-- search-command-query  component  src/features/search/web/utils/search-command-query.ts
+|   |-- searchdialog  component  src/features/search/web/components/SearchDialog.tsx
+|   |-- segmentedcontrol  component  src/shared/web/components/ui/SegmentedControl.tsx
+|   |-- selectpopover  component  src/shared/web/components/ui/SelectPopover.tsx
+|   |-- sidenavigation  component  src/app/web/components/SideNavigation.tsx  SideNavigation
+|   |-- sourcequestionproperty  component  src/features/decisions/web/components/SourceQuestionProperty.tsx  SourceQuestionProperty
+|   |-- sparkline  component  src/shared/web/components/charts/Sparkline.tsx
+|   |-- stackedbar  component  src/shared/web/components/charts/StackedBar.tsx
+|   |-- stackedmatrixchart  component  src/shared/web/components/charts/StackedMatrixChart.tsx
+|   |-- statisticssections  component  src/features/statistics/web/components/StatisticsSections.tsx
+|   |-- statusmark  component  src/features/tasks/web/components/StatusMark.tsx  StatusMark
+|   |-- storeddate  component  src/shared/web/components/StoredDate.tsx  StoredDate
+|   |-- subtaskcontrols  component  src/features/tasks/web/components/SubtaskControls.tsx
+|   |-- subtasktree  component  src/features/tasks/web/components/SubtaskTree.tsx  SubtaskTree
+|   |-- successtoast  component  src/shared/web/components/SuccessToast.tsx  SuccessToast
+|   |-- superprojecttasksview  component  src/features/workspaces/web/components/SuperprojectTasksView.tsx  SuperprojectTasksView
+|   |-- task-filters  component  src/features/tasks/web/lib/task-filters.ts
+|   |-- task-id-links  component  src/features/tasks/web/utils/task-id-links.ts
+|   |-- task-motion  component  src/features/tasks/web/lib/task-motion.ts
+|   |-- task-nesting  component  src/features/tasks/web/lib/task-nesting.ts
+|   |-- task-view  component  src/features/tasks/web/lib/task-view.ts
+|   |-- taskbranch  component  src/features/tasks/web/components/TaskBranch.tsx  TaskBranch
+|   |-- taskcard  component  src/features/tasks/web/components/TaskCard.tsx  TaskCard
+|   |-- taskcolumn  component  src/features/tasks/web/components/TaskColumn.tsx  TaskColumn
+|   |-- taskdetails  component  src/features/tasks/web/components/TaskDetails.tsx  TaskDetails
+|   |-- taskfilelist  component  src/features/tasks/web/components/TaskFileList.tsx
+|   |-- taskfileviewer  component  src/features/tasks/web/components/TaskFileViewer.tsx  TaskFileViewer
+|   |-- taskfilterpanel  component  src/features/tasks/web/components/TaskFilterPanel.tsx
+|   |-- taskflowview  component  src/features/tasks/web/components/TaskFlowView.tsx  TaskFlowView
+|   |-- taskidindexcontext  component  src/features/tasks/web/contexts/TaskIdIndexContext.tsx
+|   |-- tasklastchange  component  src/features/tasks/web/components/TaskLastChange.tsx  TaskLastChange
+|   |-- tasklink  component  src/features/tasks/web/components/TaskLink.tsx
+|   |-- tasklist  component  src/features/tasks/web/components/TaskList.tsx
+|   |-- taskmotion  component  src/features/tasks/web/components/TaskMotion.tsx  TaskMotion
+|   |-- taskpagelayout  component  src/features/tasks/web/components/TaskPageLayout.tsx
+|   |-- taskproperties  component  src/features/tasks/web/components/TaskProperties.tsx
+|   |-- taskquestions  component  src/features/tasks/web/components/TaskQuestions.tsx  TaskQuestions
+|   |-- taskreferences  component  src/features/tasks/web/components/TaskReferences.tsx  TaskReferences
+|   |-- taskroutenotice  component  src/features/tasks/web/components/TaskRouteNotice.tsx  TaskRouteNotice
+|   |-- tasksections  component  src/features/tasks/web/components/TaskSections.tsx
+|   |-- tasksession  component  src/features/tasks/web/components/TaskSession.tsx  TaskSession
+|   |-- taskspage  component  src/features/tasks/web/components/TasksPage.tsx  TasksPage
+|   |-- tasktags  component  src/features/tasks/web/components/TaskTags.tsx  TaskTags
+|   |-- tasktoolbar  component  src/features/tasks/web/components/TaskToolbar.tsx
+|   |-- themecontext  component  src/shared/web/contexts/ThemeContext.tsx
+|   |-- themetoggle  component  src/shared/web/components/ThemeToggle.tsx  ThemeToggle
+|   |-- treemap-layout  component  src/shared/web/components/charts/treemap-layout.ts
+|   |-- treemapchart  component  src/shared/web/components/charts/TreemapChart.tsx
+|   |-- trendcombochart  component  src/shared/web/components/charts/TrendComboChart.tsx
+|   |-- ui-index  component  src/shared/web/components/ui/index.ts
+|   |-- urlhelpers  component  src/shared/web/utils/urlHelpers.ts
+|   |-- use-lane-mode  component  src/features/milestones/web/lib/use-lane-mode.ts  useLaneMode
+|   |-- use-milestone-lanes  component  src/features/milestones/web/lib/use-milestone-lanes.ts  useMilestoneLanes
+|   |-- use-task-text-search  component  src/features/tasks/web/hooks/use-task-text-search.ts  useTaskTextSearch
+|   |-- use-workspace-milestones  component  src/features/workspaces/web/lib/use-workspace-milestones.ts  useWorkspaceMilestones
+|   |-- usebrowserconnection  component  src/app/web/hooks/useBrowserConnection.ts  useBrowserConnection
+|   |-- usedependencycleanupnotice  component  src/features/tasks/web/hooks/useDependencyCleanupNotice.tsx
+|   |-- uselinkexitguard  component  src/shared/web/hooks/useLinkExitGuard.ts
+|   |-- usemilestoneactions  component  src/features/milestones/web/hooks/useMilestoneActions.tsx
+|   |-- useoutsidedismiss  component  src/shared/web/hooks/useOutsideDismiss.ts  useOutsideDismiss
+|   |-- useprojectsearches  component  src/features/search/web/hooks/useProjectSearches.ts
+|   |-- utils-milestones  component  src/features/milestones/web/utils/milestones.ts
+|   |-- utils-version  component  src/shared/web/utils/version.ts  getWebVersion
+|   |-- vi  component  src/shared/web/i18n/locales/vi.ts  vi
+|   |-- workspace-milestones  component  src/features/workspaces/web/lib/workspace-milestones.ts
+|   |-- workspace-overview  component  src/features/workspaces/web/lib/workspace-overview.ts
+|   |-- workspaceboard  component  src/features/workspaces/web/components/WorkspaceBoard.tsx  WorkspaceBoard
+|   |-- workspacecontext  component  src/features/workspaces/web/contexts/WorkspaceContext.tsx
+|   |-- workspacemilestones  component  src/features/workspaces/web/components/WorkspaceMilestones.tsx  WorkspaceMilestones
+|   |-- workspacenavigation  component  src/features/workspaces/web/components/WorkspaceNavigation.tsx  WorkspaceNavigation
+|   |-- workspaceoverview  component  src/features/workspaces/web/components/WorkspaceOverview.tsx  WorkspaceOverview
+|   |-- workspacepage  component  src/features/workspaces/web/components/WorkspacePage.tsx  WorkspacePage
+|   |-- workspacerecords  component  src/features/workspaces/web/components/WorkspaceRecords.tsx  WorkspaceRecords
+|   |-- workspacesetup  component  src/features/workspaces/web/components/WorkspaceSetup.tsx  WorkspaceSetup
+|   `-- zh-cn  component  src/shared/web/i18n/locales/zh-CN.ts  zhCN
+|-- acceptance-criteria  component  src/features/tasks/domain/acceptance-criteria.ts
+|-- app-devkit  component  src/app/devkit.ts
+|-- app-info  component  src/shared/app-info.ts  getPackageName
+|-- app-init  component  src/app/init.ts
+|-- architecture-snapshot  component  src/features/architecture/services/architecture-snapshot.ts  architectureSnapshot
+|-- archived-task-move  component  src/features/tasks/domain/archived-task-move.ts
+|-- assets  component  src/infrastructure/storage/assets.ts
+|-- assignee  component  src/features/tasks/domain/assignee.ts  normalizeAssignee
+|-- board-moves  component  src/features/tasks/services/board-moves.ts
+|-- branch-watch  component  src/infrastructure/git/branch-watch.ts  BranchWatch
+|-- browser-host  component  src/shared/browser-host.ts
+|-- browser-loading-state  component  src/shared/browser-loading-state.ts
+|-- browser-session  component  src/shared/web/lib/browser-session.ts
+|-- browser-snapshot  component  src/features/export/web/lib/browser-snapshot.ts
+|-- cleanup-age  component  src/features/tasks/domain/cleanup-age.ts  CLEANUP_AGE_OPTIONS
+|-- config-schema  component  src/features/settings/domain/config-schema.ts
+|-- config-serialization  component  src/infrastructure/storage/config-serialization.ts
+|-- config-watcher  component  src/infrastructure/cache/config-watcher.ts
+|-- constants-index  component  src/shared/constants/index.ts
+|-- content-changes  component  src/features/records/domain/content-changes.ts
+|-- content-reader  component  src/infrastructure/storage/content-reader.ts
+|-- content-store  component  src/infrastructure/cache/content-store.ts
+|-- decision-id  component  src/features/decisions/domain/decision-id.ts
+|-- decision-input  component  src/features/decisions/domain/decision-input.ts  assertDecisionInput
+|-- decision-lifecycle  component  src/features/decisions/domain/decision-lifecycle.ts
+|-- decision-source-question  component  src/features/decisions/domain/decision-source-question.ts
+|-- decision-status  component  src/features/decisions/domain/decision-status.ts  getDecisionStatusValues
+|-- decisions  component  src/features/decisions/types/decisions.ts
+|-- dependency-graph  component  src/features/tasks/domain/dependency-graph.ts
+|-- devkit-directory  component  src/infrastructure/storage/devkit-directory.ts
+|-- directory-watcher  component  src/infrastructure/cache/directory-watcher.ts
+|-- document-adoption  component  src/features/documents/services/document-adoption.ts
+|-- document-file  component  src/infrastructure/markdown/document-file.ts
+|-- document-id  component  src/features/documents/domain/document-id.ts
+|-- document-lifecycle  component  src/features/documents/domain/document-lifecycle.ts
+|-- document-path  component  src/features/documents/domain/document-path.ts
+|-- document-title  component  src/infrastructure/markdown/document-title.ts
+|-- documents  component  src/features/documents/types/documents.ts
+|-- domain-overview  component  src/features/overview/domain/overview.ts
+|-- domain-statistics  component  src/features/statistics/domain/statistics.ts
+|-- domain-task-comment  component  src/features/tasks/domain/task-comment.ts  commentInputError
+|-- domain-task-flow  component  src/features/tasks/domain/task-flow.ts
+|-- domain-task-lifecycle  component  src/features/tasks/domain/task-lifecycle.ts
+|-- domain-task-links  component  src/features/tasks/domain/task-links.ts
+|-- domain-task-questions  component  src/features/tasks/domain/task-questions.ts
+|-- due-date  component  src/features/tasks/domain/due-date.ts  normalizeDueDate
+|-- duplicate-detection  component  src/features/records/domain/duplicate-detection.ts
+|-- duplicate-task-repair  component  src/features/tasks/services/duplicate-task-repair.ts
+|-- editor  component  src/infrastructure/system/editor.ts
+|-- entity-id  component  src/shared/entity-id.ts
+|-- external-storage  component  shared/external-storage.ts
+|-- find-devkit-root  component  src/infrastructure/storage/find-devkit-root.ts
+|-- frontmatter  component  src/infrastructure/markdown/frontmatter.ts
+|-- git  component  shared/git.ts
+|-- git-operations  component  src/infrastructure/git/operations.ts
+|-- github-file-url  component  src/shared/github-file-url.ts  buildGitHubFileUrl
+|-- groma  component  src/features/architecture/types/groma.ts
+|-- label-filter  component  src/shared/label-filter.ts
+|-- lib-workspace  component  src/features/workspaces/web/lib/workspace.ts
+|-- list-values  component  src/shared/list-values.ts
+|-- list-window  component  src/shared/list-window.ts
+|-- markdown-task-questions  component  src/infrastructure/markdown/task-questions.ts
+|-- milestone-filter  component  src/features/milestones/domain/milestone-filter.ts
+|-- milestone-lanes  component  src/features/milestones/domain/milestone-lanes.ts
+|-- milestone-lifecycle  component  src/features/milestones/domain/milestone-lifecycle.ts
+|-- milestone-links  component  src/features/milestones/domain/milestone-links.ts
+|-- milestone-progress  component  src/features/milestones/services/milestone-progress.ts
+|-- milestone-projects  component  src/features/milestones/domain/milestone-projects.ts
+|-- modified-files  component  src/features/tasks/domain/modified-files.ts
+|-- mutation-state  component  src/features/records/domain/mutation-state.ts
+|-- parse-config  component  src/infrastructure/storage/parse-config.ts
+|-- parser  component  src/infrastructure/markdown/parser.ts
+|-- path-within  component  src/shared/path-within.ts  isWithin
+|-- prefix-config  component  src/features/settings/domain/prefix-config.ts
+|-- priority-config  component  src/features/settings/domain/priority-config.ts
+|-- project-list-queries  component  src/features/records/services/project-list-queries.ts
+|-- project-storage  component  src/app/project-storage.ts
+|-- readiness  component  src/features/tasks/domain/readiness.ts
+|-- record-backlinks  component  src/features/records/domain/record-backlinks.ts  computeRecordBacklinks
+|-- record-history  component  src/infrastructure/storage/record-history.ts
+|-- record-ids  component  src/infrastructure/storage/record-ids.ts
+|-- record-links  component  src/features/records/domain/record-links.ts
+|-- record-locks  component  src/infrastructure/storage/record-locks.ts
+|-- record-reader  component  src/infrastructure/git/record-reader.ts
+|-- record-reference  component  src/features/records/domain/record-reference.ts
+|-- records  component  src/features/records/types/records.ts
+|-- refresh  component  src/infrastructure/git/refresh.ts
+|-- reorder  component  src/features/tasks/domain/reorder.ts
+|-- replace-record  component  src/infrastructure/storage/replace-record.ts
+|-- repository-roots  component  src/infrastructure/storage/repository-roots.ts  RepositoryRoots
+|-- revision  component  src/shared/revision.ts
+|-- runtime-cwd  component  src/infrastructure/system/runtime-cwd.ts
+|-- search-filters  component  src/features/search/domain/search-filters.ts
+|-- search-service  component  src/features/search/services/search-service.ts
+|-- section-titles  component  src/infrastructure/markdown/section-titles.ts
+|-- serializer  component  src/infrastructure/markdown/serializer.ts
+|-- services-external  component  src/features/workspaces/services/external.ts
+|-- services-workspace  component  src/features/workspaces/services/workspace.ts
+|-- setup  component  src/features/workspaces/services/setup.ts
+|-- stable-read  component  src/infrastructure/storage/stable-read.ts
+|-- statistics-distributions  component  src/features/statistics/domain/statistics-distributions.ts
+|-- statistics-model  component  src/features/statistics/domain/statistics-model.ts
+|-- statistics-portfolio  component  src/features/statistics/domain/statistics-portfolio.ts
+|-- statistics-rigor  component  src/features/statistics/domain/statistics-rigor.ts
+|-- statistics-tasks  component  src/features/statistics/domain/statistics-tasks.ts
+|-- statistics-time  component  src/features/statistics/domain/statistics-time.ts
+|-- status  component  src/shared/status.ts
+|-- status-callback  component  src/features/tasks/domain/status-callback.ts
+|-- status-filter  component  src/shared/status-filter.ts
+|-- storage-operations  component  src/infrastructure/storage/operations.ts
+|-- storage-transfer  component  src/infrastructure/storage/storage-transfer.ts
+|-- storage-workspace  component  src/infrastructure/storage/workspace.ts
+|-- structured-sections  component  src/infrastructure/markdown/structured-sections.ts
+|-- subproject-tree  component  src/features/workspaces/domain/subproject-tree.ts
+|-- superproject-queries  component  src/features/workspaces/services/superproject-queries.ts
+|-- task-body  component  src/infrastructure/markdown/task-body.ts
+|-- task-builders  component  src/features/tasks/domain/task-builders.ts
+|-- task-completion  component  src/features/tasks/domain/task-completion.ts
+|-- task-detail  component  src/features/tasks/domain/task-detail.ts
+|-- task-errors  component  src/features/tasks/domain/task-errors.ts
+|-- task-fields  component  src/features/tasks/domain/task-fields.ts
+|-- task-id  component  src/features/tasks/domain/task-id.ts
+|-- task-id-search  component  src/features/tasks/domain/task-id-search.ts  createTaskIdSearchVariants
+|-- task-identity-index  component  src/features/tasks/domain/task-identity-index.ts
+|-- task-loader  component  src/features/tasks/services/task-loader.ts
+|-- task-path  component  src/features/tasks/domain/task-path.ts
+|-- task-record-index  component  src/features/tasks/domain/task-record-index.ts
+|-- task-references  component  src/features/tasks/domain/task-references.ts
+|-- task-search  component  src/features/tasks/domain/task-search.ts
+|-- task-sorting  component  src/features/tasks/domain/task-sorting.ts
+|-- task-subtasks  component  src/features/tasks/domain/task-subtasks.ts
+|-- task-type-config  component  src/features/tasks/domain/task-type-config.ts
+|-- task-update  component  src/features/tasks/services/task-update.ts
+|-- task-updated-date  component  src/features/tasks/domain/task-updated-date.ts  upsertTaskUpdatedDate
+|-- task-watcher  component  src/infrastructure/cache/task-watcher.ts
+|-- tasks  component  src/features/tasks/types/tasks.ts
+|-- terminal-status  component  src/shared/terminal-status.ts
+|-- text  component  shared/text.ts
+|-- types-index  component  src/shared/types/index.ts
+|-- types-milestones  component  src/features/milestones/types/milestones.ts
+|-- types-search  component  src/features/search/types/search.ts
+|-- types-settings  component  src/features/settings/types/settings.ts
+|-- upgrade-v1  component  src/app/upgrade-v1.ts
+|-- utc-date-display  component  src/shared/utc-date-display.ts
+|-- utc-timestamp  component  src/shared/utc-timestamp.ts
+|-- workflow-history  component  src/features/tasks/domain/workflow-history.ts
+|-- workspace-board  component  src/features/workspaces/domain/workspace-board.ts
+|-- workspace-milestone-filter  component  src/features/workspaces/domain/workspace-milestone-filter.ts
+|-- workspace-milestone-lanes  component  src/features/workspaces/domain/workspace-milestone-lanes.ts
+`-- write-record  component  src/infrastructure/storage/write-record.ts
+
+Observed relationships
+
+config-watcher -> content-store  Invokes supplied callback: onConfigChanged
+config-watcher -> watch-project-records  Invokes supplied callback: onConfigChanged
+directory-watcher -> content-store  Invokes supplied callbacks: current, enqueue
+filter-popup -> confirm-popup  Invokes supplied callback: onDismiss
+filter-popup -> question-decision  Invokes supplied callbacks: onDismiss, onHelpClick
+filter-popup -> splash-popup  Invokes supplied callback: onDismiss
+filter-popup -> task-architecture  Invokes supplied callback: onDismiss
+filter-popup -> task-composer  Invokes supplied callback: onDismiss
+filter-popup -> text-popup  Invokes supplied callback: onDismiss
+filter-popup -> text-prompt-popup  Invokes supplied callbacks: onDismiss, onHelpClick
+filter-popup -> tui-task-comment  Invokes supplied callbacks: onDismiss, onHelpClick
+filter-popup -> tui-task-flow  Invokes supplied callbacks: onDismiss, onHelpClick
+filter-popup -> tui-task-questions  Invokes supplied callbacks: onDismiss, onHelpClick
+splash-popup -> app-shell  Invokes supplied callback: onClose
+statistics-loader -> statistics-tui  Invokes supplied callback: progressCallback
+task-composer -> drafts-view  Invokes supplied callback: persist
+task-composer -> overview-view  Invokes supplied callback: persist
+task-composer -> task-viewer-with-search  Invokes supplied callback: persist
+task-viewer-with-search -> app-shell  Invokes supplied callbacks: onFilterChange, onQuit, onTaskChange, subscribeUpdates
+task-viewer-with-search -> tui-board  Invokes supplied callback: onDismiss
+tui-board -> app-shell  Invokes supplied callbacks: createTask, onFilterChange, onTaskSelect, subscribeUpdates
+workspace-board-view -> app-shell  Invokes supplied callback: onMilestoneModeChange
+
+1 system, 2 containers, 490 components, 22 observed relationships

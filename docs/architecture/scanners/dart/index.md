@@ -11,9 +11,7 @@ devkit architecture plugin add @groma/scanner-dart
 The package contains Dart analyzer 14.8.0 compiled with Dart SDK 3.14.5 into a
 standalone executable. Scanning requires no installed Dart or Flutter SDK,
 project dependencies, package download, `pub get`, build or code generation.
-The package passed [fresh-checkout fixture checks](https://github.com/MrLesk/groma.md/actions/runs/38817786034)
-on Linux and Windows x64/ARM64 and macOS ARM64. Real-project qualification is
-from macOS ARM64.
+See the [fresh-checkout validation](../fresh-checkout-validation.md) for the package test procedure.
 
 ## Inputs and source structure
 

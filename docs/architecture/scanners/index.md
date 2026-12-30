@@ -1,6 +1,6 @@
 # Scanners
 
-See [building scanner packages](../../development/DEVELOPMENT.md#building-scanner-packages) to build and install a local package. Paths in upstream validation notes are relative to `engines/groma/` unless specified. Run scanner package scripts in `engines/groma/plugins/`.
+See [building scanner packages](../../development/DEVELOPMENT.md#building-scanner-packages) to build and install a local package. Paths in scanner validation notes are relative to `engines/groma/` unless specified. Run scanner package scripts in `engines/groma/plugins/`.
 
 `devkit architecture scan` loads explicitly configured scanner modules through one registry. It collects every complete language
 observation before core writes architecture Markdown. Missing or failed scanners do not block successful observations. Their saved
@@ -80,8 +80,9 @@ Optional modules are enabled only through `config.json` in the selected
 `devkit architecture plugin list` derives found and missing package availability without executing scanner code.
 `devkit architecture scanner check` checks source inputs and scanner-owned tools.
 Setup, `plugin add`, `plugin update`, `plugin install`, and Restore in `devkit browser`
-can download packages. [Automatic scanner updates](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/config.md#automatic-scanner-updates)
-are enabled by default and download compatible releases in the background.
+can download packages. Background updates require `"automaticUpdates": true`
+in the project configuration and apply only to installed npm scanners.
+A scanner installed from a local directory continues to use that directory.
 
 ## Fresh checkouts
 
@@ -237,9 +238,9 @@ authored relationships remain intact.
 
 ## Relationship inference design
 
-The [inference design](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md) records the accepted
+The [inference design](evidence.md#relationship-inference) records the accepted
 direction for deriving architecture relationships from temporary scanner facts.
-[Architecture findings](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md) record duplicated and
+[Architecture findings](evidence.md#compared-operations) record duplicated and
 similar operations as review questions, not map collaborations.
 [Scanner evidence](evidence.md) defines the language-neutral semantics and
 verified examples. Core writes selected derived interactions in Markdown; it

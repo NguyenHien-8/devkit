@@ -42,10 +42,10 @@
 
 ### Changed
 
-- Established independent versioning, configuration, documentation and build workflows while retaining upstream attribution, licensing and compatibility. Core and the engine share common functionality.
+- Established independent versioning, configuration, documentation and build workflows while preserving compatibility. Core and the engine share common functionality.
 
 ### Removed
 
-- Removed inherited backlog history from the active project records.
+- Removed inherited task history from DevKit's active project records.
 
 [Installation and usage](https://github.com/NguyenHien-8/devkit/blob/v1.0.0/README.md) · [Development guide at release](https://github.com/NguyenHien-8/devkit/blob/v1.0.0/DEVELOPMENT.md)

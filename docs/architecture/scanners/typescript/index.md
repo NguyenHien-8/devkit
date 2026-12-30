@@ -2,6 +2,8 @@
 
 The TypeScript scanner reports supported `.ts` and `.tsx` files without requiring DevKit comments, IDs, or types in application code.
 
+See the [DevKit observation](observation-devkit.txt) for an example of source ownership and inferred callbacks.
+
 The package declares the default [include and exclude lists](../index.md#selecting-source-files). It includes `**/*.ts` and `**/*.tsx` sources, `**/tsconfig*.json` configs, and the `package.json`, HTML, `angular.json`, `project.json` and `nx.json` files the entry reader reads. It excludes `.test` and `.spec` files, the root `test` folder, and `node_modules`, `dist`, `build` and `coverage` folders. The scanner reads only the files DevKit hands it: sources, configs and manifests alike. Declaration files (`.d.ts`) only describe types, so they are never sources. The compiler resolves used imports, including aliases and package exports, to selected repository source. External dependencies do not become source entries.
 
 Every named `package.json` among the scanner's files is a workspace package. A bare import of one resolves to its source without `node_modules`: the compiler tries the targets its `exports` name, else its `types`, `typings` and `main`, in TypeScript's order, and a target under the `outDir` of a config that states both `outDir` and `rootDir` counts as the same path under `rootDir`. An import whose targets name no file, or whose name two packages share, stays unresolved; an identical key in a config's own `paths` wins, and a manifest that is not JSON names no package. Each file's imports come from the program of the config that owns it, so a package's own path aliases resolve as its config states. An entry declared on build output, such as a package `bin` or a `node dist/main.js` script, attaches to the source file the same mapping finds.
@@ -34,7 +36,7 @@ arguments and parameter forwarding identify supplied named callbacks. Unknown
 values, unsupported member origins, and bounded paths remain unresolved.
 
 The scanner reports [shared operation evidence](../evidence.md), not C4
-relationships. Core owns the [supplied-operation rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md#current-inference-rule)
+relationships. Core owns the [supplied-operation rule](../evidence.md#supplied-operations)
 and writes selected interactions. Direct call evidence is not automatically
 selected. Jelly was compared offline and is not required to run this scanner.
 
@@ -44,7 +46,7 @@ a package manifest, refreshes the scanner as a source edit does.
 ## Compared operations
 
 `devkit architecture lint` and scan findings compare TypeScript operations under the
-[shared rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md#compared-operations). The scanner
+[shared rule](../evidence.md#compared-operations). The scanner
 attaches a source range and body tokens to:
 
 - function declarations and named function expressions;

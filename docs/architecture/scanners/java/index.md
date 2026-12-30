@@ -248,7 +248,7 @@ known. The causes are:
 
 A blocker never takes a request certainly, and competes with the routes a
 request reaches as the
-[HTTP request rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md#http-requests) describes.
+[HTTP request rule](../evidence.md#http-requests) describes.
 
 Nothing is reported for functional WebFlux, Javalin or Helidon routes, a JAX-RS `@Path`
 interface whose implementing class carries no annotation of its own, a mapping
@@ -301,7 +301,7 @@ The [producer checklist](../evidence.md#producer-checklist) for Java:
 ## Compared operations
 
 `devkit architecture lint` and scan findings compare Java operations under the
-[shared rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md#compared-operations). The scanner
+[shared rule](../evidence.md#compared-operations). The scanner
 attaches a source range and body tokens to every method and constructor with a
 body, including the methods of a local class.
 

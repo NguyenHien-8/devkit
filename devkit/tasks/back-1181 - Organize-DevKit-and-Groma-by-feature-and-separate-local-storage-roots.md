@@ -5,10 +5,10 @@ status: Done
 assignee:
   - '@codex'
 created_date: '2026-12-29T02:58:56Z'
-updated_date: '2026-12-29T03:48:33Z'
+updated_date: '2026-12-29T23:58:22Z'
 field_updated_at:
-  content: '2026-12-29T03:48:33.432Z'
   status: '2026-12-29T03:48:33.430Z'
+  content: '2026-12-29T23:58:22.379Z'
 labels: []
 dependencies: []
 references:
@@ -550,7 +550,6 @@ modified_files:
   - groma/systems/devkit-md/containers/devkit-cli/components/groma-site.md
   - groma/systems/devkit-md/containers/devkit-cli/components/groma-terminal.md
   - groma/systems/devkit-md/containers/devkit-cli/components/groma-work.md
-  - groma/systems/devkit-md/containers/devkit-cli/components/groma.md
   - groma/systems/devkit-md/containers/devkit-cli/components/markdown.md
   - groma/systems/devkit-md/containers/devkit-cli/components/milestones.md
   - groma/systems/devkit-md/containers/devkit-cli/components/output-formats.md
@@ -619,7 +618,6 @@ modified_files:
   - scripts/run-tui-interactive-tests.sh
   - scripts/smoke-compiled-build.ts
   - scripts/smoke-parallel-task-locking.sh
-  - scripts/sync-architecture.ts
   - scripts/update-nix.test.cjs
   - shared/favicon.png
   - shared/markdown.ts
@@ -1272,6 +1270,7 @@ modified_files:
   - tests/core/worktree-refresh.test.ts
   - tests/core/worktree-task-id-allocation.test.ts
   - tsconfig.json
+  - groma/systems/devkit-md/containers/devkit-cli/components/devkit.md
 ordinal: 719000
 workflow_history:
   - at: '2026-12-29T02:58:58Z'
@@ -1292,7 +1291,7 @@ Prepare DevKit v1.1.0 for future filesystem storage while keeping the current Ma
 <!-- AC:BEGIN -->
 - [x] #1 Core and embedded engine have explicit feature ownership and dependency direction.
 - [x] #2 Local storage distinguishes project, repository and data roots without migrating records.
-- [x] #3 Map, docs, test discovery and packaging track the new layout and preserve upstream contracts.
+- [x] #3 Map, docs, test discovery and packaging track the new layout and preserve scanner contracts.
 - [x] #4 Verify regression suites, interactive TUI, static export and local executable with unavailable targets recorded.
 <!-- AC:END -->
 
@@ -1306,7 +1305,7 @@ Prepare DevKit v1.1.0 for future filesystem storage while keeping the current Ma
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Move Core and engine implementations into the requested app, features, infrastructure and shared directories. Keep workspace package entrypoints stable and map upstream test imports deterministically. 2. Extract CLI registration, record services, storage roots, lock and watcher responsibilities. Preserve the existing Core API and local filesystem semantics. 3. Update app integration, test discovery, packaging and documentation. Reconcile the map through architecture commands. 4. Verify types, lint, regression profiles, build and smoke tests. Review the diff and commit and push only the feature branch.
+1. Move Core and engine implementations into the requested app, features, infrastructure and shared directories. Keep workspace package entrypoints stable and map engine test imports deterministically. 2. Extract CLI registration, record services, storage roots, lock and watcher responsibilities. Preserve the existing Core API and local filesystem semantics. 3. Update app integration, test discovery, packaging and documentation. Reconcile the map through architecture commands. 4. Verify types, lint, regression profiles, build and smoke tests. Review the diff and commit and push only the feature branch.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -1318,5 +1317,5 @@ Both code reviews completed. Checked the final dependency graph across 924 modul
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Organized Core and Groma by feature. Split command registration, API routes, task updates, board moves, local storage resolution, locking, atomic writes and watcher handling. Kept local Markdown and Git semantics and the pinned scanner and OKF contracts. Types, lint, upstream sync, exports, Nix lock comparison and Windows and Linux x64 standalone smoke checks passed. The Linux full profile passed 156 engine, 2026 Core and 328 DOM tests with one platform skip. Windows passed 641 platform tests with 35 skips. Compiled TUI, parallel locking and archive-link checks passed. Native macOS and ARM64 runs and a Nix flake build were unavailable.
+Organized Core and Groma by feature. Split command registration, API routes, task updates, board moves, local storage resolution, locking, atomic writes and watcher handling. Kept local Markdown and Git semantics and the pinned scanner and OKF contracts. Types, lint, exports, Nix lock comparison and Windows and Linux x64 standalone smoke checks passed. The Linux full profile passed 156 engine, 2026 Core and 328 DOM tests with one platform skip. Windows passed 641 platform tests with 35 skips. Compiled TUI, parallel locking and archive-link checks passed. Native macOS and ARM64 runs and a Nix flake build were unavailable.
 <!-- SECTION:FINAL_SUMMARY:END -->

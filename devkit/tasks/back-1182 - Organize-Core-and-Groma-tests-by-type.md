@@ -5,10 +5,10 @@ status: Done
 assignee:
   - '@codex'
 created_date: '2026-12-29T04:21:45Z'
-updated_date: '2026-12-29T04:30:43Z'
+updated_date: '2026-12-29T23:36:04Z'
 field_updated_at:
-  content: '2026-12-29T04:30:43.277Z'
   status: '2026-12-29T04:30:43.277Z'
+  content: '2026-12-29T23:36:04.878Z'
 labels: []
 dependencies: []
 modified_files:
@@ -54,7 +54,6 @@ modified_files:
   - package.json
   - scripts/run-ci-tests.ts
   - scripts/run-tui-interactive-tests.sh
-  - scripts/sync-architecture.ts
   - src/app/cli/json-output.ts
   - tests/core/api/server-assets.test.ts
   - tests/core/api/server-browser-open.test.ts
@@ -205,13 +204,13 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Group the two test trees by test type and keep all existing commands, fixtures, discovery and upstream checks working on main.
+Group the two test trees by test type and keep all existing commands, fixtures, discovery and regression checks working on main.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Both test modules group suites by test type and separate shared helpers.
-- [x] #2 Imports, fixtures, runners, map and upstream sync refer to the correct paths.
+- [x] #2 Imports, fixtures, runners and map refer to the correct paths.
 - [x] #3 Run type checks, lint, regression tests and standalone build before pushing main.
 <!-- AC:END -->
 
@@ -231,11 +230,11 @@ Inventory suites and path dependencies. Move tests within each module and synchr
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-All 128 Core and 34 engine suites remain discoverable. Checked configured files against the original platform, DOM, terminal and archive test selections and verified the pinned scanner manifests and six upstream suites. Architecture lint reported no drift.
+All 128 Core and 34 engine suites remain discoverable. Checked configured files against the original platform, DOM, terminal and archive test selections and verified the pinned scanner manifests and six regression suites. Architecture lint reported no drift.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Grouped suites by type within Core and Groma and moved shared setup to support. Updated imports, fixtures, preloads, runners, upstream mapping and documentation. Type checks, lint and Linux and Windows x64 builds and smoke tests passed. The full Linux run passed 156 engine, 2023 Core and 328 DOM tests with one platform skip and three failures. Fixed two dynamic imports and added the missing ssh-keygen executable to the temporary container. Both affected files passed on rerun, all 130 tests. Compiled Linux TUI passed 13 tests. Windows passed 59 filesystem tests and four archive link tests.
+Grouped suites by type within Core and Groma and moved shared setup to support. Updated imports, fixtures, preloads, runners and documentation. Type checks, lint and Linux and Windows x64 builds and smoke tests passed. The full Linux run passed 156 engine, 2023 Core and 328 DOM tests with one platform skip and three failures. Fixed two dynamic imports and added the missing ssh-keygen executable to the temporary container. Both affected files passed on rerun, all 130 tests. Compiled Linux TUI passed 13 tests. Windows passed 59 filesystem tests and four archive link tests.
 <!-- SECTION:FINAL_SUMMARY:END -->

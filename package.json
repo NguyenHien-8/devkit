@@ -113,9 +113,6 @@
     "js-yaml": "4.3.3"
   },
   "private": true,
-  "contributors": [
-    "Alex Gavrilescu"
-  ],
   "workspaces": [
     "engines/groma",
     "engines/groma/packages/*"

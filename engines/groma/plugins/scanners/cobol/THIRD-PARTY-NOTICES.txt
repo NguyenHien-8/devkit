@@ -13,8 +13,8 @@ Release:
 https://github.com/eclipse-che4z/che-che4z-lsp-for-cobol/releases/tag/2.6.0
 
 The bundled Java runtime retains the build JDK's legal directory and license
-files. Groma's adapter and worker source are distributed under the repository's
-MIT license. The bundled @groma/scanner contract is covered by that license.
+files. DevKit's adapter and worker source are distributed under the repository's
+AGPL-3.0 license. The bundled @groma/scanner contract is covered by that license.
 
 Security modification: Groma removes the engine's embedded Logback 1.3.16 and
 SLF4J 2.0.9 classes, service-provider entry and Maven metadata. The package ships

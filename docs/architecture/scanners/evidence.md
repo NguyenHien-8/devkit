@@ -7,7 +7,7 @@ their need.
 
 The accepted direction is that scanners produce temporary source facts and
 core derives architecture boundaries and relationships. Relationship selection belongs in
-[Deriving architecture relationships](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md), shared
+[Deriving architecture relationships](#relationship-inference), shared
 by every language plugin.
 
 ## Boundary for plugin authors
@@ -138,7 +138,7 @@ parsed for architecture meaning. The executable fields are specified in the
 [plugin guide](creating-a-plugin.md). Core
 must not infer semantics by parsing a compiler's symbol name. Evidence IDs are
 not architecture IDs, and the analysis records do not become durable concepts.
-Core may compare body tokens as [architecture findings](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md).
+Core may compare body tokens as [architecture findings](#compared-operations).
 That comparison is not a relationship and not a required refactor.
 
 The following facts require later examples before joining the shared exchange:
@@ -159,6 +159,37 @@ This is an introduction order, not a requirement that every plugin implement
 every analysis. Unsupported evidence must not be represented as proof of
 absence. The first contract should serve the first example, rather than encode
 all possible languages and frameworks in advance.
+
+## Relationship inference
+
+DevKit combines evidence from the selected scanners and resolves source ownership
+before [deriving relationships](../../../engines/groma/src/features/relationships/relationship-inference.ts).
+Derived rows are observations. A direct call, a type reference or an unresolved
+binding alone cannot establish a relationship.
+
+### Supplied operations
+
+A named callback must have a concrete binding and a fully resolved set of targets.
+The caller must have a known owner. All targets must belong to one other known
+owner. DevKit groups callback names and scanner IDs by directed file pair.
+The [React example](react/validation.md) shows this rule in a DevKit project.
+
+### HTTP requests
+
+DevKit [matches requests to endpoints](../../../engines/groma/src/features/relationships/http-relationships.ts)
+by method and path across scanner observations. A request needs a known method
+and no unknown path segments. A configured base requires a literal first segment.
+After route precedence and ambiguity checks, one provider file must remain.
+Both files must have known, distinct owners. The relationship runs from the
+requesting file to the serving file.
+
+### Compared operations
+
+[Architecture findings](../../../engines/groma/src/features/validation/architecture-findings.ts)
+flag possible duplication for review. Each operation needs a source range and
+at least eight normalized body tokens for an exact comparison. Near-duplicate
+candidates need at least 24 tokens per body. Similarity alone creates no map
+relationship and requires no automatic change.
 
 ## Overlapping observations
 
@@ -206,7 +237,7 @@ contract; framework extraction has its own scanner fixture.
 A scanner that recognizes its ecosystem's routing and HTTP clients reports
 the endpoints the application serves and the requests it sends. It never
 refers to another scanner. Core joins the facts of every observation with the
-[HTTP request rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md#http-requests).
+[HTTP request rule](#http-requests).
 
 An **endpoint** is a method, a path, and the operation that handles it. Only a
 server handler that answers HTTP requests is an endpoint. A client-side router
@@ -236,7 +267,7 @@ of the route is dropped. A constrained segment is never widened to a plain one
 and its endpoint is never omitted: widening lets a request the application
 rejects reach the endpoint, and omitting it lets another file's route take the
 requests it serves. The
-[HTTP request rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md#http-requests) states how core
+[HTTP request rule](#http-requests) states how core
 matches constrained segments.
 
 A router that tries routes in the order they were registered and takes the
@@ -248,7 +279,7 @@ registration sequence. A smaller position is tried first. Endpoints whose
 relative order the scanner cannot prove share one position, so one position for
 every endpoint of an application is always safe. A router that prefers the most
 specific route omits `order`. The
-[HTTP request rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md#http-requests) states how core
+[HTTP request rule](#http-requests) states how core
 ranks by position.
 
 An endpoint declared by file location uses the same shape. The scanner
@@ -280,7 +311,7 @@ framework-specific rule:
   leading `unknown` segment instead. Core then derives nothing, and the fact
   still records what the scanner saw.
 
-The [HTTP request rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md#http-requests) states
+The [HTTP request rule](#http-requests) states
 which requests core compares, when a comparable request derives a row, and the
 accepted limit of a configured base.
 
@@ -317,7 +348,7 @@ in this order, with its ecosystem's constructs:
    literal part followed by a constrained optional catch-all, with method `*`.
    Report the spelling the source uses, including a name a template generates
    such as `/api/Talks`; the
-   [HTTP request rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md#http-requests) compares
+   [HTTP request rule](#http-requests) compares
    literal text without regard to case.
 2. **Whether the construct is an endpoint.** Only a handler that answers HTTP
    requests is. A client-side router route, middleware, an interceptor, a proxy
@@ -400,7 +431,7 @@ re-export. The scanner identifies the actual provider. Core sees that caller
 and provider have the same owner and produces no cross-component relationship
 for that invocation.
 
-The motivating groma.md source is:
+The embedded engine illustrates this call path.
 
 - [`src/scanner.ts`](../../../engines/groma/src/features/scanning/scanner.ts) invokes `reconcileScanObservations`.
 - [`src/core.ts`](../../../engines/groma/src/app/core.ts) re-exports that operation.
@@ -440,8 +471,7 @@ does not settle whether those candidates belong on the map. That remains a
 core selection decision. Likewise, changing the provider's owner creates a
 cross-owner candidate, not automatic proof of architectural importance.
 
-Future automated checks should use a minimal fixture under `test/fixtures/`,
-not load the live groma.md architecture. Language-specific examples must satisfy
+Use a minimal fixture under `engines/groma/test/fixtures/` for automated checks. Language-specific examples must satisfy
 the same fact semantics: for example, TypeScript resolves module aliases while
 C# resolves language symbols and retains uncertainty about virtual dispatch.
 Neither plugin decides component ownership.

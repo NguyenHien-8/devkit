@@ -1,10 +1,9 @@
 # C# scanner qualification
 
-Local qualification on 8 September 2026 used macOS arm64, Bun 1.4.1, .NET SDKs 10.0.400 and 9.0.317, Roslyn 5.9.0.0, and a compiled groma.md 0.2.0 binary. The consumer binary SHA-256 was `bebd248e71d173b6a3eb780bcd9c946e37071a1148b57c899a4107374a51d5c0`. It was built from the shared working checkout based on `0e1252c92a90ef87b30d4fb5cfa56e768d436fea`. It is a working-tree snapshot, not an immutable Git revision. Linux and Windows consumer qualification belongs to the common release workflow; this record does not claim those runs passed.
+Local qualification on 8 September 2026 used macOS arm64, Bun 1.4.1, .NET SDKs 10.0.400 and 9.0.317, Roslyn 5.9.0.0.
 
-## Reused research
-
-The implementation reuses `origin/research/csharp-scanner-prototype`: the Roslyn/MSBuild worker, canonical operation extraction, project/context validation, independent C# fixtures, process adapter, and package/consumer validation scripts. The worker is prebuilt and framework-dependent. The private SDK installer and research setup API are not included. Restore keeps the project's ordinary NuGet policy; the worker no longer sets `NuGetAudit=false`.
+The worker uses Roslyn and MSBuild to extract canonical operations and validate
+project context. Restore keeps the project's normal NuGet audit policy.
 
 The selected real project is [FluentValidation 12.0.0](https://github.com/FluentValidation/FluentValidation/tree/5365d9294812c8a5c5a7f4d7447c9a65b79a025b), commit `5365d9294812c8a5c5a7f4d7447c9a65b79a025b`. Its original `global.json` selects SDK 9.0.317 even when SDK 10.0.400 is also installed. The selected input is `src/FluentValidation/FluentValidation.csproj`. Normal explicit restore succeeds with no dependency or source changes.
 
@@ -17,9 +16,9 @@ The source witnesses match the research baseline:
 - `AbstractValidator.cs:271` resolves construction and `When` to `Internal/ConditionBuilder.cs` without unresolved alternatives.
 - `AbstractValidator.cs:349,359` retains `OnRuleAdded` as a known virtual declaration candidate with `unresolved: true`.
 
-The package was relocated into a path containing spaces and loaded by compiled groma.md. The independent project-reference fixture produced six files, two project groups, 19 operations, and 24 invocations. Repeated scans preserved the map byte-for-byte. Combining the two partial-operation files through groma.md kept their common curated owner after a valid source edit. A deliberate compilation failure preserved the complete previous map.
+The package was relocated into a path containing spaces and loaded by the compiled test host. The independent project-reference fixture produced six files, two project groups, 19 operations, and 24 invocations. Repeated scans preserved the map byte-for-byte. Combining the two partial-operation files in the test host kept their common curated owner after a valid source edit. A deliberate compilation failure preserved the complete previous map.
 
-Compiled groma.md also scanned the pinned FluentValidation project. The first scan took 2.477 seconds on this machine. The second scan preserved all architecture Markdown. Adding a valid TypeScript probe and a broken C# probe made the combined scan fail before reconciliation; the map remained byte-identical. The probes were removed and tracked application source stayed unchanged.
+The compiled test host also scanned the pinned FluentValidation project. The first scan took 2.477 seconds on this machine. The second scan preserved all architecture Markdown. Adding a valid TypeScript probe and a broken C# probe made the combined scan fail before reconciliation; the map remained byte-identical. The probes were removed and tracked application source stayed unchanged.
 
 ## macOS restore regression
 
@@ -29,7 +28,7 @@ The original default Roslyn test command passes all 17 tests, including that sol
 
 ## Domain tests
 
-Run `bun run test:csharp` with .NET 10 installed. These tests cover source
+Run `bun run --cwd engines/groma/plugins test:csharp` with .NET 10 installed. These tests cover source
 operation resolution, hierarchy, and ownership. The results above record the
 historical qualification run; package and configuration checks are not part
 of the automated test suite.

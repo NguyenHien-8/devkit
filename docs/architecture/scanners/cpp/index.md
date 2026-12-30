@@ -6,7 +6,7 @@ version 0.23.4 plus local syntax rules, and [web-tree-sitter](https://github.com
 0.27.1. JavaScript and WebAssembly are bundled. Scanning does not need Clang,
 GCC, MSVC, CMake, project dependencies or a network connection. The same package
 targets Groma's Windows, Linux and macOS hosts; repository trials ran on macOS
-ARM64. See [qualification](https://github.com/MrLesk/groma.md/blob/main/docs/scanners/cpp/validation.md)
+ARM64. See [qualification](validation.md)
 for pinned projects, results and verification boundaries.
 
 ## Install and select sources

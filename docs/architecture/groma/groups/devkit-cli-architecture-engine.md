@@ -8,7 +8,7 @@ description: Groma services embedded in the DevKit executable
 
 ## Members
 
-- [Groma architecture engine](../systems/devkit-md/containers/devkit-cli/components/groma.md "groma")
+- [DevKit Architecture Engine](../systems/devkit-md/containers/devkit-cli/components/devkit.md "devkit")
 - [Architecture site](../systems/devkit-md/containers/devkit-cli/components/groma-site.md "groma-site")
 - [Terminal architecture viewer](../systems/devkit-md/containers/devkit-cli/components/groma-terminal.md "groma-terminal")
 - [Map layout and themes](../systems/devkit-md/containers/devkit-cli/components/groma-layout.md "groma-layout")

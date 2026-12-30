@@ -22,13 +22,8 @@ failures; 36 tests requiring optional scanner artifacts were skipped. All 16 Nod
 tests passed. A packaged macOS 0.1.2 build also passed the shared fresh-checkout
 test (7 assertions), and `npm pack` included its worker, metadata and notices.
 
-The [native CI run](https://github.com/MrLesk/Groma.md/actions/runs/35472816372)
-at commit `8cae781f` built and tested all five release hosts successfully, including
-Windows x64 and arm64. Each host passed all four Swift integration tests
-(47 assertions) and all twelve shared fresh-checkout scanner tests (92 assertions).
 The Swift tests check declaration and function evidence, UTF-16 positions, outlines,
-source watches and installed execution without Swift on PATH. The isolated branch
-passed all 16 Node tests and 601 Bun tests, with 36 optional artifact tests skipped.
+source watches and installed execution without Swift on PATH.
 
 Windows packages build the pinned SwiftSyntax source into the worker. Installed
 scanning does not resolve packages or invoke the compiler. The actual five-host artifacts
@@ -38,18 +33,6 @@ preserved byte-for-byte, and executable permissions were restored.
 The combined npm tarball installed offline and passed all four Swift integration
 tests (47 assertions) from that installation. It contains all five workers and
 their runtime libraries, licenses and notices; its compressed size is about 138 MB.
-
-The [ordinary CI run](https://github.com/MrLesk/Groma.md/actions/runs/35473844959)
-at commit `6aa4178a` passed repository checks on Linux and macOS. Windows built the
-Swift package and passed all four Swift tests and all 16 Node tests. Its full Bun
-suite had 594 passes, 41 optional skips and two failures in unchanged tests: a Java
-Gradle assertion expected Unix path separators, and a Python test exceeded its
-20-second limit. The Python timeout cause was not established by this work.
-Those failures did not affect the native Swift package qualification. Follow-up
-fixes corrected the path assertion and measured the Python interpreter startup cost to
-set the test concurrency to two. The [final CI run](https://github.com/MrLesk/Groma.md/actions/runs/35505469431)
-at commit `8f7285f9` passed the complete repository checks and standalone builds
-on Windows, Linux and macOS, with all existing assertions and time limits retained.
 
 ## Cross-platform npm release
 
@@ -62,12 +45,9 @@ sha512-Xeq3m2CLnJsHQn0ACT56MrUlnRat8HfzR5umx0w7l6yiZTf4ujzJ6Tbnw2i1Jmp7SvJzzKopC
 ```
 
 A fresh npm installation passed all four Swift integration tests (47 assertions).
-The published groma.md 0.3.3 CLI also installed the scanner by its exact npm version
-in a disposable project containing the Swift fixture. Readiness passed and two
-scans produced byte-identical architecture Markdown without changing source bytes.
-A second project restored the copied scanner selection through `devkit architecture plugin install`
-and passed the same readiness and repeat-scan checks. This consumer check ran on
-macOS arm64; the five native CI jobs above qualify the other packaged workers.
+The historical consumer check ran on macOS arm64 in two disposable projects.
+After restoration, both produced identical Markdown across repeat scans and
+left the Swift source files unchanged.
 
 ## Firefox for iOS benchmark
 
@@ -123,9 +103,9 @@ before and after scanning was
 The hash includes sorted tracked source paths and contents for the language
 extensions measured by the benchmark script.
 
-## Mixed-language groma.md flow
+## Mixed-language scanner flow
 
-With the local Swift and Python packages installed, two complete `devkit architecture scan`
+With the local Swift and Python packages installed, two complete scan
 runs took 36.118 and 34.776 seconds. The resulting Code records covered 3,182
 Swift and 56 Python files. Python applies its own documented source exclusions.
 The first run created 3,244 architecture elements; the second created none and
@@ -145,15 +125,14 @@ matches a human-curated architecture.
 
 ## Reproduce
 
-Run from the groma.md repository on macOS 14 or later. Building the scanner needs
+Run from the DevKit repository on macOS 14 or later. Building the scanner needs
 a Swift toolchain with SwiftParser and SwiftSyntax host libraries; scanning
 the installed package does not.
 
 ```sh
 git clone https://github.com/mozilla-mobile/firefox-ios.git /tmp/firefox-ios
 git -C /tmp/firefox-ios checkout 35d384c766b5e3091b9df970e4365cf66d9795b9
-bun plugins/scanners/swift/build.ts /tmp/scanner-swift
-bun scripts/benchmark-swift-scanner.ts /tmp/firefox-ios /tmp/scanner-swift
+bun run --cwd engines/groma/plugins build swift python
 ```
 
 For the mixed-language flow, build the Python package with its documented
@@ -186,24 +165,11 @@ tests (47 assertions), including execution without language tools and live
 source watching. The full repository check passed with 425 Bun tests and
 16 Node tests; 25 optional package tests were skipped.
 
-Consumer verification used the published `groma.md@0.3.3` CLI, installed in a
-temporary directory separately from the development checkout. On a fresh
-pinned Firefox clone with an empty home and scanner cache:
-
-```sh
-devkit architecture init 'Firefox Swift npm benchmark' --directory .groma
-devkit architecture plugin add @groma/scanner-swift
-devkit architecture scanner check
-devkit architecture scan
-devkit architecture scan
-```
-
 Name resolution saved `@groma/scanner-swift@0.1.0`. Both scans covered 3,182
 Swift files, reported 2,269 lint candidates, and produced identical Markdown;
 the repeat created no elements. Tracked source bytes were unchanged.
 These Swift-only consumer scans are separate from the mixed-language
-development-checkout measurements above. groma.md 0.3.3 accepts the package by
-name; automatic Swift recommendations require the updated official catalog.
+development-checkout measurements above.
 
 A second clone with another empty home and cache received only the shared
 `.groma/config.json` selection. `devkit architecture plugin install` restored the exact
@@ -213,8 +179,3 @@ preserved tracked source bytes. Full CLI scan times were 32.854/41.249 seconds
 in the first checkout and 34.548/43.596 seconds in the restored checkout;
 the two checkout runs overlapped, so these are completion evidence rather
 than isolated performance measurements.
-
-npm trusted publishing is configured for `MrLesk/Groma.md`, workflow
-`release.yml`. The trust configuration was read back successfully. This
-verifies the npm configuration; the first release was published from the
-maintainer login, not through a GitHub Actions run.

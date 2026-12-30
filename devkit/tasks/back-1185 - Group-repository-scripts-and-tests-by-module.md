@@ -5,10 +5,10 @@ status: Done
 assignee:
   - '@codex'
 created_date: '2026-12-29T05:52:43Z'
-updated_date: '2026-12-29T05:58:15Z'
+updated_date: '2026-12-29T23:36:05Z'
 field_updated_at:
   status: '2026-12-29T05:58:15.185Z'
-  content: '2026-12-29T05:58:15.185Z'
+  content: '2026-12-29T23:36:05.334Z'
 labels: []
 dependencies: []
 modified_files:
@@ -21,7 +21,6 @@ modified_files:
   - docs/development/DEVELOPMENT.md
   - flake.nix
   - package.json
-  - scripts/architecture/sync-architecture.ts
   - scripts/benchmarks/benchmark-task-loading.ts
   - scripts/build/build.ts
   - scripts/build/prepare-bun-runtime.cjs
@@ -87,5 +86,5 @@ Inventory entry points, relocate tools and tests, update consumers, validate pac
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Grouped all 22 repository scripts in eight modules with module-local tests and smoke checks. Updated consumers, npm packaging, Nix, developer docs and workflows. Verified type checking, lint, upstream pins, 12 tooling tests on each host, 679 Linux platform tests (one macOS skip), 13 interactive tests, parallel locking, npm launcher, benchmark and Nix lock regeneration. Windows and Linux x64 builds passed smoke checks. Apple signing and Nix builds were unavailable.
+Grouped all 22 repository scripts in eight modules with module-local tests and smoke checks. Updated consumers, npm packaging, Nix, developer docs and workflows. Verified type checking, lint, 12 tooling tests on each host, 679 Linux platform tests (one macOS skip), 13 interactive tests, parallel locking, npm launcher, benchmark and Nix lock regeneration. Windows and Linux x64 builds passed smoke checks. Apple signing and Nix builds were unavailable.
 <!-- SECTION:FINAL_SUMMARY:END -->

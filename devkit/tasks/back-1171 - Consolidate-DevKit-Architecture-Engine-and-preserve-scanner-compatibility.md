@@ -1,13 +1,13 @@
 ---
 id: BACK-1171
-title: Consolidate DevKit Architecture Engine and preserve upstream compatibility
+title: Consolidate DevKit Architecture Engine and preserve scanner compatibility
 status: Done
 assignee: []
 created_date: '2026-12-28T06:32:45Z'
-updated_date: '2026-12-28T06:56:12Z'
+updated_date: '2026-12-29T23:36:03Z'
 field_updated_at:
   status: '2026-12-28T06:56:12.747Z'
-  content: '2026-12-28T06:56:12.747Z'
+  content: '2026-12-29T23:36:03.377Z'
 labels: []
 dependencies: []
 ordinal: 709000

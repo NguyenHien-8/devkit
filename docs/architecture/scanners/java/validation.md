@@ -1,19 +1,14 @@
 # Java scanner validation
 
-The Java scanner reuses `Declarations.java`, `Uses.java`, `Json.java`, `Main.java`, the
-adapter/package structure and independent semantic fixtures from
-`origin/research/java-scanner-prototype`. The prototype's manual source/JAR
-configuration and bundled-runtime delivery were replaced by Maven model export
-and the consumer's installed JDK. The research branch's Petclinic experiment
-established that Maven classpath resolution and compiler attribution are separate
-from proving Spring runtime relationships. That distinction remains unchanged.
+The Java scanner exports the Maven model and resolves operations with the
+compiler. Classpath resolution alone cannot prove Spring runtime relationships.
 
 ## Focused behavior
 
 ```sh
-GROMA_TEST_MAVEN=/absolute/path/to/mvn bun test test-bun/java-scanner.test.ts
-bun run biome lint plugins/scanners/java test-bun/java-scanner.test.ts
-bun run typecheck
+bun run --cwd engines/groma/plugins build java typescript
+GROMA_TEST_MAVEN=/absolute/path/to/mvn bun test --timeout 20000 ./engines/groma/plugins/tests/java-scanner.test.ts
+bun run --cwd engines/groma/plugins typecheck
 ```
 
 The independent fixture tests overload identity, an active wrapper, unresolved
@@ -22,8 +17,7 @@ references, failed attribution, missing JDK/Maven, Maven-selected custom source
 roots, repeated deterministic output and Java 25 flexible constructor bodies.
 Every test owns its temporary files and worker. The Maven integration case needs
 prepared plugin dependencies and is selected by `GROMA_TEST_MAVEN`; compiler tests
-require the installed JDK. No automated test reads callforpapers or live groma.md
-architecture.
+require the installed JDK. No automated test reads callforpapers or a live architecture project.
 
 ## Acceptance project
 
@@ -43,11 +37,7 @@ processing was needed. The plugin's offline scan returned 665 Java main-source
 files, 6,794 operations and 17,760 invocation observations. These counts describe
 coverage, not the accuracy of unreviewed runtime relationships.
 
-Compiled groma.md was built with `bun scripts/build.ts /tmp/groma-java-acceptance-bin`.
-The temporary project was initialized, the built Java package added through
-`devkit architecture plugin add`, and `devkit architecture scan` completed with Java and the TypeScript scanner.
-The Java portion therefore runs through the real compiled module host, without
-requiring a runtime TypeScript dependency or compiling the worker at installation.
+The compiled test host scanned the Java and TypeScript packages together.
 
 CompanyResource's call to CompanyService.mergeCompanies is an unresolved virtual
 invocation. This is intentional: compiler type binding does not prove the
@@ -72,7 +62,4 @@ It reproduced the failure against the old binary and passed against the fixed
 binary. All six focused source-reader tests passed. The fixed compiled
 callforpapers scan created no new component and refreshed 1,195 source components;
 its export completed with 1,200 elements, 451 parsed TypeScript source files and
-1,195 source reads. The reviewed artifact is
-`/tmp/groma-java-review-export-fixed`, built with
-`bun scripts/build.ts /tmp/groma-java-export-fixed`. These local results do not
-replace Windows/Linux consumer qualification.
+1,195 source reads. These checks covered the local macOS host.

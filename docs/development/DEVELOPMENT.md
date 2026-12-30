@@ -39,7 +39,7 @@ in `support/`.
 | `tests/` | `unit/` for isolated rules, `integration/` for project, filesystem, Git and workspace behavior, `cli/` for commands, `api/` for HTTP, `web/` for browser behavior, `tui/` for terminal views and `interactive/` for real terminal sessions |
 | `engines/groma/tests/` | `unit/` for model and layout rules, `integration/` for OKF, scanning and project operations, `web/` for the viewer and `upstream/` for adapted regression suites |
 
-Core fixtures live in `tests/fixtures/`. The engine keeps its upstream
+Core fixtures live in `tests/fixtures/`. The engine keeps its
 fixture tree in `engines/groma/test/fixtures/`. Use the sync script below
 when updating pinned suites. The full CI runner discovers suites recursively
 and runs DOM tests serially. The platform profile lists specific paths in
@@ -70,7 +70,7 @@ with the required binary or platform.
 
 | Module | Responsibility |
 | --- | --- |
-| [architecture](../../scripts/architecture/) | Verify and synchronize the pinned engine sources |
+| [architecture](../../scripts/architecture/) | Compare scanner packages and test coverage against a supplied local checkout |
 | [benchmarks](../../scripts/benchmarks/) | Measure task loading |
 | [build](../../scripts/build/) | Prepare Bun, build the CLI and smoke-test the executable |
 | [ci](../../scripts/ci/) | Run CI profiles and interactive tests, check workflow trust and concurrent writes |
@@ -149,7 +149,7 @@ The location selection is local only. No new configuration or migration is neede
 
 ## Architecture engine
 
-The root Bun workspace includes `@devkit/architecture` and `@devkit/work-source`. The scanner SDK retains the upstream `@groma/scanner` contract. The OKF 0.3 records retain their `groma` metadata. Use `bun src/app/cli.ts architecture view --plain` to inspect the map. The full CI profile runs the application and engine tests with `bun scripts/ci/run-ci-tests.ts --isolate --timeout=10000`.
+The root Bun workspace includes `@devkit/architecture` and `@devkit/work-source`. The scanner SDK retains the `@groma/scanner` contract. The OKF 0.3 records retain their `groma` metadata. Use `bun src/app/cli.ts architecture view --plain` to inspect the map. The full CI profile runs the application and engine tests with `bun scripts/ci/run-ci-tests.ts --isolate --timeout=10000`.
 
 Inside `engines/groma/src/`, `app/` wires the public entrypoints and shells.
 Use `features/model/` and `features/okf/` for model and format changes.
@@ -159,8 +159,6 @@ operations and views together. Keep engine code independent of Core. Integrate
 through the workspace exports and the work-source contract. When moving a
 worker, check both the source URL and the standalone build entry in
 `scripts/build/build.ts`.
-
-### Updating the embedded architecture engine
 
 ### Building scanner packages
 
@@ -183,7 +181,7 @@ The `scanners` job in [CI](../../.github/workflows/ci.yml) lists the native tool
 builds all host packages with `build --all`, runs the .NET tests and sets the package paths
 for `bun run --cwd engines/groma/plugins test`. No sibling checkout is used.
 
-### Independent maintenance and provenance
+### Independent maintenance
 
 DevKit builds, tests and runs its own engine, scanner sources and work source adapter.
 The scanner host version comes from `engines/groma/package.json` and is independent of
@@ -195,27 +193,23 @@ The engine and DevKit scanner distributions use AGPL-3.0. Each package includes 
 [engine license](../../engines/groma/LICENSE) with the original permission notice.
 Keep separate grammar, SDK and runtime notices with their respective assets.
 
-`scripts/architecture/upstream.json` records the historical reference, host at import,
-experimental IDs and suite exclusions for optional comparisons. For a specific local
-reference checkout, run `bun scripts/architecture/sync-architecture.ts <reference-checkout>`.
-The script checks the scanner tree, fixtures, notices, compiler patch and C# packager
-with DevKit adaptations. It checks six ported suites by content and accounts for the others by name.
-A suite name does not prove equivalent assertions. The exclusions cover standalone launch,
-onboarding, Backlog, publishing and upstream tooling. DevKit retains its project manager,
-work source, CLI and browser. Run the adapted tests and compare scanner evidence,
-ownership, relationships and rendered models on identical input bytes before claiming parity.
+When changing a scanner, verify its manifest against the host catalog, rebuild
+the affected packages and exercise the fixtures with the installed workers.
+Check source ownership, authored relationships and scan failures before
+running the full CI profile and compiled smoke tests.
 
-Preview a candidate with `--revision=<full-commit-sha>`. Review source and host changes,
-adapt runtime and tests, then apply reviewed inputs with `--write`. Check dependency locks,
-catalog, documentation, package assets and test differences manually. Run the full CI profile
-and compiled smoke checks before committing.
+For optional scanner comparisons, `bun scripts/architecture/sync-architecture.ts <reference-checkout>`
+reads the committed files at that checkout's HEAD. Use `--revision=<full-commit-sha>`
+to preview another commit against that base. The script checks local changes
+against the base before applying `--write`. It records no checkout URL or commit.
+Builds and automated tests use only the DevKit checkout.
 
 ## Repository and data boundaries
 
 | Area | Owner and contents |
 | --- | --- |
 | Application and contracts | `src/`, `shared/` and `engines/groma/` contain the implementation. `src/features/settings/domain/config-schema.ts`, `src/infrastructure/storage/config-serialization.ts` and the Markdown readers define how existing files are interpreted. The embedded engine owns OKF interpretation and scanner compatibility. |
-| Repository build and release | `package.json`, `bun.lock`, `flake.nix`, `scripts/` and `.github/workflows/` build and verify the product. Engine sync is optional maintenance. Build, release and Pages jobs have no need for an upstream checkout, credentials. |
+| Repository build and release | `package.json`, `bun.lock`, `flake.nix`, `scripts/` and `.github/workflows/` build and verify the product. Builds use the engine and scanner source in this repository. |
 | Project records | `devkit/config.yml` and the task, doc, decision and milestone files are this checkout's project data. Workspace membership comes from project configuration. Other projects own their equivalent files and can choose a different data directory. Architecture Markdown and configuration under `docs/architecture/groma/` use OKF 0.3 with the existing `groma` metadata. |
 | Runtime and generated files | Content indexes, watchers, lock files and scanner caches are runtime state. `dist/` and Pages artifacts are generated outputs. The Pages branch stores published copies of the board, the map and PR comparisons. The browser export is read-only and its included records become public when deployed. |
 

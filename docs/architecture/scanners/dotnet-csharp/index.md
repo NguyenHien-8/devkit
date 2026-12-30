@@ -194,7 +194,7 @@ that default, even when another part declares its access.
 ## Compared operations
 
 `devkit architecture lint` and scan findings compare C# operations under the
-[shared rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md#compared-operations). The scanner
+[shared rule](../evidence.md#compared-operations). The scanner
 attaches a source range and body tokens to every implemented:
 
 - method, constructor, finalizer and operator;

@@ -232,7 +232,7 @@ The [producer decisions](../evidence.md#producer-checklist) for this ecosystem:
 
 `devkit architecture lint` and scan findings compare the functions in the `<script>` and
 `<script setup>` blocks of a single-file component under the
-[shared rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md#compared-operations). The Vue,
+[shared rule](../evidence.md#compared-operations). The Vue,
 JavaScript and TypeScript scanners share one rule and one tokenizer, so the
 operations the [TypeScript scanner](../typescript/index.md#compared-operations)
 compares, those it does not compare yet, and the tokens it keeps apply here too,

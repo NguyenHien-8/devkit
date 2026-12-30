@@ -248,7 +248,7 @@ filter, and routes another crate registers are outside this scan.
 ## Compared operations
 
 `devkit architecture lint` and scan findings compare Rust operations under the
-[shared rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md#compared-operations). The scanner
+[shared rule](../evidence.md#compared-operations). The scanner
 attaches a source range and body tokens to every function with a body:
 
 - free functions, including `fn` items nested in another function body;

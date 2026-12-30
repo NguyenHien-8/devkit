@@ -5,7 +5,7 @@ checks, not a published release or qualification of other platforms.
 
 ## Installed packages
 
-All nine staged packages were copied outside the groma.md checkout and scanned
+All nine staged packages were copied outside the source checkout and scanned
 independent fixtures. Each child process had an empty home directory and only
 Git on PATH. The fixture contained no installed project dependencies, restored
 packages or generated build output. The harness rejected JavaScript network
@@ -14,7 +14,7 @@ the syntax-only Python scanner retained proven local targets. Repeated results
 were identical and the fixture bytes were unchanged: 9 tests, 71 assertions.
 
 ```sh
-GROMA_TEST_PACKAGES=/path/to/staged-packages bun test --timeout 60000 test-bun/scanner-fresh-checkout.test.ts
+GROMA_TEST_PACKAGES=/path/to/staged-packages bun test --timeout 60000 ./engines/groma/plugins/tests/scanner-fresh-checkout.test.ts
 ```
 
 Additional domain tests cover React, Vue and Angular callbacks without
@@ -56,5 +56,4 @@ Java includes a compiler runtime; C# includes a self-contained .NET runtime.
 Python includes Pyodide 314.0.8 with CPython 3.14.2 and the standard library.
 Go, Rust and TypeScript include their native analysis workers. Framework
 packages include their compiler libraries. Runtime licenses and notices travel
-with the packages. Release CI assembles platform assets and runs the same
-fresh-checkout package suite on each build host before publication.
+with the packages. See the [DevKit scanner build guide](../../development/DEVELOPMENT.md#building-scanner-packages) for host checks.

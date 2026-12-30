@@ -111,7 +111,7 @@ its name, such as `place_order`, and a member by its class and name, such as
 ## Compared operations
 
 `devkit architecture lint` and scan findings compare Python operations under the
-[shared rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/architecture-findings.md#compared-operations). The scanner
+[shared rule](../evidence.md#compared-operations). The scanner
 attaches a source range, from the `def` line to the body's last line, and body
 tokens to every `def` and `async def`: module functions, methods including
 `__init__`, and functions nested in functions or classes.

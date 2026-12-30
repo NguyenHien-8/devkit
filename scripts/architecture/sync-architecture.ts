@@ -6,16 +6,19 @@ import { officialScannerCatalog } from "../../engines/groma/src/features/scannin
 import pin from "./upstream.json";
 
 // bun scripts/architecture/sync-architecture.ts <reference-checkout> [--write] [--revision=<full SHA>]
-// Compare pinned sources without installing or running anything from the reference checkout.
+// Compare local sources without installing or running anything from the reference checkout.
 const args = process.argv.slice(2);
 const reference = args.find((arg) => !arg.startsWith("--"));
 if (!reference) throw new Error("Specify a local reference checkout for this optional comparison");
 const checkout = resolve(reference);
-const revision = args.find((arg) => arg.startsWith("--revision="))?.slice(11) ?? pin.revision;
+const base = execFileSync("git", ["-C", checkout, "rev-parse", "--verify", "HEAD^{commit}"], {
+	encoding: "utf8",
+}).trim();
+const revision = args.find((arg) => arg.startsWith("--revision="))?.slice(11) ?? base;
 if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error("Expected a full commit SHA");
 const at = (ref: string, file: string) =>
 	execFileSync("git", ["-C", checkout, "show", `${ref}:${file}`], { encoding: "utf8" }).replaceAll("\r\n", "\n");
-if (revision !== pin.revision) {
+if (revision !== base) {
 	const changes = execFileSync(
 		"git",
 		[
@@ -23,7 +26,7 @@ if (revision !== pin.revision) {
 			checkout,
 			"diff",
 			"--stat",
-			pin.revision,
+			base,
 			revision,
 			"--",
 			"src",
@@ -53,14 +56,18 @@ function sync(path: string, content: (ref: string) => string | Buffer) {
 	const current = existsSync(path) ? readFileSync(path) : undefined;
 	const next = Buffer.from(content(revision));
 	if (current && identical(current, next)) return;
-	if (write && current && !identical(current, Buffer.from(content(pin.revision))))
+	if (write && current && !identical(current, Buffer.from(content(base))))
 		throw new Error(`Review local edits before updating ${path}`);
 	updates.set(path, next);
 }
 
-// Only adapt first-party packaging. Third-party licenses, fixtures and parser metadata stay intact.
 function adapt(file: string, bytes: Buffer) {
 	if (file.startsWith("test/")) return bytes;
+	if (file.endsWith("/cobol/THIRD-PARTY-NOTICES.txt"))
+		return bytes
+			.toString()
+			.replace("Groma's adapter", "DevKit's adapter")
+			.replace("MIT license. The bundled @groma/scanner", "AGPL-3.0 license. The bundled @groma/scanner");
 	if (/^plugins\/scanners\/[^/]+\/package\.json$/.test(file)) {
 		const text = bytes.toString();
 		const { license } = JSON.parse(text);
@@ -133,7 +140,9 @@ for (const { id, file } of entries) {
 		throw new Error(`Unsafe path: ${file}`);
 	if (file === "LICENSE") {
 		const license = readFileSync(`${target}LICENSE`, "utf8").replaceAll("\r\n", "\n");
-		if (!license.endsWith(bytes.toString())) throw new Error("Review the upstream notice in the engine LICENSE");
+		const grant = bytes.toString().replace(/^MIT License\n\n/, "");
+		if (!grant.includes("Copyright (c)") || !license.endsWith(grant))
+			throw new Error("Review the scanner copyright and permission notice");
 		continue;
 	}
 	const dest = file.startsWith("patches/") ? `plugins/${file}` : file;
@@ -176,7 +185,15 @@ const local = new Set(
 		.map((file) => file.replaceAll("\\", "/").split("/").at(-1)?.replace(".test.ts", "")),
 );
 const excluded = suites.filter((name) => !local.has(name)).sort();
-if (json(excluded) !== json([...pin.excludedSuites].sort()))
+// Resolve the reference adapter from the selected Git tree without loading its package.
+const prefix = "@groma/work-source-";
+const providers = Object.keys(JSON.parse(at(revision, "package.json")).dependencies).filter((name) =>
+	name.startsWith(prefix),
+);
+if (providers.length !== 1 || !providers[0]) throw new Error("Review reference work source adapters");
+const provider = providers[0].slice(prefix.length);
+const expectedExcluded = pin.excludedSuites.map((name) => name.replace(/^work-source\//, `${provider}-`));
+if (json(excluded) !== json(expectedExcluded.sort()))
 	throw new Error(`Review upstream test coverage: ${excluded.join(", ")}`);
 
 for (const name of pin.tests)
@@ -192,8 +209,7 @@ for (const name of pin.tests)
 	);
 sync(
 	"scripts/architecture/upstream.json",
-	(ref) =>
-		`${JSON.stringify({ ...pin, revision: ref, scannerHost: JSON.parse(at(ref, "package.json")).version }, null, "\t")}\n`,
+	(ref) => `${JSON.stringify({ ...pin, scannerHost: JSON.parse(at(ref, "package.json")).version }, null, "\t")}\n`,
 );
 for (const [file, content] of updates) {
 	console.log(file);
@@ -207,7 +223,7 @@ console.log(
 	scanners.length,
 	"scanners,",
 	entries.length,
-	"pinned files,",
+	"reference files,",
 	suites.length - excluded.length,
 	"mapped suites,",
 	pin.tests.length,

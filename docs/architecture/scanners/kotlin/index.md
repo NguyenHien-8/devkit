@@ -180,7 +180,7 @@ method `*` with the same catch-all after its path. An unreadable class-level
 mapping makes every route of the class a blocker. Core reaches a blocker only
 possibly, so it never proves a row by itself and can keep a request under its
 prefix from being matched to another route; the
-[HTTP request rule](https://github.com/MrLesk/groma.md/blob/5736f3d1b44425d66e72ba0c8d87c624771d2eae/docs/relationship-inference.md#http-requests) decides.
+[HTTP request rule](../evidence.md#http-requests) decides.
 
 Not reported: a mapping on an interface, which may be a declarative
 client; a function mapping inherited from a supertype;

@@ -1,9 +1,9 @@
 ---
 type: C4 Component
-title: Groma architecture engine
+title: DevKit Architecture Engine
 status: stable
 groma:
-  id: groma
+  id: devkit
   parent: devkit-cli
   code:
     - scanner: typescript

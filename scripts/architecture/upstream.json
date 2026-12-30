@@ -1,7 +1,4 @@
 {
-	"upstream": "https://github.com/MrLesk/groma.md",
-	"sourceProject": "groma.md",
-	"revision": "5736f3d1b44425d66e72ba0c8d87c624771d2eae",
 	"scannerHost": "1.0.0",
 	"scanners": [
 		"typescript",
@@ -56,8 +53,8 @@
 		"r"
 	],
 	"excludedSuites": [
-		"backlog-cli",
-		"backlog-lifecycle",
+		"work-source/cli",
+		"work-source/lifecycle",
 		"card-map",
 		"npm-packaging",
 		"scanner-release",

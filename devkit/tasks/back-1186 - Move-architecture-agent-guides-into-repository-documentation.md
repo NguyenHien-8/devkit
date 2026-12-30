@@ -5,10 +5,10 @@ status: Done
 assignee:
   - '@codex'
 created_date: '2026-12-29T06:03:58Z'
-updated_date: '2026-12-29T06:08:13Z'
+updated_date: '2026-12-29T23:36:05Z'
 field_updated_at:
   status: '2026-12-29T06:08:13.859Z'
-  content: '2026-12-29T06:08:13.859Z'
+  content: '2026-12-29T23:36:05.784Z'
 labels: []
 dependencies: []
 modified_files:
@@ -61,5 +61,5 @@ Capture current command outputs. Move the source guides, update engine lookup an
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Moved seven unchanged Markdown guides under docs/architecture/agent-instructions and linked them from the architecture guide. The engine and build share one source location. Verified all seven docs/agent-instructions paths inside the Windows executable. Source, JS bundle and standalone CLI matched the baseline in nine cases including stdout, stderr and exit codes. Engine reads, types, lint, upstream sync and compiled smoke passed. Integration tests passed with one Windows symlink skip.
+Moved seven unchanged Markdown guides under docs/architecture/agent-instructions and linked them from the architecture guide. The engine and build share one source location. Verified all seven docs/agent-instructions paths inside the Windows executable. Source, JS bundle and standalone CLI matched the baseline in nine cases including stdout, stderr and exit codes. Engine reads, types, lint and compiled smoke passed. Integration tests passed with one Windows symlink skip.
 <!-- SECTION:FINAL_SUMMARY:END -->

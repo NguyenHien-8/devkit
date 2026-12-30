@@ -6,10 +6,10 @@ title: >-
 status: Done
 assignee: []
 created_date: '2026-12-28T09:12:44Z'
-updated_date: '2026-12-28T09:21:28Z'
+updated_date: '2026-12-29T23:35:40Z'
 field_updated_at:
   status: '2026-12-28T09:21:28.631Z'
-  content: '2026-12-28T09:21:28.631Z'
+  content: '2026-12-29T23:35:40.784Z'
 labels: []
 dependencies: []
 ordinal: 710000
@@ -25,13 +25,13 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Consolidate reference resolution, snapshots, registry, live scanning, version policy, executable tests and upstream sync.
+Consolidate reference resolution, snapshots, registry, live scanning, version policy and executable tests.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Share project data and scanner lifecycle across views
-- [x] #2 Verify compatibility and upstream metadata
+- [x] #2 Verify scanner compatibility and metadata
 <!-- AC:END -->
 
 ## Definition of Done
@@ -44,5 +44,5 @@ Consolidate reference resolution, snapshots, registry, live scanning, version po
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Unified ownership with the native model and source index, cached guarded snapshots and made explicit workspace membership authoritative. Shared live scanner sessions, pinned host compatibility, added upstream synchronization, six suites, workspace regressions and compiled local scanner/WASM checks. Windows build and 161 scoped checks passed with two platform skips.
+Unified ownership with the native model and source index, cached guarded snapshots and made explicit workspace membership authoritative. Shared live scanner sessions, pinned host compatibility, added six suites, workspace regressions and compiled local scanner/WASM checks. Windows build and 161 scoped checks passed with two platform skips.
 <!-- SECTION:FINAL_SUMMARY:END -->

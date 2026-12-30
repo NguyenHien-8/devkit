@@ -23,7 +23,7 @@ adapter. These counts describe this snapshot, not coverage requirements.
 ## Executed checks
 
 Both the independent fixture and the real project completed the normal
-compiled-groma.md discovery, init, exact-package install, readiness, scan and
+compiled host discovery, init, exact-package install, readiness, scan and
 export journey. The local registry served an actual `npm pack` artifact;
 its download was observed. The package ran alongside the TypeScript scanner 7.1.
 The real project was an isolated clone; the modified source and template were
@@ -47,11 +47,9 @@ Scanner source/build/smoke lint and repository type checking passed.
 ## Reproduce
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
-bun plugins/scanners/vue/build.ts
-bun test --timeout 20000 test-bun/vue-scanner.test.ts
-bun run biome lint plugins/scanners/vue/src plugins/scanners/vue/build.ts test-bun/vue-scanner.test.ts
-bun run typecheck
+bun run --cwd engines/groma/plugins build vue typescript
+bun test --timeout 20000 ./engines/groma/plugins/tests/vue-scanner.test.ts
+bun run --cwd engines/groma/plugins typecheck
 ```
 
 The results below record the historical qualification run. Automated tests
@@ -60,6 +58,6 @@ the test suite.
 
 ## Release limits
 
-Execution used macOS arm64, Bun 1.4.1 and compiled groma.md. Public publication,
+Execution used macOS arm64, Bun 1.4.1 and the compiled test host. Public publication,
 public package naming, and Windows/Linux execution remain separate release
 gates. No additional-platform or public-availability claim is made.
