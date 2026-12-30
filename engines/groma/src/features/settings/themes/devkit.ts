@@ -1,6 +1,10 @@
+import { bundledTheme } from './bundled.ts'
 import { themeDefinition } from './definition.ts'
 
 /** Shared by the embedded live viewer, setup screen and published snapshots. */
+export const nativeDark = bundledTheme('dark')!
+export const embeddedThemeKey = 'devkit-map-theme'
+
 export const devkitThemes = [
   themeDefinition('devkit-light', {
     title: 'DevKit Light',
@@ -36,38 +40,5 @@ export const devkitThemes = [
       },
     },
   }, 'DevKit light'),
-  themeDefinition('devkit-dark', {
-    title: 'DevKit Dark',
-    scheme: 'dark',
-    chromeOpacity: 0.78,
-    palette: {
-      paper: '#0D1A26',
-      ink: '#E4EDF3',
-      muted: '#8499AA',
-      accentText: '#2ED3DB',
-      highlight: '#00C0C9',
-      highlightText: '#2ED3DB',
-      hairline: '#22384C',
-      hover: 'rgba(228, 237, 243, 0.07)',
-      line: '#52728C',
-      hatch: '#2B465D',
-      syntaxComment: '#8499AA',
-      syntaxFunction: '#E2B86B',
-      syntaxKeyword: '#79C0FF',
-      syntaxNumber: '#FFA657',
-      syntaxString: '#7EE787',
-      syntaxType: '#2ED3DB',
-      diffAdded: '#2ED3DB',
-      diffModified: '#F2B552',
-      diffRemoved: '#F28B82',
-      colors: {
-        red: '#F28B82',
-        orange: '#FFA657',
-        yellow: '#F2B552',
-        blue: '#6CB6FF',
-        violet: '#B392F0',
-        pink: '#F47CA8',
-      },
-    },
-  }, 'DevKit dark'),
+  { ...nativeDark, id: 'devkit-dark', title: 'DevKit Dark' },
 ]

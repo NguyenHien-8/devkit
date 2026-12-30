@@ -145,10 +145,9 @@ export const mapHeaderCss = `
   #read-only { flex-shrink: 0; padding: 2px 8px; border: 1px solid var(--hairline); border-radius: 5px; color: var(--muted); font-size: 11px; white-space: nowrap; }
   body[data-embed="devkit"] .header-context > svg,
   body[data-embed="devkit"] .header-home > svg,
-  body[data-embed="devkit"] .header-context:not(:has(.header-home)) #stats .project-name,
-  body[data-embed="devkit"] #credits,
-  body[data-embed="devkit"] #theme,
-  body[data-embed="devkit"] #settings-menu:not(:has(#plugins-settings:not([hidden]))) { display: none; }
+  body[data-embed="devkit"] .header-context:not(:has(.header-home)) #stats .project-name { display: none; }
+  /* Theme selection stays available even in a published map without scanner controls. */
+  body[data-embed="devkit"] #theme .theme-menu { max-height: 60dvh; overflow-y: auto; }
   body[data-embed="devkit"][data-comparison] .header-context:not(:has(.header-home, #read-only)) > .time-machine { margin-left: 0; }
   #project-switcher { position: relative; flex: 0 1 auto; min-width: 44px; --popover-width: 260px; }
   #project-switcher summary { list-style: none; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: color-mix(in srgb, var(--paper) 60%, transparent); cursor: pointer; font-weight: 500; color: var(--ink); }

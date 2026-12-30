@@ -90,13 +90,11 @@
     <script>
         // Prevent flash of wrong theme by applying theme before page renders
         (function() {
-            const savedTheme = localStorage.getItem('devkit-theme');
-            const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-            const shouldUseDark = savedTheme === 'dark' || (!savedTheme && systemDark);
-            
-            if (shouldUseDark) {
-                document.documentElement.classList.add('dark');
-            }
+            let dark = true;
+            try {
+                dark = localStorage.getItem('devkit-theme') !== 'light';
+            } catch {}
+            document.documentElement.classList.toggle('dark', dark);
         })();
     </script>
 </head>

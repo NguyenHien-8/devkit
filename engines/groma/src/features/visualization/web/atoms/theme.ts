@@ -1,7 +1,8 @@
 import { GROMA_ACCENT } from '../../../../shared/brand.ts'
 import { COLOR_NAMES } from '../../../../shared/colors.ts'
-import { bundledTheme, bundledThemes } from '../../../settings/themes/bundled.ts'
-import type { ThemeDefinition } from '../../../settings/themes/definition.ts'
+import { embeddedThemeKey } from '../../../settings/themes/devkit.ts'
+import { bundledThemes } from '../../../settings/themes/bundled.ts'
+import { AUTO_THEME, shownTheme, type ThemeDefinition } from '../../../settings/themes/definition.ts'
 import { mixColour } from '../../../settings/themes/mix.ts'
 
 /** Shared typography for the interactive map and its published cover. */
@@ -13,8 +14,10 @@ export const accent = GROMA_ACCENT
 export const onColour = '#020B12'
 
 /** One theme as the CSS variables the page and the map read. */
-export function cssBlock({ palette, chromeOpacity }: ThemeDefinition): string {
+export function cssBlock({ palette, chromeOpacity, scheme }: ThemeDefinition): string {
   return `
+  --light-logo: ${scheme === 'light' ? 'inline' : 'none'};
+  --dark-logo: ${scheme === 'dark' ? 'inline' : 'none'};
   --paper: ${palette.paper};
   --ink: ${palette.ink};
   --muted: ${palette.muted};
@@ -52,49 +55,46 @@ function mergedSetupThemes(extraThemes: readonly ThemeDefinition[] = []): ThemeD
   return [...bundledThemes.filter(theme => !extraIds.has(theme.id)), ...extraThemes]
 }
 
-/**
- * The themes of a page that runs before project configuration exists (such as first-run setup), combining the bundled
- * themes with any ephemeral session themes passed to `devkit browser --theme-file`.
- */
+export function defaultTheme(themes: readonly ThemeDefinition[]): ThemeDefinition {
+  return shownTheme('dark', themes, true)
+}
+
+export function themeCss(themes: readonly ThemeDefinition[]): string {
+  const fallback = defaultTheme(themes)
+  return [`:root { ${cssBlock(fallback)} color-scheme: ${fallback.scheme}; }`,
+    ...themes.map(theme => `[data-theme="${theme.id}"] { ${cssBlock(theme)} color-scheme: ${theme.scheme}; }`)].join('\n')
+}
+
 export function setupThemesCss(extraThemes: readonly ThemeDefinition[] = []): string {
-  const themes = mergedSetupThemes(extraThemes)
-  return `
-  :root { ${cssBlock(bundledTheme('light')!)} color-scheme: light; }
-  @media (prefers-color-scheme: dark) { :root { ${cssBlock(bundledTheme('dark')!)} color-scheme: dark; } }
-  ${themes.map(theme => `[data-theme="${theme.id}"] { ${cssBlock(theme)} color-scheme: ${theme.scheme}; }`).join('\n  ')}
-`
+  return themeCss(mergedSetupThemes(extraThemes))
 }
 
-export const bundledThemesCss = setupThemesCss()
+/** Resolve the first paint before the map bundle loads. Only enabled IDs can reach the DOM. */
+export function themeScript(themes: readonly ThemeDefinition[], setup = false): string {
+  const ids = JSON.stringify(themes.map(theme => theme.id)).replaceAll('<', '\\u003c')
+  const index = (theme: ThemeDefinition) => themes.indexOf(theme)
+  return `(() => {
+    const ids = ${ids};
+    const params = new URLSearchParams(location.search);
+    const embedded = window.parent !== window && params.get('embed') === 'devkit';
+    const allowed = id => ids.includes(id) || id === 'auto';
+    const apply = host => {
+      let saved;
+      try { saved = localStorage.getItem(embedded ? '${embeddedThemeKey}' : '${THEME_STORAGE_KEY}'); } catch {}
+      const path = location.pathname.match(/\\/architecture\\/([^/]+)\\/?$/)?.[1];
+      const mode = (embedded ? [saved,host] : [host,path,saved]).find(allowed);
+      const auto = window.matchMedia?.('(prefers-color-scheme: dark)').matches
+        ? ids[${index(shownTheme(AUTO_THEME, themes, true))}] : ids[${index(shownTheme(AUTO_THEME, themes, false))}];
+      document.documentElement.dataset.theme = mode === 'auto' ? auto : mode || ids[${index(defaultTheme(themes))}];
+    };
+    apply(params.get('theme'));
+    ${setup ? `if (embedded) window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== location.origin) return;
+      if (allowed(event.data?.gromaTheme)) apply(event.data.gromaTheme);
+    });` : ''}
+  })();`
+}
 
-const bundledThemeIds = JSON.stringify(bundledThemes.map(theme => theme.id))
-
-/**
- * Page script for setup pages: applies an explicit `?theme=<id>` query parameter first (without touching localStorage),
- * else the saved bundled theme, and listens for live `{ gromaTheme }` updates when embedded inside DevKit.
- */
 export function setupThemeScript(extraThemes: readonly ThemeDefinition[] = []): string {
-  const allowedThemeIds = JSON.stringify(mergedSetupThemes(extraThemes).map(theme => theme.id))
-  return `
-  const setupAllowedThemes = ${allowedThemeIds};
-  const setupParams = new URLSearchParams(location.search);
-  const queryTheme = setupParams.get('theme');
-  const savedTheme = localStorage.getItem('${THEME_STORAGE_KEY}');
-  if (queryTheme && setupAllowedThemes.includes(queryTheme)) {
-    document.documentElement.dataset.theme = queryTheme;
-  } else if (${bundledThemeIds}.includes(savedTheme)) {
-    document.documentElement.dataset.theme = savedTheme;
-  }
-  if (window.parent !== window && setupParams.get('embed') === 'devkit') {
-    window.addEventListener('message', event => {
-      if (event.source !== window.parent || event.origin !== window.location.origin) return;
-      const nextTheme = event.data && typeof event.data.gromaTheme === 'string' ? event.data.gromaTheme : null;
-      if (nextTheme && setupAllowedThemes.includes(nextTheme)) {
-        document.documentElement.dataset.theme = nextTheme;
-      }
-    });
-  }
-`
+  return themeScript(mergedSetupThemes(extraThemes), true)
 }
-
-export const savedThemeScript = setupThemeScript()

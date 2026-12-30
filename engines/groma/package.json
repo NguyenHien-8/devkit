@@ -2,6 +2,7 @@
   "name": "@devkit/architecture",
   "exports": {
     ".": { "types": "./index.d.ts", "default": "./index.ts" },
+    "./themes": "./src/features/settings/themes/devkit.ts",
     "./references": { "types": "./references.d.ts", "default": "./src/features/model/references.ts" }
   },
   "version": "1.0.0",

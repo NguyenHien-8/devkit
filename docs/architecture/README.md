@@ -14,6 +14,21 @@ devkit architecture view src/app/devkit.ts --plain
 devkit architecture lint
 ```
 
+## Appearance
+
+New Browser sessions start in Dark. The sidebar switch saves Light or Dark for
+the whole Browser, including Architecture. It also clears a previous map override.
+In **Architecture → Settings → Theme**, choose **Blueprint**, **Auto** (follow
+the system), or a custom theme for the map alone. Choosing a light or dark preset
+there also changes the shell. A project that does not offer a saved map theme
+uses the shell colors. The picker remains available in read-only views.
+
+Pass a session theme with `devkit browser --theme-file midnight.theme.json`.
+The filename supplies the theme ID. Use a distinct ID to keep every preset.
+A standalone exported map keeps its own preference. A `?theme=` link takes
+precedence over the published theme path and the saved standalone choice.
+The theme changes the palette, leaving authored color names, tags and icons intact.
+
 ## Review a scan
 
 Opening Architecture loads the saved map. In an individual project, select **Scan** and

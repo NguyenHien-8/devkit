@@ -14,7 +14,8 @@ import { bindC4Filter } from './chrome/c4-filter.ts'
 import { bindTagFocus } from '../../authoring/web/tags/tag-focus.ts'
 import { measureFrame, pinArea, taskPinTarget, type MapFrame } from './chrome/frame.ts'
 import { bindChromeActions, cameraActions, createWebShell, pageHosts } from './chrome/shell.ts'
-import { bindThemeControl, readSavedTheme } from './chrome/theme-control.ts'
+import { defaultTheme } from './atoms/theme.ts'
+import { bindThemeControl, savedTheme } from './chrome/theme-control.ts'
 import { paintHeaderSummary } from './chrome/stats.ts'
 import { createWebDataSource, openWebBoot } from './data.ts'
 import { devkitSearchRequest, bindEmbeddedHost, isDevKitMap, readDevKitReload } from './embedding.ts'
@@ -60,8 +61,20 @@ const data = createWebDataSource(boot)
 let { world, work, sheet, pins: currentPins } = boot
 let project = boot.project ?? undefined
 let mapMeta = { generation: boot.generation, timings: boot.timings }
-const opened = readView(initialUrl, world, work.items, boot.revisions, readSavedTheme(localStorage, boot.themes), boot.comparison, readSavedMapControls(localStorage), boot.themes)
-saveMapControls(opened, localStorage)
+// Reading can be denied in a frame and writes can fail even when storage is readable.
+const preferences = {
+  getItem(key: string) { try { return localStorage.getItem(key) } catch { return null } },
+  setItem(key: string, value: string) { try { localStorage.setItem(key, value) } catch { /* session only */ } },
+}
+const preferred = () => savedTheme(preferences, boot.themes, embedded)
+const saved = preferred()
+const opened = readView(
+  initialUrl, world, work.items, boot.revisions, saved ?? defaultTheme(boot.themes).id,
+  boot.comparison, readSavedMapControls(preferences), boot.themes,
+)
+// A host's light/dark query supplies a fallback. An explicit map choice survives navigation.
+if (embedded) opened.theme = saved ?? opened.theme
+saveMapControls(opened, preferences)
 const changes = createComparisonControl(document.body, select, () => { repaintScene(false); paintViewState() })
 changes.update(world, boot.comparison, boot.revision?.id, undefined)
 const mapMotion = createMapMotion(sheet)
@@ -103,7 +116,7 @@ const tagFocus = bindTagFocus(world, opened.tagFocus, paintFocus, () => {
   syncUrl()
   paintDetailsState()
 })
-const themeControl = bindThemeControl(document.getElementById('theme') as HTMLDetailsElement, opened.theme, boot.themes, syncUrl)
+const themeControl = bindThemeControl(document.getElementById('theme') as HTMLDetailsElement, opened.theme, boot.themes, syncUrl, embedded, preferences)
 let hudVisible = opened.hudVisible
 shell.setHud(hudVisible)
 let activeFlows: WebFlowRef[] = opened.flows
@@ -182,7 +195,7 @@ function workItem(id: string | undefined): WorkItem | undefined { return id === 
 function syncUrl(): void {
   const query = writeView({
     ...currentMapControls(), selection: drawing?.linked ?? selection, flows: activeFlows, tab: detailsTab, tagFocus: tagFocus.focus,
-    theme: themeControl.mode, hudVisible,
+    theme: themeControl.mode, explicitAuto: true, hudVisible,
     ...(revisionControl.selected === undefined ? {} : { revision: revisionControl.selected }),
     ...(revisionControl.from === undefined ? {} : { from: revisionControl.from }),
     ...(source.file === undefined ? {} : { file: source.file }),
@@ -193,7 +206,7 @@ function syncUrl(): void {
 }
 
 function currentMapControls() { return { mapView: mapMotion.view, hiddenFilters: filterC4.hidden } }
-function rememberMapControls(): void { saveMapControls(currentMapControls(), localStorage); syncUrl() }
+function rememberMapControls(): void { saveMapControls(currentMapControls(), preferences); syncUrl() }
 const activeTasks = () => activeTaskIds.map(workItem).filter(item => item !== undefined)
 function paintMapState(): void {
   const task = selection.kind === 'task' ? workItem(selection.id) : undefined
@@ -369,7 +382,9 @@ function toggleHud(): void {
 /** An embedding page opens another view in place, from the same query string the URL carries. */
 function openView(search: string): void {
   if (drawing?.isOpen) return
-  const next = readView({ search, pathname: location.pathname }, world, work.items, boot.revisions, themeControl.mode, revisionControl.comparison, currentMapControls(), boot.themes)
+  // A parent selection changes the view, not the publication path that supplied the initial theme.
+  const next = readView({ search, pathname: '' }, world, work.items, boot.revisions, themeControl.mode, revisionControl.comparison, currentMapControls(), boot.themes)
+  if (next.theme !== themeControl.mode) themeControl.select(next.theme, false)
   if (next.hudVisible !== hudVisible) toggleHud()
   closeReading()
   selection = next.selection
@@ -380,7 +395,7 @@ function openView(search: string): void {
   filterC4.setHidden(next.hiddenFilters)
   mapAnimator.choose(next.mapView)
   repaintScene(false)
-  saveMapControls(currentMapControls(), localStorage)
+  saveMapControls(currentMapControls(), preferences)
   paintViewState()
   if (next.file !== undefined) source.open(next.file, next.line)
   cameraFocus.onSelection()
@@ -507,7 +522,7 @@ const embedBridge = bindEmbeddedHost(window, {
       pins: pinsOf(snapshot.items, world, snapshot.statuses.at(-1), snapshot.defaultStatus),
     })
   },
-  clearTask: () => { activeTaskIds = []; paintViewState() }, setTheme: mode => themeControl.select(mode, false),
+  clearTask: () => { activeTaskIds = []; paintViewState() }, setTheme: mode => themeControl.select(preferred() ?? mode, false),
 })
 paintWorld()
 if (!reload && opened.selection.kind !== 'none') cameraFocus.onSelection()

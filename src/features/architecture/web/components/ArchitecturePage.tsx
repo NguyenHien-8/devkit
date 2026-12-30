@@ -27,6 +27,7 @@ interface ArchitecturePageProps {
 }
 
 interface GromaOpenTaskMessage {
+	gromaScheme?: "light" | "dark";
 	gromaOpenTask?: {
 		taskId: string;
 		projectKey?: string;
@@ -116,7 +117,7 @@ function useGromaTaskDock(iframeRef: RefObject<HTMLIFrameElement | null>, dock: 
 }
 
 export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
-	const { theme } = useTheme();
+	const { theme, selectTheme } = useTheme();
 	const { t } = useI18n();
 	const { canSearch, snapshot } = useBrowserAccess();
 	const workspace = useWorkspace();
@@ -208,6 +209,11 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 		const handleMessage = (event: MessageEvent<GromaOpenTaskMessage>) => {
 			if (event.origin !== window.location.origin || event.source !== iframeRef.current?.contentWindow || !event.data || typeof event.data !== "object") return;
 
+			if (event.data.gromaScheme === "light" || event.data.gromaScheme === "dark") {
+				selectTheme(event.data.gromaScheme);
+				return;
+			}
+
 			if (event.data.gromaOpenTask) {
 				const { taskId, projectKey } = event.data.gromaOpenTask;
 				if (!taskId) return;
@@ -234,7 +240,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 		window.addEventListener("message", handleMessage);
 		return () => window.removeEventListener("message", handleMessage);
-	}, [location, navigate, openTask, closeTask, projectId, projectLinks, workspace]);
+	}, [location, navigate, openTask, closeTask, projectId, projectLinks, workspace, selectTheme]);
 
 	if (loading) {
 		return (

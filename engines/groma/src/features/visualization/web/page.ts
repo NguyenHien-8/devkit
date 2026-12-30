@@ -17,8 +17,8 @@ import { chromeCss, chromeFrame, controlIcon, controlIconCss, historyIcon, mapHe
 import { escaped } from './atoms/escape.ts'
 import { anchoredPopoverCss } from './atoms/popover.ts'
 import { kindGlyph, kindLabel } from '../shared/atoms/kind.ts'
-import { AUTO_THEME, shownTheme, type ThemeDefinition } from '../../settings/themes/definition.ts'
-import { cssBlock, webFontFamily } from './atoms/theme.ts'
+import { AUTO_THEME, type ThemeDefinition } from '../../settings/themes/definition.ts'
+import { defaultTheme, themeCss, themeScript, webFontFamily } from './atoms/theme.ts'
 import { addDialogCss } from './chrome/add.ts'
 import { creditsControl, creditsCss } from './chrome/credits.ts'
 import { emptyState, emptyStateCss } from './chrome/empty.ts'
@@ -333,13 +333,6 @@ function legend(): string {
   }).join('')
 }
 
-/** Pages without an explicit initial theme use the light palette until the browser resolves Auto. */
-function themeCss(themes: readonly ThemeDefinition[]): string {
-  const fallback = shownTheme(AUTO_THEME, themes, false)
-  return [`:root { ${cssBlock(fallback)} color-scheme: ${fallback.scheme}; }`,
-    ...themes.map(theme => `[data-theme="${theme.id}"] { ${cssBlock(theme)} color-scheme: ${theme.scheme}; }`)].join('\n')
-}
-
 function themeIcon(theme: ThemeDefinition): string {
   if (theme.id === 'blueprint') return blueprintIcon
   return theme.scheme === 'dark' ? moonIcon : sunIcon
@@ -349,7 +342,10 @@ function themeIcon(theme: ThemeDefinition): string {
 function themeControl(themes: readonly ThemeDefinition[]): string {
   const option = (mode: string, icon: string, title: string) =>
     `<button class="anchored-option theme-option" type="button" data-theme-mode="${escaped(mode)}" aria-current="${String(mode === AUTO_THEME)}">${icon}<span>${escaped(title)}</span></button>`
-  const options = [option(AUTO_THEME, autoIcon, 'Auto'), ...themes.map(theme => option(theme.id, themeIcon(theme), theme.title))].join('')
+  // Keep both URL ids, but don't offer the exact same palette twice. A session override is a separate palette.
+  const dark = themes.find(theme => theme.id === 'dark')
+  const choices = themes.filter(theme => theme.id !== 'devkit-dark' || theme.palette !== dark?.palette)
+  const options = [option(AUTO_THEME, autoIcon, 'Auto'), ...choices.map(theme => option(theme.id, themeIcon(theme), theme.title))].join('')
   return `<details id="theme" data-theme-mode="auto"><summary class="anchored-option" aria-label="Theme"><span>Theme</span><span class="label">Auto</span><span class="theme-chevron"></span></summary><div class="anchored-popover theme-menu">${options}</div></details>`
 }
 
@@ -444,7 +440,8 @@ export function renderPage(payload: WebBootPayload, url?: URL): string {
     ? '<span id="read-only" title="Run devkit browser again to restore the missing plugins.">Read-only: plugins missing</span>' : ''
   const suffix = embedQuerySuffix(url)
   const inDevKit = url?.searchParams.get('embed') === 'devkit'
-  const theme = inDevKit ? readTheme(url, AUTO_THEME, payload.themes) : AUTO_THEME
+  const fallback = defaultTheme(payload.themes).id
+  const theme = url ? readTheme(url, fallback, payload.themes) : fallback
   const themeAttr = theme === AUTO_THEME ? '' : ` data-theme="${escaped(theme)}"`
   // DevKit's project sidebar chooses which project its embedded map shows, so that map has no switcher of its own.
   const switcher = inDevKit ? '' : projectSwitcher(payload, url)
@@ -455,7 +452,7 @@ export function renderPage(payload: WebBootPayload, url?: URL): string {
     ? `<a class="header-home" href="${escaped(payload.delivery.workspaceUrl)}${suffix}" title="${escaped(homeLabel)}">${lockup}<span class="header-label">${escaped(homeLabel)}</span></a>` : lockup
   return `<!doctype html><html${themeAttr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(payload.project?.title ?? 'DevKit Architecture')}</title>`
     + sharingMetadata(payload.project, payload.themes, url)
-    + `<style>${canScan ? scanCss : ''}${style}${themeCss(payload.themes)}</style></head><body data-delivery="${payload.delivery.kind}"${inDevKit ? ' data-embed="devkit"' : ''}${chromeInset(url)}>`
+    + `<style>${canScan ? scanCss : ''}${style}${themeCss(payload.themes)}</style><script>${themeScript(payload.themes)}</script></head><body data-delivery="${payload.delivery.kind}"${inDevKit ? ' data-embed="devkit"' : ''}${chromeInset(url)}>`
     + `<header id="header"><div class="header-context">${brand}${switcher}<span id="stats"></span>${readOnly}${revisionControl(payload, { history: historyIcon, loader: revisionLoader })}</div>`
     + searchControl({ search: searchIcon, close: closeIcon })
     + `<div class="header-actions">${canScan ? '<button class="chrome-button" id="scan-open" title="Preview Changes">Scan</button>' : ''}${projectReviewControl}<div id="map-controls" class="controls" aria-label="Map controls"><button id="fit" aria-label="Fit map">${fitIcon}<span>Fit</span></button><button id="zoom-out" aria-label="Zoom out"><span class="control-glyph">−</span></button><span id="zoom" aria-live="polite"></span><button id="zoom-in" aria-label="Zoom in"><span class="control-glyph">+</span></button></div><div class="header-utilities">${settingsControl(themeControl(payload.themes))}${helpControl(url !== undefined && devkitOwnsSearch(url))}${creditsControl(infoIcon, lockup)}</div></div>`

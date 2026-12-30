@@ -1,16 +1,18 @@
+import { embeddedThemeKey, nativeDark } from "@devkit/architecture/themes";
 import type React from "react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 type Theme = "light" | "dark";
 
 interface ThemeContextType {
 	theme: Theme;
 	toggleTheme: () => void;
+	selectTheme: (theme: Theme) => void;
 }
 
 const STORAGE_KEY = "devkit-theme";
 const LIGHT_PAPER = "#F2F5F7";
-const DARK_PAPER = "#08121B";
+const DARK_PAPER = nativeDark.palette.paper;
 const WASH_IN_MS = 90;
 const WASH_OUT_MS = 140;
 
@@ -37,8 +39,23 @@ function readSavedTheme(): Theme | null {
 	}
 }
 
-function readSystemTheme(): Theme {
-	return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+// Tailwind owns the shell surfaces. Shared text, syntax and semantic colors come from the map palette.
+function installDarkPalette(): void {
+	const palette = nativeDark.palette;
+	const style = document.documentElement.style;
+	for (const [name, value] of Object.entries({
+		paper: palette.paper,
+		ink: palette.ink,
+		muted: palette.muted,
+		hairline: palette.hairline,
+		yellow: palette.diffModified,
+		red: palette.diffRemoved,
+		keyword: palette.syntaxKeyword,
+		string: palette.syntaxString,
+		number: palette.syntaxNumber,
+	})) {
+		style.setProperty(`--dark-${name}`, value);
+	}
 }
 
 function prefersReducedMotion(): boolean {
@@ -60,28 +77,28 @@ interface ThemeProviderProps {
 }
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
-	const explicitRef = useRef<boolean>(readSavedTheme() !== null);
 	const transitionRef = useRef<{ cancel: () => void } | null>(null);
-	const [theme, setTheme] = useState<Theme>(() => readSavedTheme() ?? readSystemTheme());
+	const [theme, setTheme] = useState<Theme>(() => readSavedTheme() ?? "dark");
 	const targetThemeRef = useRef<Theme>(theme);
 
-	useEffect(() => {
+	useLayoutEffect(installDarkPalette, []);
+
+	useLayoutEffect(() => {
 		targetThemeRef.current = theme;
 		applyRootTheme(theme);
 	}, [theme]);
 
-	useEffect(() => {
-		const media = window.matchMedia?.("(prefers-color-scheme: dark)");
-		if (!media || typeof media.addEventListener !== "function") return;
-		const onChange = (event: MediaQueryListEvent) => {
-			if (!explicitRef.current) {
-				const next: Theme = event.matches ? "dark" : "light";
-				targetThemeRef.current = next;
-				setTheme(next);
-			}
-		};
-		media.addEventListener("change", onChange);
-		return () => media.removeEventListener("change", onChange);
+	// The viewer already animates its own selection. Follow it without a second wash.
+	const selectTheme = useCallback((next: Theme) => {
+		transitionRef.current?.cancel();
+		transitionRef.current = null;
+		targetThemeRef.current = next;
+		setTheme(next);
+		try {
+			localStorage.setItem(STORAGE_KEY, next);
+		} catch {
+			// A restricted browser can still select a theme for this session.
+		}
 	}, []);
 
 	useEffect(() => () => transitionRef.current?.cancel(), []);
@@ -93,12 +110,23 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
 		const outgoing = targetThemeRef.current;
 		const next: Theme = outgoing === "light" ? "dark" : "light";
 		targetThemeRef.current = next;
-		explicitRef.current = true;
 		try {
 			localStorage.setItem(STORAGE_KEY, next);
 		} catch {
 			// Ignore storage failures in restricted contexts.
 		}
+
+		const commitTheme = () => {
+			if (next === theme) return;
+			// A cancelled wash must leave the viewer's saved choice intact.
+			try {
+				localStorage.removeItem(embeddedThemeKey);
+			} catch {
+				// The shell can still switch when storage is restricted.
+			}
+			applyRootTheme(next);
+			setTheme(next);
+		};
 
 		const body = document.body;
 		const canAnimate =
@@ -108,8 +136,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
 			!prefersReducedMotion();
 
 		if (!canAnimate) {
-			applyRootTheme(next);
-			setTheme(next);
+			commitTheme();
 			return;
 		}
 
@@ -148,8 +175,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
 		washIn.finished
 			.then(() => {
 				if (cancelled) return;
-				applyRootTheme(next);
-				setTheme(next);
+				commitTheme();
 				frame = requestAnimationFrame(() => {
 					frame = 0;
 					if (cancelled) return;
@@ -174,7 +200,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
 			.catch(() => {
 				cleanup();
 			});
-	}, []);
+	}, [theme]);
 
-	return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>;
+	return <ThemeContext.Provider value={{ theme, toggleTheme, selectTheme }}>{children}</ThemeContext.Provider>;
 };

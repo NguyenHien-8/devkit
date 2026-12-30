@@ -490,6 +490,14 @@ describe("Architecture navigation and Groma onboarding states", () => {
 		const iframe = document.querySelector("iframe");
 		expect(iframe).not.toBeNull();
 		expect(iframe?.getAttribute("src")).toBe("/plugins/groma/?embed=devkit&search=devkit&theme=devkit-light");
+		await sendMapMessage({ gromaScheme: "dark" }, "https://another.example");
+		await sendMapMessage({ gromaScheme: "unlisted" });
+		expect(localStorage.getItem("devkit-theme")).toBe("light");
+		await sendMapMessage({ gromaScheme: "dark" });
+		expect(localStorage.getItem("devkit-theme")).toBe("dark");
+		expect(document.documentElement.classList.contains("dark")).toBe(true);
+		expect(document.querySelector("iframe")).toBe(iframe);
+		expect(iframe?.getAttribute("src")).toContain("theme=devkit-light");
 		await sendMapMessage({ gromaOpenSearch: true }, "https://another.example");
 		expect(document.querySelector('input[type="search"]')).toBeNull();
 		await sendMapMessage({ gromaOpenSearch: true });

@@ -2,6 +2,24 @@
 
 [Maintenance pins](../../scripts/architecture/upstream.json) identify the architecture reference and the Core comparison through the marker migration. They are review inputs only. The Core comparison covers text editing, saved views, date sorting, JSON settings and section handling. It does not imply a repository-wide sync.
 
+## Checking the embedded viewer
+
+Compare against the Git tree named by `revision` in the maintenance pins. Run
+`bun scripts/architecture/sync-architecture.ts <checkout>` without `--write` for
+the source and suite inventory. A mapped filename alone cannot establish behavioral
+parity. Run the engine tests, then build the selected scanner packages and run
+`bun scripts/architecture/compare-scanners.ts <checkout> <scanner IDs...>`.
+Use matching SDKs on both sides. The comparison includes file selection, scanner
+output, ownership, relationships, partial reconciliation, curated text and a
+working-tree comparison with a fixture commit.
+
+| Surface | Behavior to check |
+| --- | --- |
+| Map | [Projection](../../engines/groma/tests/upstream/web-map-presentation.test.ts), [colors and routes](../../engines/groma/tests/unit/architecture-color.test.ts) and [layout](../../engines/groma/tests/unit/sheet-compose.test.ts) share the saved C4 graph. Toggle Iso, 2D and Layers with the keyboard and check Tags and source navigation on the same selection. |
+| Appearance | [First paint and shared links](../../engines/groma/tests/web/web-map-theme.test.ts), [shell transitions](../../tests/web/web-theme.test.tsx) and [iframe messages](../../tests/web/web-groma-architecture.test.tsx) cover the shell and viewer boundary. Check the picker at desktop and narrow widths, including a published snapshot. |
+| Authoring and scans | [Controlled reconciliation](../../engines/groma/tests/integration/controlled-scan.test.ts) keeps Preview and Apply separate. Inspect a draft and a historical revision before saving. Verify that a published view cannot edit or install plugins. |
+| Storage and projects | [External storage](../../tests/integration/external-storage.test.ts) and the [embedded router](../../tests/api/server-groma-plugin.test.ts) cover source and data roots, workspace links, access and scan policy. |
+
 ## Architecture suites with a different host
 
 The following rows map the excluded reference suites to behavior in DevKit. Run the linked tests with Bun from the root for Core or from `engines/groma` for the engine. Package publication and installing another product are outside the embedded contract.

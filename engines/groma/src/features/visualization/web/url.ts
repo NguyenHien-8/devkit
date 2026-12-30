@@ -26,6 +26,8 @@ export interface ViewState extends MapControls {
   tab: DetailsTab
   /** Auto, or the id of an enabled theme. */
   theme: string
+  /** Keep a deliberate Auto link distinct from a link that follows the recipient’s default. */
+  explicitAuto?: boolean
   hudVisible: boolean
   inset?: number
   embed?: string
@@ -233,6 +235,7 @@ export function readView(
     tagFocus: readTagFocus(params, world),
     tab: readTab(params, source.file, comparison?.components[selected?.id ?? '']),
     theme: readTheme(url, defaultTheme, themes),
+    ...(params.get('theme') === AUTO_THEME ? { explicitAuto: true } : {}),
     hudVisible: params.get('hud') !== 'off',
   }
 }
@@ -315,7 +318,8 @@ export function writeView(
   }
   appendTagFocus(pairs, state.tagFocus)
   pairs.push(...mapControlEntries(state))
-  if (state.theme !== (pathTheme(pathname, themes) ?? AUTO_THEME)) pairs.push(['theme', state.theme])
+  const inherited = pathTheme(pathname, themes) ?? (state.explicitAuto ? undefined : AUTO_THEME)
+  if (state.theme !== inherited) pairs.push(['theme', state.theme])
   if (!state.hudVisible) pairs.push(['hud', 'off'])
   if (state.inset !== undefined) pairs.push(['inset', String(state.inset)])
   if (state.embed !== undefined) pairs.push(['embed', encodeURIComponent(state.embed)])

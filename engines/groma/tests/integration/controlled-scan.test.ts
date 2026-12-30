@@ -51,6 +51,11 @@ test('development tools are code evidence without a runtime boundary', () => {
   }
   expect(runtimeEntry('src/app/cli.ts', 'scripts/build.ts')).toBe(false)
   expect(runtimeEntry('src/app/cli.ts', 'package.json')).toBe(true)
+  expect(runtimeEntry('Example.mq5')).toBe(true)
+  expect(runtimeEntry('examples/Example.mq5')).toBe(false)
+  expect(runtimeEntry('exe/inspect', 'tool.gemspec')).toBe(true)
+  expect(runtimeEntry('apps/tool/lib/tool/cli.ex', 'apps/tool/mix.exs')).toBe(true)
+  expect(runtimeEntry('tools/tool.rb', 'tools/tool.gemspec')).toBe(false)
 })
 
 test('preview groups unowned files only with approval, detects stale sources and serializes competing writers', () => fixture(async root => {

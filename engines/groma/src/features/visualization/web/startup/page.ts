@@ -317,11 +317,12 @@ export function renderSetupPage(input: SetupPage): string {
   const brand = input.workspaceUrl === undefined ? lockup
     : `<a class="home" href="${escaped(input.workspaceUrl)}" title="Projects">${lockup}<span>Projects</span></a>`
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-    + `<title>${loading ? 'Opening DevKit Architecture' : 'DevKit Architecture setup'}</title><style>${setupThemesCss(input.themes)}${style}</style></head><body>`
+    + `<title>${loading ? 'Opening DevKit Architecture' : 'DevKit Architecture setup'}</title><style>${setupThemesCss(input.themes)}${style}</style>`
+    + `<script>${setupThemeScript(input.themes)}</script></head><body>`
     + `<main data-view="${view}" data-first-run="${input.firstRun}"${loading ? ' aria-busy="true"' : ''}><header>`
     + `<div class="brand">${brand}<span class="header-project" title="${escaped(input.projectName)}">${escaped(input.projectName)}</span></div>`
     + `<span class="version">v${escaped(packageJson.version)}</span></header><p id="request-error" class="error" role="alert" hidden></p>`
     + `<section id="startup-content"${loading ? ' hidden' : ''}>${view === 'setup' || view === 'scanners' ? steps : ''}${setupContent(input)}</section>`
     + `<section id="startup-progress"${loading ? '' : ' hidden'}>${progressContent(input.progress ?? { phase: 'preparing-viewer' })}</section></main>`
-    + `<span class="sr-only" role="status" aria-live="polite" data-announcement></span><script>${setupThemeScript(input.themes)}${script}</script></body></html>`
+    + `<span class="sr-only" role="status" aria-live="polite" data-announcement></span><script>${script}</script></body></html>`
 }

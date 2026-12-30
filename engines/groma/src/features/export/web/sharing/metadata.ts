@@ -1,6 +1,7 @@
 import type { ProjectProfile } from '../../../workspaces/project-profile.ts'
 import { escaped } from '../../../visualization/web/atoms/escape.ts'
-import { AUTO_THEME, shownTheme, type ThemeDefinition } from '../../../settings/themes/definition.ts'
+import { defaultTheme } from '../../../visualization/web/atoms/theme.ts'
+import { shownTheme, type ThemeDefinition } from '../../../settings/themes/definition.ts'
 import { readTheme } from '../../../visualization/web/url.ts'
 import { COVER_SIZE } from './cover.ts'
 
@@ -11,7 +12,8 @@ export function coverFile(themeId: string): string {
 
 /** The theme whose cover a link shows. A crawler has no system appearance, so Auto means the light one. */
 export function coverTheme(url: URL | undefined, themes: readonly ThemeDefinition[]): ThemeDefinition {
-  return shownTheme(url === undefined ? AUTO_THEME : readTheme(url, AUTO_THEME, themes), themes, false)
+  const fallback = defaultTheme(themes)
+  return url ? shownTheme(readTheme(url, fallback.id, themes), themes, false) : fallback
 }
 
 /** Emitted in the initial HTML, before any browser script or saved preference. */

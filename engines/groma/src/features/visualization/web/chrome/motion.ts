@@ -36,34 +36,28 @@ export function animateControl(control: HTMLElement, kind: 'fit' | 'zoom'): void
 }
 
 /** Softens theme changes with a translucent wash of the current paper colour. */
-export function createThemeTransition(host: HTMLElement): (apply: () => void) => void {
+export function createThemeTransition(host: HTMLElement) {
   const fade = document.createElement('div')
   fade.id = 'theme-fade'
   host.append(fade)
-  let active = false
-  return apply => {
-    if (active) return
-    if (reducedMotion()) {
+  let active: Animation | undefined
+  return (apply: () => void, animate = true): void => {
+    active?.cancel()
+    active = undefined
+    if (!animate || reducedMotion() || typeof fade.animate !== 'function') {
       apply()
       return
     }
-    active = true
     const cover = fade.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 90,
-      easing: 'ease-in',
-      fill: 'forwards',
+      duration: 90, easing: 'ease-in', fill: 'forwards',
     })
-    cover.finished.then(() => {
+    active = cover
+    cover.onfinish = () => {
+      if (active !== cover) return
       apply()
       cover.cancel()
-      const reveal = fade.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 140,
-        easing: 'ease-out',
-      })
-      reveal.finished.then(() => {
-        active = false
-      })
-    })
+      active = fade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out' })
+    }
   }
 }
 

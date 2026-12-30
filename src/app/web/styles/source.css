@@ -184,26 +184,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
    checkboxes and scrollbars, dark as well. */
 .dark {
     color-scheme: dark;
-    --color-paper: #08121B;
-    --color-surface: #0D1A26;
-    --color-surface-2: #132433;
-    --color-hover: #182C3D;
-    --color-line: #22384C;
-    --color-line-soft: #172A3B;
-    --color-ink: #E4EDF3;
-    --color-ink-2: #A9BBC9;
-    --color-ink-3: #8499AA;
-    --color-on-ink: #08121B;
+    background-color: var(--color-paper);
+    --color-paper: var(--dark-paper, #111315);
+    --color-surface: #191B1E;
+    --color-surface-2: #202327;
+    --color-hover: #26292D;
+    --color-line: var(--dark-hairline);
+    --color-line-soft: #24272B;
+    --color-ink: var(--dark-ink);
+    --color-ink-2: #BDC2C9;
+    --color-ink-3: var(--dark-muted);
+    --color-on-ink: var(--color-paper);
     --color-accent: #00C0C9;
     --color-accent-strong: #00C0C9;
     --color-accent-text: #2ED3DB;
-    --color-you: #F2B552;
+    --color-you: var(--dark-yellow);
     --color-you-bg: #2E2410;
-    --color-blocked: #F28B82;
+    --color-blocked: var(--dark-red);
     --color-blocked-bg: #36171A;
-    --color-syntax-keyword: #79C0FF;
-    --color-syntax-string: #7EE787;
-    --color-syntax-number: #FFA657;
+    --color-syntax-keyword: var(--dark-keyword);
+    --color-syntax-string: var(--dark-string);
+    --color-syntax-number: var(--dark-number);
 }
 
 /* react-tooltip, which draws the labels of the collapsed sidebar, injects its default colors at run time with no

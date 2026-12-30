@@ -48,8 +48,8 @@ afterEach(async () => {
 	}
 });
 
-describe("ThemeProvider system sync and paper-wash transitions", () => {
-	it("follows live OS color-scheme changes until the user explicitly toggles", async () => {
+describe("ThemeProvider dark default and paper-wash transitions", () => {
+	it("starts dark regardless of OS and respects explicit preferences", async () => {
 		let darkMatches = false;
 		const listeners = new Set<(event: MediaQueryListEvent) => void>();
 		Object.defineProperty(window, "matchMedia", {
@@ -72,7 +72,8 @@ describe("ThemeProvider system sync and paper-wash transitions", () => {
 		});
 
 		expect(localStorage.getItem("devkit-theme")).toBeNull();
-		expect(document.documentElement.classList.contains("dark")).toBe(false);
+		expect(document.documentElement.classList.contains("dark")).toBe(true);
+		expect(document.documentElement.style.getPropertyValue("--dark-paper")).toBe("#111315");
 
 		darkMatches = true;
 		await act(async () => {
@@ -80,11 +81,13 @@ describe("ThemeProvider system sync and paper-wash transitions", () => {
 		});
 		expect(document.documentElement.classList.contains("dark")).toBe(true);
 		expect(localStorage.getItem("devkit-theme")).toBeNull();
+		localStorage.setItem("devkit-map-theme", "blueprint");
 
 		await act(async () => {
 			document.querySelector("button")!.click();
 		});
 		expect(localStorage.getItem("devkit-theme")).toBe("light");
+		expect(localStorage.getItem("devkit-map-theme")).toBeNull();
 		expect(document.documentElement.classList.contains("dark")).toBe(false);
 
 		await act(async () => {
@@ -94,6 +97,7 @@ describe("ThemeProvider system sync and paper-wash transitions", () => {
 	});
 
 	it("runs the paper-wash veil and recovers cleanly on rapid double toggles", async () => {
+		localStorage.setItem("devkit-theme", "light");
 		Object.defineProperty(window, "matchMedia", {
 			configurable: true,
 			value: (query: string) => ({
@@ -133,11 +137,14 @@ describe("ThemeProvider system sync and paper-wash transitions", () => {
 			);
 		});
 
+		expect(document.documentElement.classList.contains("dark")).toBe(false);
+		localStorage.setItem("devkit-map-theme", "blueprint");
 		// First toggle starts wash-in toward dark.
 		await act(async () => {
 			document.querySelector("button")!.click();
 		});
 		expect(document.getElementById("theme-fade")).toBeTruthy();
+		expect(localStorage.getItem("devkit-map-theme")).toBe("blueprint");
 		expect(localStorage.getItem("devkit-theme")).toBe("dark");
 
 		// Rapid second click cancels first veil and toggles back to light.
@@ -157,6 +164,7 @@ describe("ThemeProvider system sync and paper-wash transitions", () => {
 			await new Promise((r) => setTimeout(r, 10));
 		});
 		expect(document.getElementById("theme-fade")).toBeNull();
+		expect(localStorage.getItem("devkit-map-theme")).toBe("blueprint");
 		expect(document.documentElement.classList.contains("dark")).toBe(false);
 	});
 });

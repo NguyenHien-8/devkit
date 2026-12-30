@@ -1,4 +1,4 @@
-import { lockup } from '../../../visualization/web/atoms/brand.ts'
+import { coverLockup } from '../../../visualization/web/atoms/brand.ts'
 import { escaped } from '../../../visualization/web/atoms/escape.ts'
 import type { ThemeDefinition } from '../../../settings/themes/definition.ts'
 import { webFontFamily } from '../../../visualization/web/atoms/theme.ts'
@@ -25,7 +25,7 @@ function titleWithin(title: string, width: number): string {
 }
 
 /** The real map sits on one continuous field; a glass footer carries the project's sharing identity. */
-export function renderCover(payload: CoverPayload, { palette }: ThemeDefinition): string {
+export function renderCover(payload: CoverPayload, { palette, scheme }: ThemeDefinition): string {
   const scene = presentScene(payload.sheet, payload.project ?? undefined, NESTED_POSE)
   const camera = pan(fitCamera(scene.bounds, { width: 1144, height: 432 }), 28, 26)
   /** A cover has no live stylesheet, so its painters fix what follows the camera at this scale. */
@@ -39,7 +39,7 @@ export function renderCover(payload: CoverPayload, { palette }: ThemeDefinition)
   ])
   const definitions = markup([...mapDefs(scene.view), ...facadeDefs(scene)]).replaceAll('var(--map-hatch)', palette.hatch)
   const title = titleWithin(payload.project?.title ?? 'DevKit Architecture', 600)
-  const brand = lockup.replace('<svg ', '<svg x="86" y="548" width="140" height="35" ')
+  const brand = coverLockup(scheme).replace('<svg ', '<svg x="86" y="548" width="140" height="35" ')
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
     id="map" width="${COVER_SIZE.width}" height="${COVER_SIZE.height}" viewBox="0 0 1200 630"
     font-family="${escaped(webFontFamily)}" color="${palette.ink}">

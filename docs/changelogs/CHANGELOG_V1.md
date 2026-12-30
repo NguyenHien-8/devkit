@@ -18,6 +18,7 @@
 
 ### Changed
 
+- The Browser starts in Dark with the Architecture palette. [Map settings](../architecture/README.md#appearance) expose Blueprint, Auto and custom themes in live and published views. Explicit Light and Dark choices persist across navigation.
 - DevKit reads architecture bundles with `okf_version: "0.3"`. Use draft pages, group records and `config.json` for architecture settings. The DevKit workspace registry owns project membership, including nested projects and comparison snapshots.
 - Browser setup uses the session-protected `/api/management` endpoints. Statistics return schema 2 with summaries, distributions, recent task references and bottlenecks. The MCP command and the Nix `devkit-md` alias have been removed.
 - Use numeric or hierarchical task IDs, UTC timestamps ending in `Z` and marked Markdown sections. DevKit leaves unversioned instruction blocks untouched.
@@ -25,7 +26,7 @@
 ### Fixed
 
 - Task edits now stop and identify the invalid timestamp in `field_updated_at` or `workflow_history` before any history can be lost.
-- Architecture scans recognize executables declared by build manifests. When a scanner fails, explicit scans can still add healthy ownership without removing saved code or relationships.
+- Architecture scans recognize executables declared by build manifests and preserve application boundaries for names such as `tool.gemspec`, `apps/tool` and `Example.mq5`. When a scanner fails, explicit scans can still add healthy ownership without removing saved code or relationships.
 - The Browser keeps the Architecture map connected during startup and long scans, including when opening a workspace project or a linked project.
 - The Go scanner assigns files to their nearest module even when a nested module has a single-letter directory name.
 - Browser architecture maps enforce project access for linked and nested maps, source watchers, writes and scanner plugins.

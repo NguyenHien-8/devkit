@@ -1,4 +1,5 @@
 import { AUTO_THEME, isThemeMode, shownTheme, type ThemeDefinition } from '../../../settings/themes/definition.ts'
+import { embeddedThemeKey } from '../../../settings/themes/devkit.ts'
 import { bindPopover } from '../atoms/popover.ts'
 import { THEME_STORAGE_KEY } from '../atoms/theme.ts'
 import { createThemeTransition } from './motion.ts'
@@ -12,10 +13,9 @@ export interface ThemeControl {
 
 type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>
 
-/** The saved choice when the picker still offers it, otherwise Auto: a project may have removed the theme since. */
-export function readSavedTheme(storage: Pick<Storage, 'getItem'>, themes: readonly ThemeDefinition[]): string {
-  const saved = storage.getItem(THEME_STORAGE_KEY)
-  return isThemeMode(saved, themes) ? saved : AUTO_THEME
+export function savedTheme(storage: Pick<Storage, 'getItem'>, themes: readonly ThemeDefinition[], embedded: boolean): string | undefined {
+  const saved = storage.getItem(embedded ? embeddedThemeKey : THEME_STORAGE_KEY)
+  return isThemeMode(saved, themes) ? saved : undefined
 }
 
 /**
@@ -27,6 +27,7 @@ export function bindThemeControl(
   initial: string,
   themes: readonly ThemeDefinition[],
   onChange: () => void,
+  embedded: boolean,
   storage: ThemeStorage = localStorage,
   preference: MediaQueryList = matchMedia('(prefers-color-scheme: dark)'),
 ): ThemeControl {
@@ -37,25 +38,31 @@ export function bindThemeControl(
   const applyTheme = (): void => {
     const theme = shownTheme(mode, themes, preference.matches)
     control.dataset.themeMode = mode
-    label.textContent = mode === AUTO_THEME ? 'Auto' : theme.title
+    const selected = mode === 'devkit-dark' && !control.querySelector('.theme-option[data-theme-mode="devkit-dark"]') ? 'dark' : mode
     for (const option of control.querySelectorAll<HTMLElement>('.theme-option')) {
-      option.setAttribute('aria-current', String(option.dataset.themeMode === mode))
+      const current = option.dataset.themeMode === selected
+      if (current) label.textContent = option.textContent
+      option.setAttribute('aria-current', String(current))
     }
     document.documentElement.dataset.theme = theme.id
   }
 
   const select = (selected: string, persist = true): void => {
     if (!isThemeMode(selected, themes)) return
-    if (persist) storage.setItem(THEME_STORAGE_KEY, selected)
-    if (selected === mode) {
-      onChange()
-      return
+    if (persist) {
+      storage.setItem(embedded ? embeddedThemeKey : THEME_STORAGE_KEY, selected)
+      if (embedded && ['devkit-light', 'devkit-dark', 'light', 'dark'].includes(selected)) {
+        const scheme = shownTheme(selected, themes, preference.matches).scheme
+        window.parent.postMessage({ gromaScheme: scheme }, window.location.origin)
+      }
     }
-    transition(() => {
+    const apply = () => {
       mode = selected
       applyTheme()
       onChange()
-    })
+    }
+    // A host switch already has a veil over the frame. Cancel any unfinished local wash.
+    transition(apply, persist && selected !== mode)
   }
 
   control.addEventListener('click', event => {

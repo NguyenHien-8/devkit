@@ -273,6 +273,8 @@
 		animation: none !important;
 	}
 
+	body,
+	.transition-colors,
 	.ui-segmented-thumb,
 	.checkbox,
 	.checkbox::before {
