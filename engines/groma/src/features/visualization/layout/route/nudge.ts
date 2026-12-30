@@ -128,6 +128,16 @@ function constraintsOf(routes: readonly (readonly Point[])[], items: readonly It
     if (event.open) {
       let at = 0
       while (at < active.length && across(routes, items[active[at]!]!, items[event.index]!) <= 0) at += 1
+      // A previous pass can leave several runs inside a clearance box. The nearest neighbour
+      // then lies farther from the wall, so its constraint cannot protect the inner runs.
+      const item = items[event.index]!
+      for (const other of active) {
+        const peer = items[other]!
+        if (Math.abs(item.at - peer.at) > USABLE_CLEARANCE + EPSILON) continue
+        const side = item.run ? peer : item
+        const lane = item.run ? item : peer
+        if (side.side !== undefined && lane.run && (lane.at - side.at) * side.side < 0) link(event.index, other)
+      }
       linkAround(event.index, at, at)
       active.splice(at, 0, event.index)
       continue

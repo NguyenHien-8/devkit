@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- Architecture maps keep parallel relationships clear of buildings when routes share a narrow channel. This fixes static exports that failed the routing safety check.
 - JVM scanner packages retain their runtime license files when copied or moved. Windows scanner builds select the required JDK after Swift setup. Scanner settings reuse verified package metadata during discovery to avoid repeatedly hashing the same native runtime.
 - Concurrent scanner installs now publish validated packages atomically in a platform-specific cache. Failed updates preserve the previous selection.
 - Scanner outlines accept virtual files from project metadata and reject references that resolve outside the selected checkout, including through directory links.

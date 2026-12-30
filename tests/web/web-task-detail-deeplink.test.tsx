@@ -1809,11 +1809,12 @@ describe("task detail routes", () => {
 			const breadcrumb = Array.from(container.querySelectorAll<HTMLAnchorElement>("nav[aria-label='Breadcrumb'] a")).find(
 				(link) => link.textContent === "Milestones",
 			);
-			expect(breadcrumb?.getAttribute("href")).toBe("/milestones");
+			expect(breadcrumb?.getAttribute("href")).toBe("/milestones?search=Filler");
 
 			const returnedToMilestones = nextHistoryChange("/milestones");
 			await click(container.querySelector("button[aria-label='Close task']") as HTMLButtonElement);
 			await act(async () => returnedToMilestones);
+			expect(window.location.search).toBe("?search=Filler");
 			expect(taskPageOf(container)).toBeNull();
 			// The same page, as it was: the search typed, the whole list shown, and focus on the row that opened the task.
 			expect(search.isConnected).toBe(true);
