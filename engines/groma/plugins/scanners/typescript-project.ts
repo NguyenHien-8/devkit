@@ -1,3 +1,4 @@
+import { toPosixRelative } from '../../src/shared/repository-path.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -105,4 +106,29 @@ export async function frameworkProjectFiles(options: FrameworkSources): Promise<
 /** The files a framework scan reads, across all its projects. */
 export async function frameworkSourceFiles(options: FrameworkSources): Promise<string[]> {
   return [...(await frameworkProjectFiles(options)).values()].flat().sort()
+}
+
+/** Search only the selected tsconfigs, up to and including the repository root. */
+export function nearestTsConfig(directory: string, root: string, files: ReadonlySet<string>): string | undefined {
+  for (let current = directory; ; current = path.dirname(current)) {
+    const file = path.join(current, 'tsconfig.json')
+    if (files.has(toPosixRelative(root, file))) return file
+    if (current === root || current === path.dirname(current)) return undefined
+  }
+}
+
+interface Diagnostic<Message> {
+  category: number
+  file?: { fileName: string }
+  messageText: Message
+}
+
+export function failDiagnostics<Message>(
+  compiler: { DiagnosticCategory: { Error: number }; flattenDiagnosticMessageText(message: Message, newline: string): string },
+  framework: string,
+  diagnostics: readonly Diagnostic<Message>[],
+): void {
+  const errors = diagnostics.filter(item => item.category === compiler.DiagnosticCategory.Error)
+  if (errors.length) throw new Error(errors.map(item =>
+    `${item.file?.fileName ?? framework}: ${compiler.flattenDiagnosticMessageText(item.messageText, '\n')}`).join('\n'))
 }

@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { createScanObservation, type ScanObservation, type ScanFile } from '@groma/scanner'
+import { createScanObservation, type ScanObservation, type ScanFile, type CodeFile, type SourceReference } from '@groma/scanner'
 
 /** Move project-local compiler output into the repository's source coordinate system. */
 export function relocateObservation(observation: ScanObservation, directory: string): ScanObservation {
@@ -59,4 +59,20 @@ export function combineObservations(parts: { key: string; observation: ScanObser
     ...(parts.some(part => part.observation.httpEndpoints !== undefined) ? { httpEndpoints } : {}),
     ...(parts.some(part => part.observation.httpRequests !== undefined) ? { httpRequests } : {}),
   })
+}
+
+/** Read requested declarations in source-reference order without loading unrelated files. */
+export function sourceOutline(
+  isSource: (file: string) => boolean,
+  read: (root: string, file: string, symbols: string[]) => Promise<Pick<CodeFile, 'declarations'>>,
+) {
+  return async (root: string, references: readonly SourceReference[]): Promise<CodeFile[]> => {
+    const files: CodeFile[] = []
+    for (const { file, symbols } of references) {
+      if (!isSource(file)) continue
+      const { declarations } = await read(root, file, symbols)
+      if (declarations.length) files.push({ file, declarations })
+    }
+    return files
+  }
 }

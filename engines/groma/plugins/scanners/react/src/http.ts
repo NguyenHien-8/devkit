@@ -1,3 +1,4 @@
+import { sourceCalls } from '../../http-syntax.ts'
 import type { ScanHttpRequest } from '@groma/scanner'
 import ts from 'typescript'
 import { axiosRequest, fetchRequest, runtimeFetch } from '../../http-clients.ts'
@@ -15,12 +16,7 @@ export async function reactHttpRequests(
   callerOperation: (call: ts.Node) => string,
 ): Promise<ScanHttpRequest[]> {
   const context = urlContext(ts, classicChecker(ts, checker), analyzed)
-  const calls: ts.CallExpression[] = []
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node)) calls.push(node)
-    ts.forEachChild(node, visit)
-  }
-  for (const source of sources) visit(source)
+  const calls = sourceCalls<ts.Node, ts.CallExpression>(ts, sources)
   const requests: ScanHttpRequest[] = []
   for (const call of calls) {
     const request = await fetchRequest(context, call, callee => runtimeFetch(context, callee)) ?? await axiosRequest(context, call)

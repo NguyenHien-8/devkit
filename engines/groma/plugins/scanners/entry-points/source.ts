@@ -1,6 +1,6 @@
 import path from 'node:path'
 import type { Checker } from '../http-checker.ts'
-import type { Node, SourceFile } from '../http-syntax.ts'
+import { sourceCalls, type Node, type Call, type SourceFile } from '../http-syntax.ts'
 import { heldAt, importOrigin, literalText, objectEntries, runtimeGlobal, urlContext, urlParts,
   type UrlCompiler } from '../http-values.ts'
 import type { SourceEntry } from './javascript.ts'
@@ -65,12 +65,7 @@ async function buildEntries(root: string, context: EntryContext, call: Node & { 
 /** The same build-expression reader runs over the native SDK and each framework's existing compiler. */
 export async function sourceBuildEntries(root: string, ts: EntryCompiler, checker: Checker, sources: readonly SourceFile[]): Promise<SourceEntry[]> {
   const context = urlContext(ts, checker, sources)
-  const calls: Array<Node & { expression: Node; arguments: readonly Node[] }> = []
-  const visit = (node: Node): void => {
-    if (ts.isCallExpression(node)) calls.push(node)
-    ts.forEachChild(node, visit)
-  }
-  for (const source of sources) visit(source)
+  const calls = sourceCalls<Node, Call>(ts, sources)
   return (await Promise.all(calls.map(call => buildEntries(root, context, call)))).flat()
 }
 

@@ -1,3 +1,4 @@
+import { optionalPositiveInteger } from '../../worker-process.ts'
 import type { ScannerSettings } from '@groma/scanner'
 
 export interface CSharpConfig {
@@ -11,12 +12,6 @@ export interface CSharpConfig {
 const defaults = { configuration: 'Debug', maxProjects: 128, maxFiles: 20_000 }
 const configName = 'csharp scanner settings'
 
-function optionalPositiveInteger(value: unknown, key: string): number | undefined {
-  if (value === undefined) return undefined
-  if (!Number.isSafeInteger(value) || Number(value) < 1) throw new Error(`${configName}: ${key} must be a positive integer`)
-  return Number(value)
-}
-
 function optionalText(value: unknown, key: string): string | undefined {
   if (value === undefined) return undefined
   if (typeof value !== 'string' || !value.trim()) throw new Error(`${configName}: ${key} must be nonempty text`)
@@ -29,12 +24,12 @@ export function parseCSharpSettings(config: ScannerSettings = {}): CSharpConfig 
   }
   const input = optionalText(config.input, 'input')
   const configuration = optionalText(config.configuration, 'configuration')
-  const timeoutSeconds = optionalPositiveInteger(config.timeoutSeconds, 'timeoutSeconds')
+  const timeoutSeconds = optionalPositiveInteger(config.timeoutSeconds, `${configName}: timeoutSeconds must be a positive integer`)
   return {
     ...(input === undefined ? {} : { input }),
     configuration: configuration ?? defaults.configuration,
-    maxProjects: optionalPositiveInteger(config.maxProjects, 'maxProjects') ?? defaults.maxProjects,
-    maxFiles: optionalPositiveInteger(config.maxFiles, 'maxFiles') ?? defaults.maxFiles,
+    maxProjects: optionalPositiveInteger(config.maxProjects, `${configName}: maxProjects must be a positive integer`) ?? defaults.maxProjects,
+    maxFiles: optionalPositiveInteger(config.maxFiles, `${configName}: maxFiles must be a positive integer`) ?? defaults.maxFiles,
     ...(timeoutSeconds === undefined ? {} : { timeoutSeconds }),
   }
 }

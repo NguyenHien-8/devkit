@@ -6,6 +6,7 @@ import { buildWorker } from '../../plugins/scanners/go/build.ts'
 import manifest from '../../plugins/scanners/go/package.json'
 import { readGoCodeStructure, run, scanGoSource } from '../../plugins/scanners/go/src/adapter.ts'
 import plugin from '../../plugins/scanners/go/src/index.ts'
+import { moduleSources } from '../../plugins/scanners/go/src/sources.ts'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { readGromaConfig, writeGromaConfig } from '../../src/infrastructure/config.ts'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
@@ -168,11 +169,14 @@ goTest('Go reads and lists the files the go command reads', async () => {
       'build/output.go': 'package build\n', 'generated/api.go': 'package generated\n',
       '_examples/demo.go': 'package main\nfunc main() {}\n', '.hidden/hidden.go': 'package hidden\n',
       'testdata/case.go': 'package fixture\n',
+      'a/go.mod': 'module example.test/a\n\ngo 1.22\n', 'a/local.go': 'package a\n',
       'tools/go.mod': 'module example.test/tools\n\ngo 1.22\n', 'tools/tools.go': 'package tools\n',
     })
     const listed = await plugin.listSourceFiles!(root, {}, await scannerFiles(root, { include: manifest.groma.scanner.include }))
     // Build and generated folders hold source; underscore, dot and testdata paths do not.
-    expect(listed).toEqual(['build/output.go', 'caller.go', 'generated/api.go', 'provider/provider.go', 'tools/tools.go'])
+    expect(listed).toEqual(['a/local.go', 'build/output.go', 'caller.go', 'generated/api.go', 'provider/provider.go', 'tools/tools.go'])
+    // A single-letter module must beat the equally long root marker, even when the root is listed first.
+    expect(moduleSources(['go.mod', 'a/go.mod', 'tools/go.mod', ...listed])).toEqual(['build/output.go', 'caller.go', 'generated/api.go', 'provider/provider.go'])
     // Each module scans on its own, and together they read exactly what the listing names.
     expect((await plugin.scan(root, { worker }, await goFiles(root)))!.files.map(file => file.file).sort()).toEqual(listed)
   } finally { await rm(root, { recursive: true, force: true }) }

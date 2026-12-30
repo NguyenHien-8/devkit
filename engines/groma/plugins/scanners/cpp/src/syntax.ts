@@ -1,26 +1,14 @@
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
-import { Language, Parser, type Node, type Tree } from 'web-tree-sitter'
+import { lazyLanguage } from '../../tree-sitter.ts'
+import { Parser, type Node, type Tree } from 'web-tree-sitter'
 import runtime from 'web-tree-sitter/web-tree-sitter.wasm' with { type: 'file' }
 import grammar from '../grammar/tree-sitter-cpp.wasm' with { type: 'file' }
 
 export type Syntax = Node
-let language: Promise<Language> | undefined
-
-function assetLocation(asset: string): string | URL {
-  return path.isAbsolute(asset) ? asset : new URL(asset, import.meta.url)
-}
-
-/** Bun copies these two file imports into the package; parsing never fetches assets. */
-async function cppLanguage(): Promise<Language> {
-  await Parser.init({ wasmBinary: await readFile(assetLocation(runtime)) })
-  return Language.load(await readFile(assetLocation(grammar)))
-}
+const cppLanguage = lazyLanguage(import.meta.url, runtime, grammar)
 
 /** Parse an internal syntax probe without turning its nodes into source evidence. */
 export async function cppTree(source: string): Promise<Tree> {
-  language ??= cppLanguage()
-  const cpp = await language
+  const cpp = await cppLanguage()
   const parser = new Parser()
   try {
     parser.setLanguage(cpp)

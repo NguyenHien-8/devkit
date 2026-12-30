@@ -217,6 +217,16 @@ including removals and renames, then compare local adaptations with the base and
 target. `--write` only applies reviewed mappings and stops on conflicts. Resolve
 obsolete files and changes to reorganized engine modules manually.
 
+For refactored scanner files, `scannerAdaptations` records a SHA-256 digest of
+the reference Git blob ID, one NUL byte and the local UTF-8 file with LF line
+endings. The comparison stops if either side changes, including with `--write`.
+Review the diff and run the affected scanner checks before updating the
+corresponding digest. Never copy a reference file over a shared implementation.
+
+DevKit's own architecture map excludes `engines/groma/test/fixtures/`. Those
+sample projects contain deliberate duplicates. Run the plugin lint command tests
+to exercise duplicate detection on the samples as independent projects.
+
 Build the selected local packages first. On a trusted reference only, run
 `bun scripts/architecture/compare-scanners.ts <reference-checkout> php javascript`.
 Use the same optional `--revision` to test a candidate. This runs code from a temporary

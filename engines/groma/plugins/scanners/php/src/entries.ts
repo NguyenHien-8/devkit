@@ -1,3 +1,4 @@
+import { nearestProject } from '../../projects.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { ScanEntryPoint } from '@groma/scanner'
@@ -30,17 +31,16 @@ function includedFiles(entry: string, sources: ReadonlyMap<string, Source>, owne
 
 /** Composer command declarations and the local files they explicitly include. */
 export async function phpEntries(root: string, evidence: Source[], manifests: string[]): Promise<ScanEntryPoint[]> {
-  const owner = (file: string) => manifests.filter(manifest => {
-    const directory = path.posix.dirname(manifest)
-    return directory === '.' || file.startsWith(`${directory}/`)
-  }).sort((a, b) => b.length - a.length)[0]
+  const directories = manifests.map(file => path.posix.dirname(file))
+  const owner = (file: string) => nearestProject(file, directories)
   const byFile = new Map(evidence.map(file => [file.file, file]))
   const entries: ScanEntryPoint[] = []
   for (const declaration of manifests) {
+    const directory = path.posix.dirname(declaration)
     const manifest = JSON.parse(await readFile(path.join(root, declaration), 'utf8'))
     for (const target of commandTargets(manifest)) {
-      const file = path.posix.join(path.posix.dirname(declaration), target)
-      const files = owner(file) === declaration ? includedFiles(file, byFile, owner) : []
+      const file = path.posix.join(directory, target)
+      const files = owner(file) === directory ? includedFiles(file, byFile, owner) : []
       if (files.length) entries.push({ file, declaration, name: path.posix.basename(target, '.php'), files })
     }
   }

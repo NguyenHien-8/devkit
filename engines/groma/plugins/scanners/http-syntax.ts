@@ -107,3 +107,17 @@ export function urlText(ts: SyntaxCompiler, node: Node): boolean {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) return true
   return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken
 }
+
+/** Collect nested calls in source order using the compiler that created these nodes. */
+export function sourceCalls<N, C extends N>(ts: {
+  isCallExpression(node: N): node is C
+  forEachChild(node: N, visit: (child: N) => void): void
+}, sources: readonly N[]): C[] {
+  const calls: C[] = []
+  const visit = (node: N): void => {
+    if (ts.isCallExpression(node)) calls.push(node)
+    ts.forEachChild(node, visit)
+  }
+  for (const source of sources) visit(source)
+  return calls
+}

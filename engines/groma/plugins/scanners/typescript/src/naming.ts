@@ -6,9 +6,4 @@ export function kebabCase(name: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-export function displayName(kebab: string): string {
-  const words = kebab.split('-').filter(Boolean)
-  if (words.length === 0) return kebab
-  const [first, ...rest] = words
-  return [first[0].toUpperCase() + first.slice(1), ...rest].join(' ')
-}
+export { displayName } from '../../../../src/shared/display-name.ts'

@@ -1,3 +1,4 @@
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { ASTWithSource, Call, CssSelector, ImplicitReceiver, PropertyRead, RecursiveAstVisitor, SelectorMatcher, ThisReceiver,
@@ -6,7 +7,6 @@ import type { ScanSourceUnit } from '@groma/scanner'
 import ts from 'typescript'
 import { directiveImports, EMITS, outputEmissions, sourceOutput, type SourceDirective } from './directives.ts'
 import { enclosingOperation, type Evidence } from './evidence.ts'
-import { relative } from './project.ts'
 
 /** A parsed template: the repository file that holds its text, the text, and nodes whose offsets are file offsets. */
 interface ParsedTemplate { file: string; text: string; nodes: TmplAstNode[] }

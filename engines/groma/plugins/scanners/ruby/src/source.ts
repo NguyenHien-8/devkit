@@ -1,5 +1,6 @@
 import type { CodeDeclaration, CodeSymbol, CodeVisibility, ScanInvocation, ScanOperation, ScanSymbol } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { statements } from './syntax.ts'
 import { comparedMethod } from './tokens.ts'
 
 export interface RubySource {
@@ -23,12 +24,8 @@ const types = new Set(['class', 'module'])
 const methods = new Set(['method', 'singleton_method'])
 const visibilityNames = new Set(['public', 'protected', 'private'])
 
-export function body(node: Node): Node[] {
-  return node.childForFieldName('body')?.namedChildren ?? []
-}
-
-function qualified(owner: string, name: string): string {
-  return owner ? `${owner}::${name}` : name
+function qualified(owner: string, name: string, separator = '::'): string {
+  return owner ? `${owner}${separator}${name}` : name
 }
 
 function codeSymbol(node: Node, name: string, visibility: CodeVisibility, entries: readonly string[]): CodeSymbol {
@@ -51,7 +48,7 @@ function methodName(node: Node, scope: Scope): string | undefined {
   if (node.type === 'singleton_method' && (scope.singleton || node.childForFieldName('object')?.type !== 'self')) return undefined
   if (!scope.owner) return node.type === 'method' ? name : undefined
   const separator = scope.singleton || node.type === 'singleton_method' ? '.' : '#'
-  return `${scope.owner}${separator}${name}`
+  return qualified(scope.owner, name, separator)
 }
 
 function methodVisibility(node: Node, scope: Scope, visibility: CodeVisibility): CodeVisibility {
@@ -95,10 +92,10 @@ function nestedDeclarations(node: Node, scope: Scope, result: RubySource, entrie
   if (types.has(node.type)) {
     addType(node, scope, result, entries)
   } else if (node.type === 'singleton_class' && node.childForFieldName('value')?.type === 'self') {
-    declarations(body(node), { ...scope, singleton: true, outlineTypes: false, concern: false }, result, entries)
+    declarations(statements(node), { ...scope, singleton: true, outlineTypes: false, concern: false }, result, entries)
   } else if (node.type === 'call') {
     const block = concernMethods(node, scope)
-    if (block) declarations(body(block), { ...scope, owner: qualified(scope.owner, 'ClassMethods'),
+    if (block) declarations(statements(block), { ...scope, owner: qualified(scope.owner, 'ClassMethods'),
       singleton: false, outlineTypes: false, concern: false }, result, entries)
   } else if (node.type === 'assignment') {
     constructedMethods(node, scope, result, entries)
@@ -120,7 +117,7 @@ function constructedMethods(node: Node, scope: Scope, result: RubySource, entrie
   if (!['Module', 'Class'].includes(value.childForFieldName('receiver')?.text ?? '')) return
   if (value.childForFieldName('method')?.text !== 'new') return
   const block = value.childForFieldName('block')
-  if (block) declarations(body(block), { owner: qualified(scope.owner, `(${name.text})`), singleton: false,
+  if (block) declarations(statements(block), { owner: qualified(scope.owner, `(${name.text})`), singleton: false,
     outlineTypes: false, concern: false }, result, entries)
 }
 
@@ -145,7 +142,7 @@ function addType(node: Node, parent: Scope, result: RubySource, entries: readonl
   const members: CodeSymbol[] | undefined = parent.outlineTypes ? [] : undefined
   result.symbols.push({ id: `${result.file}:${node.startIndex}`, name: owner, kind: node.type })
   if (members) result.declarations.push({ ...codeSymbol(node, owner, 'public', entries), kind: 'type', members })
-  const nodes = body(node)
+  const nodes = statements(node)
   declarations(nodes, { owner, members, singleton: false, outlineTypes: parent.outlineTypes && node.type === 'module',
     concern: node.type === 'module' && isConcern(nodes) }, result, entries)
 }

@@ -1,6 +1,6 @@
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import type { ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
 import ts from 'typescript'
-import { relative } from './project.ts'
 
 function isOperation(node: ts.Node): boolean {
   return ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)

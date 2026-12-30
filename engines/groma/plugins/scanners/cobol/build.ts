@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { jdkTool } from '../jvm-package.ts'
+import { verifiedArchive } from '../verified-archive.ts'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -20,34 +21,19 @@ const loggingLibraries = [
 ] as const
 
 
-function tool(name: string): string {
-  const executable = process.platform === 'win32' ? `${name}.exe` : name
-  return process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', executable) : executable
-}
-
-/** Build input only. Consumers receive the engine and runtime; scans never download tools. */
-async function engineArchive(): Promise<string> {
-  const archive = path.join(root, `dist/cobol-language-support-${version}.vsix`)
-  await mkdir(path.dirname(archive), { recursive: true })
-  if (!existsSync(archive)) {
-    const response = await fetch(archiveUrl)
-    if (!response.ok) throw new Error(`Cannot download ${archiveUrl}: ${response.status}`)
-    await writeFile(archive, new Uint8Array(await response.arrayBuffer()))
-  }
-  const hash = createHash('sha256').update(await readFile(archive)).digest('hex')
-  if (hash !== archiveHash) throw new Error(`Unexpected COBOL engine archive checksum: ${archive}`)
-  return archive
+function engineArchive(): Promise<string> {
+  return verifiedArchive(path.join(root, `dist/cobol-language-support-${version}.vsix`), archiveUrl, archiveHash, 'COBOL engine archive')
 }
 
 async function patchEngine(engine: string, temporary: string, destination: string): Promise<string[]> {
   const classes = path.join(temporary, 'engine')
   await mkdir(classes)
-  await execute(tool('jar'), ['xf', engine], { cwd: classes })
+  await execute(jdkTool('jar'), ['xf', engine], { cwd: classes })
   for (const entry of ['ch/qos/logback', 'org/slf4j', 'META-INF/maven/ch.qos.logback', 'META-INF/maven/org.slf4j',
     'META-INF/services/org.slf4j.spi.SLF4JServiceProvider']) {
     await rm(path.join(classes, entry), { recursive: true, force: true })
   }
-  await execute(tool('jar'), ['--create', '--file', engine, '--no-manifest', '--date=2026-01-01T00:00:00Z', '-C', classes, '.'])
+  await execute(jdkTool('jar'), ['--create', '--file', engine, '--no-manifest', '--date=2026-01-01T00:00:00Z', '-C', classes, '.'])
   const lib = path.join(destination, 'lib')
   await mkdir(lib, { recursive: true })
   return Promise.all(loggingLibraries.map(async ([artifact, hash]) => {
@@ -65,15 +51,15 @@ async function compileWorker(destination: string, classpath: string[], temporary
   const sources = path.join(root, 'java/md/groma/cobol')
   const classes = path.join(temporary, 'classes')
   await mkdir(classes)
-  await execute(tool('javac'), ['--release', '21', '-encoding', 'UTF-8', '-cp', classpath.join(path.delimiter), '-d', classes,
+  await execute(jdkTool('javac'), ['--release', '21', '-encoding', 'UTF-8', '-cp', classpath.join(path.delimiter), '-d', classes,
     ...(await readdir(sources)).filter(file => file.endsWith('.java')).sort().map(file => path.join(sources, file))])
-  await execute(tool('jar'), ['--create', '--file', path.join(destination, 'worker.jar'), '--date=2026-01-01T00:00:00Z', '-C', classes, '.'])
+  await execute(jdkTool('jar'), ['--create', '--file', path.join(destination, 'worker.jar'), '--date=2026-01-01T00:00:00Z', '-C', classes, '.'])
 }
 
 export async function buildPackage(destination: string): Promise<void> {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-cobol-build-'))
   try {
-    await execute(tool('jar'), ['xf', await engineArchive(), 'extension/server/jar/server.jar', 'extension/LICENSE.txt'], { cwd: temporary })
+    await execute(jdkTool('jar'), ['xf', await engineArchive(), 'extension/server/jar/server.jar', 'extension/LICENSE.txt'], { cwd: temporary })
     const dist = path.join(destination, 'dist')
     await mkdir(dist, { recursive: true })
     const engine = path.join(temporary, 'extension/server/jar/server.jar')
@@ -83,7 +69,7 @@ export async function buildPackage(destination: string): Promise<void> {
     await cp(path.join(temporary, 'extension/LICENSE.txt'), path.join(destination, 'ECLIPSE-LICENSE.txt'))
     const runtime = path.join(dist, `${process.platform}-${process.arch}`, 'runtime')
     await mkdir(path.dirname(runtime), { recursive: true })
-    await execute(tool('jlink'), ['--add-modules', 'java.base,java.logging,java.management,java.naming,java.xml,jdk.unsupported',
+    await execute(jdkTool('jlink'), ['--add-modules', 'java.base,java.logging,java.management,java.naming,java.xml,jdk.unsupported',
       '--strip-debug', '--no-header-files', '--no-man-pages', '--output', runtime])
     const built = await Bun.build({ entrypoints: [path.join(root, 'src/index.ts')], outdir: path.join(destination, 'src'),
       target: 'bun', format: 'esm', naming: 'index.js' })

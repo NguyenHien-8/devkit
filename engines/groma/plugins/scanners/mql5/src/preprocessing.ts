@@ -1,3 +1,4 @@
+import { pasteBoundary, pasteChains } from '../../token-paste.ts'
 interface Token { text: string; start: number; end: number; line: number; directive: boolean }
 interface Macro { functionLike: boolean; value: string[]; parameters: string[] }
 type Macros = ReadonlyMap<string, Macro[]>
@@ -40,33 +41,10 @@ export function definitions(inputs: string[]): Map<string, Macro[]> {
   return result
 }
 
-/** Inspect fixed identifier tokens around one formal, without constructing an expanded name. */
-function pasteBoundary(operands: string[], parameters: string[]): { prefix: string; suffix: string } | undefined {
-  if (!operands.every(word => /^[A-Za-z_]\w*$/.test(word))) return undefined
-  const formals = operands.flatMap((word, index) => parameters.includes(word) ? [index] : [])
-  if (formals.length !== 1) return undefined
-  const prefix = operands.slice(0, formals[0]!).join('')
-  const suffix = operands.slice(formals[0]! + 1).join('')
-  return prefix || suffix ? { prefix, suffix } : undefined
-}
-
-function pasteChains(value: string[]): string[][] {
-  const chains: string[][] = []
-  for (let index = 0; index < value.length; index++) {
-    if (value[index] !== '##') continue
-    const operands = [value[index - 1] ?? '']
-    while (value[index] === '##') {
-      operands.push(value[index + 1] ?? '')
-      index += 2
-    }
-    chains.push(operands)
-  }
-  return chains
-}
-
 function pastedNamesContained(item: Macro, macros: Macros, seen: Set<string>): boolean {
+  const formals = new Set(item.parameters)
   for (const operands of pasteChains(item.value)) {
-    const boundary = pasteBoundary(operands, item.parameters)
+    const boundary = pasteBoundary(operands, formals)
     if (!boundary) return false
     const { prefix, suffix } = boundary
     for (const name of macros.keys()) {

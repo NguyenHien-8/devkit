@@ -1,3 +1,4 @@
+import { sourceCalls } from '../../http-syntax.ts'
 import type { ScanHttpRequest } from '@groma/scanner'
 import ts from 'typescript'
 import { classicChecker } from '../../http-checker.ts'
@@ -91,12 +92,7 @@ export async function angularHttpRequests(
   operationOf: (node: ts.Node) => string | undefined,
 ): Promise<ScanHttpRequest[]> {
   const context = urlContext(ts, classicChecker(ts, checker), sources)
-  const calls: ts.CallExpression[] = []
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node)) calls.push(node)
-    ts.forEachChild(node, visit)
-  }
-  for (const source of sources) visit(source)
+  const calls = sourceCalls<ts.Node, ts.CallExpression>(ts, sources)
   const requests: ScanHttpRequest[] = []
   for (const call of calls) {
     const request = await clientCall(context, checker, call) ?? await resourceCall(context, checker, call)

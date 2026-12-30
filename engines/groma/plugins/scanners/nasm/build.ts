@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { verifiedArchive } from '../verified-archive.ts'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -14,18 +13,9 @@ const version = '3.02'
 const hash = '87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d'
 const executable = process.platform === 'win32' ? 'nasm.exe' : 'nasm'
 
-async function archive(): Promise<string> {
-  const file = path.join(root, `dist/nasm-${version}.tar.xz`)
-  await mkdir(path.dirname(file), { recursive: true })
-  if (!existsSync(file)) {
-    const response = await fetch(`https://www.nasm.us/pub/nasm/releasebuilds/${version}/nasm-${version}.tar.xz`)
-    if (!response.ok) throw new Error(`NASM download failed: ${response.status}`)
-    await writeFile(file, new Uint8Array(await response.arrayBuffer()))
-  }
-  if (createHash('sha256').update(await readFile(file)).digest('hex') !== hash) {
-    throw new Error('Unexpected NASM source archive checksum')
-  }
-  return file
+function archive(): Promise<string> {
+  return verifiedArchive(path.join(root, `dist/nasm-${version}.tar.xz`),
+    `https://www.nasm.us/pub/nasm/releasebuilds/${version}/nasm-${version}.tar.xz`, hash, 'NASM source archive')
 }
 
 async function compile(directory: string): Promise<void> {

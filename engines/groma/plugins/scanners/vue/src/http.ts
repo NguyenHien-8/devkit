@@ -1,10 +1,11 @@
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import type { ScanHttpEndpoint, ScanHttpRequest } from '@groma/scanner'
 import ts from 'typescript'
 import { axiosRequest, fetchRequest, runtimeFetch, type FetchClient } from '../../http-clients.ts'
 import { classicChecker } from '../../http-checker.ts'
 import { declarationOf, heldAt, urlContext, type UrlContext } from '../../http-values.ts'
 import { enclosingOperation, type Operation } from './evidence.ts'
-import { relative, type VueProject } from './project.ts'
+import { type VueProject } from './project.ts'
 import { serverRoute } from './server-routes.ts'
 
 /** The two clients Nuxt supplies by auto-import, which are ofetch. */

@@ -1,31 +1,14 @@
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ScanDiagnostic } from '@groma/scanner'
 import ts from 'typescript'
 import { isUnder } from '../../projects.ts'
-import { hasDependency } from '../../typescript-project.ts'
+import { failDiagnostics, hasDependency, nearestTsConfig } from '../../typescript-project.ts'
 import { nextRouters, routeLocation, type Routers } from './routes.ts'
 
 /** An extended config a fresh checkout lacks: an uninstalled package's (TS6053) or a generated file (TS5083). */
 const absentBase = new Set([5083, 6053])
-
-export function relative(root: string, file: string): string {
-  return path.relative(root, file).split(path.sep).join('/')
-}
-
-function failDiagnostics(diagnostics: readonly ts.Diagnostic[]): void {
-  const errors = diagnostics.filter(item => item.category === ts.DiagnosticCategory.Error)
-  if (errors.length) throw new Error(errors.map(item => `${item.file?.fileName ?? 'React'}: ${ts.flattenDiagnosticMessageText(item.messageText, '\n')}`).join('\n'))
-}
-
-/** The `tsconfig.json` among `configs` that compiles a package: its own, else the nearest one in its repository ancestors. */
-function packageConfig(directory: string, repositoryRoot: string, configs: ReadonlySet<string>): string {
-  for (let current = directory; ; current = path.dirname(current)) {
-    const file = path.join(current, 'tsconfig.json')
-    if (configs.has(relative(repositoryRoot, file))) return file
-    if (current === repositoryRoot) throw new Error(`${directory}: no TypeScript config in the package or its repository ancestors`)
-  }
-}
 
 /**
  * The config that compiles a package's components: its tsconfig.json, or, for a solution config that names no
@@ -35,9 +18,9 @@ function packageConfig(directory: string, repositoryRoot: string, configs: Reado
 function componentConfig(configFile: string, repositoryRoot: string, typescriptSources: ReadonlySet<string>,
   diagnostics: ScanDiagnostic[]): ts.ParsedCommandLine | undefined {
   const config = ts.readConfigFile(configFile, ts.sys.readFile)
-  if (config.error) failDiagnostics([config.error])
+  if (config.error) failDiagnostics(ts, 'React', [config.error])
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(configFile), undefined, configFile)
-  failDiagnostics(parsed.errors.filter(item => !absentBase.has(item.code)))
+  failDiagnostics(ts, 'React', parsed.errors.filter(item => !absentBase.has(item.code)))
   diagnostics.push(...parsed.errors.filter(item => absentBase.has(item.code)).map(item => ({
     severity: 'warning' as const, code: 'react-missing-config-base', file: relative(repositoryRoot, configFile),
     message: `The extended TypeScript config is absent; source uses the available settings. ${ts.flattenDiagnosticMessageText(item.messageText, ' ')}`,
@@ -79,7 +62,8 @@ export interface ReactProject {
 export function reactProject(directory: string, repositoryRoot: string, typescriptSources: ReadonlySet<string>,
   configs: ReadonlySet<string>, packages: readonly string[]): ReactProject | undefined {
   const manifest = JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'))
-  const configFile = packageConfig(directory, repositoryRoot, configs)
+  const configFile = nearestTsConfig(directory, repositoryRoot, configs)
+  if (!configFile) throw new Error(`${directory}: no TypeScript config in the package or its repository ancestors`)
   try {
     const project = relative(repositoryRoot, directory)
     const owner = (file: string) => packages.find(item => isUnder(file, item)) ?? project
@@ -97,7 +81,7 @@ export function reactProject(directory: string, repositoryRoot: string, typescri
     const readable = program.getSourceFiles().filter(source => typescriptSources.has(relative(repositoryRoot, source.fileName)))
     const owned = readable.filter(source => belongs(relative(repositoryRoot, source.fileName)))
     // Only the syntax of a source the scanner reads can fail it.
-    for (const source of owned) failDiagnostics(program.getSyntacticDiagnostics(source))
+    for (const source of owned) failDiagnostics(ts, 'React', program.getSyntacticDiagnostics(source))
     const components = owned.filter(source => source.fileName.endsWith('.tsx'))
     if (!components.length) return undefined
     const routes = owned.filter(source => routeFiles.includes(relative(repositoryRoot, source.fileName)))

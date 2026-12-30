@@ -1,8 +1,9 @@
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import type { ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
 import { ElementTypes, NodeTypes, type DirectiveNode, type ElementNode } from '@vue/compiler-dom'
 import { forEachElementNode, parseScriptSetupRanges, type VueVirtualCode } from '@vue/language-core'
 import ts from 'typescript'
-import { relative, vueTypeScript, type VueProject } from './project.ts'
+import { vueTypeScript, type VueProject } from './project.ts'
 
 /** A function or method whose source position an operation can name; the Options API declares methods. */
 export type Operation = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction | ts.MethodDeclaration

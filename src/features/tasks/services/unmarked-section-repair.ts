@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { basename, relative, sep } from "node:path";
+import { basename } from "node:path";
 import { markdownHeader } from "../../../infrastructure/markdown/document-file.ts";
 import { parseMarkdown } from "../../../infrastructure/markdown/parser.ts";
 import {
@@ -9,6 +9,7 @@ import {
 import type { FileSystem } from "../../../infrastructure/storage/operations.ts";
 import { decodeUtf8 } from "../../../infrastructure/storage/utf8.ts";
 import { extractDraftIdFromFilename } from "../domain/task-path.ts";
+import { projectRelativePath } from "./repair-path.ts";
 
 export interface UnmarkedSectionFileReport {
 	kind: "task" | "draft";
@@ -28,10 +29,6 @@ export interface UnmarkedSectionRepairPlan {
 
 export interface UnmarkedSectionRepairResult {
 	repairedFiles: UnmarkedSectionFileReport[];
-}
-
-function projectRelativePath(rootDir: string, path: string): string {
-	return relative(rootDir, path).split(sep).join("/");
 }
 
 export async function previewUnmarkedTaskSectionRepair(fs: FileSystem): Promise<UnmarkedSectionRepairPlan> {

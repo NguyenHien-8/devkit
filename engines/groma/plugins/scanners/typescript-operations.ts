@@ -1,3 +1,4 @@
+import { is } from './typescript-kinds.ts'
 import type { ScanOperation } from '@groma/scanner'
 
 /*
@@ -56,10 +57,6 @@ interface Unary extends Node { readonly operator: number; readonly operand: Node
 interface Conditional extends Node { readonly condition: Node; readonly whenTrue: Node; readonly whenFalse: Node }
 interface If extends Node { readonly expression: Node; readonly thenStatement: Node; readonly elseStatement?: Node }
 interface Try extends Node { readonly tryBlock: Node; readonly catchClause?: Node; readonly finallyBlock?: Node }
-
-function is<T extends Node>(node: Node | undefined, kind: number): node is T {
-  return node !== undefined && node.kind === kind
-}
 
 /** How each syntax kind of one compiler reaches the tokens. */
 interface Vocabulary {

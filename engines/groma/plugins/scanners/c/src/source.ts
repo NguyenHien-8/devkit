@@ -1,3 +1,4 @@
+import { storageIsStatic } from '../../c-storage.ts'
 import type { CodeVisibility, ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
 import type { MacroEvidence } from './macros.ts'
@@ -37,10 +38,6 @@ function conditionsOf(node: Node): Conditions {
     }
   }
   return conditions
-}
-
-function storageIsStatic(node: Node): boolean {
-  return node.namedChildren.some(child => child.type === 'storage_class_specifier' && child.text === 'static')
 }
 
 function uncertainMacroType(node: Node, macros: MacroEvidence): boolean {

@@ -1,3 +1,5 @@
+import { toPosixRelative as repositoryPath } from '../../../../src/shared/repository-path.ts'
+import { optionalPositiveInteger } from '../../worker-process.ts'
 import { execFile } from 'node:child_process'
 import { access, readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -37,11 +39,6 @@ export async function exists(file: string): Promise<boolean> {
   try { await access(file); return true } catch { return false }
 }
 
-/** A path inside the repository in the form of the scanner's files: relative, with `/` separators. */
-function repositoryPath(root: string, file: string): string {
-  return path.relative(root, file).split(path.sep).join('/')
-}
-
 function manifestAt(root: string, settings: ScannerSettings): string {
   if (settings.manifest === undefined) return path.join(root, 'Cargo.toml')
   if (typeof settings.manifest !== 'string') throw new Error('RUST_PROJECT_SELECTION: settings.manifest must be a Cargo.toml path.')
@@ -49,11 +46,7 @@ function manifestAt(root: string, settings: ScannerSettings): string {
 }
 
 export function rustTimeoutSeconds(settings: ScannerSettings = {}): number | undefined {
-  if (settings.timeoutSeconds === undefined) return undefined
-  if (!Number.isSafeInteger(settings.timeoutSeconds) || Number(settings.timeoutSeconds) < 1) {
-    throw new Error('RUST_PROJECT_SELECTION: settings.timeoutSeconds must be a positive integer.')
-  }
-  return Number(settings.timeoutSeconds)
+  return optionalPositiveInteger(settings.timeoutSeconds, 'RUST_PROJECT_SELECTION: settings.timeoutSeconds must be a positive integer.')
 }
 
 async function read(file: string): Promise<Manifest> {
@@ -68,7 +61,7 @@ async function members(root: string, manifest: string, model: Manifest, files: F
   for (const file of files) {
     if (path.posix.basename(file) !== 'Cargo.toml') continue
     const member = path.resolve(root, file)
-    const relative = path.relative(directory, member).split(path.sep).join('/')
+    const relative = repositoryPath(directory, member)
     if (!patterns.some(pattern => pattern.match(relative))) continue
     if (model.workspace?.exclude?.some(exclude => new Bun.Glob(exclude).match(path.posix.dirname(relative)))) continue
     found.push(member)
@@ -86,7 +79,7 @@ async function includePathMembers(
   for (const file of selected) {
     const pkg = { file, model: await read(file) }
     for (const dependency of pathDependencies(pkg, manifest, model)) {
-      const relative = path.relative(directory, path.dirname(dependency)).split(path.sep).join('/')
+      const relative = repositoryPath(directory, path.dirname(dependency))
       if (relative === '..' || relative.startsWith('../') || path.isAbsolute(relative)) continue
       if (model.workspace?.exclude?.some(exclude => new Bun.Glob(exclude).match(relative))) continue
       if (files.has(repositoryPath(root, dependency))) selected.add(dependency)

@@ -14,12 +14,7 @@ export function isArchitectureId(id: string): boolean {
   return id !== '' && id === kebabCase(id)
 }
 
-export function displayName(kebab: string): string {
-  const words = kebab.split('-').filter(Boolean)
-  if (words.length === 0) return kebab
-  const [first = "", ...rest] = words
-  return [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(' ')
-}
+export { displayName } from './display-name.ts'
 
 export function oneLine(text: string): string {
   return text.trim().replace(/\s+/g, ' ')

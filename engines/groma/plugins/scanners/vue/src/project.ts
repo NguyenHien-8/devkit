@@ -1,17 +1,14 @@
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { proxyCreateProgram } from '@volar/typescript'
 import { createParsedCommandLine, createParsedCommandLineByJson, createVueLanguagePlugin, SourceMap, VueVirtualCode, type Language } from '@vue/language-core'
 import ts from 'typescript'
 import type { ScanDiagnostic, ScanSourceUnit } from '@groma/scanner'
-import { hasDependency } from '../../typescript-project.ts'
+import { failDiagnostics, hasDependency, nearestTsConfig } from '../../typescript-project.ts'
 
 // Hoisted tooling declarations see the host SDK; the bundled runtime uses the package's pinned TypeScript.
 export const vueTypeScript = ts as unknown as Parameters<typeof createVueLanguagePlugin>[0]
-
-export function relative(root: string, file: string): string {
-  return path.relative(root, file).split(path.sep).join('/')
-}
 
 export function nodeAt(node: ts.Node, position: number): ts.Node {
   let result = node
@@ -19,21 +16,6 @@ export function nodeAt(node: ts.Node, position: number): ts.Node {
     if (child.getStart() <= position && child.end > position) result = nodeAt(child, position)
   })
   return result
-}
-
-export function failDiagnostics(diagnostics: readonly ts.Diagnostic[]): void {
-  const errors = diagnostics.filter(item => item.category === ts.DiagnosticCategory.Error)
-  if (errors.length) throw new Error(errors.map(item =>
-    `${item.file?.fileName ?? 'Vue'}: ${ts.flattenDiagnosticMessageText(item.messageText, '\n')}`).join('\n'))
-}
-
-/** The `tsconfig.json` among `files` that compiles a package: its own, else the nearest one in its repository ancestors. */
-function projectConfig(root: string, repositoryRoot: string, files: ReadonlySet<string>): string | undefined {
-  for (let directory = root; ; directory = path.dirname(directory)) {
-    const file = path.join(directory, 'tsconfig.json')
-    if (files.has(relative(repositoryRoot, file))) return file
-    if (directory === repositoryRoot) return undefined
-  }
 }
 
 /** A config's compiler settings with the Vue language plugin they configure, so `.vue` files count among its inputs. */
@@ -110,13 +92,13 @@ export class VueProject {
       const local = relative(repositoryRoot, file)
       return (owners.get(local) ?? root) === root && (local.startsWith('../') || files.has(local))
     }
-    const declaredConfig = projectConfig(root, repositoryRoot, files)
+    const declaredConfig = nearestTsConfig(root, repositoryRoot, files)
     const { configFile, vueOptions, plugin, parsed } = declaredConfig
       ? sourceConfig(declaredConfig, file => file.endsWith('.vue') && selected(file))
       : inferredConfig(root, [...assigned])
     this.options = vueOptions
     this.plugin = plugin
-    failDiagnostics(parsed.errors.filter(item => item.code !== 5083))
+    failDiagnostics(ts, 'Vue', parsed.errors.filter(item => item.code !== 5083))
     this.diagnostics = parsed.errors.filter(item => item.code === 5083).map(item => ({
       severity: 'warning', code: 'vue-missing-config-base', file: relative(repositoryRoot, configFile),
       message: `The extended TypeScript config is absent; source uses the available settings. ${ts.flattenDiagnosticMessageText(item.messageText, ' ')}`,
@@ -131,7 +113,7 @@ export class VueProject {
     }))({ rootNames: [...new Set([...assigned, ...parsed.fileNames.filter(file =>
       selected(file) || !ts.sys.fileExists(file) || /\.d\.[cm]?ts$/.test(file))])],
       options: parsed.options, host })
-    failDiagnostics(this.program.getSyntacticDiagnostics())
+    failDiagnostics(ts, 'Vue', this.program.getSyntacticDiagnostics())
     this.diagnostics.push(...this.program.getOptionsDiagnostics().filter(item => item.code === 6053).map(item => ({
       severity: 'warning', code: 'vue-missing-config-source', file: relative(repositoryRoot, configFile),
       message: `A declared TypeScript source is absent; available source was still scanned. ${ts.flattenDiagnosticMessageText(item.messageText, ' ')}`,

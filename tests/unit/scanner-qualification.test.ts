@@ -5,6 +5,8 @@ import pin from "../../scripts/architecture/upstream.json";
 
 test("scanner qualification limits isolated changes and covers shared host dependencies", () => {
 	expect(affected(["README.md"])).toEqual([]);
+	expect(affected(["engines/groma/src/shared/display-name.ts"])).toEqual(["typescript"]);
+	expect(affected(["engines/groma/src/shared/repository-path.ts"]).sort()).toEqual(["angular", "react", "rust", "vue"]);
 	expect(affected(["scripts/ci/install-scanner-swift.ps1"], "win32-arm64")).toEqual(["swift"]);
 	expect(affected(["scripts/ci/install-scanner-swift.ps1"], "darwin-x64")).toEqual([]);
 	expect(affected(["engines/groma/plugins/scanners/php/src/index.ts"])).toEqual(["php"]);

@@ -24,7 +24,10 @@ export function affected(files: string[] | undefined, platform = `${process.plat
 		}
 		if (file === "engines/groma/package.json" || file.startsWith("engines/groma/src/features/settings/plugins/"))
 			return supported;
-		if (file === "scripts/ci/install-scanner-swift.ps1") selected.add("swift");
+		if (file === "engines/groma/src/shared/display-name.ts") selected.add("typescript");
+		else if (file === "engines/groma/src/shared/repository-path.ts") {
+			for (const id of ["angular", "react", "rust", "vue"]) selected.add(id);
+		} else if (file === "scripts/ci/install-scanner-swift.ps1") selected.add("swift");
 		else if (file.startsWith("engines/groma/scripts/package-csharp")) selected.add("csharp");
 		else if (/^engines\/groma\/plugins\/scanners\/jvm-/.test(file)) {
 			for (const id of ["java", "kotlin", "scala", "cobol"]) selected.add(id);

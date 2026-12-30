@@ -7,7 +7,7 @@ import path from 'node:path'
  * programs reads the compiler's declaration libraries; a scanner that parses single files leaves them out.
  */
 export async function buildFrameworkPackage(root: string, destination: string,
-  { declarationLibraries = true } = {}): Promise<string> {
+  { declarationLibraries = true } = {}): Promise<void> {
   const manifestFile = path.join(root, 'package.json')
   const manifest = JSON.parse(await readFile(manifestFile, 'utf8'))
   const id: string = manifest.groma.scanner.id
@@ -36,5 +36,6 @@ export async function buildFrameworkPackage(root: string, destination: string,
   await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   await cp(path.join(root, '../../../../../docs/architecture/scanners', id, 'index.md'), path.join(destination, 'README.md'))
   await cp(path.join(root, '../../../../../docs/architecture/scanners', id, 'validation.md'), path.join(destination, 'validation.md'))
-  return declarations
+  await cp(path.join(declarations, '../LICENSE.txt'), path.join(destination, 'typescript-LICENSE.txt'))
+  await cp(path.join(declarations, '../ThirdPartyNoticeText.txt'), path.join(destination, 'typescript-ThirdPartyNoticeText.txt'))
 }

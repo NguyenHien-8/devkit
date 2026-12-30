@@ -53,6 +53,7 @@
   "workSources": [],
   "exclude": [
     "/scripts/",
-    "/tests/"
+    "/tests/",
+    "/engines/groma/test/fixtures/"
   ]
 }

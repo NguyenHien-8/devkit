@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import engine from "../../engines/groma/package.json";
@@ -155,6 +156,9 @@ const objects = execFileSync("git", ["-C", checkout, "cat-file", "--batch"], {
 	maxBuffer: 128 * 1024 * 1024,
 });
 let offset = 0;
+// A reviewed refactor can span several files. Bind each adaptation to both its reference
+// blob and its local source so a change on either side requires a new review, even with --write.
+const adapted = new Map<string, string>(Object.entries(pin.scannerAdaptations));
 for (const { id, file } of entries) {
 	const headerEnd = objects.indexOf(10, offset);
 	const [oid, type, length] = objects.toString("ascii", offset, headerEnd).split(" ");
@@ -184,6 +188,14 @@ for (const { id, file } of entries) {
 		}
 		continue;
 	}
+	const reviewed = adapted.get(file);
+	if (reviewed) {
+		const local = readFileSync(target + dest, "utf8").replaceAll("\r\n", "\n");
+		const digest = createHash("sha256").update(`${id}\0${local}`).digest("hex");
+		if (digest !== reviewed) throw new Error(`Review changed scanner adaptation: ${file}`);
+		adapted.delete(file);
+		continue;
+	}
 	const next = adapt(file, bytes);
 	sync(target + dest, (ref) =>
 		ref === revision
@@ -191,6 +203,7 @@ for (const { id, file } of entries) {
 			: adapt(file, execFileSync("git", ["-C", checkout, "show", `${ref}:${file}`], { maxBuffer: 32 * 1024 * 1024 })),
 	);
 }
+if (adapted.size) throw new Error(`Missing adapted scanner sources: ${[...adapted.keys()].join(", ")}`);
 const scanners = entries
 	.map((entry) => entry.file)
 	.filter((name) => /^plugins\/scanners\/[^/]+\/package\.json$/.test(name))

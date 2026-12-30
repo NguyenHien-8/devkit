@@ -1,5 +1,5 @@
 import { link, lstat, mkdtemp, rename, rmdir, unlink } from "node:fs/promises";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { errorMessage } from "../../../../shared/text.ts";
 import type { Core } from "../../../app/devkit.ts";
 import type { TaskCorpusSnapshot } from "../../../infrastructure/cache/content-store.ts";
@@ -14,6 +14,7 @@ import type { ContentRecordKind } from "../../records/types/records.ts";
 import { generateNextId, generateNextSubtaskId, idForFilename } from "../../settings/domain/prefix-config.ts";
 import { canonicalTaskId, taskIdsEqual } from "../domain/task-id.ts";
 import type { Task } from "../types/tasks.ts";
+import { projectRelativePath } from "./repair-path.ts";
 
 export type DuplicateTaskLocation = "active" | "archived";
 
@@ -101,10 +102,6 @@ export interface ContentDuplicateRepairResult {
 	remainingGroups: ContentDuplicateGroup[];
 }
 
-function normalizeRelativePath(rootDir: string, path: string): string {
-	return relative(rootDir, path).split(sep).join("/");
-}
-
 interface FileOwnershipIdentity {
 	device: bigint;
 	inode: bigint;
@@ -127,7 +124,7 @@ function isSameOwnedFile(left: FileOwnershipIdentity, right: FileOwnershipIdenti
 function withLocation(task: Task, location: DuplicateTaskLocation, rootDir: string): Task {
 	return {
 		...task,
-		filePath: task.filePath ? normalizeRelativePath(rootDir, task.filePath) : undefined,
+		filePath: task.filePath ? projectRelativePath(rootDir, task.filePath) : undefined,
 		source: location === "archived" ? "archived" : "local",
 	};
 }
@@ -154,7 +151,7 @@ export async function findCrossBranchDuplicateTaskIds(
 		if (records.every((record) => record.workingCopy)) continue;
 		const locations = records.map((record) => ({
 			branch: record.workingCopy ? currentBranch : record.branch,
-			path: record.workingCopy ? normalizeRelativePath(core.fs.rootDir, record.path) : record.path,
+			path: record.workingCopy ? projectRelativePath(core.fs.rootDir, record.path) : record.path,
 			state: record.type === "archived" ? ("archived" as const) : ("active" as const),
 		}));
 		locations.sort((left, right) => `${left.branch}:${left.path}`.localeCompare(`${right.branch}:${right.path}`));
@@ -353,7 +350,7 @@ async function findReferenceReviews(core: Core, groupIds: string[]): Promise<Dup
 	const failures: string[] = [];
 	const numericTokenPattern = /\b[A-Za-z]+-\d+(?:\.\d+)*\b/g;
 	for (const file of files.sort((left, right) => left.localeCompare(right))) {
-		const projectPath = normalizeRelativePath(core.fs.rootDir, join(core.fs.devkitDir, file));
+		const projectPath = projectRelativePath(core.fs.rootDir, join(core.fs.devkitDir, file));
 		let content: string;
 		try {
 			content = await Bun.file(join(core.fs.devkitDir, file)).text();
@@ -406,7 +403,7 @@ export async function previewDuplicateTaskIdRepair(
 	}
 	const existingIds = [...activeTasks, ...archivedTasks].map((task) => task.id);
 	const plannedIds: string[] = [];
-	const archiveDirectory = normalizeRelativePath(core.fs.rootDir, core.fs.archiveTasksDir);
+	const archiveDirectory = projectRelativePath(core.fs.rootDir, core.fs.archiveTasksDir);
 
 	for (const group of groups) {
 		const tasks = sortGroupTasks(group.tasks, archiveDirectory, config?.zeroPaddedIds);
@@ -523,7 +520,7 @@ interface InstalledRepairFile {
 }
 
 async function rollbackInstalledFile(rootDir: string, installed: InstalledRepairFile): Promise<string | null> {
-	const targetProjectPath = normalizeRelativePath(rootDir, installed.targetPath);
+	const targetProjectPath = projectRelativePath(rootDir, installed.targetPath);
 	let recoveryDirectory: string;
 	try {
 		recoveryDirectory = await mkdtemp(join(dirname(installed.targetPath), ".devkit-doctor-rollback-"));
@@ -531,7 +528,7 @@ async function rollbackInstalledFile(rootDir: string, installed: InstalledRepair
 		return `Could not prepare recovery storage for ${targetProjectPath}: ${errorMessage(error)}. The target was left in place.`;
 	}
 	const recoveryPath = join(recoveryDirectory, basename(installed.targetPath));
-	const recoveryProjectPath = normalizeRelativePath(rootDir, recoveryPath);
+	const recoveryProjectPath = projectRelativePath(rootDir, recoveryPath);
 	try {
 		await rename(installed.targetPath, recoveryPath);
 	} catch (error) {
@@ -557,7 +554,7 @@ async function rollbackInstalledFile(rootDir: string, installed: InstalledRepair
 			await rmdir(recoveryDirectory);
 			return null;
 		} catch (error) {
-			return `Removed the transaction-owned target ${targetProjectPath}, but could not remove empty recovery directory ${normalizeRelativePath(rootDir, recoveryDirectory)}: ${errorMessage(error)}.`;
+			return `Removed the transaction-owned target ${targetProjectPath}, but could not remove empty recovery directory ${projectRelativePath(rootDir, recoveryDirectory)}: ${errorMessage(error)}.`;
 		}
 	}
 
@@ -579,7 +576,7 @@ async function rollbackInstalledFile(rootDir: string, installed: InstalledRepair
 		await rmdir(recoveryDirectory);
 		return `Target ${targetProjectPath} changed during repair. Preserved the concurrent content at its original path.`;
 	} catch (error) {
-		return `Target ${targetProjectPath} changed during repair. Preserved the concurrent content at its original path, but could not remove empty recovery directory ${normalizeRelativePath(rootDir, recoveryDirectory)}: ${errorMessage(error)}.`;
+		return `Target ${targetProjectPath} changed during repair. Preserved the concurrent content at its original path, but could not remove empty recovery directory ${projectRelativePath(rootDir, recoveryDirectory)}: ${errorMessage(error)}.`;
 	}
 }
 
@@ -587,8 +584,8 @@ async function restoreBackupNoReplace(
 	rootDir: string,
 	backup: { sourcePath: string; backupPath: string },
 ): Promise<string | null> {
-	const sourceProjectPath = normalizeRelativePath(rootDir, backup.sourcePath);
-	const backupProjectPath = normalizeRelativePath(rootDir, backup.backupPath);
+	const sourceProjectPath = projectRelativePath(rootDir, backup.sourcePath);
+	const backupProjectPath = projectRelativePath(rootDir, backup.backupPath);
 	try {
 		await installFileNoReplace(backup.backupPath, backup.sourcePath);
 	} catch (error) {
@@ -700,14 +697,14 @@ async function runStagedRepairTransaction(
 		for (const item of installed.reverse()) {
 			const issue = await rollbackInstalledFile(rootDir, item).catch(
 				(rollbackError) =>
-					`Could not roll back ${normalizeRelativePath(rootDir, item.targetPath)}: ${errorMessage(rollbackError)}.`,
+					`Could not roll back ${projectRelativePath(rootDir, item.targetPath)}: ${errorMessage(rollbackError)}.`,
 			);
 			if (issue) rollbackIssues.push(issue);
 		}
 		for (const item of backups.reverse()) {
 			const issue = await restoreBackupNoReplace(rootDir, item).catch(
 				(rollbackError) =>
-					`Could not restore ${normalizeRelativePath(rootDir, item.sourcePath)}: ${errorMessage(rollbackError)}. Preserved backup ${normalizeRelativePath(rootDir, item.backupPath)}.`,
+					`Could not restore ${projectRelativePath(rootDir, item.sourcePath)}: ${errorMessage(rollbackError)}. Preserved backup ${projectRelativePath(rootDir, item.backupPath)}.`,
 			);
 			if (issue) rollbackIssues.push(issue);
 		}

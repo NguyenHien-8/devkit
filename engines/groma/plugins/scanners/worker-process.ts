@@ -63,3 +63,9 @@ export function bindAbortTeardown(signal: AbortSignal | undefined, onAbort: () =
   signal.addEventListener('abort', onAbort, { once: true })
   return () => signal.removeEventListener('abort', onAbort)
 }
+
+export function optionalPositiveInteger(value: unknown, message: string): number | undefined {
+  if (value === undefined) return undefined
+  if (!Number.isSafeInteger(value) || Number(value) < 1) throw new Error(message)
+  return Number(value)
+}

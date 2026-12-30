@@ -1,24 +1,14 @@
+import { lazyLanguage } from '../../tree-sitter.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { Language, Parser, type Node, type Tree } from 'web-tree-sitter'
+import { Parser, type Node, type Tree } from 'web-tree-sitter'
 import runtimeWasm from 'web-tree-sitter/web-tree-sitter.wasm' with { type: 'file' }
 import { definitions, normalize, scopeChangingMacros, type ScopeChange, type Span } from './preprocessing.ts'
 import grammarWasm from '../assets/tree-sitter-mql5.wasm' with { type: 'file' }
 
 export type Syntax = Node
 export interface Source { file: string; tree: Tree; opaque: Span[]; uncertainCallers: ScopeChange[]; macros: ReadonlySet<string> }
-let language: Promise<Language> | undefined
-
-// Source file imports are absolute paths (including Windows drives); bundled imports are relative URLs.
-function asset(file: string): string | URL { return path.isAbsolute(file) ? file : new URL(file, import.meta.url) }
-
-function loadLanguage(): Promise<Language> {
-  language ??= (async () => {
-    await Parser.init({ wasmBinary: await readFile(asset(runtimeWasm)) })
-    return Language.load(await readFile(asset(grammarWasm)))
-  })()
-  return language
-}
+const loadLanguage = lazyLanguage(import.meta.url, runtimeWasm, grammarWasm)
 
 export function sourceFiles(files: readonly string[]): string[] {
   return files.filter(file => /\.(mq5|mqh|h)$/.test(file)).sort()

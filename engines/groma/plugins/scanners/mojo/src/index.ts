@@ -1,6 +1,7 @@
+import { sourceOutline } from '../../observations.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { createScanObservation, type CodeFile, type ScannerPlugin } from '@groma/scanner'
+import { createScanObservation, type ScannerPlugin } from '@groma/scanner'
 import { mojoLanguage, parseMojo } from './parser.ts'
 import { analyzeMojo } from './source.ts'
 
@@ -35,13 +36,5 @@ export default {
         message: 'Modern Mojo declarations and unresolved syntax calls only. No overload, trait, import or compile-time specialization resolution. Bracket contents, lambda/generator bodies, compile-time statements and declaration headers are not attributed to enclosing runtime operations. main entries contain only their own file.' }],
     })
   },
-  async readCodeStructure(root, references): Promise<CodeFile[]> {
-    const files = []
-    for (const reference of references) {
-      if (!isSource(reference.file)) continue
-      const { declarations } = await readSource(root, reference.file, reference.symbols)
-      if (declarations.length) files.push({ file: reference.file, declarations })
-    }
-    return files
-  },
+  readCodeStructure: sourceOutline(isSource, readSource),
 } satisfies ScannerPlugin

@@ -1,3 +1,4 @@
+import { is } from './typescript-kinds.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { CodeDeclaration, CodeFile, CodeFunction, CodeSymbol, CodeType, CodeVisibility, SourceReference } from '@groma/scanner'
@@ -47,10 +48,6 @@ interface ExportAssignment extends Node { readonly expression: Node }
 interface ExportDeclaration extends Node { readonly moduleSpecifier?: Node; readonly exportClause?: Node }
 interface NamedExports extends Node { readonly elements: readonly { readonly name: Text; readonly propertyName?: Text }[] }
 interface SourceFile extends Statements { getLineAndCharacterOfPosition(position: number): { line: number } }
-
-function is<T extends Node>(node: Node | undefined, kind: number): node is T {
-  return node !== undefined && node.kind === kind
-}
 
 /** What the caller knows about a source beyond its syntax. */
 interface OutlineContext {

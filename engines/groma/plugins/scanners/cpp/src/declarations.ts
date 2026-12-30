@@ -1,3 +1,4 @@
+import { storageIsStatic } from '../../c-storage.ts'
 import type { CodeVisibility, ScanInvocation, ScanOperation } from '@groma/scanner'
 import { declarationMacroEffect, declarationMacros, macroEscape, macroKeepsScope, macroCall, macroName, memberNameAlias, writtenReturnType, type CppMacros } from './macros.ts'
 import { conditionalKinds, field, functionName, nameParts, typeKinds, type Syntax } from './syntax.ts'
@@ -43,10 +44,6 @@ interface Scope {
 }
 interface Collector extends CppDeclarations { file: string; macros: CppMacros }
 
-function storagePrivate(node: Syntax): boolean {
-  return node.namedChildren.some(child => child.type === 'storage_class_specifier' && child.text === 'static')
-}
-
 /** Namespace const objects have internal linkage, except inline/extern or variable templates. */
 function constantBinding(node: Syntax): boolean {
   const modifiers = new Set(node.namedChildren.filter(child => ['storage_class_specifier', 'type_qualifier'].includes(child.type)).map(child => child.text))
@@ -61,7 +58,7 @@ function visibility(all: Collector, node: Syntax, scope: Scope): CodeVisibility 
   if (scope.owner) return scope.visibility
   const declaration = node.type === 'init_declarator' ? node.parent! : node
   const local = node.type === 'init_declarator' && constantBinding(declaration)
-  return scope.privateNamespace || effect === 'private' || storagePrivate(declaration) || local ? 'private' : 'public'
+  return scope.privateNamespace || effect === 'private' || storageIsStatic(declaration) || local ? 'private' : 'public'
 }
 
 /** Written parameter count separates declarations, not overload call dispatch. */

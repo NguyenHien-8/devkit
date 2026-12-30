@@ -1,3 +1,4 @@
+import { toPosixRelative } from '../../shared/repository-path.ts'
 import path from 'node:path'
 
 import { normalizeRepositoryPath } from '../okf/architecture-markdown.ts'
@@ -47,10 +48,6 @@ export interface ResolvedSuperprojectConnection {
   sourceId: string
   targetId: string
   connection: RelationshipConnection
-}
-
-export function toPosixRelative(fromRoot: string, targetPath: string): string {
-  return path.relative(fromRoot, targetPath).split(path.sep).join('/')
 }
 
 function assertLeafEndpoint(element: ArchitectureElement | undefined, filename: string): void {

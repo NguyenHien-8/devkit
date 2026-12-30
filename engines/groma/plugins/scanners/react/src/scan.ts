@@ -1,3 +1,4 @@
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import path from 'node:path'
 import { withJavaScriptEntries } from '../../entry-points/javascript.ts'
 import { entrySourceInputs } from '../../entry-points/source.ts'
@@ -10,7 +11,7 @@ import { combineObservations } from '../../observations.ts'
 import { Evidence } from './evidence.ts'
 import { caller } from './functions.ts'
 import { reactHttpRequests } from './http.ts'
-import { reactProject, relative, type ReactProject } from './project.ts'
+import { reactProject, type ReactProject } from './project.ts'
 import { nextRouteEndpoints } from './routes.ts'
 
 /** The package directories among `files` whose React source the scanner reads, including those that use an ancestor config. */

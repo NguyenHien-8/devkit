@@ -3,10 +3,24 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/pr
 import os from 'node:os'
 import path from 'node:path'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
-import { writeGromaConfig } from '../../src/infrastructure/config.ts'
+import { configuredSelection, selectedFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { readGromaConfig, writeGromaConfig } from '../../src/infrastructure/config.ts'
 
 const cli = path.resolve(import.meta.dir, '../../../../src/app/cli.ts')
 const fixtures = path.resolve(import.meta.dir, '../../test/fixtures')
+
+test('DevKit scans the scanner implementation but keeps sample projects separate from its own code', async () => {
+  const config = await readGromaConfig(path.resolve(import.meta.dir, '../../../..'))
+  const implementation = 'engines/groma/plugins/scanners/typescript/src/index.ts'
+  const samples = [
+    'engines/groma/test/fixtures/duplicated-logic/ready-a.ts',
+    'engines/groma/test/fixtures/call-argument-callbacks/observers.ts',
+    'engines/groma/test/fixtures/distinct-bodies/bodies.ts',
+  ]
+  for (const id of ['typescript', 'react']) {
+    expect(selectedFiles([implementation, ...samples], configuredSelection(config, id))).toEqual([implementation])
+  }
+})
 
 async function command(root: string, ...args: string[]) {
   const child = Bun.spawn([process.execPath, cli, 'architecture', ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' })

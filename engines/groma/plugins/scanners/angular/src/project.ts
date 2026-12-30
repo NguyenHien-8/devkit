@@ -1,23 +1,12 @@
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import path from 'node:path'
 import type { ScanDiagnostic } from '@groma/scanner'
 import ts from 'typescript'
-import { frameworkProjectFiles, frameworkSourceFiles } from '../../typescript-project.ts'
+import { failDiagnostics, frameworkProjectFiles, frameworkSourceFiles } from '../../typescript-project.ts'
 
 /** A package that declares Angular; an Nx workspace declares it once at its root and keeps configs in each project. */
 const SELECTION = { dependency: '@angular/core', projects: ['.ts'], nestedConfig: true } as const
 const RESOURCES = ['.html', '.css', '.scss', '.sass', '.less', '.styl']
-
-export function relative(root: string, file: string): string {
-  return path.relative(root, file).split(path.sep).join('/')
-}
-
-function failDiagnostics(diagnostics: readonly ts.Diagnostic[]): void {
-  const errors = diagnostics.filter(item => item.category === ts.DiagnosticCategory.Error)
-  if (errors.length) throw new Error(errors.map(item => {
-    const file = item.file?.fileName ?? 'Angular'
-    return `${file}: ${ts.flattenDiagnosticMessageText(item.messageText, '\n')}`
-  }).join('\n'))
-}
 
 /**
  * Each Angular project directory with the TypeScript sources among the scanner's files that its scan compiles; a file
@@ -51,10 +40,10 @@ export function projectConfigs(root: string, directories: readonly string[],
   const read = (file: string): void => {
     if (configs.has(file)) return
     const json = ts.readConfigFile(file, ts.sys.readFile)
-    if (json.error) failDiagnostics([json.error])
+    if (json.error) failDiagnostics(ts, 'Angular', [json.error])
     const config = ts.parseJsonConfigFileContent(json.config, ts.sys, path.dirname(file), undefined, file)
     // An empty input set contributes no source; other errors block scanning.
-    failDiagnostics(config.errors.filter(error => error.code !== 18003 && !unreadable.has(error.code)))
+    failDiagnostics(ts, 'Angular', config.errors.filter(error => error.code !== 18003 && !unreadable.has(error.code)))
     diagnostics.push(...config.errors.flatMap(error => unreadable.has(error.code) ? [{ severity: 'warning' as const,
       code: 'angular-unreadable-config', file: relative(root, file),
       message: `The scanner's TypeScript cannot read a setting; the rest of the config applies. ${ts.flattenDiagnosticMessageText(error.messageText, ' ')}` }] : []))
@@ -125,7 +114,7 @@ export function angularPrograms(root: string, files: readonly string[], configs:
   if (loose.length) programs.push(programWithOwnedSources(ts.createProgram(loose, { noEmit: true }), loose))
   return programs.map(({ program, owned }) => {
     // Each source's own program checks its syntax; an imported file from elsewhere is only context.
-    failDiagnostics([...owned].flatMap(source => program.getSyntacticDiagnostics(source)))
+    failDiagnostics(ts, 'Angular', [...owned].flatMap(source => program.getSyntacticDiagnostics(source)))
     return { program, owned, sources: program.getSourceFiles().filter(source => inRepository(root, source)) }
   })
 }

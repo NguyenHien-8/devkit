@@ -1,7 +1,7 @@
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import type { ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
 import ts from 'typescript'
 import { caller, executable, operationName, type Operation } from './functions.ts'
-import { relative } from './project.ts'
 
 /** Follow assignment targets, excluding property keys and default-value reads. */
 function writesSymbol(target: ts.Node, symbol: ts.Symbol, checker: ts.TypeChecker): boolean {

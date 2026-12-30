@@ -1,3 +1,4 @@
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { VERSION } from '@angular/compiler'
@@ -11,7 +12,7 @@ import { packageRootName } from '../../typescript-project.ts'
 import { sourceDirective } from './directives.ts'
 import { enclosingOperation, Evidence } from './evidence.ts'
 import { angularHttpRequests } from './http.ts'
-import { angularPrograms, angularProjects, projectConfigs, relative, type AngularProgram } from './project.ts'
+import { angularPrograms, angularProjects, projectConfigs, type AngularProgram } from './project.ts'
 import { Templates } from './template.ts'
 
 /** Readiness reads the configs of every Angular project among the scanner's files; source syntax is the scan's to check. */

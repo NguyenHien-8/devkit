@@ -65,8 +65,15 @@ async function observe(id: string, upstream: boolean) {
 	const root = path.join(directory, "project");
 	const example = examples[id];
 	ok(example, `Missing fixture for ${id}`);
-	for (const fixture of ["flows", example])
-		await cp(path.join(reference, "test/fixtures", fixture), root, { recursive: true });
+	// Both implementations read the same supported OKF bundle and the same reference source.
+	await cp(path.join(engine, "test/fixtures/flows"), root, { recursive: true });
+	const source = path.join(reference, "test/fixtures", example);
+	await cp(source, root, { recursive: true });
+	// Examples with a map of their own also use the index verified by sync-architecture.
+	const index = "groma/index.md";
+	if (existsSync(path.join(source, index))) {
+		await cp(path.join(engine, "test/fixtures", example, index), path.join(root, index));
+	}
 	await prepareFiles(root);
 	const git = (...args: string[]) =>
 		execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();

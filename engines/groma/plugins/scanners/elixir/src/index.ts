@@ -1,6 +1,7 @@
+import { sourceOutline } from '../../observations.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { createScanObservation, type CodeFile, type ScanDiagnostic, type ScannerPlugin } from '@groma/scanner'
+import { createScanObservation, type ScanDiagnostic, type ScannerPlugin } from '@groma/scanner'
 import { ashMounts, ashRoutingWrappers, readAsh } from './ash/index.ts'
 import { compiledSources, mixProject, projectEntries, projectRoots, type MixProject } from './mix.ts'
 import { moduleScopes } from './modules.ts'
@@ -97,13 +98,5 @@ export default {
       diagnostics: diagnostics(projects, sources),
     })
   },
-  async readCodeStructure(root, references): Promise<CodeFile[]> {
-    const files: CodeFile[] = []
-    for (const reference of references) {
-      if (!reference.file.endsWith('.ex')) continue
-      const { declarations } = await readSource(root, reference.file, reference.symbols)
-      if (declarations.length) files.push({ file: reference.file, declarations })
-    }
-    return files
-  },
+  readCodeStructure: sourceOutline(file => file.endsWith('.ex'), readSource),
 } satisfies ScannerPlugin

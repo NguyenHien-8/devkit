@@ -99,6 +99,9 @@ export function operationTokens(operation: Syntax): string[] {
     }
   }
 
+  const stringLiteral = (node: Fields) => tokens.push(JSON.stringify(node.value))
+  const scalar = (node: Fields) => tokens.push(String(node.value))
+  const identifier = (node: Fields) => tokens.push(String(node.name))
   const emitters: Record<string, (node: Fields) => void> = {
     variable: node => {
       // A variable bound by reference, such as `foreach ($items as &$item)` or `use (&$total)`, changes what it writes to.
@@ -106,14 +109,14 @@ export function operationTokens(operation: Syntax): string[] {
       if (typeof node.name === 'string') tokens.push(variable(node.name))
       else { tokens.push('$$'); walk(node.name) }
     },
-    string: node => tokens.push(JSON.stringify(node.value)),
-    nowdoc: node => tokens.push(JSON.stringify(node.value)),
-    inline: node => tokens.push(JSON.stringify(node.value)),
-    boolean: node => tokens.push(String(node.value)),
-    number: node => tokens.push(String(node.value)),
-    magic: node => tokens.push(String(node.value)),
-    name: node => tokens.push(String(node.name)),
-    identifier: node => tokens.push(String(node.name)),
+    string: stringLiteral,
+    nowdoc: stringLiteral,
+    inline: stringLiteral,
+    boolean: scalar,
+    number: scalar,
+    magic: scalar,
+    name: identifier,
+    identifier: identifier,
     bin: node => infix(node, String(node.type)),
     assign: node => infix(node, String(node.operator)),
     assignref: node => infix(node, '=&'),

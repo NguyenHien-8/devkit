@@ -1,26 +1,11 @@
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
-import { Language, Parser, type Node } from 'web-tree-sitter'
+import { lazyLanguage } from '../../tree-sitter.ts'
+import { Parser, type Node } from 'web-tree-sitter'
 import runtimeWasm from 'web-tree-sitter/web-tree-sitter.wasm' with { type: 'file' }
 import grammarWasm from '../assets/tree-sitter-ada.wasm' with { type: 'file' }
 
 export type { Node } from 'web-tree-sitter'
 export const grammarRevision = 'a45fd9c65a791cbe7d146e85a53fbe43a6d52a61+groma.1'
-let language: Promise<Language> | undefined
-
-// Bun source imports are absolute host paths; bundled file imports are relative to this module.
-function assetPath(file: string): string | URL {
-  return path.isAbsolute(file) ? file : new URL(file, import.meta.url)
-}
-
-/** The same in-process parser serves source development and the standalone package. */
-export function adaLanguage(): Promise<Language> {
-  language ??= (async () => {
-    await Parser.init({ wasmBinary: await readFile(assetPath(runtimeWasm)) })
-    return Language.load(await readFile(assetPath(grammarWasm)))
-  })()
-  return language
-}
+export const adaLanguage = lazyLanguage(import.meta.url, runtimeWasm, grammarWasm)
 
 function invalidNode(node: Node): Node | undefined {
   if (node.type === 'ERROR' || node.isMissing || node.type.startsWith('gnatprep_')) return node
