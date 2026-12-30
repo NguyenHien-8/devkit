@@ -9,6 +9,7 @@ import type {
 } from "../../features/milestones/services/milestone-progress.ts";
 import type { LinkedDecisionSummary, LinkedDocumentSummary } from "../../features/records/types/records.ts";
 import type { DecisionSearchResult, DocumentSearchResult } from "../../features/search/types/search.ts";
+import type { ConfigGetKey, ConfigReadValues } from "../../features/settings/domain/config-schema.ts";
 import type {
 	RankedTaskGroup,
 	StatisticsSection,
@@ -399,6 +400,14 @@ export function toWorkspaceEntryJson<ProjectEntry extends object>(
 	entry: ProjectEntry,
 ): WorkspaceProjectJson & ProjectEntry {
 	return { project: scope.subproject, treePath: scope.treePath, projectName: scope.projectName, ...entry };
+}
+
+export function configValueJson(key: ConfigGetKey, value: ConfigReadValues[ConfigGetKey]) {
+	return { schemaVersion: JSON_SCHEMA_VERSION, kind: "config-value" as const, key, value };
+}
+
+export function configListJson(config: ConfigReadValues) {
+	return { schemaVersion: JSON_SCHEMA_VERSION, kind: "config-list" as const, config };
 }
 
 /*

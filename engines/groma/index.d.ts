@@ -9,6 +9,7 @@ export function createWebSiteRouter(root: string, options: {
   basePath?: string
   registry?: WorkspaceRegistry
   scan: boolean
+  canScan?: (root: string) => Promise<boolean>
   themeFiles?: readonly string[]
   workSourceFor(root: string): Promise<WorkSource>
 }): Promise<Site>

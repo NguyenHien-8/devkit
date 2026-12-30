@@ -4,8 +4,15 @@ import net from "node:net";
 import { join, resolve } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import pc from "picocolors";
-import { directory, directoryIdentity, externalWorkspace, sourceBinding } from "../../../shared/external-storage.ts";
 import {
+	directory,
+	directoryIdentity,
+	externalWorkspace,
+	inside,
+	sourceBinding,
+} from "../../../shared/external-storage.ts";
+import {
+	type ArchitectureBrowserOptions,
 	GROMA_PLUGIN_PREFIX,
 	GromaPluginHost,
 	hasGromaArchitecture,
@@ -45,6 +52,7 @@ import { WorkspaceWatch } from "../../features/workspaces/services/workspace-wat
 import {
 	type BrowserWorkspace,
 	projectIdFromPath,
+	projectPagePaths,
 	workspacePageAddresses,
 } from "../../features/workspaces/web/lib/workspace.ts";
 import { backgroundRefresh } from "../../infrastructure/git/refresh.ts";
@@ -56,6 +64,7 @@ import {
 	type WorkspaceProject,
 } from "../../infrastructure/storage/workspace.ts";
 import { launchBrowser } from "../../infrastructure/system/browser-launch.ts";
+import { lastOpenedRoot, rememberOpenedRoot } from "../../infrastructure/system/preferences.ts";
 import { getVersion } from "../../infrastructure/system/version.ts";
 import {
 	browserUrl,
@@ -67,6 +76,7 @@ import {
 import { isAmbiguousIdError } from "../../shared/entity-id.ts";
 import { RecordRefusedError } from "../devkit.ts";
 import { runUiStartup } from "../tui/startup.ts";
+import { upgradeV1Project } from "../upgrade-v1.ts";
 import indexHtml from "../web/index.html";
 import { BrowserProject, type ProjectSocketData } from "./project.ts";
 
@@ -209,24 +219,6 @@ async function readProjectName(project: BrowserProject): Promise<string> {
 	return config.projectName;
 }
 
-const projectPagePaths = [
-	"/tasks",
-	"/tasks/*",
-	"/board",
-	"/board/*",
-	"/flow",
-	"/flow/*",
-	"/architecture",
-	"/milestones",
-	"/drafts",
-	"/documentation",
-	"/documentation/*",
-	"/decisions",
-	"/decisions/*",
-	"/statistics",
-	"/settings",
-];
-
 export class DevKitServer {
 	standaloneProject?: BrowserProject;
 	private configuring = false;
@@ -278,6 +270,8 @@ export class DevKitServer {
 			"X-DevKit-Map": this.gromaPlugin.basePath,
 			"Cache-Control": "no-store",
 		});
+		const root = this.workspace?.root ?? this.standaloneProject?.core.fs.rootDir;
+		if (root) headers.set("X-DevKit-View", Bun.hash(root).toString(36));
 		if (this.loopbackOnly) headers.set("X-DevKit-Manage", "1");
 		if (this.setup) headers.set("X-DevKit-Projects", "1");
 		return headers;
@@ -290,12 +284,18 @@ export class DevKitServer {
 	constructor(
 		project: string | { root?: string; file: string; projects: WorkspaceProject[] },
 		private setup?: SetupAccess,
+		private readonly architecture: ArchitectureBrowserOptions = {},
 	) {
 		if (typeof project === "string") {
 			const rootDir = directory(resolve(project));
 			this.access = setup ?? { sources: rootDir, storage: rootDir, launchRoot: rootDir };
 			if (!setup) this.standaloneProject = new BrowserProject(rootDir);
-			this.gromaPlugin = new GromaPluginHost(rootDir, () => (this.standaloneProject ? [this.standaloneProject] : []));
+			this.gromaPlugin = new GromaPluginHost(
+				rootDir,
+				() => (this.standaloneProject ? [this.standaloneProject] : []),
+				undefined,
+				architecture,
+			);
 		} else {
 			const rootDir = directory(project.root ? resolve(project.root) : resolveSuperprojectRoot(project.file));
 			this.access = { sources: rootDir, storage: rootDir, launchRoot: rootDir };
@@ -308,6 +308,7 @@ export class DevKitServer {
 				rootDir,
 				() => [...this.projects.values()],
 				() => this.workspace?.projects,
+				architecture,
 			);
 		}
 	}
@@ -433,6 +434,7 @@ export class DevKitServer {
 	private async mount(root: string) {
 		const file = resolveDevKitDirectory(root).configPath;
 		const entries = file ? await authorizedProjects(this.access, root) : [];
+		if (file) await upgradeV1Project(root);
 		const workspace =
 			file && (entries.length || externalWorkspace(root)) ? { root, file, projects: entries } : undefined;
 		const primary = workspace
@@ -459,10 +461,21 @@ export class DevKitServer {
 			root,
 			() => (this.standaloneProject ? [this.standaloneProject] : [...this.projects.values()]),
 			() => this.workspace?.projects,
+			this.architecture,
 		);
 		this.setup = undefined;
 		this.rotateSession();
 		this.rebuildRoutes?.();
+	}
+
+	private async projectChoices() {
+		const data = await managementOptions(this.access, this.workspace?.root ?? this.standaloneProject?.core.fs.rootDir);
+		if (data.name || data.problem) return data;
+		const root = await lastOpenedRoot(data.sources, data.storage);
+		if (!root) return data;
+		const folder = data.workspaces.find((item) => resolve(data.storage, item) === root);
+		if (!folder && !inside(data.sources, root)) return data;
+		return { ...data, last: { root, folder } };
 	}
 
 	private async setupRequest(req: Request) {
@@ -485,7 +498,7 @@ export class DevKitServer {
 				if (legacy) return Response.json(await setupOptions(this.access));
 				const data = path.endsWith("/discover")
 					? { repositories: await discoverRepositories(this.access.sources) }
-					: await managementOptions(this.access, this.workspace?.root ?? this.standaloneProject?.core.fs.rootDir);
+					: await this.projectChoices();
 				return Response.json(data, { headers: this.sessionHeaders() });
 			}
 			const input = await req.json();
@@ -499,7 +512,10 @@ export class DevKitServer {
 			const root = await configureWorkspace(this.access, input);
 			if (root === this.workspace?.root && input.action) await this.reconcileWorkspace();
 			else await this.mount(root);
-			if (!legacy) this.managed = true;
+			if (!legacy) {
+				this.managed = true;
+				rememberOpenedRoot(root);
+			}
 			return Response.json({ root });
 		} catch (error) {
 			return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });
@@ -874,13 +890,14 @@ export class DevKitServer {
 					if (this.configuring) return new Response("Workspace change in progress.", { status: 409 });
 					if (this.staleSession(req)) return this.stale();
 					if (url.pathname === GROMA_PLUGIN_PREFIX || url.pathname.startsWith(`${GROMA_PLUGIN_PREFIX}/`)) {
-						if (this.managed || req.method !== "GET") {
+						if (this.workspace || this.managed || req.method !== "GET") {
 							try {
 								await this.reconcileWorkspace();
 							} catch (error) {
 								return Response.json({ error: String(error) }, { status: 422 });
 							}
 						}
+						if (this.standaloneProject && !this.current(this.standaloneProject)) return this.stale();
 						const prefix = this.gromaPlugin.basePath;
 						if (this.configuring || this.setup || (url.pathname !== prefix && !url.pathname.startsWith(prefix + "/")))
 							return this.stale();

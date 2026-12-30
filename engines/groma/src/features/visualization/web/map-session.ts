@@ -271,7 +271,7 @@ export async function createWebMapSession(
   }
   const scannerSession = (options.readOnly || superTree !== undefined) ? undefined : await pool.acquire(repositoryRoot, {
     onPluginsChanged: () => workSource.reconfigure(),
-    scan: options.scan,
+    scan: options.scan === true && (await readGromaConfig(repositoryRoot)).scanners.length > 0,
     watchesFile: file => sourceFiles.has(file),
     onProgress: options.onProgress,
     onFold: () => initialScan ? undefined : publishWorld(),

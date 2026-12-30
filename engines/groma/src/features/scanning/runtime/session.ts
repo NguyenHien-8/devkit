@@ -145,6 +145,7 @@ export async function createScannerSession(root: string, options: {
     },
     refresh,
     checkUpdates,
+    scanOnOpen: () => enqueue(() => start(true), true),
     reconfigure,
     change(action: PluginSettingsAction) {
       return enqueue(async () => {

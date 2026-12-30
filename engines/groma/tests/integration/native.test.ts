@@ -42,7 +42,7 @@ test('empty workspace overrides legacy topology while a standalone map keeps it'
   } finally { await rm(root,{recursive:true,force:true}) }
 })
 
-test('combined map observes local scanner changes before opening the child, then shares its watcher', async () => {
+for (const scan of [false, true]) test(`combined map observes changes and shares its watcher with the child (initial scan: ${scan})`, async () => {
   const root = await mkdtemp(join(tmpdir(), 'architecture-live-'))
   const first = join(root, 'first')
   let router: Awaited<ReturnType<typeof createWebSiteRouter>> | undefined
@@ -59,13 +59,18 @@ test('combined map observes local scanner changes before opening the child, then
     await writeFile(join(first,'plugin/scanner.js'), `import {appendFile} from 'node:fs/promises'
       export default {id:'live',async scan(root){await appendFile(root+'/calls.txt','x')}}`)
     await writeFile(join(first,'groma/config.json'),JSON.stringify({scanners:[{id:'live',source:'./plugin',include:['*.live']}]}))
-    router = await createWebSiteRouter(root,{scan:false})
+    router = await createWebSiteRouter(root,{scan})
     await router.open()
     const ready = async (path:string) => expect((await router!.fetch(new Request('http://localhost/'+path+'ready'))).status).toBe(204)
     await ready('')
     const calls = () => readFile(join(first,'calls.txt'),'utf8').catch(()=>'')
-    for (const expected of ['x','xx']) {
-      if (expected==='xx') await ready('projects/first/')
+    expect(await calls()).toBe('')
+    for (const expected of ['x', scan ? 'xxx' : 'xx']) {
+      if (expected !== 'x') {
+        await ready('projects/first/')
+        await ready('projects/first/')
+        expect(await calls()).toBe(scan ? 'xx' : 'x')
+      }
       await writeFile(join(first,'probe.live'),expected)
       const deadline=Date.now()+3000
       while((await calls()).length < expected.length && Date.now()<deadline) await Bun.sleep(50)

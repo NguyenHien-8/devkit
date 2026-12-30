@@ -68,3 +68,55 @@ it("mounts the embedded router, reads tasks and releases it on stop", async () =
 	}
 	expect((await host.getStatus()).running).toBe(false);
 });
+
+for (const mode of ["default", "disabled", "unregistered"]) {
+	it(`opens Architecture with session themes and respects initial scan access (${mode})`, async () => {
+		const root = await createTestDirOutsideRepository("initial-map");
+		const project = new BrowserProject(root);
+		const themeFiles = ["violet", "sky"].map((id) => join(root, `${id}.theme.json`));
+		const host = new GromaPluginHost(root, () => (mode === "unregistered" ? [] : [project]), undefined, {
+			themeFiles,
+			...(mode === "disabled" ? { scan: false } : {}),
+		});
+		try {
+			await initializeFilesystemTestProject(project.core, "Example");
+			const git = Bun.spawn(["git", "init", "--quiet", root]);
+			expect(await git.exited).toBe(0);
+			const dir = join(root, "scanner");
+			const scanner = { id: "fixture", entry: "./index.ts", include: ["**/*.fixture"] };
+			await Bun.write(
+				join(dir, "package.json"),
+				JSON.stringify({ name: "fixture", version: "1.0.0", groma: { scanner } }),
+			);
+			await Bun.write(
+				join(dir, "index.ts"),
+				`export default {id:"fixture",async scan(root){await Bun.write(root+"/called","yes")}}`,
+			);
+			await Bun.write(join(root, "sample.fixture"), "sample");
+			await Bun.write(join(root, "groma/index.md"), '---\nokf_version: "0.3"\n---\n');
+			await Bun.write(
+				join(root, "groma/project.md"),
+				"---\ntype: Groma Project\ntitle: Test\ngroma:\n  profile: architecture\n---\nSample architecture.\n",
+			);
+			const config = JSON.stringify({ scanners: [{ id: "fixture", source: dir, include: scanner.include }] });
+			await Bun.write(join(root, "groma/config.json"), config);
+			const { bundledTheme } = await import("../../engines/groma/src/features/settings/themes/bundled.ts");
+			for (const path of themeFiles)
+				await Bun.write(
+					path,
+					JSON.stringify({ title: "Test", scheme: "dark", chromeOpacity: 0.8, palette: bundledTheme("dark")?.palette }),
+				);
+			const request = (path: string) => host.handleRequest(new Request(`http://localhost/plugins/groma/${path}`));
+			const ready = await request("ready");
+			expect(ready.status).toBe(204);
+			const html = await (await request("?embed=devkit&theme=sky")).text();
+			expect(html).toContain('data-theme="sky"');
+			expect(html).toContain('[data-theme="violet"]');
+			expect(await Bun.file(join(root, "called")).exists()).toBe(mode === "default");
+			expect(await Bun.file(join(root, "groma/config.json")).text()).toBe(config);
+		} finally {
+			await host.stop();
+			await safeCleanup(root);
+		}
+	});
+}

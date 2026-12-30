@@ -22,6 +22,7 @@ import { registerWorkspaceCommands, resolveWorkspaceTarget } from "../features/w
 import { selectWorkspaceProject } from "../features/workspaces/services/workspace.ts";
 import { DEVKIT_FORCE_PROJECT_ROOT_ENV, findDevKitContext } from "../infrastructure/storage/find-devkit-root.ts";
 import { isConfigValueError } from "../infrastructure/storage/parse-config.ts";
+import { lastOpenedRoot, rememberOpenedRoot } from "../infrastructure/system/preferences.ts";
 import { DEVKIT_CWD_ENV, resolveRuntimeCwd } from "../infrastructure/system/runtime-cwd.ts";
 import { getVersion } from "../infrastructure/system/version.ts";
 import { registerCompletionCommand } from "./cli/completion.ts";
@@ -48,14 +49,23 @@ process.stdout.on("error", (error: NodeJS.ErrnoException) => {
 	process.exit();
 });
 
+async function confirmPreviousProject(cwd: string) {
+	const last = await lastOpenedRoot(cwd);
+	if (!last) return;
+	const { confirm } = await import("@clack/prompts");
+	const open = await confirm({ message: `Open last project or workspace at ${last}?`, initialValue: false });
+	if (open === true) return last;
+}
+
 /** Upgrade project data before routing commands. Keep standard output available for the command result. */
 async function prepareProject(root: string): Promise<void> {
 	const upgrade = await upgradeV1Project(root);
 	if (upgrade?.records) {
 		const count = `${upgrade.records} ${upgrade.records === 1 ? "record" : "records"}`;
-		console.error(`Upgraded DevKit 1.x data in ${root}: ${count}${upgrade.changedConfig ? " and config" : ""}.`);
+		console.error(`Upgraded DevKit data in ${root}: ${count}${upgrade.changedConfig ? " and config" : ""}.`);
 	}
 	if (upgrade?.pending) console.warn(upgrade.pending);
+	if (upgrade?.unmarkedNotice) console.warn(upgrade.unmarkedNotice);
 
 	const refresh = () => {
 		const updated = refreshAgentInstructions(root).filter(({ action }) => action === "updated");
@@ -96,14 +106,22 @@ try {
 	const isBareRoot = rawArgs.length === 0 || (rawArgs.length === 1 && wantsPlain);
 	if (isBareRoot && !wantsHelp && !wantsVersion) {
 		let initialized = false;
+		let reopened = false;
 		let workspace = false;
 		let resolvedRoot: string | undefined;
 		try {
 			const runtimeCwd = await resolveRuntimeCwd();
-			const context = await findDevKitContext(runtimeCwd.cwd, prepareProject).catch((error: unknown) => {
+			let context = await findDevKitContext(runtimeCwd.cwd, prepareProject).catch((error: unknown) => {
 				console.error(error instanceof Error ? error.message : String(error));
 				process.exit(1);
 			});
+			if (!context && hasInteractiveTTY && !wantsPlain && !process.env[DEVKIT_CWD_ENV]) {
+				const last = await confirmPreviousProject(runtimeCwd.cwd);
+				if (last) {
+					context = await findDevKitContext(last, prepareProject);
+					reopened = true;
+				}
+			}
 			workspace = context?.kind === "workspace";
 			resolvedRoot = context?.root;
 			if (context?.kind === "project") {
@@ -123,6 +141,7 @@ try {
 
 		if (hasInteractiveTTY && !wantsPlain && resolvedRoot && (workspace || initialized)) {
 			try {
+				rememberOpenedRoot(resolvedRoot);
 				if (workspace) {
 					const { runSuperprojectOverviewTui } = await import(
 						"../features/workspaces/tui/superproject-overview-tui.ts"
@@ -133,6 +152,7 @@ try {
 					await runDevKitTuiShell({
 						core: new Core(resolvedRoot),
 						initialTab: "overview",
+						reopened,
 					});
 				}
 			} catch (tuiError) {

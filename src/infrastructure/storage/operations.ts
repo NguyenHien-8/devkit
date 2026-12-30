@@ -1363,7 +1363,7 @@ export class FileSystem extends RecordLocks {
 
 	/** Find every local task or draft that can survive a move, including completed and archived work.
 	 * An unreadable directory cannot be assumed to have no links. */
-	async taskFilesForRecordMove() {
+	async taskFilesForRecordMove(options: { skipUnreadableDirectories?: boolean } = {}) {
 		const prefix = (await this.loadConfig())?.prefixes?.task ?? "task";
 		const files: { path: string; draft: boolean }[] = [];
 		for (const { directory, draft } of await this.taskAndDraftFolders()) {
@@ -1373,7 +1373,14 @@ export class FileSystem extends RecordLocks {
 					files.push({ path: join(directory, name), draft });
 				}
 			} catch (error) {
-				if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+				const code = (error as NodeJS.ErrnoException).code;
+				if (code === "ENOENT") continue;
+				if (
+					options.skipUnreadableDirectories &&
+					(code === "EACCES" || code === "EPERM" || code === "ENOTDIR" || code === "EBUSY")
+				)
+					continue;
+				throw error;
 			}
 		}
 		return files;

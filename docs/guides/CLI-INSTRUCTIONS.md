@@ -33,7 +33,7 @@ Humans can run `devkit instructions` (or `devkit instructions authoring`) to rea
 
 ## Opening an existing project
 
-DevKit 1.1.0 reads legacy project data. The executable version comes from `devkit --version`. The configuration field `devkit_data_version: v2.0.2` tracks data upgrades independently. JSON consumers should check [schemaVersion and kind](#stable-json-output).
+DevKit 1.1.0 reads legacy project data. The executable version comes from `devkit --version`. The configuration field `devkit_data_version: v2.2.0` tracks data upgrades independently. JSON consumers should check [schemaVersion and kind](#stable-json-output).
 
 **Commit or back up the project before its first use.** Leave the configuration file in place. Run `devkit doctor` to inspect the project before migration. If old categories trigger a project prompt, use `devkit --project . doctor`.
 
@@ -248,6 +248,8 @@ A checklist number is the item's number in the list as that command saved it. A 
 
 ### Task list order
 
+Use `devkit task list --sort newest` for descending creation time or `--sort due-date` for earliest dates first. Missing dates come last. Choose **Sort by** in the Browser or press **Z** in the terminal list or Kanban. Choices are local to the project or workspace and view. Manual order and task files remain unchanged.
+
 Without `--sort`, `task list` orders tasks by ordinal, then priority, then ID: tasks that have an ordinal come first, lowest ordinal first, and priorities rank in the configured order. `--sort priority`, `--sort id`, and `--sort ordinal` order by that field and then by ID. Plain output groups the ordered tasks by status in the configured status order, except that `--sort priority` prints one flat list; `--json` returns the ordered tasks as one flat array. The interactive list shows the same tasks in the same order and status groups as `--plain` for the same options.
 
 ### Paging long lists
@@ -354,16 +356,11 @@ The previous JSON format used `schemaVersion: 1` from `task list`, `task view`, 
 
 Their envelopes and all other fields are unchanged.
 
-### Replacing legacy sections without markers
+### Task and draft sections
 
-Replacing or clearing an old description, plan, notes, or final summary can be refused when it has no section markers
-and contains another `##` heading. That heading might belong to the section or start a separate section, so DevKit
-leaves the file unchanged instead of guessing. Unchanged content and appends remain supported and keep an ambiguous
-section unmarked, so a later replacement still requires a person to choose its boundary.
+DevKit reads structured fields between matching BEGIN and END lines. Headings in prose, code examples or other fields do not create fields. On first use the data upgrade wraps older sections when the boundary is clear. Review `devkit doctor` before choosing `devkit doctor --fix`. For unattended repair after review, add `--yes`. Ambiguous sections require a person to place the markers around the intended content. Agents should ask for that review and avoid editing records directly.
 
-Agents must stop and ask the user to repair the boundary; they must not edit task or draft files directly. A person
-can add the markers named in the error around the intended body. For example, to replace notes while preserving a
-separate Verification section:
+For example, keep a separate Verification heading outside the notes.
 
 ```markdown
 ## Implementation Notes
@@ -598,6 +595,8 @@ Dependents (2 direct, 2 total):
 | Action      | Example                                              |
 |-------------|------------------------------------------------------|
 | Web interface | `devkit browser` (opens the web UI on `127.0.0.1:6420` by default) |
+| Open the saved map without initial scanning | `devkit browser --no-scan` |
+| Load session themes | `devkit browser --theme-file dark.theme.json --theme-file light.theme.json` |
 | Web custom port | `devkit browser --port 8080 --no-open` |
 | Static site export | `devkit browser export public/devkit` (or filter sections with `--tasks`, `--docs`, `--decisions`, `--milestones`) |
 
@@ -743,3 +742,11 @@ devkit completion install --shell pwsh
 - Context-aware suggestions for priorities, labels, and assignees
 
 Full documentation: See [completions/README.md](../../completions/README.md) for detailed installation instructions, troubleshooting, and examples.
+
+## Opening a previous view
+
+Opening Architecture starts the configured scanners for that authorized project. Opening a combined map does not start a workspace scan. `--no-scan` skips initial scanning and retains the live session. Theme paths resolve from the launch directory.
+
+A fresh visit to the Browser root restores the last valid page and filters for that root. Direct links take precedence. If no project is selected, choose **Open last** in Projects or confirm the terminal prompt when the last root is within the allowed directories. A removed project must be selected again.
+
+For scripts, `devkit config get statuses --json` returns a `config-value` envelope with `key` and `value`. `devkit config list --json` returns `config-list` with `config`. Both use `schemaVersion: 3`, preserve arrays, numbers and booleans, and represent unset optional values as `null`. Unknown keys exit nonzero.

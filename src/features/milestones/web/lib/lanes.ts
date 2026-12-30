@@ -1,5 +1,6 @@
 import { createStatusResolver, isTerminalStatus } from "../../../../shared/terminal-status.ts";
 import { parseStoredUtcDate } from "../../../../shared/utc-timestamp.ts";
+import { sortTasks, type TaskViewSort } from "../../../tasks/domain/task-sorting.ts";
 import type { Task } from "../../../tasks/types/tasks.ts";
 import { createLaneKeyResolver } from "../../domain/milestone-lanes.ts";
 import type { Milestone } from "../../types/milestones.ts";
@@ -141,6 +142,7 @@ export function groupTasksByLaneAndStatus(
 	tasks: Task[],
 	milestones: Milestone[] = [],
 	archivedMilestones: Milestone[] = [],
+	sort: TaskViewSort = "default",
 ): Map<string, Map<string, Task[]>> {
 	const result = new Map<string, Map<string, Task[]>>();
 	const laneKeyOf = createLaneKeyResolver(milestones, archivedMilestones);
@@ -172,7 +174,7 @@ export function groupTasksByLaneAndStatus(
 
 	for (const [, statusMap] of result) {
 		for (const [status, list] of statusMap) {
-			statusMap.set(status, sortTasksForStatus(list, status, statuses));
+			statusMap.set(status, sort === "default" ? sortTasksForStatus(list, status, statuses) : sortTasks(list, sort));
 		}
 	}
 

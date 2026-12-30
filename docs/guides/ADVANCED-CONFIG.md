@@ -7,6 +7,7 @@ For getting started and the interactive wizard overview, see [README.md](../../R
 | Action      | Example                                              |
 |-------------|------------------------------------------------------|
 | View all configs | `devkit config list` |
+| Read typed settings | `devkit config get statuses --json` or `devkit config list --json` |
 | Get specific config | `devkit config get defaultEditor` |
 | Set config value | `devkit config set defaultEditor "code --wait"` |
 | Enable auto-commit | `devkit config set autoCommit true` |

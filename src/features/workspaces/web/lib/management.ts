@@ -1,7 +1,7 @@
 import { sessionFetch } from "../../../../shared/web/lib/browser-session";
 import type { managementOptions, SetupInput } from "../../services/setup";
 
-export type Management = Awaited<ReturnType<typeof managementOptions>>;
+export type Management = Awaited<ReturnType<typeof managementOptions>> & { last?: { root: string; folder?: string } };
 export type Project = Management["members"][number];
 export type Operation = {
 	kind: "create" | "checkout" | "initialize" | "open" | NonNullable<SetupInput["action"]>;

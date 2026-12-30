@@ -3,6 +3,12 @@ import { en, type TranslationDictionary } from "./en";
 // The project manager and its navigation are localized. Other pages fall back to English.
 export const vi: TranslationDictionary = {
 	...en,
+	"tasks.sortBy": "Sắp xếp theo",
+	"tasks.defaultOrder": "Thứ tự mặc định",
+	"tasks.newestFirst": "Mới nhất trước",
+	"tasks.earliestDueFirst": "Hạn gần nhất trước",
+	"init.openLast": "Mở lại",
+	"init.reopened": "Đã mở lại dự án hoặc không gian làm việc gần nhất",
 	"language.label": "Ngôn ngữ",
 	"language.auto": "Theo trình duyệt",
 	"language.switchLabel": "Ngôn ngữ giao diện",

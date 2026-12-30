@@ -8,7 +8,7 @@ container.
 ## Derived and authored relationships
 
 Scanners return temporary source and operation evidence. Core applies the
-[DevKit inference rules](https://github.com/NguyenHien-8/devkit/blob/main/engines/groma/src/features/relationships/relationship-inference.ts)
+[DevKit inference rules](../../../engines/groma/src/features/relationships/relationship-inference.ts)
 and writes the interactions it selects under `Derived relationships` in
 the source component document. Authored rows use `Relationships` in the source
 element document. Exact file endpoints let rows follow their source ownership through combine and rescan; a detached

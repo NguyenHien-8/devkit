@@ -199,6 +199,12 @@ import {
 	normalizeTaskType,
 } from "../features/tasks/services/task-update.ts";
 import {
+	applyUnmarkedTaskSectionRepair,
+	previewUnmarkedTaskSectionRepair,
+	type UnmarkedSectionRepairPlan,
+	type UnmarkedSectionRepairResult,
+} from "../features/tasks/services/unmarked-section-repair.ts";
+import {
 	isReadOnlyTask,
 	type Task,
 	type TaskCreateInput,
@@ -644,6 +650,18 @@ export class Core {
 
 	async withCreateLock<T>(fn: () => Promise<T>): Promise<T> {
 		return await this.fs.withCreateLock(fn);
+	}
+
+	async previewUnmarkedTaskSectionRepair(): Promise<UnmarkedSectionRepairPlan> {
+		return await previewUnmarkedTaskSectionRepair(this.fs);
+	}
+
+	async repairUnmarkedTaskSections(plan: UnmarkedSectionRepairPlan): Promise<UnmarkedSectionRepairResult> {
+		const result = await applyUnmarkedTaskSectionRepair(this.fs, plan);
+		if (this.contentStore) {
+			await this.contentStore.refreshTasks();
+		}
+		return result;
 	}
 
 	async previewDuplicateTaskIdRepair(options: { includeBranches?: boolean } = {}): Promise<DuplicateRepairPlan> {

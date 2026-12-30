@@ -28,7 +28,7 @@ import {
 	LOCAL_TASK_LOOKUP_HINT,
 	taskIdsEqual,
 } from "../../tasks/domain/task-path.ts";
-import { sortTasks, TASK_SORT_FIELDS } from "../../tasks/domain/task-sorting.ts";
+import { DRAFT_SORT_FIELDS, sortTasks, TASK_SORT_FIELDS } from "../../tasks/domain/task-sorting.ts";
 import type { Task, TaskListFilter } from "../../tasks/types/tasks.ts";
 
 function refuse(message: string): never {
@@ -36,9 +36,9 @@ function refuse(message: string): never {
 }
 
 /** Refuses a `--sort` field that task and draft lists do not know. */
-function checkSortField(sort: string | undefined): void {
-	if (sort && !TASK_SORT_FIELDS.includes(sort.toLowerCase())) {
-		refuse(`Invalid sort field: ${sort}. Valid values are: ${TASK_SORT_FIELDS.join(", ")}`);
+function checkSortField(sort: string | undefined, fields: readonly string[] = TASK_SORT_FIELDS): void {
+	if (sort && !fields.includes(sort.toLowerCase())) {
+		refuse(`Invalid sort field: ${sort}. Valid values are: ${fields.join(", ")}`);
 	}
 }
 
@@ -204,7 +204,7 @@ export async function readTaskList(
 
 /** The field `draft list` sorts by: `--sort` when given, otherwise priority. */
 export function parseDraftSort(sort: string | undefined): string {
-	checkSortField(sort);
+	checkSortField(sort, DRAFT_SORT_FIELDS);
 	return sort ? sort.toLowerCase() : "priority";
 }
 

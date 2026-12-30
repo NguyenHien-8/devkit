@@ -13,6 +13,7 @@ import { mountStatisticsTab } from "../../features/statistics/tui/statistics-tui
 import { needsFeedback } from "../../features/tasks/domain/task-questions.ts";
 import { type BoardMountedController, renderBoardTui } from "../../features/tasks/tui/board.ts";
 import { type FilterPopupChoice, openSingleSelectFilterPopup } from "../../features/tasks/tui/filter-popup.ts";
+import { createTaskSort } from "../../features/tasks/tui/task-sort.ts";
 import {
 	buildTaskViewerMilestoneFilterModel,
 	type TasksMountedController,
@@ -34,6 +35,7 @@ import {
 	applyDevKitTheme,
 	cycleTuiColorMode,
 	getTuiTheme,
+	ROUNDED_BORDER,
 	setTuiColorMode,
 	type TuiColorMode,
 	toBlessedWidgetTheme,
@@ -47,6 +49,7 @@ import {
 } from "../../shared/tui/tui.ts";
 import type { MountedTabController, ShellNavigateRequest, ShellTabContext } from "../../shared/tui/views/view-types.ts";
 import { Core } from "../devkit.ts";
+import { upgradeV1Project } from "../upgrade-v1.ts";
 import { nextTuiTab, TopNav, type TopNavBadges, TUI_TABS, type TuiTabId } from "./top-nav.ts";
 import {
 	createKanbanSharedFilters,
@@ -62,6 +65,7 @@ import {
 
 export interface DevKitTuiShellOptions {
 	core: Core;
+	reopened?: boolean;
 	workspaceRoot?: string;
 	initialProjectId?: string;
 	initialTab?: TuiTabId;
@@ -119,6 +123,7 @@ function isTextInputFocused(screen: ScreenInterface): boolean {
 
 interface ProjectTaskSession {
 	root: string;
+	listSort: ReturnType<typeof createTaskSort>;
 	core: Core;
 	tasks: Task[];
 	statuses: string[];
@@ -203,7 +208,6 @@ async function mountEmbeddedKanban(args: {
 	params: TabMountParams;
 	projectBadge?: string;
 	switcher?: { currentId: string; loadChoices: () => Promise<FilterPopupChoice[]> };
-	sort?: string;
 	milestoneMode: boolean;
 	onMilestoneModeChange: (isOn: boolean) => void;
 	isOverlayOpen: () => boolean;
@@ -240,7 +244,7 @@ async function mountEmbeddedKanban(args: {
 			availableLabels,
 			availableMilestones: session.availableMilestoneTitles,
 			priorities: cfg?.priorities,
-			sort: args.sort,
+			sort: session.listSort.field,
 			types: cfg?.types,
 			onFilterChange: (next) => {
 				session.filters = mergeUnifiedViewFilters(session.filters, {
@@ -277,7 +281,6 @@ async function mountEmbeddedTasks(args: {
 	title: string;
 	filterDescription?: string;
 	readyFilter?: boolean;
-	sort?: string;
 	projectBadge?: string;
 	switcher?: { currentId: string; loadChoices: () => Promise<FilterPopupChoice[]> };
 	isOverlayOpen: () => boolean;
@@ -324,7 +327,7 @@ async function mountEmbeddedTasks(args: {
 			needsFeedbackFilter: session.filters.needsFeedback,
 			readinessTasks: session.readinessTasks,
 			limit: session.filters.limit,
-			sort: args.sort,
+			listSort: session.listSort,
 			startOnFirstRow: !preferredId,
 			startWithDetailFocus: params.startWithDetailFocus,
 			startWithSearchFocus: params.startWithSearchFocus,
@@ -346,6 +349,37 @@ async function mountEmbeddedTasks(args: {
 			onMounted: resolveMounted,
 		});
 	});
+}
+
+function showReopenedNotice(screen: ScreenInterface, label: string): void {
+	const theme = getTuiTheme();
+	const notice = box({
+		parent: screen,
+		content: ` Reopened ${label} `,
+		bottom: 2,
+		left: "center",
+		width: "shrink",
+		height: 3,
+		border: ROUNDED_BORDER,
+		style: { fg: theme.success, border: { fg: theme.success }, bold: true },
+	}) as BoxInterface;
+	screen.render();
+	// Terminals have no opacity. Step through the theme's dimmer colors.
+	const fade = (color: string) => {
+		notice.style.bold = false;
+		notice.style.fg = color;
+		notice.style.border = { fg: color };
+		screen.render();
+	};
+	const timers = [
+		setTimeout(() => fade(theme.muted), 2000),
+		setTimeout(() => fade(theme.borderMuted), 2300),
+		setTimeout(() => {
+			notice.destroy();
+			screen.render();
+		}, 2600),
+	];
+	screen.on("destroy", () => timers.forEach(clearTimeout));
 }
 
 export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise<void> {
@@ -410,7 +444,8 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 		const entries = await readWorkspaceProjects(currentScopeRoot);
 		const entry = entries.find((item) => item.id === chosenId);
 		const targetPath = chosenId === "." ? currentScopeRoot : entry?.path;
-		if (!targetPath) return "overview";
+		if (!targetPath || entry?.error) return "overview";
+		await upgradeV1Project(targetPath);
 		activeProjectId = chosenId;
 		selectProject(targetPath);
 		const cfg = await activeCore.filesystem.loadConfig();
@@ -450,6 +485,7 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 
 		const session: ProjectTaskSession = {
 			root,
+			listSort: createTaskSort(root, "list", useInitial ? options.filter?.sort : undefined),
 			core: activeCore,
 			tasks: baseTasks,
 			statuses: loaded.statuses ?? cfg?.statuses ?? ["To Do", "In Progress", "Done"],
@@ -949,7 +985,6 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 						params,
 						projectBadge,
 						switcher,
-						sort: options.filter?.sort,
 						...lanes,
 						isOverlayOpen,
 						onSwitchSubproject,
@@ -968,7 +1003,6 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 						title: options.filter?.title || options.title || "Tasks",
 						filterDescription: options.filter?.filterDescription,
 						readyFilter: options.filter?.ready,
-						sort: options.filter?.sort,
 						projectBadge,
 						switcher,
 						isOverlayOpen,
@@ -1078,6 +1112,7 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 			},
 			true,
 		);
+		if (options.reopened && !shellClosed) showReopenedNotice(screen, initialLabel);
 		await shellDone;
 	} finally {
 		closeProject();

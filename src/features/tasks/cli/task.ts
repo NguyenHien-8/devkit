@@ -67,7 +67,7 @@ import { hasCreateFieldFlags, validateTaskListFlags } from "./edit-options.ts";
 import { runTaskFlow } from "./task-flow.ts";
 import { formatTaskPlainText } from "./task-plain-text.ts";
 import { runTaskCreateWizard } from "./task-wizard.ts";
-export const TASK_SORT_FIELD_LIST = TASK_SORT_FIELDS.join(", ");
+
 export async function printTaskIntegrityWarnings(core: Core): Promise<boolean> {
 	const snapshot = await core.readTaskSnapshot({ refreshCrossBranch: false });
 	const unreadableTaskFiles = await core.filesystem.findUnreadableTaskFiles(snapshot);
@@ -603,7 +603,10 @@ export function registerTaskCommands(program: Command) {
 		.option("--completed", "list completed tasks in devkit/completed/")
 		.option("--archived", "list unfinished archived tasks in devkit/archive/tasks/")
 		.optionsGroup("Ordering and paging:")
-		.option("--sort <field>", `sort order (${TASK_SORT_FIELD_LIST}; default: ordinal, priority, ID)`)
+		.option(
+			"--sort <field>",
+			`sort order (${TASK_SORT_FIELDS.join(", ")}; default: ordinal, priority, ID). Newest uses creation time. Due dates are earliest first, missing dates last.`,
+		)
 		.option("--limit <number>", "cap total tasks after sorting");
 	addListWindowOptions(taskListCommand)
 		.optionsGroup("Output:")

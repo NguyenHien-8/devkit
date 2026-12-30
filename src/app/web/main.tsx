@@ -1,3 +1,4 @@
+import {browserView,openBrowserView,workspaceScope} from "../../shared/web/lib/view-preferences";
 import { browserSession } from "../../shared/web/lib/browser-session";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -57,8 +58,9 @@ function resolveWorkspaceRoute(
 const root = createRoot(document.getElementById("root") as HTMLElement);
 async function openPage() {
 	if (browserSnapshot) return <App />;
-	const path = window.location.pathname;
 	const workspace = await fetchBrowserWorkspace();
+	if (!browserSession.projects) openBrowserView(workspace);
+	const path = window.location.pathname;
 	const projectsPage =
 		browserSession.manage &&
 		(path === "/projects" ||
@@ -68,6 +70,7 @@ async function openPage() {
 		const route: WorkspaceRouteSelection = projectsPage
 			? { overview: false, workspaceRecords: false }
 			: resolveWorkspaceRoute(path, workspace.projects, window.history.state?.usr);
+		browserView.scope = route.selectedId ? projectPageBase(route.selectedId) : workspaceScope(route.scopeId);
 		if (route.selectedId) {
 			await new ApiClient({ projectId: route.selectedId }).openProject();
 		}

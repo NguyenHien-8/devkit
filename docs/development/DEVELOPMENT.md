@@ -61,7 +61,9 @@ NTFS volume and Developer Mode for a regular terminal, or run only
 `bun run test:archive-links` in an elevated terminal. A permission failure fails
 the tests. Hard links and directory junctions cannot test relative file targets.
 
-### Repository scripts
+#See the [reference coverage and attribution](REFERENCE-COVERAGE.md) for the embedded engine and Core adaptations.
+
+## Repository scripts
 
 Group tools under `scripts/` by responsibility. Keep each module's Node suites
 and executable smoke checks in its own `tests/` directory. Run `bun run test:tooling`

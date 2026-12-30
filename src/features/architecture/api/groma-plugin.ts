@@ -15,6 +15,10 @@ export function hasGromaArchitecture(rootDir: string, subprojects?: readonly Wor
 	return Boolean(subprojects?.some((entry) => !entry.error && (entry.hasGroma || directoryHasGroma(entry.path))));
 }
 
+export interface ArchitectureBrowserOptions {
+	scan?: boolean;
+	themeFiles?: readonly string[];
+}
 /** One lazy, in-process architecture router per DevKit server. */
 export class GromaPluginHost {
 	basePath = GROMA_PLUGIN_PREFIX;
@@ -23,6 +27,7 @@ export class GromaPluginHost {
 		private readonly rootDir: string,
 		private readonly getProjects: () => Iterable<BrowserProject>,
 		private readonly workspace?: () => readonly WorkspaceProject[] | undefined,
+		private readonly options: ArchitectureBrowserOptions = {},
 	) {}
 	private isProjectInitialized(projectId?: string): boolean {
 		if (projectId) {
@@ -101,7 +106,9 @@ export class GromaPluginHost {
 			const router = await createWebSiteRouter(this.rootDir, {
 				basePath: this.basePath,
 				registry: await architectureRegistry(this.rootDir, this.workspace?.()),
-				scan: false,
+				themeFiles: this.options.themeFiles,
+				scan: this.options.scan !== false,
+				canScan: async (root) => Boolean(await this.resolveProjectForRoot(root)),
 				workSourceFor: (root) => this.workSourceFor(root),
 			});
 			void router.open();

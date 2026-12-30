@@ -37,7 +37,7 @@ function ProjectCard({ project }: { project: WorkspaceProjectView }) {
 	const overview = project.overview;
 	const name = project.name ?? project.id;
 	const projectBase = projectPageBase(project.id);
-	const tasksHref = projectBase + TASK_LAYOUT_PATHS[readRememberedTaskLayout()];
+	const tasksHref = projectBase + TASK_LAYOUT_PATHS[readRememberedTaskLayout(projectBase)];
 	const displayPath = project.sourceRoot ? `${project.sourceRoot}${project.sourceUnavailable ? " (offline)" : ""}` : project.relativePath ?? project.path;
 	const title = (
 		<>

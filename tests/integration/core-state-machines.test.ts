@@ -14,6 +14,7 @@ import {
 	applyCliConfigSet,
 	applyFilesystemOnlyCascade,
 	CONFIG_SCHEMA,
+	configReadValues,
 	formatConfigGetValue,
 } from "../../src/features/settings/domain/config-schema.ts";
 import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
@@ -88,10 +89,7 @@ describe("Declarative config schema", () => {
 		expect(clearPadding.ok).toBe(true);
 		if (clearPadding.ok) {
 			expect(clearPadding.next.zeroPaddedIds).toBeUndefined();
-			expect(formatConfigGetValue(clearPadding.next, "zeroPaddedIds")).toEqual({
-				ok: true,
-				output: "(disabled)",
-			});
+			expect(formatConfigGetValue(configReadValues(clearPadding.next), "zeroPaddedIds")).toBe("(disabled)");
 		}
 	});
 });

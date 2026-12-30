@@ -205,6 +205,25 @@ export function ProjectsPanel() {
 		});
 		return () => abort.abort();
 	}, []);
+	const [opening, setOpening] = useState(false);
+	async function openLast() {
+		const last = state?.last;
+		if (!last || opening) return;
+		setOpening(true);
+		try {
+			await managementRequest({
+				mode: last.folder ? "open" : "checkout",
+				folder: last.folder ?? "",
+				projects: last.folder ? [] : [{ source: last.root }],
+				name: "",
+				consent: true,
+			});
+			window.location.assign("/?reopened");
+		} catch (err) {
+			setError(String(err));
+			setOpening(false);
+		}
+	}
 	const problem = !browserSession.manage ? l.localOnly : error || state?.problem;
 	return (
 		<div className="mx-auto max-w-6xl space-y-5 text-sm text-ink p-4 sm:p-7 lg:p-9">
@@ -212,6 +231,7 @@ export function ProjectsPanel() {
 				<h1 className="text-2xl font-semibold tracking-tight">{t("nav.projects")}</h1>
 				{state && (
 					<div className="flex flex-wrap gap-2">
+						{state.last && <Button disabled={opening} onClick={openLast}>{t("init.openLast")} · {state.last.root}</Button>}
 						{state.canDiscover && <Button onClick={() => manage({ kind: "checkout" })}>{l.checkout}</Button>}
 						{state.canCreate && (
 							<Button

@@ -172,6 +172,10 @@ export const zhCN = {
 	"superproject.noMatchingTasks": "在各子项目中未找到匹配的任务。",
 
 	"tasks.newTask": "新建任务",
+	"tasks.sortBy": "排序方式",
+	"tasks.defaultOrder": "默认顺序",
+	"tasks.newestFirst": "最新创建优先",
+	"tasks.earliestDueFirst": "截止日期从早到晚",
 	"tasks.layout": "视图布局",
 	"tasks.list": "列表",
 	"tasks.flow": "流程",
@@ -699,6 +703,8 @@ export const zhCN = {
 	"nav.nounDocument": "文档",
 	"nav.nounDecision": "决策",
 
+	"init.openLast": "打开上次的目录",
+	"init.reopened": "已重新打开上次的 DevKit",
 	"init.title": "初始化 DevKit",
 	"init.projectNameHeading": "项目名称",
 	"init.projectNamePlaceholder": "我的新项目",

@@ -6,6 +6,10 @@
 
 ### Added
 
+- [Browser and task views](../guides/CLI-INSTRUCTIONS.md#opening-a-previous-view) remember local choices. Sort by creation or due date without reordering records. Read public configuration with `config get` and `config list --json`.
+- Architecture starts configured scanners when opening a project map. Use `browser --no-scan` to skip that scan and repeat `--theme-file` for session themes.
+- Data schema v2.2.0 adds explicit section boundaries. `doctor --fix` repairs unambiguous task and draft sections. Terminal text fields use the same Unicode editing controls.
+
 - Compare architecture changes with `devkit architecture view --changed`. External projects use their own source history with the shared, branch-independent map. Build any of the [26 scanner packages](../architecture/scanners/index.md) from DevKit and install it on demand. DevKit builds include the engine’s AGPL-3.0 license and third-party notices.
 
 - Manage one or more Git checkouts from a [central workspace](../guides/EXTERNAL-STORAGE.md) with branch-independent records and architecture maps. Use **Projects** in the local browser to initialize a folder, switch workspaces, import verified copies, and reconnect or restore projects by key. Other tabs must reload after a switch to avoid editing the wrong project.

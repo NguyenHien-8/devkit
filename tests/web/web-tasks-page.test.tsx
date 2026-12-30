@@ -238,6 +238,29 @@ const answerAll = (task: Task): Task => ({
 const search = () => new URLSearchParams(window.location.search);
 
 describe("Tasks page layouts", () => {
+	it("keeps a separate date order for each layout across updates and returns to the manual order", async () => {
+		const tasks = [
+			createTask({ id: "TASK-1", ordinal: 100, createdDate: "2026-03-01" }),
+			createTask({ id: "TASK-2", ordinal: 200, createdDate: "2026-03-03", dueDate: "2026-04-04" }),
+			createTask({ id: "TASK-3", ordinal: 300, createdDate: "2026-03-02", dueDate: "2026-04-02" }),
+		];
+		const page = renderPage("/tasks", { tasks });
+		const sortBy = (order: string) => setSelectValue(select(page, "Sort by"), order);
+		await sortBy("newest");
+		expect(await listedTaskIds(page)).toEqual(["TASK-2", "TASK-3", "TASK-1"]);
+		await click(layoutLink(page, "Board"));
+		expect(boardTaskIds(page)).toEqual(["TASK-1", "TASK-2", "TASK-3"]);
+		await sortBy("due-date");
+		expect(boardTaskIds(page)).toEqual(["TASK-3", "TASK-2", "TASK-1"]);
+
+		renderTaskRoutes({ tasks: [...tasks, createTask({ id: "TASK-4", dueDate: "2026-04-03" })] });
+		expect(boardTaskIds(page)).toEqual(["TASK-3", "TASK-4", "TASK-2", "TASK-1"]);
+		await click(layoutLink(page, "List"));
+		expect(await listedTaskIds(page)).toEqual(["TASK-2", "TASK-3", "TASK-1", "TASK-4"]);
+		await sortBy("default");
+		expect(await listedTaskIds(page)).toEqual(["TASK-1", "TASK-2", "TASK-3", "TASK-4"]);
+	});
+
 	it("switches between List and Board without losing the filters, and remembers the layout", async () => {
 		const query = "?type=Bug&label=bug&lane=milestone";
 		const container = renderPage(`/tasks${query}`);
@@ -1097,4 +1120,36 @@ describe("Tasks that move to another status in the background", () => {
 		renderTaskRoutes({ tasks: setStatus(manyTasks, manyTasks.map((task) => task.id), "Done") });
 		expect(travellingTaskIds()).toEqual([]);
 	});
+});
+
+it("restores only available pages in the same root and keeps explicit links", async()=>{
+ const {browserView,openBrowserView,rememberBrowserPage}=await import("../../src/shared/web/lib/view-preferences.ts");
+ const workspace={mode:"workspace" as const,viewKey:"one",projects:[{id:"api",name:"API",path:"api"}]};
+ renderPage("/tasks");
+ const visit=(path:string)=>window.history.replaceState(null,"",path);
+ try{
+ visit("/projects/api/tasks?status=Done&label=Bug&session=secret");
+ openBrowserView(workspace);
+ browserView.scope="/projects/api";
+ rememberBrowserPage();
+ visit("/");
+ openBrowserView({...workspace,viewKey:"two"});
+ expect(window.location.pathname).toBe("/");
+ openBrowserView({...workspace,projects:[]});
+ expect(window.location.pathname).toBe("/");
+ openBrowserView(workspace);
+ expect(window.location.pathname+window.location.search).toBe("/projects/api/tasks?status=Done&label=Bug");
+ visit("/tasks");
+ rememberBrowserPage();
+ visit("/projects/api");
+ openBrowserView(workspace);
+ expect(window.location.pathname+window.location.search).toBe("/projects/api/tasks?status=Done&label=Bug");
+ visit("/projects/api/board");
+ openBrowserView(workspace);
+ expect(window.location.pathname).toBe("/projects/api/board");
+ localStorage.setItem("devkit.one.page","https://example.invalid/projects/api/tasks");
+ visit("/");
+ openBrowserView(workspace);
+ expect(window.location.pathname).toBe("/");
+ }finally{openBrowserView({mode:"single"})}
 });

@@ -1,6 +1,5 @@
 import { box, textarea, textbox } from "neo-neo-bblessed";
 import type { Core } from "../../../app/devkit.ts";
-import { bindComposerInput } from "../../../shared/tui/components/composer-input.ts";
 import { confirmDiscard } from "../../../shared/tui/components/confirm-popup.ts";
 import { getTuiTheme, ROUNDED_BORDER, tuiFg } from "../../../shared/tui/theme.ts";
 import type { BoxInterface, ScreenInterface, TextboxInterface } from "../../../shared/tui/tui.ts";
@@ -25,7 +24,15 @@ export function addTaskComment(screen: ScreenInterface, core: Core, task: Task):
 				else if (x >= 30 && x <= 46) switchField();
 			},
 		});
-		const field = { parent: popup, left: 1, right: 1, border: ROUNDED_BORDER, mouse: true, keys: true };
+		const field = {
+			parent: popup,
+			left: 1,
+			right: 1,
+			border: ROUNDED_BORDER,
+			mouse: true,
+			keys: true,
+			ignoreKeys: ["tab"],
+		};
 		const text = textarea({ ...field, top: 0, bottom: 6, label: " Comment ", scrollable: true }) as TextboxInterface;
 		const author = textbox({
 			...field,
@@ -99,7 +106,7 @@ export function addTaskComment(screen: ScreenInterface, core: Core, task: Task):
 		}
 
 		for (const input of [text, author]) {
-			bindComposerInput(input, screen, () => error.setContent(""));
+			input.on("change", () => error.setContent(""));
 			input.key(["tab", "S-tab"], switchField);
 			input.key(["C-s"], () => void save());
 			input.key(["escape"], () => void cancel());

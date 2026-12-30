@@ -29,6 +29,7 @@ import {
 	openSingleSelectFilterPopup,
 } from "../../tasks/tui/filter-popup.ts";
 import { openQuestionsMark } from "../../tasks/tui/task-row.ts";
+import { createTaskSort } from "../../tasks/tui/task-sort.ts";
 import { relativeLineageLabel } from "../domain/subproject-tree.ts";
 import {
 	collectSuperprojectSearchHits,
@@ -154,12 +155,14 @@ export async function runSuperprojectTasksTui(
 	let searchText = typeof initialOptions.search === "string" ? initialOptions.search : "";
 	let onlyReady = Boolean(initialOptions.ready);
 	let onlyWaiting = Boolean(initialOptions.needsFeedback);
+	const listSort = createTaskSort(superprojectRoot, "workspace-list", initialOptions.sort);
 
 	const loadRows = () =>
 		collectSuperprojectTasks(
 			workspace,
 			{
 				...initialOptions,
+				sort: listSort.field,
 				search: searchText || undefined,
 				ready: onlyReady || undefined,
 				needsFeedback: onlyWaiting || undefined,
@@ -183,7 +186,7 @@ export async function runSuperprojectTasksTui(
 			` ${rootTitle} · All Tasks `,
 			` Tasks (${rows.length}) `,
 			" Details ",
-			" {cyan-fg}[↑↓/jk]{/}Nav | {cyan-fg}[Enter]{/}Open in Project | {cyan-fg}[/]{/}Search | {cyan-fg}[R]{/}Project | {cyan-fg}[Y]{/}Ready | {cyan-fg}[U]{/}Waiting for you | {cyan-fg}[O]{/}Projects Home | {cyan-fg}[q]{/}Quit",
+			" {cyan-fg}[↑↓/jk]{/}Nav | {cyan-fg}[Enter]{/}Open in Project | {cyan-fg}[/]{/}Search | {cyan-fg}[Z]{/}Sort by | {cyan-fg}[R]{/}Project | {cyan-fg}[Y]{/}Ready | {cyan-fg}[U]{/}Waiting for you | {cyan-fg}[O]{/}Projects Home | {cyan-fg}[q]{/}Quit",
 		);
 
 		const renderHeader = () => {
@@ -193,7 +196,8 @@ export async function runSuperprojectTasksTui(
 			headerBox.setContent(
 				` Search: ${searchText || "{gray-fg}(press /){/gray-fg}"}   |   Project: {bold}${subLabel}{/bold}   |   ${readyBadge}   |   ${waitBadge}`,
 			);
-			leftPane.setLabel?.(` Tasks (${rows.length}) `);
+			const order = listSort.order === "default" ? "" : ` · ${listSort.shortcutLabel}`;
+			leftPane.setLabel?.(` Tasks (${rows.length})${order} `);
 		};
 
 		const renderListItems = () => {
@@ -258,6 +262,14 @@ export async function runSuperprojectTasksTui(
 		});
 		screen.key(["o", "O"], () => {
 			if (!modalOpen) finish({ type: "overview" });
+		});
+		screen.key(["z", "Z", "S-z"], async () => {
+			if (modalOpen) return;
+			modalOpen = true;
+			const changed = await listSort.choose(screen);
+			modalOpen = false;
+			if (changed) await reloadAll(true);
+			else taskList.focus();
 		});
 		screen.key(["y", "Y"], () => {
 			if (modalOpen) return;

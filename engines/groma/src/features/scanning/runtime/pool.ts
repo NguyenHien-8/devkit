@@ -2,7 +2,7 @@ import { realpath } from 'node:fs/promises'
 import { createScannerSession, type ScannerSession } from './session.ts'
 
 type Observer = NonNullable<Parameters<typeof createScannerSession>[1]>
-type Entry = { listeners: Set<Observer>; opening: Promise<ScannerSession> }
+type Entry = { initialScan?: Promise<void>; listeners: Set<Observer>; opening: Promise<ScannerSession> }
 
 /** Each web router owns one subscription per checkout across combined and leaf maps. */
 export class ScannerPool {
@@ -22,7 +22,7 @@ export class ScannerPool {
         onPluginsChanged: async () => { await Promise.all([...listeners].map(item => item.onPluginsChanged?.())) },
         onFold: async summary => { await Promise.all([...listeners].map(item => item.onFold?.(summary))) },
       })
-      entry = { listeners, opening }
+      entry = { listeners, opening, initialScan: observer.scan ? Promise.resolve() : undefined }
       this.entries.set(key, entry)
     }
     const current = entry
@@ -36,6 +36,14 @@ export class ScannerPool {
     try {
       const session = await current.opening
       await session.ready
+      // The combined workspace subscribes without scanning. Promote its session once on first leaf open.
+      if (observer.scan) {
+        current.initialScan ??= session.scanOnOpen().catch(error => {
+          current.initialScan = undefined
+          throw error
+        })
+        await current.initialScan
+      }
       return {
         get state() { return session.state },
         change: session.change, refresh: session.refresh, reconfigure: session.reconfigure,

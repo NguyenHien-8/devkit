@@ -17,12 +17,13 @@ Use your judgment to create or update docs and propose project decisions when us
 - `devkit statistics` (`--section summary|actions|flow|portfolio`, `--days 30`, `--max-count 5`)
 - `devkit task list --ready` (or `--needs-feedback` for open questions, `--completed` for finished history, `--archived` for parked work)
 - `devkit task flow --json` shows ready work, blockers and dependency steps. Add `-m m-1` for a milestone.
+- `devkit task list --sort newest` or `--sort due-date` changes display order only. Preview unmarked sections with `devkit doctor`. Leave ambiguous boundaries for human review.
 - `devkit task list --status "{{STATUS_ACTIVE}}" --search "login"`
 - `devkit task view {{TASK_ID:123}}`
 - If the project uses DevKit Architecture, run `devkit architecture agent-instructions devkit` for architecture links. Use `devkit architecture view <id-or-path> --plain` to read a saved element or find a file's owner without scanning.
 
 ### CLI Rules
 
-- **Output modes:** Non-TTY commands print plain text automatically. For programmatic reads, `statistics`, `search`, `task list`, `task flow`, `task view`, `task <id>`, `draft list`, `milestone list`, `doc list`, `doc view`, `doc search`, `decision list`, `decision view`, and `decision search` accept `--json` (`task list --json --watch` emits complete replacement snapshots).
+- **Output modes:** Non-TTY commands print plain text automatically. For programmatic reads, `config get <key>`, `config list`, `statistics`, `search`, `task list`, `task flow`, `task view`, `task <id>`, `draft list`, `milestone list`, `doc list`, `doc view`, `doc search`, `decision list`, `decision view`, and `decision search` accept `--json` (`task list --json --watch` emits complete replacement snapshots).
 - **Paging:** Plain list and search commands print 50 items per page by default and end with the `Next:` command when cut. Use `--max-count <n>`, `--skip <n>`, or `--count` to control paging.
 - **Mutations:** Never edit task, draft, document, decision, or milestone Markdown files directly; use the `devkit` CLI so metadata, relationships, and history stay consistent. `task create` and `task edit` print a compact confirmation; run `devkit task view <id>` only if you need to read the full record back.

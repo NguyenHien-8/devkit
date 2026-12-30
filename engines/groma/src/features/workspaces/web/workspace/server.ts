@@ -75,6 +75,7 @@ export async function createWebSiteRouter(
     workSource?: WorkSource
     workSourceFor?: (root: string) => Promise<WorkSource>
     scan?: boolean
+    canScan?: (root: string) => Promise<boolean>
     initDependencies?: Partial<RepositoryInitDependencies>
     themeFiles?: readonly string[]
   } = {},
@@ -92,8 +93,12 @@ export async function createWebSiteRouter(
     return tree === undefined ? [] : buildScopeItems(prefix, tree.title, tree.allProjects, activeKey)
   }
 
+  async function shouldScan(target: string) {
+    return options.scan === true && (!options.canScan || await options.canScan(target))
+  }
+
   const rootSite = await createProjectSite(root, {
-    ...options, scannerPool,
+    ...options, scannerPool, scan: await shouldScan(root),
     themeFiles: resolvedThemeFiles,
     mount: { basePath: prefix, readScopeItems: () => readScopeItems('') },
   })
@@ -103,7 +108,7 @@ export async function createWebSiteRouter(
     if (existing === undefined) {
       existing = (async () => {
         try {
-          const site = await createProjectSite(targetRoot, { scannerPool, workSourceFor: options.workSourceFor, scan: options.scan, mount, themeFiles: resolvedThemeFiles })
+          const site = await createProjectSite(targetRoot, { scannerPool, workSourceFor: options.workSourceFor, scan: await shouldScan(targetRoot), mount, themeFiles: resolvedThemeFiles })
           await site.open()
           return site
         } catch (cause) {

@@ -1,14 +1,36 @@
 import type { WorkspaceProject } from "../../../../infrastructure/storage/workspace.ts";
 import { browserSession, sessionFetch } from "../../../../shared/web/lib/browser-session";
 
-export type BrowserWorkspace =
+export type BrowserWorkspace = {
+	/** Stable for this server root, including when another project later uses the same port. */
+	viewKey?: string;
+} & (
 	| { mode: "single"; hasArchitecture?: boolean }
 	| {
 			mode: "workspace";
 			rootName?: string;
 			hasArchitecture?: boolean;
 			projects: Array<WorkspaceProject & { projectName?: string }>;
-	  };
+	  }
+);
+
+export const projectPagePaths = [
+	"/tasks",
+	"/tasks/*",
+	"/board",
+	"/board/*",
+	"/flow",
+	"/flow/*",
+	"/architecture",
+	"/milestones",
+	"/drafts",
+	"/documentation",
+	"/documentation/*",
+	"/decisions",
+	"/decisions/*",
+	"/statistics",
+	"/settings",
+];
 
 // Browsers remove "." path segments. Mounted project IDs never contain "@".
 const ROOT_SEGMENT = "@root";
@@ -93,5 +115,5 @@ export async function fetchBrowserWorkspace(): Promise<BrowserWorkspace> {
 	}
 	if (response.status === 422 && browserSession.manage && browserSession.projects) return { mode: "single" };
 	if (!response.ok) throw new Error(`Unable to load the workspace (${response.status}).`);
-	return response.json();
+	return { ...(await response.json()), viewKey: response.headers.get("X-DevKit-View") ?? undefined };
 }

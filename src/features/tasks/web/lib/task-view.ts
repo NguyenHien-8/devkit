@@ -4,6 +4,7 @@
  * and the start page open the layout used last, and the board keeps the lanes used last.
  */
 
+import { readView, rememberView } from "../../../../shared/web/lib/view-preferences.ts";
 import type { LaneMode } from "../../../milestones/web/lib/lanes.ts";
 
 export type TaskLayout = "list" | "board" | "flow";
@@ -11,8 +12,8 @@ export type TaskLayout = "list" | "board" | "flow";
 export const TASK_LAYOUT_PATHS: Record<TaskLayout, string> = { list: "/tasks", board: "/board", flow: "/flow" };
 
 // The Tasks page layout this browser used last. Without it, the board opens.
-const LAYOUT_STORAGE_KEY = "devkit.tasks.layout";
-const LANE_STORAGE_KEY = "devkit.board.lane";
+const LAYOUT_STORAGE_KEY = "tasks.layout";
+const LANE_STORAGE_KEY = "board.lane";
 
 /** The layout a path shows, or null outside the Tasks page. A task route keeps the layout it opens over. */
 export function taskLayoutOfPath(pathname: string): TaskLayout | null {
@@ -22,13 +23,13 @@ export function taskLayoutOfPath(pathname: string): TaskLayout | null {
 	return null;
 }
 
-export function readRememberedTaskLayout(): TaskLayout {
-	const saved = localStorage.getItem(LAYOUT_STORAGE_KEY);
-	return saved === "list" || saved === "flow" ? saved : "board";
+export function readRememberedTaskLayout(scope?: string, fallback: TaskLayout = "board"): TaskLayout {
+	const saved = readView(LAYOUT_STORAGE_KEY, scope);
+	return saved === "list" || saved === "flow" || saved === "board" ? saved : fallback;
 }
 
 export function rememberTaskLayout(layout: TaskLayout): void {
-	localStorage.setItem(LAYOUT_STORAGE_KEY, layout);
+	rememberView(LAYOUT_STORAGE_KEY, layout);
 }
 
 function parseLaneMode(value: string | null): LaneMode | null {
@@ -37,9 +38,9 @@ function parseLaneMode(value: string | null): LaneMode | null {
 
 /** The lanes of the board: the `lane` parameter, else the lanes used last, else none. */
 export function readLaneMode(params: URLSearchParams): LaneMode {
-	return parseLaneMode(params.get("lane")) ?? parseLaneMode(localStorage.getItem(LANE_STORAGE_KEY)) ?? "none";
+	return parseLaneMode(params.get("lane")) ?? parseLaneMode(readView(LANE_STORAGE_KEY)) ?? "none";
 }
 
 export function rememberLaneMode(mode: LaneMode): void {
-	localStorage.setItem(LANE_STORAGE_KEY, mode);
+	rememberView(LANE_STORAGE_KEY, mode);
 }

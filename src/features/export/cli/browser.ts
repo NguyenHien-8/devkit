@@ -10,6 +10,7 @@ import { requireProjectRoot, requireRuntimeCwd } from "../../../app/cli/project.
 import { Core } from "../../../app/index.ts";
 import { type DevKitContext, findDevKitContext } from "../../../infrastructure/storage/find-devkit-root.ts";
 import { readWorkspaceProjects } from "../../../infrastructure/storage/workspace.ts";
+import { rememberOpenedRoot } from "../../../infrastructure/system/preferences.ts";
 import { REMOTE_ACCESS_WARNING } from "../../../shared/browser-host.ts";
 import { printTaskIntegrityWarnings } from "../../tasks/cli/task.ts";
 import type { BrowserExportSections } from "../services/browser-export.ts";
@@ -39,6 +40,13 @@ export function registerBrowserCommands(program: Command, version: string) {
 		)
 		.option("--setup <directory>", "open Projects on loopback and allow checkouts below this directory")
 		.option("--storage-parent <directory>", "allow Projects to open or create external workspaces here")
+		.option("--no-scan", "open Architecture without an initial scanner run")
+		.option(
+			"--theme-file <path>",
+			"load a .theme.json file for this Browser session (repeatable)",
+			(path: string, files: string[]) => [...files, path],
+			[] as string[],
+		)
 		.option("--no-open", "don't automatically open browser")
 		.option("--non-interactive", "automatically use next free port without asking")
 		.addHelpText(
@@ -58,7 +66,10 @@ export function registerBrowserCommands(program: Command, version: string) {
 					? { sources: directory(resolve(cwd, options.setup)), storage: directory(resolve(cwd, options.storageParent)) }
 					: undefined;
 				const target = setup?.storage ?? (await resolveBrowserTarget(await findDevKitContext(cwd)));
-				const server = new DevKitServer(target, setup);
+				const server = new DevKitServer(target, setup, {
+					scan: options.scan,
+					themeFiles: options.themeFile.map((file: string) => resolve(cwd, file)),
+				});
 				const core = server.standaloneProject?.core;
 				const config = setup ? undefined : await core?.filesystem.loadConfig();
 				const defaultPort = config?.defaultPort ?? 6420;
@@ -125,7 +136,11 @@ export function registerBrowserCommands(program: Command, version: string) {
 				process.on("SIGHUP", () => void shutdown("SIGHUP"));
 				onLauncherExit(() => void shutdown());
 
-				if (!shuttingDown) await server.start(port, options.open !== false, host);
+				if (!shuttingDown) {
+					await server.start(port, options.open !== false, host);
+					if (!setup && (config || typeof target !== "string"))
+						rememberOpenedRoot(typeof target === "string" ? target : target.root);
+				}
 			} catch (err) {
 				reportCommandFailure("Failed to start browser interface", err);
 			}

@@ -8,6 +8,7 @@ import { isReservedTaskPrefix } from "../../settings/domain/prefix-config.ts";
 import { type DependencyDefects, findDependencyDefects } from "../../tasks/domain/task-builders.ts";
 import type { UnreadableTaskFile } from "../../tasks/domain/task-path.ts";
 import type { ContentDuplicateRepairPlan, DuplicateRepairPlan } from "../../tasks/services/duplicate-task-repair.ts";
+import type { UnmarkedSectionRepairPlan } from "../../tasks/services/unmarked-section-repair.ts";
 import {
 	type ContentIdentityReport,
 	type DraftIdentityFindings,
@@ -16,6 +17,41 @@ import {
 	hasDraftIdentityFindings,
 } from "../domain/duplicate-detection.ts";
 export function registerDoctorCommands(program: Command) {
+	async function repairSections(core: Core, plan: UnmarkedSectionRepairPlan) {
+		if (plan.repairableFiles.length > 0) {
+			const result = await core.repairUnmarkedTaskSections(plan);
+			console.log(`\nAdded section markers to ${pluralizeFiles(result.repairedFiles.length, "task or draft")}.`);
+			for (const file of result.repairedFiles) {
+				const titles = file.findings
+					.filter((finding) => finding.repairable)
+					.map((finding) => finding.title)
+					.join(", ");
+				console.log(`  ${file.projectPath} (${titles})`);
+			}
+		}
+	}
+
+	function printUnmarkedSectionsReport(plan: UnmarkedSectionRepairPlan): void {
+		if (plan.repairableFiles.length > 0) {
+			console.log("\nUnmarked task or draft sections (repairable):");
+			for (const file of plan.repairableFiles) {
+				const titles = file.findings
+					.filter((finding) => finding.repairable)
+					.map((finding) => finding.title)
+					.join(", ");
+				console.log(`  - ${file.projectPath}: ${titles}`);
+			}
+		}
+		if (plan.blockedFiles.length > 0) {
+			console.log("\nAmbiguous unmarked task or draft sections (manual review required):");
+			for (const file of plan.blockedFiles) {
+				for (const finding of file.findings.filter((item) => !item.repairable)) {
+					console.log(`  - ${file.projectPath}:${finding.line} (${finding.title}): ${finding.reason}`);
+				}
+			}
+		}
+	}
+
 	function printDuplicateRepairPlan(plan: DuplicateRepairPlan): void {
 		if (plan.groups.length > 0) {
 			console.log(formatDuplicateTaskIdWarning(plan.groups));
@@ -169,14 +205,14 @@ export function registerDoctorCommands(program: Command) {
 
 	addHelpSchema(program.command("doctor"), {
 		notes: [
-			"Inspects tasks, documents, and decisions, including completed and archived ones, plus drafts and dependencies. With --fix, atomically renames duplicate IDs and updates their frontmatter IDs while reporting text references for human review.",
+			"Inspects tasks, documents, and decisions, including completed and archived ones, plus drafts, unmarked task/draft sections, and dependencies. With --fix, atomically renames duplicate IDs and wraps unambiguous unmarked task/draft sections in BEGIN/END markers while reporting ambiguous sections and text references for human review.",
 		],
 		examples: ["devkit doctor", "devkit doctor --fix", "devkit doctor --fix --yes"],
 	})
 		.description(
-			"diagnose and safely repair duplicate task, document, and decision IDs and report unreadable files and dependency defects",
+			"diagnose and safely repair duplicate IDs and unmarked task/draft sections, and report unreadable files and dependency defects",
 		)
-		.option("--fix", "apply the displayed duplicate task, document, and decision ID repairs")
+		.option("--fix", "apply the displayed duplicate ID and unmarked-section repairs")
 		.option("--yes", "confirm --fix without prompting")
 		.action(async (options: { fix?: boolean; yes?: boolean }) => {
 			if (options.yes && !options.fix) {
@@ -219,6 +255,10 @@ export function registerDoctorCommands(program: Command) {
 					contentIdentity.decisions.unreadable.length > 0;
 				const draftIdentity = await core.filesystem.diagnoseDraftIdentity();
 				const draftIdentityBroken = hasDraftIdentityFindings(draftIdentity);
+				const unmarkedSectionsPlan = await core.previewUnmarkedTaskSectionRepair();
+				const hasUnmarkedSections = unmarkedSectionsPlan.files.length > 0;
+				const repairsUnmarkedSections = unmarkedSectionsPlan.repairableFiles.length > 0;
+				const blockedUnmarkedSections = unmarkedSectionsPlan.blockedFiles.length > 0;
 				const dependencyDefects = await findDependencyDefects(core);
 				const dependenciesBroken = dependencyDefects.selfDependencies.length > 0 || dependencyDefects.cycles.length > 0;
 				const hasFindings =
@@ -227,6 +267,7 @@ export function registerDoctorCommands(program: Command) {
 					unreadableTaskFiles.length > 0 ||
 					contentIdentityBroken ||
 					draftIdentityBroken ||
+					hasUnmarkedSections ||
 					dependenciesBroken;
 				if (!hasFindings && !reservedTaskPrefix) {
 					console.log("No duplicate IDs, self-referential dependencies, or dependency cycles found.");
@@ -236,15 +277,17 @@ export function registerDoctorCommands(program: Command) {
 				const repairsTaskDuplicates = plan.groups.length > 0;
 				const repairsContentDuplicates = contentPlan.groups.length > 0;
 				const anyDuplicateRepair = repairsTaskDuplicates || repairsContentDuplicates;
+				const anyRepair = anyDuplicateRepair || repairsUnmarkedSections;
 				const allDuplicatesRepairable =
 					(!repairsTaskDuplicates || plan.repairable) && (!repairsContentDuplicates || contentPlan.repairable);
 				printDuplicateRepairPlan(plan);
 				printUnreadableTaskFiles(unreadableTaskFiles);
 				printContentIdentityReport(contentIdentity, contentPlan);
 				printDraftIdentityReport(draftIdentity);
+				printUnmarkedSectionsReport(unmarkedSectionsPlan);
 				printDependencyDefectsReport(dependencyDefects);
 				if (!options.fix) {
-					if (anyDuplicateRepair && allDuplicatesRepairable) {
+					if (anyRepair && allDuplicatesRepairable) {
 						console.log("\nRun 'devkit doctor --fix' to apply this repair after reviewing the preview.");
 					} else if (anyDuplicateRepair) {
 						console.log("\nResolve the blocked reasons above, then run 'devkit doctor' again.");
@@ -252,7 +295,7 @@ export function registerDoctorCommands(program: Command) {
 					if (hasFindings) process.exitCode = 1;
 					return;
 				}
-				if (!anyDuplicateRepair) {
+				if (!anyRepair) {
 					console.error("The reported findings cannot be repaired automatically; resolve them by hand.");
 					process.exitCode = 1;
 					return;
@@ -276,6 +319,11 @@ export function registerDoctorCommands(program: Command) {
 					if (docChangesCount > 0) actions.push(`rename ${pluralizeFiles(docChangesCount, "duplicate document")}`);
 					if (decisionChangesCount > 0) {
 						actions.push(`rename ${pluralizeFiles(decisionChangesCount, "duplicate decision")}`);
+					}
+					if (repairsUnmarkedSections) {
+						actions.push(
+							`add section markers to ${pluralizeFiles(unmarkedSectionsPlan.repairableFiles.length, "file")}`,
+						);
 					}
 					const question = actions.join(" and ");
 					const confirmation = await clack.confirm({
@@ -319,6 +367,18 @@ export function registerDoctorCommands(program: Command) {
 						);
 					}
 					console.log("Verification passed: no duplicate document or decision IDs remain.");
+				}
+				let remainingBlockedUnmarked = blockedUnmarkedSections;
+				if (repairsUnmarkedSections) {
+					const effectiveUnmarkedPlan = repairsTaskDuplicates
+						? await core.previewUnmarkedTaskSectionRepair()
+						: unmarkedSectionsPlan;
+					remainingBlockedUnmarked = effectiveUnmarkedPlan.blockedFiles.length > 0;
+					await repairSections(core, effectiveUnmarkedPlan);
+				}
+				if (remainingBlockedUnmarked) {
+					console.log("Ambiguous unmarked section findings still require manual review.");
+					process.exitCode = 1;
 				}
 				if (plan.crossBranchFindings.length > 0) {
 					console.log("Cross-branch findings remain diagnostic-only and still require branch-by-branch review.");

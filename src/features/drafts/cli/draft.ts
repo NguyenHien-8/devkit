@@ -33,10 +33,10 @@ import {
 	runEditCommand,
 	TASK_REVISION_NOTE,
 } from "../../tasks/cli/edit.ts";
-import { TASK_SORT_FIELD_LIST } from "../../tasks/cli/task.ts";
 import { formatTaskPlainText } from "../../tasks/cli/task-plain-text.ts";
 import { loadTaskDetail } from "../../tasks/domain/task-detail.ts";
 import { formatVacatedIdCleanupMessage } from "../../tasks/domain/task-links.ts";
+import { DRAFT_SORT_FIELDS } from "../../tasks/domain/task-sorting.ts";
 import { viewTaskEnhanced } from "../../tasks/tui/task-viewer-with-search.ts";
 import { runSuperprojectDraftList } from "../../workspaces/cli/subproject-read.ts";
 export function registerDraftCommands(program: Command) {
@@ -76,7 +76,7 @@ export function registerDraftCommands(program: Command) {
 	})
 		.description("list all drafts")
 		.option("--archived", "list archived drafts instead of active ones")
-		.option("--sort <field>", `sort drafts by field (${TASK_SORT_FIELD_LIST}; default: priority)`);
+		.option("--sort <field>", `sort drafts by field (${DRAFT_SORT_FIELDS.join(", ")}; default: priority)`);
 	addListWindowOptions(draftListCommand)
 		.option("--plain", "print plain text output (default outside interactive terminals)")
 		.option("--json", "print versioned machine-readable JSON output")

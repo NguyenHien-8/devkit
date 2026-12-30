@@ -172,6 +172,10 @@ export const fr = {
 	"superproject.noMatchingTasks": "Aucune tâche correspondante dans les sous-projets.",
 
 	"tasks.newTask": "Nouvelle tâche",
+	"tasks.sortBy": "Trier par",
+	"tasks.defaultOrder": "Ordre par défaut",
+	"tasks.newestFirst": "Plus récentes en premier",
+	"tasks.earliestDueFirst": "Échéance la plus proche d’abord",
 	"tasks.layout": "Disposition",
 	"tasks.list": "Liste",
 	"tasks.flow": "Flux",
@@ -713,6 +717,8 @@ export const fr = {
 	"nav.nounDocument": "documents",
 	"nav.nounDecision": "décisions",
 
+	"init.openLast": "Rouvrir le dernier dossier",
+	"init.reopened": "Dernier DevKit rouvert",
 	"init.title": "Initialiser DevKit",
 	"init.projectNameHeading": "Nom du projet",
 	"init.projectNamePlaceholder": "Mon super projet",

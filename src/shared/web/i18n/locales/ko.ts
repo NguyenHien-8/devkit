@@ -173,6 +173,10 @@ export const ko = {
 	"superproject.noMatchingTasks": "하위 프로젝트에서 일치하는 작업을 찾을 수 없습니다.",
 
 	"tasks.newTask": "새 작업",
+	"tasks.sortBy": "정렬 기준",
+	"tasks.defaultOrder": "기본 순서",
+	"tasks.newestFirst": "최신순",
+	"tasks.earliestDueFirst": "마감일이 빠른 순",
 	"tasks.layout": "레이아웃",
 	"tasks.list": "목록",
 	"tasks.flow": "흐름",
@@ -710,6 +714,8 @@ export const ko = {
 	"nav.nounDocument": "문서",
 	"nav.nounDecision": "결정",
 
+	"init.openLast": "마지막 폴더 열기",
+	"init.reopened": "마지막 DevKit를 다시 열었습니다",
 	"init.title": "DevKit 초기화",
 	"init.projectNameHeading": "프로젝트 이름",
 	"init.projectNamePlaceholder": "멋진 프로젝트",

@@ -23,12 +23,14 @@ import { copyVerified } from "../../src/infrastructure/storage/storage-transfer.
 import { readWorkspaceProjects } from "../../src/infrastructure/storage/workspace.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 
+const previousStateHome = process.env.XDG_STATE_HOME;
 let base: string;
 let root: string;
 let a: string;
 let b: string;
 beforeEach(async () => {
 	base = await realpath(await mkdtemp(join(tmpdir(), "devkit-external-")));
+	process.env.XDG_STATE_HOME = join(base, "state");
 	root = join(base, "vault");
 	a = join(base, "one", "api");
 	b = join(base, "two", "api");
@@ -38,6 +40,8 @@ beforeEach(async () => {
 	}
 });
 afterEach(async () => {
+	if (previousStateHome === undefined) delete process.env.XDG_STATE_HOME;
+	else process.env.XDG_STATE_HOME = previousStateHome;
 	await rm(base, { recursive: true, force: true });
 });
 
@@ -498,6 +502,66 @@ it("refuses newly out-of-scope registrations without trapping the browser in a d
 		expect(info.problem).toContain("outside");
 		expect(info.members).toEqual([]);
 		expect((await post({ mode: "create", folder: "other", name: "Other", projects: [] })).status).toBe(200);
+	} finally {
+		await server.stop();
+	}
+});
+
+it("offers a prior root only inside the active Browser grants", async () => {
+	const { rememberOpenedRoot } = await import("../../src/infrastructure/system/preferences.ts");
+	await setupProject(a, { source: a }, false);
+	await createExternal(root, "Last", []);
+	const server = new DevKitServer(base, { storage: base, sources: join(base, "one") });
+	await server.start(0, false);
+	try {
+		const last = async () =>
+			(
+				await (
+					await fetch(`http://127.0.0.1:${server.getPort()}/api/management`, { headers: { "X-DevKit-Setup": "1" } })
+				).json()
+			).last;
+		rememberOpenedRoot(a);
+		expect(await last()).toEqual({ root: a });
+		rememberOpenedRoot(root);
+		expect(await last()).toEqual({ root, folder: "vault" });
+		await setupProject(b, { source: b }, false);
+		rememberOpenedRoot(b);
+		expect(await last()).toBeUndefined();
+	} finally {
+		await server.stop();
+	}
+});
+
+it("migrates the selected legacy checkout on Browser open without touching its neighbor", async () => {
+	const server = new DevKitServer(base, { storage: base, sources: base });
+	const record = "devkit/tasks/task-1 - Read.md";
+	const legacy = "---\nid: TASK-1\ntitle: Read\nstatus: Open\n---\n\n## Description\n\nBefore migration\n";
+	for (const path of [a, b]) {
+		await Bun.write(
+			join(path, "devkit/config.yml"),
+			"project_name: Example\nfilesystem_only: true\ndevkit_data_version: v2.0.2\n",
+		);
+		await Bun.write(join(path, record), legacy);
+	}
+	await server.start(0, false);
+	try {
+		const origin = `http://127.0.0.1:${server.getPort()}`;
+		const url = origin + "/api/management";
+		const state = await fetch(url, { headers: { "X-DevKit-Setup": "1" } });
+		const headers = {
+			"X-DevKit-Setup": "1",
+			"X-DevKit-Session": state.headers.get("X-DevKit-Session") ?? "",
+			origin,
+			"Content-Type": "application/json",
+		};
+		const response = await fetch(url, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({ mode: "checkout", projects: [{ source: a }] }),
+		});
+		expect(response.status).toBe(200);
+		expect(await readFile(join(a, record), "utf8")).toContain("<!-- SECTION:DESCRIPTION:BEGIN -->\nBefore migration");
+		expect(await readFile(join(b, record), "utf8")).toBe(legacy);
 	} finally {
 		await server.stop();
 	}

@@ -1,7 +1,7 @@
 import { DEFAULT_BROWSER_HOSTNAME } from "../browser-host.ts";
 
 /** Bump only when project data needs a migration. CLI and instruction releases are independent. */
-export const DEVKIT_DATA_VERSION = "v2.0.2";
+export const DEVKIT_DATA_VERSION = "v2.2.0";
 
 /**
  * Default directory structure for devkit projects
