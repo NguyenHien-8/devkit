@@ -52,8 +52,8 @@ export async function scanRepository(
   options: ScannerResolutionOptions = {},
 ): Promise<ScanSummary> {
   const registry = await loadScannerRegistry(repositoryRoot, options)
-  const { plan } = await previewScan(repositoryRoot, registry)
-  if (!plan.preview.failures.length) await plan.apply()
+  const { plan, batch } = await previewScan(repositoryRoot, registry)
+  if (batch.observations.length) await plan.apply()
   if (plan.preview.unassigned.length) plan.summary.unassigned = plan.preview.unassigned
   return plan.summary
 }

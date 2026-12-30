@@ -1,16 +1,19 @@
 import { ok } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync } from "node:fs";
+import { appendFileSync, existsSync, realpathSync } from "node:fs";
 import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { examples, prepareFiles } from "../../engines/groma/plugins/tests/scanner-examples.ts";
 import { loadAnnotatedArchitecture } from "../../engines/groma/src/app/core.ts";
+import { previewRepository } from "../../engines/groma/src/features/scanning/scanner.ts";
 import { readGromaConfig, writeGromaConfig } from "../../engines/groma/src/infrastructure/config.ts";
 import pin from "./upstream.json";
 
 const plugins = path.resolve(import.meta.dir, "../../engines/groma/plugins");
 const packages = path.join(plugins, "dist");
+// macOS exposes /private/var through /var. Create physical checkouts as required by scan storage.
+const temporary = realpathSync.native(tmpdir());
 
 export function affected(files: string[] | undefined, platform = `${process.platform}-${process.arch}`) {
 	const supported = pin.scanners.filter((id) => id !== "swift" || platform !== "darwin-x64");
@@ -56,7 +59,7 @@ function plan() {
 }
 
 async function smoke(binary: string, id: string) {
-	const root = await mkdtemp(path.join(tmpdir(), "devkit-scanner-"));
+	const root = await mkdtemp(path.join(temporary, "devkit-scanner-"));
 	const env = { ...process.env, DEVKIT_SCANNER_DIR: packages, DEVKIT_CWD: root };
 	try {
 		await cp(path.join(plugins, "../test/fixtures/empty-project"), root, { recursive: true });
@@ -72,10 +75,23 @@ async function smoke(binary: string, id: string) {
 		run("plugin", "add", `@groma/scanner-${id}`);
 		const scanner = (await readGromaConfig(root)).scanners[0];
 		ok(scanner?.id === id && path.resolve(root, scanner.source) === path.join(packages, id), "Expected host package");
-		run("scan");
+		const report = execFileSync(binary, ["architecture", "scan"], { cwd: root, env, encoding: "utf8" });
+		console.log(report);
+		ok(!report.includes("(saved scanner data kept)"), report);
+		// Single-file libraries require an explicit ownership decision. Only approve evidence
+		// reported by the executable, then verify that a second compiled scan retains it.
+		const unassigned = Array.from(report.matchAll(/^unassigned: (.+)$/gm), (match) => match[1] as string);
+		if (unassigned.length) {
+			const plan = await previewRepository(root);
+			ok(!plan.preview.failures.length, plan.preview.failures.join("\n"));
+			const parent = plan.preview.targets.find((target) => target.kind === "system")?.id;
+			const grouped = await plan.assign({ parent, title: `${id} example`, files: unassigned });
+			await grouped.apply();
+			run("scan");
+		}
 		const world = await loadAnnotatedArchitecture(root);
 		ok(
-			world.elements.some((item) => item.code?.length),
+			world.elements.some((item) => item.code?.some((reference) => reference.scanner === id)),
 			`${id} did not record code ownership`,
 		);
 	} finally {
@@ -86,6 +102,7 @@ async function smoke(binary: string, id: string) {
 async function qualify(binary: string, ids: string[]) {
 	const env = {
 		...process.env,
+		TMPDIR: temporary,
 		GROMA_TEST_PACKAGES: packages,
 		GROMA_TEST_GO: "go",
 		GROMA_TEST_RUST: path.join(

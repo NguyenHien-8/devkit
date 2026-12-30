@@ -32,18 +32,22 @@ async function plan(root: string, base: Awaited<ReturnType<typeof scanBase>>, ba
   const { observations, failures } = batch
   const { before, fs, inputs } = base
   const requested = new Set(accept?.found?.map(normalizeRepositoryPath))
-  const review: OwnershipReview = { requested, removed: [], source: inputs.source, assignments, unassigned: [], conflicts: [], targets: [] }
+  const review: OwnershipReview = {
+    requested, source: inputs.source, incomplete: failures.length > 0,
+    assignments, removed: [], unassigned: [], conflicts: [], targets: [],
+  }
   let accepted: Awaited<ReturnType<typeof acceptPart>> | undefined
   let summary: ScanSummary = { created: 0, refreshed: 0 }
   let after = before
-  if (failures.length) {
-    summary.scannerFailures = failures.map(({ scanner, message }) => ({ scanner, message }))
-  } else if (observations.length) {
+  // Draft acceptance needs complete evidence. An explicit scan can still add healthy ownership.
+  const canReconcile = observations.length > 0 && !(accept && review.incomplete)
+  if (canReconcile) {
     after = await stage(fs, before, async temporary => {
       summary = await reconcileScanObservations(temporary, observations, review)
       if (accept) accepted = await acceptPart(temporary, accept)
     })
   }
+  if (failures.length) summary.scannerFailures = failures.map(({ scanner, message }) => ({ scanner, message }))
   const preview: ScanPreview = {
     id: randomUUID(),
     added: [...after.keys()].filter(file => !before.has(file)).sort(),
@@ -69,9 +73,9 @@ async function plan(root: string, base: Awaited<ReturnType<typeof scanBase>>, ba
       return plan(root, base, batch, [...assignments, assignment])
     },
     async apply(authorize = async () => true) {
-      if (failures.length) throw new Error('Resolve scanner failures before applying.')
+      if (failures.length && !canReconcile) throw new Error('Resolve scanner failures before applying.')
       await base.persist(after, observations.map(item => item.scanner), authorize)
-      if (review.findings) rememberArchitectureFindings(root, review.findings)
+      if (!failures.length && review.findings) rememberArchitectureFindings(root, review.findings)
     },
   }
 }

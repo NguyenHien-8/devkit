@@ -49,6 +49,7 @@ test.concurrent('the standalone CLI loads a local scanner with its dependencies 
       schemaVersion: 1,
       scanner: { id: 'local', technology: 'fixture', engine: 'fixture', engineVersion: '1' },
       roots: [{ id: 'sample', kind: 'package', name: 'Sample', file: 'package.json' }],
+      entryPoints: [{ file: 'probe.local', name: 'Probe', declaration: 'package.json', files: ['probe.local'] }],
       files: [{ file: 'probe.local', roots: ['sample'], symbols: [] }], diagnostics: [],
     }`)
     await writeFile(path.join(root, 'plugin/package.json'), JSON.stringify({

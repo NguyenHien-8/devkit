@@ -82,7 +82,8 @@ export function bindScanReview(document: Document, send = responseJson<State>) {
     live.disabled = button('run').disabled = busy
     button('discard').disabled = busy || !preview
     const count = preview ? preview.added.length + preview.updated.length + preview.removed.length : 0
-    button('apply').disabled = busy || !count || !!preview?.failures.length
+    button('apply').disabled = busy || !count
+    button('apply').textContent = preview?.failures.length && count ? 'Apply healthy additions only' : 'Apply Changes'
     message.textContent = busy ? `Scanning... ${scanners.join(', ')}` : state.message || 'Scan to review changes before saving.'
     if (id === preview?.id) return
     id = preview?.id

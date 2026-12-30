@@ -1,3 +1,4 @@
+import { approveLiveScan } from './scan-review.ts'
 import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -183,11 +184,13 @@ test.concurrent('the live scanner session refreshes a component when its externa
   try {
     await session.change({ action: 'add', source: artifact })
     expect(session.state.plugins.find(scanner => scanner.id === 'angular')?.status).toBe('ready')
+    await approveLiveScan(session)
     const before = await storedArchitecture(root)
     const changed = Promise.withResolvers<void>()
     complete = () => changed.resolve()
     await writeFile(path.join(root, 'host.scss'), ':host { display: flex; }')
     await changed.promise
+    await approveLiveScan(session)
     expect(await storedArchitecture(root)).toEqual(before)
   } finally { await session.close(); await rm(temporary, { recursive: true, force: true }) }
 })

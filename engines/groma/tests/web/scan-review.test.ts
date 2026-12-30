@@ -45,6 +45,13 @@ test('scan dialog groups files, keeps scanner text inert and sends only the revi
     await click('#scan-apply')
     expect(requests.at(-1)).toEqual({ action: 'apply', id: 'second' })
     expect(dialog.querySelector('#scan-list')!.textContent).toBe('')
+    preview = { id: 'partial', added: ['web.md'], updated: [], removed: [], unassigned: [], failures: ['API unavailable'],
+      conflicts: [], assignments: [], targets: [] }
+    await click('#scan-open')
+    expect(dialog.textContent).toContain('API unavailable')
+    expect(dialog.querySelector('#scan-apply')!.textContent).toBe('Apply healthy additions only')
+    await click('#scan-apply')
+    expect(requests.at(-1)).toEqual({ action: 'apply', id: 'partial' })
   } finally {
     dialog.dispatchEvent(new dom.window.Event('close'))
     dom.window.close()

@@ -1,3 +1,4 @@
+import { approveLiveScan } from './scan-review.ts'
 import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -227,6 +228,7 @@ test.concurrent('PHP source edits and new files refresh through the installed li
   try {
     await session.change({ action: 'add', source: artifact })
     expect(session.state.plugins.find(scanner => scanner.id === 'php')?.status).toBe('ready')
+    await approveLiveScan(session, 'plugin.php')
     const before = await loadAnnotatedArchitecture(root)
     const id = before.elements.find(element => element.code.some(code => code.file === 'plugin.php'))!.id
     for (const file of ['plugin.php', 'new.php']) {
@@ -236,6 +238,7 @@ test.concurrent('PHP source edits and new files refresh through the installed li
         (await readFile(path.join(root, file), 'utf8')).replace('normalize', 'prepare')
       await writeFile(path.join(root, file), source)
       await changed.promise
+      await approveLiveScan(session, file)
       const model = await loadAnnotatedArchitecture(root)
       expect(model.elements.filter(element => element.code.some(code => code.file === file))).toHaveLength(1)
       expect(model.elements.find(element => element.code.some(code => code.file === 'plugin.php'))!.id).toBe(id)

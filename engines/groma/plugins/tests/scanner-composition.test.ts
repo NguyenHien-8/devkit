@@ -148,13 +148,18 @@ test.concurrent('healthy scanners update overlapping evidence while failed scann
   const root = await repository()
   try {
     const typescript = await observation('typescript'), angular = await observation('angular')
+    const prior = 'src/prior.ts'
+    await writeFile(path.join(root, prior), 'export const prior = 1')
+    typescript.files.push({ file: prior, roots: ['typescript-scope'], symbols: [] })
     await reconcileScanObservations(root, [typescript, angular])
     const before = await loadAnnotatedArchitecture(root)
+    await rm(path.join(root, prior))
+    typescript.files = typescript.files.filter(item => item.file !== prior)
     for (const id of ['typescript', 'angular', 'broken']) {
       const plugin = path.join(root, id)
       await mkdir(plugin)
       await writeFile(path.join(plugin, 'package.json'), JSON.stringify({
-        name: `fixture-${id}`, version: '1.0.0', type: 'module', groma: { scanner: { id, entry: './index.js', include: ['**/*.ts'] } },
+        name: `fixture-${id}`, version: '1.0.0', type: 'module', groma: { scanner: { id, entry: './index.js', include: ['**/*.ts', '**/*.html'] } },
       }))
       await writeFile(path.join(plugin, 'index.js'), id === 'broken' ? 'export default {}' : `
         import { readFile, stat } from 'node:fs/promises'
@@ -168,6 +173,7 @@ test.concurrent('healthy scanners update overlapping evidence while failed scann
     await writeFile(path.join(root, 'angular.json'), JSON.stringify(angular))
     await writeFile(path.join(root, 'angular.fail'), '')
     typescript.files.push({ file: 'src/new.ts', roots: ['typescript-scope'], symbols: [] })
+    typescript.entryPoints = [{ file: 'src/new.ts', name: 'Service', declaration: 'package.json', files: ['src/new.ts'] }]
     typescript.invocations = []
     await writeFile(path.join(root, 'src/new.ts'), 'export const added = 1')
     await writeFile(path.join(root, 'typescript.json'), JSON.stringify(typescript))
@@ -175,6 +181,7 @@ test.concurrent('healthy scanners update overlapping evidence while failed scann
     expect(summary.scannerFailures?.map(error => error.scanner)).toEqual(['angular', 'broken'])
     expect(formatScanReport(root, summary)).toContain('tool unavailable')
     const after = await loadAnnotatedArchitecture(root)
+    expect(owner(after, prior).id).toBe(owner(before, prior).id)
     expect(owner(after, 'src/new.ts').code.some(code => code.scanner === 'typescript')).toBe(true)
     expect(after.elements.flatMap(element => element.code).filter(code => code.scanner === 'angular'))
       .toEqual(before.elements.flatMap(element => element.code).filter(code => code.scanner === 'angular'))

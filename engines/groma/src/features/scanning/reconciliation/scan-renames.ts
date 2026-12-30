@@ -200,6 +200,7 @@ export async function prepareScanArchitecture(
   repositoryRoot: string,
   observations: readonly ScanObservation[],
   source = scanSource(repositoryRoot),
+  incomplete = false,
 ): Promise<{ records: ArchitectureRecords; model: ArchitectureModel; protectedFiles: Set<string> }> {
   let records = await loadArchitecture(repositoryRoot)
   let model = buildArchitectureModel(records.documents)
@@ -207,6 +208,7 @@ export async function prepareScanArchitecture(
     throw new Error(`${file}: ${message}`)
   }
   let connections = storedConnections(records.documents, model.elements, invalid)
+  if (incomplete) return { records, model, protectedFiles: new Set() }
   const renames = await applyGitFileRenames(repositoryRoot, model.elements, connections, observations, source)
   if (renames.size > 0) {
     records = await loadArchitecture(repositoryRoot)

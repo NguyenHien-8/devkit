@@ -450,6 +450,7 @@ export interface Assignment {
 
 export interface OwnershipReview {
   source: string
+  incomplete: boolean
   requested?: Set<string>
   removed: string[]
   assignments: Assignment[]
@@ -490,7 +491,7 @@ export async function reconcileScanObservations(
   return GromaFileSystem.open(repositoryRoot).withAccess(async () => {
     const summary: ScanSummary = { created: 0, refreshed: 0 }
     if (!observations.length) return summary
-    const { records, model, protectedFiles } = await prepareScanArchitecture(repositoryRoot, observations, review?.source)
+    const { records, model, protectedFiles } = await prepareScanArchitecture(repositoryRoot, observations, review?.source, review?.incomplete)
     const world = indexWorld(records.documents, new Set(takenIds(records, model).keys()))
     const findingsJob = prepareArchitectureFindings(observations)
     try {
@@ -498,7 +499,11 @@ export async function reconcileScanObservations(
         scanner: observation.scanner, diagnostic,
       })))
       if (diagnostics.length > 0) summary.scannerDiagnostics = diagnostics
-      await refreshCuratedCode(repositoryRoot, world, observations, summary, protectedFiles, review?.source ?? scanSource(repositoryRoot), review)
+      // Incomplete evidence cannot justify removing code, renaming it or replacing derived edges.
+      if (!review?.incomplete) {
+        const source = review?.source ?? scanSource(repositoryRoot)
+        await refreshCuratedCode(repositoryRoot, world, observations, summary, protectedFiles, source, review)
+      }
       await createInitialSystem(repositoryRoot, world, observations, summary)
       const candidates = new Map<string, FileCandidate>()
       for (const observation of observations) {
@@ -515,7 +520,9 @@ export async function reconcileScanObservations(
       for (const record of world.byId.values()) {
         for (const reference of record.code) owners.set(reference.file, record.id)
       }
-      const conflicts = [...unitConflicts, ...await refreshDerivedRelationships(repositoryRoot, observations)]
+      const conflicts = review?.incomplete
+        ? unitConflicts
+        : [...unitConflicts, ...await refreshDerivedRelationships(repositoryRoot, observations)]
       if (conflicts.length > 0) summary.evidenceConflicts = conflicts
       const findings = await findingsJob.complete(owners)
       if (review) review.findings = findings

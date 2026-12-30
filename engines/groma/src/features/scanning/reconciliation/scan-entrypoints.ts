@@ -17,7 +17,8 @@ export interface EntryPlacement {
 /** Execution declarations also describe development commands. Keep their code evidence, never a runtime boundary. */
 export function runtimeEntry(file: string, declaration = file): boolean {
   const tooling = /(^|\/)(?:__tests__|tests?|specs?|fixtures?|examples?|scripts?|tools?|build|dist|packaging|dev|benchmarks?)(?:\/|\.|$)|(?:\.|-)(?:test|spec|config|bench)\./i
-  return !tooling.test(file) && !tooling.test(declaration)
+  // A build manifest can declare a real executable. Distinguish it from a build script.
+  return !tooling.test(file) && !tooling.test(declaration.replace(/(^|\/)build$/i, '$1'))
 }
 
 /** Different compilers and build declarations can describe the same physical execution entry. */

@@ -1,3 +1,4 @@
+import { approveLiveScan } from './scan-review.ts'
 import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -49,6 +50,8 @@ test.concurrent('settings changes reconfigure live scanning and keep saved evide
     })
     await writeFile(path.join(root, 'ui/view.fixture'), 'second')
     await changed
+    expect((await loadAnnotatedArchitecture(root)).elements.flatMap(element => element.code)).toEqual([])
+    await approveLiveScan(session, 'ui/view.fixture')
     const scanned = await loadAnnotatedArchitecture(root)
     expect(scanned.elements.flatMap(element => element.code).some(code => code.symbol === 'second')).toBe(true)
     nextFold = undefined
@@ -84,6 +87,7 @@ test.concurrent('install reports preparation failures automatically and retry sc
     await rm(path.join(root, 'tool-missing'))
     await session.change({ action: 'retry' })
     expect(session.state.plugins[0]?.status).toBe('ready')
+    await approveLiveScan(session, 'ui/view.fixture')
     expect((await loadAnnotatedArchitecture(root)).elements.flatMap(element => element.code).some(code => code.symbol === 'first')).toBe(true)
   } finally { await session.close(); await rm(root, { recursive: true, force: true }) }
 })
@@ -119,9 +123,13 @@ test.concurrent('live scanning updates healthy evidence, reports every failure a
       const timer = setTimeout(() => reject(new Error('Healthy scanner did not process the source edit')), 3000)
       nextFold = () => { clearTimeout(timer); resolve() }
     })
+    await session.review({ action: 'settings', live: true, autoApply: true })
     await writeFile(path.join(root, 'ui/view.fixture'), 'changed')
     await changed
     nextFold = undefined
+    expect(session.scanState().preview?.failures).toHaveLength(2)
+    expect((await loadAnnotatedArchitecture(root)).elements).toEqual([])
+    await approveLiveScan(session, 'ui/view.fixture')
     expect(blocked()).toEqual(['broken', 'tool'])
     expect((await loadAnnotatedArchitecture(root)).elements.flatMap(element => element.code).some(code => code.symbol === 'changed')).toBe(true)
     await rm(path.join(root, 'tool.fail'))

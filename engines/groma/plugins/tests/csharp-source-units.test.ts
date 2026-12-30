@@ -1,3 +1,4 @@
+import { approveLiveScan } from './scan-review.ts'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -72,6 +73,7 @@ describe.skipIf(!artifact)('packaged C# partial classes', () => {
       const added = 'Core/Partial.Third.cs'
       await writeFile(path.join(root, added), 'namespace Fixture; public partial class PartialWork { public void Finish() { } }')
       await changed.promise
+      await approveLiveScan(session)
       const after = await loadAnnotatedArchitecture(root)
       const matches = after.elements.filter(element => element.code.some(code => code.file === added))
       expect(matches).toHaveLength(1)

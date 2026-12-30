@@ -1,3 +1,4 @@
+import { assignOwners } from './scan-review.ts'
 import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -38,6 +39,7 @@ function owner(model: AnnotatedArchitectureModel, file: string) {
   return element
 }
 
+const callbackOwners = { 'src/worker.ts': 'Worker', 'src/provider.ts': 'Provider' }
 const ends = { source: 'src/worker.ts', target: 'src/provider.ts' }
 
 test.concurrent('named callbacks aggregate once per directed pair across invocation and scanner order', async () => {
@@ -63,6 +65,7 @@ export function run(actions) {
     expect(rows[0]!.description.split(': ')[1]?.split(', ')).toEqual(['cancelled', 'error', 'merged'])
     expect(rows[0]!.description.match(/callbacks/g)).toHaveLength(1)
     expect(inferRelationships([reversed, observation], owners)).toEqual(rows)
+    await assignOwners(root, callbackOwners)
     await scanRepository(root)
     const first = await loadAnnotatedArchitecture(root)
     expect(first.relationships[0]!.connections?.[0]?.description).toBe(rows[0]!.description)
@@ -175,6 +178,7 @@ test.concurrent('scan stores selected interactions without analysis graphs and r
   const root = await repository()
   try {
     await cp(path.resolve(import.meta.dir, '../../test/fixtures/curation/groma/systems/shop'), path.join(root, 'groma/systems/shop'), { recursive: true })
+    await assignOwners(root, callbackOwners)
     await scanRepository(root)
     const raw = await loadAnnotatedArchitecture(root)
     const source = owner(raw, 'worker'), target = owner(raw, 'provider')
@@ -199,6 +203,7 @@ for (const destination of ['stored', 'literal'] as const) {
       await writeFile(path.join(root, 'src/api.ts'), "export { deliver as send } from './(tabs)/index.tsx'\n")
       await writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'fixture' }))
       await cp(path.resolve(import.meta.dir, '../../test/fixtures/curation/groma/systems/shop'), path.join(root, 'groma/systems/shop'), { recursive: true })
+      await assignOwners(root, { 'src/worker.ts': 'Worker', 'src/(tabs)/index.tsx': 'Provider' })
       await scanRepository(root)
       const before = await loadAnnotatedArchitecture(root)
       const source = owner(before, 'worker')
@@ -224,6 +229,7 @@ for (const destination of ['stored', 'literal'] as const) {
 test.concurrent('editing a derived interaction takes authorship and preserves its meaning through rescans', async () => {
   const root = await repository()
   try {
+    await assignOwners(root, callbackOwners)
     await scanRepository(root)
     const source = owner(await loadAnnotatedArchitecture(root), 'worker')
     const example = '```markdown\n## Relationships\nA relationship example.\n```'
@@ -247,6 +253,7 @@ test.concurrent('editing a derived interaction takes authorship and preserves it
 test.concurrent('removing the observed callback removes only the derived interaction', async () => {
   const root = await repository()
   try {
+    await assignOwners(root, callbackOwners)
     await scanRepository(root)
     await writeFile(path.join(root, 'src/worker.ts'), 'export function run(): void {}\n')
     await scanRepository(root)
@@ -309,6 +316,7 @@ run({ deliver: choose ? send : wrap })
 test.concurrent('authored relationships survive angle-bracket generics, :: lines, ### subheadings, and CRLF across scan, view, and flows', async () => {
   const root = await repository()
   try {
+    await assignOwners(root, { 'src/wrapper.ts': 'Wrapper' })
     await scanRepository(root)
     const initial = await loadAnnotatedArchitecture(root)
     const caller = owner(initial, 'caller')
@@ -367,6 +375,7 @@ test.concurrent('authored relationships survive angle-bracket generics, :: lines
 test.concurrent('Windows backslash file inputs normalize to POSIX paths and out-of-repository relative links fail validation', async () => {
   const root = await repository()
   try {
+    await assignOwners(root, { 'src/wrapper.ts': 'Wrapper' })
     await scanRepository(root)
     const initial = await loadAnnotatedArchitecture(root)
     const caller = owner(initial, 'caller')

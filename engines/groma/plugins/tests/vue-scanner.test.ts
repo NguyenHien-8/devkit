@@ -1,3 +1,4 @@
+import { approveLiveScan } from './scan-review.ts'
 import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -273,6 +274,7 @@ test.concurrent('the live Vue session refreshes after external script, template,
   try {
     await session.change({ action: 'add', source: artifact })
     expect(session.state.plugins.find(scanner => scanner.id === 'vue')?.status).toBe('ready')
+    await approveLiveScan(session)
     const id = owner(await loadAnnotatedArchitecture(root), 'External.vue').id
     for (const file of ['logic.ts', 'markup.html', 'panel.css']) {
       const changed = Promise.withResolvers<void>()
@@ -280,6 +282,7 @@ test.concurrent('the live Vue session refreshes after external script, template,
       const filename = path.join(root, file)
       await writeFile(filename, (await readFile(filename, 'utf8')) + '\n')
       await changed.promise
+      await approveLiveScan(session)
       expect(owner(await loadAnnotatedArchitecture(root), file).id).toBe(id)
     }
   } finally { await session.close(); await rm(temporary, { recursive: true, force: true }) }

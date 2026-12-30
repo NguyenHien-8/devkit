@@ -1,3 +1,4 @@
+import { approveLiveScan } from './scan-review.ts'
 import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -201,6 +202,7 @@ test.concurrent('Swift edits and new files refresh the installed scanner session
   const session = await createScannerSession(root, { onFold() { completed?.() } })
   try {
     await session.change({ action: 'add', source: artifact })
+    await approveLiveScan(session, 'Ledger.swift')
     const before = await loadAnnotatedArchitecture(root)
     const owner = before.elements.find(element => element.code.some(code => code.file === 'Ledger.swift'))!
     for (const file of ['Ledger.swift', 'New.swift']) {
@@ -208,6 +210,7 @@ test.concurrent('Swift edits and new files refresh the installed scanner session
       completed = () => changed.resolve()
       await writeFile(path.join(root, file), 'func replacement() { external() }\n')
       await changed.promise
+      await approveLiveScan(session, file)
       const next = await loadAnnotatedArchitecture(root)
       expect(next.elements.filter(element => element.code.some(code => code.file === file))).toHaveLength(1)
       expect(next.elements.find(element => element.code.some(code => code.file === 'Ledger.swift'))!.id).toBe(owner.id)

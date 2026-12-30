@@ -109,10 +109,16 @@ jobs:
       - name: Install checksum-verified Bun
         run: node scripts/build/prepare-bun-runtime.cjs
       - name: Export the committed map and live board
+        shell: bash
         run: |
           bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
           bun src/app/cli.ts architecture export site/architecture/auto --revision "$GITHUB_SHA"
-          bun src/app/cli.ts browser export site/devkit --architecture-map "../architecture/auto/"
+          # A task read can fetch other branch tips even in a shallow checkout.
+          # Give Pages only the records and attachments committed with this map.
+          board="$(mktemp -d)"
+          git archive "$GITHUB_SHA" -- devkit | tar -x -C "$board"
+          git init -q "$board"
+          DEVKIT_CWD="$board" bun src/app/cli.ts browser export "$PWD/site/devkit" --architecture-map "../architecture/auto/"
 
       - uses: actions/upload-artifact@v7.0.2
         with:

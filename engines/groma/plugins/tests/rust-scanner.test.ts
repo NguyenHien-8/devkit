@@ -1,3 +1,4 @@
+import { assignOwners } from './scan-review.ts'
 import { expect, test } from 'bun:test'
 import { appendFile, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -355,6 +356,7 @@ rustTest('a Rust scan derives HTTP rows from the requesting file to the file tha
   await fixture('rust-http', async root => {
     await cp(path.resolve(import.meta.dir, '../../test/fixtures/empty-project'), root, { recursive: true })
     await addScanner(root, packagePath)
+    await assignOwners(root, { 'src/client.rs': 'Client', 'src/axum_routes.rs': 'Axum', 'src/rocket_routes.rs': 'Rocket' })
     await scanRepository(root)
     const world = await loadAnnotatedArchitecture(root)
     const files = (id: string) => world.elements.find(element => element.id === id)!.code.map(code => code.file)
@@ -371,6 +373,7 @@ rustTest('registered Rust scans preserve curated ownership and a failed scan pre
   await fixture('rust-semantic', async root => {
     await execute('git', ['add', '-A'], { cwd: root })
     await addScanner(root, packagePath)
+    await assignOwners(root, { 'src/provider.rs': 'Provider', 'src/api.rs': 'API' })
     await scanRepository(root)
     const world = await loadAnnotatedArchitecture(root)
     const provider = world.elements.find(element => element.code.some(code => code.file === 'src/provider.rs'))!

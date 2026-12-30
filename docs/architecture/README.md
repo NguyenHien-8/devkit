@@ -22,7 +22,9 @@ source ownership changes, conflicts and unassigned files. Select related files u
 **Unassigned** and choose an existing component or create one under a system or container.
 **Group selected files** updates the preview. **Discard** drops it. **Apply Changes**
 checks the checkout, scanner inputs, permissions and saved model before writing.
-Scan again if another editor saved changes. Resolve scanner failures before applying.
+Scan again if another editor saved changes. If some scanners fail, you can explicitly apply additions from
+healthy scanners. DevKit keeps existing references and relationships until a complete scan.
+Auto Apply and draft acceptance require a scan without failures.
 
 **Live Scan** previews source edits. **Auto Apply** starts off. Enabling it allows future
 live scans without conflicts or failures to write in this project's open session.
