@@ -27,6 +27,333 @@ __export(exports_build, {
   S: () => S2,
   Z: () => Z
 });
+
+// engines/groma/src/features/visualization/web/payload.ts
+var PUBLISHED_EVENT = "groma:published";
+var PUBLISHED_VERSION_EVENT = "groma:published-version";
+
+// engines/groma/src/features/visualization/web/data.ts
+async function responseJson(path, input) {
+  const response = input === undefined ? await fetch(path) : await post(path, input);
+  if (!response.ok)
+    throw new Error(await response.text());
+  return response.json();
+}
+async function post(path, body) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    const message = response.headers.get("Content-Type")?.includes("application/json") ? (await response.json()).message : await response.text();
+    throw new Error(message);
+  }
+  return response;
+}
+async function send(path, body) {
+  await post(path, body);
+}
+async function sendForId(path, body) {
+  const response = await post(path, body);
+  const { id } = await response.json();
+  return id;
+}
+function selected(path, values) {
+  const query = new URLSearchParams;
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== undefined)
+      query.set(key, value);
+  }
+  return `${path}?${query}`;
+}
+var livePluginSettings = {
+  readPluginSettings: (checkUpdates) => responseJson(checkUpdates ? "plugin-settings?updates" : "plugin-settings"),
+  changePluginSettings: (action) => responseJson("plugin-settings", action)
+};
+var liveWriters = {
+  approve: (input) => send("approve", input),
+  add: (input) => sendForId("add", input),
+  remove: (input) => send("remove", input),
+  edit: (input) => send("edit", input),
+  async uploadAsset(file) {
+    const form = new FormData;
+    form.set("file", file);
+    const response = await fetch("api/assets", { method: "POST", body: form });
+    if (!response.ok)
+      throw new Error(await response.text());
+    return response.json();
+  }
+};
+function liveDataSource(delivery) {
+  return {
+    ...delivery.readOnly ? {} : liveWriters,
+    ...delivery.readOnly || delivery.isCombined ? {} : { storeDrawing: (input) => sendForId("draw", input) },
+    ...delivery.hasPluginSettings ? livePluginSettings : {},
+    readRevisions() {
+      return responseJson("revisions.json");
+    },
+    readWorld(revision, from) {
+      return responseJson(selected("world.json", { revision, from }));
+    },
+    readCode(element, revision, from) {
+      return responseJson(selected("code.json", { element, revision, from }));
+    },
+    readSource(element, file, revision, from) {
+      return responseJson(selected("source.json", { element, file, revision, from }));
+    },
+    readTask(id) {
+      return responseJson(selected("task.json", { task: id }));
+    },
+    readTaskDiff(id) {
+      return responseJson(selected("task-diff.json", { task: id }));
+    },
+    subscribe(handlers) {
+      const events = new EventSource("events");
+      events.addEventListener("plugin-settings", (event) => this.onPluginSettings?.(JSON.parse(event.data)));
+      events.addEventListener("world", (event) => {
+        handlers.world(JSON.parse(event.data));
+      });
+      events.addEventListener("work", (event) => {
+        handlers.work(JSON.parse(event.data));
+      });
+      return { close: () => events.close() };
+    }
+  };
+}
+function publishedDataSource(boot) {
+  let snapshot = boot;
+  return {
+    async readRevisions() {
+      return snapshot.revisions;
+    },
+    async readWorld(revision, from) {
+      return publishedView(snapshot, revision, from).payload;
+    },
+    async readCode(element, revision, from) {
+      return publishedView(snapshot, revision, from).reads.code.find((item) => item.element === element)?.files ?? [];
+    },
+    async readSource(_element, file, revision, from) {
+      const found = publishedView(snapshot, revision, from).reads.sources.find((item) => item.file === file);
+      if (found === undefined)
+        throw new Error("Source file not found");
+      return found.source;
+    },
+    async readTask() {
+      throw new Error("Tasks are unavailable in static DevKit Architecture");
+    },
+    async readTaskDiff() {
+      throw new Error("Tasks are unavailable in static DevKit Architecture");
+    },
+    subscribe(handlers) {
+      let checking = false;
+      let loadingSnapshot = false;
+      const load = (name, done) => {
+        const script = document.createElement("script");
+        script.src = new URL(name, document.baseURI).toString();
+        const finish = () => {
+          done();
+          script.remove();
+        };
+        script.addEventListener("load", finish, { once: true });
+        script.addEventListener("error", finish, { once: true });
+        document.head.append(script);
+      };
+      const receive = (event) => {
+        const next = event.detail;
+        if (next.delivery.kind !== "published" || next.generation <= snapshot.generation)
+          return;
+        snapshot = next;
+        handlers.world(next);
+      };
+      const receiveVersion = (event) => {
+        const generation = event.detail;
+        if (generation <= snapshot.generation || loadingSnapshot)
+          return;
+        loadingSnapshot = true;
+        load(`snapshot.js?${generation}`, () => {
+          loadingSnapshot = false;
+        });
+      };
+      const poll = () => {
+        if (checking)
+          return;
+        checking = true;
+        load(`version.js?${Date.now()}`, () => {
+          checking = false;
+        });
+      };
+      window.addEventListener(PUBLISHED_EVENT, receive);
+      window.addEventListener(PUBLISHED_VERSION_EVENT, receiveVersion);
+      const timer = window.setInterval(poll, 1000);
+      return {
+        close() {
+          window.clearInterval(timer);
+          window.removeEventListener(PUBLISHED_EVENT, receive);
+          window.removeEventListener(PUBLISHED_VERSION_EVENT, receiveVersion);
+        }
+      };
+    }
+  };
+}
+function publishedView(boot, revision, from) {
+  if (boot.delivery.kind !== "published")
+    throw new Error("Published snapshot unavailable");
+  const view = boot.delivery.views.find(({ payload }) => payload.revision?.id === revision && (payload.comparison === undefined ? undefined : payload.comparison.from?.id ?? "") === from);
+  if (view === undefined)
+    throw new Error("This revision is not available in this static DevKit Architecture");
+  return view;
+}
+function openWebBoot(boot, url) {
+  const params = new URLSearchParams(url.search);
+  if (boot.delivery.kind === "live" || !params.has("revision") && !params.has("from"))
+    return boot;
+  const view = publishedView(boot, params.get("revision") ?? undefined, params.get("from") ?? undefined);
+  return { ...view.payload, delivery: boot.delivery, themes: boot.themes };
+}
+function createWebDataSource(boot) {
+  return boot.delivery.kind === "live" ? liveDataSource(boot.delivery) : publishedDataSource(boot);
+}
+
+// engines/groma/src/features/visualization/web/scan-review.ts
+function assignmentControls(group, preview, submit) {
+  const document2 = group.ownerDocument;
+  const target = document2.createElement("select");
+  target.setAttribute("aria-label", "Component or parent");
+  target.add(new document2.defaultView.Option("Choose an owner...", ""));
+  const name = document2.createElement("input");
+  name.type = "text";
+  name.placeholder = "New component title";
+  name.setAttribute("aria-label", name.placeholder);
+  name.hidden = true;
+  for (const { id, title, kind } of preview.targets) {
+    target.add(new document2.defaultView.Option(`${kind === "component" ? "Assign to" : "Create under"} ${title} (${id})`, id));
+  }
+  target.onchange = () => {
+    name.hidden = preview.targets.find((item) => item.id === target.value)?.kind === "component";
+  };
+  const assign = document2.createElement("button");
+  assign.className = "chrome-button";
+  assign.textContent = "Group selected files";
+  assign.onclick = () => {
+    const files = Array.from(group.querySelectorAll("input:checked"), (item) => item.value);
+    submit({ action: "assign", files, ...name.hidden ? { owner: target.value } : { title: name.value, parent: target.value } });
+  };
+  group.append(target, name, assign);
+}
+function bindScanReview(document2, send = responseJson) {
+  const dialog = document2.querySelector("#scan-review");
+  if (!dialog)
+    return;
+  const button = (id) => document2.querySelector("#scan-" + id);
+  const list = dialog.querySelector("#scan-list");
+  const message = dialog.querySelector("#scan-message");
+  const live = dialog.querySelector("#scan-live");
+  const auto = dialog.querySelector("#scan-auto");
+  let id;
+  let posting = false;
+  let timer;
+  function paint({ preview, busy, scanners, ...state }) {
+    live.checked = state.live;
+    auto.checked = state.autoApply;
+    auto.disabled = !live.checked || busy;
+    live.disabled = button("run").disabled = busy;
+    button("discard").disabled = busy || !preview;
+    const count = preview ? preview.added.length + preview.updated.length + preview.removed.length : 0;
+    button("apply").disabled = busy || !count;
+    button("apply").textContent = preview?.failures.length && count ? "Apply healthy additions only" : "Apply Changes";
+    message.textContent = busy ? `Scanning... ${scanners.join(", ")}` : state.message || "Scan to review changes before saving.";
+    if (id === preview?.id)
+      return;
+    id = preview?.id;
+    list.replaceChildren();
+    if (!preview)
+      return;
+    if (!count && !preview.failures.length)
+      list.append("No architecture records changed.");
+    const grouped = preview.assignments.map((item) => `${item.title ?? item.owner} — ${item.files.join(", ")}`);
+    const sections = {
+      Failures: preview.failures,
+      Conflicts: preview.conflicts,
+      Added: preview.added,
+      Updated: preview.updated,
+      Removed: preview.removed,
+      Grouped: grouped,
+      Unassigned: preview.unassigned
+    };
+    for (const [title, rows] of Object.entries(sections)) {
+      if (!rows.length)
+        continue;
+      const section = document2.createElement("details");
+      section.open = ["Failures", "Conflicts", "Removed"].includes(title);
+      const heading = document2.createElement("summary");
+      heading.textContent = `${title} (${rows.length})`;
+      section.append(heading);
+      if (title === "Unassigned")
+        assignmentControls(section, preview, submit);
+      for (const row of rows) {
+        const line = document2.createElement(title === "Unassigned" ? "label" : "div");
+        if (title === "Unassigned") {
+          const check = document2.createElement("input");
+          check.type = "checkbox";
+          check.value = row;
+          line.append(check);
+        }
+        line.append(row);
+        section.append(line);
+      }
+      list.append(section);
+    }
+  }
+  function request(input) {
+    return send("scan", input && { ...input, id });
+  }
+  async function submit(input) {
+    if (posting)
+      return;
+    clearTimeout(timer);
+    if (input) {
+      posting = true;
+      live.disabled = auto.disabled = true;
+      dialog.setAttribute("aria-busy", "true");
+      message.textContent = input.action === "scan" ? "Scanning source files..." : "Processing...";
+      for (const control of dialog.querySelectorAll("button:not(#scan-close)"))
+        control.disabled = true;
+    }
+    try {
+      const state = await request(input);
+      if (!input && posting)
+        return;
+      paint(state);
+      if (dialog.open)
+        timer = setTimeout(() => submit(), 1800);
+    } catch (error) {
+      const state = await request().catch(() => {
+        return;
+      });
+      if (state)
+        paint(state);
+      message.textContent = error instanceof Error ? error.message : String(error);
+    } finally {
+      if (input) {
+        posting = false;
+        dialog.removeAttribute("aria-busy");
+        for (const control of list.querySelectorAll("button"))
+          control.disabled = false;
+      }
+    }
+  }
+  button("open").onclick = () => {
+    dialog.showModal();
+    submit();
+  };
+  button("close").onclick = () => dialog.close();
+  dialog.onclose = () => clearTimeout(timer);
+  dialog.onkeydown = (event) => event.stopPropagation();
+  live.onchange = auto.onchange = () => submit({ action: "settings", live: live.checked, autoApply: auto.checked });
+  for (const action of ["scan", "apply", "discard"])
+    button(action === "scan" ? "run" : action).onclick = () => submit({ action });
+}
 // node_modules/.bun/diff@9.0.0/node_modules/diff/libesm/diff/base.js
 class Diff {
   diff(oldStr, newStr, options = {}) {
@@ -48105,198 +48432,6 @@ function paintHeaderSummary(host, world, project) {
   host.append(name, counts);
 }
 
-// engines/groma/src/features/visualization/web/payload.ts
-var PUBLISHED_EVENT = "groma:published";
-var PUBLISHED_VERSION_EVENT = "groma:published-version";
-
-// engines/groma/src/features/visualization/web/data.ts
-async function responseJson(path) {
-  const response = await fetch(path);
-  if (!response.ok)
-    throw new Error(await response.text());
-  return response.json();
-}
-async function post(path, body) {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
-  if (!response.ok) {
-    const message = response.headers.get("Content-Type")?.includes("application/json") ? (await response.json()).message : await response.text();
-    throw new Error(message);
-  }
-  return response;
-}
-async function send(path, body) {
-  await post(path, body);
-}
-async function sendForId(path, body) {
-  const response = await post(path, body);
-  const { id } = await response.json();
-  return id;
-}
-function selected(path, values) {
-  const query = new URLSearchParams;
-  for (const [key, value] of Object.entries(values)) {
-    if (value !== undefined)
-      query.set(key, value);
-  }
-  return `${path}?${query}`;
-}
-var livePluginSettings = {
-  readPluginSettings: (checkUpdates) => responseJson(checkUpdates ? "plugin-settings?updates" : "plugin-settings"),
-  async changePluginSettings(action) {
-    const response = await fetch("plugin-settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action) });
-    if (!response.ok)
-      throw new Error(await response.text());
-    return response.json();
-  }
-};
-var liveWriters = {
-  approve: (input) => send("approve", input),
-  add: (input) => sendForId("add", input),
-  remove: (input) => send("remove", input),
-  edit: (input) => send("edit", input),
-  async uploadAsset(file) {
-    const form = new FormData;
-    form.set("file", file);
-    const response = await fetch("api/assets", { method: "POST", body: form });
-    if (!response.ok)
-      throw new Error(await response.text());
-    return response.json();
-  }
-};
-function liveDataSource(delivery) {
-  return {
-    ...delivery.readOnly ? {} : liveWriters,
-    ...delivery.readOnly || delivery.isCombined ? {} : { storeDrawing: (input) => sendForId("draw", input) },
-    ...delivery.hasPluginSettings ? livePluginSettings : {},
-    readRevisions() {
-      return responseJson("revisions.json");
-    },
-    readWorld(revision, from) {
-      return responseJson(selected("world.json", { revision, from }));
-    },
-    readCode(element, revision, from) {
-      return responseJson(selected("code.json", { element, revision, from }));
-    },
-    readSource(element, file, revision, from) {
-      return responseJson(selected("source.json", { element, file, revision, from }));
-    },
-    readTask(id) {
-      return responseJson(selected("task.json", { task: id }));
-    },
-    readTaskDiff(id) {
-      return responseJson(selected("task-diff.json", { task: id }));
-    },
-    subscribe(handlers) {
-      const events = new EventSource("events");
-      events.addEventListener("plugin-settings", (event) => this.onPluginSettings?.(JSON.parse(event.data)));
-      events.addEventListener("world", (event) => {
-        handlers.world(JSON.parse(event.data));
-      });
-      events.addEventListener("work", (event) => {
-        handlers.work(JSON.parse(event.data));
-      });
-      return { close: () => events.close() };
-    }
-  };
-}
-function publishedDataSource(boot) {
-  let snapshot = boot;
-  return {
-    async readRevisions() {
-      return snapshot.revisions;
-    },
-    async readWorld(revision, from) {
-      return publishedView(snapshot, revision, from).payload;
-    },
-    async readCode(element, revision, from) {
-      return publishedView(snapshot, revision, from).reads.code.find((item) => item.element === element)?.files ?? [];
-    },
-    async readSource(_element, file, revision, from) {
-      const found = publishedView(snapshot, revision, from).reads.sources.find((item) => item.file === file);
-      if (found === undefined)
-        throw new Error("Source file not found");
-      return found.source;
-    },
-    async readTask() {
-      throw new Error("Tasks are unavailable in static DevKit Architecture");
-    },
-    async readTaskDiff() {
-      throw new Error("Tasks are unavailable in static DevKit Architecture");
-    },
-    subscribe(handlers) {
-      let checking = false;
-      let loadingSnapshot = false;
-      const load = (name, done) => {
-        const script = document.createElement("script");
-        script.src = new URL(name, document.baseURI).toString();
-        const finish = () => {
-          done();
-          script.remove();
-        };
-        script.addEventListener("load", finish, { once: true });
-        script.addEventListener("error", finish, { once: true });
-        document.head.append(script);
-      };
-      const receive = (event) => {
-        const next = event.detail;
-        if (next.delivery.kind !== "published" || next.generation <= snapshot.generation)
-          return;
-        snapshot = next;
-        handlers.world(next);
-      };
-      const receiveVersion = (event) => {
-        const generation = event.detail;
-        if (generation <= snapshot.generation || loadingSnapshot)
-          return;
-        loadingSnapshot = true;
-        load(`snapshot.js?${generation}`, () => {
-          loadingSnapshot = false;
-        });
-      };
-      const poll = () => {
-        if (checking)
-          return;
-        checking = true;
-        load(`version.js?${Date.now()}`, () => {
-          checking = false;
-        });
-      };
-      window.addEventListener(PUBLISHED_EVENT, receive);
-      window.addEventListener(PUBLISHED_VERSION_EVENT, receiveVersion);
-      const timer = window.setInterval(poll, 1000);
-      return {
-        close() {
-          window.clearInterval(timer);
-          window.removeEventListener(PUBLISHED_EVENT, receive);
-          window.removeEventListener(PUBLISHED_VERSION_EVENT, receiveVersion);
-        }
-      };
-    }
-  };
-}
-function publishedView(boot, revision, from) {
-  if (boot.delivery.kind !== "published")
-    throw new Error("Published snapshot unavailable");
-  const view = boot.delivery.views.find(({ payload }) => payload.revision?.id === revision && (payload.comparison === undefined ? undefined : payload.comparison.from?.id ?? "") === from);
-  if (view === undefined)
-    throw new Error("This revision is not available in this static DevKit Architecture");
-  return view;
-}
-function openWebBoot(boot, url) {
-  const params = new URLSearchParams(url.search);
-  if (boot.delivery.kind === "live" || !params.has("revision") && !params.has("from"))
-    return boot;
-  const view = publishedView(boot, params.get("revision") ?? undefined, params.get("from") ?? undefined);
-  return { ...view.payload, delivery: boot.delivery, themes: boot.themes };
-}
-function createWebDataSource(boot) {
-  return boot.delivery.kind === "live" ? liveDataSource(boot.delivery) : publishedDataSource(boot);
-}
-
 // engines/groma/src/features/relationships/web/flow/state.ts
 function flowSelection(active) {
   const flow = active.at(-1);
@@ -62290,3 +62425,4 @@ var embedBridge = bindEmbeddedHost(window, {
 paintWorld();
 if (!reload && opened.selection.kind !== "none")
   cameraFocus.onSelection();
+bindScanReview(document);
