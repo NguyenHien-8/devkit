@@ -3989,6 +3989,7 @@ function mapDrawingCss(palette, zoom = 1) {
   #map .island > .label .text, #map .slab > .label .text, #map .zone > .label .text { font-weight: 600; }
   #map .route-base, #map .route .line { fill: none; stroke-linecap: round; opacity: 0.9; }
   #map .route-base { pointer-events: none; }
+  #map .route-base.dense { opacity: 0.4; }
   #map .route .line { opacity: 0; }
   #map .route .arrow { fill: ${line}; opacity: 0.9; }
   #map .route .hit { fill: none; stroke: transparent; stroke-width: 12; }
@@ -51590,17 +51591,6 @@ function buildingNode(element, ranges, connections) {
 function routeMargin(node) {
   return Math.max(0, routeReach(node.connections) - GAP / 2);
 }
-function subtreeConnections(key, children, relationships) {
-  const keys = new Set([key]);
-  const visit = (node) => {
-    keys.add(node.key);
-    for (const child of node.children)
-      visit(child.node);
-  };
-  for (const child of children)
-    visit(child);
-  return relationships.filter((relationship) => keys.has(relationship.source) || keys.has(relationship.target)).length;
-}
 function nameWidth2(paint) {
   if (paint.kind === "island")
     return nameCells("island", paint.name, paint.element?.icon !== undefined);
@@ -51608,7 +51598,7 @@ function nameWidth2(paint) {
     return nameCells("zone", paint.zone.name, paint.zone.icon !== undefined);
   return nameCells("slab", paint.element.title, paint.element.icon !== undefined);
 }
-function lifted(siblings, relationships) {
+function lifted(siblings, relationships, surface) {
   const holder = new Map;
   const claim = (node, sibling, gx, gy) => {
     const shadow = sibling.paint.kind === "building" ? shadeOf(sibling.paint.heightUnits) / 2 : 0;
@@ -51622,6 +51612,8 @@ function lifted(siblings, relationships) {
   for (const sibling of siblings)
     claim(sibling, sibling, 0, 0);
   const result = {
+    connections: 0,
+    ownPorts: 0,
     entries: new Set,
     edges: new Map,
     partners: new Map(siblings.map((sibling) => [sibling.key, new Map]))
@@ -51629,6 +51621,12 @@ function lifted(siblings, relationships) {
   for (const { source, target } of relationships) {
     const a = holder.get(source);
     const b = holder.get(target);
+    if (source === surface || target === surface) {
+      result.ownPorts += source === target ? 2 : 1;
+      result.connections++;
+    } else if (a === undefined !== (b === undefined)) {
+      result.connections++;
+    }
     if (a === undefined && b !== undefined)
       result.entries.add(b.key);
     if (a === undefined || b === undefined || a.key === b.key)
@@ -51642,7 +51640,7 @@ function lifted(siblings, relationships) {
   return result;
 }
 function packed(key, children, paint, relationships, stack = false) {
-  const { entries, partners } = lifted(children, relationships);
+  const { entries, partners, connections, ownPorts } = lifted(children, relationships, key);
   const behind = (child) => child.paint.kind === "building" ? shadeOf(child.paint.heightUnits) : 0;
   const items = children.map((child) => ({
     key: child.key,
@@ -51652,8 +51650,6 @@ function packed(key, children, paint, relationships, stack = false) {
     partners: partners.get(child.key)
   }));
   const placed = stack ? shelf(items, 1) : balance(items, grow(items));
-  const connections = subtreeConnections(key, children, relationships);
-  const ownPorts = connectionCounts(relationships).get(key) ?? 0;
   const portSide = Math.ceil(portSideCells(ownPorts));
   const inset = contentInset(paint.kind === "island" ? paint.islandKind : undefined);
   const padding = Math.max(inset, routeReach(connections));
@@ -56263,9 +56259,10 @@ function routesSvg(scene) {
       node("title", {}, "", route.description)
     ]);
   });
+  const dense = scene.routes.length > 2 * (scene.buildings.length + scene.slabs.length + scene.islands.length);
   const base = [...basePathsByOrigin].map(([origin, lines]) => {
-    const planned = origin === "draft" ? " planned" : "";
-    return node("path", { d: lines.join("") }, `route route-base${planned}`);
+    const tone = origin === "draft" ? " planned" : dense ? " dense" : "";
+    return node("path", { d: lines.join("") }, `route route-base${tone}`);
   });
   return [...base, ...interactiveRoutes];
 }
