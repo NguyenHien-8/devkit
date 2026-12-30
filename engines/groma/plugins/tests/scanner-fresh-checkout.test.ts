@@ -93,8 +93,8 @@ for (const [id, fixture] of Object.entries(examples)) {
       expect(manifest.license).toBe('AGPL-3.0')
       const license = await readFile(path.join(artifact, 'LICENSE'), 'utf8')
       expect(license).toContain('GNU AFFERO GENERAL PUBLIC LICENSE')
-      expect(license).toContain('Copyright (c) 2026 Alex Gavrilescu')
-      expect(license).toContain('The above copyright notice and this permission notice')
+      const projectLicense = await readFile(path.resolve(import.meta.dir, '../../../../LICENSE'), 'utf8')
+      expect(license.replaceAll('\r\n', '\n')).toBe(projectLicense.replaceAll('\r\n', '\n'))
       const files = JSON.stringify(await scannerFiles(root, manifest.groma.scanner))
       const runner = path.join(temporary, 'scan.mjs')
       await writeFile(runner, `

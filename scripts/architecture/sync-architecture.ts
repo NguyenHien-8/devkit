@@ -42,6 +42,8 @@ if (revision !== base) {
 	console.log("Review upstream changes before integrating runtime and adapter code", changes);
 }
 const target = "engines/groma/";
+if (!identical(readFileSync(`${target}LICENSE`), readFileSync("LICENSE")))
+	throw new Error("The engine license must match the DevKit license");
 const updates = new Map<string, Buffer>();
 const write = args.includes("--write");
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -139,10 +141,8 @@ for (const { id, file } of entries) {
 	if (file.includes("\\") || file.split("/").includes("..") || file.startsWith("/"))
 		throw new Error(`Unsafe path: ${file}`);
 	if (file === "LICENSE") {
-		const license = readFileSync(`${target}LICENSE`, "utf8").replaceAll("\r\n", "\n");
-		const grant = bytes.toString().replace(/^MIT License\n\n/, "");
-		if (!grant.includes("Copyright (c)") || !license.endsWith(grant))
-			throw new Error("Review the scanner copyright and permission notice");
+		if (!identical(bytes, Buffer.from(at(base, "LICENSE"))))
+			throw new Error("Review the license change in the reference checkout");
 		continue;
 	}
 	const dest = file.startsWith("patches/") ? `plugins/${file}` : file;

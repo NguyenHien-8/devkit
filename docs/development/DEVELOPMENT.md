@@ -190,7 +190,7 @@ contract when maintaining plugins. Git tracks sources, manifests, locks, license
 fixtures. Generated packages, dependencies and compiler output stay out of Git.
 
 The engine and DevKit scanner distributions use AGPL-3.0. Each package includes the
-[engine license](../../engines/groma/LICENSE) with the original permission notice.
+[engine license](../../engines/groma/LICENSE), which matches the [DevKit license](../../LICENSE).
 Keep separate grammar, SDK and runtime notices with their respective assets.
 
 When changing a scanner, verify its manifest against the host catalog, rebuild
