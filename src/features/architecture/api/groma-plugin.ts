@@ -19,6 +19,11 @@ export interface ArchitectureBrowserOptions {
 	scan?: boolean;
 	themeFiles?: readonly string[];
 }
+
+function waitsForArchitecture(path: string): boolean {
+	return path !== "/" && /^(?:\/projects\/[^/]+)?(?:\/linked\/[^/]+)?\/(?:ready|startup-events|events)?$/.test(path);
+}
+
 /** One lazy, in-process architecture router per DevKit server. */
 export class GromaPluginHost {
 	basePath = GROMA_PLUGIN_PREFIX;
@@ -153,7 +158,9 @@ export class GromaPluginHost {
 			return Response.redirect(`${incoming.pathname}/${incoming.search}`, 302);
 		}
 
-		if (req.headers.get("accept")?.includes("text/event-stream") || suffix.endsWith("events")) disableTimeout?.(req);
+		// Progress is sent on a separate connection. The readiness request stays silent
+		// until scanning and layout finish. A mounted project's first page also waits for open().
+		if (req.method === "GET" && waitsForArchitecture(suffix)) disableTimeout?.(req);
 		this.site ??= this.openSite();
 		const site = await this.site;
 		return site.fetch(req);

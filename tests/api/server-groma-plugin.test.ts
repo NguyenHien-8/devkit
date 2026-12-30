@@ -9,8 +9,11 @@ it("mounts the embedded router, reads tasks and releases it on stop", async () =
 	const dir = await createTestDirOutsideRepository("architecture");
 	const project = new BrowserProject(dir);
 	const host = new GromaPluginHost(dir, () => [project]);
+	const waiting: string[] = [];
 	const request = (path: string, init?: RequestInit) =>
-		host.handleRequest(new Request(`http://localhost/plugins/groma${path}`, init));
+		host.handleRequest(new Request(`http://localhost/plugins/groma${path}`, init), (req) => {
+			waiting.push(new URL(req.url).pathname);
+		});
 	try {
 		await initializeFilesystemTestProject(project.core, "Sample");
 		const { task } = await project.core.createTaskFromInput({
@@ -25,11 +28,13 @@ it("mounts the embedded router, reads tasks and releases it on stop", async () =
 			"---\ntype: Groma Project\ntitle: Sample\ngroma:\n  profile: architecture\n---\nSample architecture\n",
 		);
 		await Bun.write(join(dir, "groma/config.json"), '{"scanners":[]}');
-		expect((await request("/ready")).status).toBe(204);
+		expect((await request("/ready?embed=devkit")).status).toBe(204);
+		expect(waiting).toEqual(["/plugins/groma/ready"]);
+		await (await request("/startup-events")).body?.cancel();
 		const html = await (await request("/?embed=devkit&theme=devkit-dark")).text();
 		expect(html).toContain('data-embed="devkit"');
 		expect(html).toContain("devkit-dark");
-		const world = await request("/world.json");
+		const world = await request("/world.json", { headers: { Accept: "text/event-stream" } });
 		expect(world.headers.get("content-type")).toContain("json");
 		expect((await host.getStatus()).running).toBe(true);
 		const reader = (await request("/events")).body?.getReader();
@@ -52,6 +57,7 @@ it("mounts the embedded router, reads tasks and releases it on stop", async () =
 		} finally {
 			await reader.cancel();
 		}
+		expect(waiting).toEqual(["/plugins/groma/ready", "/plugins/groma/startup-events", "/plugins/groma/events"]);
 		const decisions = spyOn(project.core, "listDecisions");
 		const drafts = spyOn(project.core.fs, "listDrafts");
 		const branch = spyOn(project.core.git, "getCurrentBranch");
@@ -69,6 +75,31 @@ it("mounts the embedded router, reads tasks and releases it on stop", async () =
 	expect((await host.getStatus()).running).toBe(false);
 });
 
+async function setupScanner(root: string, delayMs = 0) {
+	const dir = join(root, "scanner");
+	const scanner = { id: "fixture", entry: "./index.ts", include: ["**/*.fixture"] };
+	await Bun.write(join(dir, "package.json"), JSON.stringify({ name: "fixture", version: "1.0.0", groma: { scanner } }));
+	await Bun.write(
+		join(dir, "index.ts"),
+		`export default {
+			id: "fixture",
+			async scan(root) {
+				if (${delayMs}) await Bun.sleep(${delayMs});
+				await Bun.write(root + "/called", "yes");
+			}
+		}`,
+	);
+	await Bun.write(join(root, "sample.fixture"), "sample");
+	await Bun.write(join(root, "groma/index.md"), '---\nokf_version: "0.3"\n---\n');
+	await Bun.write(
+		join(root, "groma/project.md"),
+		"---\ntype: Groma Project\ntitle: Test\ngroma:\n  profile: architecture\n---\nSample architecture.\n",
+	);
+	const config = JSON.stringify({ scanners: [{ id: "fixture", source: dir, include: scanner.include }] });
+	await Bun.write(join(root, "groma/config.json"), config);
+	return config;
+}
+
 for (const mode of ["default", "disabled", "unregistered"]) {
 	it(`opens Architecture with session themes and respects initial scan access (${mode})`, async () => {
 		const root = await createTestDirOutsideRepository("initial-map");
@@ -82,24 +113,7 @@ for (const mode of ["default", "disabled", "unregistered"]) {
 			await initializeFilesystemTestProject(project.core, "Example");
 			const git = Bun.spawn(["git", "init", "--quiet", root]);
 			expect(await git.exited).toBe(0);
-			const dir = join(root, "scanner");
-			const scanner = { id: "fixture", entry: "./index.ts", include: ["**/*.fixture"] };
-			await Bun.write(
-				join(dir, "package.json"),
-				JSON.stringify({ name: "fixture", version: "1.0.0", groma: { scanner } }),
-			);
-			await Bun.write(
-				join(dir, "index.ts"),
-				`export default {id:"fixture",async scan(root){await Bun.write(root+"/called","yes")}}`,
-			);
-			await Bun.write(join(root, "sample.fixture"), "sample");
-			await Bun.write(join(root, "groma/index.md"), '---\nokf_version: "0.3"\n---\n');
-			await Bun.write(
-				join(root, "groma/project.md"),
-				"---\ntype: Groma Project\ntitle: Test\ngroma:\n  profile: architecture\n---\nSample architecture.\n",
-			);
-			const config = JSON.stringify({ scanners: [{ id: "fixture", source: dir, include: scanner.include }] });
-			await Bun.write(join(root, "groma/config.json"), config);
+			const config = await setupScanner(root);
 			const { bundledTheme } = await import("../../engines/groma/src/features/settings/themes/bundled.ts");
 			for (const path of themeFiles)
 				await Bun.write(
@@ -132,3 +146,63 @@ for (const mode of ["default", "disabled", "unregistered"]) {
 		}
 	});
 }
+
+it("keeps the Browser readiness request connected while an initial scan outlasts the HTTP idle timeout", async () => {
+	const root = await createTestDirOutsideRepository("slow-architecture");
+	const project = new BrowserProject(root);
+	const host = new GromaPluginHost(root, () => [project]);
+	host.basePath = "/plugins/groma/session-test";
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		idleTimeout: 1,
+		fetch: (req, server) => host.handleRequest(req, (request) => server.timeout(request, 0)),
+	});
+	try {
+		await initializeFilesystemTestProject(project.core, "Slow scan");
+		expect(await Bun.spawn(["git", "init", "--quiet", root]).exited).toBe(0);
+		await setupScanner(root, 2600);
+		const base = `http://127.0.0.1:${server.port}${host.basePath}/`;
+		const startup = await (await fetch(base)).text();
+		expect(startup).toContain('aria-busy="true"');
+		const ready = await fetch(`${base}ready`, { keepalive: false });
+		expect(ready.status).toBe(204);
+		expect(await Bun.file(join(root, "called")).text()).toBe("yes");
+		const world = await fetch(`${base}world.json`);
+		expect(world.status).toBe(200);
+		expect(world.headers.get("content-type")).toContain("json");
+	} finally {
+		await server.stop(true);
+		await host.stop();
+		await safeCleanup(root);
+	}
+});
+
+it("keeps mounted project startup connected and limits timeout exemptions to startup and stream routes", async () => {
+	const root = await createTestDirOutsideRepository("architecture-mount");
+	const path = join(root, "shop");
+	const project = new BrowserProject(path, "shop");
+	const host = new GromaPluginHost(
+		root,
+		() => [project],
+		() => [{ id: "shop", path, hasGroma: true }],
+		{ scan: false },
+	);
+	try {
+		await initializeFilesystemTestProject(project.core, "Shop");
+		await setupScanner(path);
+		const { mountKey } = await host.getStatus({ projectId: "shop" });
+		expect(mountKey).toBeDefined();
+		const base = `http://localhost/plugins/groma/projects/${mountKey}/`;
+		const waiting: string[] = [];
+		const request = (url: string) =>
+			host.handleRequest(new Request(new URL(url, base)), (req) => waiting.push(req.url));
+		expect((await request("")).status).toBe(200);
+		expect((await request("ready")).status).toBe(204);
+		expect((await request("world.json")).status).toBe(200);
+		expect(waiting).toEqual([base, `${base}ready`]);
+	} finally {
+		await host.stop();
+		await safeCleanup(root);
+	}
+});

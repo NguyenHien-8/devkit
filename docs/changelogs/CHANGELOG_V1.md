@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- The Browser keeps the Architecture map connected during long initial scans, including when opening a workspace project or a linked project.
 - The Go scanner assigns files to their nearest module even when a nested module has a single-letter directory name.
 - Browser architecture maps enforce project access for linked and nested maps, source watchers, writes and scanner plugins.
 - `doctor --fix` refuses invalid UTF-8 in tasks and drafts and checks the original bytes before replacing a file. Section repairs preserve the BOM and line endings.
