@@ -3299,82 +3299,53 @@ function bundledTheme(id) {
   return bundledThemes.find((theme) => theme.id === id);
 }
 
+// engines/groma/src/features/settings/themes/devkit.ts
+var nativeDark = bundledTheme("dark");
+var embeddedThemeKey = "devkit-map-theme";
+var devkitThemes = [
+  themeDefinition("devkit-light", {
+    title: "DevKit Light",
+    scheme: "light",
+    chromeOpacity: 0.82,
+    palette: {
+      paper: "#FFFFFF",
+      ink: "#0E3149",
+      muted: "#54687A",
+      accentText: "#00717A",
+      highlight: "#008A93",
+      highlightText: "#00717A",
+      hairline: "#D6DEE5",
+      hover: "rgba(14, 49, 73, 0.05)",
+      line: "#7D95A8",
+      hatch: "#C3CFD9",
+      syntaxComment: "#54687A",
+      syntaxFunction: "#00717A",
+      syntaxKeyword: "#2461E6",
+      syntaxNumber: "#C0400C",
+      syntaxString: "#0E7B54",
+      syntaxType: "#2461E6",
+      diffAdded: "#008A93",
+      diffModified: "#8A5200",
+      diffRemoved: "#B3261E",
+      colors: {
+        red: "#C93B2B",
+        orange: "#D96A1B",
+        yellow: "#B88700",
+        blue: "#2461E6",
+        violet: "#6E4ED4",
+        pink: "#C43C8A"
+      }
+    }
+  }, "DevKit light"),
+  { ...nativeDark, id: "devkit-dark", title: "DevKit Dark" }
+];
+
 // engines/groma/src/features/visualization/web/atoms/theme.ts
 var webFontFamily = "'DejaVu Sans Mono', monospace";
-var accent2 = GROMA_ACCENT;
-var onColour = "#020B12";
-function cssBlock({ palette, chromeOpacity }) {
-  return `
-  --paper: ${palette.paper};
-  --ink: ${palette.ink};
-  --muted: ${palette.muted};
-  --hairline: ${palette.hairline};
-  --hover: ${palette.hover};
-  --accent: ${accent2};
-  --accent-text: ${palette.accentText};
-  --highlight: ${palette.highlight};
-  --highlight-text: ${palette.highlightText};
-  --on-colour: ${onColour};
-  --map-line: ${palette.line};
-  --map-hatch: ${palette.hatch};
-  --syntax-comment: ${palette.syntaxComment};
-  --syntax-function: ${palette.syntaxFunction};
-  --syntax-keyword: ${palette.syntaxKeyword};
-  --syntax-number: ${palette.syntaxNumber};
-  --syntax-string: ${palette.syntaxString};
-  --syntax-type: ${palette.syntaxType};
-  --diff-added: ${palette.diffAdded};
-  --diff-modified: ${palette.diffModified};
-  --diff-removed: ${palette.diffRemoved};
-  --map-grid: ${mixColour(palette.paper, palette.line, 0.12)};
-  --map-grid-major: ${mixColour(palette.paper, palette.line, 0.2)};
-  --chrome-surface: color-mix(in srgb, var(--paper) ${Math.round(chromeOpacity * 100)}%, transparent);
-${COLOR_NAMES.map((name) => `  --color-${name}: ${palette.colors[name]};`).join(`
-`)}
-`;
-}
 var THEME_STORAGE_KEY = "groma.theme";
-function mergedSetupThemes(extraThemes = []) {
-  if (extraThemes.length === 0)
-    return [...bundledThemes];
-  const extraIds = new Set(extraThemes.map((theme) => theme.id));
-  return [...bundledThemes.filter((theme) => !extraIds.has(theme.id)), ...extraThemes];
+function defaultTheme(themes) {
+  return shownTheme("dark", themes, true);
 }
-function setupThemesCss(extraThemes = []) {
-  const themes = mergedSetupThemes(extraThemes);
-  return `
-  :root { ${cssBlock(bundledTheme("light"))} color-scheme: light; }
-  @media (prefers-color-scheme: dark) { :root { ${cssBlock(bundledTheme("dark"))} color-scheme: dark; } }
-  ${themes.map((theme) => `[data-theme="${theme.id}"] { ${cssBlock(theme)} color-scheme: ${theme.scheme}; }`).join(`
-  `)}
-`;
-}
-var bundledThemesCss = setupThemesCss();
-var bundledThemeIds = JSON.stringify(bundledThemes.map((theme) => theme.id));
-function setupThemeScript(extraThemes = []) {
-  const allowedThemeIds = JSON.stringify(mergedSetupThemes(extraThemes).map((theme) => theme.id));
-  return `
-  const setupAllowedThemes = ${allowedThemeIds};
-  const setupParams = new URLSearchParams(location.search);
-  const queryTheme = setupParams.get('theme');
-  const savedTheme = localStorage.getItem('${THEME_STORAGE_KEY}');
-  if (queryTheme && setupAllowedThemes.includes(queryTheme)) {
-    document.documentElement.dataset.theme = queryTheme;
-  } else if (${bundledThemeIds}.includes(savedTheme)) {
-    document.documentElement.dataset.theme = savedTheme;
-  }
-  if (window.parent !== window && setupParams.get('embed') === 'devkit') {
-    window.addEventListener('message', event => {
-      if (event.source !== window.parent || event.origin !== window.location.origin) return;
-      const nextTheme = event.data && typeof event.data.gromaTheme === 'string' ? event.data.gromaTheme : null;
-      if (nextTheme && setupAllowedThemes.includes(nextTheme)) {
-        document.documentElement.dataset.theme = nextTheme;
-      }
-    });
-  }
-`;
-}
-var savedThemeScript = setupThemeScript();
 
 // engines/groma/src/features/drafts/marks.ts
 function isPlanned(mark) {
@@ -4704,31 +4675,27 @@ function createThemeTransition(host) {
   const fade = document.createElement("div");
   fade.id = "theme-fade";
   host.append(fade);
-  let active = false;
-  return (apply) => {
-    if (active)
-      return;
-    if (reducedMotion()) {
+  let active;
+  return (apply, animate = true) => {
+    active?.cancel();
+    active = undefined;
+    if (!animate || reducedMotion() || typeof fade.animate !== "function") {
       apply();
       return;
     }
-    active = true;
     const cover = fade.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 90,
       easing: "ease-in",
       fill: "forwards"
     });
-    cover.finished.then(() => {
+    active = cover;
+    cover.onfinish = () => {
+      if (active !== cover)
+        return;
       apply();
       cover.cancel();
-      const reveal = fade.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 140,
-        easing: "ease-out"
-      });
-      reveal.finished.then(() => {
-        active = false;
-      });
-    });
+      active = fade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-out" });
+    };
   };
 }
 function animateContent(host) {
@@ -47963,10 +47930,9 @@ var mapHeaderCss = `
   #read-only { flex-shrink: 0; padding: 2px 8px; border: 1px solid var(--hairline); border-radius: 5px; color: var(--muted); font-size: 11px; white-space: nowrap; }
   body[data-embed="devkit"] .header-context > svg,
   body[data-embed="devkit"] .header-home > svg,
-  body[data-embed="devkit"] .header-context:not(:has(.header-home)) #stats .project-name,
-  body[data-embed="devkit"] #credits,
-  body[data-embed="devkit"] #theme,
-  body[data-embed="devkit"] #settings-menu:not(:has(#plugins-settings:not([hidden]))) { display: none; }
+  body[data-embed="devkit"] .header-context:not(:has(.header-home)) #stats .project-name { display: none; }
+  /* Theme selection stays available even in a published map without scanner controls. */
+  body[data-embed="devkit"] #theme .theme-menu { max-height: 60dvh; overflow-y: auto; }
   body[data-embed="devkit"][data-comparison] .header-context:not(:has(.header-home, #read-only)) > .time-machine { margin-left: 0; }
   #project-switcher { position: relative; flex: 0 1 auto; min-width: 44px; --popover-width: 260px; }
   #project-switcher summary { list-style: none; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: color-mix(in srgb, var(--paper) 60%, transparent); cursor: pointer; font-weight: 500; color: var(--ink); }
@@ -48354,37 +48320,42 @@ var mobileMapCss = `
 `;
 
 // engines/groma/src/features/visualization/web/chrome/theme-control.ts
-function readSavedTheme(storage, themes) {
-  const saved = storage.getItem(THEME_STORAGE_KEY);
-  return isThemeMode(saved, themes) ? saved : AUTO_THEME;
+function savedTheme(storage, themes, embedded) {
+  const saved = storage.getItem(embedded ? embeddedThemeKey : THEME_STORAGE_KEY);
+  return isThemeMode(saved, themes) ? saved : undefined;
 }
-function bindThemeControl(control, initial, themes, onChange, storage = localStorage, preference = matchMedia("(prefers-color-scheme: dark)")) {
+function bindThemeControl(control, initial, themes, onChange, embedded, storage = localStorage, preference = matchMedia("(prefers-color-scheme: dark)")) {
   const label = control.querySelector(".label");
   const transition = createThemeTransition(document.body);
   let mode = initial;
   const applyTheme = () => {
     const theme = shownTheme(mode, themes, preference.matches);
     control.dataset.themeMode = mode;
-    label.textContent = mode === AUTO_THEME ? "Auto" : theme.title;
+    const selected = mode === "devkit-dark" && !control.querySelector('.theme-option[data-theme-mode="devkit-dark"]') ? "dark" : mode;
     for (const option of control.querySelectorAll(".theme-option")) {
-      option.setAttribute("aria-current", String(option.dataset.themeMode === mode));
+      const current = option.dataset.themeMode === selected;
+      if (current)
+        label.textContent = option.textContent;
+      option.setAttribute("aria-current", String(current));
     }
     document.documentElement.dataset.theme = theme.id;
   };
   const select = (selected, persist = true) => {
     if (!isThemeMode(selected, themes))
       return;
-    if (persist)
-      storage.setItem(THEME_STORAGE_KEY, selected);
-    if (selected === mode) {
-      onChange();
-      return;
+    if (persist) {
+      storage.setItem(embedded ? embeddedThemeKey : THEME_STORAGE_KEY, selected);
+      if (embedded && ["devkit-light", "devkit-dark", "light", "dark"].includes(selected)) {
+        const scheme = shownTheme(selected, themes, preference.matches).scheme;
+        window.parent.postMessage({ gromaScheme: scheme }, window.location.origin);
+      }
     }
-    transition(() => {
+    const apply = () => {
       mode = selected;
       applyTheme();
       onChange();
-    });
+    };
+    transition(apply, persist && selected !== mode);
   };
   control.addEventListener("click", (event) => {
     const option = event.target instanceof Element ? event.target.closest(".theme-option[data-theme-mode]") : null;
@@ -48602,6 +48573,7 @@ function readView(url, world, work, revisions = [], defaultTheme = AUTO_THEME, c
     tagFocus: readTagFocus(params, world),
     tab: readTab(params, source.file, comparison?.components[selected?.id ?? ""]),
     theme: readTheme(url, defaultTheme, themes),
+    ...params.get("theme") === AUTO_THEME ? { explicitAuto: true } : {},
     hudVisible: params.get("hud") !== "off"
   };
 }
@@ -48668,7 +48640,8 @@ function writeView(state, world, work, pathname, comparison, themes = bundledThe
   }
   appendTagFocus(pairs, state.tagFocus);
   pairs.push(...mapControlEntries(state));
-  if (state.theme !== (pathTheme(pathname, themes) ?? AUTO_THEME))
+  const inherited = pathTheme(pathname, themes) ?? (state.explicitAuto ? undefined : AUTO_THEME);
+  if (state.theme !== inherited)
     pairs.push(["theme", state.theme]);
   if (!state.hudVisible)
     pairs.push(["hud", "off"]);
@@ -61846,8 +61819,26 @@ var data2 = createWebDataSource(boot);
 var { world, work, sheet, pins: currentPins } = boot;
 var project2 = boot.project ?? undefined;
 var mapMeta = { generation: boot.generation, timings: boot.timings };
-var opened = readView(initialUrl, world, work.items, boot.revisions, readSavedTheme(localStorage, boot.themes), boot.comparison, readSavedMapControls(localStorage), boot.themes);
-saveMapControls(opened, localStorage);
+var preferences = {
+  getItem(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {}
+  }
+};
+var preferred = () => savedTheme(preferences, boot.themes, embedded);
+var saved = preferred();
+var opened = readView(initialUrl, world, work.items, boot.revisions, saved ?? defaultTheme(boot.themes).id, boot.comparison, readSavedMapControls(preferences), boot.themes);
+if (embedded)
+  opened.theme = saved ?? opened.theme;
+saveMapControls(opened, preferences);
 var changes = createComparisonControl(document.body, select, () => {
   repaintScene(false);
   paintViewState();
@@ -61892,7 +61883,7 @@ var tagFocus = bindTagFocus(world, opened.tagFocus, paintFocus, () => {
   syncUrl();
   paintDetailsState();
 });
-var themeControl = bindThemeControl(document.getElementById("theme"), opened.theme, boot.themes, syncUrl);
+var themeControl = bindThemeControl(document.getElementById("theme"), opened.theme, boot.themes, syncUrl, embedded, preferences);
 var hudVisible = opened.hudVisible;
 shell.setHud(hudVisible);
 var activeFlows2 = opened.flows;
@@ -62024,6 +62015,7 @@ function syncUrl() {
     tab: detailsTab,
     tagFocus: tagFocus.focus,
     theme: themeControl.mode,
+    explicitAuto: true,
     hudVisible,
     ...revisionControl.selected === undefined ? {} : { revision: revisionControl.selected },
     ...revisionControl.from === undefined ? {} : { from: revisionControl.from },
@@ -62037,7 +62029,7 @@ function currentMapControls() {
   return { mapView: mapMotion.view, hiddenFilters: filterC4.hidden };
 }
 function rememberMapControls() {
-  saveMapControls(currentMapControls(), localStorage);
+  saveMapControls(currentMapControls(), preferences);
   syncUrl();
 }
 var activeTasks = () => activeTaskIds.map(workItem).filter((item) => item !== undefined);
@@ -62252,7 +62244,9 @@ function toggleHud() {
 function openView(search) {
   if (drawing?.isOpen)
     return;
-  const next = readView({ search, pathname: location.pathname }, world, work.items, boot.revisions, themeControl.mode, revisionControl.comparison, currentMapControls(), boot.themes);
+  const next = readView({ search, pathname: "" }, world, work.items, boot.revisions, themeControl.mode, revisionControl.comparison, currentMapControls(), boot.themes);
+  if (next.theme !== themeControl.mode)
+    themeControl.select(next.theme, false);
   if (next.hudVisible !== hudVisible)
     toggleHud();
   closeReading();
@@ -62264,7 +62258,7 @@ function openView(search) {
   filterC4.setHidden(next.hiddenFilters);
   mapAnimator.choose(next.mapView);
   repaintScene(false);
-  saveMapControls(currentMapControls(), localStorage);
+  saveMapControls(currentMapControls(), preferences);
   paintViewState();
   if (next.file !== undefined)
     source.open(next.file, next.line);
@@ -62417,7 +62411,7 @@ var embedBridge = bindEmbeddedHost(window, {
     activeTaskIds = [];
     paintViewState();
   },
-  setTheme: (mode) => themeControl.select(mode, false)
+  setTheme: (mode) => themeControl.select(preferred() ?? mode, false)
 });
 paintWorld();
 if (!reload && opened.selection.kind !== "none")
