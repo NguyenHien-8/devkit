@@ -298,7 +298,7 @@ nix flake check
 ```
 
 The package build also checks task creation, reading, listing, editing and failed-write exit status.
-It starts the installed browser server and verifies that the legacy data upgrade protects completed tasks. Lock
+It starts the installed browser server and verifies that incompatible data is rejected without changing archived tasks. Lock
 generation does not require Docker and package installation does not rewrite
 Nix files.
 
@@ -328,7 +328,7 @@ pinned AVX2-only Bun 1.3.13 archive before accepting the unified runtime.
 ## Agent instructions
 
 DevKit uses the CLI for agent integration. If your agent still tries to start the legacy MCP server,
-follow the [CLI migration steps](../guides/CLI-INSTRUCTIONS.md#agent-setup-for-existing-projects).
+follow the [agent setup instructions](../guides/CLI-INSTRUCTIONS.md#agent-setup-for-existing-projects).
 
 The agent guides live in `src/features/agent-instructions/guides/cli-instructions/`. To check the
 instructions your agent sees, run `devkit agent-instructions` in a test

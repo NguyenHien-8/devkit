@@ -45,7 +45,7 @@ async function initLeafProject(
 	const statusYaml = statuses.map((s) => `  - "${s}"`).join("\n");
 	await writeFile(
 		join(root, "devkit", "config.yml"),
-		`project_name: "${name}"\nstatuses:\n${statusYaml}\npriorities:\n  - high\n  - medium\n  - low\ntypes:\n  - feature\n  - bug\nprefixes:\n  task: "${prefix}"\n`,
+		`devkit_data_version: v2.2.0\nproject_name: "${name}"\nstatuses:\n${statusYaml}\npriorities:\n  - high\n  - medium\n  - low\ntypes:\n  - feature\n  - bug\nprefixes:\n  task: "${prefix}"\n`,
 		"utf8",
 	);
 	return new Core(root);
@@ -82,13 +82,13 @@ describe("CLI statistics command and workspace HTTP endpoints", () => {
 		await mkdir(join(root, "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "devkit", "config.yml"),
-			`project_name: "Acme Cloud"\nprojects:\n  - ./platform\n  - ./mobile\n`,
+			`devkit_data_version: v2.2.0\nproject_name: "Acme Cloud"\nprojects:\n  - ./platform\n  - ./mobile\n`,
 			"utf8",
 		);
 		await mkdir(join(platformDir, "devkit"), { recursive: true });
 		await writeFile(
 			join(platformDir, "devkit", "config.yml"),
-			`project_name: "Platform Domain"\nprojects:\n  - ./api\n  - ./worker\n`,
+			`devkit_data_version: v2.2.0\nproject_name: "Platform Domain"\nprojects:\n  - ./api\n  - ./worker\n`,
 			"utf8",
 		);
 

@@ -11,8 +11,8 @@ capture intent -> review scope -> plan -> review -> execute -> verify -> preserv
 ## Workflow
 
 1. `devkit init` asks before installing missing DevKit instructions in `AGENTS.md` and an existing `CLAUDE.md`. Scripted runs install by default. Add `--no-agent-instructions` to skip new sections.
-   - DevKit refreshes outdated sections during data upgrades, on init and when you open the terminal or web interface.
-   - Back up legacy projects before first use. DevKit automatically converts task categories and document tags to labels and moves finished archives to `completed/`. Then run `devkit init` to install any missing instructions.
+   - DevKit refreshes outdated sections on init and when you open the terminal or web interface.
+   - Projects and workspaces require `devkit_data_version: v2.2.0`. DevKit refuses other versions without rewriting them. Use a compatible tool or restore a compatible backup. Run `devkit doctor` to review record problems before using `devkit doctor --fix`.
    - If you used MCP, remove the old `devkit mcp` entry from your agent’s MCP settings. Ask your agent to run `devkit agent-instructions`.
 2. `devkit browser` opens the local web interface (`127.0.0.1:6420` by default) for Kanban boards, task lists, documents, decisions, milestones, statistics, and multi-repo workspace overviews (`devkit browser export <dir>` exports a read-only static site).
 3. `devkit board` (or `devkit overview`) opens the interactive 9-tab terminal UI, and `devkit statistics` summarizes flow, velocity, and bottlenecks (`--plain` for text, `--json` for scripts, `--days 30` for rolling windows, `--section summary|actions|flow|portfolio` for focused sections).

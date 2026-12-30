@@ -133,7 +133,7 @@ export function refreshAgentInstructions(
 			const action = updateInstructionFile(filePath, install);
 			if (action) results.push({ action, fileName, filePath });
 		} catch (error) {
-			// A broken instruction file must not block a data upgrade or the UI.
+			// A broken instruction file must not block the UI.
 			if (install) throw error;
 			console.warn(`Could not refresh ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
 		}

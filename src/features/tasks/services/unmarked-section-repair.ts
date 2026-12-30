@@ -3,10 +3,11 @@ import { basename, relative, sep } from "node:path";
 import { markdownHeader } from "../../../infrastructure/markdown/document-file.ts";
 import { parseMarkdown } from "../../../infrastructure/markdown/parser.ts";
 import {
-	planUnmarkedTaskSectionMigration,
+	planUnmarkedTaskSectionRepair,
 	type UnmarkedSectionFinding,
 } from "../../../infrastructure/markdown/structured-sections.ts";
 import type { FileSystem } from "../../../infrastructure/storage/operations.ts";
+import { decodeUtf8 } from "../../../infrastructure/storage/utf8.ts";
 import { extractDraftIdFromFilename } from "../domain/task-path.ts";
 
 export interface UnmarkedSectionFileReport {
@@ -40,11 +41,13 @@ export async function previewUnmarkedTaskSectionRepair(fs: FileSystem): Promise<
 	);
 
 	for (const candidate of candidates) {
+		const bytes = await readFile(candidate.path).catch(() => null);
+		if (!bytes) continue;
 		let before: string;
 		try {
-			before = await readFile(candidate.path, "utf8");
+			before = decodeUtf8(bytes);
 		} catch {
-			continue;
+			throw new Error(`Invalid UTF-8 in ${candidate.path}. Restore the original encoding before repairing sections.`);
 		}
 		const header = markdownHeader(before);
 		if (!header) continue;
@@ -57,7 +60,7 @@ export async function previewUnmarkedTaskSectionRepair(fs: FileSystem): Promise<
 		}
 		if (!id) continue;
 		const body = before.slice(header.length);
-		const plan = planUnmarkedTaskSectionMigration(body);
+		const plan = planUnmarkedTaskSectionRepair(body);
 		if (plan.findings.length === 0) continue;
 		files.push({
 			kind: candidate.draft ? "draft" : "task",
@@ -90,8 +93,8 @@ export async function applyUnmarkedTaskSectionRepair(
 		if (file.after === undefined) continue;
 		const after = file.after;
 		const write = async () => {
-			const current = await readFile(file.path, "utf8").catch(() => null);
-			if (current !== file.before) {
+			const current = await readFile(file.path).catch(() => null);
+			if (!current?.equals(Buffer.from(file.before))) {
 				throw new Error(
 					`Unmarked section file ${file.projectPath} changed after the preview. Run 'devkit doctor' again before repairing.`,
 				);

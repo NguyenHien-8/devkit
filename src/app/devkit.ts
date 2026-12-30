@@ -268,7 +268,6 @@ import { isTerminalStatus } from "../shared/terminal-status.ts";
 import { EntityType } from "../shared/types/index.ts";
 import { formatUtcTimestamp, normalizeStoredTimestamp, parseStoredUtcDate } from "../shared/utc-timestamp.ts";
 import { openProjectStorage, type ProjectStorage } from "./project-storage.ts";
-import { isV1UpgradeComplete } from "./upgrade-v1.ts";
 
 interface CreatedTaskWrite {
 	filePath: string;
@@ -3064,16 +3063,8 @@ export class Core {
 		);
 	}
 
-	private async checkTaskDeletion(task: Task, force = false): Promise<void> {
-		if (force) return;
-		if (this.fs.isTaskInCompletedDir(task)) throw new CompletedTaskDeleteProtectedError(task.id);
-
-		// A workspace can access a child before anyone starts DevKit in that project.
-		// Protect its finished archive without upgrading a checkout during a workspace read.
-		const config = await this.fs.loadConfig();
-		if (!isV1UpgradeComplete(config) && isTerminalStatus(task.status, config?.statuses ?? DEFAULT_STATUSES)) {
-			throw new CompletedTaskDeleteProtectedError(task.id, "the 1.x archive");
-		}
+	private checkTaskDeletion(task: Task, force = false): void {
+		if (!force && this.fs.isTaskInCompletedDir(task)) throw new CompletedTaskDeleteProtectedError(task.id);
 	}
 
 	/**
@@ -3093,7 +3084,7 @@ export class Core {
 	): Promise<TaskDeletionResult> {
 		const task = await this.lifecycleTarget(taskId, "delete", options, "preflight");
 		if (!task) return { success: false, cleanedRecordIds: [], notCleaned: [] };
-		await this.checkTaskDeletion(task, options.force);
+		this.checkTaskDeletion(task, options.force);
 		const autoCommitEnabled = await this.shouldAutoCommit(autoCommit);
 		const report: VacatedIdCleanupReport = { cleanedRecordIds: [], notCleaned: [] };
 		let failureStep: DeletionFailureStep | undefined;
@@ -3105,7 +3096,7 @@ export class Core {
 				// Another process may have deleted the record before these locks were held.
 				const current = await this.lifecycleTarget(task.id, "delete", options, "locked");
 				if (!current?.filePath) return { success: false, cleanedRecordIds: [], notCleaned: [] };
-				await this.checkTaskDeletion(current, options.force);
+				this.checkTaskDeletion(current, options.force);
 				// A subtask that was demoted is a draft, maybe archived since, that still names this task as
 				// its parent. Drafts are read as the link cleanup reads them: one damaged draft must not hide the rest.
 				const [{ activeTasks, archivedTasks }, drafts] = await Promise.all([
@@ -3756,7 +3747,7 @@ export class Core {
 					updated.supersededBy = decisionIdKey(replacement.id) ?? replacement.id;
 				}
 			}
-			// Compare the actual planned source so first-write marker migration also gets a timestamp.
+			// Compare the actual planned source so adding section markers also gets a timestamp.
 			const original = await readFile(this.fs.contentRecordFilePath("decision", existing), "utf8");
 			try {
 				if (serializeDecision(updated, original) !== original) {

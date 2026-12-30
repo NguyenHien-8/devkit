@@ -1,10 +1,10 @@
 import { existsSync, statSync } from "node:fs";
-import { mkdir, realpath, stat, writeFile } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { hasArchitecture as detectGromaBundle } from "@devkit/architecture/references";
 import { externalWorkspace, scanSource, sourceBinding } from "../../../shared/external-storage.ts";
 import { relativeDisplayPath } from "../../../shared/text.ts";
-import { DEFAULT_DIRECTORIES, DEFAULT_FILES } from "../../shared/constants/index.ts";
+import { DEFAULT_DIRECTORIES, DEFAULT_STATUSES } from "../../shared/constants/index.ts";
 import { withRepositoryReads } from "../git/record-reader.ts";
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
 import { FileSystem } from "./operations.ts";
@@ -303,7 +303,6 @@ export async function workspaceRecordLocation(rootOrConfigPath: string): Promise
 
 export async function addConfiguredSubprojects(rootDir: string, rawPaths: string[]): Promise<string[]> {
 	if (externalWorkspace(rootDir)) throw new Error("Use workspace register to add a checkout.");
-	const resolution = resolveDevKitDirectory(rootDir);
 	const fs = new FileSystem(rootDir);
 	const existing = await fs.loadConfig({ useCache: false });
 	const previousPaths = [...(existing?.projects ?? [])];
@@ -348,21 +347,15 @@ export async function addConfiguredSubprojects(rootDir: string, rawPaths: string
 		}
 	}
 
-	if (existing) {
-		await fs.saveConfig({ ...existing, projects: current });
-		return current;
-	}
-
-	const devkitDir = join(rootDir, DEFAULT_DIRECTORIES.DEVKIT);
-	await mkdir(devkitDir, { recursive: true });
-	const lines = [
-		`project_name: ${JSON.stringify(basename(rootDir))}`,
-		"projects:",
-		...current.map((item) => `  - ${JSON.stringify(item)}`),
-		"",
-	];
-	const configPath = resolution.configPath ?? join(devkitDir, DEFAULT_FILES.CONFIG);
-	await writeFile(configPath, lines.join("\n"), "utf8");
+	await fs.saveConfig({
+		...(existing ?? {
+			projectName: basename(rootDir),
+			statuses: [...DEFAULT_STATUSES],
+			labels: [],
+			dateFormat: "yyyy-mm-dd",
+		}),
+		projects: current,
+	});
 	return current;
 }
 

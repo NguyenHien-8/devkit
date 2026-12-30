@@ -1,15 +1,14 @@
-import type { WorkspaceRegistry } from './src/features/workspaces/workspace-context.ts'
+import type { ProjectAccess, WorkspaceRegistry } from './src/features/workspaces/workspace-context.ts'
 import type { WorkSource } from '@devkit/work-source'
 export interface Site {
   open(): Promise<void>
   close(): Promise<void>
   fetch(request: Request): Promise<Response>
 }
-export function createWebSiteRouter(root: string, options: {
+export function createWebSiteRouter(root: string, options: ProjectAccess & {
   basePath?: string
   registry?: WorkspaceRegistry
   scan: boolean
-  canScan?: (root: string) => Promise<boolean>
   themeFiles?: readonly string[]
   workSourceFor(root: string): Promise<WorkSource>
 }): Promise<Site>

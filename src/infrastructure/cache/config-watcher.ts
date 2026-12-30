@@ -3,6 +3,7 @@ import { basename, dirname } from "node:path";
 import type { Core } from "../../app/devkit.ts";
 import type { DevKitConfig } from "../../features/settings/types/settings.ts";
 import { DevKitDirectoryChangedError, type FileSystem } from "../storage/operations.ts";
+import { decodeUtf8 } from "../storage/utf8.ts";
 
 export interface ConfigWatcherCallbacks {
 	onConfigChanged?: (config: DevKitConfig | null) => void | Promise<void>;
@@ -112,12 +113,12 @@ export function watchConfigFile(filesystem: FileSystem, callbacks: ConfigWatcher
 			}
 
 			try {
-				const firstContent = await Bun.file(configPath).text();
+				const firstContent = decodeUtf8(await Bun.file(configPath).bytes());
 				await delay(CONFIG_STABILITY_DELAY_MS);
 				if (stopped || eventGeneration !== generation) {
 					return;
 				}
-				const secondContent = await Bun.file(configPath).text();
+				const secondContent = decodeUtf8(await Bun.file(configPath).bytes());
 				if (firstContent !== secondContent) {
 					continue;
 				}

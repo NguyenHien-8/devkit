@@ -27,30 +27,17 @@ The advanced wizard includes interactive Definition of Done defaults editing (ad
 
 You can rerun the wizard anytime with `devkit config`. Scripted setups can pass `--defaults`, `--no-git`, `--task-prefix <prefix>`, `--devkit-dir <path>`, and `--config-location <folder|root>`.
 
-Scripted runs install instructions by default. Use `devkit init "Shop" --defaults --no-agent-instructions` to skip new sections. Only `devkit init` can add them. Existing outdated sections are refreshed on init, during a data upgrade and when you open the terminal or web interface.
+Scripted runs install instructions by default. Use `devkit init "Shop" --defaults --no-agent-instructions` to skip new sections. Only `devkit init` can add them. Existing outdated sections are refreshed on init and when you open the terminal or web interface.
 
 Humans can run `devkit instructions` (or `devkit instructions authoring`) to read the shipped human guides, and AI agents run `devkit agent-instructions` to read the agent workflow guides.
 
 ## Opening an existing project
 
-DevKit 1.1.0 reads legacy project data. The executable version comes from `devkit --version`. The configuration field `devkit_data_version: v2.2.0` tracks data upgrades independently. JSON consumers should check [schemaVersion and kind](#stable-json-output).
+DevKit 1.1.0 requires exactly one `devkit_data_version: v2.2.0` entry in each project and workspace configuration, including external storage. New configurations declare it automatically. This version is independent of `devkit --version` and the [JSON output schema](#stable-json-output).
 
-**Commit or back up the project before its first use.** Leave the configuration file in place. Run `devkit doctor` to inspect the project before migration. If old categories trigger a project prompt, use `devkit --project . doctor`.
+DevKit refuses missing, malformed, older and newer schema versions before editing records. Keep the original files intact and use a compatible DevKit version or restore a compatible backup. Changing a version label alone does not convert data.
 
-The first `devkit task list` upgrades eligible files automatically, without asking for confirmation. Review the results before resuming work.
-
-```bash
-devkit task list
-devkit task list --completed
-devkit task list --archived
-devkit doctor
-```
-
-- Existing task IDs and links are preserved. When saving configuration, DevKit writes `devkit_directory` and `devkit_data_version`. These keys take precedence over their legacy aliases.
-- Task and draft categories and document tags become labels. Existing labels are retained. For example, use `devkit task list --labels Storefront` to find records formerly grouped by `project: Storefront`.
-- DevKit keeps explicit paths, existing directories and ambiguous entries in `projects`. Check `devkit workspace list` and the [workspace commands](#work-with-several-projects) if you see unexpected projects.
-- Finished tasks in `archive/tasks/` move to `completed/`. Unfinished archived tasks stay in place. If an ID conflicts or a filename is already taken, DevKit preserves both records. Listing and search can report an error until you resolve the conflict. Check file names against frontmatter IDs and review the repair preview in `devkit doctor` before using `devkit doctor --fix`.
-- For an unreadable file or malformed YAML header, correct the permissions or metadata and retry the command. DevKit retries pending upgrades.
+For v2.2.0 records, run `devkit doctor` to review findings. `devkit doctor --fix` can repair clear Markdown boundaries. Restore invalid UTF-8 from a trusted copy before repair. A file changed since preview requires a new review.
 
 ### Agent setup for existing projects
 
@@ -358,7 +345,7 @@ Their envelopes and all other fields are unchanged.
 
 ### Task and draft sections
 
-DevKit reads structured fields between matching BEGIN and END lines. Headings in prose, code examples or other fields do not create fields. On first use the data upgrade wraps older sections when the boundary is clear. Review `devkit doctor` before choosing `devkit doctor --fix`. For unattended repair after review, add `--yes`. Ambiguous sections require a person to place the markers around the intended content. Agents should ask for that review and avoid editing records directly.
+DevKit reads structured fields between matching BEGIN and END lines. Headings in prose, code examples or other fields do not create fields. Review `devkit doctor` before choosing `devkit doctor --fix`. For unattended repair after review, add `--yes`. Ambiguous sections require a person to place the markers around the intended content. Agents should ask for that review and avoid editing records directly.
 
 For example, keep a separate Verification heading outside the notes.
 
@@ -595,7 +582,7 @@ Dependents (2 direct, 2 total):
 | Action      | Example                                              |
 |-------------|------------------------------------------------------|
 | Web interface | `devkit browser` (opens the web UI on `127.0.0.1:6420` by default) |
-| Open the saved map without initial scanning | `devkit browser --no-scan` |
+| Open the saved map without scanners | `devkit browser --no-scan` |
 | Load session themes | `devkit browser --theme-file dark.theme.json --theme-file light.theme.json` |
 | Web custom port | `devkit browser --port 8080 --no-open` |
 | Static site export | `devkit browser export public/devkit` (or filter sections with `--tasks`, `--docs`, `--decisions`, `--milestones`) |
@@ -745,7 +732,7 @@ Full documentation: See [completions/README.md](../../completions/README.md) for
 
 ## Opening a previous view
 
-Opening Architecture starts the configured scanners for that authorized project. Opening a combined map does not start a workspace scan. `--no-scan` skips initial scanning and retains the live session. Theme paths resolve from the launch directory.
+Opening Architecture starts the configured scanners for that authorized project. Opening a combined map does not start a workspace scan. `--no-scan` disables scans, source watching and scanner plugin management for this browser session. The saved map remains available. Linked maps and combined views can only access registered projects. Theme paths resolve from the launch directory.
 
 A fresh visit to the Browser root restores the last valid page and filters for that root. Direct links take precedence. If no project is selected, choose **Open last** in Projects or confirm the terminal prompt when the last root is within the allowed directories. A removed project must be selected again.
 

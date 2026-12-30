@@ -18,12 +18,6 @@ export interface DevKitDirectoryResolution {
 	rootConfigExists: boolean;
 }
 
-interface DevKitConfigMetadata {
-	projectName: string | null;
-	devkitDirectory: string | null;
-	hasSubprojects: boolean;
-}
-
 function directoryExists(path: string): boolean {
 	try {
 		return statSync(path).isDirectory();
@@ -40,25 +34,12 @@ function fileExists(path: string): boolean {
 	}
 }
 
-function parseDevKitConfigMetadata(content: string): DevKitConfigMetadata | null {
-	const settings = parseDocument(content, { uniqueKeys: false }).toJS({ mapAsMap: true });
-	if (!(settings instanceof Map)) return null;
-	const scalar = (value: unknown) => (value === undefined || typeof value === "object" ? null : String(value));
-	const directory = settings.get("devkit_directory");
-	return {
-		projectName: scalar(settings.get("project_name")),
-		devkitDirectory: normalizeProjectDevKitDirectory(scalar(directory)),
-		hasSubprojects: settings.has("projects"),
-	};
-}
-
-function readRootDevKitConfigMetadata(rootConfigPath: string): DevKitConfigMetadata | null {
-	if (!fileExists(rootConfigPath)) {
-		return null;
-	}
+// Only discover the data location here. Even a broken root config must reach the strict parser.
+function rootDirectorySetting(rootConfigPath: string): string | null {
 	try {
-		const metadata = parseDevKitConfigMetadata(readFileSync(rootConfigPath, "utf8"));
-		return metadata?.projectName || metadata?.hasSubprojects ? metadata : null;
+		const document = parseDocument(readFileSync(rootConfigPath, "utf8"), { uniqueKeys: false });
+		const directory = document.get("devkit_directory");
+		return typeof directory === "string" ? normalizeProjectDevKitDirectory(directory) : null;
 	} catch {
 		return null;
 	}
@@ -192,8 +173,8 @@ export function normalizeProjectDevKitDirectory(value: string | null | undefined
 
 /** A root config without a folder choice may select a built-in folder that a workspace is about to create. */
 export function hasAutomaticProjectDirectory(projectRoot: string): boolean {
-	const metadata = readRootDevKitConfigMetadata(join(projectRoot, DEFAULT_FILES.ROOT_CONFIG));
-	return metadata !== null && !metadata.devkitDirectory;
+	const file = join(projectRoot, DEFAULT_FILES.ROOT_CONFIG);
+	return fileExists(file) && !rootDirectorySetting(file);
 }
 
 export function resolveDevKitDirectory(projectRoot: string): DevKitDirectoryResolution {
@@ -201,10 +182,7 @@ export function resolveDevKitDirectory(projectRoot: string): DevKitDirectoryReso
 	const rootConfigExists = fileExists(rootConfigPath);
 
 	if (rootConfigExists) {
-		const metadata = readRootDevKitConfigMetadata(rootConfigPath);
-		if (metadata) {
-			return resolveDevKitDirectoryFromRootConfig(projectRoot, metadata.devkitDirectory, metadata.hasSubprojects);
-		}
+		return resolveDevKitDirectoryFromRootConfig(projectRoot, rootDirectorySetting(rootConfigPath), true);
 	}
 
 	const builtIn = resolveBuiltInDevKitDirectory(projectRoot);

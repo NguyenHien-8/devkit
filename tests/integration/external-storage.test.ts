@@ -21,6 +21,7 @@ import { selectWorkspaceProject } from "../../src/features/workspaces/services/w
 import { loadWorkspaceOverviewViewModel } from "../../src/features/workspaces/tui/superproject-overview-model.ts";
 import { copyVerified } from "../../src/infrastructure/storage/storage-transfer.ts";
 import { readWorkspaceProjects } from "../../src/infrastructure/storage/workspace.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 
 const previousStateHome = process.env.XDG_STATE_HOME;
@@ -54,6 +55,9 @@ it("keeps duplicate names, shared records, source revisions and architecture mou
 	await expect(selectWorkspaceProject(root, "api")).rejects.toThrow("ambiguous");
 	const { path } = await selectWorkspaceProject(root, a);
 	expect(scanSource(path)).toBe(a);
+	for (const folder of [root, join(root, "projects/first"), join(root, "projects/second")]) {
+		expect((await new Core(folder).fs.loadConfig())?.dataVersion).toBe(DEVKIT_DATA_VERSION);
+	}
 	await expect(new Core(root).fs.readProjectFileText("projects/first/devkit/config.yml")).rejects.toThrow("outside");
 	const overview = await loadWorkspaceOverviewViewModel(root);
 	expect(overview.entries.map((entry) => entry.id)).toEqual(["first", "second"]);
@@ -410,7 +414,7 @@ it("keeps a blank launch usable and refuses initialization over broken local set
 		expect((await manage()).members).toEqual([]);
 		expect((await fetch(origin + "/projects")).headers.get("content-type")).toContain("text/html");
 		const path = join(base, "devkit.config.yml");
-		const invalid = "projects: wrong\n";
+		const invalid = "devkit_data_version: v2.2.0\nprojects: wrong\n";
 		await writeFile(path, invalid);
 		expect((await manage()).problem).toContain("projects");
 		const init = await fetch(origin + "/api/init", {
@@ -532,7 +536,7 @@ it("offers a prior root only inside the active Browser grants", async () => {
 	}
 });
 
-it("migrates the selected legacy checkout on Browser open without touching its neighbor", async () => {
+it("refuses an incompatible checkout on Browser open without touching either project", async () => {
 	const server = new DevKitServer(base, { storage: base, sources: base });
 	const record = "devkit/tasks/task-1 - Read.md";
 	const legacy = "---\nid: TASK-1\ntitle: Read\nstatus: Open\n---\n\n## Description\n\nBefore migration\n";
@@ -559,8 +563,9 @@ it("migrates the selected legacy checkout on Browser open without touching its n
 			headers,
 			body: JSON.stringify({ mode: "checkout", projects: [{ source: a }] }),
 		});
-		expect(response.status).toBe(200);
-		expect(await readFile(join(a, record), "utf8")).toContain("<!-- SECTION:DESCRIPTION:BEGIN -->\nBefore migration");
+		expect(response.status).toBe(400);
+		expect(await response.text()).toContain("devkit_data_version");
+		expect(await readFile(join(a, record), "utf8")).toBe(legacy);
 		expect(await readFile(join(b, record), "utf8")).toBe(legacy);
 	} finally {
 		await server.stop();

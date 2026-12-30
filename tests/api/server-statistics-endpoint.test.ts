@@ -28,6 +28,7 @@ const createTask = (partial: Partial<Task>): Task => ({
 
 function rootConfig(projectName: string, devkitDirectory: string): string {
 	return [
+		"devkit_data_version: v2.2.0",
 		`project_name: "${projectName}"`,
 		`devkit_directory: "${devkitDirectory}"`,
 		'statuses: ["Queued", "Done"]',

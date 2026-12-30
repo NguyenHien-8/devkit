@@ -111,9 +111,9 @@ devkit browser
 devkit init "Personal Planning" --no-git
 ```
 
-For an existing project, [back up and review the data upgrade steps](docs/guides/CLI-INSTRUCTIONS.md#opening-an-existing-project) before the first project command. Then run `devkit init` to install any missing agent instructions. It asks before adding a DevKit section to `AGENTS.md` and an existing `CLAUDE.md`. Scripted runs install by default. Use `--no-agent-instructions` to skip new sections.
+For an existing project, [check the supported data schema](docs/guides/CLI-INSTRUCTIONS.md#opening-an-existing-project) before the first project command. Then run `devkit init` to install any missing agent instructions. It asks before adding a DevKit section to `AGENTS.md` and an existing `CLAUDE.md`. Scripted runs install by default. Use `--no-agent-instructions` to skip new sections.
 
-DevKit refreshes outdated sections during a data upgrade, when you open the terminal or web interface, and on `devkit init`. If you manage your own instructions, you can remove the section. Only `devkit init` can add it back. Humans can run `devkit instructions` to read the built-in guides.
+DevKit refreshes outdated sections when you open the terminal or web interface, and on `devkit init`. If you manage your own instructions, you can remove the section. Only `devkit init` can add it back. Humans can run `devkit instructions` to read the built-in guides.
 
 Everything is stored as plain YAML-frontmatter Markdown in `devkit/`, `.devkit/`, or any custom folder set in `devkit.config.yml`. New projects start with `TASK-1` by default. Run `devkit init "My Project" --defaults --task-prefix DEV` to start with `DEV-1`. This repository keeps its existing `BACK-` IDs so links remain valid.
 

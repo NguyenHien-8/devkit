@@ -292,7 +292,7 @@ describe("milestones of a workspace", () => {
 		const web = join(platform, "web");
 		await writeFile(
 			join(web, "devkit/config.yml"),
-			"project_name: Web\nfilesystem_only: true\nremote_operations: false\n",
+			"devkit_data_version: v2.2.0\nproject_name: Web\nfilesystem_only: true\nremote_operations: false\n",
 		);
 		await linesOf("milestone", "add", "Launch", "--link", "web");
 		const child = milestonesOf("platform/web");
@@ -317,7 +317,7 @@ describe("milestones of a workspace", () => {
 		const pay = join(platform, "shop/pay");
 		await writeFile(
 			join(pay, "devkit/config.yml"),
-			"project_name: Pay\nfilesystem_only: true\nremote_operations: false\n",
+			"devkit_data_version: v2.2.0\nproject_name: Pay\nfilesystem_only: true\nremote_operations: false\n",
 		);
 		await milestonesOf("platform/shop").addMilestone({ name: "Launch", linkProjects: ["pay"] });
 		await milestonesOf("platform").addMilestone({ name: "Launch", linkProjects: ["shop"] });

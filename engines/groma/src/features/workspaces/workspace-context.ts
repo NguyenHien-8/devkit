@@ -3,6 +3,17 @@ import path from 'node:path'
 import { readGromaConfig } from '../../infrastructure/config.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 
+export type ProjectPermission = (canonicalRoot: string) => Promise<boolean>
+export interface ProjectAccess {
+  canRead?: ProjectPermission
+  canWrite?: ProjectPermission
+  canScan?: ProjectPermission
+  canManagePlugins?: ProjectPermission
+}
+
+// Apply the same read boundary to recursive discovery and linked metadata as to HTTP routes.
+export const projectReads = new AsyncLocalStorage<ProjectPermission>()
+
 export interface WorkspaceMember { id: string; path: string; name?: string }
 export type WorkspaceRegistry = ReadonlyMap<string, readonly WorkspaceMember[]>
 

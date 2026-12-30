@@ -40,7 +40,7 @@ export function registerBrowserCommands(program: Command, version: string) {
 		)
 		.option("--setup <directory>", "open Projects on loopback and allow checkouts below this directory")
 		.option("--storage-parent <directory>", "allow Projects to open or create external workspaces here")
-		.option("--no-scan", "open Architecture without an initial scanner run")
+		.option("--no-scan", "open Architecture without scanners, source watching or plugin management")
 		.option(
 			"--theme-file <path>",
 			"load a .theme.json file for this Browser session (repeatable)",

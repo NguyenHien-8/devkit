@@ -37,7 +37,7 @@ it.skipIf(!HAS_PSEUDO_TERMINAL)(
 
 			await mkdir(join(root, "devkit"), { recursive: true });
 			const configPath = join(root, "devkit", "config.yml");
-			await writeFile(configPath, "project_name: Acme Workspace\nprojects:\n  - ./api\n");
+			await writeFile(configPath, "devkit_data_version: v2.2.0\nproject_name: Acme Workspace\nprojects:\n  - ./api\n");
 
 			// Start on api's Kanban tab via --project, then Tab -> Tasks, Shift+Tab twice -> Overview -> [A] Add ./auth-api.
 			const session = await runCliInPseudoTerminal(
@@ -129,10 +129,13 @@ it.skipIf(!HAS_PSEUDO_TERMINAL)(
 			await mkdir(join(root, "commerce", "devkit"), { recursive: true });
 			await writeFile(
 				join(root, "commerce", "devkit", "config.yml"),
-				"project_name: Commerce\nprojects:\n  - ./shop-fe\n",
+				"devkit_data_version: v2.2.0\nproject_name: Commerce\nprojects:\n  - ./shop-fe\n",
 			);
 			await mkdir(join(root, "devkit"), { recursive: true });
-			await writeFile(join(root, "devkit", "config.yml"), "project_name: Acme Platform\nprojects:\n  - ./commerce\n");
+			await writeFile(
+				join(root, "devkit", "config.yml"),
+				"devkit_data_version: v2.2.0\nproject_name: Acme Platform\nprojects:\n  - ./commerce\n",
+			);
 
 			const boardSession = await runCliInPseudoTerminal(
 				getTestCliPath(),

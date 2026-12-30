@@ -202,7 +202,7 @@ describe("CLI search command", () => {
 			const relProjectPath = relative(workspaceDir, TEST_DIR).replace(/\\/g, "/");
 			await Bun.write(
 				join(workspaceDir, "devkit", "config.yml"),
-				`project_name: "Search WS"\nprojects: ["${relProjectPath}"]\n`,
+				`devkit_data_version: v2.2.0\nproject_name: "Search WS"\nprojects: ["${relProjectPath}"]\n`,
 			);
 			const wsAssignee = await $`bun ${cliPath} search central -a @sara --plain`.cwd(workspaceDir).text();
 			expect(wsAssignee).toContain("TASK-3");

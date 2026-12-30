@@ -30,7 +30,6 @@ import { hasInteractiveTTY, NO_CHANGES_APPLIED, reportCommandFailure } from "./c
 import { PROJECT_SELECTION_REQUIRED, requireRuntimeCwd } from "./cli/project.ts";
 import { Core } from "./index.ts";
 import { onUiOpen } from "./tui/startup.ts";
-import { upgradeV1Project } from "./upgrade-v1.ts";
 
 // Windows color fix
 if (process.platform === "win32") {
@@ -57,23 +56,12 @@ async function confirmPreviousProject(cwd: string) {
 	if (open === true) return last;
 }
 
-/** Upgrade project data before routing commands. Keep standard output available for the command result. */
-async function prepareProject(root: string): Promise<void> {
-	const upgrade = await upgradeV1Project(root);
-	if (upgrade?.records) {
-		const count = `${upgrade.records} ${upgrade.records === 1 ? "record" : "records"}`;
-		console.error(`Upgraded DevKit data in ${root}: ${count}${upgrade.changedConfig ? " and config" : ""}.`);
-	}
-	if (upgrade?.pending) console.warn(upgrade.pending);
-	if (upgrade?.unmarkedNotice) console.warn(upgrade.unmarkedNotice);
-
-	const refresh = () => {
+function refreshInstructionsOnOpen(root: string): void {
+	onUiOpen(() => {
 		const updated = refreshAgentInstructions(root).filter(({ action }) => action === "updated");
 		if (updated.length)
 			console.error(`Updated DevKit instructions in ${updated.map((file) => file.fileName).join(", ")}.`);
-	};
-	if (upgrade && !upgrade.pending) refresh();
-	else onUiOpen(refresh);
+	});
 }
 
 // Temporarily isolate BUN_OPTIONS during CLI parsing to prevent conflicts
@@ -111,17 +99,18 @@ try {
 		let resolvedRoot: string | undefined;
 		try {
 			const runtimeCwd = await resolveRuntimeCwd();
-			let context = await findDevKitContext(runtimeCwd.cwd, prepareProject).catch((error: unknown) => {
+			let context = await findDevKitContext(runtimeCwd.cwd).catch((error: unknown) => {
 				console.error(error instanceof Error ? error.message : String(error));
 				process.exit(1);
 			});
 			if (!context && hasInteractiveTTY && !wantsPlain && !process.env[DEVKIT_CWD_ENV]) {
 				const last = await confirmPreviousProject(runtimeCwd.cwd);
 				if (last) {
-					context = await findDevKitContext(last, prepareProject);
+					context = await findDevKitContext(last);
 					reopened = true;
 				}
 			}
+			if (context) refreshInstructionsOnOpen(context.root);
 			workspace = context?.kind === "workspace";
 			resolvedRoot = context?.root;
 			if (context?.kind === "project") {
@@ -248,7 +237,7 @@ function handlesWorkspace(top: Command, command: Command, projectSelected: boole
 	);
 }
 
-// Reject invalid list edits before the next hook can upgrade a 1.x project and change its files.
+// Reject invalid list edits before resolving project context.
 program.hook("preAction", (_root, command) => {
 	if (command.name() !== "edit") return;
 	const record = command.parent?.name();
@@ -265,17 +254,14 @@ program.hook("preAction", async (root, command) => {
 	let top = command;
 	while (top.parent && top.parent !== program) top = top.parent;
 	if (top.name() === "architecture" || skipsProjectLookup(top)) return;
-	// Setup is scoped to explicitly chosen roots. Never upgrade or refresh the launch directory.
+	// Setup is scoped to explicitly chosen roots. Never refresh the launch directory.
 	if (
 		(top.name() === "browser" && (command.opts().setup || command.opts().storageParent)) ||
 		(top.name() === "workspace" && ["discover", "external"].includes(command.name()))
 	)
 		return;
-	// Doctor must be able to inspect and repair records that block an upgrade.
-	const context = await findDevKitContext(
-		await requireRuntimeCwd(),
-		top.name() === "doctor" ? undefined : prepareProject,
-	);
+	const context = await findDevKitContext(await requireRuntimeCwd());
+	if (context && top.name() !== "doctor") refreshInstructionsOnOpen(context.root);
 	const projectSelected = root.opts().project !== undefined;
 	if (handlesWorkspace(top, command, projectSelected)) return;
 	if (projectSelected) {

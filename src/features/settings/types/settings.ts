@@ -10,7 +10,7 @@ export interface PrefixConfig {
 
 export interface DevKitConfig {
 	projectName: string;
-	/** Set when initialization or a data upgrade has finished. */
+	/** Set on every persisted project or workspace config. */
 	dataVersion?: string;
 	/** Assignees applied to new tasks when none are provided. Empty or unset means no default. */
 	defaultAssignee?: string[];

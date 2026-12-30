@@ -1,5 +1,5 @@
 import { relativeDisplayPath } from '../../../../../shared/text.ts'
-import { workspaceChildren } from './workspace-context.ts'
+import { projectReads, workspaceChildren } from './workspace-context.ts'
 import { existsSync } from 'node:fs'
 import { mkdir, realpath, stat } from 'node:fs/promises'
 import os from 'node:os'
@@ -107,6 +107,8 @@ export function findGromaRoot(startDir: string): string | undefined {
 export async function directoryIdentity(folder: string): Promise<{ canonicalRoot: string; identity: string } | undefined> {
   try {
     const canonicalRoot = await realpath(folder)
+    const allowed = projectReads.getStore()
+    if (allowed && !await allowed(canonicalRoot)) return undefined
     const info = await stat(canonicalRoot, { bigint: true })
     if (!info.isDirectory()) return undefined
     return { canonicalRoot, identity: `${info.dev}:${info.ino}` }

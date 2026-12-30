@@ -401,7 +401,7 @@ test.concurrent('combined superproject maps offer no plugin settings, while a mo
   await withWorkspaceFolder(async folder => {
     await writeSuperConfig(path.join(folder, 'commerce'), ['../first', '../second'])
     await writeSuperConfig(folder, ['./commerce'])
-    const viewer = await startWebViewer(folder, { port: 0, scan: false })
+    const viewer = await startWebViewer(folder, { port: 0 })
     try {
       const offersPluginSettings = async (address: string) => {
         await fetch(`${viewer.url}${address}ready`)

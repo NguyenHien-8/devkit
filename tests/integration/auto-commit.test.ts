@@ -27,7 +27,7 @@ describe("Auto-commit configuration", () => {
 		await safeCleanup(TEST_DIR);
 	});
 
-	describe("Config migration", () => {
+	describe("Config defaults", () => {
 		it("should include autoCommit in default config with false value", async () => {
 			const config = await core.filesystem.loadConfig();
 			expect(config).toBeDefined();
@@ -35,13 +35,13 @@ describe("Auto-commit configuration", () => {
 		});
 
 		it("defaults autoCommit to false when omitted from config", async () => {
-			const oldConfig: DevKitConfig = {
+			const minimalConfig: DevKitConfig = {
 				projectName: "Test Project",
 				statuses: ["To Do", "Done"],
 				labels: [],
 				dateFormat: "yyyy-mm-dd",
 			};
-			await core.filesystem.saveConfig(oldConfig);
+			await core.filesystem.saveConfig(minimalConfig);
 
 			const loadedConfig = await core.filesystem.loadConfig();
 			expect(loadedConfig).toBeDefined();

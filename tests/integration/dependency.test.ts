@@ -721,7 +721,7 @@ describe("Dependencies in a workspace", () => {
 	test("refuses a dependency on another project's task without changing a file and keeps same-project dependencies", async () => {
 		const api = await createProject("api", "api");
 		const web = await createProject("web", "web");
-		await writeFile(join(root, "devkit.config.yml"), "projects:\n  - ./api\n  - ./web\n");
+		await writeFile(join(root, "devkit.config.yml"), "devkit_data_version: v2.2.0\nprojects:\n  - ./api\n  - ./web\n");
 		const { task: blocker } = await api.createTaskFromInput({ title: "Cart pricing" });
 		const { task: dependent } = await api.createTaskFromInput({ title: "Cart drawer" });
 		const { task: otherProjectTask } = await web.createTaskFromInput({ title: "Cart badge" });

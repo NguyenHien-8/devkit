@@ -76,7 +76,6 @@ import {
 import { isAmbiguousIdError } from "../../shared/entity-id.ts";
 import { RecordRefusedError } from "../devkit.ts";
 import { runUiStartup } from "../tui/startup.ts";
-import { upgradeV1Project } from "../upgrade-v1.ts";
 import indexHtml from "../web/index.html";
 import { BrowserProject, type ProjectSocketData } from "./project.ts";
 
@@ -241,6 +240,11 @@ export class DevKitServer {
 	private rebuildRoutes?: () => void;
 	private recordConnections = new AbortController();
 
+	private readonly architectureProjects = () => {
+		const projects = this.standaloneProject ? [this.standaloneProject] : [...this.projects.values()];
+		return projects.filter((project) => this.current(project));
+	};
+
 	private binding(path: string) {
 		return JSON.stringify([directoryIdentity(path), sourceBinding(path)]);
 	}
@@ -290,12 +294,7 @@ export class DevKitServer {
 			const rootDir = directory(resolve(project));
 			this.access = setup ?? { sources: rootDir, storage: rootDir, launchRoot: rootDir };
 			if (!setup) this.standaloneProject = new BrowserProject(rootDir);
-			this.gromaPlugin = new GromaPluginHost(
-				rootDir,
-				() => (this.standaloneProject ? [this.standaloneProject] : []),
-				undefined,
-				architecture,
-			);
+			this.gromaPlugin = new GromaPluginHost(rootDir, this.architectureProjects, undefined, architecture);
 		} else {
 			const rootDir = directory(project.root ? resolve(project.root) : resolveSuperprojectRoot(project.file));
 			this.access = { sources: rootDir, storage: rootDir, launchRoot: rootDir };
@@ -306,7 +305,7 @@ export class DevKitServer {
 			};
 			this.gromaPlugin = new GromaPluginHost(
 				rootDir,
-				() => [...this.projects.values()],
+				this.architectureProjects,
 				() => this.workspace?.projects,
 				architecture,
 			);
@@ -434,7 +433,6 @@ export class DevKitServer {
 	private async mount(root: string) {
 		const file = resolveDevKitDirectory(root).configPath;
 		const entries = file ? await authorizedProjects(this.access, root) : [];
-		if (file) await upgradeV1Project(root);
 		const workspace =
 			file && (entries.length || externalWorkspace(root)) ? { root, file, projects: entries } : undefined;
 		const primary = workspace
@@ -459,7 +457,7 @@ export class DevKitServer {
 		}
 		this.gromaPlugin = new GromaPluginHost(
 			root,
-			() => (this.standaloneProject ? [this.standaloneProject] : [...this.projects.values()]),
+			this.architectureProjects,
 			() => this.workspace?.projects,
 			this.architecture,
 		);
@@ -815,13 +813,34 @@ export class DevKitServer {
 		return routes;
 	}
 
+	private async serveArchitecture(req: Request, pathname: string, server: Server<ProjectSocketData>) {
+		if (this.workspace || this.managed || req.method !== "GET") {
+			try {
+				await this.reconcileWorkspace();
+			} catch (error) {
+				return Response.json({ error: String(error) }, { status: 422 });
+			}
+		}
+		const primary = this.standaloneProject ?? this.projects.get(".");
+		if (primary && !this.current(primary)) return this.stale();
+		const prefix = this.gromaPlugin.basePath;
+		if (this.configuring || this.setup || (pathname !== prefix && !pathname.startsWith(prefix + "/")))
+			return this.stale();
+		this.activeWrites++;
+		try {
+			return await this.gromaPlugin.handleRequest(req, (r) => server.timeout(r, 0));
+		} finally {
+			this.activeWrites--;
+		}
+	}
+
 	async start(port?: number, openBrowser = true, resolvedHost?: BrowserHost): Promise<void> {
 		// Prevent duplicate starts (e.g., accidental re-entry)
 		if (this.server) {
 			console.log("Server already running");
 			return;
 		}
-		// Load config (migration is handled globally by CLI)
+		// Load the validated project configuration.
 		const config = await this.standaloneProject?.core.filesystem.loadConfig();
 		if (this.workspace) {
 			const { root, projects } = this.workspace;
@@ -890,23 +909,7 @@ export class DevKitServer {
 					if (this.configuring) return new Response("Workspace change in progress.", { status: 409 });
 					if (this.staleSession(req)) return this.stale();
 					if (url.pathname === GROMA_PLUGIN_PREFIX || url.pathname.startsWith(`${GROMA_PLUGIN_PREFIX}/`)) {
-						if (this.workspace || this.managed || req.method !== "GET") {
-							try {
-								await this.reconcileWorkspace();
-							} catch (error) {
-								return Response.json({ error: String(error) }, { status: 422 });
-							}
-						}
-						if (this.standaloneProject && !this.current(this.standaloneProject)) return this.stale();
-						const prefix = this.gromaPlugin.basePath;
-						if (this.configuring || this.setup || (url.pathname !== prefix && !url.pathname.startsWith(prefix + "/")))
-							return this.stale();
-						this.activeWrites++;
-						try {
-							return await this.gromaPlugin.handleRequest(req, (r) => server.timeout(r, 0));
-						} finally {
-							this.activeWrites--;
-						}
+						return this.serveArchitecture(req, url.pathname, server);
 					}
 					const res = this.handleRequest(req, server);
 

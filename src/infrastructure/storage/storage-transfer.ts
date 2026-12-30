@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, rmdir, unlink, writeFile } from "node:fs/promises";
+import { link, mkdir, readdir, readFile, rename, rmdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { directory, inside } from "../../../shared/external-storage.ts";
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
@@ -9,10 +9,16 @@ export function exists(path: string) {
 	return Boolean(lstatSync(path, { throwIfNoEntry: false }));
 }
 
-export async function atomicFile(path: string, contents: string) {
+export async function atomicFile(path: string, contents: string, mode: "create" | "replace" = "replace") {
 	const temporary = join(dirname(path), ".pending-" + randomUUID());
 	await writeFile(temporary, contents, { flag: "wx", mode: 0o600 });
-	await rename(temporary, path);
+	if (mode === "replace") return rename(temporary, path);
+	// Never clobber a configuration another process created after the initial read.
+	try {
+		await link(temporary, path);
+	} finally {
+		await unlink(temporary);
+	}
 }
 
 /** Inventory every file, including attachments, without following links. */

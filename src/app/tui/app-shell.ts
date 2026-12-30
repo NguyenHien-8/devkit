@@ -49,7 +49,6 @@ import {
 } from "../../shared/tui/tui.ts";
 import type { MountedTabController, ShellNavigateRequest, ShellTabContext } from "../../shared/tui/views/view-types.ts";
 import { Core } from "../devkit.ts";
-import { upgradeV1Project } from "../upgrade-v1.ts";
 import { nextTuiTab, TopNav, type TopNavBadges, TUI_TABS, type TuiTabId } from "./top-nav.ts";
 import {
 	createKanbanSharedFilters,
@@ -445,7 +444,6 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 		const entry = entries.find((item) => item.id === chosenId);
 		const targetPath = chosenId === "." ? currentScopeRoot : entry?.path;
 		if (!targetPath || entry?.error) return "overview";
-		await upgradeV1Project(targetPath);
 		activeProjectId = chosenId;
 		selectProject(targetPath);
 		const cfg = await activeCore.filesystem.loadConfig();

@@ -15,6 +15,8 @@ export class ScannerPool {
       const listeners = new Set<Observer>()
       const opening = createScannerSession(key, {
         scan: observer.scan,
+        canScan: observer.canScan,
+        canManagePlugins: observer.canManagePlugins,
         watchesFile: file => [...listeners].some(item => item.watchesFile?.(file)),
         onSettings: state => { for (const item of listeners) item.onSettings?.(state) },
         onProgress: progress => { for (const item of listeners) item.onProgress?.(progress) },

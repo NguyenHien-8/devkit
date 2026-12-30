@@ -69,7 +69,7 @@ describe("workspace list and recursive discovery", () => {
 			await mkdir(join(root, path, "devkit", "tasks"), { recursive: true });
 			await writeFile(
 				join(root, path, "devkit/config.yml"),
-				`project_name: "Scope ${i}"\ncheck_active_branches: true\nremote_operations: false\nstatuses: [To Do, Done]\n${projects[i] ? `projects:\n${projects[i]}` : ""}\n`,
+				`devkit_data_version: v2.2.0\nproject_name: "Scope ${i}"\ncheck_active_branches: true\nremote_operations: false\nstatuses: [To Do, Done]\n${projects[i] ? `projects:\n${projects[i]}` : ""}\n`,
 			);
 		}
 		await $`git add .`.cwd(root).quiet();
@@ -113,7 +113,10 @@ describe("workspace list and recursive discovery", () => {
 			const api = await createProject("api", ["To Do", "Done"]);
 			const web = await createProject("web", ["To Do", "Done"]);
 			await mkdir(join(root, "devkit"), { recursive: true });
-			await writeFile(join(root, "devkit", "config.yml"), "project_name: Platform\nprojects:\n  - ./api\n  - ./web\n");
+			await writeFile(
+				join(root, "devkit", "config.yml"),
+				"devkit_data_version: v2.2.0\nproject_name: Platform\nprojects:\n  - ./api\n  - ./web\n",
+			);
 			await new Core(root).createTaskFromInput({ title: "Plan cart rollout" });
 			const blocker = await api.createTaskFromInput({ title: "Cart pricing" });
 			await api.createTaskFromInput({
@@ -167,7 +170,7 @@ describe("workspace list and recursive discovery", () => {
 		const web = await createProject("web", ["To Do", "Done"]);
 		await mkdir(join(root, "devkit"), { recursive: true });
 		const config = join(root, "devkit", "config.yml");
-		await writeFile(config, "project_name: Platform\nprojects:\n  - ./api\n  - ./web\n");
+		await writeFile(config, "devkit_data_version: v2.2.0\nproject_name: Platform\nprojects:\n  - ./api\n  - ./web\n");
 		await api.createTaskFromInput({ title: "First copy" });
 		await web.createTaskFromInput({ title: "Unrelated copy" });
 		const task = await api.fs.loadTask("WK-1");
@@ -177,7 +180,10 @@ describe("workspace list and recursive discovery", () => {
 		expect(duplicate.exitCode).toBe(1);
 		expect(duplicate.stdout.toString()).not.toContain("Unrelated copy");
 		expect(duplicate.stderr.toString()).toContain("WK-1");
-		await writeFile(config, "project_name: Platform\nprojects:\n  - ./missing\n  - ./web\n");
+		await writeFile(
+			config,
+			"devkit_data_version: v2.2.0\nproject_name: Platform\nprojects:\n  - ./missing\n  - ./web\n",
+		);
 		const unavailable = await cli(root, "task", "view", "WK-1", "--json");
 		expect(unavailable.exitCode).toBe(1);
 		expect(unavailable.stderr.toString()).toContain("missing");
@@ -193,9 +199,15 @@ describe("workspace list and recursive discovery", () => {
 			await createProject("shop/web", ["To Do", "Done"]),
 		];
 		await mkdir(join(root, "shop", "devkit"), { recursive: true });
-		await writeFile(join(root, "shop", "devkit", "config.yml"), "project_name: Shop\nprojects:\n  - ./web\n");
+		await writeFile(
+			join(root, "shop", "devkit", "config.yml"),
+			"devkit_data_version: v2.2.0\nproject_name: Shop\nprojects:\n  - ./web\n",
+		);
 		await mkdir(join(root, "devkit"), { recursive: true });
-		await writeFile(join(root, "devkit", "config.yml"), "project_name: Platform\nprojects:\n  - ./api\n  - ./shop\n");
+		await writeFile(
+			join(root, "devkit", "config.yml"),
+			"devkit_data_version: v2.2.0\nproject_name: Platform\nprojects:\n  - ./api\n  - ./shop\n",
+		);
 		for (const project of projects) await project.createTaskFromInput({ title: "Cart" });
 		const reads = [
 			["task", "list", "--plain"],
@@ -246,9 +258,15 @@ describe("workspace list and recursive discovery", () => {
 		const web = await createProject("shop/web", ["To Do", "Done"]);
 		const api = await createProject("api", ["To Do", "Done"]);
 		await mkdir(join(root, "shop", "devkit"), { recursive: true });
-		await writeFile(join(root, "shop", "devkit", "config.yml"), "project_name: Shop\nprojects:\n  - ./web\n");
+		await writeFile(
+			join(root, "shop", "devkit", "config.yml"),
+			"devkit_data_version: v2.2.0\nproject_name: Shop\nprojects:\n  - ./web\n",
+		);
 		await mkdir(join(root, "devkit"), { recursive: true });
-		await writeFile(join(root, "devkit", "config.yml"), "project_name: Platform\nprojects:\n  - ./api\n  - ./shop\n");
+		await writeFile(
+			join(root, "devkit", "config.yml"),
+			"devkit_data_version: v2.2.0\nproject_name: Platform\nprojects:\n  - ./api\n  - ./shop\n",
+		);
 		await api.createTaskFromInput({ title: "Cart" });
 		await web.createTaskFromInput({ title: "Cart" });
 		await writeFile(
@@ -300,7 +318,7 @@ describe("workspace list and recursive discovery", () => {
 		await mkdir(join(root, "identity", "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "identity", "devkit", "config.yml"),
-			"project_name: Identity\nprojects:\n  - ./auth-api\n",
+			"devkit_data_version: v2.2.0\nproject_name: Identity\nprojects:\n  - ./auth-api\n",
 		);
 		await mkdir(join(root, "devkit"), { recursive: true });
 		await writeFile(
@@ -389,7 +407,15 @@ describe("workspace list and recursive discovery", () => {
 		await createProject("Healthy", ["Open"]);
 		await writeFile(
 			join(root, "devkit.config.yml"),
-			["projects:", "  - ./missing", "  - ./empty", "  - ./Duplicate", "  - ./alias", "  - ./Healthy"].join("\n"),
+			[
+				"devkit_data_version: v2.2.0",
+				"projects:",
+				"  - ./missing",
+				"  - ./empty",
+				"  - ./Duplicate",
+				"  - ./alias",
+				"  - ./Healthy",
+			].join("\n"),
 		);
 
 		const result = await list(root, "--json");
@@ -429,6 +455,9 @@ describe("workspace list and recursive discovery", () => {
 
 		const addedFirst = await cli(root, "workspace", "add", "./commerce/api");
 		expect(addedFirst.exitCode, addedFirst.stderr.toString()).toBe(0);
+		expect(Bun.YAML.parse(await Bun.file(join(root, "devkit/config.yml")).text())).toMatchObject({
+			devkit_data_version: DEVKIT_DATA_VERSION,
+		});
 
 		// Rejects adding a second project with the same directory ID "api" instead of auto-suffixing to "api-2".
 		const duplicateId = await cli(root, "workspace", "add", "./billing/api");
@@ -448,7 +477,7 @@ describe("workspace list and recursive discovery", () => {
 
 	it("stops upward discovery at an uninitialized .git boundary inside a workspace", async () => {
 		await createProject("shop-fe", ["To Do", "Done"]);
-		await writeFile(join(root, "devkit.config.yml"), "projects:\n  - ./shop-fe\n");
+		await writeFile(join(root, "devkit.config.yml"), "devkit_data_version: v2.2.0\nprojects:\n  - ./shop-fe\n");
 		const foreignRepo = join(root, "vendor-sdk");
 		await mkdir(join(foreignRepo, "src"), { recursive: true });
 		await $`git init -q`.cwd(foreignRepo).quiet();
@@ -534,22 +563,22 @@ describe("workspace list and recursive discovery", () => {
 		await mkdir(join(root, "commerce", "checkout", "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "commerce", "checkout", "devkit", "config.yml"),
-			"project_name: Checkout\nprojects:\n  - ./shop-fe\n  - ./shop-be\n",
+			"devkit_data_version: v2.2.0\nproject_name: Checkout\nprojects:\n  - ./shop-fe\n  - ./shop-be\n",
 		);
 		await mkdir(join(root, "commerce", "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "commerce", "devkit", "config.yml"),
-			"project_name: Commerce\nprojects:\n  - ./checkout\n",
+			"devkit_data_version: v2.2.0\nproject_name: Commerce\nprojects:\n  - ./checkout\n",
 		);
 		await mkdir(join(root, "identity", "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "identity", "devkit", "config.yml"),
-			"project_name: Identity\nprojects:\n  - ./auth-api\n",
+			"devkit_data_version: v2.2.0\nproject_name: Identity\nprojects:\n  - ./auth-api\n",
 		);
 		await mkdir(join(root, "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "devkit", "config.yml"),
-			"project_name: Acme Platform\nprojects:\n  - ./commerce\n  - ./identity\n",
+			"devkit_data_version: v2.2.0\nproject_name: Acme Platform\nprojects:\n  - ./commerce\n  - ./identity\n",
 		);
 
 		const fromRoot = await list(root, "--json");
@@ -629,22 +658,22 @@ describe("workspace list and recursive discovery", () => {
 		await mkdir(join(root, "commerce", "checkout", "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "commerce", "checkout", "devkit", "config.yml"),
-			"project_name: Checkout\nprojects:\n  - ./shop-fe\n  - ./shop-be\n",
+			"devkit_data_version: v2.2.0\nproject_name: Checkout\nprojects:\n  - ./shop-fe\n  - ./shop-be\n",
 		);
 		await mkdir(join(root, "commerce", "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "commerce", "devkit", "config.yml"),
-			"project_name: Commerce\nprojects:\n  - ./checkout\n",
+			"devkit_data_version: v2.2.0\nproject_name: Commerce\nprojects:\n  - ./checkout\n",
 		);
 		await mkdir(join(root, "identity", "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "identity", "devkit", "config.yml"),
-			"project_name: Identity\nprojects:\n  - ./auth-api\n",
+			"devkit_data_version: v2.2.0\nproject_name: Identity\nprojects:\n  - ./auth-api\n",
 		);
 		await mkdir(join(root, "devkit"), { recursive: true });
 		await writeFile(
 			join(root, "devkit", "config.yml"),
-			"project_name: Acme Platform\nprojects:\n  - ./commerce\n  - ./identity\n",
+			"devkit_data_version: v2.2.0\nproject_name: Acme Platform\nprojects:\n  - ./commerce\n  - ./identity\n",
 		);
 
 		const childGuide = await cli(root, "--project", "Shop Storefront", "agent-instructions");
@@ -720,7 +749,10 @@ describe("workspace list and recursive discovery", () => {
 		await commerce.createTaskFromInput({ title: "Checkout price rules" });
 		await addConfiguredSubprojects(join(root, "commerce"), ["./shop"]);
 		await mkdir(join(root, "devkit"), { recursive: true });
-		await writeFile(join(root, "devkit", "config.yml"), "project_name: Acme\nprojects:\n  - ./commerce\n");
+		await writeFile(
+			join(root, "devkit", "config.yml"),
+			"devkit_data_version: v2.2.0\nproject_name: Acme\nprojects:\n  - ./commerce\n",
+		);
 		const shopFiles = async () =>
 			[...(await snapshotWorkspace())].filter(([path]) => path.startsWith(join("commerce", "shop")));
 		const shopBefore = await shopFiles();
@@ -786,7 +818,10 @@ describe("workspace plain rows", () => {
 		const api = await createProject("api", ["To Do", "In Progress", "Done"]);
 		const web = await createProject("shop/web", ["To Do", "Done"]);
 		await mkdir(join(root, "shop", "devkit"), { recursive: true });
-		await writeFile(join(root, "shop", "devkit", "config.yml"), "project_name: Shop\nprojects:\n  - ./web\n");
+		await writeFile(
+			join(root, "shop", "devkit", "config.yml"),
+			"devkit_data_version: v2.2.0\nproject_name: Shop\nprojects:\n  - ./web\n",
+		);
 		const platform = new Core(root);
 		await initializeFilesystemTestProject(platform, "Platform");
 		await addConfiguredSubprojects(root, ["./api", "./shop"]);

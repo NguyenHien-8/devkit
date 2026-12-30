@@ -50,7 +50,7 @@ import {
 import { sortByTaskId } from "../../features/tasks/domain/task-sorting.ts";
 import type { Task } from "../../features/tasks/types/tasks.ts";
 import { normalizeBrowserHostname } from "../../shared/browser-host.ts";
-import { DEFAULT_DIRECTORIES, DEFAULT_FILES } from "../../shared/constants/index.ts";
+import { DEFAULT_DIRECTORIES, DEFAULT_FILES, DEVKIT_DATA_VERSION } from "../../shared/constants/index.ts";
 import { AmbiguousIdError, isAmbiguousIdError, RecordRefusedError } from "../../shared/entity-id.ts";
 import { isWithin } from "../../shared/path-within.ts";
 import { assertRevision, getRevision, RecordChangedError } from "../../shared/revision.ts";
@@ -87,6 +87,7 @@ import { type DraftFileReference, RecordLocks } from "./record-locks.ts";
 import { RepositoryRoots } from "./repository-roots.ts";
 import { listCompletely, listMatchingFiles, readStableDirectories, stableCheckoutVersion } from "./stable-read.ts";
 import { assertIsolatedTree, atomicFile, exists } from "./storage-transfer.ts";
+import { decodeUtf8 } from "./utf8.ts";
 import { ensureDirectoryExists, recordSource, writeRecordFile } from "./write-record.ts";
 export interface WorkingCopyTaskLists {
 	activeTasks: Task[];
@@ -601,8 +602,7 @@ export class FileSystem extends RecordLocks {
 
 	/** Replace only the version that was read. The caller holds its lock. `record` names it in the refusal. */
 	async writeRecordIfUnchanged(path: string, before: string, after: string, record: string): Promise<void> {
-		if ((await readFile(path, "utf8")) !== before) throw new RecordChangedError(record);
-		await writeRecordFile(this, path, after, { path, record, revision: getRevision(before) });
+		await writeRecordFile(this, path, after, { path, record, bytes: Buffer.from(before) });
 	}
 
 	async readWorkingCopyTaskLists(
@@ -1439,7 +1439,7 @@ export class FileSystem extends RecordLocks {
 			published = await readFile(target, "utf8");
 		} else {
 			if (!record || !bytes || !from) throw new Error("A new promotion needs a project decision.");
-			const original = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+			const original = decodeUtf8(bytes);
 			const header = markdownHeader(original);
 			if (!header) throw new Error(`Decision ${record.id} has no readable front matter.`);
 			published =
@@ -1490,7 +1490,7 @@ export class FileSystem extends RecordLocks {
 	): Promise<Decision> {
 		const from = this.contentRecordFilePath("decision", record);
 		const bytes = await readFile(from);
-		const original = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+		const original = decodeUtf8(bytes);
 		const header = markdownHeader(original);
 		if (!header) throw new Error(`Decision ${record.id} has no readable front matter.`);
 		const published =
@@ -1534,7 +1534,7 @@ export class FileSystem extends RecordLocks {
 			published = await readFile(target, "utf8");
 		} else {
 			if (!record || !bytes || !from) throw new Error("A new promotion needs a project document.");
-			const original = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+			const original = decodeUtf8(bytes);
 			const header = markdownHeader(original);
 			const sourceRelative = normalizeDocumentRelativePath(record.path ?? basename(from));
 			const slashIndex = sourceRelative.lastIndexOf("/");
@@ -1595,7 +1595,7 @@ export class FileSystem extends RecordLocks {
 	): Promise<ManagedDocument> {
 		const from = this.contentRecordFilePath("document", record);
 		const bytes = await readFile(from);
-		const original = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+		const original = decodeUtf8(bytes);
 		const header = markdownHeader(original);
 		const sourceRelative = normalizeDocumentRelativePath(record.path ?? basename(from));
 		const slashIndex = sourceRelative.lastIndexOf("/");
@@ -1632,7 +1632,7 @@ export class FileSystem extends RecordLocks {
 
 	async readDocumentSource(document: Document): Promise<string> {
 		const bytes = await readFile(this.contentRecordFilePath("document", document));
-		return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+		return decodeUtf8(bytes);
 	}
 
 	async setDocumentExcluded(document: Document, excluded: boolean): Promise<Document> {
@@ -1773,7 +1773,7 @@ export class FileSystem extends RecordLocks {
 		for (const relativePath of files) {
 			try {
 				const bytes = await readFile(join(directory, ...relativePath.split("/")));
-				const content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+				const content = decodeUtf8(bytes);
 				const document = parseDocument(content, relativePath);
 				if (archived && document.kind === "file") continue;
 				docs.push(archived ? { ...document, archived: true } : document);
@@ -2408,14 +2408,10 @@ ${description || `Milestone: ${title}`}`,
 		const configPath = this.location.configPath;
 		let content: string;
 		try {
-			// Check if file exists first to avoid hanging on Windows
-			const file = Bun.file(configPath);
-			if (!(await file.exists())) {
-				return null;
-			}
-			content = await file.text();
-		} catch (_error) {
-			return null;
+			content = decodeUtf8(await readFile(configPath));
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+			throw error;
 		}
 
 		// A value DevKit cannot read is reported, not swallowed: callers must not silently
@@ -2434,7 +2430,7 @@ ${description || `Milestone: ${title}`}`,
 	}
 
 	private enforceStorageMode(config: DevKitConfig) {
-		if (!this.external) return false;
+		if (!this.external) return;
 		const external = externalWorkspace(this.projectRoot);
 		if (!external && !sourceBinding(this.projectRoot)) throw new Error("External storage binding has changed.");
 		if (config.projects?.some((path) => !external || !/^\.\/projects\/[a-z][a-z0-9-]*$/.test(path)))
@@ -2445,12 +2441,12 @@ ${description || `Milestone: ${title}`}`,
 			remoteOperations: false,
 			checkActiveBranches: false,
 		});
-		return true;
 	}
 
 	async saveConfig(config: DevKitConfig): Promise<void> {
 		const normalizedConfig: DevKitConfig = {
 			...config,
+			dataVersion: config.dataVersion ?? DEVKIT_DATA_VERSION,
 			...(this.location.configSource === "root" ? { devkitDirectory: this.location.directory } : {}),
 			definitionOfDone: this.normalizeDefinitionOfDone(config.definitionOfDone),
 		};
@@ -2463,15 +2459,27 @@ ${description || `Milestone: ${title}`}`,
 		}
 		let original: string | undefined;
 		try {
-			original = await readFile(configPath, "utf8");
+			original = decodeUtf8(await readFile(configPath));
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 		}
-		const external = this.enforceStorageMode(normalizedConfig);
+		if (original !== undefined) {
+			try {
+				this.parseConfig(original);
+			} catch (error) {
+				throw new Error(`Cannot save config ${configPath}: ${(error as Error).message}`, { cause: error });
+			}
+		}
+		this.enforceStorageMode(normalizedConfig);
 		const content = serializeConfig(normalizedConfig, original, configPath);
+		this.parseConfig(content);
 		this.assertDevKitDirectoryBinding();
-		if (external) await atomicFile(configPath, content);
-		else await Bun.write(configPath, content);
+		if (original === undefined) {
+			await mkdir(dirname(configPath), { recursive: true });
+			await atomicFile(configPath, content, "create");
+		} else {
+			await this.writeRecordIfUnchanged(configPath, original, content, "Project configuration");
+		}
 		this.cachedConfig = normalizedConfig;
 		this.cachedConfigSnapshot = { path: configPath, content };
 	}
@@ -2490,8 +2498,8 @@ ${description || `Milestone: ${title}`}`,
 		return sanitized || "untitled";
 	}
 
-	parseConfig(source: string, projectsFormat: "workspace" | "1.x" = "workspace"): DevKitConfig {
-		return parseConfig(this.projectRoot, this.location.configPath, source, projectsFormat);
+	parseConfig(source: string): DevKitConfig {
+		return parseConfig(this.projectRoot, this.location.configPath, source);
 	}
 	private normalizeDefinitionOfDone(definitionOfDone: unknown): string[] | undefined {
 		if (!Array.isArray(definitionOfDone)) {

@@ -280,18 +280,17 @@ async function verifyScanner(root: string) {
 const smokeRoot = await mkdtemp(join(tmpdir(), "devkit-compiled-smoke-"));
 let smokeFailure: CapturedFailure | undefined;
 try {
-	// Exercise the installed entry point, including the Nix wrapper. The first command
-	// must protect finished 1.x work even in an MCP project without AGENTS.md.
-	const oldProject = join(smokeRoot, "upgrade");
+	// Refuse unversioned data before a destructive command can run.
+	const oldProject = join(smokeRoot, "incompatible");
 	const oldArchive = join(oldProject, "devkit/archive/tasks");
 	const finished = "---\nid: TASK-1\ntitle: Shipped\nstatus: Done\n---\n";
 	await mkdir(oldArchive, { recursive: true });
-	await writeFile(join(oldProject, "devkit/config.yml"), "project_name: Upgrade\nfilesystem_only: true\n");
+	await writeFile(join(oldProject, "devkit/config.yml"), "project_name: Incompatible\nfilesystem_only: true\n");
 	await writeFile(join(oldArchive, "task-1 - Shipped.md"), finished);
 	await run([executable, "task", "delete", "1"], oldProject, "failure");
 	assert(
-		(await readFile(join(oldProject, "devkit/completed/task-1 - Shipped.md"), "utf8")) === finished,
-		"First run failed to preserve completed 1.x history.",
+		(await readFile(join(oldArchive, "task-1 - Shipped.md"), "utf8")) === finished,
+		"An incompatible record was changed.",
 	);
 
 	// Bun source strips the first "--"; the packaged executable passes it to Commander.

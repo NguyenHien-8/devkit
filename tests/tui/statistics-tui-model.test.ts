@@ -277,7 +277,7 @@ describe("Statistics TUI 2.0 responsive layout, analytical builders, and in-memo
 		await mkdir(join(dir, "devkit", "tasks"), { recursive: true });
 		await writeFile(
 			join(dir, "devkit", "config.yml"),
-			`project_name: "In-Memory TUI"\nstatuses:\n  - "To Do"\n  - "In Progress"\n  - "Done"\nprefixes:\n  task: "TUI"\n`,
+			`devkit_data_version: v2.2.0\nproject_name: "In-Memory TUI"\nstatuses:\n  - "To Do"\n  - "In Progress"\n  - "Done"\nprefixes:\n  task: "TUI"\n`,
 			"utf8",
 		);
 		const core = new Core(dir);

@@ -1,5 +1,6 @@
+import { writes } from '../../src/features/authoring/authoring.ts'
 import { findStoredRelationship } from '../../src/features/relationships/relationship-markdown.ts'
-import { cp, readFile } from 'node:fs/promises'
+import { cp, readFile, realpath, symlink } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { createWebSiteRouter } from '../../src/features/workspaces/web/workspace/server.ts'
 import { expect, test } from 'bun:test'
@@ -42,7 +43,7 @@ test('empty workspace overrides legacy topology while a standalone map keeps it'
   } finally { await rm(root,{recursive:true,force:true}) }
 })
 
-for (const scan of [false, true]) test(`combined map observes changes and shares its watcher with the child (initial scan: ${scan})`, async () => {
+for (const scan of [undefined, true, false]) test(`combined map shares scanner policy with the child (scan: ${scan})`, async () => {
   const root = await mkdtemp(join(tmpdir(), 'architecture-live-'))
   const first = join(root, 'first')
   let router: Awaited<ReturnType<typeof createWebSiteRouter>> | undefined
@@ -65,6 +66,13 @@ for (const scan of [false, true]) test(`combined map observes changes and shares
     await ready('')
     const calls = () => readFile(join(first,'calls.txt'),'utf8').catch(()=>'')
     expect(await calls()).toBe('')
+    if (scan === false) {
+      await ready('projects/first/')
+      await writeFile(join(first,'probe.live'),'disabled')
+      await Bun.sleep(500)
+      expect(await calls()).toBe('')
+      return
+    }
     for (const expected of ['x', scan ? 'xxx' : 'xx']) {
       if (expected !== 'x') {
         await ready('projects/first/')
@@ -80,6 +88,49 @@ for (const scan of [false, true]) test(`combined map observes changes and shares
   } finally {
     await router?.close()
     await rm(root,{recursive:true,force:true})
+  }
+})
+
+test('linked routes and combined maps enforce canonical project permissions, including cached sites', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'architecture-access-')))
+  const first = join(root, 'first')
+  const second = join(root, 'second')
+  let router: Awaited<ReturnType<typeof createWebSiteRouter>> | undefined
+  try {
+    await cp(join(import.meta.dir, '../../test/fixtures/workspace'), root, { recursive: true })
+    await mkdir(join(root, 'groma'))
+    await writeFile(join(root, 'groma/config.json'), JSON.stringify({ projects: ['first', 'second'] }))
+    await symlink(second, join(root, 'alias'), process.platform === 'win32' ? 'junction' : 'dir')
+    await writes.add(first, { thing: 'external', name: 'Partner', project: '../alias#app', overview: 'Partner' })
+    const allowed = new Set([root, first])
+    router = await createWebSiteRouter(root, {
+      canRead: async target => allowed.has(target),
+      canWrite: async target => target !== second,
+      canScan: async target => target === first,
+      canManagePlugins: async () => false,
+    })
+    await router.open()
+    const get = (path: string, method = 'GET') => router!.fetch(new Request('http://localhost/' + path, { method }))
+    const linked = 'projects/first/linked/partner/'
+    expect((await get('projects/first/ready')).status).toBe(204)
+    expect(await (await get('projects/first/world.json')).text()).not.toContain('linked/partner/')
+    expect((await get(linked + 'world.json')).status).toBe(404)
+    expect((await get('projects/second/source.json')).status).toBe(404)
+    for (const method of ['GET', 'POST', 'HEAD']) {
+      expect((await get('projects/first/plugin-settings?updates', method)).status).toBe(403)
+    }
+    allowed.add(second)
+    expect((await get(linked + 'ready')).status).toBe(204)
+    expect(await (await get(linked + 'world.json')).text()).toContain('Second app')
+    expect((await get(linked + 'edit', 'POST')).status).toBe(403)
+    expect((await get('projects/second/api/assets', 'POST')).status).toBe(403)
+    allowed.delete(second)
+    expect((await get(linked + 'source.json')).status).toBe(404)
+    allowed.delete(root)
+    expect((await get('world.json')).status).toBe(403)
+  } finally {
+    await router?.close()
+    await rm(root, { recursive: true, force: true })
   }
 })
 

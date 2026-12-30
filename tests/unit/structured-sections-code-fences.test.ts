@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
 	extractStructuredSection,
-	planUnmarkedTaskSectionMigration,
+	planUnmarkedTaskSectionRepair,
 	updateStructuredSections,
 } from "../../src/infrastructure/markdown/structured-sections.ts";
 
@@ -315,7 +315,7 @@ describe("markers-only sections and fenced examples (#1466)", () => {
 		expect(extractStructuredSection(updated, "implementationNotes")).toBe(notesExample);
 	});
 
-	it("ignores tilde fences and respects html comments hiding fake fence openers in migration plans", () => {
+	it("ignores tilde fences and respects html comments hiding fake fence openers in repair plans", () => {
 		const body = [
 			"<!--",
 			"~~~",
@@ -332,7 +332,7 @@ describe("markers-only sections and fenced examples (#1466)", () => {
 			"~~~",
 			"",
 		].join("\n");
-		const plan = planUnmarkedTaskSectionMigration(body);
+		const plan = planUnmarkedTaskSectionRepair(body);
 		expect(plan.repairableCount).toBe(1);
 		expect(plan.blockedCount).toBe(0);
 		expect(plan.rewrittenBody).toContain(
@@ -340,9 +340,9 @@ describe("markers-only sections and fenced examples (#1466)", () => {
 		);
 	});
 
-	it("preserves indented sub-checkboxes when migrating unmarked checklists", () => {
+	it("preserves indented sub-checkboxes when repairing unmarked checklists", () => {
 		const body = ["## Acceptance Criteria", "", "- [ ] Parent", "  - [ ] Child", "- [ ] Second", ""].join("\n");
-		const plan = planUnmarkedTaskSectionMigration(body);
+		const plan = planUnmarkedTaskSectionRepair(body);
 		expect(plan.repairableCount).toBe(1);
 		expect(plan.blockedCount).toBe(0);
 		expect(plan.rewrittenBody).toBe(
@@ -358,7 +358,7 @@ describe("markers-only sections and fenced examples (#1466)", () => {
 		);
 	});
 
-	it("ignores custom headings matching Object.prototype properties during migration", () => {
+	it("ignores custom headings matching Object.prototype properties during repair", () => {
 		const body = [
 			"## Constructor",
 			"",
@@ -369,7 +369,7 @@ describe("markers-only sections and fenced examples (#1466)", () => {
 			"Another custom section",
 			"",
 		].join("\n");
-		const plan = planUnmarkedTaskSectionMigration(body);
+		const plan = planUnmarkedTaskSectionRepair(body);
 		expect(plan.findings).toEqual([]);
 		expect(plan.repairableCount).toBe(0);
 		expect(plan.blockedCount).toBe(0);
@@ -395,14 +395,21 @@ describe("markers-only sections and fenced examples (#1466)", () => {
 	});
 });
 
-it("migrates indented headings once and keeps checklist examples literal", () => {
+it("keeps unrelated line endings intact during section repair", () => {
+	const custom = "## My notes\n\nUser text\n\n";
+	const result = planUnmarkedTaskSectionRepair(custom + "## Description\r\n\r\nExample\r\n");
+	expect(result.rewrittenBody?.startsWith(custom)).toBe(true);
+	expect(result.rewrittenBody).toContain("<!-- SECTION:DESCRIPTION:BEGIN -->\r\nExample");
+});
+
+it("repairs indented headings once and keeps checklist examples literal", () => {
 	const body = "  ## Description\nHello\n\n ## Acceptance Criteria\n- [ ] old\n\n<div>\n- [ ] example\n</div>\n";
-	const result = planUnmarkedTaskSectionMigration(body);
+	const result = planUnmarkedTaskSectionRepair(body);
 	expect(result.repairableCount).toBe(2);
 	const migrated = result.rewrittenBody;
 	if (!migrated) throw new Error("Missing migrated body");
 	expect(extractStructuredSection(migrated, "description")).toBe("Hello");
 	expect(migrated).toContain("- [ ] #1 old");
 	expect(migrated).toContain("<div>\n- [ ] example\n</div>");
-	expect(planUnmarkedTaskSectionMigration(migrated).findings).toEqual([]);
+	expect(planUnmarkedTaskSectionRepair(migrated).findings).toEqual([]);
 });

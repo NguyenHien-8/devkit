@@ -18,8 +18,8 @@ describe("resolveDevKitDirectory", () => {
 	});
 
 	it.each([
-		["current", "v3.0.0"],
-		["planning/data", "v2.0.2"],
+		["current", "v2.2.0"],
+		["planning/data", "v2.2.0"],
 	])("preserves DevKit settings and custom keys (%s)", async (folder, version) => {
 		const path = join(testDir, "devkit.config.yml");
 		const settings = [
@@ -52,7 +52,7 @@ describe("resolveDevKitDirectory", () => {
 		await mkdir(join(testDir, "planning", "devkit-data", "tasks"), { recursive: true });
 		await writeFile(
 			join(testDir, "devkit.config.yml"),
-			'project_name: "Test"\ndevkit_directory: "planning/devkit-data"\n',
+			'devkit_data_version: v2.2.0\nproject_name: "Test"\ndevkit_directory: "planning/devkit-data"\n',
 		);
 
 		const resolution = resolveDevKitDirectory(testDir);
@@ -65,7 +65,10 @@ describe("resolveDevKitDirectory", () => {
 	it.each(["planning/devkit-data", "custom"])(
 		"keeps root devkit.config.yml canonical when the configured directory does not exist yet (%s)",
 		async (folder) => {
-			await writeFile(join(testDir, "devkit.config.yml"), `project_name: "Test"\ndevkit_directory: "${folder}"\n`);
+			await writeFile(
+				join(testDir, "devkit.config.yml"),
+				`devkit_data_version: v2.2.0\nproject_name: "Test"\ndevkit_directory: "${folder}"\n`,
+			);
 
 			const resolution = resolveDevKitDirectory(testDir);
 			expect(resolution.source).toBe("custom");
@@ -78,7 +81,7 @@ describe("resolveDevKitDirectory", () => {
 
 	it("uses root devkit.config.yml with built-in devkit folder when devkit_directory is omitted", async () => {
 		await mkdir(join(testDir, "devkit", "tasks"), { recursive: true });
-		await writeFile(join(testDir, "devkit.config.yml"), 'project_name: "Test"\n');
+		await writeFile(join(testDir, "devkit.config.yml"), 'devkit_data_version: v2.2.0\nproject_name: "Test"\n');
 
 		const resolution = resolveDevKitDirectory(testDir);
 		expect(resolution.source).toBe("devkit");
@@ -89,7 +92,7 @@ describe("resolveDevKitDirectory", () => {
 
 	it("falls back to folder-local config when root devkit.config.yml is absent", async () => {
 		await mkdir(join(testDir, ".devkit", "tasks"), { recursive: true });
-		await writeFile(join(testDir, ".devkit", "config.yml"), 'project_name: "Test"\n');
+		await writeFile(join(testDir, ".devkit", "config.yml"), 'devkit_data_version: v2.2.0\nproject_name: "Test"\n');
 
 		const resolution = resolveDevKitDirectory(testDir);
 		expect(resolution.source).toBe(".devkit");
@@ -98,22 +101,23 @@ describe("resolveDevKitDirectory", () => {
 		expect(resolution.configPath).toBe(join(testDir, ".devkit", "config.yml"));
 	});
 
-	it("falls back to folder-local config when root devkit.config.yml is invalid", async () => {
+	it("refuses a missing root schema even when a valid folder config exists", async () => {
 		await mkdir(join(testDir, ".devkit", "tasks"), { recursive: true });
-		await writeFile(join(testDir, ".devkit", "config.yml"), 'project_name: "Test"\n');
+		await writeFile(join(testDir, ".devkit", "config.yml"), 'devkit_data_version: v2.2.0\nproject_name: "Test"\n');
 		await writeFile(join(testDir, "devkit.config.yml"), 'name: "placeholder"\n');
 
 		const resolution = resolveDevKitDirectory(testDir);
 		expect(resolution.source).toBe(".devkit");
-		expect(resolution.configSource).toBe("folder");
+		expect(resolution.configSource).toBe("root");
 		expect(resolution.devkitDir).toBe(".devkit");
-		expect(resolution.configPath).toBe(join(testDir, ".devkit", "config.yml"));
+		expect(resolution.configPath).toBe(join(testDir, "devkit.config.yml"));
+		await expect(new FileSystem(testDir).loadConfig()).rejects.toThrow("devkit_data_version");
 	});
 
 	it("prefers the built-in devkit folder that has a config marker", async () => {
 		await mkdir(join(testDir, "devkit"), { recursive: true });
 		await mkdir(join(testDir, ".devkit", "tasks"), { recursive: true });
-		await writeFile(join(testDir, ".devkit", "config.yml"), 'project_name: "Test"\n');
+		await writeFile(join(testDir, ".devkit", "config.yml"), 'devkit_data_version: v2.2.0\nproject_name: "Test"\n');
 
 		const resolution = resolveDevKitDirectory(testDir);
 		expect(resolution.source).toBe(".devkit");

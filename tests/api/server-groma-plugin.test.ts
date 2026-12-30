@@ -108,7 +108,19 @@ for (const mode of ["default", "disabled", "unregistered"]) {
 				);
 			const request = (path: string) => host.handleRequest(new Request(`http://localhost/plugins/groma/${path}`));
 			const ready = await request("ready");
+			if (mode === "unregistered") {
+				expect(ready.status).toBe(403);
+				expect((await request("world.json")).status).toBe(403);
+				expect(await Bun.file(join(root, "called")).exists()).toBe(false);
+				return;
+			}
 			expect(ready.status).toBe(204);
+			if (mode === "disabled") {
+				expect((await request("plugin-settings?updates")).status).toBe(403);
+				expect((await request("code.json?element=test")).status).toBe(403);
+				await Bun.write(join(root, "sample.fixture"), "changed");
+				await Bun.sleep(500);
+			}
 			const html = await (await request("?embed=devkit&theme=sky")).text();
 			expect(html).toContain('data-theme="sky"');
 			expect(html).toContain('[data-theme="violet"]');

@@ -1,5 +1,7 @@
 import { ScannerPool } from '../../../scanning/runtime/pool.ts'
 import path from 'node:path'
+import { realpath } from 'node:fs/promises'
+import { projectReads, type ProjectAccess } from '../../workspace-context.ts'
 import type { WorkSource } from '@devkit/work-source'
 
 import { loadAnnotatedArchitecture } from '../../../../app/core.ts'
@@ -70,19 +72,28 @@ export interface WebSiteRouter {
  */
 export async function createWebSiteRouter(
   repositoryRoot: string,
-  options: {
+  options: ProjectAccess & {
     basePath?: string
     workSource?: WorkSource
     workSourceFor?: (root: string) => Promise<WorkSource>
     scan?: boolean
-    canScan?: (root: string) => Promise<boolean>
     initDependencies?: Partial<RepositoryInitDependencies>
     themeFiles?: readonly string[]
   } = {},
 ): Promise<WebSiteRouter> {
   const prefix = options.basePath ?? ''
   if (prefix && !/^\/(?:[\w-]+\/)*[\w-]+$/.test(prefix)) throw new Error('Invalid architecture mount path')
-  const root = path.resolve(repositoryRoot)
+  const root = await realpath(repositoryRoot)
+  const canRead = options.canRead ?? (async () => true)
+  const scoped = <T>(run: () => T) => projectReads.run(canRead, run)
+  const denied = () => new Response('Project access denied', { status: 403 })
+  if (!await canRead(root)) return { fetch: async () => denied(), open: async () => {}, close: async () => {} }
+  const access: Required<ProjectAccess> = {
+    canRead,
+    canWrite: async (target: string) => await canRead(target) && (!options.canWrite || await options.canWrite(target)),
+    canScan: async (target: string) => options.scan !== false && await access.canWrite(target) && (!options.canScan || await options.canScan(target)),
+    canManagePlugins: async (target: string) => options.scan !== false && await access.canWrite(target) && (!options.canManagePlugins || await options.canManagePlugins(target)),
+  }
   const resolvedThemeFiles = options.themeFiles?.map(file => path.resolve(root, file))
   const sessionThemes = await loadThemeFiles(resolvedThemeFiles, root)
   const scannerPool = new ScannerPool()
@@ -93,22 +104,18 @@ export async function createWebSiteRouter(
     return tree === undefined ? [] : buildScopeItems(prefix, tree.title, tree.allProjects, activeKey)
   }
 
-  async function shouldScan(target: string) {
-    return options.scan === true && (!options.canScan || await options.canScan(target))
-  }
-
-  const rootSite = await createProjectSite(root, {
-    ...options, scannerPool, scan: await shouldScan(root),
+  const rootSite = await scoped(() => createProjectSite(root, {
+    ...options, scannerPool, access,
     themeFiles: resolvedThemeFiles,
     mount: { basePath: prefix, readScopeItems: () => readScopeItems('') },
-  })
+  }))
 
   function cachedSite(cacheKey: string, targetRoot: string, mount: WorkspaceMount): Promise<ProjectSite> {
     let existing = sites.get(cacheKey)
     if (existing === undefined) {
       existing = (async () => {
         try {
-          const site = await createProjectSite(targetRoot, { scannerPool, workSourceFor: options.workSourceFor, scan: await shouldScan(targetRoot), mount, themeFiles: resolvedThemeFiles })
+          const site = await createProjectSite(targetRoot, { scannerPool, workSourceFor: options.workSourceFor, scan: options.scan, access, mount, themeFiles: resolvedThemeFiles })
           await site.open()
           return site
         } catch (cause) {
@@ -137,6 +144,7 @@ export async function createWebSiteRouter(
     }
     const target = await resolveDeclaredExternalRoot(originRoot, externalId)
     if (target === undefined) return new Response('Linked project not found', { status: 404 })
+    if (!await canRead(target.targetRoot)) return denied()
     const site = await cachedSite(`linked:${target.targetRoot}:${backUrl}`, target.targetRoot, {
       basePath,
       workspaceUrl: backUrl,
@@ -152,7 +160,8 @@ export async function createWebSiteRouter(
     const key = rawKey ? decodeURIComponent(rawKey) : ''
     const project = tree.allProjects.find(item => item.key === key)
     if (project === undefined) return new Response('Not found', { status: 404 })
-    if (!project.found) return new Response(`Folder not found: ${project.root}`, { status: 404 })
+    if (!project.found) return new Response('Folder not found', { status: 404 })
+    if (!await canRead(project.root)) return denied()
     const basePath = `${prefix}${PROJECTS_PATH}${encodeURIComponent(project.key)}`
     if (inside.length === 0) {
       return new Response(null, { status: 308, headers: { Location: `${basePath}/${search}` } })
@@ -160,7 +169,7 @@ export async function createWebSiteRouter(
     if (inside[0] === LINKED_SEGMENT) {
       return serveLinked(request, project.root, `${basePath}/`, basePath, inside.slice(1), search)
     }
-    const site = await cachedSite(`project:${project.key}`, project.root, {
+    const site = await cachedSite(`project:${project.key}:${project.root}`, project.root, {
       basePath,
       workspaceUrl: prefix + '/',
       readScopeItems: () => readScopeItems(project.key),
@@ -169,7 +178,8 @@ export async function createWebSiteRouter(
   }
 
   return {
-    async fetch(request: Request): Promise<Response> {
+    fetch: request => scoped(async () => {
+      if (!await canRead(root)) return denied()
       const url = new URL(request.url)
       if (!url.pathname.startsWith(prefix + '/')) return new Response('Not found', { status: 404 })
       const pathname = url.pathname.slice(prefix.length)
@@ -181,8 +191,8 @@ export async function createWebSiteRouter(
         return serveSubproject(request, pathname, search)
       }
       return rootSite.fetch(request)
-    },
-    open: () => rootSite.open(),
+    }),
+    open: () => scoped(() => rootSite.open()),
     async close() {
       await Promise.all([
         rootSite.close(),

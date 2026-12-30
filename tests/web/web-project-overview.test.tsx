@@ -72,7 +72,7 @@ async function waitFor(predicate: () => boolean, label: string) {
 async function setupOverviewServerFixture(): Promise<void> {
 	projectRoot = await createTestDirOutsideRepository("project-overview");
 	await mkdir(join(projectRoot, "devkit"), { recursive: true });
-	await writeFile(join(projectRoot, "devkit", "config.yml"), "project_name: Overview QA\nfilesystem_only: true\n");
+	await writeFile(join(projectRoot, "devkit", "config.yml"), "devkit_data_version: v2.2.0\nproject_name: Overview QA\nfilesystem_only: true\n");
 	const core = new Core(projectRoot, { enableWatchers: false });
 
 	const active = await core.createTaskFromInput(

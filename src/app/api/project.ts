@@ -23,7 +23,6 @@ import { ProjectFileError } from "../../infrastructure/storage/operations.ts";
 import type { BrowserLoadingState } from "../../shared/browser-loading-state.ts";
 import { Core } from "../devkit.ts";
 import { defaultProjectName, initializeProject } from "../init.ts";
-import { upgradeV1Project } from "../upgrade-v1.ts";
 
 /** HTTP spellings only. Core parses the values and checks the project configuration. */
 function parseOptionalBoolean(value: unknown): boolean | undefined {
@@ -211,8 +210,6 @@ export class BrowserProject {
 	}
 
 	async open(): Promise<Response> {
-		const upgraded = await upgradeV1Project(this.core.fs.rootDir);
-		if (upgraded?.records) this.core.disposeContentStore();
 		await this.core.ensureConfigLoaded();
 		return new Response(null, { status: 204 });
 	}

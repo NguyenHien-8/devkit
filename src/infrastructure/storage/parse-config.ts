@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { isMap, isScalar, parseDocument as parseYamlDocument } from "yaml";
 import type { DevKitConfig } from "../../features/settings/types/settings.ts";
 import { normalizeBrowserHostname } from "../../shared/browser-host.ts";
-import { DEFAULT_STATUSES } from "../../shared/constants/index.ts";
+import { DEFAULT_STATUSES, DEVKIT_DATA_VERSION } from "../../shared/constants/index.ts";
 
 /** Config keys stored as YAML lists. `default_assignee` also accepts a single scalar. */
 type ConfigListKey =
@@ -123,12 +123,7 @@ function readConfigListValue(
 	throw configTypeError(configPath, key, parsed);
 }
 
-export function parseConfig(
-	projectRoot: string,
-	configPath: string,
-	source: string,
-	projectsFormat: "workspace" | "1.x" = "workspace",
-): DevKitConfig {
+export function parseConfig(projectRoot: string, configPath: string, source: string): DevKitConfig {
 	const content = source.replace(/^\uFEFF/, "");
 	const document = parseYamlDocument(content, { uniqueKeys: false });
 	const [firstError] = document.errors;
@@ -147,6 +142,19 @@ export function parseConfig(
 		throw configDocumentSyntaxError(configPath, "expected a YAML mapping of settings");
 	}
 	const parsedMap = (document.toJS({ mapAsMap: true }) as Map<unknown, unknown> | null) ?? new Map<unknown, unknown>();
+	const versions = isMap(document.contents)
+		? document.contents.items.filter(({ key }) => isScalar(key) && key.value === "devkit_data_version")
+		: [];
+	if (versions.length !== 1 || parsedMap.get("devkit_data_version") !== DEVKIT_DATA_VERSION) {
+		const problem =
+			versions.length === 0 ? "missing schema" : versions.length > 1 ? "duplicate schema" : "unsupported schema";
+		throw configValueError(
+			configPath,
+			"devkit_data_version",
+			problem,
+			`Only ${DEVKIT_DATA_VERSION} is supported. Open this data with a compatible DevKit version or restore a compatible backup.`,
+		);
+	}
 	const config: Partial<DevKitConfig> = {};
 
 	if (parsedMap.has("browser_hostname") && parsedMap.get("browser_hostname") !== null) {
@@ -168,9 +176,7 @@ export function parseConfig(
 	config.labels = parseListValue("labels");
 	config.types = parseListValue("types");
 	config.priorities = parseListValue("priorities");
-	// Preserve path separators so the upgrade can distinguish workspace mounts from 1.x categories.
-	const projects = parseListValue("projects");
-	config.projects = projectsFormat === "1.x" ? projects : normalizeWorkspaceProjectsConfig(configPath, projects);
+	config.projects = normalizeWorkspaceProjectsConfig(configPath, parseListValue("projects"));
 	config.defaultAssignee = parseListValue("default_assignee");
 	config.definitionOfDone = parseListValue("definition_of_done");
 
@@ -219,7 +225,7 @@ export function parseConfig(
 
 	return {
 		projectName: config.projectName || (config.projects?.length ? basename(projectRoot) : ""),
-		dataVersion: readString("devkit_data_version"),
+		dataVersion: DEVKIT_DATA_VERSION,
 		defaultAssignee: config.defaultAssignee,
 		defaultReporter: config.defaultReporter,
 		statuses: config.statuses || [...DEFAULT_STATUSES],

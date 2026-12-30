@@ -30,7 +30,7 @@ beforeEach(async () => {
 	await mkdir(path);
 	project = new Core(path);
 	await initializeFilesystemTestProject(project, "API");
-	await writeFile(join(folder, "devkit.config.yml"), "projects:\n  - ../api\n");
+	await writeFile(join(folder, "devkit.config.yml"), "devkit_data_version: v2.2.0\nprojects:\n  - ../api\n");
 });
 
 afterEach(async () => {
@@ -89,7 +89,10 @@ describe("workspace-owned records", () => {
 	});
 
 	it.each([".devkit", "knowledge/shared"])("stores records in the configured %s folder", async (path) => {
-		await writeFile(join(folder, "devkit.config.yml"), `devkit_directory: ${path}\nprojects:\n  - ../api\n`);
+		await writeFile(
+			join(folder, "devkit.config.yml"),
+			`devkit_data_version: v2.2.0\ndevkit_directory: ${path}\nprojects:\n  - ../api\n`,
+		);
 		await run(folder, "decision", "create", "Use UTC");
 		await run(folder, "decision", "edit", "decision-1", "--decision", "Use UTC everywhere");
 		expect(await readFile(join(folder, path, "decisions", "Use-UTC.md"), "utf8")).toContain("Use UTC everywhere");
@@ -279,7 +282,10 @@ describe("workspace-owned records", () => {
 		const other = new Core(join(root, "store"));
 		await mkdir(other.fs.rootDir);
 		await initializeFilesystemTestProject(other, "Store");
-		await writeFile(join(folder, "devkit.config.yml"), "projects:\n  - ../api\n  - ../store\n");
+		await writeFile(
+			join(folder, "devkit.config.yml"),
+			"devkit_data_version: v2.2.0\nprojects:\n  - ../api\n  - ../store\n",
+		);
 		const doc = await project.createDocumentFromInput({ title: "Guide", content: "Use decision-1" });
 		await other.createDocumentFromInput({ title: "A local guide", content: "See doc-1 and api::doc-1" });
 		const { task } = await other.createTaskFromInput({
@@ -310,7 +316,10 @@ describe("workspace-owned records", () => {
 		const other = new Core(join(root, "store"));
 		await mkdir(other.fs.rootDir);
 		await initializeFilesystemTestProject(other, "Store");
-		await writeFile(join(folder, "devkit.config.yml"), "projects:\n  - ../api\n  - ../store\n");
+		await writeFile(
+			join(folder, "devkit.config.yml"),
+			"devkit_data_version: v2.2.0\nprojects:\n  - ../api\n  - ../store\n",
+		);
 		const decision = await project.createDecisionFromInput({ title: "Use UTC" });
 		await other.createDecisionFromInput({ title: "A local rule" });
 		await other.createDecisionFromInput({ title: "An older local rule" });
@@ -378,7 +387,10 @@ describe("workspace-owned records", () => {
 	describe("while a missing project has the same folder name as a later one", () => {
 		beforeEach(async () => {
 			// ../gone/api comes first, so the name `api` in links belongs to it.
-			await writeFile(join(folder, "devkit.config.yml"), "projects:\n  - ../gone/api\n  - ../api\n");
+			await writeFile(
+				join(folder, "devkit.config.yml"),
+				"devkit_data_version: v2.2.0\nprojects:\n  - ../gone/api\n  - ../api\n",
+			);
 		});
 
 		it("leaves a link to the missing project alone when the later one has a record with this number", async () => {
@@ -433,7 +445,7 @@ describe("workspace-owned records", () => {
 			await writeFile(path, (await readFile(path, "utf8")).replace("---\n", header));
 			expect(await later.getAnswerDecision(".::decision-1")).toBeNull();
 
-			await writeFile(join(folder, "devkit.config.yml"), "projects:\n  - ../api\n");
+			await writeFile(join(folder, "devkit.config.yml"), "devkit_data_version: v2.2.0\nprojects:\n  - ../api\n");
 			expect(await later.getAnswerDecision(".::decision-1")).toMatchObject({ title: "Use UTC" });
 		});
 

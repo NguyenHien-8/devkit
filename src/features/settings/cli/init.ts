@@ -6,7 +6,6 @@ import { hasInteractiveTTY, reportCommandFailure } from "../../../app/cli/option
 import { requireRuntimeCwd } from "../../../app/cli/project.ts";
 import { Core, initializeGitRepository, isGitRepository } from "../../../app/index.ts";
 import { defaultProjectName, initializeProject } from "../../../app/init.ts";
-import { upgradeV1Project } from "../../../app/upgrade-v1.ts";
 import { normalizeProjectDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
 import { DEFAULT_DIRECTORIES, DEFAULT_FILES, DEFAULT_INIT_CONFIG } from "../../../shared/constants/index.ts";
 import {
@@ -77,6 +76,8 @@ export function registerInitCommands(program: Command) {
 				try {
 					// init targets the same directory every other command resolves (--cwd/DEVKIT_CWD, else process.cwd()).
 					const cwd = await requireRuntimeCwd();
+					const core = new Core(cwd);
+					const existingConfig = await core.filesystem.loadConfig();
 					const isRepo = await isGitRepository(cwd);
 					let filesystemOnly = options.git === false;
 
@@ -115,10 +116,6 @@ export function registerInitCommands(program: Command) {
 						}
 					}
 
-					// Check if project is already initialized and load existing config
-					await upgradeV1Project(cwd, "init");
-					const core = new Core(cwd);
-					const existingConfig = await core.filesystem.loadConfig();
 					const isReInitialization = !!existingConfig;
 
 					if (isReInitialization) {

@@ -25,7 +25,7 @@ beforeEach(async () => {
 	workspaceDir = join(root, "team");
 	file = join(workspaceDir, "devkit.config.yml");
 	await Promise.all([mkdir(workspaceDir), mkdir(checkout)]);
-	await writeFile(file, "devkit_directory: records\nprojects:\n  - ../api\n");
+	await writeFile(file, "devkit_data_version: v2.2.0\ndevkit_directory: records\nprojects:\n  - ../api\n");
 	project = new Core(checkout);
 	await initializeFilesystemTestProject(project, "API");
 	server = new DevKitServer({ root: workspaceDir, file, projects: await readWorkspaceProjects(workspaceDir) });
@@ -58,12 +58,15 @@ it("updates project routes and removes stale write targets when workspace member
 	const membership = async () =>
 		(await (await fetch(`${origin}/api/workspace`)).json()).projects.map((entry: { id: string }) => entry.id);
 	try {
-		await writeFile(file, "devkit_directory: records\nprojects:\n  - ../api\n  - ../peer\n");
+		await writeFile(
+			file,
+			"devkit_data_version: v2.2.0\ndevkit_directory: records\nprojects:\n  - ../api\n  - ../peer\n",
+		);
 		expect(await membership()).toEqual(["api", "peer"]);
 		const response = await fetch(`${origin}/projects/peer/api/task/TASK-1`);
 		expect(response.status).toBe(200);
 		expect((await response.json()).title).toBe("Peer task");
-		await writeFile(file, "devkit_directory: records\nprojects:\n  - ../api\n");
+		await writeFile(file, "devkit_data_version: v2.2.0\ndevkit_directory: records\nprojects:\n  - ../api\n");
 		const stale = await fetch(`${origin}/projects/peer/api/tasks/TASK-1`, {
 			method: "PUT",
 			headers: { "Content-Type": "application/json" },
@@ -156,7 +159,10 @@ it("reads and edits superproject records separately and moves only the selected 
 });
 
 it("refuses to move records of a project whose name in links belongs to a missing one", async () => {
-	await writeFile(file, "devkit_directory: records\nprojects:\n  - ../gone/api\n  - ../api\n");
+	await writeFile(
+		file,
+		"devkit_data_version: v2.2.0\ndevkit_directory: records\nprojects:\n  - ../gone/api\n  - ../api\n",
+	);
 	await project.createDocumentFromInput({ title: "API guide", content: "Only here" });
 	await project.createDecisionFromInput({ title: "API rule" });
 	await post("/workspace/api/docs", { title: "Shared guide", content: "For all projects" });
@@ -193,7 +199,7 @@ it("validates a moved decision's question in its original project and original d
 	await mkdir(peerPath);
 	const peer = new Core(peerPath);
 	await initializeFilesystemTestProject(peer, "Peer");
-	await writeFile(file, "devkit_directory: records\nprojects:\n  - ../api\n  - ../peer\n");
+	await writeFile(file, "devkit_data_version: v2.2.0\ndevkit_directory: records\nprojects:\n  - ../api\n  - ../peer\n");
 
 	const source = await promoteAnswer(project);
 	const decoy = await promoteAnswer(peer);
@@ -231,9 +237,12 @@ it("validates a moved decision's question in its original project and original d
 	await project.filesystem.saveTask({ ...current, questions: task.questions });
 	expect((await read()).sourceQuestion).toEqual(source.sourceQuestion);
 	// Now `api` in the decision means the missing project, not the later one with the same folder name.
-	await writeFile(file, "devkit_directory: records\nprojects:\n  - ../gone/api\n  - ../api\n  - ../peer\n");
+	await writeFile(
+		file,
+		"devkit_data_version: v2.2.0\ndevkit_directory: records\nprojects:\n  - ../gone/api\n  - ../api\n  - ../peer\n",
+	);
 	expect((await read()).sourceQuestion).toBeUndefined();
-	await writeFile(file, "devkit_directory: records\nprojects:\n  - ../peer\n");
+	await writeFile(file, "devkit_data_version: v2.2.0\ndevkit_directory: records\nprojects:\n  - ../peer\n");
 	expect((await read()).sourceQuestion).toBeUndefined();
 	const stored = await (await openWorkspaceRecords(workspaceDir)).getDecision(moved.id);
 	expect(stored?.sourceQuestion).toEqual(source.sourceQuestion);
@@ -245,9 +254,9 @@ it("serves shared docs and decisions for an intermediate superproject without cr
 	await mkdir(join(domainDir, "devkit"), { recursive: true });
 	await writeFile(
 		join(domainDir, "devkit", "config.yml"),
-		"project_name: Domain\nfilesystem_only: true\nprojects:\n  - ../api\n",
+		"devkit_data_version: v2.2.0\nproject_name: Domain\nfilesystem_only: true\nprojects:\n  - ../api\n",
 	);
-	await writeFile(file, "devkit_directory: records\nprojects:\n  - ../domain\n");
+	await writeFile(file, "devkit_data_version: v2.2.0\ndevkit_directory: records\nprojects:\n  - ../domain\n");
 	server = new DevKitServer({ root: workspaceDir, file, projects: await readWorkspaceProjects(workspaceDir) });
 	await server.start(0, false);
 	origin = `http://127.0.0.1:${server.getPort()}`;

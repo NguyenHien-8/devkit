@@ -1,3 +1,4 @@
+import type { ProjectAccess } from '../../workspaces/workspace-context.ts'
 import { eventStreamResponse } from './startup/progress.ts'
 import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
 import type { WorkSource } from '@devkit/work-source'
@@ -57,6 +58,7 @@ export async function createWebMapSession(
   options: {
     workSource?: WorkSource
     workSourceFor?: (root: string) => Promise<WorkSource>
+    access?: Required<ProjectAccess>
     scannerPool?: ScannerPool
     scan?: boolean
     readOnly?: boolean
@@ -197,7 +199,7 @@ export async function createWebMapSession(
   async function sourceSelection(url: URL, reads: 'code' | 'source'): Promise<Response> {
     const selected = await selectionFor(url)
     if (selected instanceof Response) return selected
-    return sourceSelectionResponse(repositoryRoot, superTree, selected, url, reads)
+    return sourceSelectionResponse(repositoryRoot, superTree, selected, url, reads, canScan)
   }
 
   function worldEvent(): Uint8Array {
@@ -253,15 +255,26 @@ export async function createWebMapSession(
   }
 
   let initialScan = true
+  const access = options.access
+  const canScan = async (root: string) => !options.readOnly && (!access || await access.canScan(root))
+  const permissions = (root: string) => ({
+    canScan: () => canScan(root),
+    canManagePlugins: () => access?.canManagePlugins(root) ?? Promise.resolve(true),
+  })
   const pool = options.scannerPool ?? new ScannerPool()
   const mounted = new Map<string, Awaited<ReturnType<ScannerPool['acquire']>>>()
   async function syncMounted(root: string) {
-    if (options.readOnly || !superTree?.architectureProjects.some(project => project.root === root)) return
+    if (!superTree?.architectureProjects.some(project => project.root === root) || !await canScan(root)) {
+      await mounted.get(root)?.close()
+      mounted.delete(root)
+      return
+    }
     const existing = mounted.get(root)
     if (existing) return existing.reconfigure()
     // Only run already installed, explicitly configured scanners. Never install on behalf of a combined map.
     if (!(await readGromaConfig(root)).scanners.length || (await pluginPresence(root)).some(item => !item.present)) return
     const handle = await pool.acquire(root, {
+      ...permissions(root),
       scan: false,
       onFold: () => initialScan || closed ? undefined : publishWorld(),
       onError: error => console.warn('Architecture scanner', root, error),
@@ -269,13 +282,17 @@ export async function createWebMapSession(
     if (closed || mounted.has(root)) await handle.close()
     else mounted.set(root, handle)
   }
-  const scannerSession = (options.readOnly || superTree !== undefined) ? undefined : await pool.acquire(repositoryRoot, {
+  const scannerSession = (superTree !== undefined || !await canScan(repositoryRoot)) ? undefined : await pool.acquire(repositoryRoot, {
+    ...permissions(repositoryRoot),
     onPluginsChanged: () => workSource.reconfigure(),
     scan: options.scan === true && (await readGromaConfig(repositoryRoot)).scanners.length > 0,
     watchesFile: file => sourceFiles.has(file),
     onProgress: options.onProgress,
     onFold: () => initialScan ? undefined : publishWorld(),
-    onSettings: settings => broadcast(encoder.encode(`event: plugin-settings\ndata: ${JSON.stringify(settings)}\n\n`)),
+    async onSettings(settings) {
+      if (access && !await access.canManagePlugins(repositoryRoot)) return
+      if (!closed) broadcast(encoder.encode(`event: plugin-settings\ndata: ${JSON.stringify(settings)}\n\n`))
+    },
   })
 
   // Initial folds are included in this map; later folds queue behind its load.
@@ -300,6 +317,7 @@ export async function createWebMapSession(
       const refresh = () => syncMounted(targetRoot).catch(error => console.warn('Architecture scanner', targetRoot, error))
       architectureWatches.push(await watchArchitecture(targetRoot, {
         onChange: async () => {
+          if (access && !await access.canRead(targetRoot)) return
           await workSource.reconfigure()
           await scannerSession?.reconfigure()
           await refresh()
@@ -356,6 +374,7 @@ export async function createWebMapSession(
       const input = await request.json() as Input
       const run = worldChain.then(async () => {
         const { targetRoot, localInput, sliceKey } = resolveSupergraphWriteTarget(repositoryRoot, superTree, input)
+        if (access && !await access.canWrite(targetRoot)) return new Response('Write denied', { status: 403 })
         const result = qualifyWriteResult(sliceKey, superTree, await write(targetRoot, localInput))
         await reloadWorld()
         return Response.json(typeof result === 'string' ? { id: result } : result)
@@ -385,7 +404,7 @@ export async function createWebMapSession(
     const delivery = {
       kind: 'live' as const,
       readOnly: options.readOnly,
-      hasPluginSettings: scannerSession !== undefined,
+      hasPluginSettings: scannerSession !== undefined && (!access || await access.canManagePlugins(repositoryRoot)),
       isCombined: superTree !== undefined,
       workspaceUrl: options.mount?.workspaceUrl,
       workspaceLabel: options.mount?.workspaceLabel,
@@ -444,6 +463,11 @@ export async function createWebMapSession(
   async function responseFor(request: Request): Promise<Response> {
     const url = new URL(request.url)
     const path = pathInProject(url, options.mount)
+    if (access && superTree) {
+      for (const project of superTree.recordProjects) {
+        if (!await access.canRead(project.root)) return new Response('Workspace access changed', { status: 403 })
+      }
+    }
     if (request.method === 'POST' && options.readOnly) return new Response('This map is read-only because plugins are missing.', { status: 403 })
     const write = request.method === 'POST' ? writeRoutes.get(path) : undefined
     if (write !== undefined) return write(request)

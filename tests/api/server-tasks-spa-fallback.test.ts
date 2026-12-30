@@ -1019,6 +1019,7 @@ describe("DevKitServer task SPA fallback", () => {
 		const disabledContent = canonicalContent.replace("check_active_branches: true", "check_active_branches: false");
 		const unusableContents = [
 			[
+				"devkit_data_version: v2.2.0",
 				'project_name: "Partial"',
 				"statuses: [",
 				"labels: []",
@@ -1028,6 +1029,7 @@ describe("DevKitServer task SPA fallback", () => {
 				"",
 			].join("\n"),
 			[
+				"devkit_data_version: v2.2.0",
 				'project_name: ""',
 				'statuses: ["Queued", "Working", "Complete"]',
 				'labels: ["web"]',
@@ -1037,6 +1039,7 @@ describe("DevKitServer task SPA fallback", () => {
 				"",
 			].join("\n"),
 			[
+				"devkit_data_version: v2.2.0",
 				'project_name: "Malformed boolean"',
 				'statuses: ["Queued", "Working", "Complete"]',
 				'labels: ["web"]',
@@ -1046,6 +1049,7 @@ describe("DevKitServer task SPA fallback", () => {
 				"",
 			].join("\n"),
 			[
+				"devkit_data_version: v2.2.0",
 				'project_name: "Malformed active days"',
 				'statuses: ["Queued", "Working", "Complete"]',
 				'labels: ["web"]',
@@ -1056,6 +1060,7 @@ describe("DevKitServer task SPA fallback", () => {
 				"",
 			].join("\n"),
 			[
+				"devkit_data_version: v2.2.0",
 				'project_name: "Malformed task prefix"',
 				'statuses: ["Queued", "Working", "Complete"]',
 				'labels: ["web"]',

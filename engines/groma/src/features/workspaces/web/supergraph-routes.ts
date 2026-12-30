@@ -3,6 +3,7 @@ import { hasDraftPage } from '../../drafts/store.ts'
 import {
   localSliceGraph,
   readElementOutlineAtRevision,
+  resolveSliceRoot,
   resolveSupergraphSliceRevision,
   stripSlicePrefix,
 } from '../../history/supergraph-history.ts'
@@ -60,6 +61,7 @@ export async function sourceSelectionResponse(
   selected: Pick<WebPayload, 'world' | 'revision' | 'comparison'>,
   url: URL,
   reads: 'code' | 'source',
+  canScan?: (root: string) => Promise<boolean>,
 ): Promise<Response> {
   const element = url.searchParams.get('element')
   if (element === null) return new Response('Component selection required', { status: 400 })
@@ -67,6 +69,10 @@ export async function sourceSelectionResponse(
   applyComparisonCodeSelection(selected, element, file, reads)
   if (reads === 'code') {
     try {
+      const slice = tree && splitSupergraphId(element).projectKey
+      if (canScan && !await canScan(resolveSliceRoot(tree, repositoryRoot, slice))) {
+        return new Response('Scanner access denied', { status: 403 })
+      }
       const structure = await readElementOutlineAtRevision(repositoryRoot, tree, selected.world, selected.revision?.id ?? null, element)
       return structure === undefined ? new Response('Component not found', { status: 404 }) : Response.json(structure)
     } catch (error) {

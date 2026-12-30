@@ -458,7 +458,7 @@ Invalid content`,
 			await filesystem.saveConfig(sampleConfig);
 
 			const loadedConfig = await filesystem.loadConfig();
-			expect(loadedConfig).toEqual(sampleConfig);
+			expect(loadedConfig).toEqual({ ...sampleConfig, dataVersion: "v2.2.0" });
 		});
 
 		it("should return null for missing config", async () => {

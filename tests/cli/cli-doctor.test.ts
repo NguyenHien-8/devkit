@@ -790,6 +790,40 @@ describe("document and decision identity", () => {
 		expect(await Bun.file(alphaPath).text()).toBe(alphaBefore);
 	});
 
+	it("refuses a byte change after preview even when lossy decoding would produce the same text", async () => {
+		const path = join(core.filesystem.tasksDir, "task-10 - Keep.md");
+		const prefix = "---\nid: TASK-10\ntitle: Keep\nstatus: To Do\n---\n\n## Description\n\n";
+		await Bun.write(path, prefix + "\uFFFD");
+		const plan = await core.previewUnmarkedTaskSectionRepair();
+		expect(plan.repairableFiles).toHaveLength(1);
+		const changed = Buffer.concat([Buffer.from(prefix), Buffer.from([0xff])]);
+		await Bun.write(path, changed);
+		await expect(core.repairUnmarkedTaskSections(plan)).rejects.toThrow("changed after the preview");
+		await expect(
+			core.filesystem.writeRecordIfUnchanged(path, prefix + "\uFFFD", "overwrite", "Task 10"),
+		).rejects.toThrow("has changed");
+		expect(await Bun.file(path).bytes()).toEqual(new Uint8Array(changed));
+	});
+
+	it("leaves invalid UTF-8 untouched and preserves BOM and CRLF on repair", async () => {
+		const path = join(core.filesystem.tasksDir, "task-10 - Keep.md");
+		const prefix = Buffer.from(
+			"\uFEFF---\r\nid: TASK-10\r\ntitle: Keep\r\nstatus: To Do\r\n---\r\n\r\n## Description\r\n\r\n",
+		);
+		const broken = Buffer.concat([prefix, Buffer.from([0xff, 13, 10])]);
+		await Bun.write(path, broken);
+		const refused = await $`bun ${cliPath} doctor --fix --yes`.cwd(testDir).quiet().nothrow();
+		expect(await Bun.file(path).bytes()).toEqual(new Uint8Array(broken));
+		expect(refused.exitCode).not.toBe(0);
+		expect(refused.stderr.toString() + refused.stdout.toString()).toContain("UTF-8");
+		await Bun.write(path, Buffer.concat([prefix, Buffer.from("Hồ sơ\r\n")]));
+		await $`bun ${cliPath} doctor --fix --yes`.cwd(testDir).quiet();
+		const repaired = Buffer.from(await Bun.file(path).bytes()).toString();
+		expect(repaired.startsWith("\uFEFF---\r\n")).toBe(true);
+		expect(repaired).toContain("<!-- SECTION:DESCRIPTION:BEGIN -->\r\nHồ sơ");
+		expect(repaired).not.toMatch(/(?<!\r)\n/);
+	});
+
 	it("reports and repairs unambiguous unmarked task sections while leaving ambiguous ones for review", async () => {
 		const cleanTaskPath = join(core.filesystem.tasksDir, "task-10 - Legacy.md");
 		const ambigTaskPath = join(core.filesystem.tasksDir, "task-11 - Ambiguous.md");

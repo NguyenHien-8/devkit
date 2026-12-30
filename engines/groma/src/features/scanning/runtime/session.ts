@@ -28,6 +28,8 @@ async function scannerSignature(root: string): Promise<string> {
 /** Owns scanner execution, settings state and the one source-adapter subscription for an open viewer. */
 export async function createScannerSession(root: string, options: {
   scan?: boolean
+  canScan?: () => Promise<boolean>
+  canManagePlugins?: () => Promise<boolean>
   onProgress?: (progress: ScannerProgress) => void
   onSettings?: (settings: PluginSettings) => void
   /** Reports asynchronous errors; startup and change failures reject their promises. */
@@ -73,6 +75,7 @@ export async function createScannerSession(root: string, options: {
     if (notifyError) options.onError?.(error)
   }
   async function fold({ observations, failures, source }: ScanBatch, files: string[]) {
+    if (options.canScan && !await options.canScan()) return
     if (observations.length) options.onProgress?.({ phase: 'updating-architecture' })
     const summary = await reconcileScanObservations(root, observations, source)
     if (failures.length) summary.scannerFailures = failures.map(({ scanner, message }) => ({ scanner, message }))
@@ -86,7 +89,7 @@ export async function createScannerSession(root: string, options: {
   async function start(scan: boolean) {
     await watcher?.close()
     watcher = undefined
-    if (closed) return
+    if (closed || (options.canScan && !await options.canScan())) return
     scannerConfig = await scannerSignature(root)
     checks = []
     publish(await readPluginSettings(root, checks, options))
@@ -96,6 +99,7 @@ export async function createScannerSession(root: string, options: {
     watcher = await watchObservations(root, registry, {
       scan,
       signal: sessionAbort.signal,
+      canScan: options.canScan,
       onScan: scanProgress,
       onObservations: fold,
       onError: report,
@@ -112,6 +116,11 @@ export async function createScannerSession(root: string, options: {
   }
   function reconfigure() {
     return enqueue(async () => {
+      if (options.canScan && !await options.canScan()) {
+        await watcher?.close()
+        watcher = undefined
+        return
+      }
       if (await scannerSignature(root) !== scannerConfig) await start(true)
       else await refresh()
     })
@@ -122,6 +131,7 @@ export async function createScannerSession(root: string, options: {
     if (closed) return Promise.resolve()
     if (updateCheck) return updateCheck
     updateCheck = ready.then(async () => {
+      if (options.canManagePlugins && !await options.canManagePlugins()) return
       if (!closed && await updateNpmScanners(root, { ...options, signal: updates.signal })) await reconfigure()
     }, () => {}).catch(error => { if (!closed) return report(error) }).finally(() => { updateCheck = undefined })
     return updateCheck
@@ -149,6 +159,7 @@ export async function createScannerSession(root: string, options: {
     reconfigure,
     change(action: PluginSettingsAction) {
       return enqueue(async () => {
+        if (options.canManagePlugins && !await options.canManagePlugins()) throw new Error('Plugin management denied')
         if (action.action === 'automatic-updates') {
           await changePluginSettings(root, action, options)
           await refresh(action.enabled)

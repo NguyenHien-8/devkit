@@ -1,3 +1,4 @@
+import type { ProjectAccess } from '../../workspaces/workspace-context.ts'
 import type { ScannerPool } from '../../scanning/runtime/pool.ts'
 import { errorMessage as reasonOf } from '../../../../../../shared/text.ts'
 import path from 'node:path'
@@ -25,6 +26,7 @@ type MapSession = Awaited<ReturnType<typeof createWebMapSession>>
 export interface ProjectSiteOptions {
   workSource?: WorkSource
   workSourceFor?: (root: string) => Promise<WorkSource>
+  access?: Required<ProjectAccess>
   scannerPool?: ScannerPool
   scan?: boolean
   initDependencies?: Partial<RepositoryInitDependencies>
@@ -59,6 +61,8 @@ function setupPageResponse(page: string, status: number): Response {
  * read-only. The site answers requests from its creation, so its server can listen before the map is ready.
  */
 export async function createProjectSite(repositoryRoot: string, options: ProjectSiteOptions = {}): Promise<ProjectSite> {
+  const access = options.access
+  const pluginsAllowed = async () => !access || await access.canManagePlugins(repositoryRoot)
   const sessionThemes = await loadThemeFiles(options.themeFiles, repositoryRoot)
   const initial = gromaInitialization(repositoryRoot)
   const progress = createStartupProgress()
@@ -84,7 +88,7 @@ export async function createProjectSite(repositoryRoot: string, options: Project
     error = undefined
     try {
       map = await createWebMapSession(repositoryRoot, {
-        scannerPool: options.scannerPool, workSource: options.workSource, workSourceFor: options.workSourceFor, mount: options.mount, scan, readOnly, themeFiles: options.themeFiles,
+        access, scannerPool: options.scannerPool, workSource: options.workSource, workSourceFor: options.workSourceFor, mount: options.mount, scan, readOnly, themeFiles: options.themeFiles,
         onProgress: update => {
           if (map !== undefined) return
           progress.report(update)
@@ -129,6 +133,10 @@ export async function createProjectSite(repositoryRoot: string, options: Project
         projectName,
         directory: String(input.get('directory') ?? ''),
       }, options.initDependencies)
+      if (!await pluginsAllowed()) {
+        await openMap(false)
+        return opened(request)
+      }
       progress.report({ phase: 'finding-scanners' })
       await readProposal()
       error = undefined
@@ -209,7 +217,13 @@ export async function createProjectSite(repositoryRoot: string, options: Project
 
   return {
     async fetch(request) {
-      const route = `${request.method} ${pathInProject(new URL(request.url), options.mount)}`
+      const path = pathInProject(new URL(request.url), options.mount)
+      const route = `${request.method} ${path}`
+      if (access && !await access.canRead(repositoryRoot)) return new Response('Project access denied', { status: 403 })
+      if (request.method === 'POST' && access && !await access.canWrite(repositoryRoot)) return new Response('Write denied', { status: 403 })
+      if (['/plugins', '/restore', '/plugin-settings'].includes(path) && !await pluginsAllowed()) {
+        return new Response('Plugin management denied', { status: 403 })
+      }
       if (route === 'GET /startup-events') return progress.response()
       if (route === 'GET /ready') {
         await preparing
@@ -223,6 +237,7 @@ export async function createProjectSite(repositoryRoot: string, options: Project
       if (!initial.initialized) return preparing
       // The plugin check and the map are one piece of work, so a browser that waits for this site waits for both.
       preparing = (async () => {
+        if (!await pluginsAllowed()) return openMap(options.scan === true)
         const missing = (await pluginPresence(repositoryRoot)).filter(plugin => !plugin.present)
         if (missing.length) restore = restoreRows(missing)
         else await openMap(options.scan === true)

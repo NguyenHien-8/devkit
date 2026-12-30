@@ -149,7 +149,7 @@ async function directoryState(
  * during the read when Git holds a long lock in a checkout that is `onlyForReads`.
  *
  * `read` must list folders with `listMatchingFiles` or `listCompletely`, so that a save cannot hide its record. It gets a
- * function that says whether nothing changed since the start, not even by a save. Edits, the 1.x upgrade and requests that
+ * function that says whether nothing changed since the start, not even by a save. Edits and requests that
  * share a read need this stricter answer.
  */
 export async function readStableDirectories<T>(

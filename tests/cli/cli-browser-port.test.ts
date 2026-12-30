@@ -239,7 +239,7 @@ describe("browser command port selection", () => {
 		const product = join(workspace, "product");
 		await mkdir(product, { recursive: true });
 		await initializeFilesystemTestProject(new Core(product), "Product");
-		await writeFile(join(workspace, "devkit.config.yml"), "projects:\n  - ./product\n");
+		await writeFile(join(workspace, "devkit.config.yml"), "devkit_data_version: v2.2.0\nprojects:\n  - ./product\n");
 
 		// Standalone startup would migrate this enclosing project. The workspace owns only its listed roots.
 		const configPath = join(TEST_DIR, "devkit", "config.yml");
@@ -269,12 +269,12 @@ describe("browser command port selection", () => {
 	it("reports an unknown --project or an invalid projects list without opening a project", async () => {
 		const workspace = join(TEST_DIR, "workspace");
 		await mkdir(workspace);
-		await writeFile(join(workspace, "devkit.config.yml"), "projects: wrong\n");
+		await writeFile(join(workspace, "devkit.config.yml"), "devkit_data_version: v2.2.0\nprojects: wrong\n");
 		const invalid = await $`bun ${CLI_PATH} browser --port 0`.cwd(workspace).nothrow().quiet();
 		expect(invalid.exitCode).toBe(1);
 		expect(invalid.stderr.toString()).toContain("projects");
 
-		await writeFile(join(workspace, "devkit.config.yml"), "projects:\n  - ./product\n");
+		await writeFile(join(workspace, "devkit.config.yml"), "devkit_data_version: v2.2.0\nprojects:\n  - ./product\n");
 		const missing = await $`bun ${CLI_PATH} browser --project absent --port 0`.cwd(workspace).nothrow().quiet();
 		expect(missing.exitCode).toBe(1);
 	});

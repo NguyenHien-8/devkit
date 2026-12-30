@@ -36,11 +36,11 @@ export class TaskFileExistsError extends RecordRefusedError {
 	}
 }
 
-/** Deleting finished project history requires an explicit --force, including during an upgrade. */
+/** Deleting finished project history requires an explicit --force. */
 export class CompletedTaskDeleteProtectedError extends RecordRefusedError {
-	constructor(taskId: string, location = "devkit/completed/") {
+	constructor(taskId: string) {
 		super(
-			`Task ${taskId} is a completed record in ${location}. Pass --force to permanently delete completed project history.`,
+			`Task ${taskId} is a completed record in devkit/completed/. Pass --force to permanently delete completed project history.`,
 		);
 		this.name = "CompletedTaskDeleteProtectedError";
 	}

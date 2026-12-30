@@ -64,7 +64,7 @@ describe("Config commands", () => {
 		const path = core.filesystem.configFilePath;
 		await Bun.write(
 			path,
-			'project_name: "Comments"\nstatuses:\n  - To Do # Pending work\n  - Done\nlabels: []\n# Editor preference\ndefault_editor: "code" # Wait for edits\ndefault_editor: "vi"\nonStatusChange: "old command" # Status hook\nfilesystem_only: true\n',
+			'devkit_data_version: v2.2.0\nproject_name: "Comments"\nstatuses:\n  - To Do # Pending work\n  - Done\nlabels: []\n# Editor preference\ndefault_editor: "code" # Wait for edits\ndefault_editor: "vi"\nonStatusChange: "old command" # Status hook\nfilesystem_only: true\n',
 		);
 		const config = await core.filesystem.loadConfig();
 		if (!config) throw new Error("Expected the config");
@@ -103,7 +103,10 @@ describe("Config commands", () => {
 
 	it("preserves requested owned values when their shared YAML anchor changes", async () => {
 		const path = core.filesystem.configFilePath;
-		await Bun.write(path, "project_name: P\nstatuses: &workflow [To Do, Done]\nlabels: *workflow\n");
+		await Bun.write(
+			path,
+			"devkit_data_version: v2.2.0\nproject_name: P\nstatuses: &workflow [To Do, Done]\nlabels: *workflow\n",
+		);
 		core.filesystem.invalidateConfigCache();
 		const config = await core.filesystem.loadConfig();
 		if (!config) throw new Error("Expected the config");
@@ -118,7 +121,7 @@ describe("Config commands", () => {
 		const path = core.filesystem.configFilePath;
 		await Bun.write(
 			path,
-			'project_name: P\ndefault_editor: "code"\nrelease_tools:\n  default_editor: "tool-editor"\n  labels: [internal]\n  browser_hostname: remote.example\n',
+			'devkit_data_version: v2.2.0\nproject_name: P\ndefault_editor: "code"\nrelease_tools:\n  default_editor: "tool-editor"\n  labels: [internal]\n  browser_hostname: remote.example\n',
 		);
 		core.filesystem.invalidateConfigCache();
 		const config = await core.filesystem.loadConfig();
@@ -138,7 +141,8 @@ describe("Config commands", () => {
 
 	it("keeps settings when a UTF-8 config starts with a byte order mark", async () => {
 		const path = core.filesystem.configFilePath;
-		const source = "\uFEFFproject_name: P\nstatuses: [Queued, Done]\nlabels: [important]\ndefault_editor: code\n";
+		const source =
+			"\uFEFFdevkit_data_version: v2.2.0\nproject_name: P\nstatuses: [Queued, Done]\nlabels: [important]\ndefault_editor: code\n";
 		expect(core.filesystem.parseConfig(source).statuses).toEqual(["Queued", "Done"]);
 		await Bun.write(path, source);
 		core.filesystem.invalidateConfigCache();
@@ -160,7 +164,7 @@ describe("Config commands", () => {
 		const path = core.filesystem.configFilePath;
 		await Bun.write(
 			path,
-			`project_name: P\nstatuses: [To Do, Done]\nlabels: []\ndefault_editor: '${editor}' # My editor\n`,
+			`devkit_data_version: v2.2.0\nproject_name: P\nstatuses: [To Do, Done]\nlabels: []\ndefault_editor: '${editor}' # My editor\n`,
 		);
 		core.filesystem.invalidateConfigCache();
 		const config = await core.filesystem.loadConfig();
@@ -190,7 +194,7 @@ describe("Config commands", () => {
 	it("refuses an owned setting change that would change a preserved custom YAML reference", async () => {
 		const path = core.filesystem.configFilePath;
 		const original =
-			'project_name: "References"\nstatuses: &workflow [To Do, Done]\nlabels: []\ncustom_workflow: *workflow\n';
+			'devkit_data_version: v2.2.0\nproject_name: "References"\nstatuses: &workflow [To Do, Done]\nlabels: []\ncustom_workflow: *workflow\n';
 		await Bun.write(path, original);
 		const config = await core.filesystem.loadConfig();
 		if (!config) throw new Error("Expected the config");
@@ -468,10 +472,14 @@ describe("Config commands", () => {
 	});
 
 	it("rejects malformed manually written hostnames and wrong YAML types", () => {
-		expect(() => core.filesystem.parseConfig('project_name: P\nbrowser_hostname: "http://localhost"\n')).toThrow(
-			"hostname",
-		);
-		expect(() => core.filesystem.parseConfig("project_name: P\nbrowser_hostname: false\n")).toThrow("hostname");
+		expect(() =>
+			core.filesystem.parseConfig(
+				'devkit_data_version: v2.2.0\nproject_name: P\nbrowser_hostname: "http://localhost"\n',
+			),
+		).toThrow("hostname");
+		expect(() =>
+			core.filesystem.parseConfig("devkit_data_version: v2.2.0\nproject_name: P\nbrowser_hostname: false\n"),
+		).toThrow("hostname");
 	});
 
 	it("round-trips hideEmptyColumns through config get/set/list", async () => {
@@ -489,10 +497,10 @@ describe("Config commands", () => {
 
 	it("parses block-style YAML sequences identically to inline arrays for list keys", () => {
 		const inline = core.filesystem.parseConfig(
-			'project_name: "P"\nstatuses: ["To Do", "Done"]\nlabels: ["a", "b"]\ntypes: ["bug", "epic"]\npriorities: ["Critical", "Low"]\n',
+			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: ["To Do", "Done"]\nlabels: ["a", "b"]\ntypes: ["bug", "epic"]\npriorities: ["Critical", "Low"]\n',
 		);
 		const block = core.filesystem.parseConfig(
-			'project_name: "P"\nstatuses:\n  - To Do\n  - Done\nlabels:\n  - a\n  - b\ntypes:\n  - bug\n  - epic\npriorities:\n  - Critical\n  - Low\n',
+			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses:\n  - To Do\n  - Done\nlabels:\n  - a\n  - b\ntypes:\n  - bug\n  - epic\npriorities:\n  - Critical\n  - Low\n',
 		);
 
 		expect(block.statuses).toEqual(inline.statuses);
@@ -503,7 +511,9 @@ describe("Config commands", () => {
 	});
 
 	it("preserves commas inside quoted list values", () => {
-		const config = core.filesystem.parseConfig('project_name: "P"\npriorities: ["Very High, Almost", "Low"]\n');
+		const config = core.filesystem.parseConfig(
+			'devkit_data_version: v2.2.0\nproject_name: "P"\npriorities: ["Very High, Almost", "Low"]\n',
+		);
 		expect(config.priorities).toEqual(["Very High, Almost", "Low"]);
 	});
 
@@ -686,57 +696,76 @@ describe("Config commands", () => {
 
 	it("still accepts the value shapes a list key legitimately has", () => {
 		// Strictness must not reach an explicitly empty value, a legacy single assignee name, or a list.
-		expect(core.filesystem.parseConfig('project_name: "P"\nstatuses:\n').statuses).toEqual([...DEFAULT_STATUSES]);
-		expect(core.filesystem.parseConfig('project_name: "P"\nstatuses: []\n').statuses).toEqual([]);
-		expect(core.filesystem.parseConfig('project_name: "P"\nlabels:\n').labels).toEqual([]);
-		expect(core.filesystem.parseConfig('project_name: "P"\ndefault_assignee: "@alex"\n').defaultAssignee).toEqual([
-			"@alex",
-		]);
-		expect(core.filesystem.parseConfig('project_name: "P"\ndefault_assignee:\n').defaultAssignee).toEqual([]);
-		expect(core.filesystem.parseConfig('project_name: "P"\ndefault_assignee:\n  - "@a"\n').defaultAssignee).toEqual([
-			"@a",
-		]);
+		expect(core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses:\n').statuses).toEqual(
+			[...DEFAULT_STATUSES],
+		);
+		expect(
+			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: []\n').statuses,
+		).toEqual([]);
+		expect(core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nlabels:\n').labels).toEqual([]);
+		expect(
+			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_assignee: "@alex"\n')
+				.defaultAssignee,
+		).toEqual(["@alex"]);
+		expect(
+			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_assignee:\n')
+				.defaultAssignee,
+		).toEqual([]);
+		expect(
+			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_assignee:\n  - "@a"\n')
+				.defaultAssignee,
+		).toEqual(["@a"]);
 		// Numbers inside a list are still coerced to their written form rather than rejected.
-		expect(core.filesystem.parseConfig('project_name: "P"\nstatuses: [1, 2]\n').statuses).toEqual(["1", "2"]);
+		expect(
+			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: [1, 2]\n').statuses,
+		).toEqual(["1", "2"]);
 	});
 
 	it("keeps a malformed list value from changing how another list key reads", () => {
 		// The commas inside the quoted labels are only safe when labels is parsed as YAML; the
 		// malformed statuses value must be reported instead of downgrading labels to a text split.
-		expect(() => core.filesystem.parseConfig('project_name: "P"\nstatuses: ["To Do]\nlabels: ["a, b", "c"]\n')).toThrow(
-			'invalid value for "statuses"',
-		);
-		expect(core.filesystem.parseConfig('project_name: "P"\nlabels: ["a, b", "c"]\n').labels).toEqual(["a, b", "c"]);
+		expect(() =>
+			core.filesystem.parseConfig(
+				'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: ["To Do]\nlabels: ["a, b", "c"]\n',
+			),
+		).toThrow('invalid value for "statuses"');
+		expect(
+			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nlabels: ["a, b", "c"]\n').labels,
+		).toEqual(["a, b", "c"]);
 	});
 
 	it("reads the root config key, not an indented look-alike inside another key's value", () => {
 		const nested = core.filesystem.parseConfig(
-			'project_name: "P"\nstatuses: [top]\nmeta_thing:\n  statuses: [nested1, nested2]\n',
+			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: [top]\nmeta_thing:\n  statuses: [nested1, nested2]\n',
 		);
 		expect(nested.statuses).toEqual(["top"]);
 
 		const blockScalar = core.filesystem.parseConfig(
-			'project_name: "P"\nstatuses: [real]\nnotes_thing: |\n  statuses: [fake]\n',
+			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: [real]\nnotes_thing: |\n  statuses: [fake]\n',
 		);
 		expect(blockScalar.statuses).toEqual(["real"]);
 
 		const blockSequence = core.filesystem.parseConfig(
-			'project_name: "P"\nstatuses:\n  - Top\nmeta_thing:\n  statuses: [nested]\n',
+			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses:\n  - Top\nmeta_thing:\n  statuses: [nested]\n',
 		);
 		expect(blockSequence.statuses).toEqual(["Top"]);
-		expect(core.filesystem.parseConfig('project_name: "P"\nstatuses:\n- "a: b"\n- Done\n').statuses).toEqual([
-			"a: b",
-			"Done",
-		]);
+		expect(
+			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses:\n- "a: b"\n- Done\n')
+				.statuses,
+		).toEqual(["a: b", "Done"]);
 	});
 
 	it("fails strictly on malformed YAML anywhere in config.yml, naming the offending key", () => {
 		for (const unreadKey of ["custom-setting", "my.setting", "2fa"]) {
 			expect(() =>
-				core.filesystem.parseConfig(`project_name: "P"\nstatuses: [Queued, Done]\n${unreadKey}: ["bad]\n`),
+				core.filesystem.parseConfig(
+					`devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: [Queued, Done]\n${unreadKey}: ["bad]\n`,
+				),
 			).toThrow(`invalid value for "${unreadKey}"`);
 		}
-		expect(() => core.filesystem.parseConfig('project_name: "P"\n\tstatuses: ["tabbed"]\n')).toThrow("not valid YAML");
+		expect(() =>
+			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\n\tstatuses: ["tabbed"]\n'),
+		).toThrow("not valid YAML");
 	});
 
 	it("reports a rejected config value without half-applying a draft or milestone mutation", async () => {
@@ -772,18 +801,20 @@ describe("Config commands", () => {
 		// An alias only has meaning in document context, so a list value that uses one must still
 		// resolve even though each key's own block is what gets parsed.
 		const shared = core.filesystem.parseConfig(
-			'project_name: "P"\nstatuses: &workflow [To Do, Done]\nlabels: *workflow\n',
+			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: &workflow [To Do, Done]\nlabels: *workflow\n',
 		);
 		expect(shared.statuses).toEqual(["To Do", "Done"]);
 		expect(shared.labels).toEqual(["To Do", "Done"]);
 
-		const scalarAnchor = core.filesystem.parseConfig('project_name: "P"\ndefault_status: &s "To Do"\nstatuses: [*s]\n');
+		const scalarAnchor = core.filesystem.parseConfig(
+			'devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_status: &s "To Do"\nstatuses: [*s]\n',
+		);
 		expect(scalarAnchor.statuses).toEqual(["To Do"]);
 
 		// Document context must not rescue a value that is genuinely malformed.
-		expect(() => core.filesystem.parseConfig('project_name: "P"\nstatuses: ["To Do]\n')).toThrow(
-			'invalid value for "statuses"',
-		);
+		expect(() =>
+			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: ["To Do]\n'),
+		).toThrow('invalid value for "statuses"');
 	});
 
 	it("exits non-zero with the config error at every entry point that reads config", async () => {

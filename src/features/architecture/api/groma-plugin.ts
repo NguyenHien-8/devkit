@@ -1,7 +1,7 @@
 import { realpath } from "node:fs/promises";
-import { resolve } from "node:path";
 import type { Site } from "@devkit/architecture";
 import { EMPTY_WORK_SOURCE, type WorkSource } from "@devkit/work-source";
+import { scanSource } from "../../../../shared/external-storage.ts";
 import type { BrowserProject } from "../../../app/api/project.ts";
 import type { WorkspaceProject } from "../../../infrastructure/storage/workspace.ts";
 import { getVersion } from "../../../infrastructure/system/version.ts";
@@ -54,7 +54,7 @@ export class GromaPluginHost {
 		if (!idsByRoot.size) return {};
 
 		const { listProjects } = await import("@devkit/architecture");
-		const registry = await architectureRegistry(this.rootDir, this.workspace?.());
+		const registry = await this.registry();
 		const workspace = await listProjects(this.rootDir, registry);
 		let mountKey: string | undefined;
 		let onMap = workspace;
@@ -90,25 +90,46 @@ export class GromaPluginHost {
 	}
 	private async resolveProjectForRoot(rawRoot: string | null): Promise<BrowserProject | null> {
 		if (!rawRoot) return null;
-		const wanted = await realpath(rawRoot).catch(() => resolve(rawRoot));
+		const wanted = await realpath(rawRoot).catch(() => null);
+		if (!wanted) return null;
 		for (const project of this.getProjects()) {
-			const candidate = await realpath(project.core.filesystem.rootDir).catch(() =>
-				resolve(project.core.filesystem.rootDir),
-			);
-			if (candidate === wanted) return project;
+			if ((await realpath(project.core.filesystem.rootDir).catch(() => null)) === wanted) return project;
 		}
 		return null;
 	}
+
+	// A standalone browser has exactly one project. Model paths never extend its registry.
+	private async registry() {
+		return architectureRegistry(this.rootDir, this.workspace?.() ?? []);
+	}
+
+	private readonly registered = async (root: string) => Boolean(await this.resolveProjectForRoot(root));
+	private readonly canRead = async (root: string) => {
+		// A workspace without its own records can still display the combined map.
+		if (this.workspace?.() && root === this.rootDir) return true;
+		return this.registered(root);
+	};
+	private readonly sourceAvailable = async (root: string) => {
+		try {
+			scanSource(root);
+			return true;
+		} catch {
+			return false;
+		}
+	};
 
 	private async openSite() {
 		const { createWebSiteRouter } = await import("@devkit/architecture");
 		try {
 			const router = await createWebSiteRouter(this.rootDir, {
 				basePath: this.basePath,
-				registry: await architectureRegistry(this.rootDir, this.workspace?.()),
+				registry: await this.registry(),
 				themeFiles: this.options.themeFiles,
 				scan: this.options.scan !== false,
-				canScan: async (root) => Boolean(await this.resolveProjectForRoot(root)),
+				canRead: this.canRead,
+				canWrite: this.registered,
+				canScan: this.sourceAvailable,
+				canManagePlugins: this.sourceAvailable,
 				workSourceFor: (root) => this.workSourceFor(root),
 			});
 			void router.open();
@@ -119,6 +140,10 @@ export class GromaPluginHost {
 		}
 	}
 	async handleRequest(req: Request, disableTimeout?: (req: Request) => void): Promise<Response> {
+		if (!(await this.canRead(this.rootDir))) {
+			await this.stop();
+			return new Response("Project access denied", { status: 403 });
+		}
 		const incoming = new URL(req.url);
 		const suffix = incoming.pathname.slice(this.basePath.length);
 		if (suffix.startsWith("//") || suffix.includes("\\")) {

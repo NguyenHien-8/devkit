@@ -1155,7 +1155,7 @@ export interface UnmarkedSectionPlan {
 	rewrittenBody?: string;
 }
 
-type MigratableSectionDef =
+type RepairableSectionDef =
 	| { kind: "structured"; key: StructuredSectionKey; title: string }
 	| {
 			kind: "checklist";
@@ -1164,7 +1164,7 @@ type MigratableSectionDef =
 			definition: ChecklistSectionDefinition;
 	  };
 
-const MIGRATABLE_SECTION_DEFS = new Map<string, MigratableSectionDef>([
+const REPAIRABLE_SECTION_DEFS = new Map<string, RepairableSectionDef>([
 	["description", { kind: "structured", key: "description", title: SECTION_CONFIG.description.title }],
 	[
 		"implementation plan",
@@ -1263,7 +1263,7 @@ function evaluateUnmarkedSection(
 	src: string,
 	heading: { start: number; end: number; title: string },
 	nextHeading: { start: number; end: number; title: string } | undefined,
-	spec: MigratableSectionDef,
+	spec: RepairableSectionDef,
 	markedBlocks: Array<{ key: string; start: number; end: number }>,
 	markedKeys: Set<string>,
 	unmarkedCounts: Map<string, number>,
@@ -1382,8 +1382,8 @@ function evaluateUnmarkedSection(
  * Inspects a task or draft Markdown body for top-level DevKit headings that lack
  * explicit BEGIN/END markers. Fenced examples and custom headings stay untouched.
  */
-export function planUnmarkedTaskSectionMigration(body: string): UnmarkedSectionPlan {
-	const { text: src, useCRLF } = normalizeToLF(body);
+export function planUnmarkedTaskSectionRepair(body: string): UnmarkedSectionPlan {
+	const { text: src } = normalizeToLF(body);
 	const markedBlocks = collectMarkedBlockSpans(src);
 	const markedKeys = new Set(markedBlocks.map((block) => block.key));
 	const headings = scanTopLevelH2Headings(src, markedBlocks);
@@ -1391,7 +1391,7 @@ export function planUnmarkedTaskSectionMigration(body: string): UnmarkedSectionP
 
 	for (const heading of headings) {
 		if (markedBlocks.some((block) => block.start === heading.start)) continue;
-		const spec = MIGRATABLE_SECTION_DEFS.get(heading.title.toLowerCase());
+		const spec = REPAIRABLE_SECTION_DEFS.get(heading.title.toLowerCase());
 		if (!spec) continue;
 		unmarkedCounts.set(spec.key, (unmarkedCounts.get(spec.key) ?? 0) + 1);
 	}
@@ -1401,7 +1401,7 @@ export function planUnmarkedTaskSectionMigration(body: string): UnmarkedSectionP
 	for (let index = 0; index < headings.length; index += 1) {
 		const heading = headings[index];
 		if (!heading || markedBlocks.some((block) => block.start === heading.start)) continue;
-		const spec = MIGRATABLE_SECTION_DEFS.get(heading.title.toLowerCase());
+		const spec = REPAIRABLE_SECTION_DEFS.get(heading.title.toLowerCase());
 		if (!spec) continue;
 		const evaluated = evaluateUnmarkedSection(
 			src,
@@ -1418,11 +1418,25 @@ export function planUnmarkedTaskSectionMigration(body: string): UnmarkedSectionP
 
 	let rewrittenBody: string | undefined;
 	if (edits.length > 0) {
-		let next = src;
-		for (const edit of edits.sort((left, right) => right.start - left.start)) {
-			next = `${next.slice(0, edit.start)}${edit.text}${next.slice(edit.end)}`;
+		// Edits are in heading order and use LF offsets. Copy untouched spans from the original,
+		// including their exact line endings, even when the file mixes CRLF and LF.
+		let cursor = 0;
+		let removed = 0;
+		const originalOffset = (offset: number) => {
+			while (cursor < offset + removed) {
+				if (body[cursor] === "\r" && body[cursor + 1] === "\n") removed++;
+				cursor++;
+			}
+			return cursor;
+		};
+		const parts: string[] = [];
+		for (const edit of edits) {
+			const previous = cursor;
+			const start = originalOffset(edit.start);
+			const end = originalOffset(edit.end);
+			parts.push(body.slice(previous, start), restoreLineEndings(edit.text, body.slice(start, end).includes("\r\n")));
 		}
-		rewrittenBody = restoreLineEndings(next, useCRLF);
+		rewrittenBody = parts.join("") + body.slice(cursor);
 	}
 
 	return {
@@ -1844,7 +1858,7 @@ export function stripDecisionSectionMarkers(content: string): string {
 	return result;
 }
 
-/** Migrate legacy sections in place, then replace only named bodies. All outside source stays byte-for-byte. */
+/** Mark unambiguous sections in place, then replace only named bodies. All outside source stays byte-for-byte. */
 export function updateDecisionSections(
 	content: string,
 	updates: Partial<Record<DecisionSectionKey, string>>,

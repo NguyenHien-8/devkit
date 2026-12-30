@@ -332,7 +332,7 @@ describe("DevKit 2.0 CLI docs, decisions, task governance, and workspace mobilit
 		await mkdir(join(workspaceDir, "devkit"), { recursive: true });
 		await writeFile(
 			join(workspaceDir, "devkit", "config.yml"),
-			'project_name: "Commerce Workspace"\nprojects:\n  - ./shop-fe\n  - ./shop-be\n',
+			'devkit_data_version: v2.2.0\nproject_name: "Commerce Workspace"\nprojects:\n  - ./shop-fe\n  - ./shop-be\n',
 		);
 
 		const wsCore = await openWorkspaceRecords(workspaceDir);

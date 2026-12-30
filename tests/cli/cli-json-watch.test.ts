@@ -168,7 +168,7 @@ describe("CLI JSON watch", () => {
 		const writeConfig = (children: string[]) =>
 			writeFile(
 				core.fs.configFilePath,
-				`project_name: Root\nfilesystem_only: true\nprojects:\n${children.map((id) => `  - ./${id}`).join("\n")}\n`,
+				`devkit_data_version: v2.2.0\nproject_name: Root\nfilesystem_only: true\nprojects:\n${children.map((id) => `  - ./${id}`).join("\n")}\n`,
 			);
 		await writeConfig(["one"]);
 		const watch = startWatch();

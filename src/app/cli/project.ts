@@ -23,7 +23,7 @@ export const PROJECT_SELECTION_REQUIRED =
 
 /**
  * Resolves the DevKit project root from the current working directory.
- * Walks up the directory tree to find devkit/ or devkit.json, with git root fallback.
+ * Walks up the directory tree to find a DevKit configuration, with git root fallback.
  * Exits with error message if no DevKit project is found.
  */
 export async function requireProjectRoot(): Promise<string> {

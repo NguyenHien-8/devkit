@@ -71,6 +71,7 @@ describe("config watcher", () => {
 			.replace("check_active_branches: true", "check_active_branches: false");
 		const unusableContents = [
 			[
+				"devkit_data_version: v2.2.0",
 				'project_name: "Partial"',
 				"statuses: [",
 				"labels: []",
@@ -80,6 +81,7 @@ describe("config watcher", () => {
 				"",
 			].join("\n"),
 			[
+				"devkit_data_version: v2.2.0",
 				'project_name: ""',
 				'statuses: ["To Do", "Done"]',
 				'labels: ["web"]',
@@ -89,6 +91,7 @@ describe("config watcher", () => {
 				"",
 			].join("\n"),
 			[
+				"devkit_data_version: v2.2.0",
 				'project_name: "Malformed boolean"',
 				'statuses: ["To Do", "Done"]',
 				'labels: ["web"]',
@@ -98,6 +101,7 @@ describe("config watcher", () => {
 				"",
 			].join("\n"),
 			[
+				"devkit_data_version: v2.2.0",
 				'project_name: "Malformed active days"',
 				'statuses: ["To Do", "Done"]',
 				'labels: ["web"]',
@@ -108,6 +112,7 @@ describe("config watcher", () => {
 				"",
 			].join("\n"),
 			[
+				"devkit_data_version: v2.2.0",
 				'project_name: "Malformed task prefix"',
 				'statuses: ["To Do", "Done"]',
 				'labels: ["web"]',
@@ -188,6 +193,7 @@ describe("config watcher", () => {
 	it("retains the cached defaultAssignee while an inline edit is not a usable assignee value", async () => {
 		await core.filesystem.saveConfig({ ...initialConfig, defaultAssignee: ["@alice"] });
 		const baseLines = [
+			"devkit_data_version: v2.2.0",
 			'project_name: "Config watcher"',
 			'statuses: ["To Do", "Done"]',
 			'labels: ["web"]',
@@ -271,6 +277,7 @@ describe("config watcher", () => {
 		const rootDir = createUniqueTestDir("config-watcher-root");
 		const rootConfigPath = join(rootDir, "devkit.config.yml");
 		const candidateContent = [
+			"devkit_data_version: v2.2.0",
 			'project_name: "Candidate"',
 			'devkit_directory: "custom/a"',
 			'statuses: ["To Do", "Done"]',
@@ -280,12 +287,14 @@ describe("config watcher", () => {
 			"",
 		].join("\n");
 		const interveningInvalidContent = [
+			"devkit_data_version: v2.2.0",
 			'project_name: ""',
 			'devkit_directory: "custom/b"',
 			"check_active_branches: false",
 			"",
 		].join("\n");
 		const sparseRootContent = [
+			"devkit_data_version: v2.2.0",
 			'project_name: "Sparse root"',
 			'statuses: ["To Do", "Done"]',
 			"labels: []",
@@ -294,6 +303,7 @@ describe("config watcher", () => {
 			"",
 		].join("\n");
 		const invalidPointerContent = [
+			"devkit_data_version: v2.2.0",
 			'project_name: "Broken pointer"',
 			'devkit_directory: "../escape"',
 			'statuses: ["To Do", "Done"]',
@@ -303,6 +313,7 @@ describe("config watcher", () => {
 			"",
 		].join("\n");
 		const malformedPointerContent = [
+			"devkit_data_version: v2.2.0",
 			'project_name: "Malformed pointer"',
 			'devkit_directory "devkit"',
 			'statuses: ["To Do", "Done"]',
@@ -460,7 +471,7 @@ describe("config watcher", () => {
 		});
 
 		try {
-			await replaceConfigFile('project_name: "Sparse config"\ntask_prefix: "SPARSE"\n');
+			await replaceConfigFile('devkit_data_version: v2.2.0\nproject_name: "Sparse config"\ntask_prefix: "SPARSE"\n');
 			const config = await withTimeout(publishedConfig, "sparse config callback");
 			expect(config.projectName).toBe("Sparse config");
 			expect(config.prefixes?.task).toBe("SPARSE");

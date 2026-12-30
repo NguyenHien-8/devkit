@@ -6,7 +6,6 @@ import { normalizeProjectDevKitDirectory } from "../infrastructure/storage/devki
 import { normalizeBrowserHostname } from "../shared/browser-host.ts";
 import { DEFAULT_INIT_CONFIG, DEVKIT_DATA_VERSION } from "../shared/constants/index.ts";
 import type { Core } from "./devkit.ts";
-import { isProjectDataCurrent } from "./upgrade-v1.ts";
 
 /** At a filesystem root the folder name is empty, so the user must supply one. */
 export function defaultProjectName(folder: string, config?: DevKitConfig | null): string {
@@ -94,7 +93,7 @@ export async function initializeProject(
 		...baseConfig,
 		...(existingConfig ?? {}),
 		projectName,
-		dataVersion: isProjectDataCurrent(existingConfig) ? existingConfig?.dataVersion : DEVKIT_DATA_VERSION,
+		dataVersion: DEVKIT_DATA_VERSION,
 		filesystemOnly: effectiveFilesystemOnly || d.filesystemOnly,
 		autoCommit: normalizedAdvancedConfig.autoCommit ?? existingConfig?.autoCommit ?? d.autoCommit,
 		remoteOperations:

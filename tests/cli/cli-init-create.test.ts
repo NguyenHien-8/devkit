@@ -465,7 +465,10 @@ describe("CLI Integration", () => {
 			await $`bun ${CLI_PATH} init Shop --defaults --no-git`.cwd(project).quiet();
 
 			await mkdir(join(workspace, "devkit"), { recursive: true });
-			await Bun.write(join(workspace, "devkit", "config.yml"), "project_name: Platform\nprojects:\n  - ./api\n");
+			await Bun.write(
+				join(workspace, "devkit", "config.yml"),
+				"devkit_data_version: v2.2.0\nproject_name: Platform\nprojects:\n  - ./api\n",
+			);
 			// Proves the folder is a workspace root: other commands refuse to run there without --project.
 			const workspaceCommand = await $`bun ${CLI_PATH} task create x`.cwd(workspace).nothrow().quiet();
 			expect(workspaceCommand.stderr.toString()).toContain("Choose a project with --project");

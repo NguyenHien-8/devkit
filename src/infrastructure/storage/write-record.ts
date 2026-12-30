@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { moveWithoutReplacing } from "../../features/tasks/domain/archived-task-move.ts";
-import { assertRevision, getRevision } from "../../shared/revision.ts";
+import { assertRevision, getRevision, RecordChangedError } from "../../shared/revision.ts";
 import { replaceRecordFile } from "./replace-record.ts";
 
-type RecordSource = { path: string; record: string; revision: string; stripBom?: boolean };
+type RecordSource = { path: string; record: string } & ({ revision: string; stripBom?: boolean } | { bytes: Buffer });
 
 // Transitions can supply content without an original path. They must still claim a new file.
 export function recordSource(
@@ -88,6 +88,10 @@ export async function writeRecordFile(
 		// Check the version used to prepare the edit, even if Windows captured newer metadata.
 		const verifyCurrent = async (path: string) => {
 			await verifyCheckout();
+			if ("bytes" in previous) {
+				if (!(await readFile(path)).equals(previous.bytes)) throw new RecordChangedError(previous.record);
+				return;
+			}
 			// Task, draft and milestone readers use Bun.file().text(), which strips a UTF-8 BOM.
 			const text = previous.stripBom ? await Bun.file(path).text() : await readFile(path, "utf8");
 			assertRevision(previous.record, getRevision(text), previous.revision);
