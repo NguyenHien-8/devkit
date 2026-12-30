@@ -36,7 +36,7 @@ function createTask(filePath?: string): Task {
 
 function createCore(repositoryPath: string | null, githubUrl: string | null = null): Core {
 	return {
-		filesystem: { rootDir: "/workspace/repo" },
+		fs: { rootDir: "/workspace/repo" },
 		git: {
 			getRepositoryRelativePath: async () => repositoryPath,
 			getGitHubFileUrl: async () => githubUrl,

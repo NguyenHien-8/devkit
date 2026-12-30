@@ -1,7 +1,6 @@
 import { CommentsManager, extractStructuredSection } from "../../../infrastructure/markdown/structured-sections.ts";
 import { firstSummaryLine } from "../../overview/domain/overview.ts";
 import type { DuplicateGroup } from "../../records/domain/duplicate-detection.ts";
-import type { StatisticsSnapshot } from "../../statistics/domain/statistics-model.ts";
 import { hasUncheckedItems } from "../domain/task-completion.ts";
 import { getAcceptanceCriteriaProgressCounts, type TaskListItem } from "../domain/task-detail.ts";
 import { newestOpenQuestion } from "../domain/task-questions.ts";
@@ -46,20 +45,6 @@ export function taskRow(task: Task & Partial<TaskListItem>) {
 			completionLine: firstSummaryLine(summary) || undefined,
 		},
 	} satisfies Task & Partial<TaskListItem>;
-}
-
-/** Statistics name a few tasks in their recent-activity and project-health lists. */
-export function statisticsWithTaskRows(snapshot: StatisticsSnapshot) {
-	const { recentActivity, projectHealth } = snapshot;
-	return {
-		...snapshot,
-		recentActivity: { created: recentActivity.created.map(taskRow), updated: recentActivity.updated.map(taskRow) },
-		projectHealth: {
-			...projectHealth,
-			staleTasks: projectHealth.staleTasks.map(taskRow),
-			blockedTasks: projectHealth.blockedTasks.map(taskRow),
-		},
-	};
 }
 
 /** A duplicate-ID group lists every task that claims the same ID. */

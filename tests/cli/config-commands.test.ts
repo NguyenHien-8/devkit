@@ -38,7 +38,7 @@ describe("Config commands", () => {
 	}
 
 	it("config set preserves custom values and comments while changing one setting", async () => {
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		const before = await Bun.file(path).text();
 		await Bun.write(
 			path,
@@ -61,14 +61,14 @@ describe("Config commands", () => {
 	});
 
 	it("keeps comments when replacing or clearing known settings", async () => {
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		await Bun.write(
 			path,
 			'devkit_data_version: v2.2.0\nproject_name: "Comments"\nstatuses:\n  - To Do # Pending work\n  - Done\nlabels: []\n# Editor preference\ndefault_editor: "code" # Wait for edits\ndefault_editor: "vi"\nonStatusChange: "old command" # Status hook\nfilesystem_only: true\n',
 		);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the config");
-		await core.filesystem.saveConfig({
+		await core.fs.saveConfig({
 			...config,
 			statuses: ["To Do", "Review", "Done"],
 			defaultEditor: undefined,
@@ -76,8 +76,8 @@ describe("Config commands", () => {
 			filesystemOnly: false,
 		});
 		const saved = await Bun.file(path).text();
-		core.filesystem.invalidateConfigCache();
-		const reloaded = await core.filesystem.loadConfig();
+		core.fs.invalidateConfigCache();
+		const reloaded = await core.fs.loadConfig();
 		expect(reloaded?.defaultEditor).toBeUndefined();
 		expect(reloaded?.onStatusChange).toBe("new command");
 		expect(reloaded?.filesystemOnly).toBe(false);
@@ -87,48 +87,48 @@ describe("Config commands", () => {
 	});
 
 	it("reads saved booleans with comments and escaped command strings from disk", async () => {
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		await appendFile(path, "auto_open_browser: false # Browser preference\n");
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the config");
 		const defaultEditor = 'C:\\Tools\\Editor.exe --wait "file name"';
 		const onStatusChange = 'echo "done"';
-		await core.filesystem.saveConfig({ ...config, autoOpenBrowser: true, defaultEditor, onStatusChange });
-		core.filesystem.invalidateConfigCache();
-		const reloaded = await core.filesystem.loadConfig();
+		await core.fs.saveConfig({ ...config, autoOpenBrowser: true, defaultEditor, onStatusChange });
+		core.fs.invalidateConfigCache();
+		const reloaded = await core.fs.loadConfig();
 		expect(reloaded?.autoOpenBrowser).toBe(true);
 		expect(reloaded?.defaultEditor).toBe(defaultEditor);
 		expect(reloaded?.onStatusChange).toBe(onStatusChange);
 	});
 
 	it("preserves requested owned values when their shared YAML anchor changes", async () => {
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		await Bun.write(
 			path,
 			"devkit_data_version: v2.2.0\nproject_name: P\nstatuses: &workflow [To Do, Done]\nlabels: *workflow\n",
 		);
-		core.filesystem.invalidateConfigCache();
-		const config = await core.filesystem.loadConfig();
+		core.fs.invalidateConfigCache();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the config");
-		await core.filesystem.saveConfig({ ...config, statuses: ["To Do", "Review", "Done"] });
-		core.filesystem.invalidateConfigCache();
-		const reloaded = await core.filesystem.loadConfig();
+		await core.fs.saveConfig({ ...config, statuses: ["To Do", "Review", "Done"] });
+		core.fs.invalidateConfigCache();
+		const reloaded = await core.fs.loadConfig();
 		expect(reloaded?.statuses).toEqual(["To Do", "Review", "Done"]);
 		expect(reloaded?.labels).toEqual(["To Do", "Done"]);
 	});
 
 	it("does not revive cleared settings from preserved nested metadata", async () => {
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		await Bun.write(
 			path,
 			'devkit_data_version: v2.2.0\nproject_name: P\ndefault_editor: "code"\nrelease_tools:\n  default_editor: "tool-editor"\n  labels: [internal]\n  browser_hostname: remote.example\n',
 		);
-		core.filesystem.invalidateConfigCache();
-		const config = await core.filesystem.loadConfig();
+		core.fs.invalidateConfigCache();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the config");
-		await core.filesystem.saveConfig({ ...config, defaultEditor: undefined });
-		core.filesystem.invalidateConfigCache();
-		const reloaded = await core.filesystem.loadConfig();
+		await core.fs.saveConfig({ ...config, defaultEditor: undefined });
+		core.fs.invalidateConfigCache();
+		const reloaded = await core.fs.loadConfig();
 		expect(reloaded?.defaultEditor).toBeUndefined();
 		expect(reloaded?.labels).toEqual([]);
 		expect(reloaded?.browserHostname).toBeUndefined();
@@ -140,20 +140,20 @@ describe("Config commands", () => {
 	});
 
 	it("keeps settings when a UTF-8 config starts with a byte order mark", async () => {
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		const source =
 			"\uFEFFdevkit_data_version: v2.2.0\nproject_name: P\nstatuses: [Queued, Done]\nlabels: [important]\ndefault_editor: code\n";
-		expect(core.filesystem.parseConfig(source).statuses).toEqual(["Queued", "Done"]);
+		expect(core.fs.parseConfig(source).statuses).toEqual(["Queued", "Done"]);
 		await Bun.write(path, source);
-		core.filesystem.invalidateConfigCache();
-		const config = await core.filesystem.loadConfig();
+		core.fs.invalidateConfigCache();
+		const config = await core.fs.loadConfig();
 		expect(config?.statuses).toEqual(["Queued", "Done"]);
 		expect(config?.labels).toEqual(["important"]);
 		expect(config?.defaultEditor).toBe("code");
 		if (!config) throw new Error("Expected the config");
-		await core.filesystem.saveConfig({ ...config, maxColumnWidth: 25 });
-		core.filesystem.invalidateConfigCache();
-		const reloaded = await core.filesystem.loadConfig();
+		await core.fs.saveConfig({ ...config, maxColumnWidth: 25 });
+		core.fs.invalidateConfigCache();
+		const reloaded = await core.fs.loadConfig();
 		expect(reloaded?.statuses).toEqual(config.statuses);
 		expect(reloaded?.labels).toEqual(config.labels);
 		expect(reloaded?.defaultEditor).toBe("code");
@@ -161,27 +161,27 @@ describe("Config commands", () => {
 
 	it("preserves a single-quoted Windows editor path across an unrelated save", async () => {
 		const editor = String.raw`C:\tools\nvim\bin\nvim.exe`;
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		await Bun.write(
 			path,
 			`devkit_data_version: v2.2.0\nproject_name: P\nstatuses: [To Do, Done]\nlabels: []\ndefault_editor: '${editor}' # My editor\n`,
 		);
-		core.filesystem.invalidateConfigCache();
-		const config = await core.filesystem.loadConfig();
+		core.fs.invalidateConfigCache();
+		const config = await core.fs.loadConfig();
 		expect(config?.defaultEditor).toBe(editor);
 		if (!config) throw new Error("Expected the config");
-		await core.filesystem.saveConfig({ ...config, maxColumnWidth: 25 });
-		core.filesystem.invalidateConfigCache();
-		expect((await core.filesystem.loadConfig())?.defaultEditor).toBe(editor);
+		await core.fs.saveConfig({ ...config, maxColumnWidth: 25 });
+		core.fs.invalidateConfigCache();
+		expect((await core.fs.loadConfig())?.defaultEditor).toBe(editor);
 		expect(await Bun.file(path).text()).toContain("# My editor");
 	});
 
 	it("preserves custom keys with names inherited by JavaScript objects", async () => {
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		await appendFile(path, 'constructor: "build"\ntoString: "display"\n__proto__: "prototype"\n');
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the config");
-		await core.filesystem.saveConfig({ ...config, maxColumnWidth: 25 });
+		await core.fs.saveConfig({ ...config, maxColumnWidth: 25 });
 		const parsed = Bun.YAML.parse(await Bun.file(path).text()) as Record<string, unknown>;
 		for (const [key, value] of Object.entries({
 			constructor: "build",
@@ -192,39 +192,37 @@ describe("Config commands", () => {
 	});
 
 	it("refuses an owned setting change that would change a preserved custom YAML reference", async () => {
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		const original =
 			'devkit_data_version: v2.2.0\nproject_name: "References"\nstatuses: &workflow [To Do, Done]\nlabels: []\ncustom_workflow: *workflow\n';
 		await Bun.write(path, original);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the config");
-		await expect(core.filesystem.saveConfig({ ...config, statuses: ["To Do", "Review", "Done"] })).rejects.toThrow(
+		await expect(core.fs.saveConfig({ ...config, statuses: ["To Do", "Review", "Done"] })).rejects.toThrow(
 			"Cannot save config",
 		);
 		expect(await Bun.file(path).text()).toBe(original);
 	});
 
 	it("refuses to remove an owned anchor still used by custom metadata", async () => {
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		const original = `${await Bun.file(path).text()}default_editor: &editor "code"\ncustom_editor: *editor\n`;
 		await Bun.write(path, original);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the config");
-		await expect(core.filesystem.saveConfig({ ...config, defaultEditor: undefined })).rejects.toThrow(
-			"Cannot save config",
-		);
+		await expect(core.fs.saveConfig({ ...config, defaultEditor: undefined })).rejects.toThrow("Cannot save config");
 		expect(await Bun.file(path).text()).toBe(original);
 	});
 
 	it("rejects loading or saving config when custom YAML is malformed", async () => {
-		const path = core.filesystem.configFilePath;
-		const loaded = await core.filesystem.loadConfig();
+		const path = core.fs.configFilePath;
+		const loaded = await core.fs.loadConfig();
 		if (!loaded) throw new Error("Expected initial config");
 		const original = `${await Bun.file(path).text()}custom-setting: ["unfinished\n`;
 		await Bun.write(path, original);
-		core.filesystem.invalidateConfigCache();
-		await expect(core.filesystem.loadConfig()).rejects.toThrow('invalid value for "custom-setting"');
-		await expect(core.filesystem.saveConfig({ ...loaded, maxColumnWidth: 25 })).rejects.toThrow("Cannot save config");
+		core.fs.invalidateConfigCache();
+		await expect(core.fs.loadConfig()).rejects.toThrow('invalid value for "custom-setting"');
+		await expect(core.fs.saveConfig({ ...loaded, maxColumnWidth: 25 })).rejects.toThrow("Cannot save config");
 		expect(await Bun.file(path).text()).toBe(original);
 	});
 
@@ -258,7 +256,7 @@ describe("Config commands", () => {
 		expect(mergedConfig.defaultPort).toBe(6420);
 		expect(mergedConfig.autoOpenBrowser).toBe(true);
 
-		const reloadedConfig = await core.filesystem.loadConfig();
+		const reloadedConfig = await core.fs.loadConfig();
 		expect(reloadedConfig?.definitionOfDone).toEqual([]);
 		expect(reloadedConfig?.defaultPort).toBe(6420);
 		expect(reloadedConfig?.autoOpenBrowser).toBe(true);
@@ -299,7 +297,7 @@ describe("Config commands", () => {
 		expect(mergedConfig.defaultPort).toBe(7007);
 		expect(mergedConfig.autoOpenBrowser).toBe(false);
 
-		const reloadedConfig = await core.filesystem.loadConfig();
+		const reloadedConfig = await core.fs.loadConfig();
 		expect(reloadedConfig?.zeroPaddedIds).toBe(4);
 		expect(reloadedConfig?.defaultEditor).toBe("devkit-test-editor");
 		expect(reloadedConfig?.definitionOfDone).toEqual(["Ship release notes"]);
@@ -340,7 +338,7 @@ describe("Config commands", () => {
 		});
 
 		expect(mergedConfig.definitionOfDone).toEqual(["Final item"]);
-		const reloadedConfig = await core.filesystem.loadConfig();
+		const reloadedConfig = await core.fs.loadConfig();
 		expect(reloadedConfig?.definitionOfDone).toEqual(["Final item"]);
 	});
 
@@ -376,7 +374,7 @@ describe("Config commands", () => {
 			});
 
 			expect(mergedConfig.defaultEditor).toBeUndefined();
-			expect(await Bun.file(core.filesystem.configFilePath).text()).not.toContain("default_editor");
+			expect(await Bun.file(core.fs.configFilePath).text()).not.toContain("default_editor");
 		});
 
 		it("still offers the environment's editor to a project that has no config yet", async () => {
@@ -403,9 +401,9 @@ describe("Config commands", () => {
 
 	it("returns typed CLI settings for config get and list --json", async () => {
 		await core.createMilestone("Release 1");
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the config");
-		await core.filesystem.saveConfig({
+		await core.fs.saveConfig({
 			...config,
 			defaultEditor: undefined,
 			statuses: ["To Do", "Review, then ship", "Done"],
@@ -457,11 +455,11 @@ describe("Config commands", () => {
 	});
 
 	it("preserves a manually written hostname without advertising it in config output", async () => {
-		const path = core.filesystem.configFilePath;
+		const path = core.fs.configFilePath;
 		await Bun.write(path, `${await Bun.file(path).text()}browser_hostname: "0.0.0.0"\n`);
 		await $`bun ${CLI_PATH} config set defaultPort 7001`.cwd(TEST_DIR).quiet();
-		core.filesystem.invalidateConfigCache();
-		expect((await core.filesystem.loadConfig())?.browserHostname).toBe("0.0.0.0");
+		core.fs.invalidateConfigCache();
+		expect((await core.fs.loadConfig())?.browserHostname).toBe("0.0.0.0");
 		expect(await $`bun ${CLI_PATH} config list`.cwd(TEST_DIR).text()).not.toContain("browserHostname");
 		const list = await $`bun ${CLI_PATH} config list --json`.cwd(TEST_DIR).json();
 		expect(list.config).not.toHaveProperty("browserHostname");
@@ -473,12 +471,10 @@ describe("Config commands", () => {
 
 	it("rejects malformed manually written hostnames and wrong YAML types", () => {
 		expect(() =>
-			core.filesystem.parseConfig(
-				'devkit_data_version: v2.2.0\nproject_name: P\nbrowser_hostname: "http://localhost"\n',
-			),
+			core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: P\nbrowser_hostname: "http://localhost"\n'),
 		).toThrow("hostname");
 		expect(() =>
-			core.filesystem.parseConfig("devkit_data_version: v2.2.0\nproject_name: P\nbrowser_hostname: false\n"),
+			core.fs.parseConfig("devkit_data_version: v2.2.0\nproject_name: P\nbrowser_hostname: false\n"),
 		).toThrow("hostname");
 	});
 
@@ -496,10 +492,10 @@ describe("Config commands", () => {
 	});
 
 	it("parses block-style YAML sequences identically to inline arrays for list keys", () => {
-		const inline = core.filesystem.parseConfig(
+		const inline = core.fs.parseConfig(
 			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: ["To Do", "Done"]\nlabels: ["a", "b"]\ntypes: ["bug", "epic"]\npriorities: ["Critical", "Low"]\n',
 		);
-		const block = core.filesystem.parseConfig(
+		const block = core.fs.parseConfig(
 			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses:\n  - To Do\n  - Done\nlabels:\n  - a\n  - b\ntypes:\n  - bug\n  - epic\npriorities:\n  - Critical\n  - Low\n',
 		);
 
@@ -511,14 +507,14 @@ describe("Config commands", () => {
 	});
 
 	it("preserves commas inside quoted list values", () => {
-		const config = core.filesystem.parseConfig(
+		const config = core.fs.parseConfig(
 			'devkit_data_version: v2.2.0\nproject_name: "P"\npriorities: ["Very High, Almost", "Low"]\n',
 		);
 		expect(config.priorities).toEqual(["Very High, Almost", "Low"]);
 	});
 
 	it("honors block-style priorities end-to-end through config get and task create", async () => {
-		const configPath = core.filesystem.configFilePath;
+		const configPath = core.fs.configFilePath;
 		const existing = await Bun.file(configPath).text();
 		await Bun.write(configPath, `${existing.trimEnd()}\npriorities:\n  - Critical\n  - Normal\n`);
 
@@ -570,18 +566,18 @@ describe("Config commands", () => {
 	});
 
 	it("should preserve other config values when setting defaultEditor", async () => {
-		let config = await core.filesystem.loadConfig();
+		let config = await core.fs.loadConfig();
 		const originalProjectName = config?.projectName;
 		const originalStatuses = config ? [...config.statuses] : [];
 
 		// Set defaultEditor
 		if (config) {
 			config.defaultEditor = "code";
-			await core.filesystem.saveConfig(config);
+			await core.fs.saveConfig(config);
 		}
 
 		// Reload and verify other values are preserved
-		config = await core.filesystem.loadConfig();
+		config = await core.fs.loadConfig();
 		expect(config?.defaultEditor).toBe("code");
 		expect(config?.projectName).toBe(originalProjectName ?? "");
 		expect(config?.statuses).toEqual(originalStatuses);
@@ -595,8 +591,8 @@ describe("Config commands", () => {
 		const set = await $`bun ${CLI_PATH} config set defaultAssignee ${"@alice, @bob"}`.cwd(TEST_DIR).nothrow().quiet();
 		expect(set.exitCode).toBe(0);
 
-		core.filesystem.invalidateConfigCache();
-		expect((await core.filesystem.loadConfig())?.defaultAssignee).toEqual(["@alice", "@bob"]);
+		core.fs.invalidateConfigCache();
+		expect((await core.fs.loadConfig())?.defaultAssignee).toEqual(["@alice", "@bob"]);
 
 		const get = await $`bun ${CLI_PATH} config get defaultAssignee`.cwd(TEST_DIR).nothrow().quiet();
 		expect(get.stdout.toString().trim()).toBe("@alice, @bob");
@@ -607,17 +603,17 @@ describe("Config commands", () => {
 		const cleared = await $`bun ${CLI_PATH} config set defaultAssignee ${""}`.cwd(TEST_DIR).nothrow().quiet();
 		expect(cleared.exitCode).toBe(0);
 
-		core.filesystem.invalidateConfigCache();
-		expect((await core.filesystem.loadConfig())?.defaultAssignee).toBeUndefined();
+		core.fs.invalidateConfigCache();
+		expect((await core.fs.loadConfig())?.defaultAssignee).toBeUndefined();
 	});
 
 	it("reads defaultAssignee written as a scalar, a block sequence, or with a trailing comment", async () => {
-		const configPath = core.filesystem.configFilePath;
+		const configPath = core.fs.configFilePath;
 		const baseConfig = await Bun.file(configPath).text();
 		const loadAssignee = async (line: string) => {
 			await Bun.write(configPath, `${baseConfig}${line}\n`);
-			core.filesystem.invalidateConfigCache();
-			return (await core.filesystem.loadConfig())?.defaultAssignee;
+			core.fs.invalidateConfigCache();
+			return (await core.fs.loadConfig())?.defaultAssignee;
 		};
 
 		expect(await loadAssignee('default_assignee: "@legacy"')).toEqual(["@legacy"]);
@@ -632,26 +628,26 @@ describe("Config commands", () => {
 		const set = await $`bun ${CLI_PATH} config set defaultAssignee ${quoted}`.cwd(TEST_DIR).nothrow().quiet();
 		expect(set.exitCode).toBe(0);
 
-		expect(await Bun.file(core.filesystem.configFilePath).text()).toContain('default_assignee: ["@a\\"b\\\\c"]');
+		expect(await Bun.file(core.fs.configFilePath).text()).toContain('default_assignee: ["@a\\"b\\\\c"]');
 
-		core.filesystem.invalidateConfigCache();
-		expect((await core.filesystem.loadConfig())?.defaultAssignee).toEqual([quoted]);
+		core.fs.invalidateConfigCache();
+		expect((await core.fs.loadConfig())?.defaultAssignee).toEqual([quoted]);
 
 		const created = await core.createTaskFromInput({ title: "Escaped default assignee" }, false);
 		expect(created.task.assignee).toEqual([quoted]);
 	});
 
 	it("refuses to load a list config value that is not valid YAML, naming the file and the key", async () => {
-		const configPath = core.filesystem.configFilePath;
+		const configPath = core.fs.configFilePath;
 		const baseConfig = await Bun.file(configPath).text();
 
 		for (const key of ["statuses", "labels", "types", "priorities", "default_assignee"]) {
 			// Truncated array, and an unbalanced quote that still opens and closes with brackets.
 			for (const line of [`${key}: ["a`, `${key}: ["a]`]) {
 				await Bun.write(configPath, `${baseConfig}${line}\n`);
-				core.filesystem.invalidateConfigCache();
+				core.fs.invalidateConfigCache();
 
-				const failure = await core.filesystem.loadConfig().then(
+				const failure = await core.fs.loadConfig().then(
 					() => undefined,
 					(error: unknown) => (error instanceof Error ? error.message : String(error)),
 				);
@@ -664,7 +660,7 @@ describe("Config commands", () => {
 	});
 
 	it("refuses to load a list config value YAML reads but the key cannot hold, naming the type problem", async () => {
-		const configPath = core.filesystem.configFilePath;
+		const configPath = core.fs.configFilePath;
 		const baseConfig = await Bun.file(configPath).text();
 
 		for (const key of ["statuses", "labels", "types", "priorities", "default_assignee"]) {
@@ -679,9 +675,9 @@ describe("Config commands", () => {
 
 			for (const [line, shape] of wrongTyped) {
 				await Bun.write(configPath, `${baseConfig}${line}\n`);
-				core.filesystem.invalidateConfigCache();
+				core.fs.invalidateConfigCache();
 
-				const failure = await core.filesystem.loadConfig().then(
+				const failure = await core.fs.loadConfig().then(
 					() => undefined,
 					(error: unknown) => (error instanceof Error ? error.message : String(error)),
 				);
@@ -696,82 +692,79 @@ describe("Config commands", () => {
 
 	it("still accepts the value shapes a list key legitimately has", () => {
 		// Strictness must not reach an explicitly empty value, a legacy single assignee name, or a list.
-		expect(core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses:\n').statuses).toEqual(
-			[...DEFAULT_STATUSES],
-		);
+		expect(core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses:\n').statuses).toEqual([
+			...DEFAULT_STATUSES,
+		]);
+		expect(core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: []\n').statuses).toEqual([]);
+		expect(core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nlabels:\n').labels).toEqual([]);
 		expect(
-			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: []\n').statuses,
-		).toEqual([]);
-		expect(core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nlabels:\n').labels).toEqual([]);
-		expect(
-			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_assignee: "@alex"\n')
+			core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_assignee: "@alex"\n')
 				.defaultAssignee,
 		).toEqual(["@alex"]);
 		expect(
-			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_assignee:\n')
-				.defaultAssignee,
+			core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_assignee:\n').defaultAssignee,
 		).toEqual([]);
 		expect(
-			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_assignee:\n  - "@a"\n')
+			core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_assignee:\n  - "@a"\n')
 				.defaultAssignee,
 		).toEqual(["@a"]);
 		// Numbers inside a list are still coerced to their written form rather than rejected.
-		expect(
-			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: [1, 2]\n').statuses,
-		).toEqual(["1", "2"]);
+		expect(core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: [1, 2]\n').statuses).toEqual([
+			"1",
+			"2",
+		]);
 	});
 
 	it("keeps a malformed list value from changing how another list key reads", () => {
 		// The commas inside the quoted labels are only safe when labels is parsed as YAML; the
 		// malformed statuses value must be reported instead of downgrading labels to a text split.
 		expect(() =>
-			core.filesystem.parseConfig(
+			core.fs.parseConfig(
 				'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: ["To Do]\nlabels: ["a, b", "c"]\n',
 			),
 		).toThrow('invalid value for "statuses"');
 		expect(
-			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nlabels: ["a, b", "c"]\n').labels,
+			core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nlabels: ["a, b", "c"]\n').labels,
 		).toEqual(["a, b", "c"]);
 	});
 
 	it("reads the root config key, not an indented look-alike inside another key's value", () => {
-		const nested = core.filesystem.parseConfig(
+		const nested = core.fs.parseConfig(
 			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: [top]\nmeta_thing:\n  statuses: [nested1, nested2]\n',
 		);
 		expect(nested.statuses).toEqual(["top"]);
 
-		const blockScalar = core.filesystem.parseConfig(
+		const blockScalar = core.fs.parseConfig(
 			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: [real]\nnotes_thing: |\n  statuses: [fake]\n',
 		);
 		expect(blockScalar.statuses).toEqual(["real"]);
 
-		const blockSequence = core.filesystem.parseConfig(
+		const blockSequence = core.fs.parseConfig(
 			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses:\n  - Top\nmeta_thing:\n  statuses: [nested]\n',
 		);
 		expect(blockSequence.statuses).toEqual(["Top"]);
 		expect(
-			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses:\n- "a: b"\n- Done\n')
-				.statuses,
+			core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses:\n- "a: b"\n- Done\n').statuses,
 		).toEqual(["a: b", "Done"]);
 	});
 
 	it("fails strictly on malformed YAML anywhere in config.yml, naming the offending key", () => {
 		for (const unreadKey of ["custom-setting", "my.setting", "2fa"]) {
 			expect(() =>
-				core.filesystem.parseConfig(
+				core.fs.parseConfig(
 					`devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: [Queued, Done]\n${unreadKey}: ["bad]\n`,
 				),
 			).toThrow(`invalid value for "${unreadKey}"`);
 		}
 		expect(() =>
-			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\n\tstatuses: ["tabbed"]\n'),
+			core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\n\tstatuses: ["tabbed"]\n'),
 		).toThrow("not valid YAML");
 	});
 
 	it("reports a rejected config value without half-applying a draft or milestone mutation", async () => {
 		await $`bun ${CLI_PATH} draft create "Draftling" --plain`.cwd(TEST_DIR).nothrow().quiet();
 		await core.createMilestone("Mile");
-		const configPath = core.filesystem.configFilePath;
+		const configPath = core.fs.configFilePath;
 		const baseConfig = await Bun.file(configPath).text();
 		const listFiles = async () =>
 			(await $`find devkit -type f`.cwd(TEST_DIR).nothrow().quiet().text()).split("\n").sort();
@@ -800,25 +793,25 @@ describe("Config commands", () => {
 	it("resolves a YAML alias against the anchor defined under another key", () => {
 		// An alias only has meaning in document context, so a list value that uses one must still
 		// resolve even though each key's own block is what gets parsed.
-		const shared = core.filesystem.parseConfig(
+		const shared = core.fs.parseConfig(
 			'devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: &workflow [To Do, Done]\nlabels: *workflow\n',
 		);
 		expect(shared.statuses).toEqual(["To Do", "Done"]);
 		expect(shared.labels).toEqual(["To Do", "Done"]);
 
-		const scalarAnchor = core.filesystem.parseConfig(
+		const scalarAnchor = core.fs.parseConfig(
 			'devkit_data_version: v2.2.0\nproject_name: "P"\ndefault_status: &s "To Do"\nstatuses: [*s]\n',
 		);
 		expect(scalarAnchor.statuses).toEqual(["To Do"]);
 
 		// Document context must not rescue a value that is genuinely malformed.
-		expect(() =>
-			core.filesystem.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: ["To Do]\n'),
-		).toThrow('invalid value for "statuses"');
+		expect(() => core.fs.parseConfig('devkit_data_version: v2.2.0\nproject_name: "P"\nstatuses: ["To Do]\n')).toThrow(
+			'invalid value for "statuses"',
+		);
 	});
 
 	it("exits non-zero with the config error at every entry point that reads config", async () => {
-		const configPath = core.filesystem.configFilePath;
+		const configPath = core.fs.configFilePath;
 		const baseConfig = await Bun.file(configPath).text();
 		await Bun.write(configPath, `${baseConfig}statuses: ["To Do]\n`);
 
@@ -838,17 +831,17 @@ describe("Config commands", () => {
 
 	it("clears defaultEditor via config set with an explicitly empty value", async () => {
 		// An empty value means "no editor": it must be stored, not rejected as an invalid executable
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Config not loaded");
 		config.defaultEditor = "code --wait";
-		await core.filesystem.saveConfig(config);
-		expect((await core.filesystem.loadConfig())?.defaultEditor).toBe("code --wait");
+		await core.fs.saveConfig(config);
+		expect((await core.fs.loadConfig())?.defaultEditor).toBe("code --wait");
 
 		const cleared = await $`bun ${CLI_PATH} config set defaultEditor ${""}`.cwd(TEST_DIR).nothrow().quiet();
 		expect(cleared.exitCode).toBe(0);
 
-		core.filesystem.invalidateConfigCache();
-		const reloaded = await core.filesystem.loadConfig();
+		core.fs.invalidateConfigCache();
+		const reloaded = await core.fs.loadConfig();
 		expect(reloaded?.defaultEditor).toBeUndefined();
 	});
 
@@ -867,7 +860,7 @@ describe("Config commands", () => {
 		expect(result.exitCode).toBe(0);
 
 		const initCore = new Core(initDir);
-		const config = await initCore.filesystem.loadConfig();
+		const config = await initCore.fs.loadConfig();
 		expect(config?.defaultEditor).toBeUndefined();
 
 		await safeCleanup(initDir);
@@ -884,7 +877,7 @@ describe("Config commands", () => {
 		expect(initial.exitCode).toBe(0);
 
 		const initCore = new Core(initDir);
-		expect((await initCore.filesystem.loadConfig())?.defaultEditor).toBe("devkit-sentinel-editor");
+		expect((await initCore.fs.loadConfig())?.defaultEditor).toBe("devkit-sentinel-editor");
 
 		// Re-init with an explicitly empty flag: clears the editor instead of keeping the existing value
 		const reinit = await $`bun ${CLI_PATH} init "Editor Project" --defaults --default-editor ${""}`
@@ -893,8 +886,8 @@ describe("Config commands", () => {
 			.nothrow()
 			.quiet();
 		expect(reinit.exitCode).toBe(0);
-		initCore.filesystem.invalidateConfigCache();
-		expect((await initCore.filesystem.loadConfig())?.defaultEditor).toBeUndefined();
+		initCore.fs.invalidateConfigCache();
+		expect((await initCore.fs.loadConfig())?.defaultEditor).toBeUndefined();
 
 		await safeCleanup(initDir);
 	});

@@ -48,7 +48,7 @@ describe("DevKitServer init endpoint", () => {
 			devkitDirectorySource: "custom",
 			configLocation: "root",
 		});
-		expect((await new Core(TEST_DIR).filesystem.loadConfig())?.devkitDirectory).toBe("planning/current");
+		expect((await new Core(TEST_DIR).fs.loadConfig())?.devkitDirectory).toBe("planning/current");
 	});
 
 	it("suggests the folder name until the project has its own name", async () => {
@@ -74,7 +74,7 @@ describe("DevKitServer init endpoint", () => {
 
 		expect(response.status).toBe(200);
 
-		const config = await new Core(TEST_DIR).filesystem.loadConfig();
+		const config = await new Core(TEST_DIR).fs.loadConfig();
 		expect(config?.filesystemOnly).toBe(false);
 		expect(config?.remoteOperations).toBe(true);
 		expect(config?.checkActiveBranches).toBe(true);
@@ -89,7 +89,7 @@ describe("DevKitServer init endpoint", () => {
 			}),
 		);
 		expect(response.status).toBe(200);
-		const config = await new Core(TEST_DIR).filesystem.loadConfig();
+		const config = await new Core(TEST_DIR).fs.loadConfig();
 		expect(config?.browserHostname).toBe("127.0.0.1");
 	});
 
@@ -98,7 +98,7 @@ describe("DevKitServer init endpoint", () => {
 		const server = new BrowserProject(TEST_DIR) as unknown as InitHandler;
 		const response = await server.handleInit(initRequest({ advancedConfig: { defaultEditor: "code --wait" } }));
 		expect(response.status).toBe(200);
-		const config = await new Core(TEST_DIR).filesystem.loadConfig();
+		const config = await new Core(TEST_DIR).fs.loadConfig();
 		expect(config?.defaultEditor).toBeUndefined();
 	});
 
@@ -122,7 +122,7 @@ describe("DevKitServer init endpoint", () => {
 
 		expect(response.status).toBe(200);
 
-		const config = await new Core(TEST_DIR).filesystem.loadConfig();
+		const config = await new Core(TEST_DIR).fs.loadConfig();
 		expect(config?.filesystemOnly).toBe(true);
 		expect(config?.remoteOperations).toBe(false);
 		expect(config?.checkActiveBranches).toBe(false);

@@ -33,7 +33,7 @@ function pieGlyph(checked: number, total: number): string {
 	return "◕";
 }
 
-/** Format a " (ac: checked/total)" suffix for plain and MCP task list lines; empty without criteria. */
+/** Format a " (ac: checked/total)" suffix for plain task list lines; empty without criteria. */
 export function formatAcceptanceCriteriaSummarySuffix(task: Task): string {
 	const progress = getAcceptanceCriteriaProgressCounts(task);
 	return progress ? ` (ac: ${progress.checked}/${progress.total})` : "";

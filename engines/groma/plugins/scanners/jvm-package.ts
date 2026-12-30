@@ -33,12 +33,12 @@ export async function buildJvmPackage(
   pluginRoot: string, destination: string, modules: string, buildWorker: (dist: string) => Promise<void>,
 ): Promise<void> {
   await rm(destination, { recursive: true, force: true })
-  await mkdir(destination, { recursive: true })
-  await buildWorker(path.join(destination, 'dist'))
+  // Link first so Windows can finish inspecting the new runtime while the worker compiles.
   const runtime = path.join(destination, 'dist', `${process.platform}-${process.arch}`, 'runtime')
   await mkdir(path.dirname(runtime), { recursive: true })
   await execute(jdkTool('jlink'), ['--add-modules', modules,
     '--strip-debug', '--no-header-files', '--no-man-pages', '--output', runtime])
+  await buildWorker(path.join(destination, 'dist'))
   const built = await Bun.build({
     entrypoints: [path.join(pluginRoot, 'src/index.ts')],
     outdir: path.join(destination, 'src'), target: 'bun', format: 'esm', naming: 'index.js', metafile: true,

@@ -52,7 +52,7 @@ describe("CLI Integration", () => {
 			await core.createTask(testTask, false);
 
 			// Load the task back
-			const loadedTask = await core.filesystem.loadTask("task-1");
+			const loadedTask = await core.fs.loadTask("task-1");
 			expect(loadedTask).not.toBeNull();
 			expect(loadedTask?.id).toBe("TASK-1"); // IDs normalized to uppercase
 			expect(loadedTask?.title).toBe("Test View Task");
@@ -81,11 +81,11 @@ describe("CLI Integration", () => {
 			);
 
 			// Test loading with full task-5 ID
-			const taskWithPrefix = await core.filesystem.loadTask("task-5");
+			const taskWithPrefix = await core.fs.loadTask("task-5");
 			expect(taskWithPrefix?.id).toBe("TASK-5"); // IDs normalized to uppercase
 
 			// Test loading with just numeric ID (5)
-			const taskWithoutPrefix = await core.filesystem.loadTask("5");
+			const taskWithoutPrefix = await core.fs.loadTask("5");
 			// The filesystem loadTask should handle normalization
 			expect(taskWithoutPrefix?.id).toBe("TASK-5"); // IDs normalized to uppercase
 		});
@@ -93,7 +93,7 @@ describe("CLI Integration", () => {
 		it("never views an adjacent or ambiguous task beyond the safe integer range", async () => {
 			const core = new Core(TEST_DIR);
 			const saveTask = async (id: string, title: string) => {
-				await core.filesystem.saveTask({
+				await core.fs.saveTask({
 					id,
 					title,
 					status: "To Do",
@@ -125,7 +125,7 @@ describe("CLI Integration", () => {
 			expect(dottedOutput).toContain("Huge dotted target");
 
 			await Bun.write(
-				join(core.filesystem.tasksDir, "task-09007199254740992 - Huge-padded-duplicate.md"),
+				join(core.fs.tasksDir, "task-09007199254740992 - Huge-padded-duplicate.md"),
 				serializeTask({
 					id: "TASK-09007199254740992",
 					title: "Huge padded duplicate",
@@ -167,10 +167,10 @@ describe("CLI Integration", () => {
 			await core.createTask(originalTask, false);
 
 			// Load the task (simulating view operation)
-			const viewedTask = await core.filesystem.loadTask("task-1");
+			const viewedTask = await core.fs.loadTask("task-1");
 
 			// Load again to verify nothing changed
-			const secondView = await core.filesystem.loadTask("task-1");
+			const secondView = await core.fs.loadTask("task-1");
 
 			expect(viewedTask).toEqual(secondView);
 			expect(viewedTask?.title).toBe("Read Only Test");
@@ -256,7 +256,7 @@ describe("CLI Integration", () => {
 			const { task } = await core.createTaskFromInput({ title: "Markers", description: original });
 			const edit = { description: `\r\n  ${marker}\r\nImportant` };
 			await expect(core.updateTaskFromInput(task.id, edit, false)).rejects.toThrow(marker);
-			expect((await core.filesystem.loadTask(task.id))?.description).toBe(original);
+			expect((await core.fs.loadTask(task.id))?.description).toBe(original);
 		});
 
 		it("keeps comments visible when the description quotes an unfinished Comments block", async () => {
@@ -266,7 +266,7 @@ describe("CLI Integration", () => {
 			await core.updateTaskFromInput(task.id, { appendComments: ["First"] }, false);
 			await core.updateTaskFromInput(task.id, { description }, false);
 			await core.updateTaskFromInput(task.id, { appendComments: ["Next"] }, false);
-			const saved = await core.filesystem.loadTask(task.id);
+			const saved = await core.fs.loadTask(task.id);
 			expect(saved?.description).toBe(description);
 			expect(saved?.comments?.map(({ body }) => body)).toEqual(["First", "Next"]);
 		});
@@ -290,7 +290,7 @@ describe("CLI Integration", () => {
 			await $`bun ${CLI_PATH} task edit ${task.id} --comment "One, two" --comment "Three" --author Alex`
 				.cwd(TEST_DIR)
 				.quiet();
-			const saved = await core.filesystem.loadTask(task.id);
+			const saved = await core.fs.loadTask(task.id);
 			expect(saved?.title).toBe("Comments");
 			expect(saved?.comments?.map(({ body, author }) => [body, author])).toEqual([
 				["One, two", "Alex"],
@@ -318,7 +318,7 @@ describe("CLI Integration", () => {
 			);
 
 			// Load and edit the task
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 			expect(task).not.toBeNull();
 
 			await core.updateTaskFromInput(
@@ -332,7 +332,7 @@ describe("CLI Integration", () => {
 			);
 
 			// Verify changes were persisted
-			const updatedTask = await core.filesystem.loadTask("task-1");
+			const updatedTask = await core.fs.loadTask("task-1");
 			expect(updatedTask?.title).toBe("Updated Title");
 			expect(extractStructuredSection(updatedTask?.rawContent || "", "description")).toBe("Updated description");
 			expect(updatedTask?.status).toBe("In Progress");
@@ -358,7 +358,7 @@ describe("CLI Integration", () => {
 
 			await $`bun ${CLI_PATH} task edit task-6 --label new1 --label new2,new3 --plain`.cwd(TEST_DIR).quiet();
 
-			const updatedTask = await core.filesystem.loadTask("task-6");
+			const updatedTask = await core.fs.loadTask("task-6");
 			expect(updatedTask?.labels).toEqual(["new1", "new2", "new3"]);
 		});
 
@@ -381,7 +381,7 @@ describe("CLI Integration", () => {
 
 			await $`bun ${CLI_PATH} task edit task-7 --add-label video --add-label test,bug --plain`.cwd(TEST_DIR).quiet();
 
-			const updatedTask = await core.filesystem.loadTask("task-7");
+			const updatedTask = await core.fs.loadTask("task-7");
 			expect(updatedTask?.labels).toEqual(["existing", "video", "test", "bug"]);
 		});
 
@@ -406,7 +406,7 @@ describe("CLI Integration", () => {
 				.cwd(TEST_DIR)
 				.quiet();
 
-			const updatedTask = await core.filesystem.loadTask("task-8");
+			const updatedTask = await core.fs.loadTask("task-8");
 			expect(updatedTask?.labels).toEqual(["keep"]);
 		});
 
@@ -429,7 +429,7 @@ describe("CLI Integration", () => {
 
 			await $`bun ${CLI_PATH} task edit task-9 --clear-labels --plain`.cwd(TEST_DIR).quiet();
 
-			const updatedTask = await core.filesystem.loadTask("task-9");
+			const updatedTask = await core.fs.loadTask("task-9");
 			expect(updatedTask?.labels).toEqual([]);
 		});
 
@@ -471,7 +471,7 @@ describe("CLI Integration", () => {
 			expect(clearResult.stderr.toString()).toContain(
 				"Cannot combine --clear-labels with --label, --add-label, or --remove-label",
 			);
-			const updatedTask = await core.filesystem.loadTask("task-10");
+			const updatedTask = await core.fs.loadTask("task-10");
 			expect(updatedTask?.labels).toEqual(["old"]);
 		});
 
@@ -487,7 +487,7 @@ describe("CLI Integration", () => {
 			const edit = (flags: string[]) =>
 				$`bun ${CLI_PATH} task edit ${task.id} ${flags}`.cwd(TEST_DIR).quiet().nothrow();
 			const savedLists = async () => {
-				const saved = await core.filesystem.loadTask(task.id);
+				const saved = await core.fs.loadTask(task.id);
 				return { dependencies: saved?.dependencies, modifiedFiles: saved?.modifiedFiles };
 			};
 
@@ -548,7 +548,7 @@ describe("CLI Integration", () => {
 			await $`bun ${CLI_PATH} task edit ${task.id} --clear-modified-files --clear-labels --clear-ac`
 				.cwd(TEST_DIR)
 				.quiet();
-			const cleared = await core.filesystem.loadTask(task.id);
+			const cleared = await core.fs.loadTask(task.id);
 			expect(cleared?.modifiedFiles).toEqual([]);
 			expect(cleared?.labels).toEqual([]);
 			expect(cleared?.acceptanceCriteriaItems ?? []).toHaveLength(0);
@@ -653,15 +653,15 @@ describe("CLI Integration", () => {
 				.nothrow();
 			expect(attempt.exitCode).not.toBe(0);
 			expect(attempt.stderr.toString()).toContain("@old");
-			expect((await core.filesystem.loadTask("task-11"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("task-11"))?.status).toBe("To Do");
 			const token = attempt.stderr.toString().match(/--take-over ([a-f0-9]+)/)?.[1];
 			expect(token).toBeDefined();
 			await $`bun ${CLI_PATH} task edit task-11 -a @alice -a @bob,@carol -s Done --take-over ${token} --plain`
 				.cwd(TEST_DIR)
 				.quiet();
-			expect((await core.filesystem.loadTask("task-11"))?.status).toBe("Done");
+			expect((await core.fs.loadTask("task-11"))?.status).toBe("Done");
 
-			const updatedTask = await core.filesystem.loadTask("task-11");
+			const updatedTask = await core.fs.loadTask("task-11");
 			expect(updatedTask?.assignee).toEqual(["@alice", "@bob", "@carol"]);
 		});
 
@@ -684,7 +684,7 @@ describe("CLI Integration", () => {
 
 			await $`bun ${CLI_PATH} task edit task-12 -a "@alice,@bob" --plain`.cwd(TEST_DIR).quiet();
 
-			const updatedTask = await core.filesystem.loadTask("task-12");
+			const updatedTask = await core.fs.loadTask("task-12");
 			expect(updatedTask?.assignee).toEqual(["@alice", "@bob"]);
 		});
 
@@ -718,9 +718,9 @@ describe("CLI Integration", () => {
 			expect(attempt.exitCode).not.toBe(0);
 			const token = attempt.stderr.toString().match(/--take-over ([a-f0-9]+)/)?.[1];
 			expect(token).toBeDefined();
-			expect((await core.filesystem.loadTask("task-13"))?.assignee).toEqual(["@alice", "@bob"]);
+			expect((await core.fs.loadTask("task-13"))?.assignee).toEqual(["@alice", "@bob"]);
 			await $`bun ${CLI_PATH} task edit task-13 --clear-assignees --take-over ${token}`.cwd(TEST_DIR).quiet();
-			expect((await core.filesystem.loadTask("task-13"))?.assignee).toEqual([]);
+			expect((await core.fs.loadTask("task-13"))?.assignee).toEqual([]);
 		});
 
 		it("should keep existing assignees when task edit omits the assignee flag", async () => {
@@ -741,7 +741,7 @@ describe("CLI Integration", () => {
 			);
 
 			await $`bun ${CLI_PATH} task edit task-14 -t "Assignee Preserved Renamed" --plain`.cwd(TEST_DIR).quiet();
-			expect((await core.filesystem.loadTask("task-14"))?.assignee).toEqual(["@alice"]);
+			expect((await core.fs.loadTask("task-14"))?.assignee).toEqual(["@alice"]);
 		});
 
 		it("should automatically set updated_date field when editing", async () => {
@@ -767,7 +767,7 @@ describe("CLI Integration", () => {
 			await core.updateTaskFromInput("task-6", { title: "Updated Title" }, false);
 
 			// Verify updated_date was automatically set to today's date
-			const updatedTask = await core.filesystem.loadTask("task-6");
+			const updatedTask = await core.fs.loadTask("task-6");
 			expect(updatedTask?.updatedDate).toBe(EDIT_TIME);
 			expect(updatedTask?.createdDate).toBe("2025-06-07"); // Should remain unchanged
 		});
@@ -802,7 +802,7 @@ describe("CLI Integration", () => {
 			);
 
 			// Verify all frontmatter fields are preserved
-			const updatedTask = await core.filesystem.loadTask("task-8");
+			const updatedTask = await core.fs.loadTask("task-8");
 			expect(updatedTask?.id).toBe("TASK-8"); // IDs normalized to uppercase
 			expect(updatedTask?.title).toBe("Updated YAML Test");
 			expect(updatedTask?.status).toBe("In Progress");
@@ -816,7 +816,7 @@ describe("CLI Integration", () => {
 
 		it("preserves a fenced ## Description example when appending notes (#1466)", async () => {
 			const core = new Core(TEST_DIR);
-			const taskPath = join(core.filesystem.tasksDir, "task-9 - Fenced.md");
+			const taskPath = join(core.fs.tasksDir, "task-9 - Fenced.md");
 			const original = [
 				"---",
 				"id: TASK-9",

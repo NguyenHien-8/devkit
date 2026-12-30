@@ -8,25 +8,6 @@ import type { SubprojectTreeNode } from "../../workspaces/domain/subproject-tree
 export const AGE_BUCKET_LABELS = ["<1d", "1-3d", "4-7d", "8-14d", "15-30d", "30d+"] as const;
 export type AgeBucketLabel = (typeof AGE_BUCKET_LABELS)[number];
 
-export interface TaskStatistics {
-	statusCounts: Map<string, number>;
-	priorityCounts: Map<string, number>;
-	noPriorityCount: number;
-	totalTasks: number;
-	completedTasks: number;
-	completionPercentage: number;
-	draftCount: number;
-	recentActivity: {
-		created: Task[];
-		updated: Task[];
-	};
-	projectHealth: {
-		averageTaskAge: number;
-		staleTasks: Task[];
-		blockedTasks: Task[];
-	};
-}
-
 export interface StatisticsTaskRef {
 	id: string;
 	title: string;
@@ -47,6 +28,7 @@ export interface StatisticsTaskRef {
 	missingDependencies: string[];
 	abandonedDependencies: string[];
 	blockerSummary: string;
+	openQuestionCount: number;
 	needsFeedback: boolean;
 	branch?: string;
 	projectId?: string;
@@ -424,6 +406,7 @@ export interface StatisticsSnapshot {
 		dailyActivity: DailyActivityPoint[];
 	};
 	timings: {
+		taskAge: AgeDistribution;
 		leadTime: AgeDistribution;
 		activeWipAge: AgeDistribution;
 		devkitAge: AgeDistribution;
@@ -434,6 +417,7 @@ export interface StatisticsSnapshot {
 		blockedByAbandonedCount: number;
 		unblockers: RankedTaskGroup<UnblockerItem>;
 		blockedTasks: RankedTaskGroup<StatisticsTaskRef>;
+		inactiveTasks: RankedTaskGroup<StatisticsTaskRef>;
 		stalledWipTasks: RankedTaskGroup<StatisticsTaskRef>;
 		staleDevKitTasks: RankedTaskGroup<StatisticsTaskRef>;
 		overdueTasks: RankedTaskGroup<StatisticsTaskRef>;
@@ -496,23 +480,6 @@ export interface StatisticsSnapshot {
 	recentRefs: {
 		created: StatisticsTaskRef[];
 		updated: StatisticsTaskRef[];
-	};
-	// Legacy 1.x fields kept coherent on the snapshot for backwards-compatible consumers.
-	totalTasks: number;
-	completedTasks: number;
-	completionPercentage: number;
-	draftCount: number;
-	noPriorityCount: number;
-	statusCounts: Record<string, number>;
-	priorityCounts: Record<string, number>;
-	recentActivity: {
-		created: Task[];
-		updated: Task[];
-	};
-	projectHealth: {
-		averageTaskAge: number;
-		staleTasks: Task[];
-		blockedTasks: Task[];
 	};
 }
 

@@ -940,7 +940,7 @@ describe("Tasks page board", () => {
 			expect(age).toBe(1);
 			return {
 				count: 1,
-				tasks: [{ id: "task-200", title: "Closed task", createdDate: "2026-02-09 06:01" }],
+				tasks: [{ id: "task-200", title: "Closed task", createdDate: "2026-02-09T06:01:00Z" }],
 			};
 		};
 
@@ -955,7 +955,7 @@ describe("Tasks page board", () => {
 			await click(button(container, "1 day"));
 
 			await waitFor(() => (container.textContent ?? "").includes("09/02/2026 15:01"));
-			expect(container.textContent).not.toContain("2026-02-09 06:01");
+			expect(container.textContent).not.toContain("2026-02-09T06:01:00Z");
 			const renderedDate = Array.from(container.querySelectorAll("span[title]")).find(
 				(element) => element.textContent === "09/02/2026 15:01",
 			);

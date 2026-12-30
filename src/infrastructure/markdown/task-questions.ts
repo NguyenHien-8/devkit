@@ -1,4 +1,5 @@
 import type { TaskQuestion, TaskQuestionMessage } from "../../features/tasks/types/tasks.ts";
+import { requireStoredDate } from "../../shared/utc-timestamp.ts";
 import { findTaskQuestionSection, TASK_QUESTIONS_SECTION } from "./structured-sections.ts";
 
 function readMessage(label: "Asked" | "Answered", metadata?: string, quote?: string): TaskQuestionMessage {
@@ -9,7 +10,7 @@ function readMessage(label: "Asked" | "Answered", metadata?: string, quote?: str
 	}
 	const body = lines.map((line) => line.replace(/^> ?/, "")).join("\n");
 	if (!body.trim()) throw new Error("A task question or answer cannot be empty.");
-	return { body, createdDate: match[2], ...(match[3] && { author: match[3] }) };
+	return { body, createdDate: requireStoredDate(match[2]), ...(match[3] && { author: match[3] }) };
 }
 
 export function readTaskQuestions(body: string): TaskQuestion[] {
@@ -55,7 +56,7 @@ function formatMessage(label: string, message: TaskQuestionMessage): string {
 		.split("\n")
 		.map((line) => (line ? `> ${line}` : ">"))
 		.join("\n");
-	return `${label} ${message.createdDate}${message.author ? ` by ${message.author}` : ""}\n\n${quote}`;
+	return `${label} ${requireStoredDate(message.createdDate)}${message.author ? ` by ${message.author}` : ""}\n\n${quote}`;
 }
 
 function formatQuestions(questions: TaskQuestion[]): string {

@@ -607,9 +607,9 @@ describe("worktree task refresh", () => {
 	/** Runs `change` every time `main` starts to look for changed files in the sibling checkout. A read looks for them
 	 * twice: before it opens the files, and again after that to check whether the result is still right. */
 	function duringSiblingScans(main: Core, change: (scan: number) => Promise<unknown>) {
-		const readGit = main.gitOps.readGit.bind(main.gitOps);
+		const readGit = main.git.readGit.bind(main.git);
 		let scans = 0;
-		return spyOn(main.gitOps, "readGit").mockImplementation(async (args, input, cwd) => {
+		return spyOn(main.git, "readGit").mockImplementation(async (args, input, cwd) => {
 			if (args[0] === "diff" && cwd === WORKTREE_DIR) await change(++scans);
 			return readGit(args, input, cwd);
 		});
@@ -944,7 +944,7 @@ describe("worktree task refresh", () => {
 		await main.createTaskFromInput({ title: "Created here" }, false);
 		await writeFile(
 			join(sibling.fs.tasksDir, "task-3 - Created-there.md"),
-			"---\nid: TASK-3\ntitle: Created there\nstatus: To Do\nassignee: ['@other']\ncreated_date: '2025-08-09 10:11'\n---\n",
+			"---\nid: TASK-3\ntitle: Created there\nstatus: To Do\nassignee: ['@other']\ncreated_date: '2025-08-09T10:11:00Z'\n---\n",
 		);
 		await main.updateTaskFromInput("3", { assignee: ["@me"] }, false);
 		const saved = await main.updateTaskFromInput("3", { addDependencies: ["TASK-1"] }, false);
@@ -954,11 +954,11 @@ describe("worktree task refresh", () => {
 	it("refreshes tasks committed in another worktree after startup when active branch checks are enabled", async () => {
 		const setupCore = new Core(TEST_DIR);
 		await initializeTestProject(setupCore, "Worktree Refresh", true);
-		const config = await setupCore.filesystem.loadConfig();
+		const config = await setupCore.fs.loadConfig();
 		if (!config) {
 			throw new Error("Expected initialized config");
 		}
-		await setupCore.filesystem.saveConfig({
+		await setupCore.fs.saveConfig({
 			...config,
 			checkActiveBranches: true,
 			remoteOperations: false,
@@ -995,9 +995,9 @@ describe("worktree task refresh", () => {
 	it("reconciles missed working-copy changes on warm list and search reads", async () => {
 		mainCore = new Core(TEST_DIR, { enableWatchers: true });
 		await initializeTestProject(mainCore, "Missed Working Copy Refresh", true);
-		const config = await mainCore.filesystem.loadConfig();
+		const config = await mainCore.fs.loadConfig();
 		if (!config) throw new Error("Expected initialized config");
-		await mainCore.filesystem.saveConfig({
+		await mainCore.fs.saveConfig({
 			...config,
 			checkActiveBranches: true,
 			remoteOperations: false,
@@ -1044,11 +1044,11 @@ describe("worktree task refresh", () => {
 	it("serves repeated cross-branch reads from an unchanged watcher-backed corpus", async () => {
 		mainCore = new Core(TEST_DIR, { enableWatchers: true });
 		await initializeTestProject(mainCore, "Stable Browser Reads", true);
-		const config = await mainCore.filesystem.loadConfig();
+		const config = await mainCore.fs.loadConfig();
 		if (!config) {
 			throw new Error("Expected initialized config");
 		}
-		await mainCore.filesystem.saveConfig({
+		await mainCore.fs.saveConfig({
 			...config,
 			checkActiveBranches: false,
 			remoteOperations: false,
@@ -1074,9 +1074,9 @@ describe("worktree task refresh", () => {
 	it("does not rebuild the task corpus when only the current branch commit changes", async () => {
 		mainCore = new Core(TEST_DIR, { enableWatchers: true });
 		await initializeTestProject(mainCore, "Current Branch Commit", true);
-		const config = await mainCore.filesystem.loadConfig();
+		const config = await mainCore.fs.loadConfig();
 		if (!config) throw new Error("Expected initialized config");
-		await mainCore.filesystem.saveConfig({
+		await mainCore.fs.saveConfig({
 			...config,
 			checkActiveBranches: true,
 			remoteOperations: false,
@@ -1099,18 +1099,18 @@ describe("worktree task refresh", () => {
 	it("refreshes remote refs once when the browser read lease expires", async () => {
 		mainCore = new Core(TEST_DIR, { enableWatchers: true });
 		await initializeTestProject(mainCore, "Remote Ref Refresh", true);
-		const config = await mainCore.filesystem.loadConfig();
+		const config = await mainCore.fs.loadConfig();
 		if (!config) {
 			throw new Error("Expected initialized config");
 		}
-		await mainCore.filesystem.saveConfig({
+		await mainCore.fs.saveConfig({
 			...config,
 			checkActiveBranches: true,
 			remoteOperations: true,
 		});
 
 		await mainCore.queryTasks({ includeCrossBranch: true });
-		const fetchSpy = spyOn(mainCore.gitOps, "fetch");
+		const fetchSpy = spyOn(mainCore.git, "fetch");
 		const refreshSpy = spyOn(await mainCore.getContentStore(), "refreshTasks");
 		(mainCore as unknown as { lastRemoteRefRefreshAt: number }).lastRemoteRefRefreshAt = 0;
 
@@ -1124,18 +1124,18 @@ describe("worktree task refresh", () => {
 	it("keeps browser reads available when a leased remote refresh fails", async () => {
 		mainCore = new Core(TEST_DIR, { enableWatchers: true });
 		await initializeTestProject(mainCore, "Remote Ref Failure", true);
-		const config = await mainCore.filesystem.loadConfig();
+		const config = await mainCore.fs.loadConfig();
 		if (!config) {
 			throw new Error("Expected initialized config");
 		}
-		await mainCore.filesystem.saveConfig({
+		await mainCore.fs.saveConfig({
 			...config,
 			checkActiveBranches: true,
 			remoteOperations: true,
 		});
 
 		await mainCore.queryTasks({ includeCrossBranch: true });
-		const fetchSpy = spyOn(mainCore.gitOps, "fetch").mockRejectedValue(new Error("remote unavailable"));
+		const fetchSpy = spyOn(mainCore.git, "fetch").mockRejectedValue(new Error("remote unavailable"));
 		const errorSpy = spyOn(console, "error").mockImplementation(() => {});
 		(mainCore as unknown as { lastRemoteRefRefreshAt: number }).lastRemoteRefRefreshAt = 0;
 

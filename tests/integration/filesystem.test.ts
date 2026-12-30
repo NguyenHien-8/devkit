@@ -151,19 +151,19 @@ describe("FileSystem", () => {
 			expect(task).toBeNull();
 		});
 
-		it("does not read a longer legacy sibling for a shorter numeric ID", async () => {
-			await filesystem.saveTask({ ...sampleTask, id: "BACK-1-EXTRA", title: "Longer sibling" });
+		it("does not read a longer hierarchical sibling for a shorter numeric ID", async () => {
+			await filesystem.saveTask({ ...sampleTask, id: "BACK-1.2", title: "Longer sibling" });
 
 			expect(await filesystem.loadTask("BACK-1")).toBeNull();
-			expect((await filesystem.loadTask("back-1-extra"))?.title).toBe("Longer sibling");
+			expect((await filesystem.loadTask("back-1.2"))?.title).toBe("Longer sibling");
 		});
 
-		it("does not delete a longer legacy sibling during numeric save cleanup", async () => {
-			await filesystem.saveTask({ ...sampleTask, id: "BACK-1-EXTRA", title: "Longer sibling" });
+		it("does not delete a longer hierarchical sibling during numeric save cleanup", async () => {
+			await filesystem.saveTask({ ...sampleTask, id: "BACK-1.2", title: "Longer sibling" });
 			await filesystem.saveTask({ ...sampleTask, id: "BACK-1", title: "Numeric target" });
 
 			expect((await filesystem.loadTask("BACK-1"))?.title).toBe("Numeric target");
-			expect((await filesystem.loadTask("BACK-1-EXTRA"))?.title).toBe("Longer sibling");
+			expect((await filesystem.loadTask("BACK-1.2"))?.title).toBe("Longer sibling");
 		});
 
 		it("should list all tasks", async () => {
@@ -286,7 +286,7 @@ Invalid content`,
 					title: "Twin",
 					status: "Draft",
 					assignee: [],
-					createdDate: "2026-08-24 10:00",
+					createdDate: "2026-08-24T10:00:00Z",
 					labels: [],
 					dependencies: [],
 				}),
@@ -768,7 +768,7 @@ Invalid content`,
 	describe("edge cases", () => {
 		it("should handle task with task- prefix in id", async () => {
 			const taskWithPrefix: Task = {
-				id: "task-prefixed",
+				id: "task-91",
 				title: "Already Prefixed",
 				status: "To Do",
 				assignee: [],
@@ -779,17 +779,17 @@ Invalid content`,
 			};
 			const longerLegacyTask: Task = {
 				...taskWithPrefix,
-				id: "task-prefixed-extra",
+				id: "task-91.2",
 				title: "Longer Legacy ID",
 			};
 
 			await filesystem.saveTask(taskWithPrefix);
 			await filesystem.saveTask(longerLegacyTask);
-			const loaded = await filesystem.loadTask("task-prefixed");
-			const longerLoaded = await filesystem.loadTask("task-prefixed-extra");
+			const loaded = await filesystem.loadTask("task-91");
+			const longerLoaded = await filesystem.loadTask("task-91.2");
 
-			expect(loaded?.id).toBe("TASK-PREFIXED"); // IDs are normalized to uppercase
-			expect(longerLoaded?.id).toBe("TASK-PREFIXED-EXTRA");
+			expect(loaded?.id).toBe("TASK-91"); // IDs are normalized to uppercase
+			expect(longerLoaded?.id).toBe("TASK-91.2");
 		});
 
 		it("should handle task without task- prefix in id", async () => {
@@ -855,7 +855,7 @@ Invalid content`,
 
 		it("should sanitize filenames correctly", async () => {
 			const taskWithSpecialChars: Task = {
-				id: "task-special",
+				id: "task-95",
 				title: "Task/with\\special:chars?",
 				status: "To Do",
 				assignee: [],
@@ -866,14 +866,14 @@ Invalid content`,
 			};
 
 			await filesystem.saveTask(taskWithSpecialChars);
-			const loaded = await filesystem.loadTask("task-special");
+			const loaded = await filesystem.loadTask("task-95");
 
 			expect(loaded?.title).toBe("Task/with\\special:chars?");
 		});
 
 		it("should preserve case in filenames", async () => {
 			const taskWithMixedCase: Task = {
-				id: "task-mixed",
+				id: "task-96",
 				title: "Fix Task List Ordering",
 				status: "To Do",
 				assignee: [],
@@ -887,17 +887,17 @@ Invalid content`,
 
 			// Check that the file exists with preserved case
 			const files = await readdir(filesystem.tasksDir);
-			const taskFile = files.find((f) => f.startsWith("task-mixed -"));
-			expect(taskFile).toBe("task-mixed - Fix-Task-List-Ordering.md");
+			const taskFile = files.find((f) => f.startsWith("task-96 -"));
+			expect(taskFile).toBe("task-96 - Fix-Task-List-Ordering.md");
 
 			// Verify the task can be loaded
-			const loaded = await filesystem.loadTask("task-mixed");
+			const loaded = await filesystem.loadTask("task-96");
 			expect(loaded?.title).toBe("Fix Task List Ordering");
 		});
 
 		it("should load tasks with legacy filenames containing punctuation", async () => {
 			const legacyTask: Task = {
-				id: "task-legacy",
+				id: "task-97",
 				title: "Legacy user's login (OAuth)",
 				status: "To Do",
 				assignee: [],
@@ -910,40 +910,40 @@ Invalid content`,
 			await filesystem.saveTask(legacyTask);
 
 			const files = await readdir(filesystem.tasksDir);
-			const originalFilename = files.find((f) => f.startsWith("task-legacy -"));
+			const originalFilename = files.find((f) => f.startsWith("task-97 -"));
 			expect(originalFilename).toBeDefined();
 
-			const legacyFilename = "task-legacy - Legacy-user's-login-(OAuth).md";
+			const legacyFilename = "task-97 - Legacy-user's-login-(OAuth).md";
 			await rename(join(filesystem.tasksDir, originalFilename as string), join(filesystem.tasksDir, legacyFilename));
 
-			const loaded = await filesystem.loadTask("task-legacy");
+			const loaded = await filesystem.loadTask("task-97");
 			expect(loaded?.title).toBe("Legacy user's login (OAuth)");
 		});
 
 		it("should sanitize a variety of problematic task titles", async () => {
 			const cases: Array<{ id: string; title: string; expected: string }> = [
 				{
-					id: "task-bad-1",
+					id: "task-98",
 					title: "Fix the user's login (OAuth)! #1",
 					expected: "Fix-the-users-login-OAuth-1",
 				},
 				{
-					id: "task-bad-2",
+					id: "task-99",
 					title: "Crazy!@#$%^&*()Name",
 					expected: "Crazy-Name",
 				},
 				{
-					id: "task-bad-3",
+					id: "task-100",
 					title: "File with <bad> |chars| and /slashes\\",
 					expected: "File-with-bad-chars-and-slashes",
 				},
 				{
-					id: "task-bad-4",
+					id: "task-101",
 					title: "Tabs\tand\nnewlines",
 					expected: "Tabs-and-newlines",
 				},
 				{
-					id: "task-bad-5",
+					id: "task-102",
 					title: "Edge -- dashes ???",
 					expected: "Edge-dashes",
 				},
@@ -972,7 +972,7 @@ Invalid content`,
 
 		it("names a task file with a placeholder title instead of an empty segment", async () => {
 			const task: Task = {
-				id: "task-punct-only",
+				id: "task-103",
 				title: punctuationOnlyTitle,
 				status: "To Do",
 				assignee: [],
@@ -985,15 +985,15 @@ Invalid content`,
 			await filesystem.saveTask(task);
 
 			const files = await readdir(filesystem.tasksDir);
-			expect(files).toContain("task-punct-only - untitled.md");
-			expect(await filesystem.getTaskWritePath(task)).toBe(join(filesystem.tasksDir, "task-punct-only - untitled.md"));
+			expect(files).toContain("task-103 - untitled.md");
+			expect(await filesystem.getTaskWritePath(task)).toBe(join(filesystem.tasksDir, "task-103 - untitled.md"));
 			// The title itself is preserved in the file; only the filename uses the placeholder
-			expect((await filesystem.loadTask("task-punct-only"))?.title).toBe(punctuationOnlyTitle);
+			expect((await filesystem.loadTask("task-103"))?.title).toBe(punctuationOnlyTitle);
 		});
 
 		it("keeps the id parseable by the readers that split the task filename", async () => {
 			await filesystem.saveTask({
-				id: "task-punct-reader",
+				id: "task-104",
 				title: punctuationOnlyTitle,
 				status: "To Do",
 				assignee: [],
@@ -1004,17 +1004,17 @@ Invalid content`,
 			});
 
 			const files = await readdir(filesystem.tasksDir);
-			const filename = files.find((f) => f.startsWith("task-punct-reader"));
+			const filename = files.find((f) => f.startsWith("task-104"));
 			expect(filename).toBeDefined();
 			// The content-store task watcher recovers the id by splitting on the first space
-			expect(filename?.split(" ")[0]).toBe("task-punct-reader");
+			expect(filename?.split(" ")[0]).toBe("task-104");
 			// Duplicate-task repair refuses to rebuild a path whose filename has no " - " separator
 			expect(filename?.indexOf(" - ")).toBeGreaterThan(0);
 		});
 
 		it("names a draft file with a placeholder title", async () => {
 			await filesystem.saveDraft({
-				id: "draft-punct",
+				id: "draft-89",
 				title: punctuationOnlyTitle,
 				status: "Draft",
 				assignee: [],
@@ -1025,7 +1025,7 @@ Invalid content`,
 			});
 
 			const draftFiles = await readdir(filesystem.draftsDir);
-			expect(draftFiles).toContain("draft-punct - untitled.md");
+			expect(draftFiles).toContain("draft-89 - untitled.md");
 		});
 
 		it("names a decision file with a placeholder title", async () => {

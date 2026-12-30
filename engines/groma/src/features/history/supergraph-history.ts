@@ -1,3 +1,4 @@
+import { inProjectSnapshot } from '../workspaces/project-discovery.ts'
 import { externalWorkspace, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
 import { atRevision } from './snapshots.ts'
 import { commaValues } from '../../../../../shared/text.ts'
@@ -354,7 +355,8 @@ async function withMaterializedTuple<T>(
         await copyGromaBundleIfPresent(project.root, targetSlot)
       }
     }
-    return await load(tempSuperRoot)
+    // The snapshot must use the same authorized edges, with every path inside the temporary tree.
+    return await inProjectSnapshot(tree, slotOf, () => load(tempSuperRoot))
   } finally {
     await rm(tempBase, { recursive: true, force: true })
   }

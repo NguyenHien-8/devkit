@@ -87,9 +87,9 @@ it("serves a parent project's workspace page when the browser reloads it", async
 	const service = new Core(servicePath);
 	await initializeFilesystemTestProject(service, "Service");
 	try {
-		const config = await project.filesystem.loadConfig();
+		const config = await project.fs.loadConfig();
 		if (!config) throw new Error("Expected the fixture config");
-		await project.filesystem.saveConfig({ ...config, projects: ["./service"] });
+		await project.fs.saveConfig({ ...config, projects: ["./service"] });
 		const workspace = await (await fetch(`${origin}/api/workspace`)).json();
 		expect(workspace.projects.find((entry: { id: string }) => entry.id === "api")?.isSuperproject).toBe(true);
 
@@ -150,7 +150,7 @@ it("reads and edits superproject records separately and moves only the selected 
 	expect(await (await fetch(`${origin}/workspace/api/decisions/${moved.id}`)).json()).toMatchObject({
 		decision: "Keep the original outcome",
 	});
-	standalone = new DevKitServer(project.filesystem.rootDir);
+	standalone = new DevKitServer(project.fs.rootDir);
 	await standalone.start(0, false);
 	const direct = `http://127.0.0.1:${standalone.getPort()}`;
 	expect((await fetch(`${direct}/workspace/api/record-index`)).status).toBe(404);
@@ -223,18 +223,18 @@ it("validates a moved decision's question in its original project and original d
 	const plain = await $`bun ${getTestCliPath()} decision view ${moved.id} --plain`.cwd(workspaceDir).text();
 	expect(plain).toContain(`Source question: api/${source.sourceQuestion.taskId}#q1`);
 
-	const task = await project.filesystem.loadTask(source.sourceQuestion.taskId);
+	const task = await project.fs.loadTask(source.sourceQuestion.taskId);
 	if (!task?.filePath || !task.questions?.[0]) throw new Error("Missing source question in test project.");
-	const duplicate = join(project.filesystem.tasksDir, `${task.id.toLowerCase()} - Duplicate.md`);
+	const duplicate = join(project.fs.tasksDir, `${task.id.toLowerCase()} - Duplicate.md`);
 	await copyFile(task.filePath, duplicate);
 	expect((await read()).sourceQuestion).toBeUndefined();
 	await unlink(duplicate);
-	await project.filesystem.saveTask({ ...task, questions: [{ ...task.questions[0], decisionId: moved.id }] });
+	await project.fs.saveTask({ ...task, questions: [{ ...task.questions[0], decisionId: moved.id }] });
 	expect((await read()).sourceQuestion).toBeUndefined();
 
-	const current = await project.filesystem.loadTask(task.id);
+	const current = await project.fs.loadTask(task.id);
 	if (!current) throw new Error("Missing source task");
-	await project.filesystem.saveTask({ ...current, questions: task.questions });
+	await project.fs.saveTask({ ...current, questions: task.questions });
 	expect((await read()).sourceQuestion).toEqual(source.sourceQuestion);
 	// Now `api` in the decision means the missing project, not the later one with the same folder name.
 	await writeFile(

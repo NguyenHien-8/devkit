@@ -83,7 +83,7 @@ export function registerStatisticsCommands(program: Command) {
 					process.exit(1);
 				}
 				if (context.kind === "project") {
-					const config = await new Core(context.root).filesystem.loadConfig();
+					const config = await new Core(context.root).fs.loadConfig();
 					if (!config) {
 						console.error("No devkit project found. Initialize one first with: devkit init");
 						process.exit(1);

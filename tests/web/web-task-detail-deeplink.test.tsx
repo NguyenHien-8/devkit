@@ -49,7 +49,7 @@ const tasks: Task[] = [
 		createdDate: "2026-07-10",
 	},
 	{
-		id: "TASK-PREFIXED",
+		id: "TASK-91",
 		title: "Legacy prefixed task",
 		status: "To Do",
 		assignee: [],
@@ -1735,7 +1735,7 @@ describe("task detail routes", () => {
 		expect(container.querySelector("[role='alert']")).toBeNull();
 	});
 
-	it("opens an exact legacy task ID from an ordinary list click", async () => {
+	it("opens an exact numeric task ID from an ordinary list click", async () => {
 		const container = await renderApp("/tasks");
 		assertState(() => container.textContent?.includes("Legacy prefixed task") ?? false, "legacy task list row");
 
@@ -1743,33 +1743,33 @@ describe("task detail routes", () => {
 			(element) => element.textContent === "Legacy prefixed task",
 		);
 		expect(title).toBeTruthy();
-		await click(title as HTMLAnchorElement, [expectFetch("opened legacy task", "/api/task/TASK-PREFIXED")]);
+		await click(title as HTMLAnchorElement, [expectFetch("opened legacy task", "/api/task/TASK-91")]);
 
 		assertState(
 			() =>
-				hasTaskPanelUrl("/tasks", "TASK-PREFIXED") &&
+				hasTaskPanelUrl("/tasks", "TASK-91") &&
 				taskPageOf(container)?.getAttribute("aria-label")?.includes("Legacy prefixed task") === true,
 			"legacy task route",
 		);
 		expect(container.querySelector("[role='alert']")).toBeNull();
 	});
 
-	it("opens an exact legacy task ID from a direct route", async () => {
-		const container = await renderApp("/board/task-prefixed/cosmetic-slug");
+	it("opens an exact numeric task ID from a direct route", async () => {
+		const container = await renderApp("/board/task-91/cosmetic-slug");
 		assertState(() => Boolean(taskPageOf(container)), "direct legacy task page");
 		expect(taskPageOf(container)?.getAttribute("aria-label")).toContain("Legacy prefixed task");
 		expect(container.querySelector("[role='alert']")).toBeNull();
 	});
 
 	it("returns a missing legacy task route to the list with a focused not-found error", async () => {
-		const container = await renderApp("/tasks/TASK-MISSING");
+		const container = await renderApp("/tasks/TASK-113");
 		assertState(
 			() => window.location.pathname === "/tasks" && Boolean(container.querySelector("[role='alert']")),
 			"missing legacy route fallback",
 		);
 
 		const alert = container.querySelector("[role='alert']");
-		expect(alert?.textContent).toContain('Task "TASK-MISSING" was not found.');
+		expect(alert?.textContent).toContain('Task "TASK-113" was not found.');
 		expect(document.activeElement).toBe(alert);
 		expect(taskPageOf(container)).toBeNull();
 	});

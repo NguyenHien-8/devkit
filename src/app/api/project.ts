@@ -69,7 +69,7 @@ export class BrowserProject {
 		mountedProject?: (id: string) => Core | undefined,
 	) {
 		this.core = new Core(projectPath, { enableWatchers: !id, workspaceRoot, mountedProject });
-		if (id) this.core.filesystem.pinDevKitDirectory();
+		if (id) this.core.fs.pinDevKitDirectory();
 		this.basePath = id ? projectPageBase(id) : "";
 	}
 
@@ -349,12 +349,12 @@ export class BrowserProject {
 
 	private async handleGetStatus(): Promise<Response> {
 		try {
-			const config = await this.core.filesystem.loadConfig({ useCache: false });
-			const devkitResolution = this.core.filesystem.resolveDevKitDirectoryInfo();
+			const config = await this.core.fs.loadConfig({ useCache: false });
+			const devkitResolution = this.core.fs.resolveDevKitDirectoryInfo();
 			return Response.json({
 				initialized: !!config,
-				defaultProjectName: defaultProjectName(this.core.filesystem.rootDir, config),
-				projectPath: this.core.filesystem.rootDir,
+				defaultProjectName: defaultProjectName(this.core.fs.rootDir, config),
+				projectPath: this.core.fs.rootDir,
 				devkitDirectory: devkitResolution.devkitDir,
 				devkitDirectorySource: devkitResolution.source,
 				configLocation: devkitResolution.configSource,
@@ -394,7 +394,7 @@ export class BrowserProject {
 
 			// Check if already initialized (for browser, we don't allow re-init)
 			// A root config may have appeared since this Core selected its default folder.
-			const current = resolveDevKitDirectory(this.core.filesystem.rootDir);
+			const current = resolveDevKitDirectory(this.core.fs.rootDir);
 			if (current.rootConfigExists || current.configPath) {
 				return Response.json({ error: "Project is already initialized" }, { status: 400 });
 			}

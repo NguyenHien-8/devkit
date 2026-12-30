@@ -1,3 +1,4 @@
+import { mountProjects, withRegistry } from '../support/helpers.ts'
 import { writes } from '../../src/features/authoring/authoring.ts'
 import { findStoredRelationship } from '../../src/features/relationships/relationship-markdown.ts'
 import { cp, readFile, realpath, symlink } from 'node:fs/promises'
@@ -32,18 +33,18 @@ test('task IDs win over filenames, explicit edits still resolve owners and snaps
   } finally { await rm(root,{recursive:true,force:true}) }
 })
 
-test('empty workspace overrides legacy topology while a standalone map keeps it', async () => {
+test('unregistered projects never become mounts', () => withRegistry(async () => {
   const root = await mkdtemp(join(tmpdir(), 'architecture-empty-'))
   try {
     await mkdir(join(root,'groma'))
-    await writeFile(join(root,'groma/config.json'),JSON.stringify({projects:['./child']}))
-    expect(await superprojectTreeIfConfigured(root)).toBeDefined()
+    await writeFile(join(root,'groma/config.json'), JSON.stringify({projects:['./child']}))
+    expect(await superprojectTreeIfConfigured(root)).toBeUndefined()
     const registry = await architectureRegistry(root,[])
     expect(await inWorkspace(registry,()=>superprojectTreeIfConfigured(root))).toBeUndefined()
   } finally { await rm(root,{recursive:true,force:true}) }
-})
+}))
 
-for (const scan of [undefined, true, false]) test(`combined map shares scanner policy with the child (scan: ${scan})`, async () => {
+for (const scan of [undefined, true, false]) test(`combined map shares scanner policy with the child (scan: ${scan})`, () => withRegistry(async () => {
   const root = await mkdtemp(join(tmpdir(), 'architecture-live-'))
   const first = join(root, 'first')
   let router: Awaited<ReturnType<typeof createWebSiteRouter>> | undefined
@@ -51,7 +52,7 @@ for (const scan of [undefined, true, false]) test(`combined map shares scanner p
     await cp(join(import.meta.dir,'../../test/fixtures/workspace'), root, {recursive:true})
     execFileSync('git',['init','--quiet'],{cwd:root})
     await mkdir(join(root,'groma'))
-    await writeFile(join(root,'groma/config.json'),JSON.stringify({projects:['first','second']}))
+    await mountProjects(root, ['first','second'])
     await mkdir(join(first,'plugin'))
     await writeFile(join(first,'plugin/package.json'),JSON.stringify({
       name:'live-scanner', version:'1.0.0', type:'module',
@@ -89,9 +90,9 @@ for (const scan of [undefined, true, false]) test(`combined map shares scanner p
     await router?.close()
     await rm(root,{recursive:true,force:true})
   }
-})
+}))
 
-test('linked routes and combined maps enforce canonical project permissions, including cached sites', async () => {
+test('linked routes and combined maps enforce canonical project permissions, including cached sites', () => withRegistry(async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'architecture-access-')))
   const first = join(root, 'first')
   const second = join(root, 'second')
@@ -99,7 +100,7 @@ test('linked routes and combined maps enforce canonical project permissions, inc
   try {
     await cp(join(import.meta.dir, '../../test/fixtures/workspace'), root, { recursive: true })
     await mkdir(join(root, 'groma'))
-    await writeFile(join(root, 'groma/config.json'), JSON.stringify({ projects: ['first', 'second'] }))
+    await mountProjects(root, ['first', 'second'])
     await symlink(second, join(root, 'alias'), process.platform === 'win32' ? 'junction' : 'dir')
     await writes.add(first, { thing: 'external', name: 'Partner', project: '../alias#app', overview: 'Partner' })
     const allowed = new Set([root, first])
@@ -132,7 +133,7 @@ test('linked routes and combined maps enforce canonical project permissions, inc
     await router?.close()
     await rm(root, { recursive: true, force: true })
   }
-})
+}))
 
 test('relationship lookup prefers authored rows without reordering inferred matches or reversing endpoints', () => {
   const inferred = { source: 'a', target: 'b', description: 'scan', technology: '', authored: false, document: 'a.md' }

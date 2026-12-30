@@ -16,10 +16,7 @@ import {
   requireProjectOverview,
 } from './okf-profile.ts'
 import { isReservedDocument } from '../../infrastructure/architecture-path.ts'
-import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import { upgradeDraftFiles } from '../drafts/upgrade.ts'
-import { upgradeGroupFields } from './group-upgrade.ts'
-
+import { GromaFileSystem, requireOkfIndex } from '../../infrastructure/groma-filesystem.ts'
 import type {
   ArchitectureDocument,
   ArchitectureRecords,
@@ -164,7 +161,6 @@ async function requireGromaPackage(
   filesystem: GromaFileSystem,
   onFilesystemAccess?: FilesystemAccessHandler,
 ): Promise<void> {
-  // The index must be readable, but no version or other metadata in it stops a bundle from loading.
   await parseDocument(filesystem, 'index.md', onFilesystemAccess)
   const project = await parseDocument(filesystem, 'project.md', onFilesystemAccess)
   requireProjectMetadata(project.frontmatter, project.sourceFilename)
@@ -174,22 +170,10 @@ async function requireGromaPackage(
 /** Read the complete architecture tree from one consistent version of the project. */
 export async function loadArchitecture(
   repositoryRoot: string,
-  options: { onFilesystemAccess?: FilesystemAccessHandler; pendingUpgrades?: Array<() => Promise<void>> } = {},
+  options: { onFilesystemAccess?: FilesystemAccessHandler } = {},
 ): Promise<ArchitectureRecords> {
   const filesystem = GromaFileSystem.open(repositoryRoot)
-  return filesystem.withRead(async underWriteLock => {
-    const records = await readArchitecture(filesystem, options.onFilesystemAccess)
-    const upgrade = async (persist: boolean) => {
-      const withGroups = await upgradeGroupFields(repositoryRoot, records, persist)
-      return upgradeDraftFiles(repositoryRoot, withGroups, persist)
-    }
-    // A draft write validates against the converted map before it changes any of the original files.
-    const converted = await upgrade(underWriteLock && !options.pendingUpgrades)
-    if (underWriteLock && converted !== records) {
-      options.pendingUpgrades?.push(async () => { await upgrade(true) })
-    }
-    return deepFreeze(converted)
-  })
+  return filesystem.withRead(async () => deepFreeze(await readArchitecture(filesystem, options.onFilesystemAccess)))
 }
 
 async function readArchitecture(
@@ -208,6 +192,11 @@ function isRecord(filename: string): boolean {
 
 /** The same records from the Markdown saved in a commit, with draft pages kept as text. */
 export async function savedRecords(markdown: ReadonlyMap<string, string>): Promise<ArchitectureRecords> {
+  if (markdown.size) {
+    const index = [...markdown.keys()].find(file => relativeToGromaRoot(file) === 'index.md')
+    if (!index) throw new Error('Missing OKF index in revision')
+    requireOkfIndex(markdown.get(index)!, index)
+  }
   const documents: Promise<ArchitectureDocument>[] = []
   const drafts: DraftRecord[] = []
   for (const [sourceFilename, source] of markdown) {

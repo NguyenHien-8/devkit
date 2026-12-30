@@ -29,7 +29,7 @@ function task(overrides: Partial<Task> = {}): Task {
 		title: "Created task",
 		status: "To Do",
 		assignee: [],
-		createdDate: "2026-07-15 00:00",
+		createdDate: "2026-07-15T00:00:00Z",
 		labels: [],
 		dependencies: [],
 		...overrides,
@@ -404,10 +404,10 @@ describe("TUI task composer canonical persistence", () => {
 
 	it("rolls back a task when auto-commit fails and retries with the same ID", async () => {
 		await initializeGitRepository(testDir);
-		const addAndCommitTaskFile = core.gitOps.addAndCommitTaskFile.bind(core.gitOps);
-		core.gitOps.addAndCommitTaskFile = async (_taskId, filePath, _action, onStaged) => {
-			await core.gitOps.addFile(filePath);
-			const stagedEntries = await core.gitOps.getIndexEntries(filePath);
+		const addAndCommitTaskFile = core.git.addAndCommitTaskFile.bind(core.git);
+		core.git.addAndCommitTaskFile = async (_taskId, filePath, _action, onStaged) => {
+			await core.git.addFile(filePath);
+			const stagedEntries = await core.git.getIndexEntries(filePath);
 			onStaged?.(stagedEntries);
 			throw new Error("simulated auto-commit failed");
 		};
@@ -421,16 +421,16 @@ describe("TUI task composer canonical persistence", () => {
 			expect(await controller.create(persist)).toBeNull();
 			expect(controller.error).toContain("failed");
 			expect(await core.fs.loadTask("TASK-1")).toBeNull();
-			expect((await core.gitOps.getStatus()).trim()).toBe("");
+			expect((await core.git.getStatus()).trim()).toBe("");
 			expect(controller.values.description).toBe("Preserve this value");
 		} finally {
-			core.gitOps.addAndCommitTaskFile = addAndCommitTaskFile;
+			core.git.addAndCommitTaskFile = addAndCommitTaskFile;
 		}
 
 		const retried = await controller.create(persist);
 		expect(retried?.id).toBe("TASK-1");
 		expect(await core.fs.loadTask("TASK-2")).toBeNull();
-		expect((await core.gitOps.getStatus()).trim()).toBe("");
+		expect((await core.git.getStatus()).trim()).toBe("");
 	});
 
 	it("never deletes or unstages a later edit while a failing hook is running", async () => {
@@ -487,9 +487,9 @@ describe("TUI task composer canonical persistence", () => {
 
 	it("preserves both file and staged state when same-path index ownership is lost", async () => {
 		await initializeGitRepository(testDir);
-		const originalCommitFiles = core.gitOps.commitFiles.bind(core.gitOps);
+		const originalCommitFiles = core.git.commitFiles.bind(core.git);
 		let createdContent = "";
-		core.gitOps.commitFiles = async (_message, paths) => {
+		core.git.commitFiles = async (_message, paths) => {
 			const filePath = paths[0] as string;
 			createdContent = await readFile(filePath, "utf8");
 			await writeFile(filePath, `${createdContent}\nConcurrent staged edit must survive.\n`);
@@ -521,14 +521,14 @@ describe("TUI task composer canonical persistence", () => {
 			const next = await core.createTaskFromInput({ title: "Next task" }, false);
 			expect(next.task.id).toBe("TASK-2");
 		} finally {
-			core.gitOps.commitFiles = originalCommitFiles;
+			core.git.commitFiles = originalCommitFiles;
 		}
 	});
 
 	it("commits the owned staged blob when the worktree changes before commit", async () => {
 		await initializeGitRepository(testDir);
-		const originalCommitFiles = core.gitOps.commitFiles.bind(core.gitOps);
-		core.gitOps.commitFiles = async (message, paths, repoRoot) => {
+		const originalCommitFiles = core.git.commitFiles.bind(core.git);
+		core.git.commitFiles = async (message, paths, repoRoot) => {
 			await appendFile(paths[0] as string, "\nLater worktree edit must not be committed.\n");
 			await originalCommitFiles(message, paths, repoRoot);
 		};
@@ -543,7 +543,7 @@ describe("TUI task composer canonical persistence", () => {
 				relativeCreatedPath,
 			);
 		} finally {
-			core.gitOps.commitFiles = originalCommitFiles;
+			core.git.commitFiles = originalCommitFiles;
 		}
 	});
 
@@ -584,7 +584,7 @@ describe("TUI task composer canonical persistence", () => {
 			hooksDir,
 		);
 
-		const git = core.gitOps as unknown as {
+		const git = core.git as unknown as {
 			execGit: (
 				args: string[],
 				options?: {
@@ -596,7 +596,7 @@ describe("TUI task composer canonical persistence", () => {
 				},
 			) => Promise<{ stdout: string; stderr: string }>;
 		};
-		const originalExecGit = git.execGit.bind(core.gitOps);
+		const originalExecGit = git.execGit.bind(core.git);
 		let hookRunCalls = 0;
 		git.execGit = async (args, options) => {
 			if (args[0] === "version") return { stdout: "git version 2.35.8\n", stderr: "" };
@@ -620,13 +620,13 @@ describe("TUI task composer canonical persistence", () => {
 
 	it("rebuilds the selected commit on a concurrently advanced HEAD", async () => {
 		await initializeGitRepository(testDir);
-		const git = core.gitOps as unknown as {
+		const git = core.git as unknown as {
 			execGit: (
 				args: string[],
 				options?: { readOnly?: boolean; cwd?: string; input?: string; env?: Record<string, string> },
 			) => Promise<{ stdout: string; stderr: string }>;
 		};
-		const originalExecGit = git.execGit.bind(core.gitOps);
+		const originalExecGit = git.execGit.bind(core.git);
 		let advanced = false;
 		git.execGit = async (args, options) => {
 			if (args[0] === "update-ref" && !advanced) {
@@ -647,7 +647,7 @@ describe("TUI task composer canonical persistence", () => {
 			expect(await $`git show HEAD:concurrent.txt`.cwd(testDir).text()).toBe("Concurrent HEAD content.\n");
 			expect((await $`git show HEAD:${relativeCreatedPath}`.cwd(testDir).text()).length).toBeGreaterThan(0);
 			expect(Number((await $`git rev-list --count HEAD`.cwd(testDir).text()).trim())).toBe(beforeCount + 2);
-			expect((await core.gitOps.getStatus()).trim()).toBe("");
+			expect((await core.git.getStatus()).trim()).toBe("");
 		} finally {
 			git.execGit = originalExecGit;
 		}
@@ -761,10 +761,10 @@ describe("TUI task composer canonical persistence", () => {
 	for (const status of ["To Do", "Draft"] as const) {
 		it(`compensates a ${status === "Draft" ? "draft" : "task"} safely when index reconciliation prevents the commit`, async () => {
 			await initializeGitRepository(testDir);
-			const originalRestore = core.gitOps.restoreIndexEntriesIfMatches.bind(core.gitOps);
+			const originalRestore = core.git.restoreIndexEntriesIfMatches.bind(core.git);
 			const commitAttempts = status === "Draft" ? 1 : 3;
 			let calls = 0;
-			core.gitOps.restoreIndexEntriesIfMatches = async (...args) => {
+			core.git.restoreIndexEntriesIfMatches = async (...args) => {
 				calls += 1;
 				if (calls <= commitAttempts) throw new Error("simulated index reconciliation failure");
 				return originalRestore(...args);
@@ -777,9 +777,9 @@ describe("TUI task composer canonical persistence", () => {
 				);
 				expect((await $`git rev-parse HEAD`.cwd(testDir).text()).trim()).toBe(beforeHead);
 				expect(status === "Draft" ? await core.fs.loadDraft("DRAFT-1") : await core.fs.loadTask("TASK-1")).toBeNull();
-				expect((await core.gitOps.getStatus()).trim()).toBe("");
+				expect((await core.git.getStatus()).trim()).toBe("");
 			} finally {
-				core.gitOps.restoreIndexEntriesIfMatches = originalRestore;
+				core.git.restoreIndexEntriesIfMatches = originalRestore;
 			}
 		});
 	}
@@ -787,9 +787,9 @@ describe("TUI task composer canonical persistence", () => {
 	for (const status of ["To Do", "Draft"] as const) {
 		it(`does not publish a ${status === "Draft" ? "draft" : "task"} when pre-write index inspection fails`, async () => {
 			await initializeGitRepository(testDir);
-			const originalGetIndexEntries = core.gitOps.getIndexEntries.bind(core.gitOps);
+			const originalGetIndexEntries = core.git.getIndexEntries.bind(core.git);
 			let calls = 0;
-			core.gitOps.getIndexEntries = async () => {
+			core.git.getIndexEntries = async () => {
 				calls += 1;
 				throw new Error("simulated index inspection failure");
 			};
@@ -800,9 +800,9 @@ describe("TUI task composer canonical persistence", () => {
 				);
 				expect(calls).toBe(1);
 				expect(status === "Draft" ? await core.fs.loadDraft("DRAFT-1") : await core.fs.loadTask("TASK-1")).toBeNull();
-				expect((await core.gitOps.getStatus()).trim()).toBe("");
+				expect((await core.git.getStatus()).trim()).toBe("");
 			} finally {
-				core.gitOps.getIndexEntries = originalGetIndexEntries;
+				core.git.getIndexEntries = originalGetIndexEntries;
 			}
 		});
 	}
@@ -818,7 +818,7 @@ describe("TUI task composer canonical persistence", () => {
 			const method = status === "Draft" ? "saveDraft" : "saveTask";
 			core.fs[method] = async (task) => {
 				const filePath = await save(task);
-				await core.gitOps.addFile(filePath);
+				await core.git.addFile(filePath);
 				return filePath;
 			};
 
@@ -826,7 +826,7 @@ describe("TUI task composer canonical persistence", () => {
 				await expect(core.createTaskFromInput({ title: "Snapshot race", status }, true)).rejects.toThrow();
 				expect(status === "Draft" ? await core.fs.loadDraft("DRAFT-1") : await core.fs.loadTask("TASK-1")).toBeNull();
 				expect((await $`git diff --cached --name-only`.cwd(testDir).text()).trim()).toBe("");
-				expect((await core.gitOps.getStatus()).trim()).toBe("");
+				expect((await core.git.getStatus()).trim()).toBe("");
 
 				await rm(join(testDir, ".git", "hooks", "pre-commit"));
 				const retry = await core.createTaskFromInput({ title: "Snapshot retry", status }, false);
@@ -839,8 +839,8 @@ describe("TUI task composer canonical persistence", () => {
 
 	it("does not inspect Git index ownership when auto-commit is disabled", async () => {
 		let calls = 0;
-		const originalGetIndexEntries = core.gitOps.getIndexEntries.bind(core.gitOps);
-		core.gitOps.getIndexEntries = async () => {
+		const originalGetIndexEntries = core.git.getIndexEntries.bind(core.git);
+		core.git.getIndexEntries = async () => {
 			calls += 1;
 			throw new Error("index inspection must not run");
 		};
@@ -851,7 +851,7 @@ describe("TUI task composer canonical persistence", () => {
 			expect(calls).toBe(0);
 			expect(await core.fs.loadTask("TASK-1")).not.toBeNull();
 		} finally {
-			core.gitOps.getIndexEntries = originalGetIndexEntries;
+			core.git.getIndexEntries = originalGetIndexEntries;
 		}
 	});
 
@@ -964,7 +964,7 @@ describe("TUI task composer canonical persistence", () => {
 
 		expect(result.task.id).toBe("TASK-1");
 		expect(Number((await $`git rev-list --count HEAD`.cwd(testDir).text()).trim())).toBe(beforeCount + 1);
-		expect((await core.gitOps.getStatus()).trim()).toBe("");
+		expect((await core.git.getStatus()).trim()).toBe("");
 	});
 
 	it("keeps watcher delivery idempotent with the board optimistic upsert", async () => {

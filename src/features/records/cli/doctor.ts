@@ -224,7 +224,7 @@ export function registerDoctorCommands(program: Command) {
 			const cwd = await requireProjectRoot();
 			const core = new Core(cwd);
 			try {
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 				const taskPrefix = config?.prefixes?.task;
 				const reservedTaskPrefix = taskPrefix && isReservedTaskPrefix(taskPrefix) ? taskPrefix : null;
 				if (reservedTaskPrefix) {
@@ -242,7 +242,7 @@ export function registerDoctorCommands(program: Command) {
 				}
 
 				const plan = await core.previewDuplicateTaskIdRepair({ includeBranches: true });
-				const unreadableTaskFiles = await core.filesystem.findUnreadableTaskFiles(
+				const unreadableTaskFiles = await core.fs.findUnreadableTaskFiles(
 					await core.readTaskSnapshot({ refreshCrossBranch: false }),
 				);
 				const contentIdentity = await core.diagnoseContentIdentity();
@@ -253,7 +253,7 @@ export function registerDoctorCommands(program: Command) {
 					contentIdentity.documents.unreadable.length > 0 ||
 					contentIdentity.decisions.missingIds.length > 0 ||
 					contentIdentity.decisions.unreadable.length > 0;
-				const draftIdentity = await core.filesystem.diagnoseDraftIdentity();
+				const draftIdentity = await core.fs.diagnoseDraftIdentity();
 				const draftIdentityBroken = hasDraftIdentityFindings(draftIdentity);
 				const unmarkedSectionsPlan = await core.previewUnmarkedTaskSectionRepair();
 				const hasUnmarkedSections = unmarkedSectionsPlan.files.length > 0;

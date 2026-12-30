@@ -125,6 +125,23 @@ async function readConsistently<T>(root: string, operation: () => Promise<T>, ti
   }
 }
 
+export function requireOkfIndex(index: string, filename: string): void {
+  try {
+    const { data } = parseFrontmatter(index.replaceAll('\r\n', '\n'))
+    if (data.okf_version === OKF_VERSION) return
+  } catch (error) {
+    throw new Error(`${filename}: invalid OKF metadata: ${error}`)
+  }
+  throw new Error(`${filename}: expected okf_version: "${OKF_VERSION}"`)
+}
+
+async function validateBundle(filesystem: GromaFileSystem): Promise<void> {
+  const index = filesystem.absolute('index.md')
+  if (existsSync(index)) requireOkfIndex(await readFile(index, 'utf8'), index)
+  else if (filesystem.exists('project.md')) throw new Error(`Missing OKF index: ${index}`)
+  if (filesystem.exists('scanners.json')) throw new Error('Unsupported scanners.json. Use config.json.')
+}
+
 /** An index keeps the bundle metadata it has, such as its version, title or license. A new one declares the current version. */
 function indexFrontmatter(index: string): string {
   const { frontmatterText } = parseFrontmatter(index.replaceAll('\r\n', '\n'))
@@ -237,13 +254,13 @@ export class GromaFileSystem {
   }
 
   /** Retry a read if a writer overlapped it. Nested reads share the outer scope. */
-  withRead<T>(operation: (underWriteLock: boolean) => Promise<T>, timeoutMs = LOCK_TIMEOUT_MS): Promise<T> {
+  withRead<T>(operation: () => Promise<T>, timeoutMs = LOCK_TIMEOUT_MS): Promise<T> {
     return this.withProjectAccess('read', operation, timeoutMs)
   }
 
   private async withProjectAccess<T>(
     mode: AccessMode,
-    operation: (underWriteLock: boolean) => Promise<T>,
+    operation: () => Promise<T>,
     timeoutMs: number,
   ): Promise<T> {
     const held = access.getStore()
@@ -259,15 +276,19 @@ export class GromaFileSystem {
     const existing = held?.get(root)
     if (existing !== undefined) {
       if (mode === 'write' && existing === 'read') throw new Error('DevKit Architecture writes require a write operation.')
-      return operation(existing === 'write')
+      return operation()
     }
 
     const scope = new Map<string, AccessMode>([...held ?? [], [root, mode], [absolute, mode]])
-    const run = async () => access.run(scope, () => operation(mode === 'write'))
-    if (mode === 'read') return readConsistently(root, run, timeoutMs)
+    const run = async () => access.run(scope, operation)
+    if (mode === 'read') return readConsistently(root, async () => {
+      await validateBundle(this)
+      return run()
+    }, timeoutMs)
 
     const release = await acquire(path.join(root, LOCK_FILENAME), timeoutMs)
     try {
+      await validateBundle(this)
       await markWrite(root)
       return await run()
     } finally {
@@ -343,20 +364,6 @@ export class GromaFileSystem {
     const source = `---\n${indexFrontmatter(current)}\n---\n\n# Contents\n\n${links.join('\n')}\n`
     if (current === source) return
     await this.write('index.md', source)
-  }
-
-  /**
-   * Moves a bundle that groma 1.0 or earlier wrote from OKF 0.2 to the current version, and tells whether it did. Only
-   * the declaration changes, because groma never wrote a field that the two versions read differently.
-   */
-  async upgradeOkfVersion(): Promise<boolean> {
-    const index = await this.read('index.md')
-    const { frontmatterText } = parseFrontmatter(index)
-    const updated = frontmatterText.replace(/^(okf_version:[ \t]*)(['"])0\.2\2(?=[ \t]*(?:#|$))/m,
-      (_, key, quote) => `${key}${quote}${OKF_VERSION}${quote}`)
-    if (updated === frontmatterText) return false
-    await this.write('index.md', index.replace(frontmatterText, () => updated))
-    return true
   }
 
   async watch(listener: (filename: string) => void): Promise<AsyncSubscription> {

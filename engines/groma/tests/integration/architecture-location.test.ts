@@ -1,3 +1,5 @@
+import { readGromaConfig, writeGromaConfig } from '../../src/infrastructure/config.ts'
+import { inWorkspace } from '../../src/features/workspaces/workspace-context.ts'
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readFile, rename, rm, symlink } from 'node:fs/promises'
@@ -7,7 +9,7 @@ import { GromaFileSystem } from '../../src/infrastructure/groma-filesystem.ts'
 import { addThing } from '../../src/features/authoring/add.ts'
 import { initializeGroma } from '../../src/features/setup/cli/initialize.ts'
 import { queryReferences } from '../../src/features/model/references.ts'
-import { addConfiguredProjects, findGromaRoot, resolveProjectTree } from '../../src/features/workspaces/project-discovery.ts'
+import { findGromaRoot, resolveProjectTree } from '../../src/features/workspaces/project-discovery.ts'
 import { listGromaRevisions } from '../../src/features/history/revisions.ts'
 import { readComparison } from '../../src/features/history/snapshots.ts'
 import { relationshipTargetFilename } from '../../src/features/okf/architecture-markdown.ts'
@@ -37,8 +39,8 @@ test('nested initialization, authoring, workspace mounting and safe paths', () =
   const child = path.join(root, 'shop')
   await mkdir(child)
   await initializeGroma(child, { projectName: 'Shop', directory: '.groma' })
-  await addConfiguredProjects(root, ['./shop'])
-  expect((await resolveProjectTree(root)).allProjects[0]?.hasBundle).toBe(true)
+  const registry = new Map([[root, [{ id: 'shop', path: child }]]])
+  expect((await inWorkspace(registry, () => resolveProjectTree(root))).allProjects[0]?.hasBundle).toBe(true)
   await mkdir(path.join(root, 'groma'))
   expect(() => GromaFileSystem.find(root)).toThrow(/keep one/)
   await expect(fs.write('project.md', 'wrong')).rejects.toThrow(/keep one/)
@@ -67,4 +69,19 @@ test('a move preserves file owners and resolves each historical Git tree indepen
   expect(comparison.project.title).toBeTruthy()
   const result = await queryReferences({ root, ids: [], sources: ['src/orders.ts'], readText: file => readFile(path.join(root, file), 'utf8') })
   expect(result.elements.map(item => item.id)).toEqual(['orders'])
+}))
+
+test('configuration access refuses an index link before reading the bundle', () => temporary(async root => {
+  await initializeGroma(root, { directory: 'groma', projectName: 'Protected' })
+  const config = path.join(root, 'groma/config.json')
+  const original = await readFile(config)
+  const index = path.join(root, 'groma/index.md')
+  const outside = path.join(root, 'outside')
+  await mkdir(outside)
+  await rename(index, path.join(outside, 'index.md'))
+  if (process.platform === 'win32') await symlink(outside, index, 'junction')
+  else await symlink(path.join(outside, 'index.md'), index, 'file')
+  await expect(readGromaConfig(root)).rejects.toThrow('Unsafe architecture link')
+  await expect(writeGromaConfig(root, { scanners: [], workSources: [] })).rejects.toThrow('Unsafe architecture link')
+  expect(await readFile(config)).toEqual(original)
 }))

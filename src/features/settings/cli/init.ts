@@ -77,7 +77,7 @@ export function registerInitCommands(program: Command) {
 					// init targets the same directory every other command resolves (--cwd/DEVKIT_CWD, else process.cwd()).
 					const cwd = await requireRuntimeCwd();
 					const core = new Core(cwd);
-					const existingConfig = await core.filesystem.loadConfig();
+					const existingConfig = await core.fs.loadConfig();
 					const isRepo = await isGitRepository(cwd);
 					let filesystemOnly = options.git === false;
 
@@ -208,7 +208,7 @@ export function registerInitCommands(program: Command) {
 					let devkitDirectorySource: "devkit" | ".devkit" | "custom" | undefined;
 					let configLocation: "folder" | "root" | undefined;
 					if (!isReInitialization) {
-						const devkitResolution = core.filesystem.resolveDevKitDirectoryInfo();
+						const devkitResolution = core.fs.resolveDevKitDirectoryInfo();
 						const defaultDevKitDirectory = devkitResolution.devkitDir ?? DEFAULT_DIRECTORIES.DEVKIT;
 						const defaultDevKitSource = devkitResolution.source ?? "devkit";
 						const defaultConfigLocation = devkitResolution.configSource ?? "folder";
@@ -457,7 +457,7 @@ export function registerInitCommands(program: Command) {
 					const config = initResult.config;
 					const agentInstructions = await addAgentInstructions(
 						cwd,
-						core.gitOps,
+						core.git,
 						installInstructions ? missingInstructions : [],
 						config.autoCommit,
 					);
@@ -494,7 +494,7 @@ export function registerInitCommands(program: Command) {
 							})
 							.join("\n");
 					const summaryLines: string[] = [`${label("Project Name:")} ${colorize("1", config.projectName)}`];
-					summaryLines.push(`${label("DevKit directory:")} ${devkitDirectory ?? core.filesystem.devkitDirName}`);
+					summaryLines.push(`${label("DevKit directory:")} ${devkitDirectory ?? core.fs.devkitDirName}`);
 					summaryLines.push(
 						`${label("Config location:")} ${configLocation === "root" ? DEFAULT_FILES.ROOT_CONFIG : "folder config.yml"}`,
 					);
@@ -581,7 +581,7 @@ export function registerInitCommands(program: Command) {
 					try {
 						if (config.remoteOperations) {
 							// Ensure git ops are ready (config not strictly required for this check)
-							const hasRemotes = await core.gitOps.hasAnyRemote();
+							const hasRemotes = await core.git.hasAnyRemote();
 							if (!hasRemotes) {
 								console.warn(
 									[

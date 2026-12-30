@@ -182,7 +182,7 @@ async function computeShellBadges(
 		}
 		const [tasks, drafts, decisions] = await Promise.all([
 			core.queryTasks(),
-			core.filesystem.listDrafts(),
+			core.fs.listDrafts(),
 			core.listDecisions(),
 		]);
 		const openQuestions = tasks.filter(needsFeedback).length;
@@ -216,7 +216,7 @@ async function mountEmbeddedKanban(args: {
 	onQuit: () => void;
 }): Promise<MountedTabController> {
 	const { session, core, screen, viewport, params } = args;
-	const cfg = await core.filesystem.loadConfig();
+	const cfg = await core.fs.loadConfig();
 	const renderable = session.tasks.filter((t) => t.id && t.id.trim() !== "" && hasAnyPrefix(t.id));
 	const availableLabels = collectAvailableLabels(renderable, session.configuredLabels);
 	session.boardUpdater = null;
@@ -417,11 +417,11 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 	const resolveProjectLabel = async (): Promise<string> => {
 		const workspace = getOpenWorkspaceRoot();
 		if (workspace) {
-			const cfg = await new Core(workspace).filesystem.loadConfig();
+			const cfg = await new Core(workspace).fs.loadConfig();
 			return cfg?.projectName || "Workspace";
 		}
 		if (projectBadge) return projectBadge;
-		const cfg = await activeCore.filesystem.loadConfig();
+		const cfg = await activeCore.fs.loadConfig();
 		return cfg?.projectName || activeProjectId || "DevKit";
 	};
 
@@ -446,7 +446,7 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 		if (!targetPath || entry?.error) return "overview";
 		activeProjectId = chosenId;
 		selectProject(targetPath);
-		const cfg = await activeCore.filesystem.loadConfig();
+		const cfg = await activeCore.fs.loadConfig();
 		const name = entry?.name ?? cfg?.projectName ?? chosenId;
 		projectBadge = chosenId === "." ? `${name} (root)` : `${name} (${chosenId})`;
 		return activeTab === "overview" && !options.initialProjectId ? "kanban" : activeTab;
@@ -458,11 +458,11 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 	};
 
 	const ensureTaskSession = async (): Promise<ProjectTaskSession> => {
-		const root = activeCore.filesystem.rootDir;
+		const root = activeCore.fs.rootDir;
 		if (taskSession && taskSession.root === root) return taskSession;
 		taskSession?.dispose();
 
-		const useInitial = !initialTasksConsumed && root === options.core.filesystem.rootDir;
+		const useInitial = !initialTasksConsumed && root === options.core.fs.rootDir;
 		initialTasksConsumed = true;
 
 		const store = await activeCore.openLiveSession();
@@ -474,9 +474,9 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 		});
 		const [startupWarning, cfg, milestoneEntities, archivedMilestones] = await Promise.all([
 			getDuplicateTaskStartupWarning(activeCore),
-			activeCore.filesystem.loadConfig(),
-			activeCore.filesystem.listMilestones(),
-			activeCore.filesystem.listArchivedMilestones(),
+			activeCore.fs.loadConfig(),
+			activeCore.fs.listMilestones(),
+			activeCore.fs.listArchivedMilestones(),
 		]);
 		const milestoneModel = buildTaskViewerMilestoneFilterModel(milestoneEntities, archivedMilestones);
 		const baseTasks = (loaded.tasks ?? []).filter((t) => t.id && t.id.trim() !== "" && hasAnyPrefix(t.id));
@@ -930,14 +930,14 @@ export async function runDevKitTuiShell(options: DevKitTuiShellOptions): Promise
 			isOverlayOpen,
 			navigate: handleNavigate,
 			onDataChanged: () => {
-				if (taskSession && taskSession.root === activeCore.filesystem.rootDir) {
+				if (taskSession && taskSession.root === activeCore.fs.rootDir) {
 					taskSession.dispose();
 					taskSession = null;
 				}
 				void refreshBadges();
 			},
 			onConfigChanged: () => {
-				if (taskSession && taskSession.root === activeCore.filesystem.rootDir) {
+				if (taskSession && taskSession.root === activeCore.fs.rootDir) {
 					taskSession.dispose();
 					taskSession = null;
 				}

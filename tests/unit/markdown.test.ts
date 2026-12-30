@@ -8,6 +8,29 @@ import { serializeDecision, serializeDocument, serializeTask } from "../../src/i
 import { updateStructuredSections } from "../../src/infrastructure/markdown/structured-sections.ts";
 
 describe("Markdown Parser", () => {
+	it("rejects unsupported task IDs and local timestamps, retaining UTC and calendar dates", () => {
+		for (const id of ["TASK-words", "BACK-1-child", "../TASK-2"]) {
+			expect(() => parseTask(`---\nid: ${id}\n---\n`)).toThrow("Invalid task ID");
+		}
+		for (const date of ["2026-01-01 01:30", "2026-01-01T01:30:00+01:00", "2026-02-30"]) {
+			expect(() => parseTask(`---\nid: ENG-1.02\ncreated_date: '${date}'\n---\n`)).toThrow("Invalid stored date");
+		}
+		expect(parseTask("---\nid: ENG-1.02\ncreated_date: 2026-01-01T01:30:00Z\n---\n").id).toBe("ENG-1.02");
+	});
+	it("reads only explicit UTC instants in field timestamps and workflow history", () => {
+		for (const time of ["2026-01-02T03:04:05", "'2026-01-02T03:04:05'"]) {
+			const task = parseTask(`---
+id: TASK-1
+field_updated_at: {status: ${time}, content: 2026-01-02T03:04:05Z}
+workflow_history:
+  - {at: ${time}, status: Wrong}
+  - {at: 2026-01-02T03:04:05Z, status: Done}
+---`);
+			expect(task.fieldUpdatedAt).toEqual({ content: "2026-01-02T03:04:05.000Z" });
+			expect(task.workflowHistory).toEqual([{ at: "2026-01-02T03:04:05Z", status: "Done" }]);
+		}
+	});
+
 	it("preserves owned timestamp scalars without changing opaque YAML dates", () => {
 		const value = "2026-10-19T00:00:00Z";
 		const flow = `---\n{id: task-1, title: Midnight, created_date: &stamp ${value}, updated_date: *stamp, custom_timestamp: ${value}}\n---`;
@@ -16,7 +39,7 @@ describe("Markdown Parser", () => {
 		const tagged = `---\nid: doc-1\ntitle: Midnight\ncreated_date: !!timestamp ${value}\nupdated_date: '${value}'\n---`;
 		expect(parseDocument(tagged)).toMatchObject({ createdDate: value, updatedDate: value });
 		expect(parseDecision(`---\nid: decision-1\ndate: ${value}\n---`).date).toBe(value);
-		expect(parseTask("---\ncreated_date: 2026-10-19\n---").createdDate).toBe("2026-10-19");
+		expect(parseTask("---\nid: task-1\ncreated_date: 2026-10-19\n---").createdDate).toBe("2026-10-19");
 	});
 	it("keeps the written due day on a title edit with any YAML opening line", () => {
 		for (const opening of ["---", "\uFEFF---", "---yaml", "\uFEFF---YML"]) {
@@ -95,7 +118,7 @@ labels: ["bug", "frontend"]
 milestone: "v1.0"
 dependencies: ["task-0"]
 modified_files: ["src/auth/login.ts", "src/web/LoginForm.tsx"]
-parent_task_id: "task-parent"
+parent_task_id: "task-106"
 subtasks: ["task-1.1", "task-1.2"]
 ---
 
@@ -123,7 +146,7 @@ Fix the login bug that prevents users from signing in.
 			expect(task.milestone).toBe("v1.0");
 			expect(task.dependencies).toEqual(["task-0"]);
 			expect(task.modifiedFiles).toEqual(["src/auth/login.ts", "src/web/LoginForm.tsx"]);
-			expect(task.parentTaskId).toBe("task-parent");
+			expect(task.parentTaskId).toBe("task-106");
 			expect(task.subtasks).toEqual(["task-1.1", "task-1.2"]);
 			expect(task.acceptanceCriteriaItems?.map((item) => item.text)).toEqual([
 				"Login form validates correctly",
@@ -185,16 +208,14 @@ created_date: 2025-06-08
 			expect(task.createdDate).toBe("2025-06-08");
 		});
 
-		it("leaves ambiguous two-digit year dates untouched instead of guessing a century", () => {
+		it("rejects ambiguous two-digit year dates", () => {
 			const content = `---
 id: task-6
 title: "Short"
 created_date: 08-06-25
 ---`;
 
-			const task = parseTask(content);
-
-			expect(task.createdDate).toBe("08-06-25");
+			expect(() => parseTask(content)).toThrow("Invalid stored date");
 		});
 
 		it("should preserve frontmatter when title contains dollar-sign digit sequences", () => {
@@ -203,7 +224,7 @@ id: task-112.11
 title: 'Build ~$15,000 System (Magnepan 1.7x)'
 status: To Do
 assignee: []
-created_date: "2026-02-10 18:24"
+created_date: "2026-02-10T18:24:00Z"
 labels:
   - TLR
 dependencies: []
@@ -217,7 +238,7 @@ Task body.`;
 			expect(task.id).toBe("task-112.11");
 			expect(task.title).toBe("Build ~$15,000 System (Magnepan 1.7x)");
 			expect(task.status).toBe("To Do");
-			expect(task.createdDate).toBe("2026-02-10 18:24");
+			expect(task.createdDate).toBe("2026-02-10T18:24:00Z");
 			expect(task.labels).toEqual(["TLR"]);
 			expect(task.priority).toBe("high");
 		});
@@ -246,7 +267,7 @@ title: "Test with mixed criteria"
 
 		it("leaves unmarked task headings out of managed sections", () => {
 			const content = `---
-id: task-unmarked
+id: task-105
 title: "Unmarked headings"
 ---
 
@@ -339,16 +360,19 @@ status: "accepted"
 ---
 
 ## Context
-
+<!-- SECTION:CONTEXT:BEGIN -->
 We need to choose a language for the backend.
+<!-- SECTION:CONTEXT:END -->
 
 ## Decision
-
+<!-- SECTION:DECISION:BEGIN -->
 We will use TypeScript for better type safety.
+<!-- SECTION:DECISION:END -->
 
 ## Consequences
-
-Better development experience but steeper learning curve.`;
+<!-- SECTION:CONSEQUENCES:BEGIN -->
+Better development experience but steeper learning curve.
+<!-- SECTION:CONSEQUENCES:END -->`;
 
 			const decision = parseDecision(content);
 
@@ -369,20 +393,24 @@ status: "proposed"
 ---
 
 ## Context
-
+<!-- SECTION:CONTEXT:BEGIN -->
 Need a database solution.
+<!-- SECTION:CONTEXT:END -->
 
 ## Decision
-
+<!-- SECTION:DECISION:BEGIN -->
 Use PostgreSQL.
+<!-- SECTION:DECISION:END -->
 
 ## Consequences
-
+<!-- SECTION:CONSEQUENCES:BEGIN -->
 Good performance and reliability.
+<!-- SECTION:CONSEQUENCES:END -->
 
 ## Alternatives
-
-Considered MongoDB and MySQL.`;
+<!-- SECTION:ALTERNATIVES:BEGIN -->
+Considered MongoDB and MySQL.
+<!-- SECTION:ALTERNATIVES:END -->`;
 
 			const decision = parseDecision(content);
 
@@ -398,8 +426,9 @@ status: "proposed"
 ---
 
 ## Context
-
-Some context.`;
+<!-- SECTION:CONTEXT:BEGIN -->
+Some context.
+<!-- SECTION:CONTEXT:END -->`;
 
 			const decision = parseDecision(content);
 
@@ -557,7 +586,7 @@ describe("Markdown Serializer", () => {
 
 		it("should serialize task with subtasks", () => {
 			const task: Task = {
-				id: "task-parent",
+				id: "task-106",
 				title: "Parent Task",
 				status: "In Progress",
 				assignee: [],
@@ -565,14 +594,14 @@ describe("Markdown Serializer", () => {
 				labels: [],
 				dependencies: [],
 				description: "A parent task with subtasks.",
-				subtasks: ["task-parent.1", "task-parent.2"],
+				subtasks: ["task-106.1", "task-106.2"],
 			};
 
 			const result = serializeTask(task);
 
 			expect(result).toContain("subtasks:");
-			expect(result).toContain("- task-parent.1");
-			expect(result).toContain("- task-parent.2");
+			expect(result).toContain("- task-106.1");
+			expect(result).toContain("- task-106.2");
 		});
 
 		it("should serialize task with parent", () => {
@@ -595,7 +624,7 @@ describe("Markdown Serializer", () => {
 
 		it("should serialize minimal task", () => {
 			const task: Task = {
-				id: "task-minimal",
+				id: "task-107",
 				title: "Minimal Task",
 				status: "Draft",
 				assignee: [],
@@ -607,7 +636,7 @@ describe("Markdown Serializer", () => {
 
 			const result = serializeTask(task);
 
-			expect(result).toContain("id: task-minimal");
+			expect(result).toContain("id: task-107");
 			expect(result).toContain("title: Minimal Task");
 			expect(result).toContain("assignee: []");
 			expect(result).not.toContain("reporter:");
@@ -616,7 +645,7 @@ describe("Markdown Serializer", () => {
 
 		it("removes acceptance criteria section when list becomes empty", () => {
 			const task: Task = {
-				id: "task-clean",
+				id: "task-108",
 				title: "Cleanup Task",
 				status: "To Do",
 				assignee: [],
@@ -658,7 +687,7 @@ describe("Markdown Serializer", () => {
 				"Keep this exactly.",
 			].join("\n");
 			const task: Task = {
-				id: "task-empty-ac",
+				id: "task-109",
 				title: "Empty Acceptance Criteria",
 				status: "To Do",
 				assignee: [],
@@ -708,7 +737,7 @@ describe("Markdown Serializer", () => {
 				"Keep this exactly.",
 			].join("\n");
 			const task: Task = {
-				id: "task-empty-dod",
+				id: "task-110",
 				title: "Empty Definition of Done",
 				status: "To Do",
 				assignee: [],
@@ -777,7 +806,7 @@ describe("Markdown Serializer", () => {
 				"<!-- SECTION:FINAL_SUMMARY:END -->",
 			].join("\n");
 			const task: Task = {
-				id: "task-plan-order",
+				id: "task-111",
 				title: "Plan Order",
 				status: "In Progress",
 				assignee: [],
@@ -867,7 +896,7 @@ describe("Markdown Serializer", () => {
 
 		it("serializes acceptance criteria when structured items exist", () => {
 			const task: Task = {
-				id: "task-freeform",
+				id: "task-112",
 				title: "Legacy Criteria Task",
 				status: "To Do",
 				assignee: [],

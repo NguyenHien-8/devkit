@@ -2,7 +2,9 @@ import { formatSourceQuestion } from "../../features/decisions/domain/decision-s
 import type { Decision } from "../../features/decisions/types/decisions.ts";
 import type { Document } from "../../features/documents/types/documents.ts";
 import { normalizeAssignee } from "../../features/tasks/domain/assignee.ts";
+import { requireTaskId } from "../../features/tasks/domain/task-id.ts";
 import type { AcceptanceCriterion, Task } from "../../features/tasks/types/tasks.ts";
+import { requireStoredDate } from "../../shared/utc-timestamp.ts";
 import { patchFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { parseDecision } from "./parser.ts";
 import {
@@ -58,13 +60,13 @@ export function serializeTask(task: Task, originalContent = ""): string {
 	normalizeAssignee(task);
 	// Omitted optional fields are still owned: clearing one must not recover its original entry.
 	const frontmatter = {
-		id: task.id,
+		id: requireTaskId(task.id),
 		title: task.title,
 		status: task.status,
 		assignee: task.assignee,
 		reporter: task.reporter || undefined,
-		created_date: task.createdDate,
-		updated_date: task.updatedDate || undefined,
+		created_date: requireStoredDate(task.createdDate),
+		updated_date: task.updatedDate ? requireStoredDate(task.updatedDate) : undefined,
 		field_updated_at: task.fieldUpdatedAt,
 		due_date: task.dueDate || undefined,
 		labels: task.labels,
@@ -140,9 +142,9 @@ export function serializeDecision(decision: Decision, originalContent = ""): str
 	const frontmatter = {
 		id: decision.id,
 		title: decision.title,
-		date: decision.date,
+		date: requireStoredDate(decision.date),
 		status: decision.status,
-		updated_date: decision.updatedDate,
+		updated_date: decision.updatedDate ? requireStoredDate(decision.updatedDate) : undefined,
 		superseded_by: decision.supersededBy,
 		source_question: decision.sourceQuestion && formatSourceQuestion(decision.sourceQuestion),
 		answer_promotion: decision.promotionId,
@@ -182,8 +184,8 @@ export function serializeDocument(document: Document, originalContent = ""): str
 	const frontmatter = {
 		id: document.id,
 		title: document.title,
-		created_date: document.createdDate,
-		updated_date: document.updatedDate || undefined,
+		created_date: requireStoredDate(document.createdDate),
+		updated_date: document.updatedDate ? requireStoredDate(document.updatedDate) : undefined,
 		labels: document.labels && document.labels.length > 0 ? document.labels : undefined,
 		source_project: managed?.sourceProject || undefined,
 		source_document: managed?.sourceDocumentId || undefined,

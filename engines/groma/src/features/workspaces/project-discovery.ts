@@ -1,11 +1,10 @@
 import { relativeDisplayPath } from '../../../../../shared/text.ts'
-import { projectReads, workspaceChildren } from './workspace-context.ts'
+import { inSnapshot, projectReads, workspaceChildren, type WorkspaceMember } from './workspace-context.ts'
 import { existsSync } from 'node:fs'
-import { mkdir, realpath, stat } from 'node:fs/promises'
+import { realpath, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
-import { readGromaConfig, updateGromaConfig, writeGromaConfig } from '../../infrastructure/config.ts'
 import { gromaDirectories } from '../../infrastructure/architecture-location.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { kebabCase } from '../../shared/naming.ts'
@@ -35,7 +34,7 @@ export interface MountedProject {
   /** True when this node has its own index.md and project.md bundle. */
   hasBundle: boolean
   /**
-   * True when this node's config.json lists projects of its own, so it is a superproject that stores
+   * True when this workspace node has projects of its own, so it is a superproject that stores
    * cross-repository relationships and flows. `children` cannot tell: a shared checkout is listed under one parent only.
    */
   mountsProjects: boolean
@@ -154,18 +153,6 @@ function assignTreePaths(children: MountedProject[], prefix = ''): void {
   }
 }
 
-async function readNodeChildPaths(folder: string): Promise<{ paths: string[]; error?: string }> {
-  const members = workspaceChildren(folder)
-  if (members) return { paths: members.map(member => member.path) }
-  if (GromaFileSystem.find(folder) === undefined) return { paths: [] }
-  try {
-    const config = await readGromaConfig(folder)
-    return { paths: config.projects ?? [] }
-  } catch (error) {
-    return { paths: [], error: error instanceof Error ? error.message : String(error) }
-  }
-}
-
 function blockedProjectNode(
   resolved: string,
   relativePath: string,
@@ -188,9 +175,8 @@ function blockedProjectNode(
   }
 }
 
-function nodeInitError(hasBundle: boolean, canonicalRoot: string, relativePath: string, childConfig: { paths: string[]; error?: string }): string | undefined {
-  if (childConfig.error !== undefined) return childConfig.error
-  if (hasBundle || childConfig.paths.length > 0) return undefined
+function nodeInitError(hasBundle: boolean, canonicalRoot: string, relativePath: string, hasChildren: boolean): string | undefined {
+  if (hasBundle || hasChildren) return undefined
   return GromaFileSystem.find(canonicalRoot) === undefined ? `DevKit Architecture is not initialized in ${relativePath}` : undefined
 }
 
@@ -217,7 +203,6 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
   const filesystem = GromaFileSystem.find(root)
   const rootHasBundle = hasArchitectureBundle(filesystem)
   const members = workspaceChildren(root)
-  const projects = members ? members.map(member => member.path) : filesystem ? (await readGromaConfig(root)).projects : undefined
   const visited = new Map<string, MountedProject>()
   const ordered: MountedProject[] = []
 
@@ -235,8 +220,8 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
     const { canonicalRoot, identity } = dirInfo!
     const profile = await loadProjectProfile(canonicalRoot).catch(() => undefined)
     const hasBundle = hasArchitectureBundle(GromaFileSystem.find(canonicalRoot))
-    const childConfig = await readNodeChildPaths(canonicalRoot)
-    const uninitializedError = nodeInitError(hasBundle, canonicalRoot, relativePath, childConfig)
+    const children = workspaceChildren(canonicalRoot) ?? []
+    const uninitializedError = nodeInitError(hasBundle, canonicalRoot, relativePath, children.length > 0)
 
     const member = workspaceChildren(parent)?.find(entry => path.resolve(entry.path) === resolved)
     const node: MountedProject = {
@@ -249,7 +234,7 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
       ...(profile?.description === undefined ? {} : { description: profile.description }),
       found: true,
       hasBundle,
-      mountsProjects: childConfig.paths.length > 0,
+      mountsProjects: children.length > 0,
       ...(uninitializedError === undefined ? {} : { error: uninitializedError }),
       children: [],
     }
@@ -257,7 +242,7 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
     ordered.push(node)
 
     const nextAncestors = new Set([...ancestors, identity])
-    for (const rel of childConfig.paths) {
+    for (const { path: rel } of children) {
       const child = await visit(path.resolve(canonicalRoot, rel), nextAncestors, depth + 1, canonicalRoot)
       if (child !== undefined) node.children.push(child)
     }
@@ -266,7 +251,7 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
 
   const initialAncestors = new Set<string>(rootDirInfo === undefined ? [] : [rootDirInfo.identity])
   const children: MountedProject[] = []
-  for (const rel of projects ?? []) {
+  for (const { path: rel } of members ?? []) {
     const child = await visit(path.resolve(root, rel), initialAncestors, 1, root)
     if (child !== undefined) children.push(child)
   }
@@ -309,58 +294,13 @@ export function selectMountedProject(tree: ProjectTree, selector: string): Mount
     : `Unknown project "${selector}". Available projects: ${available}`)
 }
 
-function normalizeConfiguredPath(root: string, candidate: string): string {
-  const resolved = path.resolve(root, candidate)
-  return formatRelative(root, resolved)
-}
-
-/** Adds one or more relative child project paths to `<groma>/config.json`, creating `groma/config.json` when needed. */
-export async function addConfiguredProjects(repositoryRoot: string, candidates: readonly string[]): Promise<string[]> {
-  if (workspaceChildren(repositoryRoot)) throw new Error('Manage project membership with devkit workspace.')
-  const root = path.resolve(repositoryRoot)
-  const existingFs = GromaFileSystem.find(root) ?? GromaFileSystem.initialize(root, 'groma')
-  const additions = candidates.map(candidate => normalizeConfiguredPath(root, candidate))
-  let updatedList: string[] = []
-  if (!existingFs.exists('config.json') && !existingFs.exists('scanners.json')) {
-    updatedList = [...new Set(additions)]
-    await mkdir(existingFs.absolute(), { recursive: true })
-    await writeGromaConfig(root, { scanners: [], workSources: [], projects: updatedList })
-    return updatedList
+/** Read a materialized revision under the authorized tree, preserving the keys of each project. */
+export function inProjectSnapshot<T>(tree: ProjectTree, slot: (root: string) => string, read: () => T): T {
+  const registry = new Map<string, WorkspaceMember[]>()
+  for (const node of [tree, ...tree.allProjects]) {
+    registry.set(slot(node.root), node.children.map(child => ({
+      id: child.key, name: child.title, path: slot(child.root),
+    })))
   }
-  await updateGromaConfig(root, current => {
-    const seen = new Set((current.projects ?? []).map(entry => path.resolve(root, entry)))
-    const merged = [...current.projects ?? []]
-    for (const entry of additions) {
-      const resolved = path.resolve(root, entry)
-      if (!seen.has(resolved)) {
-        seen.add(resolved)
-        merged.push(entry)
-      }
-    }
-    updatedList = merged
-    return { ...current, projects: merged }
-  })
-  return updatedList
-}
-
-/** Removes a child project path (or key) from `<groma>/config.json`. */
-export async function removeConfiguredProject(repositoryRoot: string, target: string): Promise<string[]> {
-  if (workspaceChildren(repositoryRoot)) throw new Error('Manage project membership with devkit workspace.')
-  const root = path.resolve(repositoryRoot)
-  const targetResolved = path.resolve(root, target)
-  let remaining: string[] = []
-  await updateGromaConfig(root, current => {
-    const before = current.projects ?? []
-    const next = before.filter(entry => {
-      const resolved = path.resolve(root, entry)
-      return resolved !== targetResolved && entry !== target && kebabCase(path.basename(resolved)) !== target
-    })
-    if (next.length === before.length) {
-      throw new Error(`Project "${target}" is not listed in config.json`)
-    }
-    remaining = next
-    const { projects: _dropped, ...rest } = current
-    return next.length === 0 ? { ...rest, scanners: current.scanners } : { ...current, projects: next }
-  })
-  return remaining
+  return inSnapshot(registry, read)
 }

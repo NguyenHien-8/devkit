@@ -189,7 +189,7 @@ export async function mountDecisionsTab(
 		const [activeList, archivedList, config] = await Promise.all([
 			ctx.core.listDecisions(),
 			ctx.core.listArchivedDecisions(),
-			ctx.core.filesystem.loadConfig(),
+			ctx.core.fs.loadConfig(),
 		]);
 		if (!isCurrent()) return;
 		allDecisions = [...activeList, ...archivedList];
@@ -268,7 +268,7 @@ export async function mountDecisionsTab(
 		runModal(async () => {
 			const selected = currentDecision();
 			if (!selected || selected.recordSource || selected.archived) return;
-			const filePath = ctx.core.filesystem.contentRecordFilePath("decision", selected);
+			const filePath = ctx.core.fs.contentRecordFilePath("decision", selected);
 			await actions.handleEdit(filePath, selected.id, () => {
 				preferredId = selected.id;
 			});

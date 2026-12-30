@@ -7,9 +7,7 @@ import { touchesHiddenElement } from '../relationships/flow-model.ts'
 import { loadArchitecture } from '../okf/architecture-reader.ts'
 import { annotateCurrentArchitecture, attachCodeLines } from '../authoring/annotate.ts'
 import { withPlannedParts } from '../drafts/graph.ts'
-import { plannedForFlows, withOldRowsOnPage } from '../drafts/upgrade-superproject.ts'
 import { withDirectChildren } from '../model/element-children.ts'
-import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { reviewSuperprojectLinks } from '../validation/lint-drift.ts'
 import { gromaInitialization } from './project-state.ts'
 import { directoryIdentity, resolveProjectTree, type MountedProject, type ProjectTree } from './project-discovery.ts'
@@ -324,7 +322,6 @@ function composeSliceFlowsAndGroups(
 }
 
 interface MapLoadOptions {
-  pendingUpgrades?: Array<() => Promise<void>>
   onFilesystemAccess?: FilesystemAccessHandler
   reviewLinks?: boolean
 }
@@ -380,15 +377,15 @@ export async function composeSupergraph(
     }))),
   ] : []
   const records = await Promise.all(superprojects.map(superproject => superprojectRecords(superproject, slices, onFilesystemAccess)))
-  const stored = await Promise.all(superprojects.map((superproject, index) =>
-    withOldRowsOnPage(superproject, superprojectStoredDrafts(superproject, records[index]!, slices, relationships), options.pendingUpgrades)))
+  const stored = superprojects.map((superproject, index) =>
+    superprojectStoredDrafts(superproject, records[index]!, slices, relationships))
   const drafts = [
     ...superprojects.flatMap((superproject, index) => superprojectDrafts(superproject, slices, stored[index]!)),
     ...slices.flatMap(sliceDrafts),
   ]
   const flowsBySuperproject = await Promise.all(superprojects.map((superproject, index) =>
     loadSuperprojectFlows(superproject, records[index]!.flows, relationships, {
-      planned: plannedForFlows(superproject, slices, drafts), skipBroken: options.skipBrokenFlows, review: reviewLinks,
+      skipBroken: options.skipBrokenFlows, review: reviewLinks,
     })))
   const superprojectFlows = flowsBySuperproject.flatMap(loaded => loaded.flows)
   const unresolvedFlowSteps: UnresolvedFlowStep[] = [
@@ -428,18 +425,8 @@ export async function loadSupergraphFromTree(
   return findings.length === 0 ? model : { ...model, findings }
 }
 
-/** Returns the resolved project tree when `repositoryRoot` lists child projects in config.json, else undefined. */
+/** Returns the resolved project tree when `repositoryRoot` has registered children, else undefined. */
 export async function superprojectTreeIfConfigured(repositoryRoot: string): Promise<ProjectTree | undefined> {
   const children = workspaceChildren(repositoryRoot)
-  if (children) return children.length ? resolveProjectTree(repositoryRoot) : undefined
-  const filesystem = GromaFileSystem.find(repositoryRoot)
-  if (filesystem === undefined || !filesystem.exists('config.json')) return undefined
-  try {
-    const raw = JSON.parse(await filesystem.read('config.json')) as Record<string, unknown> | null
-    if (raw === null || typeof raw !== 'object' || !('projects' in raw)) return undefined
-  } catch {
-    return undefined
-  }
-  const tree = await resolveProjectTree(repositoryRoot)
-  return tree.children.length > 0 ? tree : undefined
+  return children?.length ? resolveProjectTree(repositoryRoot) : undefined
 }

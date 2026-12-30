@@ -30,8 +30,8 @@ describe("CLI JSON output", () => {
 				priority: "high",
 				assignee: ["@alex"],
 				reporter: "@sam",
-				createdDate: "2026-07-14 09:30",
-				updatedDate: "2026-07-14 10:45",
+				createdDate: "2026-07-14T09:30:00Z",
+				updatedDate: "2026-07-14T10:45:00Z",
 				dueDate: "2026-08-10",
 				labels: ["cli", "json"],
 				milestone: "m-1",
@@ -45,7 +45,7 @@ describe("CLI JSON output", () => {
 				finalSummary: "Ready for review",
 				acceptanceCriteriaItems: [{ index: 1, text: "Produces JSON", checked: true }],
 				definitionOfDoneItems: [{ index: 1, text: "Tests pass", checked: false }],
-				comments: [{ index: 1, body: "Keep this stable", createdDate: "2026-07-14 11:00", author: "@alex" }],
+				comments: [{ index: 1, body: "Keep this stable", createdDate: "2026-07-14T11:00:00Z", author: "@alex" }],
 				ordinal: 1000,
 				branch: "secret-branch",
 				rawContent: "internal markdown",
@@ -55,16 +55,16 @@ describe("CLI JSON output", () => {
 			false,
 		);
 
-		await core.filesystem.saveDocument({
+		await core.fs.saveDocument({
 			id: "doc-1",
 			title: "JSON guide",
 			createdDate: "2026-07-13",
-			updatedDate: "2026-07-14 08:00",
+			updatedDate: "2026-07-14T08:00:00Z",
 			rawContent: "JSON task documentation",
 			labels: ["cli"],
 		});
 
-		await core.filesystem.saveDecision({
+		await core.fs.saveDecision({
 			id: "decision-1",
 			title: "Use stable JSON",
 			date: "2026-07-12",
@@ -133,7 +133,7 @@ describe("CLI JSON output", () => {
 				title: "Bare task",
 				status: "To Do",
 				assignee: [],
-				createdDate: "2026-07-15 08:00",
+				createdDate: "2026-07-15T08:00:00Z",
 				labels: [],
 				dependencies: [],
 				rawContent: "",
@@ -181,7 +181,7 @@ describe("CLI JSON output", () => {
 			["DRAFT-1", "Low draft", "low"],
 			["DRAFT-2", "High draft", "high"],
 		] as const) {
-			await core.filesystem.saveDraft({
+			await core.fs.saveDraft({
 				id,
 				title,
 				status: "Draft",
@@ -264,7 +264,7 @@ describe("CLI JSON output", () => {
 	it("lists archived milestone metadata without progress", async () => {
 		const core = new Core(TEST_DIR);
 		const milestone = await core.createMilestone("Alpha", "Internal notes", "2026-08-10");
-		await core.filesystem.archiveMilestone(milestone.id);
+		await core.fs.archiveMilestone(milestone.id);
 		const result = await runCli(["milestone", "list", "--archived", "--json"]);
 		expect(result.exitCode).toBe(0);
 		expect(result.json()).toEqual({
@@ -426,7 +426,7 @@ describe("CLI JSON output", () => {
 				title: "Partial JSON task",
 				status: "To Do",
 				assignee: [],
-				createdDate: "2026-07-15 09:00",
+				createdDate: "2026-07-15T09:00:00Z",
 				labels: [],
 				dependencies: [],
 				acceptanceCriteriaItems: [
@@ -442,7 +442,7 @@ describe("CLI JSON output", () => {
 				title: "Empty JSON task",
 				status: "To Do",
 				assignee: [],
-				createdDate: "2026-07-15 10:00",
+				createdDate: "2026-07-15T10:00:00Z",
 				labels: [],
 				dependencies: [],
 			},
@@ -523,7 +523,7 @@ describe("CLI JSON output", () => {
 
 			const core = new Core(customTestDir);
 			await initializeFilesystemTestProject(core, "Custom JSON Output Test", "planning/devkit-data");
-			await core.filesystem.saveDocument({
+			await core.fs.saveDocument({
 				id: "doc-1",
 				title: "Custom guide",
 				createdDate: "2026-07-15",

@@ -4,6 +4,7 @@ import type { Document } from "../../features/documents/types/documents.ts";
 import type { Milestone } from "../../features/milestones/types/milestones.ts";
 import { normalizePriorityValue } from "../../features/settings/domain/priority-config.ts";
 import { normalizeDueDate } from "../../features/tasks/domain/due-date.ts";
+import { requireTaskId } from "../../features/tasks/domain/task-id.ts";
 import {
 	type ChecklistItemNumbers,
 	TASK_FIELDS,
@@ -13,7 +14,7 @@ import {
 } from "../../features/tasks/types/tasks.ts";
 import { getRevision } from "../../shared/revision.ts";
 import type { ParsedMarkdown } from "../../shared/types/index.ts";
-import { formatUtcTimestamp, parseStoredUtcDate } from "../../shared/utc-timestamp.ts";
+import { formatUtcTimestamp, parseStoredUtcDate, requireStoredDate } from "../../shared/utc-timestamp.ts";
 import { DOCUMENT_EXCLUSION_FIELD, markdownHeader, readMarkdownFile } from "./document-file.ts";
 import { normalizeYamlOpeningLine, parseFrontmatter, preprocessFrontmatter } from "./frontmatter.ts";
 import { getDecisionSections } from "./structured-sections.ts";
@@ -68,8 +69,8 @@ function readFieldTimes(value: unknown): TaskFieldTimes | undefined {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return;
 	const times: TaskFieldTimes = {};
 	for (const field of TASK_FIELDS) {
-		const time = normalizeDate((value as Record<string, unknown>)[field]);
-		if (time && Number.isFinite(Date.parse(time))) times[field] = new Date(time).toISOString();
+		const time = parseStoredUtcDate(normalizeDate((value as Record<string, unknown>)[field]));
+		if (time) times[field] = time.toISOString();
 	}
 	return Object.keys(times).length ? times : undefined;
 }
@@ -94,9 +95,8 @@ function readWorkflowHistory(value: unknown): WorkflowHistoryEntry[] | undefined
 	for (const item of value) {
 		if (!item || typeof item !== "object" || Array.isArray(item)) continue;
 		const fields = item as Record<string, unknown>;
-		// YAML reads an unquoted timestamp as a Date.
-		const at = fields.at instanceof Date ? fields.at : parseStoredUtcDate(String(fields.at ?? ""));
-		if (!at || Number.isNaN(at.getTime())) continue;
+		const at = parseStoredUtcDate(String(fields.at ?? ""));
+		if (!at) continue;
 		const entry: WorkflowHistoryEntry = { at: formatUtcTimestamp(at) };
 		if (typeof fields.author === "string" && fields.author.trim()) entry.author = fields.author.trim();
 		if (typeof fields.from === "string") entry.from = fields.from;
@@ -117,8 +117,13 @@ export function parseTask(content: string): Task {
 /** Parse the fields needed to identify, filter and link tasks. Questions also validate the file.
  * Checklists and prose stay in rawContent until a displayed row or a detail read needs them. */
 export function parseTaskSummary(content: string): Task {
-	const { frontmatter, content: rawContent } = parseMarkdown(content, ["created_date", "updated_date"]);
-	const id = String(frontmatter.id || "");
+	const { frontmatter, content: rawContent } = parseMarkdown(content, [
+		"created_date",
+		"updated_date",
+		"field_updated_at",
+		"workflow_history",
+	]);
+	const id = requireTaskId(String(frontmatter.id || ""));
 	const dependencies = frontmatter.dependencies;
 	if (Array.isArray(dependencies)) {
 		const invalidIndex = dependencies.findIndex(isStructuredDependency);
@@ -142,8 +147,8 @@ export function parseTaskSummary(content: string): Task {
 				? [String(frontmatter.assignee)]
 				: [],
 		reporter: frontmatter.reporter ? String(frontmatter.reporter) : undefined,
-		createdDate: normalizeDate(frontmatter.created_date),
-		updatedDate: frontmatter.updated_date ? normalizeDate(frontmatter.updated_date) : undefined,
+		createdDate: requireStoredDate(normalizeDate(frontmatter.created_date)),
+		updatedDate: frontmatter.updated_date ? requireStoredDate(normalizeDate(frontmatter.updated_date)) : undefined,
 		dueDate: normalizeDueDate(frontmatter.due_date, "due_date"),
 		labels: Array.isArray(frontmatter.labels) ? frontmatter.labels.map(String) : [],
 		milestone: frontmatter.milestone ? String(frontmatter.milestone) : undefined,
@@ -187,8 +192,8 @@ export function parseDecision(content: string): Decision {
 		revision: getRevision(content),
 		id: String(frontmatter.id || ""),
 		title: String(frontmatter.title || ""),
-		date: normalizeDate(frontmatter.date),
-		updatedDate: frontmatter.updated_date ? normalizeDate(frontmatter.updated_date) : undefined,
+		date: requireStoredDate(normalizeDate(frontmatter.date)),
+		updatedDate: frontmatter.updated_date ? requireStoredDate(normalizeDate(frontmatter.updated_date)) : undefined,
 		sourceQuestion: parseSourceQuestion(frontmatter.source_question),
 		...(typeof frontmatter.answer_promotion === "string" && { promotionId: frontmatter.answer_promotion }),
 		...(typeof frontmatter.source_project === "string" && { sourceProject: frontmatter.source_project }),
@@ -226,8 +231,8 @@ export function parseDocument(content: string, path?: string): Document {
 		...(path !== undefined && { path }),
 		id: String(frontmatter.id || ""),
 		title: String(frontmatter.title || (path ? readMarkdownFile(rawContent, path, "").title : "")),
-		createdDate: normalizeDate(frontmatter.created_date),
-		updatedDate: frontmatter.updated_date ? normalizeDate(frontmatter.updated_date) : undefined,
+		createdDate: requireStoredDate(normalizeDate(frontmatter.created_date)),
+		updatedDate: frontmatter.updated_date ? requireStoredDate(normalizeDate(frontmatter.updated_date)) : undefined,
 		...(typeof frontmatter.source_project === "string" && { sourceProject: frontmatter.source_project }),
 		...(typeof frontmatter.source_document === "string" && { sourceDocumentId: frontmatter.source_document }),
 		...(pendingPromotion && { pendingPromotion }),

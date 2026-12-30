@@ -1,3 +1,4 @@
+import { mountProjects, withRegistry } from '../support/helpers.ts'
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -108,7 +109,7 @@ test.concurrent('web history includes source-only commits and reads the selected
   }
 })
 
-test.concurrent('superproject history expands submodule gitlinks and stays disabled for untracked sibling mounts', async () => {
+test.concurrent('superproject history expands submodule gitlinks and stays disabled for untracked sibling mounts', () => withRegistry(async () => {
   const workspace = await mkdtemp(path.join(os.tmpdir(), 'groma-super-revisions-'))
   const runGit = (cwd: string, ...args: string[]) => execFileSync(
     'git',
@@ -136,10 +137,7 @@ test.concurrent('superproject history expands submodule gitlinks and stays disab
     runGit(superRoot, 'init', '--quiet')
     runGit(superRoot, 'config', 'core.autocrlf', 'false')
     runGit(superRoot, 'submodule', 'add', '--quiet', apiOrigin, 'services/api')
-    await writeFile(
-      path.join(superRoot, 'groma/config.json'),
-      `${JSON.stringify({ projects: ['./services/api'] }, null, 2)}\n`,
-    )
+    await mountProjects(superRoot, ['./services/api'])
     runGit(superRoot, 'add', '.')
     runGit(superRoot, 'commit', '--quiet', '-m', 'Mount api submodule')
     const firstSuper = runGit(superRoot, 'rev-parse', 'HEAD')
@@ -174,10 +172,7 @@ test.concurrent('superproject history expands submodule gitlinks and stays disab
     // A loose superproject referencing an untracked sibling repository keeps root history disabled.
     const looseRoot = path.join(workspace, 'loose-hub')
     await cp(path.resolve(import.meta.dir, '../../test/fixtures/source-view'), looseRoot, { recursive: true })
-    await writeFile(
-      path.join(looseRoot, 'groma/config.json'),
-      `${JSON.stringify({ projects: ['../api-origin'] }, null, 2)}\n`,
-    )
+    await mountProjects(looseRoot, ['../api-origin'])
     runGit(looseRoot, 'init', '--quiet')
     runGit(looseRoot, 'add', '.')
     runGit(looseRoot, 'commit', '--quiet', '-m', 'Loose polyrepo hub')
@@ -190,4 +185,4 @@ test.concurrent('superproject history expands submodule gitlinks and stays disab
     await looseSession?.close()
     await rm(workspace, { recursive: true, force: true })
   }
-})
+}))

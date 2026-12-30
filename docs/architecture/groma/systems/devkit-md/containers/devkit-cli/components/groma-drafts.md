@@ -21,8 +21,6 @@ groma:
     - scanner: typescript
       file: engines/groma/src/features/drafts/new-parts.ts
     - scanner: typescript
-      file: engines/groma/src/features/drafts/old-records.ts
-    - scanner: typescript
       file: engines/groma/src/features/drafts/page.ts
     - scanner: typescript
       file: engines/groma/src/features/drafts/part-ids.ts
@@ -36,10 +34,6 @@ groma:
       file: engines/groma/src/features/drafts/stored-drafts.ts
     - scanner: typescript
       file: engines/groma/src/features/drafts/take-code.ts
-    - scanner: typescript
-      file: engines/groma/src/features/drafts/upgrade-superproject.ts
-    - scanner: typescript
-      file: engines/groma/src/features/drafts/upgrade.ts
     - scanner: typescript
       file: engines/groma/src/features/drafts/write-page.ts
 description: Tracks proposed changes and accepts implemented components

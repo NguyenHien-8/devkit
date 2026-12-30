@@ -55,10 +55,10 @@ describe("interactive task list --ready", () => {
 				const core = new Core(testDir);
 				await initializeTestProject(core, "Ready Filter");
 
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 				if (!config) throw new Error("Failed to load config");
 				const updatedConfig: DevKitConfig = { ...config, remoteOperations: false, checkActiveBranches: false };
-				await core.filesystem.saveConfig(updatedConfig);
+				await core.fs.saveConfig(updatedConfig);
 
 				const baseTask = {
 					assignee: [],

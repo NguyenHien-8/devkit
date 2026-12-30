@@ -332,7 +332,7 @@ export async function renderBoardTui(
 		let outline: TaskOutline;
 		let cardHeight = 1;
 		let currentStatuses = initialColumns.map((column) => column.status);
-		const boardSort = createTaskSort(options?.core?.filesystem.rootDir ?? process.cwd(), "board");
+		const boardSort = createTaskSort(options?.core?.fs.rootDir ?? process.cwd(), "board");
 		const prepareCurrentColumns = (tasks: Task[], sort: TaskViewSort = "default") =>
 			prepareBoardColumns(tasks, configuredWorkflowStatuses, currentStatuses, sort);
 		let hideEmptyColumns = options?.hideEmptyColumns ?? false;
@@ -1441,7 +1441,7 @@ export async function renderBoardTui(
 				focusBoard(task.id);
 			};
 
-			const files = options?.core?.filesystem;
+			const files = options?.core?.fs;
 			const detail = options?.core && task.milestone ? await loadTaskDetail(options.core, task) : task;
 			const popup = await createTaskPopup(screen, detail, {
 				outline,

@@ -56,7 +56,7 @@ export function registerBoardCommands(program: Command, version: string) {
 		}
 		const cwd = await requireProjectRoot();
 		const core = new Core(cwd);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 
 		const statuses = config?.statuses || [];
 
@@ -69,8 +69,8 @@ export function registerBoardCommands(program: Command, version: string) {
 			tasksLoader: async (updateProgress) => {
 				const [tasks, milestoneEntities, archivedMilestones] = await Promise.all([
 					core.getContentStore(updateProgress).then((store) => store.getTasks()),
-					core.filesystem.listMilestones(),
-					core.filesystem.listArchivedMilestones(),
+					core.fs.listMilestones(),
+					core.fs.listArchivedMilestones(),
 				]);
 				const resolveMilestoneAlias = (value?: string): string => {
 					const normalized = (value ?? "").trim();
@@ -205,7 +205,7 @@ export function registerBoardCommands(program: Command, version: string) {
 		.action(async (filename, options) => {
 			const cwd = await requireProjectRoot();
 			const core = new Core(cwd);
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			const statuses = config?.statuses || [];
 			if (await printTaskIntegrityWarnings(core)) return;
 

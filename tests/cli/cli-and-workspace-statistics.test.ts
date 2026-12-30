@@ -174,7 +174,7 @@ describe("CLI statistics command and workspace HTTP endpoints", () => {
 			status: "To Do",
 			dependencies: [createdApiTask.task.id],
 		});
-		await apiCore.filesystem.saveDraft({
+		await apiCore.fs.saveDraft({
 			id: "DRAFT-1",
 			title: "Parked idea",
 			status: "Draft",
@@ -269,13 +269,13 @@ describe("CLI statistics command and workspace HTTP endpoints", () => {
 		expect(domainStats.scope.projectCount).toBe(2);
 		expect(domainStats.summary.totalTasks).toBe(4);
 		// The fixture tasks were created and one was edited during this run, so both routes list recent activity.
-		const recentLists: Record<string, Task[]> = {
-			workspaceCreated: rootStats.recentActivity.created,
-			workspaceUpdated: rootStats.recentActivity.updated,
-			platformCreated: domainStats.recentActivity.created,
-			platformUpdated: domainStats.recentActivity.updated,
+		const recentLists: Record<string, object[]> = {
+			workspaceCreated: rootStats.recentRefs.created,
+			workspaceUpdated: rootStats.recentRefs.updated,
+			platformCreated: domainStats.recentRefs.created,
+			platformUpdated: domainStats.recentRefs.updated,
 		};
-		const namesWhere = (matches: (tasks: Task[]) => boolean) =>
+		const namesWhere = (matches: (tasks: object[]) => boolean) =>
 			Object.entries(recentLists)
 				.filter(([, tasks]) => matches(tasks))
 				.map(([name]) => name);
@@ -304,7 +304,7 @@ describe("CLI statistics command and workspace HTTP endpoints", () => {
 		const core = await initLeafProject(repoDir, "Branch Scope Repo", "TASK");
 		const seedTask = (id: string, title: string, status: string) =>
 			core.createTask(
-				{ id, title, status, createdDate: "2026-01-01 09:00", assignee: [], labels: [], dependencies: [] },
+				{ id, title, status, createdDate: "2026-01-01T09:00:00Z", assignee: [], labels: [], dependencies: [] },
 				false,
 			);
 		await seedTask("TASK-1", "Main branch baseline", "To Do");
@@ -365,7 +365,7 @@ describe("CLI statistics command and workspace HTTP endpoints", () => {
 				"id: TASK-1",
 				"title: Conflicting claim",
 				"status: Done",
-				"created_date: '2026-12-01 09:00'",
+				"created_date: '2026-12-01T09:00:00Z'",
 				"---",
 				"",
 			].join("\n"),

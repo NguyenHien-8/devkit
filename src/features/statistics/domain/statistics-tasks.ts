@@ -106,6 +106,7 @@ function readTask(
 	const type = resolveTaskTypeValue(task.type, types) ?? (task.type?.trim() || null);
 	const lastActivity = updatedDate ?? createdDate;
 	const inProgress = !completed && !isInitialStatus(task.status, statuses);
+	const openQuestionCount = unansweredQuestions(task).length;
 	const ref: StatisticsTaskRef = {
 		id: task.id,
 		title: task.title,
@@ -126,7 +127,8 @@ function readTask(
 		missingDependencies: readiness.missingDependencies,
 		abandonedDependencies: blockers.abandonedDependencies,
 		blockerSummary: blockers.blockerSummary,
-		needsFeedback: unansweredQuestions(task).length > 0,
+		openQuestionCount,
+		needsFeedback: openQuestionCount > 0,
 		...(task.branch ? { branch: task.branch } : {}),
 		...(input.projectId ? { projectId: input.projectId } : {}),
 		...(input.projectName ? { projectName: input.projectName } : {}),

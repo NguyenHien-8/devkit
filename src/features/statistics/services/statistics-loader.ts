@@ -42,7 +42,7 @@ export async function readProjectStatisticsInput(
 }
 
 async function readProjectRecords(core: Core, options: LoadProjectStatisticsOptions): Promise<ProjectStatisticsInput> {
-	const fs = core.filesystem;
+	const fs = core.fs;
 	let tasks: Task[];
 	let drafts: Task[];
 	let statuses: string[];
@@ -134,7 +134,7 @@ async function readStatisticsTree(
 ): Promise<LoadedStatisticsInput> {
 	const workspaceRoot = resolveSuperprojectRoot(rootOrConfigPath);
 	const rootCore = new Core(workspaceRoot);
-	const rootConfig = await rootCore.filesystem.loadConfig({ useCache: false });
+	const rootConfig = await rootCore.fs.loadConfig({ useCache: false });
 	const rootName = rootConfig?.projectName || "Workspace";
 
 	if (options.scopeSelector === ".") {
@@ -160,7 +160,7 @@ async function readStatisticsTree(
 		const target = requireWorkspaceProject(entries, options.scopeSelector, workspaceRoot);
 		if (!target.isSuperproject || (target.children?.length ?? 0) === 0) {
 			const leafCore = new Core(target.path);
-			const leafConfig = await leafCore.filesystem.loadConfig({ useCache: false });
+			const leafConfig = await leafCore.fs.loadConfig({ useCache: false });
 			return {
 				kind: "project",
 				input: await readProjectStatisticsInput(leafCore, {

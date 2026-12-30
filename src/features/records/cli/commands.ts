@@ -247,7 +247,7 @@ export function registerRecordCommands(parent: Command) {
 			});
 			console.log(`Created document ${document.id}`);
 			if (document.path) {
-				console.log(`Path: ${core.filesystem.devkitDirName}/docs/${document.path}`);
+				console.log(`Path: ${core.fs.devkitDirName}/docs/${document.path}`);
 			}
 		});
 
@@ -300,7 +300,7 @@ export function registerRecordCommands(parent: Command) {
 			console.log(`Updated document ${documentSelector(document)}`);
 			console.log(`Revision: ${document.revision}`);
 			if (document.path) {
-				console.log(`Path: ${core.filesystem.devkitDirName}/docs/${document.path}`);
+				console.log(`Path: ${core.fs.devkitDirName}/docs/${document.path}`);
 			}
 		});
 
@@ -370,7 +370,7 @@ export function registerRecordCommands(parent: Command) {
 			const document = await core.adoptDocument(filePath, { title: options.title, labels });
 			console.log(`Adopted document ${document.id}`);
 			if (document.path) {
-				console.log(`Path: ${core.filesystem.devkitDirName}/docs/${document.path}`);
+				console.log(`Path: ${core.fs.devkitDirName}/docs/${document.path}`);
 			}
 		});
 
@@ -499,8 +499,8 @@ export function registerRecordCommands(parent: Command) {
 
 			if (outputMode === "json") {
 				const page = selectListWindow(docs, listWindow);
-				const docsDir = options.archived ? core.filesystem.archiveDocsDir : core.filesystem.docsDir;
-				const entries = page.items.map((doc) => toDocumentSummaryJson(doc, core.filesystem.rootDir, docsDir));
+				const docsDir = options.archived ? core.fs.archiveDocsDir : core.fs.docsDir;
+				const entries = page.items.map((doc) => toDocumentSummaryJson(doc, core.fs.rootDir, docsDir));
 				printJson(documentListJson(entries, page));
 				return;
 			}
@@ -573,7 +573,7 @@ export function registerRecordCommands(parent: Command) {
 
 			if (outputMode === "json") {
 				const page = selectListWindow(results, listWindow);
-				const { rootDir, docsDir } = core.filesystem;
+				const { rootDir, docsDir } = core.fs;
 				const entries = page.items.map((result) => toDocumentSearchResultJson(result, rootDir, docsDir));
 				printJson(documentSearchJson(entries, page));
 				return;
@@ -623,9 +623,7 @@ export function registerRecordCommands(parent: Command) {
 							process.exitCode = 1;
 							return;
 						}
-						const docsDir = detail.document.archived
-							? resolved.core.filesystem.archiveDocsDir
-							: resolved.core.filesystem.docsDir;
+						const docsDir = detail.document.archived ? resolved.core.fs.archiveDocsDir : resolved.core.fs.docsDir;
 						printJson({
 							project: resolved.scope.id,
 							treePath: resolved.scope.treePath,
@@ -646,8 +644,8 @@ export function registerRecordCommands(parent: Command) {
 						process.exitCode = 1;
 						return;
 					}
-					const docsDir = detail.document.archived ? core.filesystem.archiveDocsDir : core.filesystem.docsDir;
-					printJson(documentViewJson(detail, core.filesystem.rootDir, docsDir));
+					const docsDir = detail.document.archived ? core.fs.archiveDocsDir : core.fs.docsDir;
+					printJson(documentViewJson(detail, core.fs.rootDir, docsDir));
 					return;
 				}
 				if (!(await showDocument(core, docId, isPlainRequested(options) || shouldAutoPlain))) {

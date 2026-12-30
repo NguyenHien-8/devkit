@@ -70,24 +70,24 @@ function makeTask(id: string, title: string): Task {
 }
 
 async function removeDuplicateTasks(): Promise<void> {
-	await unlink(join(core.filesystem.tasksDir, "task-01 - Beta.md"));
-	await unlink(join(core.filesystem.archiveTasksDir, "task-001 - Gamma.md"));
+	await unlink(join(core.fs.tasksDir, "task-01 - Beta.md"));
+	await unlink(join(core.fs.archiveTasksDir, "task-001 - Gamma.md"));
 }
 
 async function writeDocument(relativePath: string, id: string, title: string): Promise<void> {
-	const filePath = join(core.filesystem.docsDir, ...relativePath.split("/"));
+	const filePath = join(core.fs.docsDir, ...relativePath.split("/"));
 	await mkdir(join(filePath, ".."), { recursive: true });
-	await Bun.write(filePath, serializeDocument({ id, title, createdDate: "2026-01-01 00:00", rawContent: title }));
+	await Bun.write(filePath, serializeDocument({ id, title, createdDate: "2026-01-01T00:00:00Z", rawContent: title }));
 }
 
 async function writeDecision(filename: string, id: string, title: string): Promise<void> {
-	await mkdir(core.filesystem.decisionsDir, { recursive: true });
+	await mkdir(core.fs.decisionsDir, { recursive: true });
 	await Bun.write(
-		join(core.filesystem.decisionsDir, filename),
+		join(core.fs.decisionsDir, filename),
 		serializeDecision({
 			id,
 			title,
-			date: "2026-01-01 00:00",
+			date: "2026-01-01T00:00:00Z",
 			status: "proposed",
 			context: "",
 			decision: "",
@@ -107,27 +107,24 @@ function conflictedTask(id: string, title: string): string {
 
 async function readTaskFolders(): Promise<Map<string, string>> {
 	const files = new Map<string, string>();
-	for (const folder of [core.filesystem.tasksDir, core.filesystem.archiveTasksDir]) {
+	for (const folder of [core.fs.tasksDir, core.fs.archiveTasksDir]) {
 		for (const name of await readdir(folder)) files.set(name, await Bun.file(join(folder, name)).text());
 	}
 	return files;
 }
 
 async function writeDuplicateTasks(): Promise<void> {
-	await Bun.write(join(core.filesystem.tasksDir, "task-1 - Alpha.md"), serializeTask(makeTask("TASK-1", "Alpha")));
-	await Bun.write(join(core.filesystem.tasksDir, "task-01 - Beta.md"), serializeTask(makeTask("TASK-01", "Beta")));
-	await Bun.write(
-		join(core.filesystem.archiveTasksDir, "task-001 - Gamma.md"),
-		serializeTask(makeTask("TASK-001", "Gamma")),
-	);
+	await Bun.write(join(core.fs.tasksDir, "task-1 - Alpha.md"), serializeTask(makeTask("TASK-1", "Alpha")));
+	await Bun.write(join(core.fs.tasksDir, "task-01 - Beta.md"), serializeTask(makeTask("TASK-01", "Beta")));
+	await Bun.write(join(core.fs.archiveTasksDir, "task-001 - Gamma.md"), serializeTask(makeTask("TASK-001", "Gamma")));
 }
 
 beforeEach(async () => {
 	testDir = createUniqueTestDir("cli-doctor");
 	await mkdir(testDir, { recursive: true });
 	core = new Core(testDir);
-	await core.filesystem.ensureDevKitStructure();
-	await core.filesystem.saveConfig({
+	await core.fs.ensureDevKitStructure();
+	await core.fs.saveConfig({
 		projectName: "CLI doctor",
 		statuses: ["To Do", "In Progress", "Done"],
 		labels: [],
@@ -168,7 +165,7 @@ describe("devkit doctor", () => {
 	});
 
 	it("keeps a non-zero exit when repairable task duplicates are fixed but draft findings remain", async () => {
-		const draftsDir = core.filesystem.draftsDir;
+		const draftsDir = core.fs.draftsDir;
 		await Bun.write(
 			join(draftsDir, "draft-1 - Alpha.md"),
 			serializeTask({ ...makeTask("DRAFT-1", "Alpha"), status: "Draft" }),
@@ -194,7 +191,7 @@ describe("devkit doctor", () => {
 
 	it("accepts a checkout without a drafts directory and leaves it absent", async () => {
 		await removeDuplicateTasks();
-		const draftsDir = core.filesystem.draftsDir;
+		const draftsDir = core.fs.draftsDir;
 		await rmdir(draftsDir);
 
 		const result = await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
@@ -204,7 +201,7 @@ describe("devkit doctor", () => {
 
 	it("surfaces an unscannable drafts directory as a finding instead of reporting healthy", async () => {
 		await removeDuplicateTasks();
-		const draftsDir = core.filesystem.draftsDir;
+		const draftsDir = core.fs.draftsDir;
 		const result = await doctorWithUnreadableDirectory(draftsDir);
 		if (!result) return;
 		const output = `${result.stdout}${result.stderr}`;
@@ -222,21 +219,21 @@ describe("devkit doctor", () => {
 
 	it("reports cross-branch collisions as diagnostic-only", async () => {
 		await $`bun ${cliPath} doctor --fix --yes`.cwd(testDir).quiet();
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Missing test config");
 		config.checkActiveBranches = true;
 		config.activeBranchDays = 30;
 		config.remoteOperations = false;
-		await core.filesystem.saveConfig(config);
+		await core.fs.saveConfig(config);
 		await $`git init -b main`.cwd(testDir).quiet();
-		const alphaPath = join(core.filesystem.tasksDir, "task-20 - Branch Alpha.md");
+		const alphaPath = join(core.fs.tasksDir, "task-20 - Branch Alpha.md");
 		await Bun.write(alphaPath, serializeTask(makeTask("TASK-20", "Branch Alpha")));
 		await $`git add .`.cwd(testDir).quiet();
 		await $`git commit -m "main task"`.cwd(testDir).quiet();
 		await $`git switch -c feature`.cwd(testDir).quiet();
 		await unlink(alphaPath);
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-20 - Branch Beta.md"),
+			join(core.fs.tasksDir, "task-20 - Branch Beta.md"),
 			serializeTask(makeTask("TASK-20", "Branch Beta")),
 		);
 		await $`git add -A`.cwd(testDir).quiet();
@@ -252,7 +249,7 @@ describe("devkit doctor", () => {
 	});
 
 	it("reports an incomplete reference scan instead of claiming no references", async () => {
-		const docsDir = join(core.filesystem.devkitDir, "docs");
+		const docsDir = join(core.fs.devkitDir, "docs");
 		const unreadablePath = join(docsDir, "unreadable.md");
 		await mkdir(docsDir, { recursive: true });
 		await Bun.write(unreadablePath, "See TASK-1");
@@ -275,10 +272,10 @@ describe("devkit doctor", () => {
 
 	it("mentions a task prefix that collides with a reserved system prefix", async () => {
 		await removeDuplicateTasks();
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Missing test config");
 		config.prefixes = { task: "draft" };
-		await core.filesystem.saveConfig(config);
+		await core.fs.saveConfig(config);
 
 		const result = await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
 		const output = `${result.stdout}${result.stderr}`;
@@ -290,17 +287,17 @@ describe("devkit doctor", () => {
 	});
 
 	it("does not auto-repair duplicates when the task prefix is reserved", async () => {
-		await unlink(join(core.filesystem.tasksDir, "task-1 - Alpha.md"));
-		await unlink(join(core.filesystem.tasksDir, "task-01 - Beta.md"));
-		await unlink(join(core.filesystem.archiveTasksDir, "task-001 - Gamma.md"));
-		const config = await core.filesystem.loadConfig();
+		await unlink(join(core.fs.tasksDir, "task-1 - Alpha.md"));
+		await unlink(join(core.fs.tasksDir, "task-01 - Beta.md"));
+		await unlink(join(core.fs.archiveTasksDir, "task-001 - Gamma.md"));
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Missing test config");
 		config.prefixes = { task: "draft" };
-		await core.filesystem.saveConfig(config);
+		await core.fs.saveConfig(config);
 
-		const draftTaskAlpha = join(core.filesystem.tasksDir, "draft-1 - Alpha.md");
-		const draftTaskBeta = join(core.filesystem.tasksDir, "draft-01 - Beta.md");
-		const realDraft = join(core.filesystem.draftsDir, "draft-2 - Real draft.md");
+		const draftTaskAlpha = join(core.fs.tasksDir, "draft-1 - Alpha.md");
+		const draftTaskBeta = join(core.fs.tasksDir, "draft-01 - Beta.md");
+		const realDraft = join(core.fs.draftsDir, "draft-2 - Real draft.md");
 		await Bun.write(draftTaskAlpha, serializeTask(makeTask("DRAFT-1", "Alpha")));
 		await Bun.write(draftTaskBeta, serializeTask(makeTask("DRAFT-01", "Beta")));
 		await Bun.write(realDraft, serializeTask(makeTask("DRAFT-2", "Real draft")));
@@ -320,14 +317,14 @@ describe("devkit doctor", () => {
 	});
 
 	it("does not fail task list solely because the task prefix is reserved", async () => {
-		await unlink(join(core.filesystem.tasksDir, "task-1 - Alpha.md"));
-		await unlink(join(core.filesystem.tasksDir, "task-01 - Beta.md"));
-		await unlink(join(core.filesystem.archiveTasksDir, "task-001 - Gamma.md"));
-		const config = await core.filesystem.loadConfig();
+		await unlink(join(core.fs.tasksDir, "task-1 - Alpha.md"));
+		await unlink(join(core.fs.tasksDir, "task-01 - Beta.md"));
+		await unlink(join(core.fs.archiveTasksDir, "task-001 - Gamma.md"));
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Missing test config");
 		config.prefixes = { task: "draft" };
-		await core.filesystem.saveConfig(config);
-		await Bun.write(join(core.filesystem.tasksDir, "draft-1 - Hello.md"), serializeTask(makeTask("DRAFT-1", "Hello")));
+		await core.fs.saveConfig(config);
+		await Bun.write(join(core.fs.tasksDir, "draft-1 - Hello.md"), serializeTask(makeTask("DRAFT-1", "Hello")));
 
 		const result = await $`bun ${cliPath} task list --plain`.cwd(testDir).quiet().nothrow();
 		const output = `${result.stdout}${result.stderr}`;
@@ -339,14 +336,14 @@ describe("devkit doctor", () => {
 describe("unreadable task files", () => {
 	it("lists each file on the board, completed or archived with the reason", async () => {
 		await removeDuplicateTasks();
-		await mkdir(core.filesystem.completedTasksDir, { recursive: true });
-		await Bun.write(join(core.filesystem.tasksDir, "task-2 - Conflict.md"), conflictedTask("TASK-2", "Conflict"));
+		await mkdir(core.fs.completedTasksDir, { recursive: true });
+		await Bun.write(join(core.fs.tasksDir, "task-2 - Conflict.md"), conflictedTask("TASK-2", "Conflict"));
 		await Bun.write(
-			join(core.filesystem.completedTasksDir, "task-3 - Colon.md"),
+			join(core.fs.completedTasksDir, "task-3 - Colon.md"),
 			"---\nid: TASK-3\ntitle: Colon: in the title\nstatus: Done\n---\n",
 		);
 		await Bun.write(
-			join(core.filesystem.archiveTasksDir, "task-4 - Mapping.md"),
+			join(core.fs.archiveTasksDir, "task-4 - Mapping.md"),
 			"---\nid: TASK-4\ntitle: Mapping\nstatus: To Do\ndependencies:\n  - task: TASK-1\n---\n",
 		);
 
@@ -361,7 +358,7 @@ describe("unreadable task files", () => {
 
 	it("does not repair duplicate task IDs while the ID in an unreadable task file is unknown", async () => {
 		// Without the check, the repair gives the free-looking TASK-2 to one of the duplicates.
-		await Bun.write(join(core.filesystem.tasksDir, "task-2 - Conflict.md"), conflictedTask("TASK-2", "Conflict"));
+		await Bun.write(join(core.fs.tasksDir, "task-2 - Conflict.md"), conflictedTask("TASK-2", "Conflict"));
 		const before = await readTaskFolders();
 
 		const result = await $`bun ${cliPath} doctor --fix --yes`.cwd(testDir).quiet().nothrow();
@@ -375,7 +372,7 @@ describe("unreadable task files", () => {
 		await removeDuplicateTasks();
 		await writeDocument("doc-1 - Alpha.md", "doc-1", "Alpha");
 		await writeDocument("doc-01 - Beta.md", "doc-01", "Beta");
-		await Bun.write(join(core.filesystem.tasksDir, "task-2 - Conflict.md"), conflictedTask("TASK-2", "Conflict"));
+		await Bun.write(join(core.fs.tasksDir, "task-2 - Conflict.md"), conflictedTask("TASK-2", "Conflict"));
 
 		const result = await $`bun ${cliPath} doctor --fix --yes`.cwd(testDir).quiet().nothrow();
 		expect(result.stdout.toString()).toContain("Repaired 1 duplicate document file");
@@ -392,7 +389,7 @@ describe("unreadable task files", () => {
 		];
 		const read = (args: string[]) => $`bun ${cliPath} ${args}`.cwd(testDir).quiet().nothrow();
 		const healthy = await Promise.all(reads.map(read));
-		await Bun.write(join(core.filesystem.tasksDir, "task-2 - Conflict.md"), conflictedTask("TASK-2", "Conflict"));
+		await Bun.write(join(core.fs.tasksDir, "task-2 - Conflict.md"), conflictedTask("TASK-2", "Conflict"));
 		const damaged = await Promise.all(reads.map(read));
 
 		for (const [index, args] of reads.entries()) {
@@ -420,8 +417,8 @@ describe("CLI collision safety", () => {
 	});
 
 	it("blocks ambiguous reads and mutations without changing either file", async () => {
-		const alphaPath = join(core.filesystem.tasksDir, "task-1 - Alpha.md");
-		const betaPath = join(core.filesystem.tasksDir, "task-01 - Beta.md");
+		const alphaPath = join(core.fs.tasksDir, "task-1 - Alpha.md");
+		const betaPath = join(core.fs.tasksDir, "task-01 - Beta.md");
 		const alphaBefore = await Bun.file(alphaPath).text();
 		const betaBefore = await Bun.file(betaPath).text();
 		const view = await $`bun ${cliPath} task view TASK-1 --plain`.cwd(testDir).quiet().nothrow();
@@ -459,19 +456,19 @@ describe("dependency defects", () => {
 
 	it("reports existing self-dependencies and cycles without changing files", async () => {
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-2 - Selfy.md"),
+			join(core.fs.tasksDir, "task-2 - Selfy.md"),
 			serializeTask({ ...makeTask("TASK-2", "Selfy"), dependencies: ["task-2"] }),
 		);
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-3 - CycleA.md"),
+			join(core.fs.tasksDir, "task-3 - CycleA.md"),
 			serializeTask({ ...makeTask("TASK-3", "CycleA"), dependencies: ["TASK-4", "TASK-5"] }),
 		);
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-4 - CycleB.md"),
+			join(core.fs.tasksDir, "task-4 - CycleB.md"),
 			serializeTask({ ...makeTask("TASK-4", "CycleB"), dependencies: ["TASK-3"] }),
 		);
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-5 - CycleC.md"),
+			join(core.fs.tasksDir, "task-5 - CycleC.md"),
 			serializeTask({ ...makeTask("TASK-5", "CycleC"), dependencies: ["TASK-3"] }),
 		);
 
@@ -489,13 +486,13 @@ describe("dependency defects", () => {
 		expect(output).not.toContain("No duplicate IDs, self-referential dependencies, or dependency cycles found.");
 
 		// Report-only: the defective files are untouched.
-		expect((await core.filesystem.loadTask("TASK-2"))?.dependencies).toEqual(["task-2"]);
-		expect((await core.filesystem.loadTask("TASK-3"))?.dependencies).toEqual(["TASK-4", "TASK-5"]);
+		expect((await core.fs.loadTask("TASK-2"))?.dependencies).toEqual(["task-2"]);
+		expect((await core.fs.loadTask("TASK-3"))?.dependencies).toEqual(["TASK-4", "TASK-5"]);
 	});
 
 	it("points at restore for a dependency defect on an archived task, and following the advice clears it", async () => {
 		await Bun.write(
-			join(core.filesystem.archiveTasksDir, "task-2 - Archived-selfy.md"),
+			join(core.fs.archiveTasksDir, "task-2 - Archived-selfy.md"),
 			serializeTask({ ...makeTask("TASK-2", "Archived selfy"), dependencies: ["TASK-2"] }),
 		);
 
@@ -518,7 +515,7 @@ describe("dependency defects", () => {
 	it("keeps a non-zero exit when duplicates are repaired but dependency findings remain", async () => {
 		await writeDuplicateTasks();
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-7 - Selfy.md"),
+			join(core.fs.tasksDir, "task-7 - Selfy.md"),
 			serializeTask({ ...makeTask("TASK-7", "Selfy"), dependencies: ["TASK-7"] }),
 		);
 
@@ -527,14 +524,14 @@ describe("dependency defects", () => {
 		expect(result.exitCode).toBe(1);
 		expect(output).toContain("Repaired 2 duplicate task files");
 		expect(output).toContain("Dependency findings remain diagnostic-only and still require manual repair.");
-		expect((await core.filesystem.loadTask("TASK-7"))?.dependencies).toEqual(["TASK-7"]);
+		expect((await core.fs.loadTask("TASK-7"))?.dependencies).toEqual(["TASK-7"]);
 	});
 
 	it("exits zero when the duplicate repair itself resolves the dependency finding", async () => {
 		await writeDuplicateTasks();
 		// Beta depends on its own duplicate ID; renaming Beta re-points the reference at Alpha.
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-01 - Beta.md"),
+			join(core.fs.tasksDir, "task-01 - Beta.md"),
 			serializeTask({ ...makeTask("TASK-01", "Beta"), dependencies: ["TASK-01"] }),
 		);
 
@@ -551,7 +548,7 @@ describe("dependency defects", () => {
 		// Beta's dangling reference names the ID the repair allocates to Beta, so the defect exists
 		// only in the repaired corpus; the post-repair report must name it.
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-01 - Beta.md"),
+			join(core.fs.tasksDir, "task-01 - Beta.md"),
 			serializeTask({ ...makeTask("TASK-01", "Beta"), dependencies: ["TASK-2"] }),
 		);
 
@@ -565,7 +562,7 @@ describe("dependency defects", () => {
 
 	it("refuses --fix for dependency findings instead of repairing them", async () => {
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-2 - Selfy.md"),
+			join(core.fs.tasksDir, "task-2 - Selfy.md"),
 			serializeTask({ ...makeTask("TASK-2", "Selfy"), dependencies: ["TASK-2"] }),
 		);
 
@@ -573,7 +570,7 @@ describe("dependency defects", () => {
 		const output = `${result.stdout}${result.stderr}`;
 		expect(result.exitCode).toBe(1);
 		expect(output).toContain("The reported findings cannot be repaired automatically; resolve them by hand.");
-		expect((await core.filesystem.loadTask("TASK-2"))?.dependencies).toEqual(["TASK-2"]);
+		expect((await core.fs.loadTask("TASK-2"))?.dependencies).toEqual(["TASK-2"]);
 	});
 });
 
@@ -596,7 +593,7 @@ describe("document and decision identity", () => {
 		await writeDocument("doc-1 - Alpha.md", "doc-1", "Alpha");
 		await writeDecision("decision-1 - Alpha.md", "decision-1", "Alpha");
 
-		const draftsDir = core.filesystem.draftsDir;
+		const draftsDir = core.fs.draftsDir;
 		await Bun.write(
 			join(draftsDir, "draft-1 - Alpha.md"),
 			serializeTask({ ...makeTask("DRAFT-1", "Alpha"), status: "Draft" }),
@@ -657,11 +654,11 @@ describe("document and decision identity", () => {
 		await writeDocument("doc-1 - Alpha.md", "doc-1", "Alpha");
 		// gray-matter rejects an unterminated flow collection, so these files cannot be parsed at all.
 		await Bun.write(
-			join(core.filesystem.docsDir, "doc-2 - Broken.md"),
+			join(core.fs.docsDir, "doc-2 - Broken.md"),
 			"---\nid: doc-2\ntitle: [unterminated\n---\n\ndoc body\n",
 		);
 		await Bun.write(
-			join(core.filesystem.decisionsDir, "decision-2 - Broken.md"),
+			join(core.fs.decisionsDir, "decision-2 - Broken.md"),
 			"---\nid: decision-2\ntitle: [unterminated\n---\n\ndecision body\n",
 		);
 
@@ -677,7 +674,7 @@ describe("document and decision identity", () => {
 
 	it("reports a document directory it cannot scan", async () => {
 		await writeDocument("doc-1 - Alpha.md", "doc-1", "Alpha");
-		const result = await doctorWithUnreadableDirectory(core.filesystem.docsDir);
+		const result = await doctorWithUnreadableDirectory(core.fs.docsDir);
 		if (!result) return;
 		const output = `${result.stdout}${result.stderr}`;
 		expect(result.exitCode).toBe(1);
@@ -689,7 +686,7 @@ describe("document and decision identity", () => {
 	it("keeps valid documents readable when a sibling file cannot be parsed", async () => {
 		await writeDocument("doc-1 - Alpha.md", "doc-1", "Alpha");
 		await Bun.write(
-			join(core.filesystem.docsDir, "doc-2 - Broken.md"),
+			join(core.fs.docsDir, "doc-2 - Broken.md"),
 			"---\nid: doc-2\ntitle: [unterminated\n---\n\ndoc body\n",
 		);
 
@@ -706,7 +703,7 @@ describe("document and decision identity", () => {
 		await writeDecision("decision-2 - Gamma.md", "decision-2", "Gamma");
 		await writeDecision("decision-002 - Delta.md", "decision-002", "Delta");
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-5 - Ref.md"),
+			join(core.fs.tasksDir, "task-5 - Ref.md"),
 			serializeTask({ ...makeTask("TASK-5", "Ref"), rawContent: "See doc-1 and decision-2." }),
 		);
 
@@ -715,16 +712,14 @@ describe("document and decision identity", () => {
 		expect(repaired.exitCode).toBe(0);
 		expect(repairedOutput).toContain("Repaired 1 duplicate document file and 1 duplicate decision file.");
 		expect(repairedOutput).toContain("Review the 1 reported reference line");
-		expect(await Bun.file(join(core.filesystem.docsDir, "doc-1 - Alpha.md")).exists()).toBe(true);
-		expect(await Bun.file(join(core.filesystem.docsDir, "nested", "doc-2 - Copied-Spec.md")).exists()).toBe(true);
-		expect(await Bun.file(join(core.filesystem.docsDir, "nested", "my-copy.md")).exists()).toBe(false);
+		expect(await Bun.file(join(core.fs.docsDir, "doc-1 - Alpha.md")).exists()).toBe(true);
+		expect(await Bun.file(join(core.fs.docsDir, "nested", "doc-2 - Copied-Spec.md")).exists()).toBe(true);
+		expect(await Bun.file(join(core.fs.docsDir, "nested", "my-copy.md")).exists()).toBe(false);
 		expect((await core.getDocument("doc-1"))?.title).toBe("Alpha");
 		expect((await core.getDocument("doc-2"))?.title).toBe("Copied Spec");
 		expect((await core.getDecision("decision-2"))?.title).toBe("Gamma");
 		expect((await core.getDecision("decision-3"))?.title).toBe("Delta");
-		expect(await Bun.file(join(core.filesystem.tasksDir, "task-5 - Ref.md")).text()).toContain(
-			"See doc-1 and decision-2.",
-		);
+		expect(await Bun.file(join(core.fs.tasksDir, "task-5 - Ref.md")).text()).toContain("See doc-1 and decision-2.");
 
 		const clean = await $`bun ${cliPath} doctor`.cwd(testDir).quiet().nothrow();
 		expect(clean.exitCode).toBe(0);
@@ -773,7 +768,7 @@ describe("document and decision identity", () => {
 	it("blocks ambiguous document reads and mutations instead of picking a winner", async () => {
 		await writeDocument("doc-1 - Alpha.md", "doc-1", "Alpha");
 		await writeDocument("nested/doc-01 - Beta.md", "doc-01", "Beta");
-		const alphaPath = join(core.filesystem.docsDir, "doc-1 - Alpha.md");
+		const alphaPath = join(core.fs.docsDir, "doc-1 - Alpha.md");
 		const alphaBefore = await Bun.file(alphaPath).text();
 
 		const view = await $`bun ${cliPath} doc view doc-1 --plain`.cwd(testDir).quiet().nothrow();
@@ -791,7 +786,7 @@ describe("document and decision identity", () => {
 	});
 
 	it("refuses a byte change after preview even when lossy decoding would produce the same text", async () => {
-		const path = join(core.filesystem.tasksDir, "task-10 - Keep.md");
+		const path = join(core.fs.tasksDir, "task-10 - Keep.md");
 		const prefix = "---\nid: TASK-10\ntitle: Keep\nstatus: To Do\n---\n\n## Description\n\n";
 		await Bun.write(path, prefix + "\uFFFD");
 		const plan = await core.previewUnmarkedTaskSectionRepair();
@@ -799,14 +794,14 @@ describe("document and decision identity", () => {
 		const changed = Buffer.concat([Buffer.from(prefix), Buffer.from([0xff])]);
 		await Bun.write(path, changed);
 		await expect(core.repairUnmarkedTaskSections(plan)).rejects.toThrow("changed after the preview");
-		await expect(
-			core.filesystem.writeRecordIfUnchanged(path, prefix + "\uFFFD", "overwrite", "Task 10"),
-		).rejects.toThrow("has changed");
+		await expect(core.fs.writeRecordIfUnchanged(path, prefix + "\uFFFD", "overwrite", "Task 10")).rejects.toThrow(
+			"has changed",
+		);
 		expect(await Bun.file(path).bytes()).toEqual(new Uint8Array(changed));
 	});
 
 	it("leaves invalid UTF-8 untouched and preserves BOM and CRLF on repair", async () => {
-		const path = join(core.filesystem.tasksDir, "task-10 - Keep.md");
+		const path = join(core.fs.tasksDir, "task-10 - Keep.md");
 		const prefix = Buffer.from(
 			"\uFEFF---\r\nid: TASK-10\r\ntitle: Keep\r\nstatus: To Do\r\n---\r\n\r\n## Description\r\n\r\n",
 		);
@@ -825,8 +820,8 @@ describe("document and decision identity", () => {
 	});
 
 	it("reports and repairs unambiguous unmarked task sections while leaving ambiguous ones for review", async () => {
-		const cleanTaskPath = join(core.filesystem.tasksDir, "task-10 - Legacy.md");
-		const ambigTaskPath = join(core.filesystem.tasksDir, "task-11 - Ambiguous.md");
+		const cleanTaskPath = join(core.fs.tasksDir, "task-10 - Legacy.md");
+		const ambigTaskPath = join(core.fs.tasksDir, "task-11 - Ambiguous.md");
 		const cleanContent = [
 			"---",
 			"id: TASK-10",
@@ -895,7 +890,7 @@ describe("document and decision identity", () => {
 
 		await unlink(ambigTaskPath);
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-12 - Fenced.md"),
+			join(core.fs.tasksDir, "task-12 - Fenced.md"),
 			[
 				"---",
 				"id: TASK-12",
@@ -927,8 +922,8 @@ describe("document and decision identity", () => {
 	});
 
 	it("refreshes the unmarked section plan after repairing duplicate task IDs in the same --fix run", async () => {
-		const alphaPath = join(core.filesystem.tasksDir, "task-1 - Alpha.md");
-		const betaPath = join(core.filesystem.tasksDir, "task-01 - Beta.md");
+		const alphaPath = join(core.fs.tasksDir, "task-1 - Alpha.md");
+		const betaPath = join(core.fs.tasksDir, "task-01 - Beta.md");
 		await Bun.write(alphaPath, "---\nid: TASK-1\ntitle: Alpha\nstatus: To Do\n---\n\n## Description\n\nAlpha body\n");
 		await Bun.write(betaPath, "---\nid: TASK-01\ntitle: Beta\nstatus: To Do\n---\n\n## Description\n\nBeta body\n");
 
@@ -940,7 +935,7 @@ describe("document and decision identity", () => {
 
 		const alphaAfter = await Bun.file(alphaPath).text();
 		expect(alphaAfter).toContain("<!-- SECTION:DESCRIPTION:BEGIN -->\nAlpha body\n<!-- SECTION:DESCRIPTION:END -->");
-		const renamedPath = join(core.filesystem.tasksDir, "task-2 - Beta.md");
+		const renamedPath = join(core.fs.tasksDir, "task-2 - Beta.md");
 		expect(await Bun.file(renamedPath).text()).toContain(
 			"<!-- SECTION:DESCRIPTION:BEGIN -->\nBeta body\n<!-- SECTION:DESCRIPTION:END -->",
 		);

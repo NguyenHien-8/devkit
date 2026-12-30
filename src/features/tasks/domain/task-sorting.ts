@@ -172,7 +172,7 @@ export function taskViewSort(value: string | null | undefined): TaskViewSort {
 	return TASK_VIEW_SORTS.find((option) => option === value) ?? "default";
 }
 
-/** Dates without a time are calendar days. Legacy creation times without a zone are UTC. */
+/** Dates without a time are calendar days. */
 export function compareTaskDates(a: SortableTask, b: SortableTask, order: TaskDateSort | "oldest"): number {
 	const dateOf = (task: SortableTask) =>
 		order === "due-date" ? task.dueDate?.trim() || null : (parseStoredUtcDate(task.createdDate)?.getTime() ?? null);
@@ -217,7 +217,7 @@ export function sortTasks<T extends SortableTask>(
 }
 
 /**
- * Splits an ordered task list into the sections the plain, MCP, TUI and browser lists show it in.
+ * Splits an ordered task list into the sections the plain, TUI and browser lists show it in.
  *
  * A list with an explicit `priority` sort is flat: one section whose status is null. Every other
  * order, the default included, has one section per status: configured statuses first, then any

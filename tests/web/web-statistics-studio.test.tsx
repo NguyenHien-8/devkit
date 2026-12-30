@@ -9,6 +9,7 @@ import Statistics from "../../src/features/statistics/web/components/Statistics.
 import {
 	BottlenecksTabView,
 	PortfolioTabView,
+	RefTaskList,
 	WorkloadAndHotspotsTabView,
 } from "../../src/features/statistics/web/components/StatisticsSections.tsx";
 import { I18nProvider } from "../../src/shared/web/contexts/I18nContext.tsx";
@@ -104,6 +105,27 @@ const sampleTasks: Task[] = [
 ];
 
 describe("Web Statistics Studio 2.0", () => {
+	it.each([false, true])("shows every open question on a task reference (workspace %s)", async (workspaceMode) => {
+		setupDom();
+		const statuses = ["To Do", "In Progress", "Done"];
+		const snapshot = computeProjectStatistics({
+			statuses,
+			referenceDate: new Date("2026-12-08T12:00:00Z"),
+			tasks: [{
+				...sampleTasks[0]!,
+				questions: [1, 2].map(index => ({ index, body: `Question ${index}`, createdDate: "2026-12-05", answers: [] })),
+			}],
+		});
+		await act(async () => {
+			activeRoot?.render(
+				<MemoryRouter>
+					<RefTaskList items={snapshot.recentRefs.updated} statuses={statuses} workspaceMode={workspaceMode} />
+				</MemoryRouter>,
+			);
+		});
+		expect(document.querySelector('[aria-label="2 open questions"]')?.textContent).toBe("2");
+	});
+
 	it("renders interactive SVG charts, switches across studio tabs, and updates overview metrics across time windows", async () => {
 		const fetchSpy = spyOn(apiClient, "fetchStatistics").mockImplementation(async (days) =>
 			computeProjectStatistics({

@@ -278,11 +278,8 @@ export async function prepareRecordMove(move: Move, rewriteAssets?: (body: strin
 		for (const core of new Set(edits.map((edit) => edit.core))) {
 			if (core === move.from || core === move.to || !(await core.shouldAutoCommit())) continue;
 			const paths = changedPaths(core);
-			await core.gitOps.addFiles(paths);
-			await core.gitOps.commitFiles(
-				`devkit: Update references from ${from}::${source.id} to ${to}::${move.newId}`,
-				paths,
-			);
+			await core.git.addFiles(paths);
+			await core.git.commitFiles(`devkit: Update references from ${from}::${source.id} to ${to}::${move.newId}`, paths);
 		}
 	}
 	return { links, changedPaths, commitOtherProjects };

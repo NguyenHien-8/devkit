@@ -34,7 +34,15 @@ Append a guide name to read it in the terminal, or follow its link here.
 
 Each project has one architecture directory. DevKit recognizes `groma/`,
 `.groma/` and `docs/architecture/groma/` relative to the project root.
-Keep only one of them in a checkout. Existing projects need no migration.
+Keep only one of them in a checkout. Each bundle declares `okf_version: "0.3"` exactly once in the frontmatter of `index.md`.
+Unsupported bundles are rejected before writing. Store plugin settings in `config.json`.
+Group membership lives in group records and planned work lives on draft pages.
+
+Use DevKit workspace settings for all project membership and hierarchy. Run
+`devkit architecture project list` to inspect the registered tree. A comparison
+uses that same tree with each project's selected revision. Scanner observations
+use schema 1. The engine host and scanner package versions are independent of
+the DevKit release.
 For a new project, choose the location at initialization.
 
 ```sh
@@ -44,5 +52,5 @@ devkit architecture init "My Project" --directory docs/architecture/groma
 Keep source paths relative to the project root and Markdown links relative
 to the file containing them. Each mounted project resolves its own map.
 Revision exports and comparisons read the locations in their respective Git
-trees, so a comparison can span a move. To inspect the first release locally,
-run `devkit architecture export site/first --revision v1.0.0` in this repository.
+trees, so a comparison can span a move. To inspect a committed bundle,
+run `devkit architecture export site/committed --revision HEAD`.

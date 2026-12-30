@@ -1,3 +1,4 @@
+import { mountProjects, withRegistry } from '../support/helpers.ts'
 import { expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { cp, mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises'
@@ -148,7 +149,7 @@ test.each(['single commit', 'older-to-newer comparison'])('%s export uses only b
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
-test.each(['working tree', 'multi-repo <project>=<commit> comparison'])('superproject export reads slice-prefixed sources for %s', async mode => {
+test.each(['working tree', 'multi-repo <project>=<commit> comparison'])('superproject export reads slice-prefixed sources for %s', async mode => withRegistry(async () => {
   const workspace = await mkdtemp(path.join(os.tmpdir(), 'groma-export-super-'))
   const gitIn = async (cwd: string, ...args: string[]) => {
     const process = Bun.spawn(
@@ -171,10 +172,7 @@ test.each(['working tree', 'multi-repo <project>=<commit> comparison'])('superpr
     await cp(fixture, first, { recursive: true })
     await cp(fixture, second, { recursive: true })
     await mkdir(path.join(hub, 'groma'), { recursive: true })
-    await writeFile(
-      path.join(hub, 'groma/config.json'),
-      `${JSON.stringify({ projects: ['../first', '../second'] }, null, 2)}\n`,
-    )
+    await mountProjects(hub, ['../first', '../second'])
 
     const firstBeforeSource = await readFile(path.join(first, 'src/orders.ts'), 'utf8')
     const [firstBefore, secondBefore, hubBefore] = await Promise.all([
@@ -235,4 +233,4 @@ test.each(['working tree', 'multi-repo <project>=<commit> comparison'])('superpr
   } finally {
     await rm(workspace, { recursive: true, force: true })
   }
-})
+}))

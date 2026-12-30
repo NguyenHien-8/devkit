@@ -211,7 +211,7 @@ export async function loadTasksForUnifiedView(
 	options: Pick<UnifiedViewOptions, "tasks" | "tasksLoader" | "loadingScreenFactory">,
 ): Promise<UnifiedViewLoadResult> {
 	if (options.tasks && options.tasks.length > 0) {
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		return {
 			tasks: options.tasks,
 			statuses: config?.statuses || ["To Do", "In Progress", "Done"],
@@ -224,7 +224,7 @@ export async function loadTasksForUnifiedView(
 			updateProgress: (message: string) => void,
 		): Promise<{ tasks: Task[]; statuses: string[]; readinessTasks?: Task[] }> => {
 			const tasks = (await core.getContentStore(updateProgress)).getTasks();
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			return {
 				tasks,
 				statuses: config?.statuses || ["To Do", "In Progress", "Done"],
@@ -267,7 +267,7 @@ export async function createTaskFromBoard(
 	input: TaskCreateInput,
 	onCreated?: (task: Task) => Promise<void> | void,
 ): Promise<Task> {
-	const config = await core.filesystem.loadConfig();
+	const config = await core.fs.loadConfig();
 	const task = (await core.createTaskFromInput(input, config?.autoCommit ?? false)).task;
 	if (task.status.trim().toLowerCase() !== "draft") await onCreated?.(task);
 	return task;
@@ -283,10 +283,8 @@ export async function runUnifiedView(options: UnifiedViewOptions): Promise<strin
 	if (!process.stdout.isTTY && options.initialView === "kanban") {
 		try {
 			const [config, milestoneEntities] = await Promise.all([
-				options.core.filesystem.loadConfig(),
-				options.milestoneEntities
-					? Promise.resolve(options.milestoneEntities)
-					: options.core.filesystem.listMilestones(),
+				options.core.fs.loadConfig(),
+				options.milestoneEntities ? Promise.resolve(options.milestoneEntities) : options.core.fs.listMilestones(),
 			]);
 			const { renderBoardTui } = await import("../../features/tasks/tui/board.ts");
 			await renderBoardTui(baseTasks, loaded.statuses, "horizontal", config?.maxColumnWidth || 20, {

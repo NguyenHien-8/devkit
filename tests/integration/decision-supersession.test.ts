@@ -142,7 +142,7 @@ describe("decision supersession", () => {
 		).toEqual(before);
 	});
 
-	it("dates changes and migration, but keeps a no-op byte-for-byte", async () => {
+	it("dates changes and leaves unmanaged Markdown byte-for-byte on a no-op", async () => {
 		const before = await readFile(file, "utf8");
 		await core.updateDecisionFromInput("1", { status: "accepted" });
 		expect(await readFile(file, "utf8")).toBe(before);
@@ -151,8 +151,10 @@ describe("decision supersession", () => {
 		expect(changed?.updatedDate).not.toBe("2000-01-01T00:00:00Z");
 		expect(changed?.updatedDate).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 		await Bun.write(file, "---\nid: decision-1\ntitle: Original\nstatus: accepted\n---\n\n## Context\n\nLegacy\n");
+		const unmanaged = await readFile(file);
 		await core.updateDecisionFromInput("1", {});
-		expect((await core.getDecision("1"))?.updatedDate).toBeDefined();
+		expect(await readFile(file)).toEqual(unmanaged);
+		expect((await core.getDecision("1"))?.updatedDate).toBeUndefined();
 	});
 
 	it("documents setting and clearing the link in shipped help and instructions", async () => {

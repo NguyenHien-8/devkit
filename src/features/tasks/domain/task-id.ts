@@ -3,7 +3,6 @@ import type { Task } from "../types/tasks.ts";
 
 const DEFAULT_TASK_PREFIX = "task";
 const NUMERIC_TASK_ID_PATTERN = /^(?:[a-zA-Z]+-)?[0-9]+(?:\.[0-9]+)*$/;
-const LEGACY_TASK_ID_PATTERN = /^[a-zA-Z]+-[a-zA-Z0-9]+(?:[._-][a-zA-Z0-9]+)*$/;
 
 export type TaskIdResolution =
 	| { status: "found"; task: Task }
@@ -81,16 +80,16 @@ export function taskIdsEqual(left: string, right: string, prefix: string = DEFAU
 		return numericIdBodiesEqual(leftBody, rightBody);
 	}
 
-	return normalizeTaskId(left, effectivePrefix).toLowerCase() === normalizeTaskId(right, effectivePrefix).toLowerCase();
+	return false;
 }
 
-export function isNumericTaskId(value: string): boolean {
-	return NUMERIC_TASK_ID_PATTERN.test(value.trim());
+export function requireTaskId(id: string): string {
+	if (!isValidTaskId(id)) throw new Error(`Invalid task ID: ${id}`);
+	return id;
 }
 
 export function isValidTaskId(value: string): boolean {
-	const trimmed = value.trim();
-	return isNumericTaskId(trimmed) || LEGACY_TASK_ID_PATTERN.test(trimmed);
+	return NUMERIC_TASK_ID_PATTERN.test(value.trim());
 }
 
 /**

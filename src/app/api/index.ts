@@ -27,14 +27,12 @@ import { workspaceRecordEvents } from "../../features/records/api/record-events.
 import { BrowserRecords } from "../../features/records/api/record-routes.ts";
 import { parseStatisticsWindowParam } from "../../features/statistics/domain/statistics.ts";
 import { loadWorkspaceStatistics } from "../../features/statistics/services/statistics-loader.ts";
-import { statisticsWithTaskRows } from "../../features/tasks/api/task-rows.ts";
 import { discoverRepositories } from "../../features/workspaces/services/external.ts";
 import {
 	authorizedProjects,
 	configureWorkspace,
 	managementOptions,
 	type SetupAccess,
-	setupOptions,
 } from "../../features/workspaces/services/setup.ts";
 import {
 	collectSuperprojectDecisions,
@@ -157,7 +155,7 @@ type Routes = Record<string, Bun.HTMLBundle | Record<string, RouteHandler>>;
 
 function directoryConflict(project: BrowserProject): Response | undefined {
 	try {
-		project.core.filesystem.assertDevKitDirectoryBinding();
+		project.core.fs.assertDevKitDirectoryBinding();
 	} catch (error) {
 		return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 409 });
 	}
@@ -212,9 +210,9 @@ function isApiAddress(path: string): boolean {
 }
 
 async function readProjectName(project: BrowserProject): Promise<string> {
-	project.core.filesystem.assertDevKitDirectoryBinding();
-	const config = await project.core.filesystem.loadConfig({ useCache: false });
-	if (!config) throw new Error(`No DevKit project configuration at ${project.core.filesystem.rootDir}.`);
+	project.core.fs.assertDevKitDirectoryBinding();
+	const config = await project.core.fs.loadConfig({ useCache: false });
+	if (!config) throw new Error(`No DevKit project configuration at ${project.core.fs.rootDir}.`);
 	return config.projectName;
 }
 
@@ -376,7 +374,7 @@ export class DevKitServer {
 
 	private async describeWorkspace(): Promise<BrowserWorkspace> {
 		if (!this.workspace) {
-			const rootDir = this.standaloneProject?.core.filesystem.rootDir;
+			const rootDir = this.standaloneProject?.core.fs.rootDir;
 			const hasArchitecture = rootDir ? hasGromaArchitecture(rootDir) : false;
 			return hasArchitecture ? { mode: "single", hasArchitecture: true } : { mode: "single" };
 		}
@@ -395,7 +393,7 @@ export class DevKitServer {
 		);
 		const rootConfig = await this.projects
 			.get(".")
-			?.core.filesystem.loadConfig({ useCache: false })
+			?.core.fs.loadConfig({ useCache: false })
 			.catch(() => null);
 		const rootName = rootConfig?.projectName || undefined;
 		const hasArchitecture = hasGromaArchitecture(this.workspace.root, this.workspace.projects);
@@ -426,7 +424,7 @@ export class DevKitServer {
 		}
 		const listed = { workspace: { root, namedFrom: workspaceRoot }, ownRecordsOnly: false };
 		if (archived) return await listArchivedMilestones(listed);
-		const openProjects = new Map([...this.projects.values()].map(({ core }) => [core.filesystem.rootDir, core]));
+		const openProjects = new Map([...this.projects.values()].map(({ core }) => [core.fs.rootDir, core]));
 		return await backgroundRefresh.run(true, () => listMilestones(listed, openProjects));
 	}
 
@@ -439,7 +437,7 @@ export class DevKitServer {
 			? new BrowserProject(root, ".", this.overviewWatch, root, this.mountedProject)
 			: new BrowserProject(root);
 		this.bindings.set(primary, this.binding(root));
-		await primary.core.filesystem.loadConfig();
+		await primary.core.fs.loadConfig();
 		await this.workspaceRefresh;
 		if (this.stopping) throw new Error("Server is stopping.");
 		const old = this.standaloneProject ? [this.standaloneProject] : [...this.projects.values()];
@@ -476,10 +474,9 @@ export class DevKitServer {
 		return { ...data, last: { root, folder } };
 	}
 
-	private async setupRequest(req: Request) {
+	private async managementRequest(req: Request) {
 		const path = new URL(req.url).pathname;
-		const legacy = path === "/api/setup";
-		if (!this.loopbackOnly || (legacy && !this.setup) || req.headers.get("x-devkit-setup") !== "1" || this.stopping)
+		if (!this.loopbackOnly || req.headers.get("x-devkit-setup") !== "1" || this.stopping)
 			return new Response("Forbidden", { status: 403 });
 		const writing = req.method === "POST";
 		if (this.staleSession(req)) return this.stale();
@@ -488,12 +485,11 @@ export class DevKitServer {
 		if (writing) {
 			if (req.headers.get("content-type") !== "application/json" || !req.headers.has("origin"))
 				return new Response("Forbidden", { status: 403 });
-			if (!legacy && req.headers.get("x-devkit-session") !== this.session) return this.stale();
+			if (req.headers.get("x-devkit-session") !== this.session) return this.stale();
 			this.configuring = true;
 		}
 		try {
 			if (!writing) {
-				if (legacy) return Response.json(await setupOptions(this.access));
 				const data = path.endsWith("/discover")
 					? { repositories: await discoverRepositories(this.access.sources) }
 					: await this.projectChoices();
@@ -502,7 +498,7 @@ export class DevKitServer {
 			const input = await req.json();
 			if (input.action) await this.reconcileWorkspace();
 			if (this.staleSession(req)) return this.stale();
-			if (input.action && !legacy) {
+			if (input.action) {
 				const root = this.workspace?.root;
 				if (!root || !this.current(this.projects.get(".")) || resolve(this.access.storage, input.folder) !== root)
 					return this.stale();
@@ -510,10 +506,8 @@ export class DevKitServer {
 			const root = await configureWorkspace(this.access, input);
 			if (root === this.workspace?.root && input.action) await this.reconcileWorkspace();
 			else await this.mount(root);
-			if (!legacy) {
-				this.managed = true;
-				rememberOpenedRoot(root);
-			}
+			this.managed = true;
+			rememberOpenedRoot(root);
 			return Response.json({ root });
 		} catch (error) {
 			return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });
@@ -573,14 +567,13 @@ export class DevKitServer {
 				methods[method] = async (req) => {
 					const rejected = rejectUntrustedBrowserRequest(req) ?? (project && directoryConflict(project));
 					if (rejected) return rejected;
-					if (path === "/api/setup" || path.startsWith("/api/management")) return handler(req);
+					if (path.startsWith("/api/management")) return handler(req);
 					return this.serveBoundRequest(req, handler, path, project);
 				};
 			}
 			routes[path] = methods;
 		};
-		const manage = (req: Request) => this.setupRequest(req);
-		if (this.setup) addHandlers("/api/setup", { GET: manage, POST: manage });
+		const manage = (req: Request) => this.managementRequest(req);
 		addHandlers("/api/management", { GET: manage, POST: manage });
 		addHandlers("/api/management/discover", { GET: manage });
 		// The workspace pages of a scope, the workspace root or a parent project (WORKSPACE_PAGE_ROUTERS).
@@ -627,7 +620,7 @@ export class DevKitServer {
 						}
 						const scopeSelector = new URL(req.url).searchParams.get("scope")?.trim() || undefined;
 						const statistics = await loadWorkspaceStatistics(workspaceTarget, { scopeSelector, windowDays });
-						return Response.json(statisticsWithTaskRows(statistics));
+						return Response.json(statistics);
 					} catch (error) {
 						console.error("Error getting workspace statistics:", error);
 						return Response.json(
@@ -670,7 +663,7 @@ export class DevKitServer {
 				POST: async (req) => {
 					try {
 						const projectId = await readOptionalProjectId(req);
-						const projectPath = projectId && this.mountedProject(projectId)?.filesystem.rootDir;
+						const projectPath = projectId && this.mountedProject(projectId)?.fs.rootDir;
 						return Response.json(await demoteWorkspaceDocument(workspaceTarget, req.params.id, projectId, projectPath));
 					} catch (error) {
 						return Response.json(
@@ -684,7 +677,7 @@ export class DevKitServer {
 				POST: async (req) => {
 					try {
 						const projectId = await readOptionalProjectId(req);
-						const projectPath = projectId && this.mountedProject(projectId)?.filesystem.rootDir;
+						const projectPath = projectId && this.mountedProject(projectId)?.fs.rootDir;
 						return Response.json(await demoteWorkspaceDecision(workspaceTarget, req.params.id, projectId, projectPath));
 					} catch (error) {
 						return Response.json(
@@ -707,7 +700,7 @@ export class DevKitServer {
 			}
 			if (base && project.id && entryById.get(project.id)?.isSuperproject) {
 				addWorkspacePages(project.id);
-				const subTarget = project.core.filesystem.rootDir;
+				const subTarget = project.core.fs.rootDir;
 				addHandlers(
 					`${base}/api/record-events`,
 					{
@@ -734,12 +727,7 @@ export class DevKitServer {
 						POST: async (req) => {
 							try {
 								return Response.json(
-									await promoteWorkspaceDecision(
-										workspaceTarget,
-										projectId,
-										req.params.id,
-										project.core.filesystem.rootDir,
-									),
+									await promoteWorkspaceDecision(workspaceTarget, projectId, req.params.id, project.core.fs.rootDir),
 								);
 							} catch (error) {
 								return Response.json(
@@ -757,12 +745,7 @@ export class DevKitServer {
 						POST: async (req) => {
 							try {
 								return Response.json(
-									await promoteWorkspaceDocument(
-										workspaceTarget,
-										projectId,
-										req.params.id,
-										project.core.filesystem.rootDir,
-									),
+									await promoteWorkspaceDocument(workspaceTarget, projectId, req.params.id, project.core.fs.rootDir),
 								);
 							} catch (error) {
 								return Response.json(
@@ -796,7 +779,7 @@ export class DevKitServer {
 									scopeSelector: scopeId,
 									windowDays,
 								});
-								return Response.json(statisticsWithTaskRows(statistics));
+								return Response.json(statistics);
 							} catch (error) {
 								console.error("Error getting scoped workspace statistics:", error);
 								return Response.json(
@@ -841,7 +824,7 @@ export class DevKitServer {
 			return;
 		}
 		// Load the validated project configuration.
-		const config = await this.standaloneProject?.core.filesystem.loadConfig();
+		const config = await this.standaloneProject?.core.fs.loadConfig();
 		if (this.workspace) {
 			const { root, projects } = this.workspace;
 			if (resolveDevKitDirectory(root).configPath)

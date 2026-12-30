@@ -226,8 +226,8 @@ describe("ID allocation across git worktrees", () => {
 		if (!config) throw new Error("Expected initialized config");
 		config.prefixes = { task: "OPS" };
 		await mainCore.fs.saveConfig(config);
-		const repoRoot = await mainCore.gitOps.stageDevKitDirectory(mainCore.filesystem.devkitDirName);
-		await mainCore.gitOps.commitChanges("test: set custom task prefix", repoRoot);
+		const repoRoot = await mainCore.git.stageDevKitDirectory(mainCore.fs.devkitDirName);
+		await mainCore.git.commitChanges("test: set custom task prefix", repoRoot);
 
 		const sibling = await addWorktree(mainRepo, testDir, "feature-prefix");
 		const siblingCore = new Core(sibling);

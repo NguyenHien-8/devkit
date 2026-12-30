@@ -111,14 +111,14 @@ export const draftEditTarget: EditCommandTarget = {
 		// against that exact file. Path-form handles re-resolve through the id authority so a
 		// duplicate numeric identity can never bypass ambiguity detection.
 		if (isAbsolute(idOrSelectedPath)) {
-			const draftsDir = core.filesystem.draftsDir;
+			const draftsDir = core.fs.draftsDir;
 			if (dirname(idOrSelectedPath) !== draftsDir) {
 				throw new Error(
 					`Invalid draft id: ${idOrSelectedPath}. Use a draft id (for example DRAFT-1), or pick the draft through 'devkit draft edit'.`,
 				);
 			}
-			const direct = await core.filesystem.draftReferenceFromPath(idOrSelectedPath);
-			const resolved = await core.filesystem.resolveDraftReference(direct.canonicalId);
+			const direct = await core.fs.draftReferenceFromPath(idOrSelectedPath);
+			const resolved = await core.fs.resolveDraftReference(direct.canonicalId);
 			if (!resolved || resolved.filePath !== idOrSelectedPath) {
 				throw new AmbiguousIdError(
 					"Draft",
@@ -129,10 +129,10 @@ export const draftEditTarget: EditCommandTarget = {
 			}
 			return { ...resolved.task, id: resolved.canonicalId, filePath: resolved.filePath };
 		}
-		const reference = await core.filesystem.resolveDraftReference(idOrSelectedPath);
+		const reference = await core.fs.resolveDraftReference(idOrSelectedPath);
 		return reference ? { ...reference.task, id: reference.canonicalId, filePath: reference.filePath } : null;
 	},
-	listCandidates: (core) => core.filesystem.listHealthyDrafts(),
+	listCandidates: (core) => core.fs.listHealthyDrafts(),
 	selectionValue: (candidate) => candidate.filePath ?? candidate.id,
 	update: async (core, existing, input) => {
 		if (!existing.filePath) {
@@ -274,7 +274,7 @@ async function performEdit(target: EditCommandTarget, requestedIds: string[] | u
 		}
 
 		const statuses = await target.statuses(core);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		const wizardInput = await runTaskEditWizard({
 			task: existingTaskForWizard,
 			statuses,
@@ -359,7 +359,7 @@ async function performEdit(target: EditCommandTarget, requestedIds: string[] | u
 	let normalizedPriority: string | undefined;
 	if (options.priority) {
 		const priority = await reportRefusal(async () =>
-			canonicalPriority(String(options.priority), await core.filesystem.loadConfig()),
+			canonicalPriority(String(options.priority), await core.fs.loadConfig()),
 		);
 		if (!priority) {
 			return;

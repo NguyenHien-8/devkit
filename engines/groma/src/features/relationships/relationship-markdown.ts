@@ -108,7 +108,11 @@ function rows(document: ArchitectureDocument, invalid: Invalid): { row: Markdown
   for (const node of document.nodes) {
     if (!Array.isArray(node)) continue
     if (node[0] === 'h2') {
-      authored = authoredBySection.get(nodeText(node).trim())
+      const heading = nodeText(node).trim()
+      if (heading === 'Draft relationships') {
+        invalid('INVALID_RELATIONSHIP', document.sourceFilename, 'Planned relationships belong on draft pages')
+      }
+      authored = authoredBySection.get(heading)
     }
     if (node[0] !== 'table' || authored === undefined) continue
     if (tableHeaderNames(node).join('|') !== columns.join('|')) {

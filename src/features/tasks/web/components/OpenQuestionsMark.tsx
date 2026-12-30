@@ -30,7 +30,7 @@ const CHIP =
 	"inline-block whitespace-nowrap rounded-chip bg-you-bg px-1.5 py-0.5 font-mono text-[11.5px] font-medium leading-4 text-you";
 
 interface OpenQuestionsMarkProps {
-	task: Pick<Task, "questions">;
+	task: Pick<Task, "questions"> | { openQuestionCount: number };
 	/**
 	 * Makes the mark a button, which also spells out the wording, as beside the title of the open task. Rows and cards
 	 * leave it out: the row or the card already opens the task.
@@ -45,7 +45,7 @@ interface OpenQuestionsMarkProps {
  */
 export default function OpenQuestionsMark({ task, onClick }: OpenQuestionsMarkProps) {
 	const { tPlural } = useI18n();
-	const count = openQuestionCount(task);
+	const count = "openQuestionCount" in task ? task.openQuestionCount : openQuestionCount(task);
 	if (count === 0) return null;
 	const wording = tPlural(count, "tasks.openQuestionOne", "tasks.openQuestionOther");
 	const icon = <OpenQuestionsIcon className="mr-1 inline size-3 align-[-2px]" />;

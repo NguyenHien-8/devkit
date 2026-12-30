@@ -15,7 +15,7 @@ export function draftsRoutes(
 	async function handleListDrafts(req?: Request): Promise<Response> {
 		try {
 			const archived = req ? new URL(req.url).searchParams.get("archived") === "true" : false;
-			const drafts = archived ? await core.filesystem.listArchivedDrafts() : await core.filesystem.listDrafts();
+			const drafts = archived ? await core.fs.listArchivedDrafts() : await core.fs.listDrafts();
 			return Response.json(drafts.map(taskRow));
 		} catch (error) {
 			console.error("Error listing drafts:", error);

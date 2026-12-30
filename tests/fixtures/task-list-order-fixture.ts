@@ -4,7 +4,7 @@ import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import { initializeFilesystemTestProject } from "../support/test-utils.ts";
 
 /**
- * One project for the tests that compare task list order across the plain, JSON, MCP, TUI and
+ * One project for the tests that compare task list order across the plain, JSON, TUI and
  * browser lists. Its priorities are a configured list instead of high, medium and low. Status,
  * priority, ordinal and ID each put the tasks in a different order, and two tasks have no
  * ordinal, so the default order and every `--sort` value give a different list.
@@ -52,9 +52,9 @@ export async function createOrderFixtureProject(projectDir: string): Promise<Cor
 	await mkdir(projectDir, { recursive: true });
 	const core = new Core(projectDir);
 	await initializeFilesystemTestProject(core, "Task List Order");
-	const config = await core.filesystem.loadConfig();
+	const config = await core.fs.loadConfig();
 	if (!config) throw new Error("Expected the fixture project to have a config");
-	await core.filesystem.saveConfig({ ...config, priorities: ORDER_FIXTURE_PRIORITIES });
+	await core.fs.saveConfig({ ...config, priorities: ORDER_FIXTURE_PRIORITIES });
 	for (const fixtureTask of ORDER_FIXTURE_TASKS) {
 		await core.createTask(fixtureTask, false);
 	}

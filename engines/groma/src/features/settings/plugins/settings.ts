@@ -64,7 +64,7 @@ function installedSetting(module: ScannerModuleLocation, proposal: ScannerDiscov
 /**
  * The scanner rows and the notice they produce; `readPluginSettings` adds the rows of the other plugin kinds.
  * Product state shared by terminal, web and CLI; no architecture concepts or guessed coverage scores.
- * `mountsProjects` is true when the folder's config.json lists projects (see scannerNotice).
+ * `mountsProjects` is true when the folder has registered children (see scannerNotice).
  */
 export function scannerSettingsState(
   proposal: ScannerDiscovery, modules: readonly ScannerModuleLocation[], mountsProjects: boolean, checks: readonly ProjectReadiness[] = [],
@@ -93,7 +93,7 @@ export async function readPluginSettings(root: string, checks: readonly ProjectR
     const [{ proposal, modules }, config] = await Promise.all([
       discoverWithModules(root, options), readGromaConfig(root),
     ])
-    const mountsProjects = (workspaceChildren(root) ?? config.projects ?? []).length > 0
+    const mountsProjects = (workspaceChildren(root) ?? []).length > 0
     const state = scannerSettingsState(proposal, modules, mountsProjects, checks)
     return { ...state, automaticUpdates: config.automaticUpdates === true }
   } catch (error) {

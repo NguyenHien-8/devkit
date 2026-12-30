@@ -26,8 +26,8 @@ describe("SearchService", () => {
 		status: "In Progress",
 		assignee: ["@codex"],
 		reporter: "@codex",
-		createdDate: "2025-09-19 09:00",
-		updatedDate: "2025-09-19 09:10",
+		createdDate: "2025-09-19T09:00:00Z",
+		updatedDate: "2025-09-19T09:10:00Z",
 		labels: ["search"],
 		dependencies: [],
 		rawContent:

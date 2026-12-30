@@ -58,6 +58,7 @@
 		"work-source/cli",
 		"work-source/lifecycle",
 		"card-map",
+		"draft-upgrade",
 		"npm-packaging",
 		"scanner-release",
 		"terminal-lifecycle",

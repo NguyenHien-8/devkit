@@ -42,7 +42,7 @@ import { runSuperprojectDraftList } from "../../workspaces/cli/subproject-read.t
 export function registerDraftCommands(program: Command) {
 	async function viewDraftById(core: Core, taskId: string, options?: { plain?: boolean }): Promise<void> {
 		try {
-			const draft = (await core.filesystem.loadDraft(taskId)) ?? (await core.filesystem.loadArchivedDraft(taskId));
+			const draft = (await core.fs.loadDraft(taskId)) ?? (await core.fs.loadArchivedDraft(taskId));
 			if (!draft) {
 				console.error(`Draft ${taskId} not found.`);
 				process.exitCode = 1;

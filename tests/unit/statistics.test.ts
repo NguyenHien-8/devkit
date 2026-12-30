@@ -50,35 +50,35 @@ describe("computeProjectStatistics baseline counts & health", () => {
 		];
 
 		const stats = runStats(tasks, [], ["To Do", "Done", "Closed"]);
-		expect(stats.totalTasks).toBe(4);
-		expect(stats.completedTasks).toBe(2);
-		expect(stats.completionPercentage).toBe(50);
-		expect(stats.statusCounts["To Do"]).toBe(1);
-		expect(stats.statusCounts.Done).toBe(1);
-		expect(stats.statusCounts.Closed).toBe(2);
-		expect(stats.projectHealth.blockedTasks.map((task) => task.id)).toEqual(["task-5"]);
-		expect(stats.projectHealth.staleTasks.map((task) => task.id)).toEqual(["task-1", "task-5"]);
+		expect(stats.summary.totalTasks).toBe(4);
+		expect(stats.summary.completedTasks).toBe(2);
+		expect(stats.summary.completionPercentage).toBe(50);
+		expect(stats.distributions.statusCounts["To Do"]).toBe(1);
+		expect(stats.distributions.statusCounts.Done).toBe(1);
+		expect(stats.distributions.statusCounts.Closed).toBe(2);
+		expect(stats.bottlenecks.blockedTasks.items.map((task) => task.id)).toEqual(["task-5"]);
+		expect(stats.bottlenecks.inactiveTasks.items.map((task) => task.id)).toEqual(["task-1", "task-5"]);
 	});
 
-	test("measures completion age across legacy and explicit UTC timestamps", () => {
+	test("measures completion age across explicit UTC timestamps", () => {
 		const task = createTask({
 			status: "Done",
-			createdDate: "2026-10-18 00:00",
+			createdDate: "2026-10-18T00:00:00Z",
 			updatedDate: "2026-10-18T23:00:00Z",
 		});
-		expect(runStats([task], [], statuses).projectHealth.averageTaskAge).toBe(0);
+		expect(runStats([task], [], statuses).timings.taskAge.averageDays).toBe(0);
 	});
 
 	test("handles empty task list", () => {
 		const stats = runStats([], [], statuses);
 
-		expect(stats.totalTasks).toBe(0);
-		expect(stats.completedTasks).toBe(0);
-		expect(stats.completionPercentage).toBe(0);
-		expect(stats.draftCount).toBe(0);
-		expect(stats.statusCounts["To Do"]).toBe(0);
-		expect(stats.statusCounts["In Progress"]).toBe(0);
-		expect(stats.statusCounts.Done).toBe(0);
+		expect(stats.summary.totalTasks).toBe(0);
+		expect(stats.summary.completedTasks).toBe(0);
+		expect(stats.summary.completionPercentage).toBe(0);
+		expect(stats.summary.draftCount).toBe(0);
+		expect(stats.distributions.statusCounts["To Do"]).toBe(0);
+		expect(stats.distributions.statusCounts["In Progress"]).toBe(0);
+		expect(stats.distributions.statusCounts.Done).toBe(0);
 	});
 
 	test("counts tasks by status correctly", () => {
@@ -92,12 +92,12 @@ describe("computeProjectStatistics baseline counts & health", () => {
 
 		const stats = runStats(tasks, [], statuses);
 
-		expect(stats.totalTasks).toBe(5);
-		expect(stats.completedTasks).toBe(2);
-		expect(stats.completionPercentage).toBe(40);
-		expect(stats.statusCounts["To Do"]).toBe(2);
-		expect(stats.statusCounts["In Progress"]).toBe(1);
-		expect(stats.statusCounts.Done).toBe(2);
+		expect(stats.summary.totalTasks).toBe(5);
+		expect(stats.summary.completedTasks).toBe(2);
+		expect(stats.summary.completionPercentage).toBe(40);
+		expect(stats.distributions.statusCounts["To Do"]).toBe(2);
+		expect(stats.distributions.statusCounts["In Progress"]).toBe(1);
+		expect(stats.distributions.statusCounts.Done).toBe(2);
 	});
 
 	test("counts tasks by priority correctly", () => {
@@ -111,10 +111,10 @@ describe("computeProjectStatistics baseline counts & health", () => {
 
 		const stats = runStats(tasks, [], statuses);
 
-		expect(stats.priorityCounts.high).toBe(2);
-		expect(stats.priorityCounts.medium).toBe(1);
-		expect(stats.priorityCounts.low).toBe(1);
-		expect(stats.noPriorityCount).toBe(1);
+		expect(stats.distributions.priorityCounts.high).toBe(2);
+		expect(stats.distributions.priorityCounts.medium).toBe(1);
+		expect(stats.distributions.priorityCounts.low).toBe(1);
+		expect(stats.distributions.noPriorityCount).toBe(1);
 	});
 
 	test("keeps configured None distinct from tasks without priority", () => {
@@ -126,9 +126,9 @@ describe("computeProjectStatistics baseline counts & health", () => {
 
 		const stats = runStats(tasks, [], statuses, ["None", "Very High"]);
 
-		expect(stats.priorityCounts.none).toBe(1);
-		expect(stats.priorityCounts["very high"]).toBe(1);
-		expect(stats.noPriorityCount).toBe(1);
+		expect(stats.distributions.priorityCounts.none).toBe(1);
+		expect(stats.distributions.priorityCounts["very high"]).toBe(1);
+		expect(stats.distributions.noPriorityCount).toBe(1);
 	});
 
 	test("counts drafts correctly", () => {
@@ -140,8 +140,8 @@ describe("computeProjectStatistics baseline counts & health", () => {
 
 		const stats = runStats(tasks, drafts, statuses);
 
-		expect(stats.totalTasks).toBe(1);
-		expect(stats.draftCount).toBe(2);
+		expect(stats.summary.totalTasks).toBe(1);
+		expect(stats.summary.draftCount).toBe(2);
 	});
 
 	test("identifies recent activity correctly", () => {
@@ -185,10 +185,10 @@ describe("computeProjectStatistics baseline counts & health", () => {
 
 		const stats = runStats(tasks, [], statuses);
 
-		expect(stats.recentActivity.created.length).toBe(1);
-		expect(stats.recentActivity.created[0]?.id).toBe("task-1");
-		expect(stats.recentActivity.updated.length).toBe(1);
-		expect(stats.recentActivity.updated[0]?.id).toBe("task-3");
+		expect(stats.recentRefs.created.length).toBe(1);
+		expect(stats.recentRefs.created[0]?.id).toBe("task-1");
+		expect(stats.recentRefs.updated.length).toBe(1);
+		expect(stats.recentRefs.updated[0]?.id).toBe("task-3");
 	});
 
 	test("identifies stale tasks correctly", () => {
@@ -231,8 +231,8 @@ describe("computeProjectStatistics baseline counts & health", () => {
 
 		const stats = runStats(tasks, [], statuses);
 
-		expect(stats.projectHealth.staleTasks.length).toBe(1);
-		expect(stats.projectHealth.staleTasks[0]?.id).toBe("task-1");
+		expect(stats.bottlenecks.inactiveTasks.items.length).toBe(1);
+		expect(stats.bottlenecks.inactiveTasks.items[0]?.id).toBe("task-1");
 	});
 
 	test("published milestone progress uses archived blockers without adding them to the task count", async () => {
@@ -269,8 +269,8 @@ describe("computeProjectStatistics baseline counts & health", () => {
 
 		const stats = runStats(tasks, [], statuses);
 
-		expect(stats.projectHealth.blockedTasks.length).toBe(1);
-		expect(stats.projectHealth.blockedTasks[0]?.id).toBe("task-2");
+		expect(stats.bottlenecks.blockedTasks.items.length).toBe(1);
+		expect(stats.bottlenecks.blockedTasks.items[0]?.id).toBe("task-2");
 	});
 
 	test("calculates average task age correctly", () => {
@@ -321,7 +321,7 @@ describe("computeProjectStatistics baseline counts & health", () => {
 		// Task 2: 5 days (completed, so uses creation to completion time)
 		// Task 3: 5 days (completed, so uses creation to completion time)
 		// Average: (10 + 5 + 5) / 3 = 6.67, rounded to 7
-		expect(stats.projectHealth.averageTaskAge).toBe(7);
+		expect(stats.timings.taskAge.averageDays).toBe(7);
 	});
 
 	test("handles 100% completion correctly", () => {
@@ -333,9 +333,9 @@ describe("computeProjectStatistics baseline counts & health", () => {
 
 		const stats = runStats(tasks, [], statuses);
 
-		expect(stats.completionPercentage).toBe(100);
-		expect(stats.completedTasks).toBe(3);
-		expect(stats.totalTasks).toBe(3);
+		expect(stats.summary.completionPercentage).toBe(100);
+		expect(stats.summary.completedTasks).toBe(3);
+		expect(stats.summary.totalTasks).toBe(3);
 	});
 });
 

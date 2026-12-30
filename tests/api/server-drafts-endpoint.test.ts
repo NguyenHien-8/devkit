@@ -64,7 +64,7 @@ describe("DevKitServer draft task endpoints", () => {
 
 	it("archives a draft through its own lifecycle", async () => {
 		const { task } = await core.createTaskFromInput({ title: "Archive from browser", status: "Draft" });
-		const stored = await core.filesystem.loadDraft(task.id);
+		const stored = await core.fs.loadDraft(task.id);
 		if (!stored?.filePath) throw new Error("Expected the record file");
 		const before = await Bun.file(stored.filePath).text();
 
@@ -82,7 +82,7 @@ describe("DevKitServer draft task endpoints", () => {
 
 	it.each(["file", "symlink"])("leaves an existing archive %s and the source draft unchanged", async (kind) => {
 		const { task } = await core.createTaskFromInput({ title: "Archive collision", status: "Draft" });
-		const draft = await core.filesystem.loadDraft(task.id);
+		const draft = await core.fs.loadDraft(task.id);
 		if (!draft?.filePath) throw new Error("Expected the draft file");
 		const before = await Bun.file(draft.filePath).text();
 		const archivePath = join(TEST_DIR, "devkit", "archive", "drafts", basename(draft.filePath));
@@ -100,13 +100,13 @@ describe("DevKitServer draft task endpoints", () => {
 
 	it("reports 409 when archiving contends with a held draft lock", async () => {
 		await core.createTaskFromInput({ title: "Contended archive", status: "Draft" });
-		const reference = await core.filesystem.resolveDraftReference("DRAFT-1");
+		const reference = await core.fs.resolveDraftReference("DRAFT-1");
 		if (!reference) throw new Error("Expected the draft reference");
 		let release: () => void = () => {};
 		let held: Promise<unknown> | undefined;
 		try {
 			await new Promise<void>((ready) => {
-				held = core.filesystem.withDraftLock(reference, async () => {
+				held = core.fs.withDraftLock(reference, async () => {
 					ready();
 					await new Promise<void>((resolve) => {
 						release = resolve;
@@ -127,12 +127,12 @@ describe("DevKitServer draft task endpoints", () => {
 		await core.createTaskFromInput({ title: "Keep me", status: "Draft", definitionOfDoneAdd: ["Checked"] });
 		const url = "/api/tasks/DRAFT-1";
 		expect((await put(url, { definitionOfDoneCheck: [1], implementationNotes: "Keep these notes" })).status).toBe(200);
-		const before = await core.filesystem.loadDraft("DRAFT-1");
+		const before = await core.fs.loadDraft("DRAFT-1");
 		expect(before?.definitionOfDoneItems?.[0]?.checked).toBe(true);
 		for (const change of [{ definitionOfDoneAdd: ["a\nb"] }, { addDefinitionOfDone: [{ text: "invalid\r" }] }]) {
 			const result = await put(url, { ...change, definitionOfDoneRemove: [1], implementationNotes: "Lost" });
 			expect(result.status).toBe(400);
-			expect(await core.filesystem.loadDraft("DRAFT-1")).toEqual(before);
+			expect(await core.fs.loadDraft("DRAFT-1")).toEqual(before);
 		}
 	});
 
@@ -157,13 +157,13 @@ describe("DevKitServer draft task endpoints", () => {
 		expect(updated.title).toBe("Second draft edited");
 		expect(updated.status).toBe("Draft");
 
-		const stored = await core.filesystem.loadDraft("DRAFT-2");
+		const stored = await core.fs.loadDraft("DRAFT-2");
 		expect(stored?.title).toBe("Second draft edited");
 		expect(stored?.description).toContain("Edited from the drafts page");
 		expect(stored?.acceptanceCriteriaItems?.[0]?.text).toBe("Draft edits persist");
 
 		// The edit must not move the draft into the task folder.
-		expect(await core.filesystem.loadTask("DRAFT-2")).toBeNull();
+		expect(await core.fs.loadTask("DRAFT-2")).toBeNull();
 		const drafts = (await (await request("/api/drafts")).json()) as Task[];
 		expect(drafts.map((draft) => draft.title)).toEqual(["First draft", "Second draft edited"]);
 	});
@@ -177,7 +177,7 @@ describe("DevKitServer draft task endpoints", () => {
 		expect(promoted.id).toBe("TASK-1");
 		expect(promoted.status).toBe("To Do");
 
-		expect(await core.filesystem.loadDraft("DRAFT-1")).toBeNull();
+		expect(await core.fs.loadDraft("DRAFT-1")).toBeNull();
 		expect((await request("/api/tasks/TASK-1")).status).toBe(200);
 	});
 
@@ -194,18 +194,18 @@ describe("DevKitServer draft task endpoints", () => {
 		expect(await (await put("/api/tasks/DRAFT-1", { status: "To Do" })).json()).toMatchObject({
 			linkChanges: report("TASK-3"),
 		});
-		expect((await core.filesystem.loadTask("TASK-2"))?.dependencies).toEqual(["TASK-3"]);
+		expect((await core.fs.loadTask("TASK-2"))?.dependencies).toEqual(["TASK-3"]);
 	});
 
 	it("reports 409 when promotion contends with a held draft lock", async () => {
 		await core.createTaskFromInput({ title: "Contended promotion", status: "Draft" });
-		const reference = await core.filesystem.resolveDraftReference("DRAFT-1");
+		const reference = await core.fs.resolveDraftReference("DRAFT-1");
 		if (!reference) throw new Error("expected draft reference");
 
 		let release: () => void = () => {};
 		try {
 			const held = new Promise<void>((resolveHeld) => {
-				void core.filesystem.withDraftLock(reference, async () => {
+				void core.fs.withDraftLock(reference, async () => {
 					resolveHeld();
 					await new Promise<void>((resolveRelease) => {
 						release = resolveRelease;
@@ -218,7 +218,7 @@ describe("DevKitServer draft task endpoints", () => {
 			expect(response.status).toBe(409);
 			const body = (await response.json()) as { error: string };
 			expect(body.error).toContain("being modified by another process");
-			expect((await core.filesystem.loadDraft("DRAFT-1"))?.title).toBe("Contended promotion");
+			expect((await core.fs.loadDraft("DRAFT-1"))?.title).toBe("Contended promotion");
 		} finally {
 			release();
 		}
@@ -226,13 +226,13 @@ describe("DevKitServer draft task endpoints", () => {
 
 	it("reports 409 when a status-promotion edit contends with a held draft lock", async () => {
 		await core.createTaskFromInput({ title: "Contended status promotion", status: "Draft" });
-		const reference = await core.filesystem.resolveDraftReference("DRAFT-1");
+		const reference = await core.fs.resolveDraftReference("DRAFT-1");
 		if (!reference) throw new Error("expected draft reference");
 
 		let release: () => void = () => {};
 		try {
 			const held = new Promise<void>((resolveHeld) => {
-				void core.filesystem.withDraftLock(reference, async () => {
+				void core.fs.withDraftLock(reference, async () => {
 					resolveHeld();
 					await new Promise<void>((resolveRelease) => {
 						release = resolveRelease;
@@ -246,7 +246,7 @@ describe("DevKitServer draft task endpoints", () => {
 			const body = (await response.json()) as { error: string };
 			expect(body.error).toContain("being modified by another process");
 
-			expect((await core.filesystem.loadDraft("DRAFT-1"))?.status).toBe("Draft");
+			expect((await core.fs.loadDraft("DRAFT-1"))?.status).toBe("Draft");
 			expect((await request("/api/tasks/TASK-1")).status).toBe(404);
 
 			release();
@@ -268,12 +268,12 @@ describe("DevKitServer draft task endpoints", () => {
 		const response = await put("/api/tasks/1", { title: "Real task one edited" });
 		expect(response.status).toBe(200);
 		expect(((await response.json()) as Task).id).toBe("TASK-1");
-		expect((await core.filesystem.loadDraft("DRAFT-1"))?.title).toBe("Only draft");
+		expect((await core.fs.loadDraft("DRAFT-1"))?.title).toBe("Only draft");
 	});
 
 	it("fails closed on duplicate numeric draft identities instead of mutating an arbitrary match", async () => {
 		await core.createTaskFromInput({ title: "Alpha one", status: "Draft" });
-		const draftsDir = core.filesystem.draftsDir;
+		const draftsDir = core.fs.draftsDir;
 		const twinPath = join(draftsDir, "draft-001 - Alpha two.md");
 		await Bun.write(
 			twinPath,
@@ -282,7 +282,7 @@ describe("DevKitServer draft task endpoints", () => {
 				title: "Alpha two",
 				status: "Draft",
 				assignee: [],
-				createdDate: "2026-08-24 10:00",
+				createdDate: "2026-08-24T10:00:00Z",
 				labels: [],
 				dependencies: [],
 			}),
@@ -373,7 +373,7 @@ describe("DevKitServer draft task endpoints", () => {
 		expect(archivedDetail.capabilities.canDelete).toBe(true);
 
 		expect((await request(`/api/tasks/${upstream.id}/restore`, { method: "POST" })).status).toBe(200);
-		expect((await core.filesystem.loadTask(upstream.id))?.title).toBe("Upstream task");
+		expect((await core.fs.loadTask(upstream.id))?.title).toBe("Upstream task");
 
 		expect((await request(`/api/tasks/${upstream.id}/archive`, { method: "POST" })).status).toBe(200);
 		const deleteTaskResponse = await request(`/api/tasks/${upstream.id}/delete`, { method: "POST" });
@@ -404,6 +404,6 @@ describe("DevKitServer draft task endpoints", () => {
 			cleanedRecordIds: [dependent.id],
 		});
 		expect((await (await request("/api/drafts?archived=true")).json()) as Task[]).toHaveLength(0);
-		expect((await core.filesystem.loadTask(dependent.id))?.dependencies).toEqual([]);
+		expect((await core.fs.loadTask(dependent.id))?.dependencies).toEqual([]);
 	});
 });

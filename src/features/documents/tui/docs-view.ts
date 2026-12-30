@@ -209,8 +209,8 @@ export async function mountDocsTab(
 			if (!selected || selected.recordSource || selected.archived) return;
 			const filePath =
 				selected.kind === "file"
-					? join(ctx.core.filesystem.docsDir, selected.path)
-					: ctx.core.filesystem.contentRecordFilePath("document", selected);
+					? join(ctx.core.fs.docsDir, selected.path)
+					: ctx.core.fs.contentRecordFilePath("document", selected);
 			await actions.handleEdit(filePath, docSelector(selected), () => {
 				preferredSelector = docSelector(selected);
 			});

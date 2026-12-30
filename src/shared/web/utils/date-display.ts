@@ -2,8 +2,6 @@ import { formatUtcDateForDisplay } from "../../utc-date-display.ts";
 
 import { parseStoredUtcDate } from "../../utc-timestamp.ts";
 
-const DATE_TIME_REGEX = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/;
-
 export type StoredDateDisplayOptions = {
 	dateFormat?: string;
 	/**
@@ -88,7 +86,7 @@ export function formatStoredDateForDisplay(
 	const canonicalUtc = formatUtcDateForDisplay(dateStr);
 	if (!canonicalUtc) return { text: "" };
 
-	const local = localCanonicalOf(canonicalUtc, options.timeZone);
+	const local = localCanonicalOf(dateStr, options.timeZone);
 	if (!local) return { text: formatUtcDateForDisplay(canonicalUtc, { dateFormat: options.dateFormat }) };
 
 	return {
@@ -103,9 +101,9 @@ function utcTitleOf(canonicalUtc: string, dateFormat?: string): string {
 }
 
 /** Local rendering of a canonical UTC value, or null when there is no time to convert. */
-function localCanonicalOf(canonicalUtc: string, timeZone?: string): string | null {
-	if (!DATE_TIME_REGEX.test(canonicalUtc)) return null;
-	const parsed = parseStoredUtcDate(canonicalUtc);
+function localCanonicalOf(dateStr: string | undefined, timeZone?: string): string | null {
+	if (!dateStr?.includes("T")) return null;
+	const parsed = parseStoredUtcDate(dateStr);
 	return parsed ? toLocalCanonical(parsed, timeZone) : null;
 }
 
@@ -120,9 +118,9 @@ export function formatStoredDateForCompactDisplay(
 ): StoredDateDisplay {
 	const canonicalUtc = formatUtcDateForDisplay(dateStr);
 	if (!canonicalUtc) return { text: "—" };
-	if (!parseStoredUtcDate(canonicalUtc)) return { text: canonicalUtc };
+	if (!parseStoredUtcDate(dateStr)) return { text: canonicalUtc };
 
-	const local = localCanonicalOf(canonicalUtc, options.timeZone);
+	const local = localCanonicalOf(dateStr, options.timeZone);
 	const title = local ? utcTitleOf(canonicalUtc, options.dateFormat) : undefined;
 
 	// "today" and "yesterday" name calendar days, so compare the days the viewer actually reads:

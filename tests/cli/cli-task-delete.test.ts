@@ -142,12 +142,12 @@ describe("devkit task delete", () => {
 		expect(deleted.exitCode).toBe(0);
 		expect(deleted.stdout).toBe("Deleted task TASK-1\nRemoved references to TASK-1 from TASK-2, TASK-3, TASK-4\n");
 		const core = new Core(TEST_DIR);
-		expect((await core.filesystem.loadTask("task-2"))?.dependencies).toEqual([]);
+		expect((await core.fs.loadTask("task-2"))?.dependencies).toEqual([]);
 		// A URL that merely contains the ID is not a reference to the task.
-		expect((await core.filesystem.loadTask("task-3"))?.references).toEqual(["https://example.com/TASK-1"]);
-		const archived = (await core.filesystem.listArchivedTasks()).find((candidate) => candidate.id === "TASK-4");
+		expect((await core.fs.loadTask("task-3"))?.references).toEqual(["https://example.com/TASK-1"]);
+		const archived = (await core.fs.listArchivedTasks()).find((candidate) => candidate.id === "TASK-4");
 		expect(archived?.dependencies).toEqual(["TASK-2"]);
-		expect((await core.filesystem.loadTask("task-5"))?.dependencies).toEqual(["TASK-2"]);
+		expect((await core.fs.loadTask("task-5"))?.dependencies).toEqual(["TASK-2"]);
 	});
 
 	it("removes the links an archived draft holds to the deleted task and leaves the draft archived", async () => {
@@ -163,7 +163,7 @@ describe("devkit task delete", () => {
 		expect(deleted.stdout).toBe("Deleted task TASK-1\nRemoved references to TASK-1 from DRAFT-1\n");
 		expect(await taskFiles("drafts")).toEqual([]);
 		expect(await taskFiles("archive/drafts")).toEqual(["draft-1 - Archived-idea.md"]);
-		const archived = await new Core(TEST_DIR).filesystem.loadArchivedDraft("draft-1");
+		const archived = await new Core(TEST_DIR).fs.loadArchivedDraft("draft-1");
 		expect(archived?.dependencies).toEqual([]);
 		expect(archived?.references).toEqual([]);
 	});
@@ -354,7 +354,7 @@ describe("devkit task delete", () => {
 		});
 
 		it("succeeds once the draft no longer names the task as its parent", async () => {
-			const filesystem = new Core(TEST_DIR).filesystem;
+			const filesystem = new Core(TEST_DIR).fs;
 			const draft = await filesystem.loadDraft("draft-1");
 			if (!draft) throw new Error("Expected the demoted draft");
 			await filesystem.saveDraft({ ...draft, parentTaskId: undefined });
@@ -399,14 +399,14 @@ describe("devkit task delete", () => {
 		const { task: parent } = await core.createTaskFromInput({ title: "Parent" }, false);
 		const { task: child } = await core.createTaskFromInput({ title: "Child", parentTaskId: parent.id }, false);
 		await core.archiveTask(parent.id, false, { includeCrossBranch: false });
-		const archivedParent = join(core.filesystem.archiveTasksDir, "task-1 - Parent.md");
+		const archivedParent = join(core.fs.archiveTasksDir, "task-1 - Parent.md");
 		const parentBytes = await Bun.file(archivedParent).text();
 		const childBytes = await Bun.file(child.filePath as string).text();
 		const archiver = new Core(TEST_DIR);
-		archiver.withCreateLock = (run) => archiver.filesystem.withCreateLock(run, { timeoutMs: 0 });
+		archiver.withCreateLock = (run) => archiver.fs.withCreateLock(run, { timeoutMs: 0 });
 		const originalLock = core.withCreateLock.bind(core);
-		const originalActive = core.filesystem.listTasks.bind(core.filesystem);
-		const originalArchived = core.filesystem.listArchivedTasks.bind(core.filesystem);
+		const originalActive = core.fs.listTasks.bind(core.fs);
+		const originalArchived = core.fs.listArchivedTasks.bind(core.fs);
 		let inAllocator = false;
 		let activeCalls = 0;
 		let archivedCalls = 0;
@@ -424,12 +424,12 @@ describe("devkit task delete", () => {
 					inAllocator = false;
 				}
 			});
-		core.filesystem.listArchivedTasks = async () => {
+		core.fs.listArchivedTasks = async () => {
 			const snapshot = await originalArchived();
 			if (inAllocator && ++archivedCalls === 2) archiveReady();
 			return snapshot;
 		};
-		core.filesystem.listTasks = async (...args) => {
+		core.fs.listTasks = async (...args) => {
 			if (inAllocator && ++activeCalls === 2) {
 				await archiveSnapshotReady;
 				// The archived snapshot is fixed before this actual move is attempted; active is read after.
@@ -448,15 +448,15 @@ describe("devkit task delete", () => {
 			);
 		} finally {
 			core.withCreateLock = originalLock;
-			core.filesystem.listTasks = originalActive;
-			core.filesystem.listArchivedTasks = originalArchived;
+			core.fs.listTasks = originalActive;
+			core.fs.listArchivedTasks = originalArchived;
 		}
 
 		expect((archiveError as Error)?.message).toContain(CREATE_LOCK_ERROR_MESSAGE);
 		expect(await Bun.file(archivedParent).text()).toBe(parentBytes);
 		expect(await Bun.file(child.filePath as string).text()).toBe(childBytes);
 		expect(await archiver.archiveTask(child.id, false, { includeCrossBranch: false })).toBe(true);
-		expect(await Bun.file(join(core.filesystem.archiveTasksDir, "task-1.1 - Child.md")).text()).toBe(childBytes);
+		expect(await Bun.file(join(core.fs.archiveTasksDir, "task-1.1 - Child.md")).text()).toBe(childBytes);
 		expect((await task("delete", parent.id)).stderr).toContain(child.id);
 		expect((await task("delete", child.id)).exitCode).toBe(0);
 		expect((await task("delete", parent.id)).exitCode).toBe(0);
@@ -495,9 +495,9 @@ describe("devkit task delete with auto-commit", () => {
 		await $`git config user.email test@example.com`.cwd(TEST_DIR).quiet();
 		const core = new Core(TEST_DIR);
 		await initializeTestProject(core, "Delete Commit Project", true);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the project config");
-		await core.filesystem.saveConfig({ ...config, autoCommit: true });
+		await core.fs.saveConfig({ ...config, autoCommit: true });
 
 		// The project as one commit: an archived task and a board task that depends on it.
 		await core.createTask({ ...base, id: "task-1", title: "Target", dependencies: [] }, false);
@@ -531,10 +531,10 @@ describe("devkit task delete with auto-commit", () => {
 		await core.archiveTask(target.id, false);
 		await $`git add -A`.cwd(TEST_DIR).quiet();
 		await $`git commit -m "Archive the race target"`.cwd(TEST_DIR).quiet();
-		const archivedPath = join(core.filesystem.archiveTasksDir, "task-3 - Same-name.md");
+		const archivedPath = join(core.fs.archiveTasksDir, "task-3 - Same-name.md");
 		const creator = new Core(TEST_DIR);
 		// Fail immediately on contention, so the attempted create runs at this exact boundary.
-		creator.withCreateLock = (run) => creator.filesystem.withCreateLock(run, { timeoutMs: 0 });
+		creator.withCreateLock = (run) => creator.fs.withCreateLock(run, { timeoutMs: 0 });
 		let createError: unknown;
 		const attemptCreate = async () => {
 			try {
@@ -543,13 +543,13 @@ describe("devkit task delete with auto-commit", () => {
 				createError = error;
 			}
 		};
-		const originalAdd = core.gitOps.addFile.bind(core.gitOps);
-		const originalCommit = core.gitOps.commitFiles.bind(core.gitOps);
-		core.gitOps.addFile = async (path, ...args) => {
+		const originalAdd = core.git.addFile.bind(core.git);
+		const originalCommit = core.git.commitFiles.bind(core.git);
+		core.git.addFile = async (path, ...args) => {
 			if (step === "staging" && path === archivedPath) await attemptCreate();
 			await originalAdd(path, ...args);
 		};
-		core.gitOps.commitFiles = async (...args) => {
+		core.git.commitFiles = async (...args) => {
 			if (step === "committing") await attemptCreate();
 			await originalCommit(...args);
 		};
@@ -557,8 +557,8 @@ describe("devkit task delete with auto-commit", () => {
 		try {
 			expect(await core.deleteTask(target.id, true)).toEqual({ success: true, cleanedRecordIds: [], notCleaned: [] });
 		} finally {
-			core.gitOps.addFile = originalAdd;
-			core.gitOps.commitFiles = originalCommit;
+			core.git.addFile = originalAdd;
+			core.git.commitFiles = originalCommit;
 		}
 
 		expect(await lastCommit()).toBe("devkit: Delete task TASK-3");
@@ -613,14 +613,14 @@ describe("devkit task delete with auto-commit", () => {
 		const replacement = await task("create", "Unrelated replacement", "--plain");
 		expect(replacement.exitCode).toBe(0);
 		expect(replacement.stdout).toContain(`Created task ${target.id}`);
-		const late = await core.filesystem.loadTask("TASK-2.1");
+		const late = await core.fs.loadTask("TASK-2.1");
 		expect(late?.dependencies ?? []).toEqual([]);
 		expect(late?.references ?? []).toEqual([]);
 	});
 
 	it("cleans a draft archived between its first scan and its locks", async () => {
 		const core = new Core(TEST_DIR);
-		await core.filesystem.saveDraft({
+		await core.fs.saveDraft({
 			...base,
 			id: "draft-1",
 			title: "Moving draft",
@@ -648,7 +648,7 @@ describe("devkit task delete with auto-commit", () => {
 		}
 
 		expect(await taskFiles("archive/drafts")).toEqual(["draft-1 - Moving-draft.md"]);
-		expect((await core.filesystem.loadArchivedDraft("draft-1"))?.dependencies).toEqual([]);
+		expect((await core.fs.loadArchivedDraft("draft-1"))?.dependencies).toEqual([]);
 	});
 
 	it.each([false, true])("reports deletion when releasing a lock fails, with auto-commit %s", async (autoCommit) => {
@@ -657,8 +657,8 @@ describe("devkit task delete with auto-commit", () => {
 		await core.archiveTask(target.id, false);
 		await $`git add -A`.cwd(TEST_DIR).quiet();
 		await $`git commit -m "Archive before release failure"`.cwd(TEST_DIR).quiet();
-		const original = core.filesystem.withTaskLocks.bind(core.filesystem);
-		core.filesystem.withTaskLocks = async (tasks, run) => {
+		const original = core.fs.withTaskLocks.bind(core.fs);
+		core.fs.withTaskLocks = async (tasks, run) => {
 			await original(tasks, run);
 			throw new Error("task lock release failed");
 		};
@@ -668,7 +668,7 @@ describe("devkit task delete with auto-commit", () => {
 				"Task TASK-3 was deleted, but releasing deletion locks failed: task lock release failed",
 			);
 		} finally {
-			core.filesystem.withTaskLocks = original;
+			core.fs.withTaskLocks = original;
 		}
 
 		const view = await task("view", target.id, "--plain");
@@ -690,14 +690,14 @@ describe("devkit task delete with auto-commit", () => {
 		};
 		await expect(core.deleteTask("TASK-1")).rejects.toThrow("Cannot read auto-commit setting");
 		expect(await taskFiles("archive/tasks")).toEqual(["task-1 - Target.md"]);
-		expect((await core.filesystem.loadTask("TASK-2"))?.dependencies).toEqual(["task-1"]);
+		expect((await core.fs.loadTask("TASK-2"))?.dependencies).toEqual(["task-1"]);
 		expect(await lastCommit()).toBe("Set up the project");
 	});
 
 	it("commits a draft it cleaned, also when the save gives the draft file a new name", async () => {
 		// DRAFT-1 depends on TASK-1, and its file is not named after its title.
 		const core = new Core(TEST_DIR);
-		const savedPath = await core.filesystem.saveDraft({
+		const savedPath = await core.fs.saveDraft({
 			...base,
 			id: "draft-1",
 			title: "Linked draft",
@@ -728,14 +728,14 @@ describe("devkit task delete with auto-commit", () => {
 
 	it("commits an archived draft it cleaned where it is in the archive", async () => {
 		const core = new Core(TEST_DIR);
-		await core.filesystem.saveDraft({
+		await core.fs.saveDraft({
 			...base,
 			id: "draft-1",
 			title: "Archived draft",
 			status: "Draft",
 			dependencies: ["TASK-1"],
 		});
-		await core.filesystem.archiveDraft("draft-1");
+		await core.fs.archiveDraft("draft-1");
 		await $`git add -A`.cwd(TEST_DIR).quiet();
 		await $`git commit -m "Add an archived draft"`.cwd(TEST_DIR).quiet();
 
@@ -810,7 +810,7 @@ describe("devkit task delete with auto-commit", () => {
 
 /** The dependencies and references of every task and draft, active or not, by record ID. */
 async function storedLinks(): Promise<Record<string, { dependencies: string[]; references: string[] }>> {
-	const filesystem = new Core(TEST_DIR).filesystem;
+	const filesystem = new Core(TEST_DIR).fs;
 	const { activeTasks, archivedTasks } = await filesystem.readWorkingCopyTaskLists();
 	const drafts = [...(await filesystem.listDrafts()), ...(await filesystem.listArchivedDrafts())];
 	return Object.fromEntries(
@@ -851,12 +851,12 @@ describe("links when task and draft IDs change", () => {
 			expect(await core.archiveTask("TASK-2", false)).toBe(true);
 			expect(await core.archiveTask("TASK-3", false)).toBe(true);
 			const idea = { ...linked, status: "Draft", references: ["TASK-4"] };
-			await core.filesystem.saveDraft({ ...idea, id: "DRAFT-1", title: "Active idea" });
-			await core.filesystem.saveDraft({ ...idea, id: "DRAFT-2", title: "Old idea" });
+			await core.fs.saveDraft({ ...idea, id: "DRAFT-1", title: "Active idea" });
+			await core.fs.saveDraft({ ...idea, id: "DRAFT-2", title: "Old idea" });
 			expect(await core.archiveDraft("DRAFT-2", false)).toBe(true);
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Missing project config");
-			await core.filesystem.saveConfig({ ...config, autoCommit: true });
+			await core.fs.saveConfig({ ...config, autoCommit: true });
 			await $`git add -A`.cwd(TEST_DIR).quiet();
 			await $`git commit -m "Initial records"`.cwd(TEST_DIR).quiet();
 		});
@@ -976,7 +976,7 @@ describe("devkit draft delete", () => {
 		await task("archive", "3");
 		// A dependency written by hand as the bare number 3 names TASK-3, as the dependency views read it.
 		await task("create", "Waits on Parked");
-		const filesystem = new Core(TEST_DIR).filesystem;
+		const filesystem = new Core(TEST_DIR).fs;
 		const waiter = await filesystem.loadTask("task-4");
 		if (!waiter) throw new Error("Expected TASK-4 to exist");
 		await filesystem.saveTask({ ...waiter, dependencies: ["3"] });
@@ -1013,15 +1013,15 @@ describe("devkit draft delete with auto-commit", () => {
 		await $`git config user.email test@example.com`.cwd(TEST_DIR).quiet();
 		const core = new Core(TEST_DIR);
 		await initializeTestProject(core, "Draft Delete Commit Project", true);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the project config");
-		await core.filesystem.saveConfig({ ...config, autoCommit: true });
+		await core.fs.saveConfig({ ...config, autoCommit: true });
 
 		// The project as one commit: an archived draft, a board task and an archived draft that depend on it.
-		await core.filesystem.saveDraft({ ...base, id: "draft-1", title: "Idea", dependencies: [] });
-		await core.filesystem.saveDraft({ ...base, id: "draft-2", title: "Shelved idea", dependencies: ["DRAFT-1"] });
-		await core.filesystem.archiveDraft("draft-1");
-		await core.filesystem.archiveDraft("draft-2");
+		await core.fs.saveDraft({ ...base, id: "draft-1", title: "Idea", dependencies: [] });
+		await core.fs.saveDraft({ ...base, id: "draft-2", title: "Shelved idea", dependencies: ["DRAFT-1"] });
+		await core.fs.archiveDraft("draft-1");
+		await core.fs.archiveDraft("draft-2");
 		await core.createTask(
 			{ ...base, id: "task-1", title: "Waits on the idea", status: "To Do", dependencies: ["DRAFT-1"] },
 			false,
@@ -1051,7 +1051,7 @@ describe("devkit draft delete with auto-commit", () => {
 
 	it("names only the saved records if a later cleanup write fails before the deletion", async () => {
 		const core = new Core(TEST_DIR);
-		const save = spyOn(core.filesystem, "saveDraft").mockRejectedValueOnce(new Error("Cannot write draft"));
+		const save = spyOn(core.fs, "saveDraft").mockRejectedValueOnce(new Error("Cannot write draft"));
 		try {
 			const error = await core.deleteDraft("DRAFT-1").catch((cause: Error) => cause);
 			if (!(error instanceof Error)) throw new Error("Expected draft deletion to fail");

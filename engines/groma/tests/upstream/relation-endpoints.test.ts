@@ -3,7 +3,7 @@ import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { writes } from '../../src/features/authoring/authoring.ts'
-import { mountProjects } from '../../tests/support/helpers.ts'
+import { mountProjects, withRegistry } from '../../tests/support/helpers.ts'
 
 /** Its components entry and worker own src/entry.ts and src/worker.ts. */
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
@@ -22,7 +22,7 @@ test.concurrent('in one project, a relationship between components named by ID i
   }
 })
 
-test.concurrent('at a superproject root, the refusal lists the files as the root takes them, by project key', async () => {
+test.concurrent('at a superproject root, the refusal lists the files as the root takes them, by project key', () => withRegistry(async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'groma-relation-ends-root-'))
   try {
     // The projects live under repos/, so a file's path on disk differs from the path the root accepts.
@@ -40,4 +40,4 @@ test.concurrent('at a superproject root, the refusal lists the files as the root
   } finally {
     await rm(root, { recursive: true, force: true })
   }
-})
+}))

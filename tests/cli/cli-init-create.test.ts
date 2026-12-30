@@ -86,7 +86,7 @@ describe("CLI Integration", () => {
 			const specialProjectName = "My-Project_2024 (v1.0)";
 			await initializeTestProject(core, specialProjectName);
 
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			expect(config?.projectName).toBe(specialProjectName);
 		});
 
@@ -116,7 +116,7 @@ describe("CLI Integration", () => {
 				});
 				expect(firstRun.timedOut, firstRun.output).toBe(false);
 				expect(firstRun.exitCode, firstRun.output).toBe(0);
-				expect((await new Core(projectDir).filesystem.loadConfig())?.projectName).toBe("my-shop");
+				expect((await new Core(projectDir).fs.loadConfig())?.projectName).toBe("my-shop");
 
 				await $`bun ${CLI_PATH} config set projectName "Corner Shop"`.cwd(projectDir).quiet();
 				const secondRun = await runCliInPseudoTerminal(CLI_PATH, ["init", "--defaults"], projectDir, {
@@ -125,7 +125,7 @@ describe("CLI Integration", () => {
 				});
 				expect(secondRun.timedOut, secondRun.output).toBe(false);
 				expect(secondRun.exitCode, secondRun.output).toBe(0);
-				expect((await new Core(projectDir).filesystem.loadConfig())?.projectName).toBe("Corner Shop");
+				expect((await new Core(projectDir).fs.loadConfig())?.projectName).toBe("Corner Shop");
 			},
 			30_000,
 		);
@@ -148,7 +148,8 @@ describe("CLI Integration", () => {
 		it("skips new instructions on request and still refreshes an existing section", async () => {
 			const agents = Bun.file(join(TEST_DIR, "AGENTS.md"));
 			const claude = Bun.file(join(TEST_DIR, "CLAUDE.md"));
-			const older = "<!-- DEVKIT GUIDELINES START -->\nOld\n<!-- DEVKIT GUIDELINES END -->\n";
+			const older =
+				"<!-- DEVKIT GUIDELINES START -->\n<!-- devkit-instructions-version: 0.0.1 -->\nOld\n<!-- DEVKIT GUIDELINES END -->\n";
 			await Bun.write(claude, older);
 
 			const result = await $`bun ${CLI_PATH} init Shop --defaults --no-git --no-agent-instructions`
@@ -166,7 +167,10 @@ describe("CLI Integration", () => {
 
 		it("refreshes the readable section even when another instruction file cannot be read", async () => {
 			const agents = join(TEST_DIR, "AGENTS.md");
-			await Bun.write(agents, "<!-- DEVKIT GUIDELINES START -->\nOld\n<!-- DEVKIT GUIDELINES END -->\n");
+			await Bun.write(
+				agents,
+				"<!-- DEVKIT GUIDELINES START -->\n<!-- devkit-instructions-version: 0.0.1 -->\nOld\n<!-- DEVKIT GUIDELINES END -->\n",
+			);
 			await mkdir(join(TEST_DIR, "CLAUDE.md"));
 			const result = await $`bun ${CLI_PATH} init Shop --no-git --no-agent-instructions`.cwd(TEST_DIR).quiet();
 			expect(result.stderr.toString()).toContain("CLAUDE.md");
@@ -244,14 +248,13 @@ describe("CLI Integration", () => {
 			expect(claude).toContain(CLI_AGENT_NUDGE);
 		});
 
-		it("leaves 1.x instruction blocks in other files untouched during upgrade and reinitialization", async () => {
+		it("leaves unmanaged files untouched during ordinary commands and reinitialization", async () => {
 			await $`bun ${CLI_PATH} init Shop --defaults --no-git`.cwd(TEST_DIR).quiet();
 			const oldCli =
 				"<!-- DEVKIT GUIDELINES START -->\n<!-- devkit-instructions-version: 1.57.4 -->\nOld\n<!-- DEVKIT GUIDELINES END -->";
-			const oldMcp = "<!-- DEVKIT MCP GUIDELINES START -->\nOld\n<!-- DEVKIT MCP GUIDELINES END -->";
 			const agents = join(TEST_DIR, "AGENTS.md");
 			const otherFiles = [
-				[join(TEST_DIR, "GEMINI.md"), oldMcp],
+				[join(TEST_DIR, "GEMINI.md"), "Personal guidance"],
 				[join(TEST_DIR, ".github", "copilot-instructions.md"), oldCli],
 			] as const;
 			await Bun.write(agents, oldCli);
@@ -412,7 +415,8 @@ describe("CLI Integration", () => {
 		const agents = join(TEST_DIR, "AGENTS.md");
 		const claude = join(TEST_DIR, "CLAUDE.md");
 		const rules = "# Team rules\n<!-- groma:start -->\nProject map\n<!-- groma:end -->\n";
-		const old = "<!-- DEVKIT GUIDELINES START -->\nOur instructions\n<!-- DEVKIT GUIDELINES END -->\n";
+		const old =
+			"<!-- DEVKIT GUIDELINES START -->\n<!-- devkit-instructions-version: 0.0.1 -->\nOur instructions\n<!-- DEVKIT GUIDELINES END -->\n";
 		await Bun.write(agents, rules);
 		await Bun.write(claude, old);
 		const nested = join(TEST_DIR, "src");
@@ -430,113 +434,6 @@ describe("CLI Integration", () => {
 		expect(await Bun.file(claude).text()).toContain(CLI_AGENT_NUDGE);
 	});
 
-	describe("devkit mcp", () => {
-		const notice = [
-			"The DevKit MCP server is no longer supported. Agents now use the devkit CLI: run devkit agent-instructions.",
-			"Remove the DevKit MCP server entry from your agent client.",
-		];
-		// The block DevKit 1.x wrote into AGENTS.md or CLAUDE.md for a project set up for its MCP server.
-		const mcpBlock =
-			"<!-- DEVKIT MCP GUIDELINES START -->\n<!-- devkit-instructions-version: 1.57.4 -->\nRead devkit://workflow/overview first.\n<!-- DEVKIT MCP GUIDELINES END -->\n";
-		const currentBlock = `<!-- DEVKIT GUIDELINES START -->\n<!-- devkit-instructions-version: ${CLI_AGENT_NUDGE_VERSION} -->\n${CLI_AGENT_NUDGE}\n<!-- DEVKIT GUIDELINES END -->\n`;
-
-		/** Starts `devkit mcp start` as a 1.x MCP client did: in the client's folder, with its arguments and environment. */
-		const startMcp = (cwd: string, args: string[] = [], env: Record<string, string> = {}) =>
-			$`bun ${[CLI_PATH, "mcp", "start", ...args]}`
-				.cwd(cwd)
-				.env({ ...process.env, ...env })
-				.nothrow()
-				.quiet();
-
-		const expectMcpAnswer = (result: { exitCode: number; stdout: Buffer; stderr: Buffer }) => {
-			expect(result.exitCode).toBe(1);
-			expect(result.stdout.toString()).toBe("");
-			expect(result.stderr.toString()).toBe(`${notice.join("\n")}\n`);
-		};
-
-		it("answers every call with the MCP removal notice wherever it runs", async () => {
-			// Sibling folders, so walking up from one of them never finds another.
-			const project = join(TEST_DIR, "shop");
-			const workspace = join(TEST_DIR, "platform");
-			const outside = join(TEST_DIR, "outside");
-			const missing = join(TEST_DIR, "missing");
-
-			await mkdir(project);
-			await $`bun ${CLI_PATH} init Shop --defaults --no-git`.cwd(project).quiet();
-
-			await mkdir(join(workspace, "devkit"), { recursive: true });
-			await Bun.write(
-				join(workspace, "devkit", "config.yml"),
-				"devkit_data_version: v2.2.0\nproject_name: Platform\nprojects:\n  - ./api\n",
-			);
-			// Proves the folder is a workspace root: other commands refuse to run there without --project.
-			const workspaceCommand = await $`bun ${CLI_PATH} task create x`.cwd(workspace).nothrow().quiet();
-			expect(workspaceCommand.stderr.toString()).toContain("Choose a project with --project");
-
-			await mkdir(outside);
-
-			// Whatever follows the name, the answer is the notice. The folder does not change how arguments
-			// are read, so only the project gets every form.
-			for (const args of [["start"], [], ["start", "--debug", "--cwd", missing], ["--help"]]) {
-				expectMcpAnswer(await $`bun ${[CLI_PATH, "mcp", ...args]}`.cwd(project).nothrow().quiet());
-			}
-			// At a workspace root it does not ask for --project, and outside any project it still answers.
-			for (const dir of [workspace, outside]) {
-				expectMcpAnswer(await startMcp(dir));
-			}
-
-			// A command entry in the help list starts with two spaces and the command name.
-			const helpLines = (await $`bun ${CLI_PATH} --help`.cwd(outside).text()).split("\n");
-			expect(helpLines.some((line) => line.startsWith("  agent-instructions "))).toBe(true);
-			expect(helpLines.some((line) => line.startsWith("  mcp"))).toBe(false);
-		});
-
-		it("leaves old MCP guidance alone until init replaces it in place", async () => {
-			const project = join(TEST_DIR, "shop");
-			await initializeTestProject(new Core(project), "Shop");
-			const agents = join(project, "AGENTS.md");
-			const claude = join(project, "CLAUDE.md");
-			const rules = `# Shop\n\n${mcpBlock}\nFooter\n`;
-			await Bun.write(agents, rules);
-			await Bun.write(claude, mcpBlock);
-			const subfolder = join(project, "src");
-			await mkdir(subfolder);
-
-			expectMcpAnswer(await startMcp(subfolder));
-			expectMcpAnswer(await startMcp(TEST_DIR, ["--debug", "--cwd", project]));
-			expectMcpAnswer(await startMcp(TEST_DIR, [], { [DEVKIT_CWD_ENV]: project }));
-			expect(await Bun.file(agents).text()).toBe(rules);
-			expect(await Bun.file(claude).text()).toBe(mcpBlock);
-
-			await $`bun ${CLI_PATH} init Shop --defaults --no-git`.cwd(project).quiet();
-			expect(await Bun.file(agents).text()).toBe(`# Shop\n\n${currentBlock}\nFooter\n`);
-			expect(await Bun.file(claude).text()).toBe(currentBlock);
-		});
-
-		it("writes nothing outside a project or when DEVKIT_CWD or --cwd names a missing folder", async () => {
-			const project = join(TEST_DIR, "shop");
-			const outside = join(TEST_DIR, "outside");
-			const missing = join(TEST_DIR, "missing");
-			await initializeTestProject(new Core(project), "Shop");
-			// A repository that does not use DevKit. Its Git folder ends the walk up, as in a real checkout.
-			await mkdir(outside);
-			await $`git init -q`.cwd(outside).quiet();
-			for (const dir of [project, outside]) await Bun.write(join(dir, "AGENTS.md"), mcpBlock);
-
-			const launches: Array<[string, string[], Record<string, string>]> = [
-				[outside, [], {}],
-				[project, [], { [DEVKIT_CWD_ENV]: missing }],
-				[project, ["--cwd", missing], {}],
-			];
-			for (const [cwd, args, env] of launches) {
-				expectMcpAnswer(await startMcp(cwd, args, env));
-			}
-			for (const dir of [project, outside]) {
-				expect(await Bun.file(join(dir, "AGENTS.md")).text()).toBe(mcpBlock);
-			}
-		});
-	});
-
 	describe("git integration", () => {
 		beforeEach(async () => {
 			// Set up a git repository
@@ -547,11 +444,11 @@ describe("CLI Integration", () => {
 			const core = new Core(TEST_DIR);
 			await initializeTestProject(core, "Git Integration Test", true);
 
-			const lastCommit = await core.gitOps.getLastCommitMessage();
+			const lastCommit = await core.git.getLastCommitMessage();
 			expect(lastCommit).toBe("devkit: Initialize devkit project: Git Integration Test");
 
 			// Verify git status is clean after initialization
-			const isClean = await core.gitOps.isClean();
+			const isClean = await core.git.isClean();
 			expect(isClean).toBe(true);
 		});
 	});
@@ -563,13 +460,13 @@ describe("CLI Integration", () => {
 			const core = new Core(TEST_DIR);
 			await initializeTestProject(core, "Create Command Test", true);
 
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected devkit config to exist");
 			}
 
 			config.autoCommit = true;
-			await core.filesystem.saveConfig(config);
+			await core.fs.saveConfig(config);
 			const git = await core.getGitOps();
 			await git.addFile(join(TEST_DIR, "devkit", "config.yml"));
 			await git.commitChanges("devkit: Enable autoCommit for CLI create tests");
@@ -582,7 +479,7 @@ describe("CLI Integration", () => {
 
 			const core = new Core(TEST_DIR);
 			const git = await core.getGitOps();
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 
 			expect(task).not.toBeNull();
 			expect(output).toContain(`Created task ${task?.id}`);
@@ -599,7 +496,7 @@ describe("CLI Integration", () => {
 
 			const core = new Core(TEST_DIR);
 			const git = await core.getGitOps();
-			const draft = await core.filesystem.loadDraft("draft-1");
+			const draft = await core.fs.loadDraft("draft-1");
 
 			expect(draft).not.toBeNull();
 			expect(output).toContain(`Created draft ${draft?.id}`);
@@ -613,7 +510,7 @@ describe("CLI Integration", () => {
 			await $`bun ${CLI_PATH} task create "Comma assignee task" -a "@alice,@bob"`.cwd(TEST_DIR).quiet();
 
 			const core = new Core(TEST_DIR);
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 			expect(task?.assignee).toEqual(["@alice", "@bob"]);
 		});
 
@@ -621,7 +518,7 @@ describe("CLI Integration", () => {
 			await $`bun ${CLI_PATH} task create "Repeated assignee task" -a @alice -a @bob,@carol`.cwd(TEST_DIR).quiet();
 
 			const core = new Core(TEST_DIR);
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 			expect(task?.assignee).toEqual(["@alice", "@bob", "@carol"]);
 		});
 
@@ -629,7 +526,7 @@ describe("CLI Integration", () => {
 			await $`bun ${CLI_PATH} task create "Comma label task" -l "ui,bug"`.cwd(TEST_DIR).quiet();
 
 			const core = new Core(TEST_DIR);
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 			expect(task?.labels).toEqual(["ui", "bug"]);
 		});
 
@@ -637,7 +534,7 @@ describe("CLI Integration", () => {
 			await $`bun ${CLI_PATH} task create "Repeated label task" -l ui -l bug,api`.cwd(TEST_DIR).quiet();
 
 			const core = new Core(TEST_DIR);
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 			expect(task?.labels).toEqual(["ui", "bug", "api"]);
 		});
 
@@ -661,8 +558,8 @@ describe("CLI Integration", () => {
 			}
 
 			const core = new Core(TEST_DIR);
-			expect((await core.filesystem.loadTask("task-1"))?.labels).toEqual(["ui", "bug"]);
-			expect((await core.filesystem.loadDraft("draft-1"))?.labels).toEqual(["ui", "bug"]);
+			expect((await core.fs.loadTask("task-1"))?.labels).toEqual(["ui", "bug"]);
+			expect((await core.fs.loadDraft("draft-1"))?.labels).toEqual(["ui", "bug"]);
 			const documents = await core.listDocuments();
 			expect(documents.map(({ title, labels }) => ({ title, labels }))).toEqual([
 				{ title: "Labelled doc", labels: ["ui", "bug"] },
@@ -675,7 +572,7 @@ describe("CLI Integration", () => {
 			await $`bun ${CLI_PATH} task create "Default assignee task"`.cwd(TEST_DIR).quiet();
 
 			const core = new Core(TEST_DIR);
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 			expect(task?.assignee).toEqual(["@alice", "@bob"]);
 		});
 
@@ -684,7 +581,7 @@ describe("CLI Integration", () => {
 			await $`bun ${CLI_PATH} task create "Explicit assignee task" -a @carol`.cwd(TEST_DIR).quiet();
 
 			const core = new Core(TEST_DIR);
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 			expect(task?.assignee).toEqual(["@carol"]);
 		});
 
@@ -693,7 +590,7 @@ describe("CLI Integration", () => {
 			await $`bun ${CLI_PATH} task create "Explicitly unassigned task" -a ${""}`.cwd(TEST_DIR).quiet();
 
 			const core = new Core(TEST_DIR);
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 			expect(task?.assignee).toEqual([]);
 		});
 
@@ -724,11 +621,11 @@ describe("CLI Integration", () => {
 			await $`git push -u origin feature`.cwd(TEST_DIR).quiet();
 			await $`git remote update origin --prune`.cwd(TEST_DIR).quiet();
 			await $`git checkout main`.cwd(TEST_DIR).quiet();
-			await core.gitOps.fetch();
+			await core.git.fetch();
 
 			const visibleTasks = await core.queryTasks();
 			expect(visibleTasks.some((task) => task.id === "TASK-1")).toBe(true);
-			expect((await core.filesystem.listTasks()).some((task) => task.id === "TASK-1")).toBe(false);
+			expect((await core.fs.listTasks()).some((task) => task.id === "TASK-1")).toBe(false);
 
 			const result = await $`bun ${CLI_PATH} task create "Depends on feature task" --depends-on task-1`
 				.cwd(TEST_DIR)
@@ -739,7 +636,7 @@ describe("CLI Integration", () => {
 			expect(result.exitCode).toBe(1);
 			expect(output).toContain("task-1");
 			expect(output).toContain(LOCAL_TASK_LOOKUP_HINT);
-			expect(await core.filesystem.loadTask("task-2")).toBeNull();
+			expect(await core.fs.loadTask("task-2")).toBeNull();
 		});
 	});
 });

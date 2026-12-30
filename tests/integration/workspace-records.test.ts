@@ -84,7 +84,7 @@ describe("workspace-owned records", () => {
 		expect(await run(folder, "doc", "create", "Shared notes", "-c", "Applies across projects")).toContain("doc-1");
 		expect(await run(folder, "doc", "view", "doc-1", "--plain")).toContain("Applies across projects");
 		expect(await findDevKitRoot(folder)).toBeNull();
-		expect(await run(project.filesystem.rootDir, "doc", "list", "--plain")).toContain("No docs");
+		expect(await run(project.fs.rootDir, "doc", "list", "--plain")).toContain("No docs");
 		expect(await run(folder, "workspace", "list", "--plain")).toContain("API (api)");
 	});
 
@@ -109,7 +109,7 @@ describe("workspace-owned records", () => {
 		expect(own.id).toBe(source.id);
 		const storedSource = await project.getDecision(source.id);
 		if (!storedSource) throw new Error("Source decision is missing");
-		const file = project.filesystem.contentRecordFilePath("decision", storedSource);
+		const file = project.fs.contentRecordFilePath("decision", storedSource);
 		const original =
 			(await readFile(file, "utf8")).replace("---\n", "---\nreviewed_by: alex # keep this\n") +
 			"\n## Evidence\n\nA custom section.\n";
@@ -126,7 +126,7 @@ describe("workspace-owned records", () => {
 			rawContent: expect.stringContaining("## Evidence"),
 		});
 		if (!moved) throw new Error("Moved decision is missing");
-		const stored = await readFile(workspace.filesystem.contentRecordFilePath("decision", moved), "utf8");
+		const stored = await readFile(workspace.fs.contentRecordFilePath("decision", moved), "utf8");
 		expect(stored).toContain("reviewed_by: alex # keep this");
 		await expect(promoteWorkspaceDecision(folder, "api", source.id)).rejects.toThrow("No active decision");
 		expect((await workspace.listDecisions()).length).toBe(2);
@@ -552,11 +552,11 @@ describe("workspace-owned records", () => {
 			const created = await project.createDecisionFromInput({ title: "Use UTC" });
 			const source = await project.getDecision(created.id);
 			if (!source) throw new Error("Missing decision fixture");
-			const from = project.filesystem.contentRecordFilePath("decision", source);
+			const from = project.fs.contentRecordFilePath("decision", source);
 			const original = await readFile(from, "utf8");
 			const hash = createHash("sha256").update(original).digest("hex");
-			await mkdir(workspace.filesystem.decisionsDir, { recursive: true });
-			const destination = join(workspace.filesystem.decisionsDir, "decision-7 - Use-UTC.md");
+			await mkdir(workspace.fs.decisionsDir, { recursive: true });
+			const destination = join(workspace.fs.decisionsDir, "decision-7 - Use-UTC.md");
 			await writeFile(
 				destination,
 				original
@@ -567,10 +567,10 @@ describe("workspace-owned records", () => {
 					.replace(`id: ${source.id}`, "id: decision-7"),
 			);
 			if (!sourcePresent) {
-				const config = await project.filesystem.loadConfig();
+				const config = await project.fs.loadConfig();
 				if (!config) throw new Error("Missing project config");
-				await project.filesystem.saveConfig({ ...config, filesystemOnly: false, autoCommit: true });
-				const cwd = project.filesystem.rootDir;
+				await project.fs.saveConfig({ ...config, filesystemOnly: false, autoCommit: true });
+				const cwd = project.fs.rootDir;
 				await $`git init -q`.cwd(cwd).quiet();
 				await $`git config user.name test`.cwd(cwd).quiet();
 				await $`git config user.email test@example.com`.cwd(cwd).quiet();
@@ -585,8 +585,7 @@ describe("workspace-owned records", () => {
 			expect(await workspace.listDecisions()).toHaveLength(1);
 			expect(await project.getDecision(source.id)).toBeNull();
 			expect(await readFile(destination, "utf8")).not.toContain("promotion_pending");
-			if (!sourcePresent)
-				expect(await $`git status --porcelain -- ${from}`.cwd(project.filesystem.rootDir).text()).toBe("");
+			if (!sourcePresent) expect(await $`git status --porcelain -- ${from}`.cwd(project.fs.rootDir).text()).toBe("");
 		},
 	);
 

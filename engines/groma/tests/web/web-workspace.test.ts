@@ -1,3 +1,4 @@
+import { mountProjects, withRegistry } from '../support/helpers.ts'
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -29,15 +30,10 @@ async function withWorkspaceFolder<T>(read: (folder: string) => Promise<T>): Pro
   const folder = await mkdtemp(path.join(os.tmpdir(), 'groma-workspace-'))
   try {
     await cp(path.resolve(import.meta.dir, '../../test/fixtures/workspace'), folder, { recursive: true })
-    return await read(folder)
+    return await withRegistry(() => read(folder))
   } finally {
     await rm(folder, { recursive: true, force: true })
   }
-}
-
-async function writeSuperConfig(folder: string, projects: readonly string[]): Promise<void> {
-  await mkdir(path.join(folder, 'groma'), { recursive: true })
-  await writeFile(path.join(folder, 'groma/config.json'), JSON.stringify({ projects }, null, 2))
 }
 
 async function addCodeComponent(
@@ -70,22 +66,16 @@ async function addCodeComponent(
   await GromaFileSystem.open(repoRoot).refreshIndex()
 }
 
-test.concurrent('config.json projects resolves recursive trees, stops upward discovery at .git boundaries, and guards cycles and diamonds', async () => {
+test.concurrent('the workspace registry resolves recursive trees, stops upward discovery at .git boundaries, and guards cycles and diamonds', async () => {
   await withWorkspaceFolder(async folder => {
-    await expect((async () => {
-      await writeSuperConfig(folder, [path.join(folder, 'first')])
-      await readGromaConfig(folder)
-    })()).rejects.toThrow('relative paths')
-
-    await expect((async () => {
-      await writeSuperConfig(folder, ['./first', './second/../first'])
-      await readGromaConfig(folder)
-    })()).rejects.toThrow('more than once')
+    await mkdir(path.join(folder, 'groma'), { recursive: true })
+    await writeFile(path.join(folder, 'groma/config.json'), JSON.stringify({ scanners: [], projects: ['./first'] }))
+    await expect(readGromaConfig(folder)).rejects.toThrow('scanners array')
 
     // Build a 2-level nested supergraph with a diamond reference to ./second and a cycle back to root.
     const domain = path.join(folder, 'commerce')
-    await writeSuperConfig(domain, ['../first', '../second', '..'])
-    await writeSuperConfig(folder, ['./commerce', './second'])
+    await mountProjects(domain, ['../first', '../second', '..'])
+    await mountProjects(folder, ['./commerce', './second'])
 
     const tree = await resolveProjectTree(folder)
     // Diamond ./second is instantiated once; cycle '..' is recorded as a non-fatal error node.
@@ -108,7 +98,7 @@ test.concurrent('config.json projects resolves recursive trees, stops upward dis
 
 test.concurrent('a combined task link and selection stay with the same project as local IDs overlap', async () => {
   await withWorkspaceFolder(async root => {
-    await writeSuperConfig(root, ['./first', './second'])
+    await mountProjects(root, ['./first', './second'])
     const world = await loadAnnotatedArchitecture(root)
     const active = new Set(['first'])
     const source = await createSupergraphWorkSource(await resolveProjectTree(root), async folder => ({
@@ -157,7 +147,7 @@ test.concurrent('combined tasks keep their local references and link only to the
     const child = path.join(root, 'root')
     await cp(path.join(root, 'first'), child, { recursive: true })
     await cp(path.join(child, 'groma'), path.join(root, 'groma'), { recursive: true })
-    await writeSuperConfig(root, ['./root'])
+    await mountProjects(root, ['./root'])
     await writes.add(child, { thing: 'actor', name: 'Buyer', overview: 'Buys goods.' })
     for (const project of [root, child]) {
       await addCodeComponent(project, 'web', 'cart', 'Cart', 'src/cart.ts')
@@ -189,7 +179,7 @@ test.concurrent('combined tasks keep their local references and link only to the
 
 test.concurrent('related tasks follow Git moves in their own project without changing the saved file history', async () => {
   await withWorkspaceFolder(async root => {
-    await writeSuperConfig(root, ['./first', './second'])
+    await mountProjects(root, ['./first', './second'])
     function git(project: string, ...args: string[]) {
       const cwd = path.join(root, project)
       execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args], { cwd })
@@ -295,8 +285,8 @@ test.concurrent('superprojects suppress mounted external capsules and store cros
 
     // Supergraph: mounted `first::second-app` and its coarse external-system edge step aside instead of targeting `second::app`.
     const domain = path.join(folder, 'commerce')
-    await writeSuperConfig(domain, ['../first', '../second'])
-    await writeSuperConfig(folder, ['./commerce', './absent'])
+    await mountProjects(domain, ['../first', '../second'])
+    await mountProjects(folder, ['./commerce', './absent'])
 
     const beforeCrossLinks = await loadAnnotatedArchitecture(folder)
     expect(beforeCrossLinks.elements.some(element => element.id === 'first::second-app')).toBe(false)
@@ -399,8 +389,8 @@ async function pageDataSource(page: Response) {
 
 test.concurrent('combined superproject maps offer no plugin settings, while a mounted project map keeps them', async () => {
   await withWorkspaceFolder(async folder => {
-    await writeSuperConfig(path.join(folder, 'commerce'), ['../first', '../second'])
-    await writeSuperConfig(folder, ['./commerce'])
+    await mountProjects(path.join(folder, 'commerce'), ['../first', '../second'])
+    await mountProjects(folder, ['./commerce'])
     const viewer = await startWebViewer(folder, { port: 0 })
     try {
       const offersPluginSettings = async (address: string) => {
@@ -419,7 +409,7 @@ test.concurrent('combined superproject maps offer no plugin settings, while a mo
 
 test.concurrent('a map embedded in DevKit leaves project switching to DevKit, while the standalone map keeps its switcher', async () => {
   await withWorkspaceFolder(async folder => {
-    await writeSuperConfig(folder, ['./first', './second'])
+    await mountProjects(folder, ['./first', './second'])
     const viewer = await startWebViewer(folder, { port: 0, scan: false })
     try {
       const headerProjectLinks = async (address: string, search = '') => {
@@ -447,8 +437,8 @@ test.concurrent('the outer map writes a nested superproject\'s flow and row in i
     const commerce = path.join(folder, 'commerce')
     await addCodeComponent(path.join(folder, 'first'), 'web', 'checkout-client', 'Checkout client', 'src/client.ts')
     await addCodeComponent(path.join(folder, 'second'), 'api', 'orders-api', 'Orders API', 'src/orders.ts')
-    await writeSuperConfig(commerce, ['../first', '../second'])
-    await writeSuperConfig(folder, ['./commerce'])
+    await mountProjects(commerce, ['../first', '../second'])
+    await mountProjects(folder, ['./commerce'])
     const row = { thing: 'relation', name: 'first/src/client.ts', relation: 'second/src/orders.ts', description: 'Submits orders', technology: 'HTTPS' } as const
     await writes.add(commerce, row)
     const steps = '| From | To | Action |\n| --- | --- | --- |\n| [Client](first::checkout-client) | [Orders](second::orders-api) | POST /orders |'

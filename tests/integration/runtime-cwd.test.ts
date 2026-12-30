@@ -39,7 +39,7 @@ describe("resolveRuntimeCwd", () => {
 		it("binds the Core to process.cwd() when no override is provided", async () => {
 			const core = await createRuntimeCore();
 
-			await expectCanonicalPath(core.filesystem.rootDir, testDir);
+			await expectCanonicalPath(core.fs.rootDir, testDir);
 		});
 
 		it("binds the Core to DEVKIT_CWD when the override is provided", async () => {
@@ -49,7 +49,7 @@ describe("resolveRuntimeCwd", () => {
 
 			const core = await createRuntimeCore();
 
-			await expectCanonicalPath(core.filesystem.rootDir, projectDir);
+			await expectCanonicalPath(core.fs.rootDir, projectDir);
 		});
 
 		it("ascends to the project root when DEVKIT_CWD points at a subdirectory", async () => {
@@ -61,7 +61,7 @@ describe("resolveRuntimeCwd", () => {
 
 			const core = await createRuntimeCore();
 
-			await expectCanonicalPath(core.filesystem.rootDir, projectDir);
+			await expectCanonicalPath(core.fs.rootDir, projectDir);
 		});
 
 		it("ascends to the project root from a subdirectory of process.cwd()", async () => {
@@ -73,7 +73,7 @@ describe("resolveRuntimeCwd", () => {
 
 			const core = await createRuntimeCore();
 
-			await expectCanonicalPath(core.filesystem.rootDir, projectDir);
+			await expectCanonicalPath(core.fs.rootDir, projectDir);
 		});
 
 		it("stays on the resolved directory when no project is found", async () => {
@@ -83,7 +83,7 @@ describe("resolveRuntimeCwd", () => {
 
 			const core = await createRuntimeCore();
 
-			await expectCanonicalPath(core.filesystem.rootDir, nestedDir);
+			await expectCanonicalPath(core.fs.rootDir, nestedDir);
 		});
 
 		it("fails closed when DEVKIT_CWD points at a missing directory", async () => {

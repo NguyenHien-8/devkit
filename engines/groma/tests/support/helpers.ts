@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { inWorkspace, type WorkspaceMember } from '../../src/features/workspaces/workspace-context.ts'
 import path from 'node:path'
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -26,10 +28,21 @@ export const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
 )
-/** Makes `folder` a superproject that mounts `projects`, given relative to it, in its groma/config.json. */
+const workspace = new AsyncLocalStorage<Map<string, WorkspaceMember[]>>()
+
+export function withRegistry<T>(run: () => T): T {
+  const registry = new Map<string, WorkspaceMember[]>()
+  return workspace.run(registry, () => inWorkspace(registry, run))
+}
+
 export async function mountProjects(folder: string, projects: readonly string[]): Promise<void> {
+  const registry = workspace.getStore()
+  if (!registry) throw new Error('Use withRegistry to mount projects')
   await mkdir(path.join(folder, 'groma'), { recursive: true })
-  await writeFile(path.join(folder, 'groma/config.json'), JSON.stringify({ projects }))
+  await writeFile(path.join(folder, 'groma/config.json'), JSON.stringify({ scanners: [] }))
+  registry.set(path.resolve(folder), projects.map(relative => ({
+    id: path.basename(relative), path: path.resolve(folder, relative),
+  })))
 }
 
 /** Stores a part that exists, as a scan would leave it, and returns its ID. */

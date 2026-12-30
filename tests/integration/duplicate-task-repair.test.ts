@@ -42,8 +42,8 @@ async function writeTask(directory: string, filename: string, task: Task): Promi
 beforeEach(async () => {
 	testDir = createUniqueTestDir("duplicate-task-repair");
 	core = new Core(testDir);
-	await core.filesystem.ensureDevKitStructure();
-	await core.filesystem.saveConfig({
+	await core.fs.ensureDevKitStructure();
+	await core.fs.saveConfig({
 		projectName: "Duplicate repair",
 		statuses: ["To Do", "In Progress", "Done"],
 		labels: [],
@@ -66,10 +66,10 @@ describe("duplicate task diagnosis", () => {
 		async (kind) => {
 			core = new Core(testDir, { enableWatchers: true });
 			await $`git init -b main`.cwd(testDir).quiet();
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Missing test config");
-			await core.filesystem.saveConfig({ ...config, checkActiveBranches: true });
-			const oldPath = await writeTask(core.filesystem.tasksDir, "task-1 - Original.md", {
+			await core.fs.saveConfig({ ...config, checkActiveBranches: true });
+			const oldPath = await writeTask(core.fs.tasksDir, "task-1 - Original.md", {
 				...makeTask("TASK-1", "Original"),
 				createdDate: "2026-07-01T12:30:51Z",
 				updatedDate: "2099-01-01T12:00:00Z",
@@ -116,7 +116,7 @@ describe("duplicate task diagnosis", () => {
 	);
 
 	it("publishes a genuine duplicate change once while unchanged previews stay silent", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
 		const store = await core.getContentStore();
 		const events: string[] = [];
 		const unsubscribe = store.subscribe((event) => events.push(event.type));
@@ -126,7 +126,7 @@ describe("duplicate task diagnosis", () => {
 		expect(unchangedPlan.groups).toEqual([]);
 		expect(events).toEqual([]);
 
-		await writeTask(core.filesystem.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
+		await writeTask(core.fs.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
 		const changedPlan = await core.previewDuplicateTaskIdRepair();
 		expect(changedPlan.groups).toHaveLength(1);
 		expect(changedPlan.groups[0]?.tasks).toHaveLength(2);
@@ -141,11 +141,11 @@ describe("duplicate task diagnosis", () => {
 	});
 
 	it("detects three-way, zero-padded, and active/archived collisions, including an archived ID a new task reused", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
-		await writeTask(core.filesystem.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
-		await writeTask(core.filesystem.archiveTasksDir, "task-001 - Gamma.md", makeTask("TASK-001", "Gamma"));
-		await writeTask(core.filesystem.archiveTasksDir, "task-2 - Archived.md", makeTask("TASK-2", "Archived"));
-		await writeTask(core.filesystem.tasksDir, "task-2 - Reused.md", makeTask("TASK-2", "Reused"));
+		await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		await writeTask(core.fs.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
+		await writeTask(core.fs.archiveTasksDir, "task-001 - Gamma.md", makeTask("TASK-001", "Gamma"));
+		await writeTask(core.fs.archiveTasksDir, "task-2 - Archived.md", makeTask("TASK-2", "Archived"));
+		await writeTask(core.fs.tasksDir, "task-2 - Reused.md", makeTask("TASK-2", "Reused"));
 
 		const groups = await findLocalDuplicateTaskIds(core);
 		expect(groups.map((group) => group.id)).toEqual(["TASK-1", "TASK-2"]);
@@ -161,12 +161,12 @@ describe("duplicate task diagnosis", () => {
 	});
 
 	it("fails closed when an exact ID lookup matches active and archived files", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Active.md", makeTask("TASK-1", "Active"));
-		await writeTask(core.filesystem.archiveTasksDir, "task-01 - Archived.md", makeTask("TASK-01", "Archived"));
+		await writeTask(core.fs.tasksDir, "task-1 - Active.md", makeTask("TASK-1", "Active"));
+		await writeTask(core.fs.archiveTasksDir, "task-01 - Archived.md", makeTask("TASK-01", "Archived"));
 
-		await expect(core.filesystem.loadTask("TASK-1")).rejects.toBeInstanceOf(AmbiguousTaskIdError);
+		await expect(core.fs.loadTask("TASK-1")).rejects.toBeInstanceOf(AmbiguousTaskIdError);
 		try {
-			await core.filesystem.loadTask("TASK-1");
+			await core.fs.loadTask("TASK-1");
 		} catch (error) {
 			const message = String(error).replaceAll("\\", "/");
 			expect(message).toContain("devkit/tasks/task-1 - Active.md");
@@ -176,20 +176,20 @@ describe("duplicate task diagnosis", () => {
 	});
 
 	it("fails closed when frontmatter IDs collide even if one filename differs", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
-		await writeTask(core.filesystem.tasksDir, "task-2 - Misnamed.md", makeTask("TASK-1", "Misnamed"));
+		await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		await writeTask(core.fs.tasksDir, "task-2 - Misnamed.md", makeTask("TASK-1", "Misnamed"));
 
-		await expect(core.filesystem.loadTask("TASK-1")).rejects.toBeInstanceOf(AmbiguousTaskIdError);
+		await expect(core.fs.loadTask("TASK-1")).rejects.toBeInstanceOf(AmbiguousTaskIdError);
 	});
 
 	it("ignores ID padding across branches and reports both padded paths when one branch contains both", async () => {
 		await $`git init -b main`.cwd(testDir).quiet();
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Missing test config");
-		await core.filesystem.saveConfig({ ...config, checkActiveBranches: true });
+		await core.fs.saveConfig({ ...config, checkActiveBranches: true });
 		const task = { ...makeTask("TASK-1", "Shared"), updatedDate: "2099-01-01T00:00:00Z" };
-		const plainPath = await writeTask(core.filesystem.tasksDir, "task-1 - Shared.md", task);
-		const paddedPath = join(core.filesystem.tasksDir, "task-01 - Shared.md");
+		const plainPath = await writeTask(core.fs.tasksDir, "task-1 - Shared.md", task);
+		const paddedPath = join(core.fs.tasksDir, "task-01 - Shared.md");
 		await $`git add .`.cwd(testDir).quiet();
 		await $`git commit -m "Shared task"`.cwd(testDir).quiet();
 		await $`git switch -c padded`.cwd(testDir).quiet();
@@ -201,7 +201,7 @@ describe("duplicate task diagnosis", () => {
 		expect((await core.getTask("1"))?.title).toBe("Shared");
 
 		await $`git switch padded`.cwd(testDir).quiet();
-		await writeTask(core.filesystem.tasksDir, "task-1 - Shared.md", task);
+		await writeTask(core.fs.tasksDir, "task-1 - Shared.md", task);
 		await $`git add .`.cwd(testDir).quiet();
 		await $`git commit -m "Introduce a second real file"`.cwd(testDir).quiet();
 		await $`git switch main`.cwd(testDir).quiet();
@@ -215,34 +215,34 @@ describe("duplicate task diagnosis", () => {
 	});
 
 	it("does not overwrite or remove either file through the low-level save path", async () => {
-		const alphaPath = await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
-		const betaPath = await writeTask(core.filesystem.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
+		const alphaPath = await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		const betaPath = await writeTask(core.fs.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
 		const before = await Promise.all([alphaPath, betaPath].map(async (path) => await Bun.file(path).text()));
 
 		// A task that was not loaded from a file is written as a new file; it never takes over a file
 		// that shares its ID.
-		const savedPath = await core.filesystem.saveTask(makeTask("TASK-1", "Replacement"));
+		const savedPath = await core.fs.saveTask(makeTask("TASK-1", "Replacement"));
 
-		expect(savedPath).toBe(join(core.filesystem.tasksDir, "task-1 - Replacement.md"));
+		expect(savedPath).toBe(join(core.fs.tasksDir, "task-1 - Replacement.md"));
 		expect(await Promise.all([alphaPath, betaPath].map(async (path) => await Bun.file(path).text()))).toEqual(before);
 	});
 
 	it.each([
 		["task-1", "2026-01-01", "2026-01-01", true],
-		["task-1", "2026-01-01T12:01:31Z", "2026-01-01T13:01:31+01:00", false],
+		["task-1", "2026-01-01T12:01:31Z", "2026-01-01T12:01:31.000Z", false],
 		["task-1", "2026-01-01T12:01:31Z", "2026-01-01T12:01:32Z", true],
 		["task-2", "2026-01-01T12:01:31Z", "2026-01-01T12:01:31Z", true],
 	] as const)(
 		"checks a local %s filename and cross-branch creation dates %s and %s",
 		async (filenameId, firstDate, secondDate, conflict) => {
 			await $`git init -b main`.cwd(testDir).quiet();
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Missing test config");
 			config.checkActiveBranches = true;
 			config.activeBranchDays = 30;
 			config.remoteOperations = false;
-			await core.filesystem.saveConfig(config);
-			const alphaPath = await writeTask(core.filesystem.tasksDir, `${filenameId} - Alpha.md`, {
+			await core.fs.saveConfig(config);
+			const alphaPath = await writeTask(core.fs.tasksDir, `${filenameId} - Alpha.md`, {
 				...makeTask("TASK-1", "Alpha"),
 				createdDate: firstDate,
 			});
@@ -250,7 +250,7 @@ describe("duplicate task diagnosis", () => {
 			await $`git commit -m "main task"`.cwd(testDir).quiet();
 			await $`git switch -c feature`.cwd(testDir).quiet();
 			await unlink(alphaPath);
-			await writeTask(core.filesystem.tasksDir, "task-1 - Beta.md", {
+			await writeTask(core.fs.tasksDir, "task-1 - Beta.md", {
 				...makeTask("TASK-1", "Beta"),
 				createdDate: secondDate,
 			});
@@ -282,12 +282,12 @@ describe("duplicate task diagnosis", () => {
 
 describe("duplicate task repair", () => {
 	it("preserves dotted subtask identity with parent-aware allocation", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Parent.md", makeTask("TASK-1", "Parent"));
-		await writeTask(core.filesystem.tasksDir, "task-1.1 - Plain.md", {
+		await writeTask(core.fs.tasksDir, "task-1 - Parent.md", makeTask("TASK-1", "Parent"));
+		await writeTask(core.fs.tasksDir, "task-1.1 - Plain.md", {
 			...makeTask("TASK-1.1", "Plain"),
 			parentTaskId: "TASK-1",
 		});
-		await writeTask(core.filesystem.tasksDir, "task-1.01 - Padded.md", {
+		await writeTask(core.fs.tasksDir, "task-1.01 - Padded.md", {
 			...makeTask("TASK-1.01", "Padded"),
 			parentTaskId: "TASK-1",
 		});
@@ -302,13 +302,13 @@ describe("duplicate task repair", () => {
 			targetPath: "devkit/tasks/task-1.2 - Padded.md",
 		});
 		await core.repairDuplicateTaskIds(plan.fingerprint);
-		const repaired = await core.filesystem.loadTask("TASK-1.2");
+		const repaired = await core.fs.loadTask("TASK-1.2");
 		expect(repaired?.parentTaskId).toBe("TASK-1");
 	});
 
 	it("blocks dotted repair when parent identity is missing or mismatched", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1.1 - Missing.md", makeTask("TASK-1.1", "Missing"));
-		await writeTask(core.filesystem.tasksDir, "task-1.01 - Mismatched.md", {
+		await writeTask(core.fs.tasksDir, "task-1.1 - Missing.md", makeTask("TASK-1.1", "Missing"));
+		await writeTask(core.fs.tasksDir, "task-1.01 - Mismatched.md", {
 			...makeTask("TASK-1.01", "Mismatched"),
 			parentTaskId: "TASK-9",
 		});
@@ -321,8 +321,8 @@ describe("duplicate task repair", () => {
 	});
 
 	it("keeps the ID spelling that matches the configured padding style", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Plain.md", makeTask("TASK-1", "Plain"));
-		await writeTask(core.filesystem.tasksDir, "task-01 - Padded.md", makeTask("TASK-01", "Padded"));
+		await writeTask(core.fs.tasksDir, "task-1 - Plain.md", makeTask("TASK-1", "Plain"));
+		await writeTask(core.fs.tasksDir, "task-01 - Padded.md", makeTask("TASK-01", "Padded"));
 
 		const plan = await core.previewDuplicateTaskIdRepair();
 		expect(plan.changes).toHaveLength(1);
@@ -330,12 +330,12 @@ describe("duplicate task repair", () => {
 	});
 
 	it("keeps the padded ID spelling when padding is configured", async () => {
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Missing test config");
 		config.zeroPaddedIds = 3;
-		await core.filesystem.saveConfig(config);
-		await writeTask(core.filesystem.tasksDir, "task-1 - Plain.md", makeTask("TASK-1", "Plain"));
-		await writeTask(core.filesystem.tasksDir, "task-001 - Padded.md", makeTask("TASK-001", "Padded"));
+		await core.fs.saveConfig(config);
+		await writeTask(core.fs.tasksDir, "task-1 - Plain.md", makeTask("TASK-1", "Plain"));
+		await writeTask(core.fs.tasksDir, "task-001 - Padded.md", makeTask("TASK-001", "Padded"));
 
 		const plan = await core.previewDuplicateTaskIdRepair();
 		expect(plan.changes).toHaveLength(1);
@@ -344,13 +344,13 @@ describe("duplicate task repair", () => {
 	});
 
 	it("keeps the zero padding of the parent when it renumbers a duplicate subtask", async () => {
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Missing test config");
 		config.zeroPaddedIds = 4;
-		await core.filesystem.saveConfig(config);
-		await writeTask(core.filesystem.tasksDir, "task-0002 - Parent.md", makeTask("TASK-0002", "Parent"));
+		await core.fs.saveConfig(config);
+		await writeTask(core.fs.tasksDir, "task-0002 - Parent.md", makeTask("TASK-0002", "Parent"));
 		for (const title of ["First", "Second"]) {
-			await writeTask(core.filesystem.tasksDir, `task-0002.01 - ${title}.md`, {
+			await writeTask(core.fs.tasksDir, `task-0002.01 - ${title}.md`, {
 				...makeTask("TASK-0002.01", title),
 				parentTaskId: "TASK-0002",
 			});
@@ -365,18 +365,14 @@ describe("duplicate task repair", () => {
 	});
 
 	it("allocates adjacent, padded, and dotted huge repair IDs without precision loss", async () => {
+		await writeTask(core.fs.tasksDir, "task-9007199254740992 - Huge.md", makeTask("TASK-9007199254740992", "Huge"));
 		await writeTask(
-			core.filesystem.tasksDir,
-			"task-9007199254740992 - Huge.md",
-			makeTask("TASK-9007199254740992", "Huge"),
-		);
-		await writeTask(
-			core.filesystem.tasksDir,
+			core.fs.tasksDir,
 			"task-09007199254740992 - Huge padded.md",
 			makeTask("TASK-09007199254740992", "Huge padded"),
 		);
 		await writeTask(
-			core.filesystem.tasksDir,
+			core.fs.tasksDir,
 			"task-9007199254740993 - Huge neighbor.md",
 			makeTask("TASK-9007199254740993", "Huge neighbor"),
 		);
@@ -384,17 +380,17 @@ describe("duplicate task repair", () => {
 		const parentId = "TASK-999999999999999999999999999999999999999";
 		const childId = `${parentId}.999999999999999999999999999999999999999`;
 		await writeTask(
-			core.filesystem.tasksDir,
+			core.fs.tasksDir,
 			"task-999999999999999999999999999999999999999 - Parent.md",
 			makeTask(parentId, "Parent"),
 		);
 		await writeTask(
-			core.filesystem.tasksDir,
+			core.fs.tasksDir,
 			"task-999999999999999999999999999999999999999.999999999999999999999999999999999999999 - Child.md",
 			{ ...makeTask(childId, "Child"), parentTaskId: parentId },
 		);
 		await writeTask(
-			core.filesystem.tasksDir,
+			core.fs.tasksDir,
 			"task-0999999999999999999999999999999999999999.0999999999999999999999999999999999999999 - Child padded.md",
 			{
 				...makeTask(
@@ -418,59 +414,48 @@ describe("duplicate task repair", () => {
 		expect(await findLocalDuplicateTaskIds(core)).toEqual([]);
 	});
 
-	it("repairs an exact legacy duplicate and reports only exact legacy references", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-prefixed - Alpha.md", makeTask("TASK-PREFIXED", "Alpha"));
-		const betaPath = await writeTask(
-			core.filesystem.tasksDir,
-			"task-prefixed - Beta.md",
-			makeTask("TASK-PREFIXED", "Beta"),
-		);
-		await writeTask(
-			core.filesystem.tasksDir,
-			"task-prefixed-extra - Longer.md",
-			makeTask("TASK-PREFIXED-EXTRA", "Longer"),
-		);
-		await mkdir(core.filesystem.docsDir, { recursive: true });
-		await Bun.write(
-			join(core.filesystem.docsDir, "legacy-reference.md"),
-			"See TASK-PREFIXED.\nDo not confuse TASK-PREFIXED-EXTRA.\n",
-		);
+	it("repairs an exact numeric duplicate and reports only exact numeric references", async () => {
+		await writeTask(core.fs.tasksDir, "task-91 - Alpha.md", makeTask("TASK-91", "Alpha"));
+		const betaPath = await writeTask(core.fs.tasksDir, "task-91 - Beta.md", makeTask("TASK-91", "Beta"));
+		await writeTask(core.fs.tasksDir, "task-91.2 - Longer.md", makeTask("TASK-91.2", "Longer"));
+		await mkdir(core.fs.docsDir, { recursive: true });
+		await Bun.write(join(core.fs.docsDir, "legacy-reference.md"), "See TASK-91.\nDo not confuse TASK-91.2.\n");
 		const betaBefore = await Bun.file(betaPath).text();
 
 		const plan = await core.previewDuplicateTaskIdRepair();
 		expect(plan.repairable).toBe(true);
-		expect(plan.groups.map((group) => group.id)).toEqual(["TASK-PREFIXED"]);
+		expect(plan.groups.map((group) => group.id)).toEqual(["TASK-91"]);
 		expect(plan.changes).toHaveLength(1);
 		expect(plan.changes[0]).toMatchObject({
-			sourcePath: "devkit/tasks/task-prefixed - Beta.md",
-			targetPath: "devkit/tasks/task-1 - Beta.md",
-			newId: "TASK-1",
+			sourcePath: "devkit/tasks/task-91 - Beta.md",
+			targetPath: "devkit/tasks/task-92 - Beta.md",
+			newId: "TASK-92",
 		});
 		expect(plan.references.filter((reference) => reference.path.endsWith("legacy-reference.md"))).toEqual([
 			{
 				path: "devkit/docs/legacy-reference.md",
 				line: 1,
-				text: "See TASK-PREFIXED.",
-				ids: ["TASK-PREFIXED"],
+				text: "See TASK-91.",
+				ids: ["TASK-91"],
 			},
 		]);
 
 		await core.repairDuplicateTaskIds(plan.fingerprint);
-		expect(await Bun.file(join(core.filesystem.tasksDir, "task-1 - Beta.md")).text()).toBe(
-			betaBefore.replace("id: TASK-PREFIXED", "id: TASK-1"),
+		expect(await Bun.file(join(core.fs.tasksDir, "task-92 - Beta.md")).text()).toBe(
+			betaBefore.replace("id: TASK-91", "id: TASK-92"),
 		);
-		expect(await core.filesystem.loadTask("TASK-PREFIXED-EXTRA")).not.toBeNull();
+		expect(await core.fs.loadTask("TASK-91.2")).not.toBeNull();
 	});
 
 	it("previews and applies deterministic human repair without changing task bodies", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
 		const betaPath = await writeTask(
-			core.filesystem.tasksDir,
+			core.fs.tasksDir,
 			"task-1 - Beta.md",
 			makeTask("TASK-1", "Beta", "Keep this exact body"),
 		);
-		await writeTask(core.filesystem.archiveTasksDir, "task-001 - Gamma.md", makeTask("TASK-001", "Gamma"));
-		await writeTask(core.filesystem.tasksDir, "task-9 - Reference.md", {
+		await writeTask(core.fs.archiveTasksDir, "task-001 - Gamma.md", makeTask("TASK-001", "Gamma"));
+		await writeTask(core.fs.tasksDir, "task-9 - Reference.md", {
 			...makeTask("TASK-9", "Reference", "Depends on TASK-1"),
 			dependencies: ["TASK-1"],
 		});
@@ -490,18 +475,18 @@ describe("duplicate task repair", () => {
 		expect(result.remainingGroups).toEqual([]);
 		expect(await findLocalDuplicateTaskIds(core)).toEqual([]);
 
-		const betaAfter = await Bun.file(join(core.filesystem.tasksDir, "task-10 - Beta.md")).text();
+		const betaAfter = await Bun.file(join(core.fs.tasksDir, "task-10 - Beta.md")).text();
 		expect(betaAfter).toBe(betaBefore.replace(/^id:\s*TASK-1$/m, "id: TASK-10"));
 		expect(await Bun.file(betaPath).exists()).toBe(false);
-		for (const directory of [core.filesystem.tasksDir, core.filesystem.archiveTasksDir]) {
+		for (const directory of [core.fs.tasksDir, core.fs.archiveTasksDir]) {
 			const files = await readdir(directory);
 			expect(files.filter((file) => file.includes(".devkit-doctor-"))).toEqual([]);
 		}
 	});
 
 	it("changes only the ID line when a task contains mixed line endings", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
-		const betaPath = join(core.filesystem.tasksDir, "task-01 - Beta.md");
+		await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		const betaPath = join(core.fs.tasksDir, "task-01 - Beta.md");
 		const betaContent = serializeTask(makeTask("TASK-01", "Beta"))
 			.replaceAll("\n", "\r\n")
 			.replace("## Description\r\n\r\n", "## Description\n\n");
@@ -517,9 +502,9 @@ describe("duplicate task repair", () => {
 	});
 
 	it("repairs a duplicate whose filename is near the filesystem filename limit", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
 		const title = "Z".repeat(240);
-		const sourcePath = await writeTask(core.filesystem.tasksDir, `task-01 - ${title}.md`, makeTask("TASK-01", title));
+		const sourcePath = await writeTask(core.fs.tasksDir, `task-01 - ${title}.md`, makeTask("TASK-01", title));
 		const original = await Bun.file(sourcePath).text();
 		const plan = await core.previewDuplicateTaskIdRepair();
 		const change = plan.changes[0];
@@ -533,12 +518,12 @@ describe("duplicate task repair", () => {
 		);
 		expect(await Bun.file(sourcePath).exists()).toBe(false);
 		expect(await findLocalDuplicateTaskIds(core)).toEqual([]);
-		expect((await readdir(core.filesystem.tasksDir)).filter((file) => file.includes(".devkit-doctor-"))).toEqual([]);
+		expect((await readdir(core.fs.tasksDir)).filter((file) => file.includes(".devkit-doctor-"))).toEqual([]);
 	});
 
 	it("leaves every original file in place when a preview becomes stale", async () => {
-		const alphaPath = await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
-		const betaPath = await writeTask(core.filesystem.tasksDir, "task-1 - Beta.md", makeTask("TASK-1", "Beta"));
+		const alphaPath = await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		const betaPath = await writeTask(core.fs.tasksDir, "task-1 - Beta.md", makeTask("TASK-1", "Beta"));
 		const plan = await core.previewDuplicateTaskIdRepair();
 		const alphaBefore = await Bun.file(alphaPath).text();
 		const betaBefore = await Bun.file(betaPath).text();
@@ -547,18 +532,14 @@ describe("duplicate task repair", () => {
 		await expect(core.repairDuplicateTaskIds(plan.fingerprint)).rejects.toThrow("changed after the preview");
 		expect(await Bun.file(alphaPath).text()).toBe(alphaBefore);
 		expect(await Bun.file(betaPath).text()).toBe(`${betaBefore}\nConcurrent edit\n`);
-		const files = await readdir(core.filesystem.tasksDir);
+		const files = await readdir(core.fs.tasksDir);
 		expect(files.filter((file) => file.endsWith(".tmp") || file.endsWith(".bak"))).toEqual([]);
 	});
 
 	it("rolls back every file when an atomic repair fails after the transaction starts", async () => {
-		const alphaPath = await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
-		const betaPath = await writeTask(core.filesystem.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
-		const gammaPath = await writeTask(
-			core.filesystem.archiveTasksDir,
-			"task-001 - Gamma.md",
-			makeTask("TASK-001", "Gamma"),
-		);
+		const alphaPath = await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		const betaPath = await writeTask(core.fs.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
+		const gammaPath = await writeTask(core.fs.archiveTasksDir, "task-001 - Gamma.md", makeTask("TASK-001", "Gamma"));
 		const before = await Promise.all([alphaPath, betaPath, gammaPath].map(async (path) => await Bun.file(path).text()));
 		const plan = await core.previewDuplicateTaskIdRepair();
 		const fixedTime = 1_800_000_000_000;
@@ -586,15 +567,15 @@ describe("duplicate task repair", () => {
 		for (const change of plan.changes) {
 			expect(await Bun.file(join(testDir, change.targetPath)).exists()).toBe(false);
 		}
-		for (const directory of [core.filesystem.tasksDir, core.filesystem.archiveTasksDir]) {
+		for (const directory of [core.fs.tasksDir, core.fs.archiveTasksDir]) {
 			const files = await readdir(directory);
 			expect(files.filter((file) => file.includes(".devkit-doctor-"))).toEqual([]);
 		}
 	});
 
 	it("atomically refuses a destination that appears after preflight", async () => {
-		const stagedPath = join(core.filesystem.tasksDir, "late-target.tmp");
-		const targetPath = join(core.filesystem.tasksDir, "late-target.md");
+		const stagedPath = join(core.fs.tasksDir, "late-target.tmp");
+		const targetPath = join(core.fs.tasksDir, "late-target.md");
 		await Bun.write(stagedPath, "staged repair content");
 		expect(await Bun.file(targetPath).exists()).toBe(false);
 
@@ -612,14 +593,10 @@ describe("duplicate task repair", () => {
 	});
 
 	it("rolls back the whole transaction when an external writer wins the second target", async () => {
-		const alphaPath = await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		const alphaPath = await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
 		const title = "Z".repeat(240);
-		const betaPath = await writeTask(core.filesystem.tasksDir, `task-01 - ${title}.md`, makeTask("TASK-01", title));
-		const gammaPath = await writeTask(
-			core.filesystem.archiveTasksDir,
-			"task-001 - Gamma.md",
-			makeTask("TASK-001", "Gamma"),
-		);
+		const betaPath = await writeTask(core.fs.tasksDir, `task-01 - ${title}.md`, makeTask("TASK-01", title));
+		const gammaPath = await writeTask(core.fs.archiveTasksDir, "task-001 - Gamma.md", makeTask("TASK-001", "Gamma"));
 		const originals = await Promise.all(
 			[alphaPath, betaPath, gammaPath].map(async (path) => await Bun.file(path).text()),
 		);
@@ -643,16 +620,16 @@ describe("duplicate task repair", () => {
 		).toEqual(originals);
 		expect(await Bun.file(firstTarget).exists()).toBe(false);
 		expect(await Bun.file(secondTarget).text()).toBe("external winner");
-		for (const directory of [core.filesystem.tasksDir, core.filesystem.archiveTasksDir]) {
+		for (const directory of [core.fs.tasksDir, core.fs.archiveTasksDir]) {
 			const files = await readdir(directory);
 			expect(files.filter((file) => file.includes(".devkit-doctor-"))).toEqual([]);
 		}
 	});
 
 	it("preserves a recreated source and its recoverable backup when rollback loses ownership", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
-		await writeTask(core.filesystem.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
-		await writeTask(core.filesystem.archiveTasksDir, "task-001 - Gamma.md", makeTask("TASK-001", "Gamma"));
+		await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		await writeTask(core.fs.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
+		await writeTask(core.fs.archiveTasksDir, "task-001 - Gamma.md", makeTask("TASK-001", "Gamma"));
 		const plan = await core.previewDuplicateTaskIdRepair();
 		const firstChange = plan.changes[0];
 		if (!firstChange) throw new Error("Expected a first repair change");
@@ -678,21 +655,17 @@ describe("duplicate task repair", () => {
 		expect(String(failure)).toContain(firstChange.sourcePath);
 		expect(String(failure)).toContain("preserved");
 		expect(await Bun.file(firstSource).text()).toBe(externalSource);
-		const backupFilename = (await readdir(core.filesystem.tasksDir)).find(
+		const backupFilename = (await readdir(core.fs.tasksDir)).find(
 			(file) => file.startsWith(".devkit-doctor-") && file.endsWith(".bak"),
 		);
 		expect(backupFilename).toBeDefined();
-		expect(await Bun.file(join(core.filesystem.tasksDir, backupFilename ?? "")).text()).toBe(originalSource);
+		expect(await Bun.file(join(core.fs.tasksDir, backupFilename ?? "")).text()).toBe(originalSource);
 	});
 
 	it("preserves an externally edited installed target when a later install fails", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
-		const betaPath = await writeTask(core.filesystem.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
-		const gammaPath = await writeTask(
-			core.filesystem.archiveTasksDir,
-			"task-001 - Gamma.md",
-			makeTask("TASK-001", "Gamma"),
-		);
+		await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		const betaPath = await writeTask(core.fs.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
+		const gammaPath = await writeTask(core.fs.archiveTasksDir, "task-001 - Gamma.md", makeTask("TASK-001", "Gamma"));
 		const [betaOriginal, gammaOriginal] = await Promise.all([Bun.file(betaPath).text(), Bun.file(gammaPath).text()]);
 		const plan = await core.previewDuplicateTaskIdRepair();
 		const firstChange = plan.changes[0];
@@ -720,16 +693,16 @@ describe("duplicate task repair", () => {
 		expect(await Bun.file(firstTarget).text()).toBe(externalTarget);
 		expect(await Bun.file(betaPath).text()).toBe(betaOriginal);
 		expect(await Bun.file(gammaPath).text()).toBe(gammaOriginal);
-		for (const directory of [core.filesystem.tasksDir, core.filesystem.archiveTasksDir]) {
+		for (const directory of [core.fs.tasksDir, core.fs.archiveTasksDir]) {
 			const files = await readdir(directory);
 			expect(files.filter((file) => file.includes(".devkit-doctor-"))).toEqual([]);
 		}
 	});
 
 	it("blocks repair when a reference file cannot be read", async () => {
-		await writeTask(core.filesystem.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
-		await writeTask(core.filesystem.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
-		const docsDir = join(core.filesystem.devkitDir, "docs");
+		await writeTask(core.fs.tasksDir, "task-1 - Alpha.md", makeTask("TASK-1", "Alpha"));
+		await writeTask(core.fs.tasksDir, "task-01 - Beta.md", makeTask("TASK-01", "Beta"));
+		const docsDir = join(core.fs.devkitDir, "docs");
 		const unreadablePath = join(docsDir, "unreadable.md");
 		await mkdir(docsDir, { recursive: true });
 		await Bun.write(unreadablePath, "See TASK-1");

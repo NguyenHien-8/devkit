@@ -257,10 +257,10 @@ describe("MermaidMarkdown", () => {
 		expect(taskLinks(html)).toEqual(["/tasks/BACK-123/task-back-123"]);
 	});
 
-	it("links legacy non-numeric task IDs", () => {
+	it("leaves non-numeric task IDs as plain text", () => {
 		const html = renderMarkdown("Legacy reference TASK-PREFIXED resolves.");
 
-		expect(taskLinks(html)).toEqual(["/tasks/TASK-PREFIXED/task-task-prefixed"]);
+		expect(taskLinks(html)).toEqual([]);
 	});
 
 	it("leaves references plain when two loaded tasks share a canonical ID", () => {

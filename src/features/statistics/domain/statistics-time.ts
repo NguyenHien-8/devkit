@@ -1,6 +1,5 @@
 import { parseStoredUtcDate } from "../../../shared/utc-timestamp.ts";
 import type { Decision } from "../../decisions/types/decisions.ts";
-import type { Task } from "../../tasks/types/tasks.ts";
 import {
 	AGE_BUCKET_LABELS,
 	type AgeBucketLabel,
@@ -470,38 +469,30 @@ export function buildHumanResponseTime(valuesHours: readonly number[]): HumanRes
 
 export function reportActivity(rows: readonly StatisticsTask[], now: Date, windowCutoff: Date | null) {
 	const recentCutoff = windowCutoff ?? new Date(now.getTime() - 7 * DAY_MS);
-	const staleCutoff = new Date(now.getTime() - 30 * DAY_MS);
 	const created: StatisticsTask[] = [];
 	const updated: StatisticsTask[] = [];
-	const staleTasks: Task[] = [];
-	const blockedTasks: Task[] = [];
+	const taskAgeHours: number[] = [];
 	const leadTimeHours: number[] = [];
 	const activeWipAgeHours: number[] = [];
 	const devkitAgeHours: number[] = [];
-	let totalAgeDays = 0;
-	let datedTasks = 0;
 	for (const row of rows) {
-		const { task, ref, createdDate, updatedDate, inWindow, completedInWindow, completed, inProgress } = row;
+		const { createdDate, updatedDate, inWindow, completedInWindow, completed, inProgress } = row;
 		if (isDateWithinBounds(createdDate, recentCutoff, now)) created.push(row);
 		if (isDateWithinBounds(updatedDate, recentCutoff, now)) updated.push(row);
 		if (inWindow && createdDate) {
-			totalAgeDays += diffDaysFloor(completed && updatedDate ? updatedDate : now, createdDate);
-			datedTasks++;
+			taskAgeHours.push(diffDaysFloor(completed && updatedDate ? updatedDate : now, createdDate) * 24);
 		}
 		if (completedInWindow && createdDate && updatedDate) leadTimeHours.push(diffHoursExact(updatedDate, createdDate));
 		if (completed) continue;
 		const hours = createdDate ? diffHoursExact(now, createdDate) : 0;
 		if (inProgress) activeWipAgeHours.push(hours);
 		else devkitAgeHours.push(hours);
-		// The original health fields preserve input order, unlike the ranked action lists.
-		const lastActivity = updatedDate ?? createdDate;
-		if (lastActivity && lastActivity < staleCutoff) staleTasks.push(task);
-		if (ref.isBlocked) blockedTasks.push(task);
 	}
 	created.sort((a, b) => (b.createdDate?.getTime() ?? 0) - (a.createdDate?.getTime() ?? 0));
 	updated.sort((a, b) => (b.updatedDate?.getTime() ?? 0) - (a.updatedDate?.getTime() ?? 0));
 	return {
 		timings: {
+			taskAge: buildAgeDistributionFromHours(taskAgeHours),
 			leadTime: buildAgeDistributionFromHours(leadTimeHours),
 			activeWipAge: buildAgeDistributionFromHours(activeWipAgeHours),
 			devkitAge: buildAgeDistributionFromHours(devkitAgeHours),
@@ -509,15 +500,6 @@ export function reportActivity(rows: readonly StatisticsTask[], now: Date, windo
 		recentRefs: {
 			created: created.slice(0, 8).map((row) => row.ref),
 			updated: updated.slice(0, 8).map((row) => row.ref),
-		},
-		recentActivity: {
-			created: created.slice(0, 5).map((row) => row.task),
-			updated: updated.slice(0, 5).map((row) => row.task),
-		},
-		projectHealth: {
-			averageTaskAge: datedTasks ? Math.round(totalAgeDays / datedTasks) : 0,
-			staleTasks: staleTasks.slice(0, 5),
-			blockedTasks: blockedTasks.slice(0, 5),
 		},
 	};
 }

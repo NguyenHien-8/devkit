@@ -155,7 +155,7 @@ describe("task and document ID completion", () => {
 		await core.createDocumentFromInput({ title: "In the docs folder", content: "Body" }, false);
 		await core.createDocumentFromInput({ title: "In the archive", content: "Body" }, false);
 		expect(await core.archiveContentRecord("document", "doc-2", false)).not.toBeNull();
-		await Bun.write(join(core.filesystem.docsDir, "README.md"), "Project reference");
+		await Bun.write(join(core.fs.docsDir, "README.md"), "Project reference");
 		// Completion finds its project the way every command does.
 		process.env.DEVKIT_CWD = projectDir;
 	});

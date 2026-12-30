@@ -54,7 +54,7 @@ import { DEFAULT_DIRECTORIES, DEFAULT_FILES, DEVKIT_DATA_VERSION } from "../../s
 import { AmbiguousIdError, isAmbiguousIdError, RecordRefusedError } from "../../shared/entity-id.ts";
 import { isWithin } from "../../shared/path-within.ts";
 import { assertRevision, getRevision, RecordChangedError } from "../../shared/revision.ts";
-import { normalizeStoredTimestamp } from "../../shared/utc-timestamp.ts";
+import { requireStoredDate } from "../../shared/utc-timestamp.ts";
 import {
 	addDocumentIdentity,
 	markdownHeader,
@@ -132,8 +132,8 @@ function isWithinDirectory(directory: string, path: string): boolean {
 }
 
 function normalizeRecordTimestamps(record: Task | Document): void {
-	record.createdDate = normalizeStoredTimestamp(record.createdDate);
-	if (record.updatedDate) record.updatedDate = normalizeStoredTimestamp(record.updatedDate);
+	record.createdDate = requireStoredDate(record.createdDate);
+	if (record.updatedDate) record.updatedDate = requireStoredDate(record.updatedDate);
 }
 
 /** Recovery needs both copies if an outside edit prevented a link from being restored. */

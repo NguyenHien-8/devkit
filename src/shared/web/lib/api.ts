@@ -46,7 +46,6 @@ import type { DevKitConfig } from "../../../features/settings/types/settings.ts"
 import {
 	computeBrowserSnapshotStatistics,
 	type StatisticsSnapshot,
-	type TaskStatistics,
 } from "../../../features/statistics/domain/statistics.ts";
 import {
 	resolveTaskDecisionLinks,
@@ -254,12 +253,10 @@ export interface BrowserSearchOptions {
 	limit?: number;
 }
 
-/** What fetchStatistics returns: the full 2.0 StatisticsSnapshot (with legacy 1.x fields kept coherent). */
-export type BrowserStatistics = Partial<Omit<StatisticsSnapshot, keyof TaskStatistics>> &
-	Omit<TaskStatistics, "statusCounts" | "priorityCounts"> & {
-		statusCounts: Record<string, number>;
-		priorityCounts: Record<string, number>;
-	};
+function requireSnapshot(snapshot: StatisticsSnapshot): StatisticsSnapshot {
+	if (snapshot?.schemaVersion !== 2) throw new Error("Unsupported statistics snapshot. Expected schema 2.");
+	return snapshot;
+}
 
 function searchValues(values: string | string[] = []): string[] {
 	return Array.isArray(values) ? values : [values];
@@ -995,7 +992,7 @@ export class ApiClient {
 		return this.writeMilestone(`/${encodeURIComponent(id)}/delete`, "POST", "delete");
 	}
 
-	async fetchStatistics(windowDays?: number | "all" | null): Promise<BrowserStatistics> {
+	async fetchStatistics(windowDays?: number | "all" | null): Promise<StatisticsSnapshot> {
 		const normalizedDays = typeof windowDays === "number" && windowDays > 0 ? Math.floor(windowDays) : null;
 		if (this.snapshot) {
 			const {
@@ -1022,7 +1019,7 @@ export class ApiClient {
 				: windowDays === "all"
 					? "?days=all"
 					: "";
-		return this.fetchJson<BrowserStatistics>(`${API_BASE}/statistics${query}`);
+		return requireSnapshot(await this.fetchJson<StatisticsSnapshot>(`${API_BASE}/statistics${query}`));
 	}
 
 	async fetchWorkspaceStatistics(options?: {
@@ -1035,17 +1032,11 @@ export class ApiClient {
 		} else if (options?.windowDays === "all") {
 			params.set("days", "all");
 		}
-		if (options?.scopeId) {
-			const base = projectPageBase(options.scopeId);
-			const suffix = params.size ? `?${params}` : "";
-			const response = await sessionFetch(`${base}/api/statistics${suffix}`);
-			if (!response.ok) throw await toApiError(response, "Failed to fetch workspace statistics");
-			return response.json();
-		}
+		const base = options?.scopeId ? projectPageBase(options.scopeId) : "/workspace";
 		const suffix = params.size ? `?${params}` : "";
-		const response = await sessionFetch(`/workspace/api/statistics${suffix}`);
+		const response = await sessionFetch(`${base}/api/statistics${suffix}`);
 		if (!response.ok) throw await toApiError(response, "Failed to fetch workspace statistics");
-		return response.json();
+		return requireSnapshot(await response.json());
 	}
 
 	/** The rows of `devkit milestone list` for the workspace, or for the nested workspace `scopeId`. */

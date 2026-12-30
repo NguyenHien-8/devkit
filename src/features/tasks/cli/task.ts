@@ -70,7 +70,7 @@ import { runTaskCreateWizard } from "./task-wizard.ts";
 
 export async function printTaskIntegrityWarnings(core: Core): Promise<boolean> {
 	const snapshot = await core.readTaskSnapshot({ refreshCrossBranch: false });
-	const unreadableTaskFiles = await core.filesystem.findUnreadableTaskFiles(snapshot);
+	const unreadableTaskFiles = await core.fs.findUnreadableTaskFiles(snapshot);
 	if (unreadableTaskFiles.length > 0) console.error(formatUnreadableTaskFilesWarning(unreadableTaskFiles));
 	const groups = await findLocalDuplicateTaskIds(core, snapshot);
 	if (groups.length === 0) {
@@ -205,7 +205,7 @@ export function registerTaskCommands(program: Command) {
 
 			if (shouldUseWizard) {
 				const statuses = await getValidStatuses(core);
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 				const wizardInput = await runTaskCreateWizard({
 					statuses,
 					priorities: config?.priorities,
@@ -366,7 +366,7 @@ export function registerTaskCommands(program: Command) {
 					return;
 				}
 			}
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 
 			// Ordering and the limit are the same whatever the rows carry. The sort was validated with the
 			// query. Without one, sortTasks uses the default order of every task list.
@@ -498,7 +498,7 @@ export function registerTaskCommands(program: Command) {
 			initialView: "task-list",
 			tasksLoader: async (updateProgress) => {
 				updateProgress("Loading configuration...");
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 
 				updateProgress("Loading tasks...");
 				const tasks = await core.queryTasks({
@@ -876,8 +876,8 @@ export function registerTaskCommands(program: Command) {
 			}
 			const folder =
 				moved.destination === "completed"
-					? `${core.filesystem.devkitDirName}/completed/`
-					: `${core.filesystem.devkitDirName}/archive/tasks/`;
+					? `${core.fs.devkitDirName}/completed/`
+					: `${core.fs.devkitDirName}/archive/tasks/`;
 			console.log(`Archived task ${moved.id} (${folder})`);
 		});
 

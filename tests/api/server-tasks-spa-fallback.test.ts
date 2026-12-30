@@ -175,7 +175,7 @@ async function restartWithActiveLegacyCollision(): Promise<void> {
 		throw new Error("Expected test config");
 	}
 	await filesystem.saveConfig({ ...config, checkActiveBranches: true });
-	const localTask = { ...routedTask, id: "BACK-PREFIXED", title: "Local legacy task" };
+	const localTask = { ...routedTask, id: "BACK-91", title: "Local legacy task" };
 	const localTaskPath = await filesystem.saveTask(localTask);
 
 	await $`git init -b main`.cwd(TEST_DIR).quiet();
@@ -401,7 +401,7 @@ describe("DevKitServer task SPA fallback", () => {
 
 	it("routes browser task reads and mutations through Core without direct task-corpus filesystem calls", async () => {
 		const serverInternals = standaloneProjectOf(server);
-		const taskFilesystem = serverInternals.core.filesystem;
+		const taskFilesystem = serverInternals.core.fs;
 		const directCalls: string[] = [];
 		const originals = {
 			listTasks: taskFilesystem.listTasks.bind(taskFilesystem),
@@ -511,28 +511,28 @@ describe("DevKitServer task SPA fallback", () => {
 		}
 	});
 
-	it("serves an exact legacy task ID and distinguishes missing from malformed inputs", async () => {
+	it("serves an exact numeric task ID and distinguishes missing from malformed inputs", async () => {
 		await Bun.write(
-			join(filesystem.tasksDir, "back-prefixed - Legacy task.md"),
-			serializeTask({ ...routedTask, id: "BACK-PREFIXED", title: "Legacy task" }),
+			join(filesystem.tasksDir, "back-91 - Legacy task.md"),
+			serializeTask({ ...routedTask, id: "BACK-91", title: "Legacy task" }),
 		);
 
-		const found = await request("/api/task/BACK-PREFIXED");
+		const found = await request("/api/task/BACK-91");
 		expect(found.status).toBe(200);
 		expect(((await found.json()) as Task).title).toBe("Legacy task");
 
-		const missing = await request("/api/task/BACK-MISSING");
+		const missing = await request("/api/task/BACK-113");
 		expect(missing.status).toBe(404);
-		expect((await missing.json()) as { error: string }).toEqual({ error: "Task BACK-MISSING not found" });
+		expect((await missing.json()) as { error: string }).toEqual({ error: "Task BACK-113 not found" });
 
 		const malformed = await request("/api/task/BACK-%2E%2E");
 		expect(malformed.status).toBe(400);
 		expect((await malformed.json()) as { error: string }).toEqual({ error: "Invalid task ID: BACK-.." });
 
-		const traversal = await request("/api/task/BACK-PREFIXED%2F..%2Fsecret");
+		const traversal = await request("/api/task/BACK-91%2F..%2Fsecret");
 		expect(traversal.status).toBe(400);
 		expect((await traversal.json()) as { error: string }).toEqual({
-			error: "Invalid task ID: BACK-PREFIXED/../secret",
+			error: "Invalid task ID: BACK-91/../secret",
 		});
 	});
 
@@ -557,19 +557,19 @@ describe("DevKitServer task SPA fallback", () => {
 		expect(read.status).toBe(500);
 	});
 
-	it("fails closed on duplicate exact legacy task IDs", async () => {
+	it("fails closed on duplicate exact numeric task IDs", async () => {
 		for (const title of ["Legacy one", "Legacy two"]) {
 			await Bun.write(
-				join(filesystem.tasksDir, `back-prefixed - ${title}.md`),
-				serializeTask({ ...routedTask, id: "BACK-PREFIXED", title }),
+				join(filesystem.tasksDir, `back-91 - ${title}.md`),
+				serializeTask({ ...routedTask, id: "BACK-91", title }),
 			);
 		}
 
-		const response = await request("/api/task/BACK-PREFIXED");
+		const response = await request("/api/task/BACK-91");
 		expect(response.status).toBe(409);
 		const { error } = (await response.json()) as { error: string };
-		expect(error).toContain("back-prefixed - Legacy one.md");
-		expect(error).toContain("back-prefixed - Legacy two.md");
+		expect(error).toContain("back-91 - Legacy one.md");
+		expect(error).toContain("back-91 - Legacy two.md");
 		expect(error).toContain("devkit doctor");
 	});
 
@@ -875,7 +875,7 @@ describe("DevKitServer task SPA fallback", () => {
 	it("shows the latest legacy task content at the same task path", async () => {
 		await restartWithActiveLegacyCollision();
 
-		const response = await request("/api/task/BACK-PREFIXED");
+		const response = await request("/api/task/BACK-91");
 		expect(response.status).toBe(200);
 		expect(((await response.json()) as Task).title).toBe("Changed legacy branch task");
 	});
@@ -885,7 +885,7 @@ describe("DevKitServer task SPA fallback", () => {
 		// Warm the store so the counted requests measure steady-state list serving.
 		expect((await request("/api/tasks")).status).toBe(200);
 
-		const serverFilesystem = standaloneProjectOf(server).core.filesystem;
+		const serverFilesystem = standaloneProjectOf(server).core.fs;
 		const originalListTasks = serverFilesystem.listTasks.bind(serverFilesystem);
 		let workingCopyScans = 0;
 		serverFilesystem.listTasks = async (...args) => {
@@ -1009,10 +1009,10 @@ describe("DevKitServer task SPA fallback", () => {
 		expect((await request("/api/tasks?crossBranch=true")).status).toBe(200);
 
 		const activeServer = standaloneProjectOf(server) as unknown as {
-			core: { filesystem: FileSystem };
+			core: { fs: FileSystem };
 			contentStore: ContentStore | null;
 		};
-		const serverFilesystem = activeServer.core.filesystem;
+		const serverFilesystem = activeServer.core.fs;
 		const contentStore = activeServer.contentStore;
 		if (!contentStore) throw new Error("Expected active content store");
 		const canonicalContent = await Bun.file(serverFilesystem.configFilePath).text();

@@ -107,7 +107,7 @@ export function registerSearchCommands(program: Command) {
 				}
 				const page = selectListWindow(printed, listWindow);
 				const pageResults = await loadSearchListItems(core, page.items);
-				const entries = pageResults.map((result) => toSearchResultJson(result, cwd, core.filesystem.docsDir));
+				const entries = pageResults.map((result) => toSearchResultJson(result, cwd, core.fs.docsDir));
 				printJson(searchJson(entries, page));
 				return;
 			}

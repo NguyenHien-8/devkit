@@ -51,7 +51,7 @@ export async function readWorkspaceProjectCounts(
 	const { config, openTasks } = await readProjectTasks(core);
 	const counts = { projectName: config.projectName, openTasks };
 	if (!includeDraftCount) return counts;
-	return { ...counts, draftCount: (await core.filesystem.listDrafts()).length };
+	return { ...counts, draftCount: (await core.fs.listDrafts()).length };
 }
 
 export async function readProjectTaskList(core: Core) {
@@ -65,7 +65,7 @@ export async function readWorkspaceProjectData(core: Core): Promise<WorkspacePro
 	const [branch, decisions, drafts] = await Promise.all([
 		config.filesystemOnly ? null : core.git.getCurrentBranch(),
 		core.listDecisions(),
-		core.filesystem.listDrafts(),
+		core.fs.listDrafts(),
 	]);
 	return {
 		config,

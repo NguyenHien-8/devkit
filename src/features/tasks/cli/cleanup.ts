@@ -34,7 +34,7 @@ export function registerCleanupCommands(program: Command) {
 				const core = new Core(cwd);
 
 				// Check if devkit project is initialized
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 				if (!config) {
 					console.error("No devkit project found. Initialize one first with: devkit init");
 					process.exit(1);

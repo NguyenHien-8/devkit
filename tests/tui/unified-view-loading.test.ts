@@ -80,7 +80,7 @@ describe("loadTasksForUnifiedView", () => {
 		let currentAutoCommit = false;
 		const observedAutoCommit: boolean[] = [];
 		const boardCore = {
-			filesystem: {
+			fs: {
 				loadConfig: async () => ({ autoCommit: currentAutoCommit }),
 			},
 			createTaskFromInput: async (_input: unknown, autoCommit: boolean) => {
@@ -91,7 +91,7 @@ describe("loadTasksForUnifiedView", () => {
 						title: "Created",
 						status: "To Do",
 						assignee: [],
-						createdDate: "2026-07-17 00:00",
+						createdDate: "2026-07-17T00:00:00Z",
 						labels: [],
 						dependencies: [],
 					},
@@ -119,12 +119,12 @@ describe("loadTasksForUnifiedView", () => {
 			title: "First board task",
 			status: "To Do",
 			assignee: [],
-			createdDate: "2026-07-18 00:00",
+			createdDate: "2026-07-18T00:00:00Z",
 			labels: [],
 			dependencies: [],
 		};
 		const boardCore = {
-			filesystem: { loadConfig: async () => ({ autoCommit: false }) },
+			fs: { loadConfig: async () => ({ autoCommit: false }) },
 			createTaskFromInput: async () => ({ task: created }),
 		} as unknown as Core;
 
@@ -136,7 +136,7 @@ describe("loadTasksForUnifiedView", () => {
 	});
 
 	it("builds a concise board warning from active and completed collisions", async () => {
-		await core.filesystem.ensureDevKitStructure();
+		await core.fs.ensureDevKitStructure();
 		const makeTask = (id: string, title: string): Task => ({
 			id,
 			title,
@@ -147,9 +147,9 @@ describe("loadTasksForUnifiedView", () => {
 			dependencies: [],
 			rawContent: "## Description\n\nTask body",
 		});
-		await Bun.write(join(core.filesystem.tasksDir, "task-1 - Active.md"), serializeTask(makeTask("TASK-1", "Active")));
+		await Bun.write(join(core.fs.tasksDir, "task-1 - Active.md"), serializeTask(makeTask("TASK-1", "Active")));
 		await Bun.write(
-			join(core.filesystem.archiveTasksDir, "task-01 - Completed.md"),
+			join(core.fs.archiveTasksDir, "task-01 - Completed.md"),
 			serializeTask(makeTask("TASK-01", "Completed")),
 		);
 

@@ -162,43 +162,16 @@ async function writeOldGroupField(document: string, name: string): Promise<void>
 
 const apiDocument = (root: string, file: string) => path.join(root, 'groma/systems/shop/containers/api', file)
 
-test.concurrent('0.7 groups are readable before the next architecture write stores their records', async () => {
+test.concurrent('unsupported inline group and draft fields are rejected without conversion', async () => {
   const root = await shop()
   try {
-    // The container and a component without a container carry the name too, which no group can hold now.
-    // Only a scan stores such a component, directly under its system.
-    const loose = path.join(root, 'groma/systems/shop/components/loose.md')
-    await mkdir(path.dirname(loose), { recursive: true })
-    await writeFile(loose, '---\ntype: C4 Component\ntitle: Loose\nstatus: stable\ngroma:\n  id: loose\n  parent: shop\n---\n')
-    const documents = [
-      ...['container.md', 'components/orders.md', 'components/stock.md'].map(file => apiDocument(root, file)),
-      loose,
-    ]
-    for (const document of documents) await writeOldGroupField(document, 'Checks')
-
-    const before = await Promise.all(documents.map(document => readFile(document, 'utf8')))
-    const groupFile = path.join(root, 'groma/groups/api-checks.md')
-    expect(membership(await loadAnnotatedArchitecture(root))).toEqual({ 'api-checks': ['orders', 'stock'] })
-    const record = await renderPlainRecord(root, 'api-checks', false, { skip: 0, count: false, command: [] })
-    expect(record).toMatchObject({ ok: true, text: expect.stringContaining('components/orders.md') })
-    expect(await Bun.file(groupFile).exists()).toBe(false)
-    expect(await Promise.all(documents.map(document => readFile(document, 'utf8')))).toEqual(before)
-
-    await writes.edit(root, { id: 'stock', title: 'Inventory' })
-    expect(await Bun.file(groupFile).exists()).toBe(true)
-    expect(membership(await loadAnnotatedArchitecture(root))).toEqual({ 'api-checks': ['orders', 'stock'] })
-    for (const document of documents) expect(await readFile(document, 'utf8')).not.toMatch(/^ +group:/m)
-  } finally { await rm(root, { recursive: true, force: true }) }
-})
-
-test.concurrent('a group converted from groma 0.7 takes the next free id when its usual id is taken', async () => {
-  const root = await shop()
-  try {
-    // An element holds the usual id of both names, and the two names differ only in letter case.
-    expect(await emptyComponent(root, 'Api checks', 'api')).toBe('api-checks')
-    await writeOldGroupField(apiDocument(root, 'components/orders.md'), 'Checks')
-    await writeOldGroupField(apiDocument(root, 'components/stock.md'), 'checks')
-
-    expect(membership(await loadAnnotatedArchitecture(root))).toEqual({ 'api-checks-2': ['orders'], 'api-checks-3': ['stock'] })
+    const file = apiDocument(root, 'components/orders.md')
+    await writeOldGroupField(file, 'Sales')
+    for (const field of ['group', 'draft']) {
+      const source = (await readFile(file, 'utf8')).replace('  group:', `  ${field}:`)
+      await writeFile(file, source)
+      await expect(loadAnnotatedArchitecture(root)).rejects.toThrow('unsupported groma field')
+      expect(await readFile(file, 'utf8')).toBe(source)
+    }
   } finally { await rm(root, { recursive: true, force: true }) }
 })

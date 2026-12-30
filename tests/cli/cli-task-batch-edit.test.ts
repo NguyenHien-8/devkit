@@ -51,7 +51,7 @@ describe("task edit with several task IDs", () => {
 
 		const core = new Core(TEST_DIR);
 		for (const id of ["task-1", "task-2", "task-3"]) {
-			const task = await core.filesystem.loadTask(id);
+			const task = await core.fs.loadTask(id);
 			expect(task?.status).toBe("In Progress");
 		}
 	});
@@ -67,9 +67,9 @@ describe("task edit with several task IDs", () => {
 		expect(output).toContain("task-999");
 
 		const core = new Core(TEST_DIR);
-		expect((await core.filesystem.loadTask("task-1"))?.status).toBe("In Progress");
-		expect((await core.filesystem.loadTask("task-3"))?.status).toBe("In Progress");
-		expect((await core.filesystem.loadTask("task-2"))?.status).toBe("To Do");
+		expect((await core.fs.loadTask("task-1"))?.status).toBe("In Progress");
+		expect((await core.fs.loadTask("task-3"))?.status).toBe("In Progress");
+		expect((await core.fs.loadTask("task-2"))?.status).toBe("To Do");
 	});
 
 	it("rejects a per-task flag when the user passes more than one ID", async () => {
@@ -80,8 +80,8 @@ describe("task edit with several task IDs", () => {
 		expect(output).toContain("--title");
 
 		const core = new Core(TEST_DIR);
-		expect((await core.filesystem.loadTask("task-1"))?.title).toBe("First");
-		expect((await core.filesystem.loadTask("task-2"))?.title).toBe("Second");
+		expect((await core.fs.loadTask("task-1"))?.title).toBe("First");
+		expect((await core.fs.loadTask("task-2"))?.title).toBe("Second");
 	});
 
 	it("keeps the shared flags available for a batch", async () => {
@@ -94,7 +94,7 @@ describe("task edit with several task IDs", () => {
 
 		const core = new Core(TEST_DIR);
 		for (const id of ["task-1", "task-2"]) {
-			const task = await core.filesystem.loadTask(id);
+			const task = await core.fs.loadTask(id);
 			expect(task?.priority).toBe("high");
 			expect(task?.labels).toContain("triage");
 		}
@@ -135,7 +135,7 @@ describe("task edit with several task IDs", () => {
 		// The wizard would have edited task-1 alone and dropped the rest; nothing may change here.
 		const core = new Core(TEST_DIR);
 		for (const id of ["task-1", "task-2", "task-3"]) {
-			expect((await core.filesystem.loadTask(id))?.status).toBe("To Do");
+			expect((await core.fs.loadTask(id))?.status).toBe("To Do");
 		}
 	});
 
@@ -148,7 +148,7 @@ describe("task edit with several task IDs", () => {
 		expect(result.exitCode).toBe(1);
 		expect(result.stderr.toString()).toContain("--revision requires one task");
 		const core = new Core(TEST_DIR);
-		for (const id of ["task-1", "task-2"]) expect((await core.filesystem.loadTask(id))?.status).toBe("To Do");
+		for (const id of ["task-1", "task-2"]) expect((await core.fs.loadTask(id))?.status).toBe("To Do");
 	});
 
 	it("treats --plain alone as an output choice, not a change to apply to the batch", async () => {
@@ -163,7 +163,7 @@ describe("task edit with several task IDs", () => {
 		const core = new Core(TEST_DIR);
 		// A zero-padded second file makes TASK-1 match two files, so no lookup may pick a winner.
 		await Bun.write(
-			join(core.filesystem.tasksDir, "task-01 - Padded-duplicate.md"),
+			join(core.fs.tasksDir, "task-01 - Padded-duplicate.md"),
 			serializeTask({
 				id: "TASK-01",
 				title: "Padded duplicate",
@@ -181,7 +181,7 @@ describe("task edit with several task IDs", () => {
 		expect(result.exitCode).not.toBe(0);
 		const output = `${result.stdout.toString()}${result.stderr.toString()}`;
 		expect(output.toLowerCase()).toContain("ambiguous");
-		expect((await core.filesystem.loadTask("task-2"))?.status).toBe("Done");
+		expect((await core.fs.loadTask("task-2"))?.status).toBe("Done");
 	});
 
 	it("counts a repeated ID once", async () => {
@@ -193,7 +193,7 @@ describe("task edit with several task IDs", () => {
 			.split("\n")
 			.filter((line) => line.includes("Updated task"));
 		expect(lines).toHaveLength(1);
-		expect((await new Core(TEST_DIR).filesystem.loadTask("task-1"))?.status).toBe("Done");
+		expect((await new Core(TEST_DIR).fs.loadTask("task-1"))?.status).toBe("Done");
 	});
 
 	it("rejects task-specific section flags for a batch", async () => {
@@ -211,7 +211,7 @@ describe("task edit with several task IDs", () => {
 		}
 
 		// The criteria of both tasks stay untouched.
-		expect((await new Core(TEST_DIR).filesystem.loadTask("task-1"))?.acceptanceCriteriaItems ?? []).toHaveLength(0);
+		expect((await new Core(TEST_DIR).fs.loadTask("task-1"))?.acceptanceCriteriaItems ?? []).toHaveLength(0);
 	});
 
 	it("keeps a bare number and an explicitly prefixed ID distinct", async () => {
@@ -222,6 +222,6 @@ describe("task edit with several task IDs", () => {
 		expect(result.exitCode).not.toBe(0);
 		const output = `${result.stdout.toString()}${result.stderr.toString()}`;
 		expect(output).toContain("JIRA-1");
-		expect((await new Core(TEST_DIR).filesystem.loadTask("task-1"))?.status).toBe("Done");
+		expect((await new Core(TEST_DIR).fs.loadTask("task-1"))?.status).toBe("Done");
 	});
 });

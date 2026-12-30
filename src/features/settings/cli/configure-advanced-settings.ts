@@ -16,7 +16,7 @@ export async function configureAdvancedSettings(
 	core: Core,
 	{ promptImpl, isEditorAvailable, cancelMessage = "Aborting configuration." }: ConfigureAdvancedOptions = {},
 ): Promise<{ mergedConfig: DevKitConfig; installShellCompletions: boolean }> {
-	const existingConfig = await core.filesystem.loadConfig();
+	const existingConfig = await core.fs.loadConfig();
 	if (!existingConfig) {
 		throw new Error("No devkit project found. Initialize one first with: devkit init");
 	}
@@ -29,7 +29,7 @@ export async function configureAdvancedSettings(
 	});
 
 	const mergedConfig: DevKitConfig = { ...existingConfig, ...wizardResult.config };
-	await core.filesystem.saveConfig(mergedConfig);
+	await core.fs.saveConfig(mergedConfig);
 
 	return {
 		mergedConfig,

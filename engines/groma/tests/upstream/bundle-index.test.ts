@@ -36,20 +36,20 @@ for (const directory of gromaDirectories) {
     } finally { await rm(root, { recursive: true, force: true }) }
   })
 
-  test.concurrent(`${directory} init changes only the version field, even when prose quotes the old declaration`, async () => {
+  test.concurrent(`${directory} rejects invalid OKF metadata before reading or writing`, async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'bundle-index-'))
     try {
       await initializeGroma(root, { directory, projectName: 'Field notes' })
       const filesystem = GromaFileSystem.open(root)
       const original = await filesystem.read('index.md')
-      const index = original.replace('okf_version: "0.3"', `description: 'Read okf_version: "0.2" before upgrading'
-okf_version: '0.2'`)
-      await writeFile(filesystem.absolute('index.md'), index)
-      expect((await initializeGroma(root)).status).toBe('updated')
-      const updated = await filesystem.read('index.md')
-      expect(updated).toBe(index.replace("okf_version: '0.2'", "okf_version: '0.3'"))
-      expect((await initializeGroma(root)).status).toBe('unchanged')
-      expect(await filesystem.read('index.md')).toBe(updated)
+      for (const metadata of ['title: Missing', 'okf_version: "0.2"', 'okf_version: "9.1"', 'okf_version: 0.3',
+        'okf_version: [', 'okf_version: "0.3"\nokf_version: "0.3"']) {
+        const index = original.replace('okf_version: "0.3"', metadata)
+        await writeFile(filesystem.absolute('index.md'), index)
+        await expect(loadArchitecture(root)).rejects.toThrow(/OKF|okf_version/)
+        await expect(initializeGroma(root)).rejects.toThrow(/OKF|okf_version/)
+        expect(await readFile(filesystem.absolute('index.md'), 'utf8')).toBe(index)
+      }
     } finally { await rm(root, { recursive: true, force: true }) }
   })
 
@@ -60,8 +60,7 @@ okf_version: '0.2'`)
       await mkdir(path.dirname(path.join(root, directory)), { recursive: true })
       if (directory !== 'groma') await rename(path.join(root, 'groma'), path.join(root, directory))
       const filesystem = GromaFileSystem.open(root)
-      await writeFile(filesystem.absolute('index.md'), '---\nokf_version: "0.2"\ntitle: Field notes\nlicense: MIT\n---\n')
-      expect((await initializeGroma(root)).status).toBe('updated')
+      await writeFile(filesystem.absolute('index.md'), '---\nokf_version: "0.3"\ntitle: Field notes\nlicense: MIT\n---\n')
       expect((await initializeGroma(root)).status).toBe('unchanged')
       const source = '---\ntype: Note\n---\n\nExplains an operating decision.\n'
       await writeDocument(root, filesystem.sourceFilename('decisions.md'), source)
@@ -83,21 +82,35 @@ okf_version: '0.2'`)
   })
 }
 
-test.concurrent('a bundle of any OKF version loads its records and leaves out Markdown that is no concept', async () => {
+test.concurrent('an OKF 0.3 bundle loads its records and leaves out Markdown that is no concept', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'bundle-index-'))
   try {
     await cp(path.resolve(import.meta.dir, '../../test/fixtures/validate'), root, { recursive: true })
     const records = await loadArchitecture(root)
     const filesystem = GromaFileSystem.open(root)
-    await writeFile(filesystem.absolute('index.md'), '---\nokf_version: "9.1"\n---\n')
     await filesystem.write('drafts/README.md', '# How we plan\n')
     await filesystem.write('.notes/scratch.md', '---\ntype: C4 Actor\n---\n')
     expect(await loadArchitecture(root)).toEqual(records)
     await initializeGroma(root)
-    expect(await bundleMetadata(filesystem)).toEqual({ okf_version: '9.1' })
+    expect(await bundleMetadata(filesystem)).toEqual({ okf_version: '0.3' })
 
     const buyer = await filesystem.read('actors/buyer.md')
     await filesystem.write('actors/buyer.md', buyer.replace(/^type: C4 Actor\r?\n/m, ''))
     await expect(loadArchitecture(root)).rejects.toThrow('actors/buyer.md')
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test.concurrent('initialization refuses retired scanner settings and never converts them', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'bundle-config-'))
+  try {
+    const directory = path.join(root, 'groma')
+    await mkdir(directory)
+    const file = path.join(directory, 'scanners.json')
+    await writeFile(file, '[]')
+    await expect(initializeGroma(root, { directory: 'groma', projectName: 'Shop' })).rejects.toThrow('scanners.json')
+    expect(await readFile(file, 'utf8')).toBe('[]')
+    for (const name of ['project.md', 'index.md', 'config.json']) {
+      expect(await Bun.file(path.join(directory, name)).exists()).toBe(false)
+    }
   } finally { await rm(root, { recursive: true, force: true }) }
 })

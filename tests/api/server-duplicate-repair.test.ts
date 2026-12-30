@@ -45,10 +45,10 @@ beforeEach(async () => {
 	testDir = createUniqueTestDir("server-duplicate-repair");
 	await mkdir(testDir, { recursive: true });
 	setupCore = new Core(testDir);
-	setupCore.filesystem.setDevKitDirectory("planning/custom-devkit");
-	setupCore.filesystem.setConfigLocation("root");
-	await setupCore.filesystem.ensureDevKitStructure();
-	await setupCore.filesystem.saveConfig({
+	setupCore.fs.setDevKitDirectory("planning/custom-devkit");
+	setupCore.fs.setConfigLocation("root");
+	await setupCore.fs.ensureDevKitStructure();
+	await setupCore.fs.saveConfig({
 		projectName: "Server duplicate repair",
 		devkitDirectory: "planning/custom-devkit",
 		statuses: ["To Do", "In Progress", "Done"],
@@ -58,10 +58,10 @@ beforeEach(async () => {
 		checkActiveBranches: false,
 		autoCommit: false,
 	});
-	await Bun.write(join(setupCore.filesystem.tasksDir, "task-1 - Alpha.md"), serializeTask(makeTask("TASK-1", "Alpha")));
-	await Bun.write(join(setupCore.filesystem.tasksDir, "task-01 - Beta.md"), serializeTask(makeTask("TASK-01", "Beta")));
+	await Bun.write(join(setupCore.fs.tasksDir, "task-1 - Alpha.md"), serializeTask(makeTask("TASK-1", "Alpha")));
+	await Bun.write(join(setupCore.fs.tasksDir, "task-01 - Beta.md"), serializeTask(makeTask("TASK-01", "Beta")));
 	await Bun.write(
-		join(setupCore.filesystem.archiveTasksDir, "task-001 - Gamma.md"),
+		join(setupCore.fs.archiveTasksDir, "task-001 - Gamma.md"),
 		serializeTask(makeTask("TASK-001", "Gamma")),
 	);
 
@@ -87,7 +87,7 @@ describe("duplicate repair server boundary", () => {
 		const messages: string[] = [];
 		const socket = new WebSocket(`ws://127.0.0.1:${serverPort}`);
 		const serverCore = standaloneProjectOf(server).core;
-		const originalListTasks = serverCore.filesystem.listTasks.bind(serverCore.filesystem);
+		const originalListTasks = serverCore.fs.listTasks.bind(serverCore.fs);
 		await withTimeout(
 			new Promise<void>((resolve, reject) => {
 				socket.onopen = () => resolve();
@@ -110,7 +110,7 @@ describe("duplicate repair server boundary", () => {
 				releaseHeldLoad = resolve;
 			});
 			let holdNextLoad = true;
-			serverCore.filesystem.listTasks = async (...args) => {
+			serverCore.fs.listTasks = async (...args) => {
 				const tasks = await originalListTasks(...args);
 				if (holdNextLoad) {
 					holdNextLoad = false;
@@ -123,7 +123,7 @@ describe("duplicate repair server boundary", () => {
 			const staleRefresh = store.refreshTasks();
 			await withTimeout(heldLoadStarted, "held stale task refresh", 2000);
 			await Bun.write(
-				join(serverCore.filesystem.tasksDir, "task-1 - Alpha.md"),
+				join(serverCore.fs.tasksDir, "task-1 - Alpha.md"),
 				serializeTask(makeTask("TASK-1", "Alpha refreshed")),
 			);
 
@@ -146,22 +146,22 @@ describe("duplicate repair server boundary", () => {
 			await sleep(100);
 			expect(messages.filter((message) => message === "tasks-updated")).toHaveLength(1);
 		} finally {
-			serverCore.filesystem.listTasks = originalListTasks;
+			serverCore.fs.listTasks = originalListTasks;
 			socket.close();
 		}
 	});
 
 	it("builds one preview from one Core-owned active and archived snapshot", async () => {
 		const serverCore = standaloneProjectOf(server).core;
-		const originalListTasks = serverCore.filesystem.listTasks.bind(serverCore.filesystem);
-		const originalListArchivedTasks = serverCore.filesystem.listArchivedTasks.bind(serverCore.filesystem);
+		const originalListTasks = serverCore.fs.listTasks.bind(serverCore.fs);
+		const originalListArchivedTasks = serverCore.fs.listArchivedTasks.bind(serverCore.fs);
 		let activeLoads = 0;
 		let archivedLoads = 0;
-		serverCore.filesystem.listTasks = async (...args) => {
+		serverCore.fs.listTasks = async (...args) => {
 			activeLoads += 1;
 			return await originalListTasks(...args);
 		};
-		serverCore.filesystem.listArchivedTasks = async (...args) => {
+		serverCore.fs.listArchivedTasks = async (...args) => {
 			archivedLoads += 1;
 			return await originalListArchivedTasks(...args);
 		};
@@ -171,8 +171,8 @@ describe("duplicate repair server boundary", () => {
 			expect(response.status).toBe(200);
 			expect(((await response.json()) as DuplicateRepairPlan).groups).toHaveLength(1);
 		} finally {
-			serverCore.filesystem.listTasks = originalListTasks;
-			serverCore.filesystem.listArchivedTasks = originalListArchivedTasks;
+			serverCore.fs.listTasks = originalListTasks;
+			serverCore.fs.listArchivedTasks = originalListArchivedTasks;
 		}
 
 		expect(activeLoads).toBe(1);
@@ -267,7 +267,7 @@ describe("duplicate repair server boundary", () => {
 
 	it("keeps custom-root content and search services live while repair, config, and reads overlap", async () => {
 		const preview = (await (await request("/api/tasks/duplicates")).json()) as DuplicateRepairPlan;
-		const config = await setupCore.filesystem.loadConfig();
+		const config = await setupCore.fs.loadConfig();
 		if (!config) throw new Error("Missing custom-root config");
 
 		const [repairResponse, configWrite, concurrentRead] = await Promise.all([
@@ -276,7 +276,7 @@ describe("duplicate repair server boundary", () => {
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ fingerprint: preview.fingerprint }),
 			}),
-			setupCore.filesystem.saveConfig({ ...config, projectName: "Server repair remained live" }),
+			setupCore.fs.saveConfig({ ...config, projectName: "Server repair remained live" }),
 			request("/api/search"),
 		]);
 		expect(configWrite).toBeUndefined();
@@ -301,8 +301,8 @@ describe("duplicate repair server boundary", () => {
 	});
 
 	it("previews and atomically repairs duplicate doc-N and decision-N IDs via /api/tasks/duplicates", async () => {
-		const docsDir = setupCore.filesystem.docsDir;
-		const decisionsDir = setupCore.filesystem.decisionsDir;
+		const docsDir = setupCore.fs.docsDir;
+		const decisionsDir = setupCore.fs.decisionsDir;
 		await mkdir(docsDir, { recursive: true });
 		await mkdir(decisionsDir, { recursive: true });
 		await Bun.write(

@@ -97,7 +97,7 @@ async function publishedTaskLinks(
 }
 
 async function loadPublishedTasks(core: Core, activeMilestones: Promise<Milestone[]>) {
-	const fs = core.filesystem;
+	const fs = core.fs;
 	const [snapshot, milestones, archivedMilestones] = await Promise.all([
 		core.readTaskSnapshot(),
 		activeMilestones,
@@ -133,7 +133,7 @@ async function loadBrowserSnapshot(
 	version: string,
 	sections: BrowserExportSections,
 ): Promise<BrowserSnapshot> {
-	const fs = core.filesystem;
+	const fs = core.fs;
 	const config = await fs.loadConfig();
 	if (!config) throw new Error("No DevKit project found. Run `devkit init` to initialize.");
 
@@ -229,7 +229,7 @@ export async function exportBrowserSite(
 	await mkdir(directory, { recursive: true });
 	const release = await lockfile.lock(directory, { lockfilePath: resolve(directory, ".devkit-export.lock") });
 	try {
-		await writeBrowserSite(core.filesystem.devkitDir, directory, snapshot, html, assets);
+		await writeBrowserSite(core.fs.devkitDir, directory, snapshot, html, assets);
 	} finally {
 		await release();
 	}

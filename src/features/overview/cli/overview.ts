@@ -25,7 +25,7 @@ export function registerOverviewCommands(program: Command) {
 				}
 				const cwd = await requireProjectRoot();
 				const core = new Core(cwd);
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 
 				if (!config) {
 					console.error("No devkit project found. Initialize one first with: devkit init");

@@ -144,7 +144,7 @@ export async function runSuperprojectTasksTui(
 	superprojectRoot: string,
 	initialOptions: TaskListOptions = {},
 ): Promise<void> {
-	const rootConfig = await new Core(superprojectRoot).filesystem.loadConfig({ useCache: false });
+	const rootConfig = await new Core(superprojectRoot).fs.loadConfig({ useCache: false });
 	const rootTitle = rootConfig?.projectName || "Workspace";
 	let filterChoices = await buildSubtreeFilterChoices(superprojectRoot);
 	// The view shows superprojectRoot as its own workspace: its project filter and the session it opens
@@ -389,7 +389,7 @@ export async function runSuperprojectSearchTui(
 	options: SearchCommandOptions,
 	types: SearchResultType[],
 ): Promise<void> {
-	const rootConfig = await new Core(superprojectRoot).filesystem.loadConfig({ useCache: false });
+	const rootConfig = await new Core(superprojectRoot).fs.loadConfig({ useCache: false });
 	const rootTitle = rootConfig?.projectName || "Workspace";
 	let queryText = (initialQuery ?? "").trim();
 	// The view shows superprojectRoot as its own workspace and opens tasks by the keys it gives its

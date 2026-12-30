@@ -433,9 +433,9 @@ describe("devkit doc restore and delete in a Git repository", () => {
 		await $`git config user.email test@example.com`.cwd(TEST_DIR).quiet();
 		const core = new Core(TEST_DIR);
 		await initializeTestProject(core, "Doc Restore Delete Commit Project", true);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the project config");
-		await core.filesystem.saveConfig({ ...config, autoCommit, remoteOperations: false });
+		await core.fs.saveConfig({ ...config, autoCommit, remoteOperations: false });
 		expect(await createDocument("API Guidelines", subPath)).toBe(NAME);
 		await core.archiveContentRecord("document", "doc-1", false);
 		await git("add", "-A");
@@ -567,9 +567,9 @@ describe("devkit doc restore and delete in a Git repository", () => {
 	it("keeps the number of a committed document when fetching from the remote fails", async () => {
 		await setUpRepository(false);
 		const core = new Core(TEST_DIR);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the project config");
-		await core.filesystem.saveConfig({ ...config, remoteOperations: true });
+		await core.fs.saveConfig({ ...config, remoteOperations: true });
 		// A remote whose path does not exist, so every fetch fails.
 		await git("remote", "add", "origin", join(OUTSIDE_DIR, "missing-remote"));
 		expect((await devkit("doc", "delete", "doc-1")).exitCode).toBe(0);
@@ -579,7 +579,7 @@ describe("devkit doc restore and delete in a Git repository", () => {
 		expect(offline.stderr).toContain("Cannot check origin");
 		// Git's own reason follows, and it names the remote that could not be read.
 		expect(offline.stderr).toContain(join(OUTSIDE_DIR, "missing-remote"));
-		await core.filesystem.saveConfig({ ...config, remoteOperations: false });
+		await core.fs.saveConfig({ ...config, remoteOperations: false });
 		expect((await devkit("doc", "create", "Offline")).stdout).toContain("Created document doc-2\n");
 	});
 

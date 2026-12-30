@@ -1,6 +1,5 @@
 import type { Core } from "../../../app/devkit.ts";
 import type { ContentStore } from "../../../infrastructure/cache/content-store.ts";
-import { statisticsWithTaskRows } from "../../tasks/api/task-rows.ts";
 import { parseStatisticsWindowParam } from "../domain/statistics.ts";
 import { loadSingleProjectStatistics } from "../services/statistics-loader.ts";
 
@@ -23,7 +22,7 @@ export function statisticsRoutes(
 
 			const servicesWereReady = servicesInitialized();
 			const store = await getContentStoreInstance();
-			const currentConfig = await core.filesystem.loadConfig();
+			const currentConfig = await core.fs.loadConfig();
 			await store.ensureConfigWatcher();
 			if (servicesWereReady) await core.refreshTasksForTaskRead();
 			const statistics = await loadSingleProjectStatistics(core, {
@@ -33,7 +32,7 @@ export function statisticsRoutes(
 				currentConfig,
 			});
 
-			return Response.json(statisticsWithTaskRows(statistics));
+			return Response.json(statistics);
 		} catch (error) {
 			console.error("Error getting statistics:", error);
 			return Response.json({ error: "Failed to get statistics" }, { status: 500 });

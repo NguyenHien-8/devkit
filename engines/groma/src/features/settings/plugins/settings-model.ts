@@ -46,7 +46,7 @@ export function pluginUpgradeAction(plugin: PluginSetting, upgrades: PluginSetti
 }
 
 /**
- * The scanner line of one folder. `mountsProjects` is true when the folder's config.json lists projects: `devkit architecture scan`
+ * The scanner line of one folder. `mountsProjects` is true when the folder has registered children: `devkit architecture scan`
  * there scans each mounted project with that project's own scanners, so the folder has source even when no scanner of
  * its own matches.
  */

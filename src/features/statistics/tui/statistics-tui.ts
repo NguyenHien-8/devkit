@@ -868,7 +868,7 @@ function mountStatisticsController(opts: InternalStatsMountOptions): MountedTabC
 			label: " Workflow Status Breakdown ",
 			style: { bg: "default", border: { fg: theme.borderMuted } },
 			data: distributions.statusOrder.map((st, idx) => {
-				const count = current.statusCounts[st] ?? 0;
+				const count = distributions.statusCounts[st] ?? 0;
 				return {
 					label: st,
 					value: count,

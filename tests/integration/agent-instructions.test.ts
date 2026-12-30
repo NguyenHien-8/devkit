@@ -88,7 +88,7 @@ describe("addAgentInstructions", () => {
 		await $`git add UNRELATED.txt`.cwd(TEST_DIR).quiet();
 
 		await Bun.write(join(TEST_DIR, "CLAUDE.md"), "# Team Claude notes\n");
-		await addAgentInstructions(TEST_DIR, core.gitOps, ["CLAUDE.md"], true);
+		await addAgentInstructions(TEST_DIR, core.git, ["CLAUDE.md"], true);
 
 		const committed = await $`git show --name-only --pretty=format:`.cwd(TEST_DIR).text();
 		expect(committed).toContain("CLAUDE.md");
@@ -114,7 +114,7 @@ describe("addAgentInstructions", () => {
 			await $`git commit -m "Add instruction symlink"`.cwd(TEST_DIR).quiet();
 
 			const core = new Core(TEST_DIR);
-			await addAgentInstructions(TEST_DIR, core.gitOps, ["AGENTS.md", "CLAUDE.md"], true);
+			await addAgentInstructions(TEST_DIR, core.git, ["AGENTS.md", "CLAUDE.md"], true);
 
 			expect(await $`git show --name-only --pretty=format:`.cwd(TEST_DIR).text()).toContain("AGENTS.md");
 			expect(await $`git show --name-only --pretty=format:`.cwd(externalRepo).text()).toContain("CLAUDE.md");
@@ -163,6 +163,14 @@ describe("addAgentInstructions", () => {
 		expect(await agents.text()).toBe(stub);
 	});
 
+	it("does not convert unversioned guidance", async () => {
+		const file = join(TEST_DIR, "AGENTS.md");
+		const instructions = "<!-- DEVKIT GUIDELINES START -->\nTeam guidance\n<!-- DEVKIT GUIDELINES END -->\n";
+		await Bun.write(file, instructions);
+		await addAgentInstructions(TEST_DIR);
+		expect(await Bun.file(file).text()).toBe(instructions);
+	});
+
 	it("replaces stale generated CLI guideline blocks", async () => {
 		const agentsPath = join(TEST_DIR, "AGENTS.md");
 		await Bun.write(
@@ -170,6 +178,7 @@ describe("addAgentInstructions", () => {
 			[
 				"Existing header",
 				"<!-- DEVKIT GUIDELINES START -->",
+				"<!-- devkit-instructions-version: 0.0.1 -->",
 				"Old generated DevKit guidance",
 				"<!-- DEVKIT GUIDELINES END -->",
 				"Existing footer",
@@ -200,7 +209,9 @@ describe("addAgentInstructions", () => {
 		const crlf = (text: string) => text.replaceAll("\n", "\r\n");
 		await Bun.write(
 			agentsPath,
-			crlf("Header\n<!-- DEVKIT GUIDELINES START -->\nOld\n<!-- DEVKIT GUIDELINES END -->\nFooter\n"),
+			crlf(
+				"Header\n<!-- DEVKIT GUIDELINES START -->\n<!-- devkit-instructions-version: 0.0.1 -->\nOld\n<!-- DEVKIT GUIDELINES END -->\nFooter\n",
+			),
 		);
 		await Bun.write(claudePath, crlf("# Claude\n"));
 
@@ -270,81 +281,5 @@ describe("addAgentInstructions", () => {
 		expect(refreshed).not.toContain("devkit-instructions-version: 0.0.1");
 		expect(refreshed).toContain(versionMarker);
 		expect(refreshed).toContain("Existing header");
-	});
-});
-
-describe("1.x MCP instruction blocks", () => {
-	// DevKit 1.16 to 1.57 wrote this block for its MCP server. Releases before 1.48 wrote no version line.
-	const mcpBlock = (versionLine = "<!-- devkit-instructions-version: 1.57.4 -->\n") =>
-		`<!-- DEVKIT MCP GUIDELINES START -->\n${versionLine}Read devkit://workflow/overview first.\n<!-- DEVKIT MCP GUIDELINES END -->`;
-	const header = "# Project\n\n";
-	const footer = "\n<!-- groma:start -->\nKeep this\n<!-- groma:end -->\n";
-
-	beforeEach(async () => {
-		TEST_DIR = createUniqueTestDir("test-agent-instructions-mcp");
-		await mkdir(TEST_DIR, { recursive: true });
-	});
-
-	afterEach(async () => {
-		await safeCleanup(TEST_DIR);
-	});
-
-	it("init replaces the MCP block in place and keeps each file's line endings", async () => {
-		const agentsPath = join(TEST_DIR, "AGENTS.md");
-		const claudePath = join(TEST_DIR, "CLAUDE.md");
-		await Bun.write(agentsPath, `${header}${mcpBlock()}${footer}`);
-		await Bun.write(claudePath, `${header}${mcpBlock("")}${footer}`.replaceAll("\n", "\r\n"));
-		const expected = `${header}${currentBlock}${footer}`;
-		const readFiles = async () => [await Bun.file(agentsPath).text(), await Bun.file(claudePath).text()];
-
-		await addAgentInstructions(TEST_DIR);
-		expect(await readFiles()).toEqual([expected, expected.replaceAll("\n", "\r\n")]);
-
-		await addAgentInstructions(TEST_DIR);
-		expect(await readFiles()).toEqual([expected, expected.replaceAll("\n", "\r\n")]);
-	});
-
-	it("init replaces the MCP block in place and reports the file as updated once", async () => {
-		const agentsPath = join(TEST_DIR, "AGENTS.md");
-		// The quoted start marker has no end marker of its own. Init must not cut from it to the new block.
-		const quotingHeader =
-			"# Project\n\nDo not edit the text after <!-- DEVKIT GUIDELINES START --> by hand.\n\nKeep this paragraph.\n\n";
-		await Bun.write(agentsPath, `${quotingHeader}${mcpBlock()}${footer}`);
-
-		const first = await addAgentInstructions(TEST_DIR, undefined, ["AGENTS.md"]);
-		const second = await addAgentInstructions(TEST_DIR, undefined, ["AGENTS.md"]);
-
-		expect(first.map((result) => result.action)).toEqual(["updated"]);
-		expect(second.map((result) => result.action)).toEqual(["unchanged"]);
-		expect(await Bun.file(agentsPath).text()).toBe(`${quotingHeader}${currentBlock}${footer}`);
-	});
-
-	it("keeps the DevKit block and removes the MCP block when a file holds both", async () => {
-		const agentsPath = join(TEST_DIR, "AGENTS.md");
-		// Earlier 2.0 builds ran init on an MCP project this way: they appended their block below the MCP block.
-		const both = `${header}${mcpBlock()}\n\n${currentBlock}\n`;
-		const expected = `${header}\n${currentBlock}\n`;
-
-		await Bun.write(agentsPath, both);
-		const results = await addAgentInstructions(TEST_DIR, undefined, ["AGENTS.md"]);
-		expect(results.map((result) => result.action)).toEqual(["updated"]);
-		expect(await Bun.file(agentsPath).text()).toBe(expected);
-	});
-
-	it("leaves an MCP start marker without its own end marker and quoted marker names alone", async () => {
-		const claudePath = join(TEST_DIR, "CLAUDE.md");
-		// The complete MCP block after the dangling start marker is deliberately kept too: DevKit cannot tell
-		// where the dangling block ends, so it changes nothing from that marker on.
-		const content = [
-			"Quote <!-- DEVKIT MCP GUIDELINES START --> and <!-- DEVKIT MCP GUIDELINES END --> in a sentence.",
-			"<!-- DEVKIT MCP GUIDELINES START -->",
-			"Hand-written notes",
-			mcpBlock(),
-			"",
-		].join("\n");
-		await Bun.write(claudePath, content);
-
-		await addAgentInstructions(TEST_DIR, undefined, ["CLAUDE.md"]);
-		expect(await Bun.file(claudePath).text()).toBe(content);
 	});
 });

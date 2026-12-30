@@ -43,9 +43,7 @@ For v2.2.0 records, run `devkit doctor` to review findings. `devkit doctor --fix
 
 Run `devkit init` in the project to install missing instructions. Keep the existing project name and review the [setup options](#project-setup). DevKit refreshes managed sections in `AGENTS.md` and an existing `CLAUDE.md`, preserving surrounding text. To manage the instructions yourself, remove the entire marked section and decline installation on later setup runs.
 
-If your agent previously used MCP, remove the old server entry from its settings, add the DevKit executable to its `PATH` and run `devkit agent-instructions` from the project root. Replace old MCP instructions in custom agent files. The legacy `devkit mcp start` command prints a removal notice and exits.
-
-### Updating legacy scripts
+### Editing records
 
 Use `devkit doc edit` for document changes and `--label` for writing labels. On edit, supply a full replacement list, use `--add-label` or `--remove-label`, or clear it with `--clear-labels`. Empty list values stop the edit. Use `--clear-assignees` to unassign an existing record. See [task management](#task-management) for takeover rules and [JSON output](#stable-json-output) for schema changes.
 
@@ -316,7 +314,7 @@ Task view also carries `dependencyGraph`, a property of the task detail that is 
 
 In task view, `readiness` explains the top-level `isReady` and `isBlocked` fields. It contains `isReady`, `isBlocked`, `blockingDependencies` (dependencies that resolved to unfinished tasks), and `missingDependencies` (dependency IDs no single visible task claims). Both lists fail closed: an unknown or ambiguous dependency blocks instead of being treated as satisfied.
 
-Search keeps relevance order and discriminates every result with `type` and `data`. Task data uses the compact task fields. Document data contains `id`, `title`, `path`, `labels`, `createdAt`, and `updatedAt`. Decision data contains `id`, `title`, `status`, and `date`. Search scores are not part of the version 2 public contract.
+Search keeps relevance order and discriminates every result with `type` and `data`. Task data uses the compact task fields. Document data contains `id`, `title`, `path`, `labels`, `createdAt`, and `updatedAt`. Decision data contains `id`, `title`, `status`, and `date`. Search scores are not part of the public contract.
 
 `task list`, `draft list`, `milestone list`, `search`, `doc list`, `doc search`, `decision list`, and `decision search` print the envelope from the table above, in a project and at a workspace root alike. At a workspace root, each entry is the entry the same command prints in the record's project, with `project`, `treePath`, and `projectName` added in front to name that project. Only a command run across a workspace adds these fields, so they mark a workspace result.
 
@@ -326,22 +324,13 @@ Absent scalar fields are `null`, and absent collections are `[]`. Date-only valu
 
 `--json` and `--plain` are mutually exclusive. Explicit JSON mode is always noninteractive, including in a terminal. Without `--json`, existing interactive, explicit plain, and automatic non-TTY plain behavior is unchanged. One-shot errors leave stdout empty, write a concise message to stderr, and exit nonzero. Version 3 may gain backward-compatible fields, but removing, renaming, retyping, or changing documented field semantics requires a new `schemaVersion`.
 
-### JSON changes in version 3
+### JSON schema 3
 
-All JSON commands report `schemaVersion: 3`. In task view, read `questions[].answers` in place of `questions[].answer`. Test for an empty list to find open questions. To get the first reply, read `answers[0]`.
+All JSON commands report `schemaVersion: 3`. Task questions expose `answers` in order. An empty array means the question is open. For a workspace result, `project` identifies the owner even when two projects use the same task ID.
 
-### JSON changes in version 2
+Task details include `questions`, `workflowHistory`, `decisions`, `resolvedDecisions`, `decisionNotices` and `resolvedDocuments`. Decision details include `capabilities`, `lineage`, `referencedBy` and `sourceQuestion`. Look for `archived`, `sourceProject`, `sourceDecisionId` and `sourceDocumentId` on decisions and documents where applicable.
 
-The previous JSON format used `schemaVersion: 1` from `task list`, `task view`, `task <id>`, `draft list`, `decision list`, `decision view`, and `search`. In version 2 these commands change as follows:
-
-- Tasks and drafts no longer carry `project`, which reported the task's `project:` frontmatter.
-- `isReady`, on task entries and in `readiness`, is `true` only for a task in the first configured status. In version 1, a started task whose dependencies were completed was also ready.
-- Document data in `search` carries `labels`, read from the document's `labels:` frontmatter, instead of `type` and `tags`.
-- An ordinary Markdown file in `search` has `kind: "file"`, a `null` `id`, and a `selector`, and no `type`, `tags`, `createdAt`, or `updatedAt`. Version 1 printed it with an empty `id`.
-- At a workspace root, which version 1 did not have, `project` names the workspace project of a list entry or of the viewed record.
-- New fields: `needsFeedback` and `openQuestionCount` on task entries; `questions`, `workflowHistory`, `decisions`, `resolvedDecisions`, `decisionNotices`, and `resolvedDocuments` in `task view`; `capabilities`, `lineage`, `referencedBy`, and `sourceQuestion` in `decision view`; and, where they apply, `archived`, `sourceProject`, `sourceDecisionId`, and `sourceDocumentId` on decision and document entries.
-
-Their envelopes and all other fields are unchanged.
+The Browser statistics API uses a separate schema. Read counts from `summary`, status and priority breakdowns from `distributions`, and recent tasks from `recentRefs`. The response declares `schemaVersion: 2`.
 
 ### Task and draft sections
 

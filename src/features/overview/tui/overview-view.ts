@@ -486,7 +486,7 @@ async function mountSingleProjectOverviewTab(ctx: ShellTabContext): Promise<Moun
 				types,
 				priorities,
 				persist: async (input) => {
-					const cfg = await ctx.core.filesystem.loadConfig();
+					const cfg = await ctx.core.fs.loadConfig();
 					return (await ctx.core.createTaskFromInput(input, cfg?.autoCommit ?? false)).task;
 				},
 			});

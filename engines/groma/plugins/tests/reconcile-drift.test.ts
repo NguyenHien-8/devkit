@@ -1,3 +1,4 @@
+import { inWorkspace } from '../../src/features/workspaces/workspace-context.ts'
 import { expect, test } from 'bun:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -374,126 +375,126 @@ test.concurrent('superprojects report, repoint, and remove stale cross-repositor
     })
 
     await initializeGroma(root, { projectName: 'Platform', directory: 'groma' })
-    await writeFile(path.join(root, 'groma/config.json'), JSON.stringify({
-      scanners: [],
-      projects: ['./first', './packages/second'],
-    }, null, 2))
-
-    await writes.add(root, {
-      thing: 'relation', name: 'first/src/client.ts',
-      relation: 'second/src/old-api.ts',
-      description: 'Fetches profile',
-      technology: 'HTTPS',
-    })
-    await writes.add(root, {
-      thing: 'relation', name: 'first/src/client.ts',
-      relation: 'second/src/dead-api.ts',
-      description: 'Fetches legacy metrics', technology: 'HTTPS',
-    })
-    await writes.add(root, {
-      thing: 'flow', name: 'Load profile',
-      overview: 'Client loads profile from Second.',
-      steps: [
-        '| From | To | Action |',
-        '| --- | --- | --- |',
-        '| [Client](first::client) | [Old Api](second::old-api) | Fetch |',
-      ].join('\n'),
-    })
-
-    await writes.add(root, {
-      thing: 'flow', name: 'Send events', overview: 'Second reports metrics.',
-      steps: '| From | To | Action |\n| --- | --- | --- |\n| [Events](second::events) | [Dead](second::dead-api) | Send |',
-    })
-    await rm(path.join(secondRoot, 'src/dead-api.ts'))
-    const saved = await openSavedMap(root)
-    try {
-      const pair = { relationProject: 'second', id: 'src/events.ts', relation: 'src/dead-api.ts' }
-      expect(await (await saved.post('remove', pair)).text()).toContain('send-events')
-      expect(await (await saved.post('edit', { ...pair, newTarget: 'src/new-api.ts' })).text()).toContain('send-events')
-    } finally {
-      await saved.close()
-    }
-    // A local and a shared row can supply the same step. Removing just one preserves it.
-    const shared = {
-      thing: 'relation' as const, name: 'second/src/events.ts', relation: 'second/src/dead-api.ts',
-      description: 'Sends shared events', technology: 'HTTPS',
-    }
-    await writes.add(root, shared)
-    await writes.remove(root, { id: shared.name, relation: shared.relation })
-    expect((await loadAnnotatedArchitecture(root)).flows.map(flow => flow.id)).toContain('send-events')
-    await writes.remove(root, { id: 'send-events' })
-    await writes.add(root, shared)
-
-    // Dropping a derived connection in the child must not prevent a repair in the combined map.
-    await writes.add(secondRoot, {
-      thing: 'flow', name: 'Report traffic', overview: 'The service reports a call.',
-      steps: `| From | To | Action |
-| --- | --- | --- |
-| [New](../systems/second/components/new-api.md) | [Events](../systems/second/components/events.md) | Send |`,
-    })
-    await rm(path.join(secondRoot, 'src/old-api.ts'))
-    await scanTs(secondRoot)
-
-    const tree = await resolveProjectTree(root)
-    const drift = await collectSuperprojectDriftItems(tree)
-    expect(drift.some(item => item.includes('first/src/client.ts -> second/src/old-api.ts'))).toBe(true)
-    expect(drift.some(item => item.includes('first/src/client.ts -> second/src/dead-api.ts'))).toBe(true)
-
-    const map = await openSavedMap(root)
-    try {
-      const world = await map.world()
-      expect(world.staleRelationships).toContainEqual(
-        expect.objectContaining({ source: 'first/src/client.ts', target: 'second/src/dead-api.ts', targetIssue: 'missing' }),
-      )
-      expect(world.unresolvedFlowSteps?.map(step => step.flow).sort()).toEqual(['load-profile', 'second::report-traffic'])
-      const local = world.staleRelationships!.find(row => row.projectKey === 'second')!
-      expect((await map.post('edit', {
-        relationProject: local.projectKey, id: local.source, relation: local.target, newTarget: 'src/new-api.ts',
-      })).ok).toBe(true)
-      expect((await map.world()).staleRelationships?.map(row => row.description)).toContain('Sends shared events')
-      expect((await map.post('remove', {
-        relationProject: null, id: 'second/src/events.ts', relation: 'second/src/dead-api.ts',
-      })).ok).toBe(true)
-      expect((await map.world()).staleRelationships).toHaveLength(2)
-    } finally {
-      await map.close()
-    }
-
-    await writes.remove(secondRoot, { id: 'report-traffic' })
-    // Repoint old-api.ts -> new-api.ts and update flow step, and remove dead-api.ts relation
-    await writes.edit(root, {
-      id: 'first/src/client.ts',
-      relation: 'second/src/old-api.ts',
-      newTarget: 'second/src/new-api.ts',
-    })
-    await writes.remove(root, {
-      id: 'first/src/client.ts',
-      relation: 'second/src/dead-api.ts',
-    })
-    await writes.edit(root, {
-      id: 'load-profile',
-      steps: [
-        '| From | To | Action |',
-        '| --- | --- | --- |',
-        '| [Client](first::client) | [New Api](second::new-api) | Fetch |',
-      ].join('\n'),
-    })
-
-    expect(await collectSuperprojectDriftItems(await resolveProjectTree(root))).toEqual([])
-    const supergraph = await loadAnnotatedArchitecture(root)
-    expect(supergraph.relationships).toHaveLength(2)
-    expect(supergraph.relationships).toContainEqual(expect.objectContaining({
-      source: 'second::events', target: 'second::new-api', description: 'Sends local events',
-    }))
-    expect(supergraph.relationships).toContainEqual(
-      expect.objectContaining({
-        source: 'first::client',
-        target: 'second::new-api',
-        description: 'Fetches profile',
-      }),
-    )
-    expect(supergraph.flows).toHaveLength(1)
+    const registry = new Map([[root, [{ id: 'first', path: firstRoot }, { id: 'second', path: secondRoot }]]])
+    await inWorkspace(registry, () => checkSuperprojectDrift(root, secondRoot))
   } finally {
     await rm(root, { recursive: true, force: true })
   }
 })
+
+async function checkSuperprojectDrift(root: string, secondRoot: string): Promise<void> {
+  await writes.add(root, {
+    thing: 'relation', name: 'first/src/client.ts',
+    relation: 'second/src/old-api.ts',
+    description: 'Fetches profile',
+    technology: 'HTTPS',
+  })
+  await writes.add(root, {
+    thing: 'relation', name: 'first/src/client.ts',
+    relation: 'second/src/dead-api.ts',
+    description: 'Fetches legacy metrics', technology: 'HTTPS',
+  })
+  await writes.add(root, {
+    thing: 'flow', name: 'Load profile',
+    overview: 'Client loads profile from Second.',
+    steps: [
+      '| From | To | Action |',
+      '| --- | --- | --- |',
+      '| [Client](first::client) | [Old Api](second::old-api) | Fetch |',
+    ].join('\n'),
+  })
+
+  await writes.add(root, {
+    thing: 'flow', name: 'Send events', overview: 'Second reports metrics.',
+    steps: '| From | To | Action |\n| --- | --- | --- |\n| [Events](second::events) | [Dead](second::dead-api) | Send |',
+  })
+  await rm(path.join(secondRoot, 'src/dead-api.ts'))
+  const saved = await openSavedMap(root)
+  try {
+    const pair = { relationProject: 'second', id: 'src/events.ts', relation: 'src/dead-api.ts' }
+    expect(await (await saved.post('remove', pair)).text()).toContain('send-events')
+    expect(await (await saved.post('edit', { ...pair, newTarget: 'src/new-api.ts' })).text()).toContain('send-events')
+  } finally {
+    await saved.close()
+  }
+  // A local and a shared row can supply the same step. Removing just one preserves it.
+  const shared = {
+    thing: 'relation' as const, name: 'second/src/events.ts', relation: 'second/src/dead-api.ts',
+    description: 'Sends shared events', technology: 'HTTPS',
+  }
+  await writes.add(root, shared)
+  await writes.remove(root, { id: shared.name, relation: shared.relation })
+  expect((await loadAnnotatedArchitecture(root)).flows.map(flow => flow.id)).toContain('send-events')
+  await writes.remove(root, { id: 'send-events' })
+  await writes.add(root, shared)
+
+  // Dropping a derived connection in the child must not prevent a repair in the combined map.
+  await writes.add(secondRoot, {
+    thing: 'flow', name: 'Report traffic', overview: 'The service reports a call.',
+    steps: `| From | To | Action |
+| --- | --- | --- |
+| [New](../systems/second/components/new-api.md) | [Events](../systems/second/components/events.md) | Send |`,
+  })
+  await rm(path.join(secondRoot, 'src/old-api.ts'))
+  await scanTs(secondRoot)
+
+  const tree = await resolveProjectTree(root)
+  const drift = await collectSuperprojectDriftItems(tree)
+  expect(drift.some(item => item.includes('first/src/client.ts -> second/src/old-api.ts'))).toBe(true)
+  expect(drift.some(item => item.includes('first/src/client.ts -> second/src/dead-api.ts'))).toBe(true)
+
+  const map = await openSavedMap(root)
+  try {
+    const world = await map.world()
+    expect(world.staleRelationships).toContainEqual(
+      expect.objectContaining({ source: 'first/src/client.ts', target: 'second/src/dead-api.ts', targetIssue: 'missing' }),
+    )
+    expect(world.unresolvedFlowSteps?.map(step => step.flow).sort()).toEqual(['load-profile', 'second::report-traffic'])
+    const local = world.staleRelationships!.find(row => row.projectKey === 'second')!
+    expect((await map.post('edit', {
+      relationProject: local.projectKey, id: local.source, relation: local.target, newTarget: 'src/new-api.ts',
+    })).ok).toBe(true)
+    expect((await map.world()).staleRelationships?.map(row => row.description)).toContain('Sends shared events')
+    expect((await map.post('remove', {
+      relationProject: null, id: 'second/src/events.ts', relation: 'second/src/dead-api.ts',
+    })).ok).toBe(true)
+    expect((await map.world()).staleRelationships).toHaveLength(2)
+  } finally {
+    await map.close()
+  }
+
+  await writes.remove(secondRoot, { id: 'report-traffic' })
+  // Repoint old-api.ts -> new-api.ts and update flow step, and remove dead-api.ts relation
+  await writes.edit(root, {
+    id: 'first/src/client.ts',
+    relation: 'second/src/old-api.ts',
+    newTarget: 'second/src/new-api.ts',
+  })
+  await writes.remove(root, {
+    id: 'first/src/client.ts',
+    relation: 'second/src/dead-api.ts',
+  })
+  await writes.edit(root, {
+    id: 'load-profile',
+    steps: [
+      '| From | To | Action |',
+      '| --- | --- | --- |',
+      '| [Client](first::client) | [New Api](second::new-api) | Fetch |',
+    ].join('\n'),
+  })
+
+  expect(await collectSuperprojectDriftItems(await resolveProjectTree(root))).toEqual([])
+  const supergraph = await loadAnnotatedArchitecture(root)
+  expect(supergraph.relationships).toHaveLength(2)
+  expect(supergraph.relationships).toContainEqual(expect.objectContaining({
+    source: 'second::events', target: 'second::new-api', description: 'Sends local events',
+  }))
+  expect(supergraph.relationships).toContainEqual(
+    expect.objectContaining({
+      source: 'first::client',
+      target: 'second::new-api',
+      description: 'Fetches profile',
+    }),
+  )
+  expect(supergraph.flows).toHaveLength(1)
+}

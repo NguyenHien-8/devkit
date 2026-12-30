@@ -29,7 +29,7 @@ function sampleTask(id: string, title: string, status = "To Do"): Task {
 		title,
 		status,
 		assignee: [],
-		createdDate: "2026-07-14 00:00",
+		createdDate: "2026-07-14T00:00:00Z",
 		labels: [],
 		dependencies: [],
 		rawContent: "## Description\n\nWatcher fixture",
@@ -46,7 +46,7 @@ describe("task watcher reconciliation", () => {
 	beforeEach(async () => {
 		testDir = createUniqueTestDir("task-watcher");
 		core = new Core(testDir);
-		await core.filesystem.ensureDevKitStructure();
+		await core.fs.ensureDevKitStructure();
 		watchSpy = spyOn(nodeFs, "watch").mockImplementation(((
 			_path: Parameters<typeof nodeFs.watch>[0],
 			...args: unknown[]
@@ -78,7 +78,7 @@ describe("task watcher reconciliation", () => {
 
 	it("recovers a partial create after one filesystem event and publishes it once", async () => {
 		const fileName = "task-1 - Partial-create.md";
-		const filePath = join(core.filesystem.tasksDir, fileName);
+		const filePath = join(core.fs.tasksDir, fileName);
 		const added: Task[] = [];
 		let resolveAdded: (() => void) | undefined;
 		const published = new Promise<void>((resolve) => {
@@ -106,7 +106,7 @@ describe("task watcher reconciliation", () => {
 
 	it("discovers a partial atomic create from one temporary-file event", async () => {
 		const fileName = "task-7 - Atomic-create.md";
-		const filePath = join(core.filesystem.tasksDir, fileName);
+		const filePath = join(core.fs.tasksDir, fileName);
 		let resolveAdded: ((task: Task) => void) | undefined;
 		const added = new Promise<Task>((resolve) => {
 			resolveAdded = resolve;
@@ -129,9 +129,9 @@ describe("task watcher reconciliation", () => {
 	it("recovers a partial edit after one filesystem event", async () => {
 		const original = sampleTask("task-2", "Original title");
 		const fileName = "task-2 - Original-title.md";
-		const filePath = join(core.filesystem.tasksDir, fileName);
+		const filePath = join(core.fs.tasksDir, fileName);
 		await Bun.write(filePath, serializeTask(original));
-		const initial = await core.filesystem.loadTask(original.id);
+		const initial = await core.fs.loadTask(original.id);
 		if (!initial) throw new Error("Expected initial task");
 
 		let resolveChanged: ((task: Task) => void) | undefined;
@@ -164,15 +164,12 @@ describe("task watcher reconciliation", () => {
 		for (let index = 1; index <= taskCount; index++) {
 			const fileName = `task-${index} - Burst-${index}.md`;
 			fileNames.push(fileName);
-			await Bun.write(
-				join(core.filesystem.tasksDir, fileName),
-				serializeTask(sampleTask(`task-${index}`, `Burst ${index}`)),
-			);
+			await Bun.write(join(core.fs.tasksDir, fileName), serializeTask(sampleTask(`task-${index}`, `Burst ${index}`)));
 		}
-		const initialTasks = await core.filesystem.listTasks();
+		const initialTasks = await core.fs.listTasks();
 		const changedStatuses = new Map<string, string>();
 		const allChanged = Promise.withResolvers<void>();
-		const listTasksSpy = spyOn(core.filesystem, "listTasks");
+		const listTasksSpy = spyOn(core.fs, "listTasks");
 		const handle = watchTasks(
 			await core.openLiveSession(),
 			{
@@ -188,7 +185,7 @@ describe("task watcher reconciliation", () => {
 		// A checkout or rebase rewrites every task file at once.
 		for (const [index, fileName] of fileNames.entries()) {
 			await Bun.write(
-				join(core.filesystem.tasksDir, fileName),
+				join(core.fs.tasksDir, fileName),
 				serializeTask(sampleTask(`task-${index + 1}`, `Burst ${index + 1}`, "Done")),
 			);
 		}
@@ -203,15 +200,15 @@ describe("task watcher reconciliation", () => {
 	it("publishes the latest status when another edit arrives during a read", async () => {
 		const task = sampleTask("task-1", "Overlapping edits");
 		const fileName = "task-1 - Overlapping-edits.md";
-		const path = join(core.filesystem.tasksDir, fileName);
+		const path = join(core.fs.tasksDir, fileName);
 		await Bun.write(path, serializeTask(task));
-		const initial = await core.filesystem.listTasks();
+		const initial = await core.fs.listTasks();
 
 		const firstRead = Promise.withResolvers<void>();
 		const releaseRead = Promise.withResolvers<void>();
 		await core.openLiveSession();
-		const read = core.filesystem.readActiveTaskFile.bind(core.filesystem);
-		const spy = spyOn(core.filesystem, "readActiveTaskFile").mockImplementationOnce(async (path) => {
+		const read = core.fs.readActiveTaskFile.bind(core.fs);
+		const spy = spyOn(core.fs, "readActiveTaskFile").mockImplementationOnce(async (path) => {
 			const loaded = await read(path);
 			firstRead.resolve();
 			await releaseRead.promise;
@@ -249,9 +246,9 @@ describe("task watcher reconciliation", () => {
 		const archiveDir = join(testDir, "devkit", "archive", "tasks");
 		await mkdir(archiveDir, { recursive: true });
 		const tasks = [sampleTask("task-3", "Archived"), sampleTask("task-4", "Deleted")];
-		const paths = tasks.map((task) => join(core.filesystem.tasksDir, `${task.id} - ${task.title}.md`));
+		const paths = tasks.map((task) => join(core.fs.tasksDir, `${task.id} - ${task.title}.md`));
 		await Promise.all(paths.map((path, index) => Bun.write(path, serializeTask(tasks[index] as Task))));
-		const initialTasks = await core.filesystem.listTasks();
+		const initialTasks = await core.fs.listTasks();
 		const removed: string[] = [];
 		let resolveRemoved: (() => void) | undefined;
 		const bothRemoved = new Promise<void>((resolve) => {
@@ -283,7 +280,7 @@ describe("task watcher reconciliation", () => {
 
 	it("bounds retries for permanently incomplete content and stops pending work", async () => {
 		const fileName = "task-5 - Incomplete.md";
-		const filePath = join(core.filesystem.tasksDir, fileName);
+		const filePath = join(core.fs.tasksDir, fileName);
 		await Bun.write(filePath, "---\nid: task-5\n");
 		const publications: string[] = [];
 		const handle = watchTasks(await core.openLiveSession(), {
@@ -313,9 +310,9 @@ describe("task watcher reconciliation", () => {
 	it("does not remove an existing task when its content is malformed", async () => {
 		const task = sampleTask("task-9", "Malformed content");
 		const fileName = "task-9 - Malformed-content.md";
-		const filePath = join(core.filesystem.tasksDir, fileName);
+		const filePath = join(core.fs.tasksDir, fileName);
 		await Bun.write(filePath, serializeTask(task));
-		const initial = await core.filesystem.loadTask(task.id);
+		const initial = await core.fs.loadTask(task.id);
 		if (!initial) throw new Error("Expected initial task");
 
 		const removed: string[] = [];
@@ -340,11 +337,11 @@ describe("task watcher reconciliation", () => {
 	it("does not remove an existing task after persistent read failures", async () => {
 		const task = sampleTask("task-10", "Unreadable content");
 		const fileName = "task-10 - Unreadable-content.md";
-		await Bun.write(join(core.filesystem.tasksDir, fileName), serializeTask(task));
-		const initial = await core.filesystem.loadTask(task.id);
+		await Bun.write(join(core.fs.tasksDir, fileName), serializeTask(task));
+		const initial = await core.fs.loadTask(task.id);
 		if (!initial) throw new Error("Expected initial task");
 		await core.openLiveSession();
-		const loadTaskSpy = spyOn(core.filesystem, "readActiveTaskFile").mockRejectedValue(new Error("Cannot read file"));
+		const loadTaskSpy = spyOn(core.fs, "readActiveTaskFile").mockRejectedValue(new Error("Cannot read file"));
 		const removed: string[] = [];
 		const handle = watchTasks(
 			await core.openLiveSession(),
@@ -367,9 +364,9 @@ describe("task watcher reconciliation", () => {
 	it("preserves malformed files during directory reconciliation and removes true absence", async () => {
 		const task = sampleTask("task-11", "Directory reconciliation");
 		const fileName = "task-11 - Directory-reconciliation.md";
-		const filePath = join(core.filesystem.tasksDir, fileName);
+		const filePath = join(core.fs.tasksDir, fileName);
 		await Bun.write(filePath, serializeTask(task));
-		const initial = await core.filesystem.loadTask(task.id);
+		const initial = await core.fs.loadTask(task.id);
 		if (!initial) throw new Error("Expected initial task");
 		const removed: string[] = [];
 		let resolveRemoved: (() => void) | undefined;
@@ -389,7 +386,7 @@ describe("task watcher reconciliation", () => {
 		stopWatcher = handle.stop;
 
 		await Bun.write(filePath, "---\nid: task-11\ntitle: [unterminated\n---\n");
-		await Bun.write(join(core.filesystem.tasksDir, "task-12 - New.md"), serializeTask(sampleTask("task-12", "New")));
+		await Bun.write(join(core.fs.tasksDir, "task-12 - New.md"), serializeTask(sampleTask("task-12", "New")));
 		watcherCallback("rename", ".atomic-write");
 		await sleep(500);
 		expect(removed).toEqual([]);
@@ -563,9 +560,9 @@ describe("task watcher reconciliation", () => {
 		watchSpy.mockRestore();
 		await initializeTestProject(core, "Real task watcher");
 		const original = sampleTask("task-6", "Real watcher");
-		const filePath = join(core.filesystem.tasksDir, "task-6 - Real-watcher.md");
+		const filePath = join(core.fs.tasksDir, "task-6 - Real-watcher.md");
 		await Bun.write(filePath, serializeTask(original));
-		const initial = await core.filesystem.loadTask(original.id);
+		const initial = await core.fs.loadTask(original.id);
 		if (!initial) throw new Error("Expected real watcher task");
 
 		let resolveChanged: ((task: Task) => void) | undefined;

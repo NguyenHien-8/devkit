@@ -53,7 +53,7 @@ export function milestonesRoutes(core: Core, broadcastDataUpdated: () => void) {
 
 	async function handleListMilestones(): Promise<Response> {
 		try {
-			const milestones = await core.filesystem.listMilestones();
+			const milestones = await core.fs.listMilestones();
 			return Response.json(milestones);
 		} catch (error) {
 			console.error("Error listing milestones:", error);
@@ -63,7 +63,7 @@ export function milestonesRoutes(core: Core, broadcastDataUpdated: () => void) {
 
 	async function handleListArchivedMilestones(): Promise<Response> {
 		try {
-			const milestones = await core.filesystem.listArchivedMilestones();
+			const milestones = await core.fs.listArchivedMilestones();
 			return Response.json(milestones);
 		} catch (error) {
 			console.error("Error listing archived milestones:", error);
@@ -73,7 +73,7 @@ export function milestonesRoutes(core: Core, broadcastDataUpdated: () => void) {
 
 	async function handleGetMilestone(milestoneId: string): Promise<Response> {
 		try {
-			const milestone = await core.filesystem.loadMilestone(milestoneId);
+			const milestone = await core.fs.loadMilestone(milestoneId);
 			if (!milestone) {
 				return Response.json({ error: "Milestone not found" }, { status: 404 });
 			}

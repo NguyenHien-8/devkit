@@ -70,7 +70,7 @@ ${body}
 		const task = await core.getTask("1");
 		if (!config || !task) throw new Error("Missing local task or configuration");
 		await core.fs.saveConfig({ ...config, remoteOperations: true });
-		const fetch = spyOn(core.gitOps, "fetch").mockImplementation(async () => {
+		const fetch = spyOn(core.git, "fetch").mockImplementation(async () => {
 			await $`git switch main`.cwd(dir).quiet();
 		});
 		try {

@@ -151,8 +151,13 @@ it("authorizes setup only for the selected roots and switches the running server
 	await server.start(0, false);
 	try {
 		const origin = "http://127.0.0.1:" + server.getPort();
-		const endpoint = origin + "/api/setup";
-		const headers = { "X-DevKit-Setup": "1", "Content-Type": "application/json", origin };
+		const endpoint = origin + "/api/management";
+		const initial = { "X-DevKit-Setup": "1", "Content-Type": "application/json", origin };
+		expect((await fetch(origin + "/api/setup", { headers: initial })).status).toBe(404);
+		const session = (await fetch(endpoint, { headers: initial })).headers.get("X-DevKit-Session");
+		expect(session).toBeTruthy();
+		const headers = { ...initial, "X-DevKit-Session": session ?? "" };
+		expect((await fetch(endpoint, { method: "POST", headers: initial, body: "{}" })).status).toBe(409);
 		const setup = (source: string, mode = "create", folder = "vault") =>
 			fetch(endpoint, {
 				method: "POST",
@@ -161,7 +166,7 @@ it("authorizes setup only for the selected roots and switches the running server
 			});
 		expect((await fetch(endpoint)).status).toBe(403);
 		expect((await fetch(endpoint, { headers: { ...headers, origin: "https://example.org" } })).status).toBe(403);
-		expect((await (await fetch(endpoint, { headers })).json()).repositories).toEqual([a]);
+		expect((await (await fetch(endpoint + "/discover", { headers })).json()).repositories).toEqual([a]);
 		expect((await setup(b)).status).toBe(400);
 		expect((await setup(a, "local")).status).toBe(400);
 		expect((await setup(a, "create", "../outside")).status).toBe(400);

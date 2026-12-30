@@ -136,13 +136,10 @@ async function printTaskIntegrityWarnings(workspace: WorkspaceRead): Promise<boo
 	let hasDuplicateIds = false;
 	for (const project of projects) {
 		const core = new Core(project.root, { workspaceRoot: workspace.root });
-		const [activeTasks, archivedTasks] = await Promise.all([
-			core.filesystem.listTasks(),
-			core.filesystem.listArchivedTasks(),
-		]);
+		const [activeTasks, archivedTasks] = await Promise.all([core.fs.listTasks(), core.fs.listArchivedTasks()]);
 		const projectTag = formatScopeTag(project);
 		const doctorCommand = projectDoctorCommand(project);
-		const unreadable = await core.filesystem.findUnreadableTaskFiles({ activeTasks, archivedTasks });
+		const unreadable = await core.fs.findUnreadableTaskFiles({ activeTasks, archivedTasks });
 		if (unreadable.length > 0) {
 			console.error(`${projectTag} ${formatUnreadableTaskFilesWarning(unreadable, doctorCommand)}`);
 		}

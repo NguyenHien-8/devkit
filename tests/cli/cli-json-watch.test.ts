@@ -244,16 +244,16 @@ describe("CLI JSON watch", () => {
 		await expectCurrent(watch);
 		expect(JSON.parse(watch.snapshots.at(-1) ?? "").tasks[0].isReady).toBe(true);
 		expect(JSON.parse(watch.snapshots.at(-1) ?? "").tasks[0].dependencies).toEqual(["TASK-2"]);
-		const completed = (await core.filesystem.listArchivedTasks())[0];
+		const completed = (await core.fs.listArchivedTasks())[0];
 		if (!completed?.filePath) throw new Error("Missing completed task path");
 		await rm(completed.filePath);
 		await expectCurrent(watch);
 		expect(JSON.parse(watch.snapshots.at(-1) ?? "").tasks[0].isReady).toBe(false);
 		await create("TASK-2", { status: "Done" });
 		await expectCurrent(watch);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Missing config");
-		await core.filesystem.saveConfig({ ...config, statuses: ["To Do", "Done", "Finished"] });
+		await core.fs.saveConfig({ ...config, statuses: ["To Do", "Done", "Finished"] });
 		await expectCurrent(watch);
 		expect(JSON.parse(watch.snapshots.at(-1) ?? "").tasks.find((task: Task) => task.id === "TASK-1").isReady).toBe(
 			false,
@@ -275,7 +275,7 @@ describe("CLI JSON watch", () => {
 		await expectCurrent(watch);
 		const task = await core.loadTaskById("TASK-1");
 		if (!task?.filePath) throw new Error("Missing task path");
-		await writeFile(join(core.filesystem.tasksDir, "task-1 - Duplicate.md"), await readFile(task.filePath, "utf8"));
+		await writeFile(join(core.fs.tasksDir, "task-1 - Duplicate.md"), await readFile(task.filePath, "utf8"));
 		expect(await watch.process.exited).toBe(1);
 		expect(watch.snapshots).toHaveLength(1);
 		expect(await watch.stderr).toContain("TASK-1");

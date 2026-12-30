@@ -85,7 +85,7 @@ export interface PageProblem {
   message: string
   /**
    * A page that is sent has to be right, but a stored page still loads with this line: the architecture changed since
-   * it was stored, or groma 1.0.0 stored its text.
+   * it was stored.
    */
   tolerated?: true
 }

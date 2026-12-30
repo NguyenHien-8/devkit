@@ -79,10 +79,9 @@ function reconcileManagedBlock(content: string): string {
 
 function refreshManagedBlock(block: string): string {
   if (block.includes('<!-- groma:start -->', 1)) return block
-  // Older installations may predate the version marker. Leave malformed markers alone.
   const version = block.match(/<!-- groma-instructions-version: (\d+\.\d+\.\d+) -->/)?.[1]
-  if (!version && block.includes('groma-instructions-version')) return block
-  if (version && Bun.semver.order(version, instructionVersion) >= 0) return block
+  if (!version) return block
+  if (Bun.semver.order(version, instructionVersion) >= 0) return block
   return block.includes('\r\n') ? managedAgentInstructions.replaceAll('\n', '\r\n') : managedAgentInstructions
 }
 

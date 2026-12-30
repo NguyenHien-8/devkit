@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { DevKitServer } from "../../src/app/api/index.ts";
 import type { Core } from "../../src/app/devkit.ts";
+import type { StatisticsSnapshot } from "../../src/features/statistics/domain/statistics-model.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import type { ContentStore } from "../../src/infrastructure/cache/content-store.ts";
 import { FileSystem } from "../../src/infrastructure/storage/operations.ts";
@@ -42,19 +43,14 @@ function rootConfig(projectName: string, devkitDirectory: string): string {
 	].join("\n");
 }
 
-type StatisticsResponse = {
-	totalTasks: number;
-	completedTasks: number;
-	completionPercentage: number;
-	draftCount: number;
-	statusCounts: Record<string, number>;
-	priorityCounts: Record<string, number>;
-};
-
-async function requestStatistics(): Promise<StatisticsResponse> {
+async function requestStatistics(): Promise<StatisticsSnapshot> {
 	const response = await fetch(`http://127.0.0.1:${serverPort}/api/statistics`);
 	expect(response.status).toBe(200);
-	return (await response.json()) as StatisticsResponse;
+	const snapshot = (await response.json()) as StatisticsSnapshot;
+	expect(snapshot.schemaVersion).toBe(2);
+	for (const field of ["recentActivity", "projectHealth", "totalTasks", "statusCounts"])
+		expect(snapshot).not.toHaveProperty(field);
+	return snapshot;
 }
 
 async function startStatisticsServer(): Promise<void> {
@@ -134,18 +130,18 @@ describe("DevKitServer statistics endpoint", () => {
 	it("reuses branch state while reconciling cached working-copy tasks across statistics requests", async () => {
 		if (!server) throw new Error("Server not started");
 		const core = standaloneProjectOf(server).core;
-		const originalListTasks = core.filesystem.listTasks.bind(core.filesystem);
-		const originalListArchivedTasks = core.filesystem.listArchivedTasks.bind(core.filesystem);
+		const originalListTasks = core.fs.listTasks.bind(core.fs);
+		const originalListArchivedTasks = core.fs.listArchivedTasks.bind(core.fs);
 		const originalStatisticsLoader = core.loadAllTasksForStatistics;
 		let activeCorpusLoads = 0;
 		let archivedCorpusLoads = 0;
 		let legacyStatisticsLoads = 0;
 
-		core.filesystem.listTasks = async (...args) => {
+		core.fs.listTasks = async (...args) => {
 			activeCorpusLoads += 1;
 			return await originalListTasks(...args);
 		};
-		core.filesystem.listArchivedTasks = async (...args) => {
+		core.fs.listArchivedTasks = async (...args) => {
 			archivedCorpusLoads += 1;
 			return await originalListArchivedTasks(...args);
 		};
@@ -157,19 +153,18 @@ describe("DevKitServer statistics endpoint", () => {
 		try {
 			const first = await requestStatistics();
 			expect(first).toMatchObject({
-				totalTasks: 2,
-				completedTasks: 1,
-				completionPercentage: 50,
-				draftCount: 1,
-				statusCounts: { "To Do": 1, "In Progress": 0, Done: 1 },
-				priorityCounts: { urgent: 1, low: 1 },
+				summary: { totalTasks: 2, completedTasks: 1, completionPercentage: 50, draftCount: 1 },
+				distributions: {
+					statusCounts: { "To Do": 1, "In Progress": 0, Done: 1 },
+					priorityCounts: { urgent: 1, low: 1 },
+				},
 			});
 
 			const second = await requestStatistics();
-			expect(second).toMatchObject({ totalTasks: 2, completedTasks: 1, draftCount: 1 });
+			expect(second.summary).toMatchObject({ totalTasks: 2, completedTasks: 1, draftCount: 1 });
 		} finally {
-			core.filesystem.listTasks = originalListTasks;
-			core.filesystem.listArchivedTasks = originalListArchivedTasks;
+			core.fs.listTasks = originalListTasks;
+			core.fs.listArchivedTasks = originalListArchivedTasks;
 			core.loadAllTasksForStatistics = originalStatisticsLoader;
 		}
 
@@ -189,12 +184,14 @@ describe("DevKitServer statistics endpoint", () => {
 
 		const stats = await requestStatistics();
 		expect(stats).toMatchObject({
-			totalTasks: 2,
-			completedTasks: 1,
-			completionPercentage: 50,
-			statusCounts: { "To Do": 1, "In Progress": 0, Done: 1 },
-			priorityCounts: { urgent: 1, low: 1 },
-			projectHealth: { blockedTasks: [expect.objectContaining({ id: "TASK-1", dependencies: ["TASK-3"] })] },
+			summary: { totalTasks: 2, completedTasks: 1, completionPercentage: 50 },
+			distributions: {
+				statusCounts: { "To Do": 1, "In Progress": 0, Done: 1 },
+				priorityCounts: { urgent: 1, low: 1 },
+			},
+			bottlenecks: {
+				blockedTasks: { items: [expect.objectContaining({ id: "TASK-1", blockingDependencies: ["TASK-3"] })] },
+			},
 		});
 
 		const statsCli = await $`bun ${getTestCliPath()} statistics --plain`.cwd(testDir).quiet().nothrow();
@@ -214,7 +211,7 @@ describe("DevKitServer statistics endpoint", () => {
 		};
 		const core = serverInternals.core;
 		const store = await serverInternals.getContentStoreInstance();
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected statistics test config");
 		const originalEnsureConfigWatcher = store.ensureConfigWatcher.bind(store);
 		const originalRefreshTasksForTaskRead = core.refreshTasksForTaskRead.bind(core);
@@ -223,14 +220,14 @@ describe("DevKitServer statistics endpoint", () => {
 		core.refreshTasksForTaskRead = async () => false;
 
 		try {
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				priorities: ["Critical", "Urgent", "Low"],
 			});
 
 			const refreshed = await requestStatistics();
-			expect(refreshed.statusCounts).toEqual({ "To Do": 1, "In Progress": 0, Done: 1 });
-			expect(refreshed.priorityCounts).toMatchObject({ critical: 0, urgent: 1, low: 1 });
+			expect(refreshed.distributions.statusCounts).toEqual({ "To Do": 1, "In Progress": 0, Done: 1 });
+			expect(refreshed.distributions.priorityCounts).toMatchObject({ critical: 0, urgent: 1, low: 1 });
 			expect(store.getTaskCorpusSnapshot().config?.priorities).toEqual(["Urgent", "Low"]);
 		} finally {
 			store.ensureConfigWatcher = originalEnsureConfigWatcher;
@@ -254,21 +251,20 @@ describe("DevKitServer statistics endpoint", () => {
 
 		const core = standaloneProjectOf(server).core;
 		await Bun.write(join(testDir, "devkit.config.yml"), rootConfig("Root B", "root-b"));
-		core.filesystem.invalidateConfigCache();
-		expect(core.filesystem.devkitDirName).toBe("root-b");
+		core.fs.invalidateConfigCache();
+		expect(core.fs.devkitDirName).toBe("root-b");
 
 		const first = await requestStatistics();
 		expect(first).toMatchObject({
-			totalTasks: 3,
-			completedTasks: 1,
-			completionPercentage: 33,
-			draftCount: 2,
-			statusCounts: { Queued: 2, Done: 1 },
+			summary: { totalTasks: 3, completedTasks: 1, completionPercentage: 33, draftCount: 2 },
+			distributions: {
+				statusCounts: { Queued: 2, Done: 1 },
+			},
 		});
-		expect(first.statusCounts).toEqual({ Queued: 2, Done: 1 });
+		expect(first.distributions.statusCounts).toEqual({ Queued: 2, Done: 1 });
 
 		const second = await requestStatistics();
-		expect(second.statusCounts).toEqual({ Queued: 2, Done: 1 });
+		expect(second.distributions.statusCounts).toEqual({ Queued: 2, Done: 1 });
 	});
 
 	it("refreshes statistics after an active branch ref moves", async () => {
@@ -276,14 +272,20 @@ describe("DevKitServer statistics endpoint", () => {
 			createTask({ id: "TASK-10", title: "Branch statistics task", status: "In Progress", priority: "Urgent" }),
 		);
 		const initial = await requestStatistics();
-		expect(initial).toMatchObject({ totalTasks: 3, statusCounts: { "In Progress": 1 } });
+		expect(initial).toMatchObject({
+			summary: { totalTasks: 3 },
+			distributions: { statusCounts: { "In Progress": 1 } },
+		});
 
 		await addStatisticsBranchTask(
 			createTask({ id: "TASK-11", title: "Moved branch statistics task", status: "In Progress", priority: "Low" }),
 		);
 
 		const refreshed = await requestStatistics();
-		expect(refreshed).toMatchObject({ totalTasks: 4, statusCounts: { "In Progress": 2 } });
+		expect(refreshed).toMatchObject({
+			summary: { totalTasks: 4 },
+			distributions: { statusCounts: { "In Progress": 2 } },
+		});
 	});
 
 	it("keeps task and config generations coherent during a same-root config change", async () => {
@@ -294,7 +296,7 @@ describe("DevKitServer statistics endpoint", () => {
 			getContentStoreInstance: () => Promise<ContentStore>;
 		};
 		const store = await serverInternals.getContentStoreInstance();
-		const oldConfig = await serverInternals.core.filesystem.loadConfig();
+		const oldConfig = await serverInternals.core.fs.loadConfig();
 		if (!oldConfig) throw new Error("Expected statistics test config");
 		const originalRefreshTasksForTaskRead = serverInternals.core.refreshTasksForTaskRead.bind(serverInternals.core);
 		let releaseRefresh: () => void = () => {};
@@ -315,7 +317,7 @@ describe("DevKitServer statistics endpoint", () => {
 			const pendingStatistics = requestStatistics();
 			await refreshStarted;
 			(store as unknown as { stopConfigWatcher: () => void }).stopConfigWatcher();
-			await serverInternals.core.filesystem.saveConfig({
+			await serverInternals.core.fs.saveConfig({
 				...oldConfig,
 				statuses: ["Queued", "Done"],
 				priorities: ["Critical"],
@@ -323,17 +325,17 @@ describe("DevKitServer statistics endpoint", () => {
 			releaseRefresh();
 
 			const inFlight = await pendingStatistics;
-			expect(inFlight.statusCounts).toMatchObject({ "To Do": 1, "In Progress": 0, Done: 1 });
-			expect(inFlight.statusCounts).not.toHaveProperty("Queued");
-			expect(inFlight.priorityCounts).not.toHaveProperty("critical");
+			expect(inFlight.distributions.statusCounts).toMatchObject({ "To Do": 1, "In Progress": 0, Done: 1 });
+			expect(inFlight.distributions.statusCounts).not.toHaveProperty("Queued");
+			expect(inFlight.distributions.priorityCounts).not.toHaveProperty("critical");
 		} finally {
 			releaseRefresh();
 			serverInternals.core.refreshTasksForTaskRead = originalRefreshTasksForTaskRead;
 		}
 
 		const refreshed = await requestStatistics();
-		expect(refreshed.statusCounts).toMatchObject({ Queued: 0, "To Do": 1, Done: 1 });
-		expect(refreshed.statusCounts).not.toHaveProperty("In Progress");
-		expect(refreshed.priorityCounts).toMatchObject({ critical: 0, urgent: 1, low: 1 });
+		expect(refreshed.distributions.statusCounts).toMatchObject({ Queued: 0, "To Do": 1, Done: 1 });
+		expect(refreshed.distributions.statusCounts).not.toHaveProperty("In Progress");
+		expect(refreshed.distributions.priorityCounts).toMatchObject({ critical: 0, urgent: 1, low: 1 });
 	});
 });

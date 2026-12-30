@@ -226,8 +226,8 @@ export function workspaceDistributions(snapshots: readonly StatisticsSnapshot[])
 	const labels = new Map<string, LabelBreakdownRow>();
 
 	for (const snap of snapshots) {
-		noPriorityCount += snap.noPriorityCount;
-		for (const [priority, count] of Object.entries(snap.priorityCounts)) {
+		noPriorityCount += snap.distributions.noPriorityCount;
+		for (const [priority, count] of Object.entries(snap.distributions.priorityCounts)) {
 			mergedPriorities[priority] = (mergedPriorities[priority] ?? 0) + count;
 		}
 		for (const item of snap.distributions.statusByPriority) {

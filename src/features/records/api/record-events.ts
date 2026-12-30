@@ -20,7 +20,7 @@ export async function workspaceRecordEvents(file: string, signal: AbortSignal): 
 				}
 			};
 			const stop = watchWorkspaceRecordFiles(
-				core.filesystem,
+				core.fs,
 				file,
 				() => {
 					clearTimeout(timer);

@@ -69,7 +69,7 @@ describe("devkit task restore", () => {
 		expect(list.stdout).toContain("TASK-1 - Edited after restore");
 		const edit = await task("edit", "1", "-s", "In Progress", "--append-notes", "Back on the board");
 		expect(edit.exitCode).toBe(0);
-		const stored = await new Core(TEST_DIR).filesystem.loadTask("task-1");
+		const stored = await new Core(TEST_DIR).fs.loadTask("task-1");
 		expect(stored?.status).toBe("In Progress");
 		expect(stored?.implementationNotes).toContain("Back on the board");
 		// It can be archived again, and its ID is still its own.
@@ -88,10 +88,10 @@ describe("devkit task restore", () => {
 		const parentBytes = await Bun.file(parentPath).text();
 		const childBytes = await Bun.file(childPath).text();
 		const restorer = new Core(TEST_DIR);
-		restorer.withCreateLock = (run) => restorer.filesystem.withCreateLock(run, { timeoutMs: 0 });
+		restorer.withCreateLock = (run) => restorer.fs.withCreateLock(run, { timeoutMs: 0 });
 		const originalLock = core.withCreateLock.bind(core);
-		const originalActive = core.filesystem.listTasks.bind(core.filesystem);
-		const originalArchived = core.filesystem.listArchivedTasks.bind(core.filesystem);
+		const originalActive = core.fs.listTasks.bind(core.fs);
+		const originalArchived = core.fs.listArchivedTasks.bind(core.fs);
 		let inAllocator = false;
 		let activeCalls = 0;
 		let archivedCalls = 0;
@@ -109,12 +109,12 @@ describe("devkit task restore", () => {
 					inAllocator = false;
 				}
 			});
-		core.filesystem.listTasks = async (...args) => {
+		core.fs.listTasks = async (...args) => {
 			const snapshot = await originalActive(...args);
 			if (inAllocator && ++activeCalls === 3) activeReady();
 			return snapshot;
 		};
-		core.filesystem.listArchivedTasks = async () => {
+		core.fs.listArchivedTasks = async () => {
 			if (inAllocator && ++archivedCalls === 3) {
 				await activeSnapshotReady;
 				// Active is fixed before this actual restore is attempted; archived is read after.
@@ -133,8 +133,8 @@ describe("devkit task restore", () => {
 			);
 		} finally {
 			core.withCreateLock = originalLock;
-			core.filesystem.listTasks = originalActive;
-			core.filesystem.listArchivedTasks = originalArchived;
+			core.fs.listTasks = originalActive;
+			core.fs.listArchivedTasks = originalArchived;
 		}
 
 		expect((restoreError as Error)?.message).toContain(CREATE_LOCK_ERROR_MESSAGE);
@@ -264,9 +264,9 @@ describe("devkit task restore with auto-commit", () => {
 		await $`git config user.email test@example.com`.cwd(TEST_DIR).quiet();
 		const core = new Core(TEST_DIR);
 		await initializeTestProject(core, "Restore Commit Project", true);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the project config");
-		await core.filesystem.saveConfig({ ...config, autoCommit: true });
+		await core.fs.saveConfig({ ...config, autoCommit: true });
 
 		// The project as one commit, with one archived task.
 		await core.createTask(

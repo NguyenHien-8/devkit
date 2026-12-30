@@ -11,13 +11,8 @@ import { decisionIdKey } from "../../decisions/domain/decision-id.ts";
 import { documentIdKey } from "../../documents/domain/document-id.ts";
 import { type DuplicateGroup, detectDuplicateTaskIds } from "../../records/domain/duplicate-detection.ts";
 import type { ContentRecordKind } from "../../records/types/records.ts";
-import {
-	escapeRegex,
-	generateNextId,
-	generateNextSubtaskId,
-	idForFilename,
-} from "../../settings/domain/prefix-config.ts";
-import { canonicalTaskId, isNumericTaskId, taskIdsEqual } from "../domain/task-id.ts";
+import { generateNextId, generateNextSubtaskId, idForFilename } from "../../settings/domain/prefix-config.ts";
+import { canonicalTaskId, taskIdsEqual } from "../domain/task-id.ts";
 import type { Task } from "../types/tasks.ts";
 
 export type DuplicateTaskLocation = "active" | "archived";
@@ -140,10 +135,10 @@ function withLocation(task: Task, location: DuplicateTaskLocation, rootDir: stri
 export async function findLocalDuplicateTaskIds(core: Core, lists?: WorkingCopyTaskLists): Promise<DuplicateGroup[]> {
 	const [activeTasks, archivedTasks] = lists
 		? [lists.activeTasks, lists.archivedTasks]
-		: await Promise.all([core.filesystem.listTasks(), core.filesystem.listArchivedTasks()]);
+		: await Promise.all([core.fs.listTasks(), core.fs.listArchivedTasks()]);
 	return detectDuplicateTaskIds([
-		...activeTasks.map((task) => withLocation(task, "active", core.filesystem.rootDir)),
-		...archivedTasks.map((task) => withLocation(task, "archived", core.filesystem.rootDir)),
+		...activeTasks.map((task) => withLocation(task, "active", core.fs.rootDir)),
+		...archivedTasks.map((task) => withLocation(task, "archived", core.fs.rootDir)),
 	]);
 }
 
@@ -154,12 +149,12 @@ export async function findCrossBranchDuplicateTaskIds(
 	const corpus = snapshot ?? (await core.getContentStore()).getTaskCorpusSnapshot();
 	if (!corpus.identityIndex || corpus.config?.checkActiveBranches === false) return [];
 	const findings: CrossBranchDuplicateFinding[] = [];
-	const currentBranch = (await core.gitOps.getCurrentBranch()) || "current";
+	const currentBranch = (await core.git.getCurrentBranch()) || "current";
 	for (const [id, records] of corpus.identityIndex.getConflictingRecords()) {
 		if (records.every((record) => record.workingCopy)) continue;
 		const locations = records.map((record) => ({
 			branch: record.workingCopy ? currentBranch : record.branch,
-			path: record.workingCopy ? normalizeRelativePath(core.filesystem.rootDir, record.path) : record.path,
+			path: record.workingCopy ? normalizeRelativePath(core.fs.rootDir, record.path) : record.path,
 			state: record.type === "archived" ? ("archived" as const) : ("active" as const),
 		}));
 		locations.sort((left, right) => `${left.branch}:${left.path}`.localeCompare(`${right.branch}:${right.path}`));
@@ -344,18 +339,13 @@ interface DuplicateReferenceScanResult {
 async function findReferenceReviews(core: Core, groupIds: string[]): Promise<DuplicateReferenceScanResult> {
 	if (groupIds.length === 0) return { references: [], failures: [] };
 	const canonicalIds = new Set(groupIds.map((id) => canonicalTaskId(id)));
-	const legacyPatterns = groupIds
-		.filter((id) => !isNumericTaskId(id))
-		.map((id) => new RegExp(`(?<![A-Za-z0-9._-])${escapeRegex(id)}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`, "gi"));
 	let files: string[];
 	try {
-		files = await Array.fromAsync(
-			new Bun.Glob("**/*.md").scan({ cwd: core.filesystem.devkitDir, followSymlinks: true }),
-		);
+		files = await Array.fromAsync(new Bun.Glob("**/*.md").scan({ cwd: core.fs.devkitDir, followSymlinks: true }));
 	} catch (error) {
 		return {
 			references: [],
-			failures: [`Reference scan failed under ${core.filesystem.devkitDirName}: ${errorMessage(error)}`],
+			failures: [`Reference scan failed under ${core.fs.devkitDirName}: ${errorMessage(error)}`],
 		};
 	}
 
@@ -363,10 +353,10 @@ async function findReferenceReviews(core: Core, groupIds: string[]): Promise<Dup
 	const failures: string[] = [];
 	const numericTokenPattern = /\b[A-Za-z]+-\d+(?:\.\d+)*\b/g;
 	for (const file of files.sort((left, right) => left.localeCompare(right))) {
-		const projectPath = normalizeRelativePath(core.filesystem.rootDir, join(core.filesystem.devkitDir, file));
+		const projectPath = normalizeRelativePath(core.fs.rootDir, join(core.fs.devkitDir, file));
 		let content: string;
 		try {
-			content = await Bun.file(join(core.filesystem.devkitDir, file)).text();
+			content = await Bun.file(join(core.fs.devkitDir, file)).text();
 		} catch (error) {
 			failures.push(`Reference scan could not read ${projectPath}: ${errorMessage(error)}`);
 			continue;
@@ -381,9 +371,6 @@ async function findReferenceReviews(core: Core, groupIds: string[]): Promise<Dup
 			}
 			if (inFrontmatter && /^id\s*:/.test(line)) continue;
 			const candidates = Array.from(line.matchAll(numericTokenPattern), (match) => match[0]);
-			for (const pattern of legacyPatterns) {
-				candidates.push(...Array.from(line.matchAll(pattern), (match) => match[0]));
-			}
 			const ids = candidates.filter((id) => canonicalIds.has(canonicalTaskId(id)));
 			const uniqueIds = [...new Set(ids.map((id) => canonicalTaskId(id)))];
 			if (uniqueIds.length === 0) continue;
@@ -408,18 +395,18 @@ export async function previewDuplicateTaskIdRepair(
 	const blockedReasons: string[] = [];
 	const changes: DuplicateRepairChange[] = [];
 	const [activeTasks, archivedTasks, config] = await Promise.all([
-		snapshot ? Promise.resolve(snapshot.activeTasks) : core.filesystem.listTasks(),
-		snapshot ? Promise.resolve(snapshot.archivedTasks) : core.filesystem.listArchivedTasks(),
-		core.filesystem.loadConfig(),
+		snapshot ? Promise.resolve(snapshot.activeTasks) : core.fs.listTasks(),
+		snapshot ? Promise.resolve(snapshot.archivedTasks) : core.fs.listArchivedTasks(),
+		core.fs.loadConfig(),
 	]);
 	if (groups.length > 0) {
 		// A duplicate gets the next free ID, but the ID of an unreadable file is unknown and could be that one.
-		const unreadable = await core.filesystem.findUnreadableTaskFiles({ activeTasks, archivedTasks });
+		const unreadable = await core.fs.findUnreadableTaskFiles({ activeTasks, archivedTasks });
 		blockedReasons.push(...unreadable.map(({ path }) => `Unreadable task file ${path} blocks safe repair.`));
 	}
 	const existingIds = [...activeTasks, ...archivedTasks].map((task) => task.id);
 	const plannedIds: string[] = [];
-	const archiveDirectory = normalizeRelativePath(core.filesystem.rootDir, core.filesystem.archiveTasksDir);
+	const archiveDirectory = normalizeRelativePath(core.fs.rootDir, core.fs.archiveTasksDir);
 
 	for (const group of groups) {
 		const tasks = sortGroupTasks(group.tasks, archiveDirectory, config?.zeroPaddedIds);
@@ -446,8 +433,8 @@ export async function previewDuplicateTaskIdRepair(
 				blockedReasons.push(`${task.filePath}: filename and frontmatter ID do not identify the same task.`);
 				continue;
 			}
-			const sourcePath = absoluteProjectPath(core.filesystem.rootDir, task.filePath);
-			const targetAbsolutePath = absoluteProjectPath(core.filesystem.rootDir, targetPath);
+			const sourcePath = absoluteProjectPath(core.fs.rootDir, task.filePath);
+			const targetAbsolutePath = absoluteProjectPath(core.fs.rootDir, targetPath);
 			const content = await Bun.file(sourcePath)
 				.text()
 				.catch(() => "");
@@ -790,7 +777,7 @@ function buildContentTargetPath(
 			.join("/");
 	}
 	const fallbackTitle = item.title.trim() || basename(filename, ".md");
-	const sanitized = core.filesystem.sanitizeFilename(fallbackTitle);
+	const sanitized = core.fs.sanitizeFilename(fallbackTitle);
 	if (!sanitized) return null;
 	return join(dirname(item.projectPath), `${normalizedNewId} - ${sanitized}.md`).split(sep).join("/");
 }
@@ -804,12 +791,12 @@ export async function findLocalDuplicateContentIds(
 	const unreadableDecisions: string[] = [];
 	const unreadableArchivedDecisions: string[] = [];
 	const [docs, archivedDocs, decisions, archivedDecisions] = await Promise.all([
-		core.filesystem.listDocuments(unreadableDocs),
-		core.filesystem.listArchivedDocuments(unreadableArchivedDocs),
-		core.filesystem.listDecisions(unreadableDecisions),
-		core.filesystem.listArchivedDecisions(unreadableArchivedDecisions),
+		core.fs.listDocuments(unreadableDocs),
+		core.fs.listArchivedDocuments(unreadableArchivedDocs),
+		core.fs.listDecisions(unreadableDecisions),
+		core.fs.listArchivedDecisions(unreadableArchivedDecisions),
 	]);
-	const devkitDir = core.filesystem.devkitDirName;
+	const devkitDir = core.fs.devkitDirName;
 	const locate = (dir: string, path: string) => (path ? `${devkitDir}/${dir}/${path}` : `${devkitDir}/${dir}`);
 
 	const docItems: ContentDuplicateRecordItem[] = [
@@ -899,7 +886,7 @@ export async function findLocalDuplicateContentIds(
 }
 
 export async function previewDuplicateContentIdRepair(core: Core): Promise<ContentDuplicateRepairPlan> {
-	const config = await core.filesystem.loadConfig();
+	const config = await core.fs.loadConfig();
 	const { groups, blockedUnreadable } = await findLocalDuplicateContentIds(core, config?.zeroPaddedIds);
 	const blockedReasons: string[] = [...blockedUnreadable];
 	const changes: ContentDuplicateRepairChange[] = [];
@@ -928,8 +915,8 @@ export async function previewDuplicateContentIdRepair(core: Core): Promise<Conte
 				blockedReasons.push(`${item.projectPath}: could not construct a valid ${group.kind} filename.`);
 				continue;
 			}
-			const sourcePath = absoluteProjectPath(core.filesystem.rootDir, item.projectPath);
-			const targetAbsolutePath = absoluteProjectPath(core.filesystem.rootDir, targetPath);
+			const sourcePath = absoluteProjectPath(core.fs.rootDir, item.projectPath);
+			const targetAbsolutePath = absoluteProjectPath(core.fs.rootDir, targetPath);
 			const content = await Bun.file(sourcePath)
 				.text()
 				.catch(() => "");
@@ -1009,7 +996,7 @@ export async function applyDuplicateContentIdRepair(
 	return await core.withCreateLock(async () => {
 		const plan = await previewDuplicateContentIdRepair(core);
 		return applyRepairPlan(core, plan, expectedFingerprint, options, "document or decision", async () => {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			return (await findLocalDuplicateContentIds(core, config?.zeroPaddedIds)).groups;
 		});
 	});
@@ -1087,11 +1074,11 @@ async function applyRepairPlan<Change extends DuplicateRepairChange, Group>(
 	}
 
 	const transactionId = `${process.pid}-${Date.now()}${kind === "task" ? "" : "-content"}`;
-	const prepared = await prepareRepairFiles(core.filesystem.rootDir, plan.changes, transactionId);
+	const prepared = await prepareRepairFiles(core.fs.rootDir, plan.changes, transactionId);
 
 	let remainingGroups: Group[] = [];
 	await runStagedRepairTransaction(
-		core.filesystem.rootDir,
+		core.fs.rootDir,
 		prepared,
 		async () => {
 			remainingGroups = await verify();

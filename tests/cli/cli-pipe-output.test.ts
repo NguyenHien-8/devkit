@@ -28,7 +28,7 @@ describe("finite CLI output to a delayed pipe reader", () => {
 			await core.createTask(
 				{
 					id: `TASK-${index}`,
-					filePath: join(core.filesystem.tasksDir, `task-${index}.md`),
+					filePath: join(core.fs.tasksDir, `task-${index}.md`),
 					title: `Task ${index} ${"slow reader é ".repeat(8_000)}`,
 					status: ["To Do", "In Progress", "Done"][index % 3] ?? "To Do",
 					createdDate: "2026-09-27",
@@ -133,7 +133,7 @@ describe("CLI output to a reader that closes early", () => {
 		await mkdir(closedReaderDirectory, { recursive: true });
 		const core = new Core(closedReaderDirectory);
 		await initializeFilesystemTestProject(core, "Closed pipe reader");
-		taskFilePath = join(core.filesystem.tasksDir, "task-1.md");
+		taskFilePath = join(core.fs.tasksDir, "task-1.md");
 		// Every command's output is larger than a pipe buffer, so a reader that stayed open without
 		// reading would block the CLI and fail the test instead of letting it pass unnoticed.
 		await core.createTask(

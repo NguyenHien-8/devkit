@@ -185,9 +185,9 @@ export async function mountMilestonesTab(ctx: ShellTabContext): Promise<MountedT
 	const reload = async () => {
 		const [tasks, fileMilestones, archivedMilestones, config] = await Promise.all([
 			ctx.core.queryTasks(),
-			ctx.core.filesystem.listMilestones(),
-			ctx.core.filesystem.listArchivedMilestones(),
-			ctx.core.filesystem.loadConfig(),
+			ctx.core.fs.listMilestones(),
+			ctx.core.fs.listArchivedMilestones(),
+			ctx.core.fs.loadConfig(),
 		]);
 		activeMilestones = fileMilestones;
 		statuses = config?.statuses ?? ["To Do", "In Progress", "Done"];

@@ -24,9 +24,9 @@ afterEach(async () => {
 
 describe("Core decision state machine and lineage", () => {
 	it("accepts, rejects, supersedes atomically across multi-hop chains, and refuses cycles", async () => {
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected config");
-		await core.filesystem.saveConfig({
+		await core.fs.saveConfig({
 			...config,
 			decisionStatuses: ["Proposed", "Accepted", "Rejected", "Superseded"],
 		});
@@ -254,7 +254,7 @@ describe("Core document lifecycle, adoption, and unified validation", () => {
 	});
 
 	it("adopts an ordinary Markdown file into a managed document preserving folder and custom frontmatter", async () => {
-		const guidesDir = join(core.filesystem.docsDir, "guides");
+		const guidesDir = join(core.fs.docsDir, "guides");
 		await mkdir(guidesDir, { recursive: true });
 		const rawPath = join(guidesDir, "onboarding.md");
 		await writeFile(
@@ -281,7 +281,7 @@ describe("Core document lifecycle, adoption, and unified validation", () => {
 		expect((await core.adoptDocument("./guides/onboarding.md")).id).toBe(adopted.id);
 		expect(await Bun.file(rawPath).exists()).toBe(true);
 
-		const savedSource = await readFile(join(core.filesystem.docsDir, ...(adopted.path ?? "").split("/")), "utf8");
+		const savedSource = await readFile(join(core.fs.docsDir, ...(adopted.path ?? "").split("/")), "utf8");
 		expect(savedSource).toContain("owner: platform");
 		expect(savedSource).toContain("Follow these steps.");
 
@@ -345,7 +345,7 @@ describe("Task governing decisions and AST-aware dynamic backlinks", () => {
 			title: "OAuth 2.1 PKCE",
 			decision: "Replace session tokens with PKCE",
 		});
-		const loadedTask = await core.filesystem.loadTask(task.id);
+		const loadedTask = await core.fs.loadTask(task.id);
 		if (!loadedTask) throw new Error("Expected task");
 		const taskDetail = await loadTaskDetail(core, loadedTask);
 		expect(taskDetail.decisionNotices).toEqual([

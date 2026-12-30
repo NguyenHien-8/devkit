@@ -45,7 +45,7 @@ describe("TaskIdentityIndex", () => {
 			branch: "feature",
 			path: "devkit/tasks/back-1 - Old.md",
 			workingCopy: false,
-			task: { ...task("Old"), createdDate: "2026-08-01 01:30" },
+			task: { ...task("Old"), createdDate: "2026-08-01T01:30:00Z" },
 		};
 		const corpus = index([working, old]);
 		expect(corpus.getTasks().map((item) => item.title)).toEqual(["New"]);

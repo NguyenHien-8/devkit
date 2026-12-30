@@ -31,7 +31,7 @@ describe("Core", () => {
 	beforeEach(async () => {
 		TEST_DIR = createUniqueTestDir("test-core");
 		core = new Core(TEST_DIR);
-		await core.filesystem.ensureDevKitStructure();
+		await core.fs.ensureDevKitStructure();
 
 		// Initialize git repository for testing
 		await $`git init -b main`.cwd(TEST_DIR).quiet();
@@ -45,7 +45,7 @@ describe("Core", () => {
 		it("should initialize project with default config", async () => {
 			await initializeTestProject(core, "Test Project", true);
 
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			expect(config?.projectName).toBe("Test Project");
 			expect(config?.statuses).toEqual(["To Do", "In Progress", "Done"]);
 			expect(config?.defaultStatus).toBe("To Do");
@@ -58,9 +58,9 @@ describe("Core", () => {
 			expect(await Bun.file(join(TEST_DIR, "planning", "devkit-data", "config.yml")).exists()).toBe(false);
 
 			const freshCore = new Core(TEST_DIR);
-			const config = await freshCore.filesystem.loadConfig();
+			const config = await freshCore.fs.loadConfig();
 			expect(config?.projectName).toBe("Custom Root Project");
-			expect(freshCore.filesystem.devkitDirName).toBe("planning/devkit-data");
+			expect(freshCore.fs.devkitDirName).toBe("planning/devkit-data");
 		});
 	});
 
@@ -85,18 +85,18 @@ describe("Core", () => {
 		 * branch the same file archived into `archiveDirectory`.
 		 */
 		async function commitPaddedTaskArchivedOnBranch(archiveDirectory: string): Promise<void> {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected config to be loaded");
 			}
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				checkActiveBranches: true,
 				remoteOperations: false,
 				prefixes: { ...config.prefixes, task: "back" },
 			});
 
-			const taskPath = await core.filesystem.saveTask({
+			const taskPath = await core.fs.saveTask({
 				...sampleTask,
 				id: "BACK-1",
 				title: "Local task version",
@@ -140,7 +140,7 @@ describe("Core", () => {
 		it("should create task without auto-commit", async () => {
 			await core.createTask(sampleTask, false);
 
-			const loadedTask = await core.filesystem.loadTask("task-1");
+			const loadedTask = await core.fs.loadTask("task-1");
 			expect(loadedTask?.id).toBe("TASK-1");
 			expect(loadedTask?.title).toBe("Test Task");
 		});
@@ -149,11 +149,11 @@ describe("Core", () => {
 			await core.createTask(sampleTask, true);
 
 			// Check if task file was created
-			const loadedTask = await core.filesystem.loadTask("task-1");
+			const loadedTask = await core.fs.loadTask("task-1");
 			expect(loadedTask?.id).toBe("TASK-1");
 
 			// Check git status to see if there are uncommitted changes
-			const lastCommit = await core.gitOps.getLastCommitMessage();
+			const lastCommit = await core.git.getLastCommitMessage();
 			// For now, just check that we have a commit (could be initialization or task)
 			expect(lastCommit).toBeDefined();
 			expect(lastCommit.length).toBeGreaterThan(0);
@@ -163,16 +163,16 @@ describe("Core", () => {
 			await core.createTask(sampleTask, true);
 
 			// Check original task
-			const originalTask = await core.filesystem.loadTask("task-1");
+			const originalTask = await core.fs.loadTask("task-1");
 			expect(originalTask?.title).toBe("Test Task");
 
 			await core.updateTaskFromInput("task-1", { title: "Updated Task" }, true);
 
 			// Check if task was updated
-			const loadedTask = await core.filesystem.loadTask("task-1");
+			const loadedTask = await core.fs.loadTask("task-1");
 			expect(loadedTask?.title).toBe("Updated Task");
 
-			const lastCommit = await core.gitOps.getLastCommitMessage();
+			const lastCommit = await core.git.getLastCommitMessage();
 			// For now, just check that we have a commit (could be initialization or task)
 			expect(lastCommit).toBeDefined();
 			expect(lastCommit.length).toBeGreaterThan(0);
@@ -204,7 +204,7 @@ describe("Core", () => {
 			// A caller that already holds the archived record and skips every lookup.
 			const writer = new Core(TEST_DIR);
 			if (loadStore) await writer.getContentStore();
-			const [archived] = await writer.filesystem.listArchivedTasks();
+			const [archived] = await writer.fs.listArchivedTasks();
 			if (!archived?.filePath) throw new Error("Expected the archived task file");
 			const before = await Bun.file(archived.filePath).text();
 
@@ -213,15 +213,15 @@ describe("Core", () => {
 			);
 
 			expect(await Bun.file(archived.filePath).text()).toBe(before);
-			expect(await writer.filesystem.listTasks()).toEqual([]);
+			expect(await writer.fs.listTasks()).toEqual([]);
 		});
 
 		it("refuses to archive over an archive file of the same name and changes nothing", async () => {
 			await core.createTask(sampleTask, false);
-			const boardPath = (await core.filesystem.loadTask(sampleTask.id))?.filePath;
+			const boardPath = (await core.fs.loadTask(sampleTask.id))?.filePath;
 			if (!boardPath) throw new Error("Expected the board task file");
 			// Same file name, another task: the frontmatter gives it a different ID.
-			const archivePath = join(core.filesystem.archiveTasksDir, basename(boardPath));
+			const archivePath = join(core.fs.archiveTasksDir, basename(boardPath));
 			await Bun.write(archivePath, serializeTask({ ...sampleTask, id: "TASK-9", title: "Already archived" }));
 			const [boardBefore, archiveBefore] = [await Bun.file(boardPath).text(), await Bun.file(archivePath).text()];
 
@@ -233,27 +233,27 @@ describe("Core", () => {
 			);
 			expect(await Bun.file(boardPath).text()).toBe(boardBefore);
 			expect(await Bun.file(archivePath).text()).toBe(archiveBefore);
-			expect((await core.filesystem.loadTask(sampleTask.id))?.id).toBe("TASK-1");
+			expect((await core.fs.loadTask(sampleTask.id))?.id).toBe("TASK-1");
 		});
 
 		it("refreshes one coherent active and archived identity snapshot before mutation", async () => {
 			await core.createTask(sampleTask, false);
 			await core.getContentStore();
 
-			const activePath = (await core.filesystem.loadTask(sampleTask.id))?.filePath;
+			const activePath = (await core.fs.loadTask(sampleTask.id))?.filePath;
 			if (!activePath) throw new Error("Expected active task path");
-			const archivedPath = join(core.filesystem.archiveTasksDir, "task-01 - Archived collision.md");
+			const archivedPath = join(core.fs.archiveTasksDir, "task-01 - Archived collision.md");
 			await Bun.write(archivedPath, serializeTask({ ...sampleTask, id: "TASK-01", title: "Archived collision" }));
 
-			const originalListTasks = core.filesystem.listTasks.bind(core.filesystem);
-			const originalListArchivedTasks = core.filesystem.listArchivedTasks.bind(core.filesystem);
+			const originalListTasks = core.fs.listTasks.bind(core.fs);
+			const originalListArchivedTasks = core.fs.listArchivedTasks.bind(core.fs);
 			let activeLoads = 0;
 			let archivedLoads = 0;
-			core.filesystem.listTasks = async (...args) => {
+			core.fs.listTasks = async (...args) => {
 				activeLoads += 1;
 				return await originalListTasks(...args);
 			};
-			core.filesystem.listArchivedTasks = async (...args) => {
+			core.fs.listArchivedTasks = async (...args) => {
 				archivedLoads += 1;
 				return await originalListArchivedTasks(...args);
 			};
@@ -263,8 +263,8 @@ describe("Core", () => {
 					core.updateTaskFromInput(sampleTask.id, { title: "Must not change" }, false),
 				).rejects.toBeInstanceOf(AmbiguousTaskIdError);
 			} finally {
-				core.filesystem.listTasks = originalListTasks;
-				core.filesystem.listArchivedTasks = originalListArchivedTasks;
+				core.fs.listTasks = originalListTasks;
+				core.fs.listArchivedTasks = originalListArchivedTasks;
 			}
 
 			expect(activeLoads).toBe(1);
@@ -294,17 +294,17 @@ describe("Core", () => {
 		});
 
 		it("archives the exact resolved path when the frontmatter ID differs from the filename", async () => {
-			const taskPath = join(core.filesystem.tasksDir, "task-999 - Exact-path.md");
+			const taskPath = join(core.fs.tasksDir, "task-999 - Exact-path.md");
 			await Bun.write(taskPath, serializeTask({ ...sampleTask, id: "TASK-1" }));
 			await core.getContentStore();
 
 			expect(await core.archiveTask("TASK-1", false)).toBe(true);
 			expect(await Bun.file(taskPath).exists()).toBe(false);
-			expect(await Bun.file(join(core.filesystem.archiveTasksDir, "task-999 - Exact-path.md")).exists()).toBe(true);
+			expect(await Bun.file(join(core.fs.archiveTasksDir, "task-999 - Exact-path.md")).exists()).toBe(true);
 		});
 
 		it("auto-commits an update through the exact resolved path instead of re-resolving its filename", async () => {
-			const taskPath = join(core.filesystem.tasksDir, "task-999 - Exact-path.md");
+			const taskPath = join(core.fs.tasksDir, "task-999 - Exact-path.md");
 			await Bun.write(taskPath, serializeTask({ ...sampleTask, id: "TASK-1" }));
 			await $`git add .`.cwd(TEST_DIR).quiet();
 			await $`git commit -m "Add mismatched task identity"`.cwd(TEST_DIR).quiet();
@@ -313,17 +313,17 @@ describe("Core", () => {
 			await core.updateTaskFromInput("TASK-1", { title: "Updated exact path" }, true);
 
 			expect(await Bun.file(taskPath).text()).toContain("title: Updated exact path");
-			expect(await core.gitOps.getLastCommitMessage()).toContain("Update task TASK-1");
+			expect(await core.git.getLastCommitMessage()).toContain("Update task TASK-1");
 			expect((await $`git status --short`.cwd(TEST_DIR).text()).trim()).toBe("");
 		});
 
-		it("does not update a longer legacy sibling for a shorter numeric ID", async () => {
-			await core.createTask({ ...sampleTask, id: "BACK-1-EXTRA", title: "Longer sibling" }, false);
+		it("does not update a longer hierarchical sibling for a shorter numeric ID", async () => {
+			await core.createTask({ ...sampleTask, id: "BACK-1.2", title: "Longer sibling" }, false);
 
 			await expect(core.updateTaskFromInput("BACK-1", { title: "Wrong target" }, false)).rejects.toThrow(
 				"Task not found: BACK-1",
 			);
-			expect((await core.filesystem.loadTask("BACK-1-EXTRA"))?.title).toBe("Longer sibling");
+			expect((await core.fs.loadTask("BACK-1.2"))?.title).toBe("Longer sibling");
 		});
 
 		it("should archive task with auto-commit", async () => {
@@ -331,18 +331,18 @@ describe("Core", () => {
 
 			expect(await core.archiveTask("task-1", true)).toBe(true);
 
-			const lastCommit = await core.gitOps.getLastCommitMessage();
+			const lastCommit = await core.git.getLastCommitMessage();
 			expect(lastCommit).toContain("devkit: Archive task TASK-1");
 		});
 
 		it("dispatches demote auto-commit with both moved paths", async () => {
 			await core.createTask(sampleTask, false);
-			const originalCommitFiles = core.gitOps.commitFiles.bind(core.gitOps);
+			const originalCommitFiles = core.git.commitFiles.bind(core.git);
 			let resolveCommit: (commit: { message: string; paths: string[] }) => void = () => undefined;
 			const commitCalled = new Promise<{ message: string; paths: string[] }>((resolve) => {
 				resolveCommit = resolve;
 			});
-			core.gitOps.commitFiles = async (message, paths) => {
+			core.git.commitFiles = async (message, paths) => {
 				resolveCommit({ message, paths });
 			};
 
@@ -355,7 +355,7 @@ describe("Core", () => {
 				expect(commit.paths.map(toPosixPath).some((path) => path.includes("/tasks/"))).toBe(true);
 				expect(commit.paths.map(toPosixPath).some((path) => path.includes("/drafts/"))).toBe(true);
 			} finally {
-				core.gitOps.commitFiles = originalCommitFiles;
+				core.git.commitFiles = originalCommitFiles;
 			}
 		});
 
@@ -379,11 +379,11 @@ describe("Core", () => {
 		});
 
 		it("returns the changed branch content for a same-path padded ID variant", async () => {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected config to be loaded");
 			}
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				checkActiveBranches: true,
 				remoteOperations: false,
@@ -410,11 +410,11 @@ describe("Core", () => {
 		});
 
 		it("fails closed when merge policy selects a padded ID variant at a different path", async () => {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected config to be loaded");
 			}
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				checkActiveBranches: true,
 				remoteOperations: false,
@@ -436,18 +436,18 @@ describe("Core", () => {
 					title: "Progressed branch version",
 					status: "Done",
 				},
-				join(core.filesystem.tasksDir, "back-001 - Progressed-branch-version.md"),
+				join(core.fs.tasksDir, "back-001 - Progressed-branch-version.md"),
 			);
 
 			await expect(core.getTask("BACK-1")).rejects.toBeInstanceOf(AmbiguousTaskIdError);
 		});
 
 		it("fails closed when branch-only canonical ID variants use different paths", async () => {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected config to be loaded");
 			}
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				checkActiveBranches: true,
 				remoteOperations: false,
@@ -458,7 +458,7 @@ describe("Core", () => {
 
 			await $`git switch -c branch-task-one`.cwd(TEST_DIR).quiet();
 			await Bun.write(
-				join(core.filesystem.tasksDir, "back-1 - Branch-one.md"),
+				join(core.fs.tasksDir, "back-1 - Branch-one.md"),
 				serializeTask({ ...sampleTask, id: "BACK-1", title: "Branch one", status: "To Do" }),
 			);
 			await $`git add .`.cwd(TEST_DIR).quiet();
@@ -467,7 +467,7 @@ describe("Core", () => {
 			await $`git switch main`.cwd(TEST_DIR).quiet();
 			await $`git switch -c branch-task-two`.cwd(TEST_DIR).quiet();
 			await Bun.write(
-				join(core.filesystem.tasksDir, "back-001 - Branch-two.md"),
+				join(core.fs.tasksDir, "back-001 - Branch-two.md"),
 				serializeTask({ ...sampleTask, id: "BACK-001", title: "Branch two", status: "Done" }),
 			);
 			await $`git add .`.cwd(TEST_DIR).quiet();
@@ -478,16 +478,16 @@ describe("Core", () => {
 		});
 
 		it("refreshes branch identities before resolving a long-lived Core read", async () => {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Expected config to be loaded");
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				checkActiveBranches: true,
 				remoteOperations: false,
 				prefixes: { ...config.prefixes, task: "back" },
 			});
 
-			await core.filesystem.saveTask({ ...sampleTask, id: "BACK-1", title: "Local identity" });
+			await core.fs.saveTask({ ...sampleTask, id: "BACK-1", title: "Local identity" });
 			await $`git add .`.cwd(TEST_DIR).quiet();
 			await $`git commit -m "Add local identity"`.cwd(TEST_DIR).quiet();
 
@@ -495,7 +495,7 @@ describe("Core", () => {
 
 			await $`git switch -c late-distinct-identity`.cwd(TEST_DIR).quiet();
 			await Bun.write(
-				join(core.filesystem.tasksDir, "back-1 - Late-distinct-identity.md"),
+				join(core.fs.tasksDir, "back-1 - Late-distinct-identity.md"),
 				serializeTask({ ...sampleTask, id: "BACK-1", title: "Late distinct identity" }),
 			);
 			await $`git add .`.cwd(TEST_DIR).quiet();
@@ -506,9 +506,9 @@ describe("Core", () => {
 		});
 
 		it("hydrates every branch-only logical identity that shares one exact ID spelling", async () => {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Expected config to be loaded");
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				checkActiveBranches: true,
 				remoteOperations: false,
@@ -519,7 +519,7 @@ describe("Core", () => {
 
 			await $`git switch -c exact-id-active`.cwd(TEST_DIR).quiet();
 			await Bun.write(
-				join(core.filesystem.tasksDir, "back-1 - Active-branch-identity.md"),
+				join(core.fs.tasksDir, "back-1 - Active-branch-identity.md"),
 				serializeTask({ ...sampleTask, id: "BACK-1", title: "Active branch identity" }),
 			);
 			await $`git add .`.cwd(TEST_DIR).quiet();
@@ -528,7 +528,7 @@ describe("Core", () => {
 			await $`git switch main`.cwd(TEST_DIR).quiet();
 			await $`git switch -c exact-id-completed`.cwd(TEST_DIR).quiet();
 			await Bun.write(
-				join(core.filesystem.archiveTasksDir, "back-1 - Completed-branch-identity.md"),
+				join(core.fs.archiveTasksDir, "back-1 - Completed-branch-identity.md"),
 				serializeTask({
 					...sampleTask,
 					id: "BACK-1",
@@ -553,42 +553,42 @@ describe("Core", () => {
 		});
 
 		it("loads other local branches while the current branch is unborn", async () => {
-			const currentConfig = await core.filesystem.loadConfig();
+			const currentConfig = await core.fs.loadConfig();
 			if (!currentConfig) throw new Error("Expected config to be loaded");
 			const branchConfig = {
 				...currentConfig,
 				checkActiveBranches: true,
 				remoteOperations: false,
 			};
-			await core.filesystem.saveConfig(branchConfig);
+			await core.fs.saveConfig(branchConfig);
 			await $`git add .`.cwd(TEST_DIR).quiet();
 			await $`git commit -m "Configure orphan branch loading"`.cwd(TEST_DIR).quiet();
 
 			await $`git switch -c feature/unborn-source`.cwd(TEST_DIR).quiet();
-			await core.filesystem.saveTask({ ...sampleTask, id: "TASK-2", title: "Task on another branch" });
+			await core.fs.saveTask({ ...sampleTask, id: "TASK-2", title: "Task on another branch" });
 			await $`git add .`.cwd(TEST_DIR).quiet();
 			await $`git commit -m "Add branch-only task"`.cwd(TEST_DIR).quiet();
 			await $`git switch main`.cwd(TEST_DIR).quiet();
 			await $`git switch --orphan blank`.cwd(TEST_DIR).quiet();
-			await core.filesystem.ensureDevKitStructure();
-			await core.filesystem.saveConfig(branchConfig);
+			await core.fs.ensureDevKitStructure();
+			await core.fs.saveConfig(branchConfig);
 
 			expect((await core.loadTasks()).map((task) => task.title)).toEqual(["Task on another branch"]);
 		});
 
 		it("fails closed when an archive snapshot would otherwise hide distinct active paths", async () => {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected config to be loaded");
 			}
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				checkActiveBranches: true,
 				remoteOperations: false,
 				prefixes: { ...config.prefixes, task: "back" },
 			});
 
-			const localTaskPath = await core.filesystem.saveTask({
+			const localTaskPath = await core.fs.saveTask({
 				...sampleTask,
 				id: "BACK-1",
 				title: "Local active path",
@@ -599,7 +599,7 @@ describe("Core", () => {
 			await $`git switch -c distinct-active-path`.cwd(TEST_DIR).quiet();
 			await $`git rm -- ${localTaskPath}`.cwd(TEST_DIR).quiet();
 			await Bun.write(
-				join(core.filesystem.tasksDir, "back-001 - Distinct-branch-path.md"),
+				join(core.fs.tasksDir, "back-001 - Distinct-branch-path.md"),
 				serializeTask({
 					...sampleTask,
 					id: "BACK-001",
@@ -614,7 +614,7 @@ describe("Core", () => {
 
 			await $`git switch -c archive-shadow`.cwd(TEST_DIR).quiet();
 			await Bun.write(
-				join(core.filesystem.archiveTasksDir, "back-1 - Local-active-path.md"),
+				join(core.fs.archiveTasksDir, "back-1 - Local-active-path.md"),
 				serializeTask({ ...sampleTask, id: "BACK-1", title: "Archived local path" }),
 			);
 			const archiveDate = recentCommitDate(1);
@@ -630,11 +630,11 @@ describe("Core", () => {
 		});
 
 		it("keeps an ID occupied when equal-time branch records are active and archived", async () => {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected config to be loaded");
 			}
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				checkActiveBranches: true,
 				remoteOperations: false,
@@ -645,11 +645,11 @@ describe("Core", () => {
 
 			await $`git switch -c equal-time-states`.cwd(TEST_DIR).quiet();
 			await Bun.write(
-				join(core.filesystem.archiveTasksDir, "back-1 - Archived-version.md"),
+				join(core.fs.archiveTasksDir, "back-1 - Archived-version.md"),
 				serializeTask({ ...sampleTask, id: "BACK-1", title: "Archived version" }),
 			);
 			await Bun.write(
-				join(core.filesystem.tasksDir, "back-001 - Active-version.md"),
+				join(core.fs.tasksDir, "back-001 - Active-version.md"),
 				serializeTask({ ...sampleTask, id: "BACK-001", title: "Active version" }),
 			);
 			const commitDate = recentCommitDate(3);
@@ -663,12 +663,12 @@ describe("Core", () => {
 		});
 
 		it("keeps active and completed identities at distinct paths when completed tasks are included", async () => {
-			const activePath = await core.filesystem.saveTask({
+			const activePath = await core.fs.saveTask({
 				...sampleTask,
 				id: "TASK-1",
 				title: "Active identity",
 			});
-			const completedPath = join(core.filesystem.archiveTasksDir, "task-001 - Completed-identity.md");
+			const completedPath = join(core.fs.archiveTasksDir, "task-001 - Completed-identity.md");
 			await Bun.write(
 				completedPath,
 				serializeTask({
@@ -692,18 +692,18 @@ describe("Core", () => {
 			const nestedRoot = join(TEST_DIR, "packages", "app");
 			const nestedCore = new Core(nestedRoot);
 			await initializeTestProject(nestedCore, "Nested Project", false, "planning/devkit-data");
-			const config = await nestedCore.filesystem.loadConfig();
+			const config = await nestedCore.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected nested config to be loaded");
 			}
-			await nestedCore.filesystem.saveConfig({
+			await nestedCore.fs.saveConfig({
 				...config,
 				checkActiveBranches: true,
 				remoteOperations: false,
 				prefixes: { ...config.prefixes, task: "back" },
 			});
 
-			const taskPath = await nestedCore.filesystem.saveTask({
+			const taskPath = await nestedCore.fs.saveTask({
 				...sampleTask,
 				id: "BACK-1",
 				title: "Nested local version",
@@ -732,7 +732,7 @@ describe("Core", () => {
 		});
 
 		it("keeps the task active when a branch archives the same padded identity path", async () => {
-			await commitPaddedTaskArchivedOnBranch(core.filesystem.archiveTasksDir);
+			await commitPaddedTaskArchivedOnBranch(core.fs.archiveTasksDir);
 
 			const tasks = await core.loadTasks();
 			const task = tasks.find((candidate) => candidate.id === "BACK-1" || candidate.id === "BACK-001");
@@ -743,7 +743,7 @@ describe("Core", () => {
 		});
 
 		it("keeps the task active when a branch archived it into a leftover completed folder", async () => {
-			await commitPaddedTaskArchivedOnBranch(join(core.filesystem.devkitDir, "completed"));
+			await commitPaddedTaskArchivedOnBranch(join(core.fs.devkitDir, "completed"));
 
 			const tasks = await core.loadTasks(undefined, undefined, { includeArchived: true });
 			const task = tasks.find((candidate) => candidate.id === "BACK-1" || candidate.id === "BACK-001");
@@ -752,45 +752,45 @@ describe("Core", () => {
 			expect(task?.source).toBe("local-branch");
 		});
 
-		it("should resolve an exact legacy task ID without guessing", async () => {
+		it("should resolve an exact numeric task ID without guessing", async () => {
 			await Bun.write(
-				join(core.filesystem.tasksDir, "task-prefixed - Legacy task.md"),
-				serializeTask({ ...sampleTask, id: "TASK-PREFIXED", title: "Legacy task" }),
+				join(core.fs.tasksDir, "task-91 - Legacy task.md"),
+				serializeTask({ ...sampleTask, id: "TASK-91", title: "Legacy task" }),
 			);
 
-			const loaded = await core.getTask("task-prefixed");
-			expect(loaded?.id).toBe("TASK-PREFIXED");
+			const loaded = await core.getTask("task-91");
+			expect(loaded?.id).toBe("TASK-91");
 			expect(loaded?.title).toBe("Legacy task");
 		});
 
-		it("should fail closed on duplicate exact legacy task IDs", async () => {
+		it("should fail closed on duplicate exact numeric task IDs", async () => {
 			await Bun.write(
-				join(core.filesystem.tasksDir, "task-prefixed - Legacy one.md"),
-				serializeTask({ ...sampleTask, id: "TASK-PREFIXED", title: "Legacy one" }),
+				join(core.fs.tasksDir, "task-91 - Legacy one.md"),
+				serializeTask({ ...sampleTask, id: "TASK-91", title: "Legacy one" }),
 			);
 			await Bun.write(
-				join(core.filesystem.tasksDir, "task-prefixed - Legacy two.md"),
-				serializeTask({ ...sampleTask, id: "task-prefixed", title: "Legacy two" }),
+				join(core.fs.tasksDir, "task-91 - Legacy two.md"),
+				serializeTask({ ...sampleTask, id: "task-91", title: "Legacy two" }),
 			);
 
-			await expect(core.getTask("TASK-PREFIXED")).rejects.toBeInstanceOf(AmbiguousTaskIdError);
+			await expect(core.getTask("TASK-91")).rejects.toBeInstanceOf(AmbiguousTaskIdError);
 			try {
-				await core.getTask("TASK-PREFIXED");
+				await core.getTask("TASK-91");
 			} catch (error) {
 				const message = toPosixPath(String(error));
-				expect(message).toContain("task-prefixed - Legacy one.md");
-				expect(message).toContain("task-prefixed - Legacy two.md");
+				expect(message).toContain("task-91 - Legacy one.md");
+				expect(message).toContain("task-91 - Legacy two.md");
 				expect(message).toContain("devkit doctor");
 			}
 		});
 
 		it("should resolve numeric-only IDs with custom prefix (BACK-364)", async () => {
 			// Configure custom prefix
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected config to be loaded");
 			}
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				prefixes: { task: "back" },
 			});
@@ -823,7 +823,7 @@ describe("Core", () => {
 			const { task } = await core.createTaskFromInput({ title: "First ordinal task" });
 			expect(task.ordinal).toBe(1000);
 
-			const loadedTask = await core.filesystem.loadTask(task.id);
+			const loadedTask = await core.fs.loadTask(task.id);
 			expect(loadedTask?.ordinal).toBe(1000);
 		});
 
@@ -889,7 +889,7 @@ describe("Core", () => {
 			const { task } = await core.createTaskFromInput({ title: "Legacy appended task" });
 			expect(task.ordinal).toBeUndefined();
 
-			const loadedTask = await core.filesystem.loadTask(task.id);
+			const loadedTask = await core.fs.loadTask(task.id);
 			expect(loadedTask?.ordinal).toBeUndefined();
 		});
 
@@ -903,11 +903,11 @@ describe("Core", () => {
 
 		it("should NOT match numeric ID with typos when using custom prefix (BACK-364)", async () => {
 			// Configure custom prefix
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected config to be loaded");
 			}
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				prefixes: { task: "back" },
 			});
@@ -936,7 +936,7 @@ describe("Core", () => {
 
 			await core.createTask(taskWithoutStatus, false);
 
-			const loadedTask = await core.filesystem.loadTask("task-1");
+			const loadedTask = await core.fs.loadTask("task-1");
 			expect(loadedTask?.status).toBe("To Do"); // Should use default from config
 		});
 
@@ -948,7 +948,7 @@ describe("Core", () => {
 
 			await core.createTask(taskWithStatus, false);
 
-			const loadedTask = await core.filesystem.loadTask("task-1");
+			const loadedTask = await core.fs.loadTask("task-1");
 			expect(loadedTask?.status).toBe("In Progress");
 		});
 
@@ -960,7 +960,7 @@ describe("Core", () => {
 			};
 
 			await core.createTask(taskNoHeader, false);
-			const loaded = await core.filesystem.loadTask("task-2");
+			const loaded = await core.fs.loadTask("task-2");
 			expect(loaded?.description).toBe("Just text");
 			const body = await core.getTaskContent("task-2");
 			const matches = (body?.match(/## Description/g) ?? []).length;
@@ -983,12 +983,12 @@ describe("Core", () => {
 		it("should handle task creation without auto-commit when git fails", async () => {
 			// Create task in directory without git
 			const nonGitCore = new Core(join(TEST_DIR, "no-git"));
-			await nonGitCore.filesystem.ensureDevKitStructure();
+			await nonGitCore.fs.ensureDevKitStructure();
 
 			// This should succeed even without git
 			await nonGitCore.createTask(sampleTask, false);
 
-			const loadedTask = await nonGitCore.filesystem.loadTask("task-1");
+			const loadedTask = await nonGitCore.fs.loadTask("task-1");
 			expect(loadedTask?.id).toBe("TASK-1");
 		});
 
@@ -1000,7 +1000,7 @@ describe("Core", () => {
 				assignee: "@alice",
 			} as unknown as Task;
 			await core.createTask(stringTask, false);
-			const loadedString = await core.filesystem.loadTask("task-2");
+			const loadedString = await core.fs.loadTask("task-2");
 			expect(loadedString?.assignee).toEqual(["@alice"]);
 
 			const arrayTask: Task = {
@@ -1010,7 +1010,7 @@ describe("Core", () => {
 				assignee: ["@bob"],
 			};
 			await core.createTask(arrayTask, false);
-			const loadedArray = await core.filesystem.loadTask("task-3");
+			const loadedArray = await core.fs.loadTask("task-3");
 			expect(loadedArray?.assignee).toEqual(["@bob"]);
 		});
 
@@ -1018,7 +1018,7 @@ describe("Core", () => {
 			await core.createTask(sampleTask, false);
 
 			await core.updateTaskFromInput("task-1", { assignee: ["@carol"] }, false);
-			let loaded = await core.filesystem.loadTask("task-1");
+			let loaded = await core.fs.loadTask("task-1");
 			expect(loaded?.assignee).toEqual(["@carol"]);
 
 			const input = { assignee: ["@dave"] };
@@ -1027,7 +1027,7 @@ describe("Core", () => {
 			expect(refused.message).toContain("@carol");
 			const takeOver = refused.message.match(/--take-over ([a-f0-9]+)/)?.[1];
 			await core.updateTaskFromInput("task-1", { ...input, takeOver }, false);
-			loaded = await core.filesystem.loadTask("task-1");
+			loaded = await core.fs.loadTask("task-1");
 			expect(loaded?.assignee).toEqual(["@dave"]);
 		});
 
@@ -1086,11 +1086,11 @@ describe("Core", () => {
 			await core.createDocument(baseDocument, false);
 
 			const [initialFile] = await Array.fromAsync(
-				new Bun.Glob("*.md").scan({ cwd: core.filesystem.docsDir, followSymlinks: true }),
+				new Bun.Glob("*.md").scan({ cwd: core.fs.docsDir, followSymlinks: true }),
 			);
 			expect(initialFile).toBe("Operations-Guide.md");
 
-			const documents = await core.filesystem.listDocuments();
+			const documents = await core.fs.listDocuments();
 			const existingDoc = documents[0];
 			if (!existingDoc) {
 				throw new Error("Expected document to exist after creation");
@@ -1099,13 +1099,11 @@ describe("Core", () => {
 
 			await core.updateDocument({ ...existingDoc, title: "Operations Guide Updated" }, "# Updated content", false);
 
-			const docFiles = await Array.fromAsync(
-				new Bun.Glob("*.md").scan({ cwd: core.filesystem.docsDir, followSymlinks: true }),
-			);
+			const docFiles = await Array.fromAsync(new Bun.Glob("*.md").scan({ cwd: core.fs.docsDir, followSymlinks: true }));
 			expect(docFiles).toHaveLength(1);
 			expect(docFiles[0]).toBe("Operations-Guide.md");
 
-			const updatedDocs = await core.filesystem.listDocuments();
+			const updatedDocs = await core.fs.listDocuments();
 			expect(updatedDocs[0]?.title).toBe("Operations Guide Updated");
 		});
 
@@ -1133,7 +1131,7 @@ describe("Core", () => {
 			expect(updated.rawContent).toBe("# Install");
 
 			const docFiles = await Array.fromAsync(
-				new Bun.Glob("**/*.md").scan({ cwd: core.filesystem.docsDir, followSymlinks: true }),
+				new Bun.Glob("**/*.md").scan({ cwd: core.fs.docsDir, followSymlinks: true }),
 			);
 			expect(docFiles.map(toPosixPath)).toEqual(["runbooks/Setup-Guide.md"]);
 		});
@@ -1215,7 +1213,7 @@ describe("Core", () => {
 				false,
 			);
 
-			const loaded = await core.filesystem.loadDraft(draft.id);
+			const loaded = await core.fs.loadDraft(draft.id);
 			expect(loaded?.id).toBe("DRAFT-1");
 		});
 
@@ -1229,10 +1227,10 @@ describe("Core", () => {
 				true,
 			);
 
-			const loaded = await core.filesystem.loadDraft(draft.id);
+			const loaded = await core.fs.loadDraft(draft.id);
 			expect(loaded?.id).toBe("DRAFT-1");
 
-			const lastCommit = await core.gitOps.getLastCommitMessage();
+			const lastCommit = await core.git.getLastCommitMessage();
 			expect(lastCommit).toBeDefined();
 			expect(lastCommit.length).toBeGreaterThan(0);
 		});
@@ -1250,7 +1248,7 @@ describe("Core", () => {
 			const promoted = await core.promoteDraft(draft.id, true);
 			expect(promoted).not.toBeNull();
 
-			const lastCommit = await core.gitOps.getLastCommitMessage();
+			const lastCommit = await core.git.getLastCommitMessage();
 			expect(lastCommit).toContain(`devkit: Promote draft ${draft.id.toUpperCase()}`);
 		});
 
@@ -1267,7 +1265,7 @@ describe("Core", () => {
 			const archived = await core.archiveDraft(draft.id, true);
 			expect(archived).toBe(true);
 
-			const lastCommit = await core.gitOps.getLastCommitMessage();
+			const lastCommit = await core.git.getLastCommitMessage();
 			expect(lastCommit).toContain(`devkit: Archive draft ${draft.id.toUpperCase()}`);
 		});
 
@@ -1283,7 +1281,7 @@ describe("Core", () => {
 				false,
 			);
 
-			const loaded = await core.filesystem.loadDraft(draft.id);
+			const loaded = await core.fs.loadDraft(draft.id);
 			expect(loaded?.assignee).toEqual(["@frank"]);
 			expect(loaded?.labels).toEqual(["draft"]);
 		});
@@ -1295,14 +1293,14 @@ describe("Core", () => {
 			await initializeTestProject(core, "Custom Project");
 
 			// Update config with custom default status
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (config) {
 				config.defaultStatus = "Custom Status";
-				await core.filesystem.saveConfig(config);
+				await core.fs.saveConfig(config);
 			}
 
 			const taskWithoutStatus: Task = {
-				id: "task-custom",
+				id: "task-92",
 				title: "Custom Task",
 				status: "",
 				assignee: [],
@@ -1314,7 +1312,7 @@ describe("Core", () => {
 
 			await core.createTask(taskWithoutStatus, false);
 
-			const loadedTask = await core.filesystem.loadTask("task-custom");
+			const loadedTask = await core.fs.loadTask("task-92");
 			expect(loadedTask?.status).toBe("Custom Status");
 		});
 
@@ -1323,14 +1321,14 @@ describe("Core", () => {
 			await initializeTestProject(core, "Fallback Project");
 
 			// Update config to remove default status
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (config) {
 				config.defaultStatus = undefined;
-				await core.filesystem.saveConfig(config);
+				await core.fs.saveConfig(config);
 			}
 
 			const taskWithoutStatus: Task = {
-				id: "task-fallback",
+				id: "task-93",
 				title: "Fallback Task",
 				status: "",
 				assignee: [],
@@ -1342,18 +1340,18 @@ describe("Core", () => {
 
 			await core.createTask(taskWithoutStatus, false);
 
-			const loadedTask = await core.filesystem.loadTask("task-fallback");
+			const loadedTask = await core.fs.loadTask("task-93");
 			expect(loadedTask?.status).toBe("To Do");
 		});
 
-		// createTaskFromInput is the shared create path for every surface (CLI, wizard, TUI, Web, MCP),
+		// createTaskFromInput is the shared create path for every surface (CLI, wizard, TUI, Web),
 		// so applying defaultAssignee here is what keeps the surfaces consistent.
 		it("should apply defaultAssignee to tasks and drafts created without an assignee", async () => {
 			await initializeTestProject(core, "Default Assignee Project");
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Expected config");
 			config.defaultAssignee = ["@alice", "@bob"];
-			await core.filesystem.saveConfig(config);
+			await core.fs.saveConfig(config);
 
 			const { task } = await core.createTaskFromInput({ title: "Inherits default" }, false);
 			expect(task.assignee).toEqual(["@alice", "@bob"]);
@@ -1367,10 +1365,10 @@ describe("Core", () => {
 
 		it("should let an explicit assignee replace defaultAssignee entirely", async () => {
 			await initializeTestProject(core, "Override Assignee Project");
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Expected config");
 			config.defaultAssignee = ["@alice", "@bob"];
-			await core.filesystem.saveConfig(config);
+			await core.fs.saveConfig(config);
 
 			const { task } = await core.createTaskFromInput({ title: "Explicit assignee", assignee: ["@carol"] }, false);
 			expect(task.assignee).toEqual(["@carol"]);
@@ -1379,10 +1377,10 @@ describe("Core", () => {
 		// On create, -a "" passes an empty list to override the configured default.
 		it("should let an explicit empty assignee override defaultAssignee", async () => {
 			await initializeTestProject(core, "Explicit Unassign Project");
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Expected config");
 			config.defaultAssignee = ["@alice", "@bob"];
-			await core.filesystem.saveConfig(config);
+			await core.fs.saveConfig(config);
 
 			const { task } = await core.createTaskFromInput({ title: "Explicitly unassigned", assignee: [] }, false);
 			expect(task.assignee).toEqual([]);
@@ -1396,10 +1394,10 @@ describe("Core", () => {
 
 		it("should leave new tasks unassigned when defaultAssignee is empty", async () => {
 			await initializeTestProject(core, "Empty Assignee Project");
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Expected config");
 			config.defaultAssignee = [];
-			await core.filesystem.saveConfig(config);
+			await core.fs.saveConfig(config);
 
 			const { task } = await core.createTaskFromInput({ title: "No default assignee" }, false);
 			expect(task.assignee).toEqual([]);

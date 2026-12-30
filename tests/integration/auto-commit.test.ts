@@ -29,7 +29,7 @@ describe("Auto-commit configuration", () => {
 
 	describe("Config defaults", () => {
 		it("should include autoCommit in default config with false value", async () => {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			expect(config).toBeDefined();
 			expect(config?.autoCommit).toBe(false);
 		});
@@ -41,9 +41,9 @@ describe("Auto-commit configuration", () => {
 				labels: [],
 				dateFormat: "yyyy-mm-dd",
 			};
-			await core.filesystem.saveConfig(minimalConfig);
+			await core.fs.saveConfig(minimalConfig);
 
-			const loadedConfig = await core.filesystem.loadConfig();
+			const loadedConfig = await core.fs.loadConfig();
 			expect(loadedConfig).toBeDefined();
 			expect(loadedConfig?.autoCommit).toBeUndefined();
 			expect(await core.shouldAutoCommit()).toBe(false);
@@ -53,10 +53,10 @@ describe("Auto-commit configuration", () => {
 	describe("Core operations with autoCommit disabled", () => {
 		beforeEach(async () => {
 			// Set autoCommit to false
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (config) {
 				config.autoCommit = false;
-				await core.filesystem.saveConfig(config);
+				await core.fs.saveConfig(config);
 			}
 		});
 
@@ -150,10 +150,10 @@ describe("Auto-commit configuration", () => {
 	describe("Core operations with autoCommit enabled", () => {
 		beforeEach(async () => {
 			// Set autoCommit to true
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (config) {
 				config.autoCommit = true;
-				await core.filesystem.saveConfig(config);
+				await core.fs.saveConfig(config);
 			}
 
 			// Commit the config change to start with a clean state
@@ -274,7 +274,7 @@ describe("Auto-commit configuration", () => {
 			await core.createTask(dependentTask);
 			await core.archiveTask("task-7");
 
-			const dependentAfter = await core.filesystem.loadTask("task-8");
+			const dependentAfter = await core.fs.loadTask("task-8");
 			expect(dependentAfter?.dependencies).toEqual(["task-7"]);
 			expect(dependentAfter?.references).toEqual(["TASK-7", "https://example.com/tasks/task-7"]);
 
@@ -287,10 +287,10 @@ describe("Auto-commit configuration", () => {
 	describe("Draft operations", () => {
 		beforeEach(async () => {
 			// Set autoCommit to false
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (config) {
 				config.autoCommit = false;
-				await core.filesystem.saveConfig(config);
+				await core.fs.saveConfig(config);
 			}
 		});
 

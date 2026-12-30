@@ -57,14 +57,14 @@ describe("CLI Integration", () => {
 
 		it("should show 'No tasks found' when no tasks exist", async () => {
 			const core = new Core(TEST_DIR);
-			const tasks = await core.filesystem.listTasks();
+			const tasks = await core.fs.listTasks();
 			expect(tasks).toHaveLength(0);
 		});
 
 		it("shows newest or earliest due tasks first without changing manual order", async () => {
 			const core = new Core(TEST_DIR);
 			for (const [id, createdDate, dueDate] of [
-				["TASK-1", "2026-03-01 09:00", undefined],
+				["TASK-1", "2026-03-01T09:00:00Z", undefined],
 				["TASK-2", "2026-03-01T10:00:00Z", "2026-04-04"],
 				["TASK-3", "2026-03-01T08:30:00Z", "2026-04-02"],
 			] as const) {
@@ -138,7 +138,7 @@ describe("CLI Integration", () => {
 				false,
 			);
 
-			const tasks = await core.filesystem.listTasks();
+			const tasks = await core.fs.listTasks();
 			expect(tasks).toHaveLength(3);
 
 			// Verify tasks are grouped correctly by status
@@ -155,7 +155,7 @@ describe("CLI Integration", () => {
 			const core = new Core(TEST_DIR);
 
 			// Load and verify default config status order
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			expect(config?.statuses).toEqual(["To Do", "In Progress", "Done"]);
 		});
 
@@ -288,9 +288,9 @@ describe("CLI Integration", () => {
 
 		it("should find a task whose file writes the configured status with other spaces", async () => {
 			const core = new Core(TEST_DIR);
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Expected test config to exist");
-			await core.filesystem.saveConfig({ ...config, statuses: ["Todo", "Done"] });
+			await core.fs.saveConfig({ ...config, statuses: ["Todo", "Done"] });
 			await core.createTask(
 				{
 					id: "task-1",
@@ -537,11 +537,11 @@ describe("CLI Integration", () => {
 
 		it("should use configured custom priorities for create, list, search, and help", async () => {
 			const core = new Core(TEST_DIR);
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				throw new Error("Expected test config to exist");
 			}
-			await core.filesystem.saveConfig({
+			await core.fs.saveConfig({
 				...config,
 				priorities: ["Very High", "High", "Medium", "Low", "Very Low"],
 			});

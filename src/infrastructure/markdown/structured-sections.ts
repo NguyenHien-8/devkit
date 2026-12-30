@@ -2,6 +2,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { normalizeAcceptanceCriterionText } from "../../features/tasks/domain/acceptance-criteria.ts";
 import { commentInputError } from "../../features/tasks/domain/task-comment.ts";
 import type { AcceptanceCriterion, TaskComment } from "../../features/tasks/types/tasks.ts";
+import { requireStoredDate } from "../../shared/utc-timestamp.ts";
 import { getStructuredSectionTitles } from "./section-titles.ts";
 
 export type StructuredSectionKey = "description" | "implementationPlan" | "implementationNotes" | "finalSummary";
@@ -60,8 +61,6 @@ const DEFINITION_OF_DONE_END_MARKER = "<!-- DOD:END -->";
 const COMMENTS_BEGIN_MARKER = "<!-- COMMENTS:BEGIN -->";
 const COMMENTS_BEGIN_PATTERN = new RegExp(escapeForRegex(COMMENTS_BEGIN_MARKER), "i");
 const COMMENTS_END_MARKER = "<!-- COMMENTS:END -->";
-const COMMENT_BEGIN_MARKER = "<!-- COMMENT:BEGIN -->";
-const COMMENT_END_MARKER = "<!-- COMMENT:END -->";
 const COMMENT_DELIMITER = "---";
 const KNOWN_SECTION_TITLES = new Set<string>([
 	...getStructuredSectionTitles(),
@@ -103,7 +102,7 @@ function restoreLineEndings(text: string, useCRLF: boolean): string {
 }
 
 const FENCE_OPENING_REGEX = /^(`{3,}|~{3,})(.*)$/;
-const SENTINEL_LINE_REGEX = /^<!-- (SECTION:[A-Z][A-Z0-9_]*|COMMENTS|COMMENT|AC|DOD):(BEGIN|END) -->[\t ]*$/;
+const SENTINEL_LINE_REGEX = /^<!-- (SECTION:[A-Z][A-Z0-9_]*|COMMENTS|AC|DOD):(BEGIN|END) -->[\t ]*$/;
 const SECTION_SENTINEL_LINE_REGEX = /^<!-- SECTION:[A-Z][A-Z0-9_]*:(BEGIN|END) -->$/;
 const ALL_KNOWN_SECTION_TITLES = new Set<string>([
 	...Array.from(KNOWN_SECTION_TITLES, (title) => title.toLowerCase()),
@@ -440,7 +439,7 @@ function tokenizeKnownSentinels(content: string): SentinelToken[] {
 	// Anchored to whole lines outside top-level fences: content that merely
 	// mentions a marker inline or inside a code example never acts as a sentinel.
 	const fenceRanges = findTopLevelCodeFenceRanges(content);
-	const markerRegex = /^<!-- (SECTION:[A-Z][A-Z0-9_]*|COMMENTS|COMMENT|AC|DOD):(BEGIN|END) -->[\t ]*$/gm;
+	const markerRegex = /^<!-- (SECTION:[A-Z][A-Z0-9_]*|COMMENTS|AC|DOD):(BEGIN|END) -->[\t ]*$/gm;
 	const tokens: SentinelToken[] = [];
 	for (const match of content.matchAll(markerRegex)) {
 		const start = match.index ?? 0;
@@ -585,7 +584,7 @@ export const TASK_QUESTIONS_SECTION = {
 	end: "<!-- SECTION:QUESTIONS:END -->",
 };
 
-/** A code example or another section's content never owns question numbers or ends a legacy section. */
+/** A code example or another section's content never owns question numbers. */
 export function findTaskQuestionSection(source: string): SentinelBlock | undefined {
 	if (!source.includes("<!-- SECTION:QUESTIONS:")) return undefined;
 	const { heading, begin, end } = TASK_QUESTIONS_SECTION;
@@ -1452,52 +1451,16 @@ function normalizeCommentMetadata(value: string | undefined): string | undefined
 	return normalized && normalized.length > 0 ? normalized : undefined;
 }
 
-function parseCommentMetadata(
-	lines: string[],
-	fallbackIndex: number,
-): {
-	index: number;
-	author?: string;
-	createdDate: string;
-} {
-	let index = fallbackIndex;
+function parseCommentMetadata(lines: string[]): Pick<TaskComment, "author" | "createdDate"> {
 	let author: string | undefined;
 	let createdDate = "";
 	for (const line of lines) {
-		const match = line.match(/^([a-zA-Z_]+):\s*(.*)$/);
-		if (!match?.[1]) continue;
-		const key = match[1].toLowerCase();
-		const value = match[2] ?? "";
-		if (key === "index") {
-			const parsed = Number.parseInt(value, 10);
-			if (Number.isFinite(parsed) && parsed > 0) {
-				index = parsed;
-			}
-		} else if (key === "author") {
-			author = normalizeCommentMetadata(value);
-		} else if (key === "created") {
-			createdDate = value.trim();
-		}
+		if (!line.trim()) continue;
+		if (line.startsWith("author: ")) author = normalizeCommentMetadata(line.slice(8));
+		else if (line.startsWith("created: ")) createdDate = requireStoredDate(line.slice(9).trim());
+		else throw new Error("Invalid comment metadata.");
 	}
-	return { index, ...(author && { author }), createdDate };
-}
-
-function parseLegacyCommentBlock(block: string, fallbackIndex: number): TaskComment | undefined {
-	const normalized = block.replace(/\r\n/g, "\n").trim();
-	if (!normalized) return undefined;
-
-	const separatorIndex = normalized.search(/\n\s*\n/);
-	const metadataText = separatorIndex >= 0 ? normalized.slice(0, separatorIndex) : "";
-	const body = separatorIndex >= 0 ? normalized.slice(separatorIndex).replace(/^\s+/, "").trim() : normalized;
-	if (!body) return undefined;
-
-	const { index, author, createdDate } = parseCommentMetadata(metadataText.split("\n"), fallbackIndex);
-	return {
-		index,
-		body,
-		createdDate,
-		...(author && { author }),
-	};
+	return { ...(author && { author }), createdDate };
 }
 
 function parseDelimitedComments(sectionBody: string): TaskComment[] {
@@ -1521,7 +1484,7 @@ function parseDelimitedComments(sectionBody: string): TaskComment[] {
 			metadataLines.push(lines[lineIndex] ?? "");
 			lineIndex += 1;
 		}
-		if (lineIndex >= lines.length) break;
+		if (lineIndex >= lines.length) throw new Error("Missing comment delimiter.");
 		lineIndex += 1;
 
 		const bodyLines: string[] = [];
@@ -1529,12 +1492,12 @@ function parseDelimitedComments(sectionBody: string): TaskComment[] {
 			bodyLines.push(lines[lineIndex] ?? "");
 			lineIndex += 1;
 		}
-		if (lineIndex >= lines.length) break;
+		if (lineIndex >= lines.length) throw new Error("Missing comment delimiter.");
 		lineIndex += 1;
 
 		const body = bodyLines.join("\n").trim();
 		if (!body) continue;
-		const { author, createdDate } = parseCommentMetadata(metadataLines, comments.length + 1);
+		const { author, createdDate } = parseCommentMetadata(metadataLines);
 		comments.push({
 			index: comments.length + 1,
 			body,
@@ -1554,28 +1517,7 @@ function parseComments(content: string): TaskComment[] {
 		return [];
 	}
 
-	if (!sectionBody.includes(COMMENT_BEGIN_MARKER)) {
-		return parseDelimitedComments(sectionBody);
-	}
-
-	const blockRegex = new RegExp(
-		`${escapeForRegex(COMMENT_BEGIN_MARKER)}\\s*\\n([\\s\\S]*?)${escapeForRegex(COMMENT_END_MARKER)}`,
-		"gi",
-	);
-	const comments: TaskComment[] = [];
-	let match: RegExpExecArray | null = blockRegex.exec(sectionBody);
-	while (match !== null) {
-		const parsed = parseLegacyCommentBlock(match[1] ?? "", comments.length + 1);
-		if (parsed) {
-			comments.push(parsed);
-		}
-		match = blockRegex.exec(sectionBody);
-	}
-
-	return comments.map((comment, index) => ({
-		...comment,
-		index: Number.isFinite(comment.index) && comment.index > 0 ? comment.index : index + 1,
-	}));
+	return parseDelimitedComments(sectionBody);
 }
 
 function formatCommentBlock(comment: TaskComment): string {
@@ -1589,7 +1531,7 @@ function formatCommentBlock(comment: TaskComment): string {
 	const lines: string[] = [];
 	if (author) lines.push(`author: ${author}`);
 	if (createdDate) {
-		lines.push(`created: ${createdDate}`);
+		lines.push(`created: ${requireStoredDate(createdDate)}`);
 	}
 	lines.push("", COMMENT_DELIMITER, "", body, "", COMMENT_DELIMITER);
 	return lines.join("\n");
@@ -1658,8 +1600,6 @@ function updateCommentsContent(content: string, comments: TaskComment[]): string
 export class CommentsManager {
 	static readonly BEGIN_MARKER = COMMENTS_BEGIN_MARKER;
 	static readonly END_MARKER = COMMENTS_END_MARKER;
-	static readonly COMMENT_BEGIN_MARKER = COMMENT_BEGIN_MARKER;
-	static readonly COMMENT_END_MARKER = COMMENT_END_MARKER;
 	static readonly SECTION_HEADER = COMMENTS_SECTION_HEADER;
 
 	static parseAllComments(content: string): TaskComment[] {
@@ -1770,45 +1710,12 @@ export class AmbiguousDecisionSectionError extends Error {
 
 interface DecisionSectionRange extends SentinelBlock {
 	key: DecisionSectionKey;
-	marked: boolean;
 }
 
-/** Markdown headings, not heading-shaped lines in fenced code, delimit legacy decision sections. */
 function decisionSectionRanges(content: string): DecisionSectionRange[] {
-	const blocks = DECISION_SECTION_KEYS.flatMap((key) =>
+	return DECISION_SECTION_KEYS.flatMap((key) =>
 		findSentinelBlocks(content, key).map((block) => ({ ...block, key })),
-	);
-	const headings: Array<{ start: number; end: number }> = [];
-	let offset = 0;
-	while (offset < content.length) {
-		const heading = fromMarkdown(content.slice(offset)).children.find(
-			(node) => node.type === "heading" && node.depth === 2,
-		);
-		if (!heading?.position) break;
-		const start = offset + (heading.position.start.offset ?? 0);
-		const end = offset + (heading.position.end.offset ?? 0);
-		headings.push({ start, end });
-		// A marked body owns its Markdown, including unfinished fences. Resume parsing after its END.
-		offset = blocks.find((block) => block.start === start)?.end ?? end;
-	}
-	const ranges: DecisionSectionRange[] = [];
-	for (const [index, heading] of headings.entries()) {
-		const title = content.slice(heading.start, heading.end).trimEnd().toLowerCase();
-		const key = DECISION_SECTION_KEYS.find((key) => title === `## ${getConfig(key).title}`.toLowerCase());
-		if (!key) continue;
-		const block = blocks.find((block) => block.start === heading.start && block.key === key);
-		const newline = content.indexOf("\n", heading.end);
-		const end = headings[index + 1]?.start ?? content.length;
-		ranges.push({
-			key,
-			start: heading.start,
-			end: block?.end ?? end,
-			bodyStart: block?.bodyStart ?? (newline < 0 ? content.length : newline + 1),
-			bodyEnd: block?.bodyEnd ?? end,
-			marked: block !== undefined,
-		});
-	}
-	return ranges;
+	).sort((left, right) => left.start - right.start);
 }
 
 function assertUniqueDecisionSections(ranges: DecisionSectionRange[]): void {
@@ -1847,9 +1754,7 @@ export function getAdditionalDecisionMarkdown(content: string): string {
 /** Hide only structural marker lines when displaying the complete decision body. */
 export function stripDecisionSectionMarkers(content: string): string {
 	let result = content;
-	for (const range of decisionSectionRanges(content)
-		.filter((range) => range.marked)
-		.reverse()) {
+	for (const range of decisionSectionRanges(content).reverse()) {
 		const endOfMarker = content.indexOf("\n", range.bodyEnd);
 		result = result.slice(0, range.bodyEnd) + result.slice(endOfMarker < 0 ? content.length : endOfMarker + 1);
 		const beginOfMarker = content.lastIndexOf("\n", range.bodyStart - 2) + 1;
@@ -1858,7 +1763,7 @@ export function stripDecisionSectionMarkers(content: string): string {
 	return result;
 }
 
-/** Mark unambiguous sections in place, then replace only named bodies. All outside source stays byte-for-byte. */
+/** Replace only named bodies. All outside source stays byte-for-byte. */
 export function updateDecisionSections(
 	content: string,
 	updates: Partial<Record<DecisionSectionKey, string>>,
@@ -1881,19 +1786,7 @@ export function updateDecisionSections(
 			}
 			continue;
 		}
-		if (range.marked) {
-			if (body !== undefined) edits.push({ start: range.bodyStart, end: range.bodyEnd, text: terminated(body) });
-			continue;
-		}
-		const existingBody = content.slice(range.bodyStart, range.bodyEnd);
-		// Wrapping a pre-existing marker line would give the text a new structural meaning.
-		assertSectionInputHasNoMarkerLines(existingBody, key);
-		const prefix = range.bodyStart > 0 && content[range.bodyStart - 1] !== "\n" ? newline : "";
-		edits.push({
-			start: range.bodyStart,
-			end: range.bodyEnd,
-			text: `${prefix}${getBeginMarker(key)}${newline}${terminated(body ?? existingBody)}${getEndMarker(key)}${range.bodyEnd === content.length && !content.endsWith("\n") ? "" : newline}`,
-		});
+		if (body !== undefined) edits.push({ start: range.bodyStart, end: range.bodyEnd, text: terminated(body) });
 	}
 	let result = content;
 	for (const edit of edits.sort((left, right) => right.start - left.start)) {

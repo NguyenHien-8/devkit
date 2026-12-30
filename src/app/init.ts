@@ -135,7 +135,7 @@ export async function initializeProject(
 	}
 
 	if (isReInitialization) {
-		await core.filesystem.saveConfig(config);
+		await core.fs.saveConfig(config);
 	} else {
 		const normalizedDevKitDirectory = normalizeProjectDevKitDirectory(options.devkitDirectory);
 		const inferredDevKitDirectorySource = normalizedDevKitDirectory
@@ -163,14 +163,14 @@ export async function initializeProject(
 		}
 		const selectedDevKitDirectory =
 			normalizedDevKitDirectory ?? (effectiveDevKitDirectorySource === ".devkit" ? ".devkit" : "devkit");
-		core.filesystem.setDevKitDirectory(selectedDevKitDirectory);
-		core.filesystem.setConfigLocation(effectiveConfigLocation);
-		await core.filesystem.ensureDevKitStructure();
+		core.fs.setDevKitDirectory(selectedDevKitDirectory);
+		core.fs.setConfigLocation(effectiveConfigLocation);
+		await core.fs.ensureDevKitStructure();
 		// An existing collection needs the same review as an older project.
 		const unreadable: string[] = [];
-		const existingDocs = await core.filesystem.listDocuments(unreadable);
+		const existingDocs = await core.fs.listDocuments(unreadable);
 		config.autoAssignDocumentIds = !unreadable.length && !existingDocs.some((doc) => doc.kind === "file");
-		await core.filesystem.saveConfig(config);
+		await core.fs.saveConfig(config);
 		await core.ensureConfigLoaded();
 	}
 

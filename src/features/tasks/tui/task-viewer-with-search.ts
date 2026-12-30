@@ -372,7 +372,7 @@ export async function viewTaskEnhanced(
 
 	// Reuse the caller's Core so every surface reads the same project root.
 	const core = options.core || (await createRuntimeCore({ enableWatchers: true }));
-	const listSort = options.listSort ?? createTaskSort(core.filesystem.rootDir, "list");
+	const listSort = options.listSort ?? createTaskSort(core.fs.rootDir, "list");
 
 	// Show loading screen while loading tasks (can be slow with cross-branch loading)
 	let allTasks: Task[];
@@ -383,8 +383,8 @@ export async function viewTaskEnhanced(
 	let availableLabels: string[] = [];
 	let contentStore: Awaited<ReturnType<typeof core.getContentStore>> | null = null;
 	const [milestoneEntities, archivedMilestones] = await Promise.all([
-		core.filesystem.listMilestones(),
-		core.filesystem.listArchivedMilestones(),
+		core.fs.listMilestones(),
+		core.fs.listArchivedMilestones(),
 	]);
 	const { availableMilestoneTitles, resolveMilestoneLabel } = buildTaskViewerMilestoneFilterModel(
 		milestoneEntities,
@@ -397,7 +397,7 @@ export async function viewTaskEnhanced(
 	if (options.tasks) {
 		// Tasks already provided - no ContentStore loading
 		allTasks = options.tasks.filter((t) => t.id && t.id.trim() !== "" && hasAnyPrefix(t.id));
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		statuses = config?.statuses ?? [...DEFAULT_STATUSES];
 		labels = config?.labels || [];
 		priorityOptions = getPriorityOptions(config);
@@ -409,7 +409,7 @@ export async function viewTaskEnhanced(
 		const loadingScreen = await createLoadingScreen("Loading tasks");
 		try {
 			loadingScreen?.update("Loading configuration...");
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			statuses = config?.statuses ?? [...DEFAULT_STATUSES];
 			labels = config?.labels || [];
 			priorityOptions = getPriorityOptions(config);
@@ -1153,7 +1153,7 @@ export async function viewTaskEnhanced(
 
 		screen.title = formatTuiTitle(`Task ${currentSelectedTask.id} - ${currentSelectedTask.title}`, projectName);
 
-		architectureButton = canReadTaskArchitecture(core.filesystem, currentSelectedTask)
+		architectureButton = canReadTaskArchitecture(core.fs, currentSelectedTask)
 			? addArchitectureButton(detailPane, handleArchitecture)
 			: undefined;
 		detailActionStrip = createInlineActionStrip({
@@ -1350,8 +1350,8 @@ export async function viewTaskEnhanced(
 	const handleArchitecture = async () => {
 		if (modalOpen || filterPopupOpen || currentFocus === "filters" || noResultsMessage) return;
 		const target = currentFocus === "detail" ? currentSelectedTask : getCurrentShortcutTask();
-		if (!target || !canReadTaskArchitecture(core.filesystem, target)) return;
-		await runWithModalGuard(() => openTaskArchitecture(screen, core.filesystem, target));
+		if (!target || !canReadTaskArchitecture(core.fs, target)) return;
+		await runWithModalGuard(() => openTaskArchitecture(screen, core.fs, target));
 	};
 
 	const handleDiscussion = async (action: "questions" | "comment") => {
@@ -1365,7 +1365,7 @@ export async function viewTaskEnhanced(
 		const returnPane = currentFocus;
 		try {
 			const updated = await runWithModalGuard(async () => {
-				if (targetTask.filePath && dirname(targetTask.filePath) === core.filesystem.draftsDir) {
+				if (targetTask.filePath && dirname(targetTask.filePath) === core.fs.draftsDir) {
 					throw new Error("Task discussion is available after draft promotion.");
 				}
 				return action === "comment"
@@ -1431,7 +1431,7 @@ export async function viewTaskEnhanced(
 					types: configuredTaskTypes,
 					priorities: priorityOrder,
 					persist: async (input) => {
-						const cfg = await core.filesystem.loadConfig();
+						const cfg = await core.fs.loadConfig();
 						return (await core.createTaskFromInput(input, cfg?.autoCommit ?? false)).task;
 					},
 				}),

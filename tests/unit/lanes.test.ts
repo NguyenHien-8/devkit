@@ -19,10 +19,10 @@ const makeTask = (overrides: Partial<Task>): Task => ({
 });
 
 describe("sortTasksForStatus", () => {
-	it("orders mixed timestamp formats by UTC within a status", () => {
+	it("orders UTC timestamps by UTC within a status", () => {
 		const tasks = [
 			makeTask({ id: "task-1", createdDate: "2026-10-19T10:00:00Z" }),
-			makeTask({ id: "task-2", createdDate: "2026-10-19 11:00" }),
+			makeTask({ id: "task-2", createdDate: "2026-10-19T11:00:00Z" }),
 		];
 		expect(sortTasksForStatus(tasks, "Done", ["Done", "Closed"]).map((task) => task.id)).toEqual(["task-1", "task-2"]);
 		expect(sortTasksForStatus(tasks, "Closed", ["Done", "Closed"]).map((task) => task.id)).toEqual([

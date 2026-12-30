@@ -63,9 +63,6 @@ groma:
     - scanner: typescript
       file: engines/groma/src/features/okf/architecture-reader.ts
     - scanner: typescript
-      file: engines/groma/src/features/okf/group-upgrade.ts
-      symbol: upgradeGroupFields
-    - scanner: typescript
       file: engines/groma/src/features/okf/markdown-emitter.ts
     - scanner: typescript
       file: engines/groma/src/features/okf/okf-profile.ts

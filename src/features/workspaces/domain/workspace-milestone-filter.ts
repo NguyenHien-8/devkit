@@ -56,10 +56,7 @@ export async function createWorkspaceMilestoneFilter(
 
 /** Looks the value up in one project. */
 async function lookUpMilestone(value: string, { root, core, tasks }: MilestoneFilterProject) {
-	const [active, archived] = await Promise.all([
-		core.filesystem.listMilestones(),
-		core.filesystem.listArchivedMilestones(),
-	]);
+	const [active, archived] = await Promise.all([core.fs.listMilestones(), core.fs.listArchivedMilestones()]);
 	const milestones = [...active, ...archived];
 	const milestonesWithLinks = milestones.filter((milestone) => milestone.projectMilestones?.length);
 	const resolver = createMilestoneFilterValueResolver(active, archived);

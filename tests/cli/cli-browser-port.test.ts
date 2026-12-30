@@ -77,7 +77,8 @@ async function stopChild(child: BrowserProcess): Promise<void> {
 }
 
 describe("browser command port selection", () => {
-	const oldInstructions = "<!-- DEVKIT GUIDELINES START -->\nOld\n<!-- DEVKIT GUIDELINES END -->\n";
+	const oldInstructions =
+		"<!-- DEVKIT GUIDELINES START -->\n<!-- devkit-instructions-version: 0.0.1 -->\nOld\n<!-- DEVKIT GUIDELINES END -->\n";
 
 	beforeEach(async () => {
 		TEST_DIR = await createTestDirOutsideRepository("test-cli-browser-port");
@@ -136,9 +137,9 @@ describe("browser command port selection", () => {
 		{ saved: "127.0.0.1", override: "localhost.", remote: false },
 	])("serves tasks through the selected host and warns for remote access: %j", async ({ saved, override, remote }) => {
 		const core = new Core(TEST_DIR);
-		const before = await core.filesystem.loadConfig();
+		const before = await core.fs.loadConfig();
 		if (!before) throw new Error("Missing fixture config");
-		await core.filesystem.saveConfig({ ...before, browserHostname: saved });
+		await core.fs.saveConfig({ ...before, browserHostname: saved });
 		const probe = await listenOnEphemeralPort();
 		await closeServer(probe.server);
 		const child = spawn(
@@ -174,7 +175,7 @@ describe("browser command port selection", () => {
 				expect(stderr).not.toContain("INSECURE REMOTE ACCESS");
 			}
 			expect(stderr).not.toContain("\u001b[");
-			const config = await new Core(TEST_DIR).filesystem.loadConfig();
+			const config = await new Core(TEST_DIR).fs.loadConfig();
 			expect(config?.browserHostname).toBe(saved);
 		} finally {
 			await stopChild(child);

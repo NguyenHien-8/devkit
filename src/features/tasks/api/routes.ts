@@ -128,9 +128,9 @@ export function taskRoutes(
 		if (!isValidTaskId(taskId)) return Response.json({ error: `Invalid task ID: ${taskId}` }, { status: 400 });
 		if (isDraftId(taskId)) {
 			try {
-				const draft = (await core.filesystem.loadDraft(taskId)) ?? (await core.filesystem.loadArchivedDraft(taskId));
+				const draft = (await core.fs.loadDraft(taskId)) ?? (await core.fs.loadArchivedDraft(taskId));
 				if (draft) return { task: draft, isDraft: true };
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 				if ((config?.prefixes?.task ?? "").trim().toLowerCase() !== "draft") {
 					return Response.json({ error: `Task ${taskId} not found` }, { status: 404 });
 				}
@@ -168,7 +168,7 @@ export function taskRoutes(
 		await ensureServicesReady();
 		const [detail, resolvedReferences] = await Promise.all([
 			loadTaskDetail(core, task, { includeCrossBranch: true, isDraft }),
-			readTaskReferences(core.filesystem, task.references ?? []),
+			readTaskReferences(core.fs, task.references ?? []),
 		]);
 		return { ...detail, recordState: core.taskRecordState(task), resolvedReferences };
 	}

@@ -59,9 +59,16 @@ export function parseFrontmatter(
 	});
 	// Only record-owned fields opt in: opaque metadata keeps the YAML engine's normal meaning.
 	// In particular, UTC midnight is a timestamp when its source includes a time, not a date-only value.
+	const written = (value: unknown) => (value instanceof Date ? (dateScalars.get(value) ?? value) : value);
 	for (const key of dateFields) {
 		const value = file.data[key];
-		if (value instanceof Date && dateScalars.has(value)) file.data[key] = dateScalars.get(value);
+		if (key === "field_updated_at" && value && typeof value === "object" && !Array.isArray(value)) {
+			file.data[key] = Object.fromEntries(Object.entries(value).map(([field, time]) => [field, written(time)]));
+		} else if (key === "workflow_history" && Array.isArray(value)) {
+			file.data[key] = value.map((entry) =>
+				entry && typeof entry === "object" && "at" in entry ? { ...entry, at: written(entry.at) } : entry,
+			);
+		} else if (value instanceof Date) file.data[key] = written(value);
 	}
 	return { data: file.data, content: file.content };
 }

@@ -1,7 +1,7 @@
 /**
  * How a multi-label filter is combined. Interactive multi-select pickers use "any" so adding a
  * label widens the result set; callers that pass an explicitly typed label list (the CLI
- * `--labels` flag and the MCP `labels` argument) use "all" so every listed label is required.
+ * `--labels` flag) use "all" so every listed label is required.
  */
 export type LabelMatchMode = "any" | "all";
 

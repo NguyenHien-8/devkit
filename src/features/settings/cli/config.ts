@@ -51,7 +51,7 @@ export function registerConfigCommands(program: Command) {
 			try {
 				const cwd = await requireProjectRoot();
 				const core = new Core(cwd);
-				const existingConfig = await core.filesystem.loadConfig();
+				const existingConfig = await core.fs.loadConfig();
 
 				if (!existingConfig) {
 					console.error("No devkit project found. Initialize one first with: devkit init");
@@ -130,7 +130,7 @@ export function registerConfigCommands(program: Command) {
 			try {
 				const cwd = await requireProjectOrSuperprojectRoot();
 				const core = new Core(cwd);
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 
 				if (!config) {
 					console.error("No devkit project found. Initialize one first with: devkit init");
@@ -144,7 +144,7 @@ export function registerConfigCommands(program: Command) {
 					process.exit(1);
 				}
 				const milestoneIds =
-					key === "milestones" ? (await core.filesystem.listMilestones()).map((milestone) => milestone.id) : undefined;
+					key === "milestones" ? (await core.fs.listMilestones()).map((milestone) => milestone.id) : undefined;
 				const values = configReadValues(config, milestoneIds);
 				if (options.json) {
 					printJson(configValueJson(key, values[key]));
@@ -176,7 +176,7 @@ export function registerConfigCommands(program: Command) {
 			try {
 				const cwd = await requireProjectOrSuperprojectRoot();
 				const core = new Core(cwd);
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 
 				if (!config) {
 					console.error("No devkit project found. Initialize one first with: devkit init");
@@ -205,7 +205,7 @@ export function registerConfigCommands(program: Command) {
 				) {
 					throw new Error("Review existing Markdown files first with devkit doc adopt --all.");
 				}
-				await core.filesystem.saveConfig(applied.next);
+				await core.fs.saveConfig(applied.next);
 				console.log(`Set ${key} = ${value}`);
 			} catch (err) {
 				reportCommandFailure("Failed to set config value", err);
@@ -221,14 +221,14 @@ export function registerConfigCommands(program: Command) {
 			try {
 				const cwd = await requireProjectOrSuperprojectRoot();
 				const core = new Core(cwd);
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 
 				if (!config) {
 					console.error("No devkit project found. Initialize one first with: devkit init");
 					process.exit(1);
 				}
 
-				const milestoneIds = (await core.filesystem.listMilestones()).map((milestone) => milestone.id);
+				const milestoneIds = (await core.fs.listMilestones()).map((milestone) => milestone.id);
 				if (options.json) {
 					printJson(configListJson(configReadValues(config, milestoneIds)));
 					return;

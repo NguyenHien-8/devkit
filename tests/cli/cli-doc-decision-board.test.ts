@@ -93,8 +93,8 @@ describe("CLI Integration", () => {
 			},
 			false,
 		);
-		await Bun.write(join(core.filesystem.docsDir, "guides", "README.md"), "# Unmanaged export proof");
-		const assets = join(core.filesystem.docsDir, "..", "assets");
+		await Bun.write(join(core.fs.docsDir, "guides", "README.md"), "# Unmanaged export proof");
+		const assets = join(core.fs.docsDir, "..", "assets");
 		const output = join(TEST_DIR, "public", "devkit");
 		await Bun.write(join(assets, "task.txt"), "task attachment");
 		await Bun.write(join(assets, "guide.txt"), "guide attachment");
@@ -134,7 +134,7 @@ describe("CLI Integration", () => {
 			};
 			await core.createDocument(doc, false);
 
-			const docs = await core.filesystem.listDocuments();
+			const docs = await core.fs.listDocuments();
 			expect(docs).toHaveLength(1);
 			expect(docs[0]?.title).toBe("Guide");
 		});
@@ -147,7 +147,7 @@ describe("CLI Integration", () => {
 			expect(stdout).toContain("Path: devkit/docs/guides/setup/Setup-Guide.md");
 
 			const core = new Core(TEST_DIR);
-			const docs = await core.filesystem.listDocuments();
+			const docs = await core.fs.listDocuments();
 			expect(docs[0]?.path).toBe("guides/setup/Setup-Guide.md");
 		});
 
@@ -191,7 +191,7 @@ describe("CLI Integration", () => {
 
 			await $`bun ${CLI_PATH} doc edit doc-1 --add-label guide --remove-label ops`.cwd(TEST_DIR).quiet();
 
-			const docs = await core.filesystem.listDocuments();
+			const docs = await core.fs.listDocuments();
 			const updated = docs.find((doc) => doc.id === "doc-1");
 			expect(updated?.title).toBe("Install Runbook");
 			expect(updated?.labels).toEqual(["runbook", "guide"]);
@@ -254,7 +254,7 @@ describe("CLI Integration", () => {
 
 			await $`bun ${CLI_PATH} doc edit doc-1 --title "Setup Handbook"`.cwd(TEST_DIR).quiet();
 
-			const docs = await core.filesystem.listDocuments();
+			const docs = await core.fs.listDocuments();
 			const updated = docs.find((doc) => doc.id === "doc-1");
 			expect(updated?.title).toBe("Setup Handbook");
 			expect(updated?.labels).toEqual(["setup", "guide"]);
@@ -308,7 +308,7 @@ describe("CLI Integration", () => {
 				rawContent: "",
 			};
 			await core.createDecision(decision, false);
-			const decisions = await core.filesystem.listDecisions();
+			const decisions = await core.fs.listDecisions();
 			expect(decisions).toHaveLength(1);
 			expect(decisions[0]?.title).toBe("Choose Stack");
 		});
@@ -323,7 +323,7 @@ describe("CLI Integration", () => {
 			expect(stdout.includes("[")).toBe(false);
 
 			const core = new Core(TEST_DIR);
-			const decisions = await core.filesystem.listDecisions();
+			const decisions = await core.fs.listDecisions();
 			expect(decisions).toHaveLength(1);
 			expect(decisions[0]?.title).toBe("Choose Stack");
 		});
@@ -458,10 +458,10 @@ describe("CLI Integration", () => {
 				false,
 			);
 
-			const tasks = await core.filesystem.listTasks();
+			const tasks = await core.fs.listTasks();
 			expect(tasks).toHaveLength(3);
 
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			const statuses = config?.statuses || [];
 			expect(statuses).toEqual(["To Do", "In Progress", "Done"]);
 
@@ -493,10 +493,10 @@ describe("CLI Integration", () => {
 		it("should handle empty project with default statuses", async () => {
 			const core = new Core(TEST_DIR);
 
-			const tasks = await core.filesystem.listTasks();
+			const tasks = await core.fs.listTasks();
 			expect(tasks).toHaveLength(0);
 
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			const statuses = config?.statuses || [];
 
 			const { generateKanbanBoardWithMetadata } = await import("../../src/features/tasks/services/board.ts");
@@ -551,8 +551,8 @@ describe("CLI Integration", () => {
 
 			const { exportKanbanBoardToFile } = await import("../../src/app/index.ts");
 			const outputPath = join(TEST_DIR, "test-export.md");
-			const tasks = await core.filesystem.listTasks();
-			const config = await core.filesystem.loadConfig();
+			const tasks = await core.fs.listTasks();
+			const config = await core.fs.loadConfig();
 			const statuses = config?.statuses || [];
 
 			await exportKanbanBoardToFile(tasks, statuses, outputPath, "TestProject");

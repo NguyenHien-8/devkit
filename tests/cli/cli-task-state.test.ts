@@ -150,7 +150,7 @@ describe("CLI Integration", () => {
 			expect(await core.archiveTask("task-1", false)).toBe(true);
 
 			// Verify task is no longer in tasks directory
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 			expect(task).toBeNull();
 
 			// Verify task exists in archive
@@ -198,7 +198,7 @@ describe("CLI Integration", () => {
 
 			expect(result.exitCode).toBe(0);
 			expect(output).toContain("Archived task TASK-5 (devkit/completed/)");
-			expect(await core.filesystem.loadTask("task-5")).toBeNull();
+			expect(await core.fs.loadTask("task-5")).toBeNull();
 
 			const completedList = await $`bun ${CLI_PATH} task list --completed --plain`.cwd(TEST_DIR).nothrow().quiet();
 			expect(completedList.exitCode).toBe(0);
@@ -243,7 +243,7 @@ describe("CLI Integration", () => {
 				},
 				false,
 			);
-			const before = await Bun.file((await core.filesystem.loadTask("task-3"))?.filePath ?? "").text();
+			const before = await Bun.file((await core.fs.loadTask("task-3"))?.filePath ?? "").text();
 
 			// Whatever follows the name, the answer is the notice: it is not a command with arguments.
 			for (const args of [["task-3"], [], ["task-3", "--plain"], ["--help"]]) {
@@ -253,10 +253,10 @@ describe("CLI Integration", () => {
 				expect(result.stderr.toString()).toBe("devkit task complete was removed. Use devkit task archive <id>.\n");
 				expect(result.stdout.toString()).toBe("");
 			}
-			const task = await core.filesystem.loadTask("task-3");
+			const task = await core.fs.loadTask("task-3");
 			expect(task?.status).toBe("Done");
 			expect(await Bun.file(task?.filePath ?? "").text()).toBe(before);
-			expect(await core.filesystem.listArchivedTasks()).toEqual([]);
+			expect(await core.fs.listArchivedTasks()).toEqual([]);
 
 			const help = await $`bun ${CLI_PATH} task --help`.cwd(TEST_DIR).nothrow().quiet();
 			expect(help.stdout.toString()).toContain("archive <taskId>");
@@ -280,7 +280,7 @@ describe("CLI Integration", () => {
 				false,
 			);
 			expect(await core.archiveTask("task-4", false)).toBe(true);
-			const archivedPath = (await core.filesystem.listArchivedTasks())[0]?.filePath ?? "";
+			const archivedPath = (await core.fs.listArchivedTasks())[0]?.filePath ?? "";
 			const before = await Bun.file(archivedPath).text();
 
 			for (const command of [
@@ -322,7 +322,7 @@ describe("CLI Integration", () => {
 			expect(demotion).not.toBeNull();
 
 			// Verify task is no longer in tasks directory
-			const task = await core.filesystem.loadTask("task-2");
+			const task = await core.fs.loadTask("task-2");
 			expect(task).toBeNull();
 
 			// Verify demoted draft has new draft- ID
@@ -331,7 +331,7 @@ describe("CLI Integration", () => {
 			expect(draftsFiles.some((f) => f.startsWith("draft-"))).toBe(true);
 
 			// Verify draft can be loaded with draft- ID
-			const demotedDraft = await core.filesystem.loadDraft("draft-1");
+			const demotedDraft = await core.fs.loadDraft("draft-1");
 			expect(demotedDraft?.title).toBe("Demote Test Task");
 		});
 
@@ -354,7 +354,7 @@ describe("CLI Integration", () => {
 			expect(promoted).not.toBeNull();
 
 			// Verify draft is no longer in drafts directory
-			const loadedDraft = await core.filesystem.loadDraft(draft.id);
+			const loadedDraft = await core.fs.loadDraft(draft.id);
 			expect(loadedDraft).toBeNull();
 
 			// Verify promoted task has new task- ID
@@ -363,7 +363,7 @@ describe("CLI Integration", () => {
 			expect(tasksFiles.some((f) => f.startsWith("task-"))).toBe(true);
 
 			// Verify task can be loaded with task- ID
-			const promotedTask = await core.filesystem.loadTask("task-1");
+			const promotedTask = await core.fs.loadTask("task-1");
 			expect(promotedTask?.title).toBe("Promote Test Draft");
 		});
 
@@ -405,7 +405,7 @@ describe("CLI Integration", () => {
 			expect(success).toBe(true);
 
 			// Verify draft is no longer in drafts directory
-			const loadedDraft = await core.filesystem.loadDraft(draft.id);
+			const loadedDraft = await core.fs.loadDraft(draft.id);
 			expect(loadedDraft).toBeNull();
 
 			// Verify draft exists in archive
@@ -432,13 +432,13 @@ describe("CLI Integration", () => {
 			const restore = await $`bun ${CLI_PATH} draft restore DRAFT-1`.cwd(TEST_DIR).quiet();
 			expect(restore.exitCode).toBe(0);
 			expect(restore.stdout.toString()).toContain("Restored draft DRAFT-1");
-			expect((await core.filesystem.loadDraft("DRAFT-1"))?.title).toBe(draft.title);
+			expect((await core.fs.loadDraft("DRAFT-1"))?.title).toBe(draft.title);
 
 			await $`bun ${CLI_PATH} draft archive DRAFT-1`.cwd(TEST_DIR).quiet();
 			const del = await $`bun ${CLI_PATH} draft delete DRAFT-1`.cwd(TEST_DIR).quiet();
 			expect(del.exitCode).toBe(0);
 			expect(del.stdout.toString()).toContain("Deleted draft DRAFT-1");
-			expect(await core.filesystem.listArchivedDrafts()).toHaveLength(0);
+			expect(await core.fs.listArchivedDrafts()).toHaveLength(0);
 		});
 
 		it("should handle demoting non-existent task", async () => {
@@ -468,7 +468,7 @@ describe("CLI Integration", () => {
 			expect(await core.archiveTask("task-5", true)).toBe(true); // autoCommit = true
 
 			// Verify operation completed successfully
-			const task = await core.filesystem.loadTask("task-5");
+			const task = await core.fs.loadTask("task-5");
 			expect(task).toBeNull();
 		});
 
@@ -495,7 +495,7 @@ describe("CLI Integration", () => {
 			await core.demoteTask("task-6", false);
 
 			// Find the demoted draft (it will have a new draft- ID)
-			const drafts = await core.filesystem.listDrafts();
+			const drafts = await core.fs.listDrafts();
 			const asDraft = drafts.find((d) => d.title === originalTask.title);
 
 			expect(asDraft?.title).toBe(originalTask.title);
@@ -512,7 +512,7 @@ describe("CLI Integration", () => {
 			await core.promoteDraft(asDraft.id, false);
 
 			// Find the promoted task (it will have a new task- ID)
-			const tasks = await core.filesystem.listTasks();
+			const tasks = await core.fs.listTasks();
 			const backToTask = tasks.find((t) => t.title === originalTask.title);
 
 			expect(backToTask?.title).toBe(originalTask.title);

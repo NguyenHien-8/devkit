@@ -20,10 +20,10 @@ describe("Docs recursive listing and ID generation", () => {
 		await initializeTestProject(core, "Docs Test");
 
 		// Disable remote operations to simulate offline mode
-		const cfg = await core.filesystem.loadConfig();
+		const cfg = await core.fs.loadConfig();
 		if (cfg) {
 			cfg.remoteOperations = false;
-			await core.filesystem.saveConfig(cfg);
+			await core.fs.saveConfig(cfg);
 		}
 	});
 
@@ -33,7 +33,7 @@ describe("Docs recursive listing and ID generation", () => {
 
 	it("opens equal Markdown filenames in different folders and edits only the requested file", async () => {
 		const core = new Core(TEST_DIR);
-		const docs = core.filesystem.docsDir;
+		const docs = core.fs.docsDir;
 		await mkdir(join(docs, "guides"), { recursive: true });
 		const root = join(docs, "README.md");
 		const nested = join(docs, "guides", "README.md");
@@ -63,16 +63,16 @@ describe("Docs recursive listing and ID generation", () => {
 	it.skipIf(isWindows())("opens and edits the exact filename returned on this filesystem", async () => {
 		const core = new Core(TEST_DIR);
 		for (const name of ["Q: Questions.md", "notes\\literal.md"]) {
-			await writeFile(join(core.filesystem.docsDir, name), "# Before\n");
+			await writeFile(join(core.fs.docsDir, name), "# Before\n");
 			expect((await core.getDocument(`./${name}`))?.path).toBe(name);
 			await core.updateDocumentFromInput({ id: `./${name}`, content: "After" }, false);
-			expect(await readFile(join(core.filesystem.docsDir, name), "utf8")).toBe("---\ntitle: Before\n---\nAfter");
+			expect(await readFile(join(core.fs.docsDir, name), "utf8")).toBe("---\ntitle: Before\n---\nAfter");
 		}
 	});
 
 	it("skips hidden files and folders in documents and decisions, also in the archive", async () => {
 		const core = new Core(TEST_DIR);
-		const { docsDir, decisionsDir, archiveDocsDir } = core.filesystem;
+		const { docsDir, decisionsDir, archiveDocsDir } = core.fs;
 		const guide = await core.createDocumentFromInput({ title: "Guide" });
 		const choice = await core.createDecisionFromInput({ title: "Choice" });
 		const guideCopy = await readFile(join(docsDir, "Guide.md"), "utf8");
@@ -109,13 +109,13 @@ describe("Docs recursive listing and ID generation", () => {
 		await expect(core.createDocumentFromInput({ title: "Notes", path: "team/.private" })).rejects.toThrow(message);
 		const guide = await core.createDocumentFromInput({ title: "Guide" });
 		await expect(core.updateDocumentFromInput({ id: guide.id, path: ".private" })).rejects.toThrow(message);
-		expect(await readdir(core.filesystem.docsDir)).toEqual(["Guide.md"]);
+		expect(await readdir(core.fs.docsDir)).toEqual(["Guide.md"]);
 	});
 
 	it("shows a Markdown file that starts with a horizontal rule", async () => {
 		const core = new Core(TEST_DIR);
 		const body = "---\n# Notes\n\n- First\n\nMore.\n";
-		await writeFile(join(core.filesystem.docsDir, "rules.md"), body);
+		await writeFile(join(core.fs.docsDir, "rules.md"), body);
 		const document = await core.getDocument("./rules.md");
 		expect(document?.title).toBe("Notes");
 		expect(document?.rawContent).toBe(body);
@@ -123,7 +123,7 @@ describe("Docs recursive listing and ID generation", () => {
 
 	it("keeps Markdown between thematic breaks in the body when reading, editing and adding a title", async () => {
 		const core = new Core(TEST_DIR);
-		const file = join(core.filesystem.docsDir, "rules.md");
+		const file = join(core.fs.docsDir, "rules.md");
 		const selector = "./rules.md";
 		const body = "---\n# Notes\n\nTwo paragraphs.\n\n---\nMore.\n";
 		await writeFile(file, body);
@@ -141,7 +141,7 @@ describe("Docs recursive listing and ID generation", () => {
 
 	it("adds only a title header to an ordinary file and keeps its path searchable", async () => {
 		const core = new Core(TEST_DIR);
-		const file = join(core.filesystem.docsDir, "Migration guide.md");
+		const file = join(core.fs.docsDir, "Migration guide.md");
 		const body = "\r\nNo heading.  \r\n";
 		await writeFile(file, body);
 		try {
@@ -164,7 +164,7 @@ describe("Docs recursive listing and ID generation", () => {
 
 	it("keeps a pasted Markdown body containing a YAML example separate from document metadata", async () => {
 		const core = new Core(TEST_DIR);
-		await writeFile(join(core.filesystem.docsDir, "example.md"), "# Example\n");
+		await writeFile(join(core.fs.docsDir, "example.md"), "# Example\n");
 		const body = "---\nid: doc-9\n---\nExample\n";
 		const saved = await core.updateDocumentFromInput({ id: "./example.md", content: body }, false);
 		expect(saved.kind).toBe("file");
@@ -174,7 +174,7 @@ describe("Docs recursive listing and ID generation", () => {
 
 	it("keeps a managed ID addressable when it is also another document's filename", async () => {
 		const core = new Core(TEST_DIR);
-		const docs = core.filesystem.docsDir;
+		const docs = core.fs.docsDir;
 		await writeFile(join(docs, "managed.md"), "---\nid: doc-release.md\ntitle: Managed\n---\nManaged body\n");
 		await writeFile(join(docs, "doc-release.md"), "# Ordinary\n");
 		try {
@@ -223,7 +223,7 @@ describe("Docs recursive listing and ID generation", () => {
 		);
 
 		// List should include all 3 documents
-		const docs = await core.filesystem.listDocuments();
+		const docs = await core.fs.listDocuments();
 		const docIds = docs.map((d) => d.id);
 		expect(docIds).toContain("doc-1");
 		expect(docIds).toContain("doc-2");
@@ -243,7 +243,7 @@ describe("Docs recursive listing and ID generation", () => {
 		);
 
 		// Verify doc-4 exists
-		const allDocs = await core.filesystem.listDocuments();
+		const allDocs = await core.fs.listDocuments();
 		const hasDoc4 = allDocs.some((d) => d.id === "doc-4");
 		expect(hasDoc4).toBe(true);
 		expect(allDocs.length).toBe(4);
@@ -257,7 +257,7 @@ describe("Docs recursive listing and ID generation", () => {
 
 		// Documents created before the id was added to the filename are stored as `<Title>.md`.
 		await writeFile(
-			join(core.filesystem.docsDir, "API-Guidelines.md"),
+			join(core.fs.docsDir, "API-Guidelines.md"),
 			`---
 id: doc-1
 title: API Guidelines
@@ -274,7 +274,7 @@ Legacy title-only body
 			"guides/api",
 		);
 
-		const docs = await core.filesystem.listDocuments();
+		const docs = await core.fs.listDocuments();
 		expect(docs.map((doc) => doc.path).sort()).toEqual(["API-Guidelines.md", "guides/api/Nested.md"]);
 
 		expect(await core.getDocumentViewText("doc-1")).toContain("Legacy title-only body");
@@ -286,7 +286,7 @@ Legacy title-only body
 		await $`git add -f devkit/config.yml`.cwd(TEST_DIR).quiet();
 		await $`git commit -m "Initial project"`.cwd(TEST_DIR).quiet();
 		const core = new Core(TEST_DIR);
-		const docsDir = core.filesystem.docsDir;
+		const docsDir = core.fs.docsDir;
 		const externalDocsDir = join(TEST_DIR, "external-docs");
 		const linkedDir = join(docsDir, "external");
 
@@ -306,7 +306,7 @@ External content
 
 		await symlink(externalDocsDir, linkedDir);
 
-		const docs = await core.filesystem.listDocuments();
+		const docs = await core.fs.listDocuments();
 		expect(docs.some((doc) => doc.id === "doc-99")).toBe(true);
 		expect((await core.createDocumentFromInput({ title: "Next document" })).id).toBe("doc-100");
 	});
@@ -316,8 +316,8 @@ External content
 		const shared = join(TEST_DIR, ".shared-docs");
 		await mkdir(shared);
 		await writeFile(join(shared, "Guide.md"), "# Shared guide\n");
-		await mkdir(core.filesystem.docsDir, { recursive: true });
-		await symlink(shared, join(core.filesystem.docsDir, "shared"));
+		await mkdir(core.fs.docsDir, { recursive: true });
+		await symlink(shared, join(core.fs.docsDir, "shared"));
 		expect((await core.getDocument("./shared/Guide.md"))?.title).toBe("Shared guide");
 	});
 });

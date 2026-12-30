@@ -28,7 +28,7 @@ export function searchRoutes(core: Core, liveBoard: () => Promise<Response>) {
 			};
 			const types = parseSearchTypes(options);
 			if (!types.length) return Response.json({ error: "type must be task, document, or decision" }, { status: 400 });
-			const query = searchQueryForBrowser(options, await core.filesystem.loadConfig(), types);
+			const query = searchQueryForBrowser(options, await core.fs.loadConfig(), types);
 			const results = await runSearchQuery(core, params.get("query") ?? undefined, query, {
 				includeReadiness: params.get("includeReadiness") === "true",
 				refreshCrossBranch: true,

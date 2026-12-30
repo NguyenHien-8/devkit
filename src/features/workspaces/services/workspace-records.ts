@@ -116,10 +116,9 @@ export async function promoteWorkspaceDecision(
 					`Finish promoting ${taskId} Q${index} to its project decision before moving ${source.id} to the workspace.`,
 				);
 		}
-		const referring = [
-			...(await project.fs.listDecisions()),
-			...(await project.filesystem.listArchivedDecisions()),
-		].find((decision) => decision.supersededBy && decisionIdsEqual(decision.supersededBy, decisionId));
+		const referring = [...(await project.fs.listDecisions()), ...(await project.fs.listArchivedDecisions())].find(
+			(decision) => decision.supersededBy && decisionIdsEqual(decision.supersededBy, decisionId),
+		);
 		if (referring)
 			throw new RecordRefusedError(
 				`Project decision ${referring.id} names ${decisionId} as its replacement. ${referring.archived ? "Restore the archived decision, then clear or change" : "Clear or change"} its superseded_by before moving ${decisionId}.`,
@@ -139,7 +138,7 @@ export async function promoteWorkspaceDecision(
 		const pending = receipts[0];
 		if (!source && !pending) throw new RecordRefusedError(`No active decision ${decisionId} in ${projectId}.`);
 		const id = pending?.id ?? (await workspace.generateNextId(EntityType.Decision));
-		return await workspace.filesystem.withContentRecordLock("decision", id, async () => {
+		return await workspace.fs.withContentRecordLock("decision", id, async () => {
 			const move = await prepareRecordMove({
 				from: project,
 				to: workspace,
@@ -147,16 +146,9 @@ export async function promoteWorkspaceDecision(
 				source: promotionSource(source, pending, decisionId),
 				newId: id,
 			});
-			const moved = await project.filesystem.moveDecisionToWorkspace(
-				source,
-				workspace.filesystem,
-				id,
-				entry.id,
-				move.links,
-				pending,
-			);
+			const moved = await project.fs.moveDecisionToWorkspace(source, workspace.fs, id, entry.id, move.links, pending);
 			if (commitRemoval && moved.pendingPromotion) {
-				const oldPath = project.filesystem.contentRecordFilePath("decision", {
+				const oldPath = project.fs.contentRecordFilePath("decision", {
 					...moved,
 					path: moved.pendingPromotion.sourceFile,
 				});
@@ -174,7 +166,7 @@ export async function promoteWorkspaceDecision(
 					);
 				}
 			}
-			const finished = await workspace.filesystem.finishDecisionPromotion(moved);
+			const finished = await workspace.fs.finishDecisionPromotion(moved);
 			if (await workspace.shouldAutoCommit()) {
 				await commitAddedRecordPaths(
 					workspace,
@@ -220,10 +212,9 @@ export async function demoteWorkspaceDecision(
 				`Workspace decision ${source.id} names ${source.supersededBy} as its replacement. Clear its link with devkit decision edit ${source.id} --superseded-by "" before demoting.`,
 			);
 		}
-		const referring = [
-			...(await workspace.fs.listDecisions()),
-			...(await workspace.filesystem.listArchivedDecisions()),
-		].find((decision) => decision.supersededBy && decisionIdsEqual(decision.supersededBy, decisionId));
+		const referring = [...(await workspace.fs.listDecisions()), ...(await workspace.fs.listArchivedDecisions())].find(
+			(decision) => decision.supersededBy && decisionIdsEqual(decision.supersededBy, decisionId),
+		);
 		if (referring) {
 			throw new RecordRefusedError(
 				`Workspace decision ${referring.id} names ${decisionId} as its replacement. Clear or change its superseded_by before demoting ${decisionId}.`,
@@ -241,15 +232,10 @@ export async function demoteWorkspaceDecision(
 			source.sourceProject === entry.id ? source.sourceDecisionId : undefined,
 		);
 
-		return await project.filesystem.withContentRecordLock("decision", destId, async () => {
-			const workspaceOldPath = workspace.filesystem.contentRecordFilePath("decision", source);
+		return await project.fs.withContentRecordLock("decision", destId, async () => {
+			const workspaceOldPath = workspace.fs.contentRecordFilePath("decision", source);
 			const move = await prepareRecordMove({ from: workspace, to: project, kind: "decision", source, newId: destId });
-			const moved = await workspace.filesystem.moveDecisionFromWorkspace(
-				source,
-				project.filesystem,
-				destId,
-				move.links,
-			);
+			const moved = await workspace.fs.moveDecisionFromWorkspace(source, project.fs, destId, move.links);
 			if (commitWorkspaceRemoval) {
 				await commitRemovedRecordPaths(
 					workspace,
@@ -259,7 +245,7 @@ export async function demoteWorkspaceDecision(
 				);
 			}
 			if (commitProjectAddition) {
-				const projectNewPath = project.filesystem.contentRecordFilePath("decision", moved);
+				const projectNewPath = project.fs.contentRecordFilePath("decision", moved);
 				await commitAddedRecordPaths(
 					project,
 					[projectNewPath, ...move.changedPaths(project)],
@@ -291,9 +277,9 @@ async function copyReferencedAssetsToDestination(
 		return { copiedSourceFiles, destAssetPaths, renamedAssets };
 	}
 
-	const sourceAssetsDir = await assetSourceRoot(sourceCore.filesystem.devkitDir);
+	const sourceAssetsDir = await assetSourceRoot(sourceCore.fs.devkitDir);
 	if (!sourceAssetsDir) return { copiedSourceFiles, destAssetPaths, renamedAssets };
-	const destAssetsDir = join(destCore.filesystem.devkitDir, "assets");
+	const destAssetsDir = join(destCore.fs.devkitDir, "assets");
 	for (const filename of filenames) {
 		const sourcePath = join(sourceAssetsDir, filename);
 		const resolved = await sourceAsset(sourceAssetsDir, filename);
@@ -323,12 +309,12 @@ async function cleanupExclusivelyMovedAssets(
 ): Promise<string[]> {
 	if (copiedSourceFiles.size === 0) return [];
 	const [tasks, archivedTasks, drafts, docs, decisions, archivedDecisions] = await Promise.all([
-		sourceCore.filesystem.listTasks(),
-		sourceCore.filesystem.listArchivedTasks(),
-		sourceCore.filesystem.listDrafts(),
-		sourceCore.filesystem.listStoredDocuments(),
-		sourceCore.filesystem.listDecisions(),
-		sourceCore.filesystem.listArchivedDecisions(),
+		sourceCore.fs.listTasks(),
+		sourceCore.fs.listArchivedTasks(),
+		sourceCore.fs.listDrafts(),
+		sourceCore.fs.listStoredDocuments(),
+		sourceCore.fs.listDecisions(),
+		sourceCore.fs.listArchivedDecisions(),
 	]);
 
 	const stillReferenced = new Set<string>();
@@ -354,7 +340,7 @@ async function cleanupExclusivelyMovedAssets(
 	}
 
 	const removedPaths: string[] = [];
-	const root = await assetSourceRoot(sourceCore.filesystem.devkitDir);
+	const root = await assetSourceRoot(sourceCore.fs.devkitDir);
 	if (!root) return removedPaths;
 	for (const [filename, sourcePath] of copiedSourceFiles) {
 		if (stillReferenced.has(filename) || join(root, filename) !== sourcePath) continue;
@@ -370,17 +356,17 @@ async function cleanupExclusivelyMovedAssets(
 
 async function commitRemovedRecordPaths(core: Core, paths: string[], message: string, linked: string[]): Promise<void> {
 	for (const path of paths) {
-		if ((await core.gitOps.getIndexEntries(path)).length > 0) {
-			await core.gitOps.addFile(path);
+		if ((await core.git.getIndexEntries(path)).length > 0) {
+			await core.git.addFile(path);
 		}
 	}
-	if (linked.length) await core.gitOps.addFiles(linked);
-	await core.gitOps.commitFiles(message, [...paths, ...linked]);
+	if (linked.length) await core.git.addFiles(linked);
+	await core.git.commitFiles(message, [...paths, ...linked]);
 }
 
 async function commitAddedRecordPaths(core: Core, paths: string[], message: string): Promise<void> {
-	await core.gitOps.addFiles(paths);
-	await core.gitOps.commitFiles(message, paths);
+	await core.git.addFiles(paths);
+	await core.git.commitFiles(message, paths);
 }
 
 async function executeLockedDocumentPromotion(params: {
@@ -418,18 +404,11 @@ async function executeLockedDocumentPromotion(params: {
 		},
 		rewriteBody,
 	);
-	const moved = await project.filesystem.moveDocumentToWorkspace(
-		source,
-		workspace.filesystem,
-		id,
-		projectId,
-		move.links,
-		pending,
-	);
+	const moved = await project.fs.moveDocumentToWorkspace(source, workspace.fs, id, projectId, move.links, pending);
 	const removedAssets = await cleanupExclusivelyMovedAssets(project, assetTransfer.copiedSourceFiles);
 
 	if (commitProjectRemoval && moved.pendingPromotion) {
-		const oldPath = project.filesystem.contentRecordFilePath("document", {
+		const oldPath = project.fs.contentRecordFilePath("document", {
 			...moved,
 			path: moved.pendingPromotion.sourceFile,
 		});
@@ -448,9 +427,9 @@ async function executeLockedDocumentPromotion(params: {
 		}
 	}
 
-	const finished = await workspace.filesystem.finishDocumentPromotion(moved);
+	const finished = await workspace.fs.finishDocumentPromotion(moved);
 	if (commitWorkspaceAddition) {
-		const workspaceNewPath = workspace.filesystem.contentRecordFilePath("document", finished);
+		const workspaceNewPath = workspace.fs.contentRecordFilePath("document", finished);
 		await commitAddedRecordPaths(
 			workspace,
 			[workspaceNewPath, ...assetTransfer.destAssetPaths, ...move.changedPaths(workspace)],
@@ -504,7 +483,7 @@ export async function promoteWorkspaceDocument(
 			throw new RecordRefusedError(`No active document ${docId} in ${projectId}.`);
 		}
 		const id = pending?.id ?? (await workspace.generateNextId(EntityType.Document));
-		return await workspace.filesystem.withContentRecordLock("document", id, () =>
+		return await workspace.fs.withContentRecordLock("document", id, () =>
 			executeLockedDocumentPromotion({
 				project,
 				workspace,
@@ -566,8 +545,8 @@ export async function demoteWorkspaceDocument(
 			source.sourceProject === entry.id ? source.sourceDocumentId : undefined,
 		);
 
-		return await project.filesystem.withContentRecordLock("document", destId, async () => {
-			const workspaceOldPath = workspace.filesystem.contentRecordFilePath("document", source);
+		return await project.fs.withContentRecordLock("document", destId, async () => {
+			const workspaceOldPath = workspace.fs.contentRecordFilePath("document", source);
 			const assetTransfer = await copyReferencedAssetsToDestination(workspace, project, source.rawContent);
 			const rewriteBody =
 				assetTransfer.renamedAssets.size > 0
@@ -578,12 +557,7 @@ export async function demoteWorkspaceDocument(
 				{ from: workspace, to: project, kind: "document", source, newId: destId },
 				rewriteBody,
 			);
-			const moved = await workspace.filesystem.moveDocumentFromWorkspace(
-				source,
-				project.filesystem,
-				destId,
-				move.links,
-			);
+			const moved = await workspace.fs.moveDocumentFromWorkspace(source, project.fs, destId, move.links);
 			const removedAssets = await cleanupExclusivelyMovedAssets(workspace, assetTransfer.copiedSourceFiles);
 
 			if (commitWorkspaceRemoval) {
@@ -595,7 +569,7 @@ export async function demoteWorkspaceDocument(
 				);
 			}
 			if (commitProjectAddition) {
-				const projectNewPath = project.filesystem.contentRecordFilePath("document", moved);
+				const projectNewPath = project.fs.contentRecordFilePath("document", moved);
 				await commitAddedRecordPaths(
 					project,
 					[projectNewPath, ...assetTransfer.destAssetPaths, ...move.changedPaths(project)],

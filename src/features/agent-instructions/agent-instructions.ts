@@ -19,17 +19,8 @@ const MARKERS = {
 	end: "<!-- DEVKIT GUIDELINES END -->",
 } as const;
 
-/**
- * DevKit 1.16.0 to 1.57.4 wrote a block with these markers when a project was set up for its MCP server.
- * 2.0 has no MCP server, so that block sends agents to tools that no longer exist.
- */
-const RETIRED_MCP_MARKERS = {
-	start: "<!-- DEVKIT MCP GUIDELINES START -->",
-	end: "<!-- DEVKIT MCP GUIDELINES END -->",
-} as const;
-
 function hasDevKitGuidelines(content: string): boolean {
-	return [MARKERS, RETIRED_MCP_MARKERS].some(({ start }) => new RegExp(`^${RegExp.escape(start)}$`, "m").test(content));
+	return new RegExp(`^${RegExp.escape(MARKERS.start)}$`, "m").test(content);
 }
 
 const managedAgentInstructions = `${MARKERS.start}
@@ -37,15 +28,11 @@ const managedAgentInstructions = `${MARKERS.start}
 ${CLI_AGENT_NUDGE}
 ${MARKERS.end}`;
 
-/**
- * Finds whole blocks. A block counts only when its start and end markers each stand on their own line, so marker
- * names quoted in prose stay text. The line break after the end marker is captured, so a removed block takes it along.
- */
-function wholeBlockPattern(markers: { start: string; end: string }): RegExp {
-	return new RegExp(`^${RegExp.escape(markers.start)}$.*?^${RegExp.escape(markers.end)}$(\\r?\\n)?`, "gms");
-}
-
-const managedBlockPattern = wholeBlockPattern(MARKERS);
+// Markers must stand alone. Preserve quoted examples and the original final line break.
+const managedBlockPattern = new RegExp(
+	`^${RegExp.escape(MARKERS.start)}$.*?^${RegExp.escape(MARKERS.end)}$(\\r?\\n)?`,
+	"gms",
+);
 
 /** Returns `lfText` with CRLF line endings when `sample` uses them, so a file keeps its line endings. */
 function withLineEndingsOf(sample: string, lfText: string): string {
@@ -61,27 +48,9 @@ function refreshManagedBlock(block: string, lineBreak = ""): string {
 	// Preserve incomplete blocks, malformed version lines and local edits to current or newer instructions.
 	if (block.includes(MARKERS.start, 1)) return block;
 	const version = block.match(/<!-- devkit-instructions-version: (\d+\.\d+\.\d+) -->/)?.[1];
-	if (!version && block.includes("devkit-instructions-version")) return block;
-	if (version && Bun.semver.order(version, CLI_AGENT_NUDGE_VERSION) >= 0) {
-		// Native 2.0.0 and 2.0.1 builds rendered the template as HTML under the same version.
-		// Only replace that exact generated block, including its markers, to preserve team edits.
-		if (version !== "2.0.0" || !block.includes("<h2>")) return block;
-		const html = managedAgentInstructions.replace(CLI_AGENT_NUDGE, Bun.markdown.html(CLI_AGENT_NUDGE).trim());
-		if (block !== withLineEndingsOf(block, html) + lineBreak) return block;
-	}
+	if (!version) return block;
+	if (Bun.semver.order(version, CLI_AGENT_NUDGE_VERSION) >= 0) return block;
 	return currentBlockReplacing(block, lineBreak);
-}
-
-/** Convert the old MCP section in place unless a CLI section already covers it. */
-function refreshExistingBlocks(content: string): string {
-	let hasCliBlock = content.match(managedBlockPattern) !== null;
-	const refreshed = content.replace(managedBlockPattern, refreshManagedBlock);
-	return refreshed.replace(wholeBlockPattern(RETIRED_MCP_MARKERS), (block: string, lineBreak = "") => {
-		if (block.includes(RETIRED_MCP_MARKERS.start, 1)) return block;
-		if (hasCliBlock) return "";
-		hasCliBlock = true;
-		return currentBlockReplacing(block, lineBreak);
-	});
 }
 
 /** Only offer installation where a section is missing. Claude Code uses CLAUDE.md when present. */
@@ -114,7 +83,7 @@ function updateInstructionFile(filePath: string, install: boolean): AgentInstruc
 		return "updated";
 	}
 
-	const updated = refreshExistingBlocks(content);
+	const updated = content.replace(managedBlockPattern, refreshManagedBlock);
 	if (updated === content) return "unchanged";
 	writeFileSync(filePath, updated);
 	return "updated";

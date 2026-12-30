@@ -218,7 +218,7 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 	let theme = getTuiTheme();
 	const keys = createScopedKeyBinder(ctx.screen, ctx.isOverlayOpen);
 
-	let config: DevKitConfig = (await ctx.core.filesystem.loadConfig()) ?? {
+	let config: DevKitConfig = (await ctx.core.fs.loadConfig()) ?? {
 		projectName: "DevKit",
 		statuses: ["To Do", "In Progress", "Done"],
 		labels: [],
@@ -337,7 +337,7 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 		pills.push({ id: "open-cfg", shortcut: "E", label: "config.yml", onPress: () => void openConfigInEditor() });
 		actionStrip.update(pills);
 
-		summaryView.setMarkdown(formatSummaryMarkdown(config, ctx.core.filesystem.configFilePath, selected, theme));
+		summaryView.setMarkdown(formatSummaryMarkdown(config, ctx.core.fs.configFilePath, selected, theme));
 		ctx.screen.render();
 	};
 
@@ -357,8 +357,8 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 
 	const persistConfig = async (next: DevKitConfig, message: string) => {
 		const idx = settingsList.selected ?? 0;
-		await ctx.core.filesystem.saveConfig(next);
-		config = (await ctx.core.filesystem.loadConfig()) ?? next;
+		await ctx.core.fs.saveConfig(next);
+		config = (await ctx.core.fs.loadConfig()) ?? next;
 		ctx.onConfigChanged?.(config);
 		ctx.onDataChanged?.();
 		rebuildRows(idx);
@@ -395,8 +395,8 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 	const openConfigInEditor = () =>
 		runModal(async () => {
 			const idx = settingsList.selected ?? 0;
-			const ok = await ctx.core.openEditor(ctx.core.filesystem.configFilePath, ctx.screen);
-			const reloaded = await ctx.core.filesystem.loadConfig();
+			const ok = await ctx.core.openEditor(ctx.core.fs.configFilePath, ctx.screen);
+			const reloaded = await ctx.core.fs.loadConfig();
 			if (reloaded) {
 				config = reloaded;
 				ctx.onConfigChanged?.(config);

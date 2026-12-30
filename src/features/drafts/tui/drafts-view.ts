@@ -120,8 +120,8 @@ export async function mountDraftsTab(
 
 	const reload = async () => {
 		const [config, rawDrafts] = await Promise.all([
-			ctx.core.filesystem.loadConfig(),
-			showArchived ? ctx.core.filesystem.listArchivedDrafts() : ctx.core.filesystem.listDrafts(),
+			ctx.core.fs.loadConfig(),
+			showArchived ? ctx.core.fs.listArchivedDrafts() : ctx.core.fs.listDrafts(),
 		]);
 		statuses = config?.statuses ?? ["To Do", "In Progress", "Done"];
 		priorities = config?.priorities;
@@ -175,7 +175,7 @@ export async function mountDraftsTab(
 				types,
 				priorities,
 				persist: async (input) => {
-					const cfg = await ctx.core.filesystem.loadConfig();
+					const cfg = await ctx.core.fs.loadConfig();
 					return (await ctx.core.createTaskFromInput({ ...input, status: "Draft" }, cfg?.autoCommit ?? false)).task;
 				},
 			});

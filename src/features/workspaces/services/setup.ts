@@ -15,7 +15,6 @@ import { readWorkspaceProjects, type WorkspaceProject } from "../../../infrastru
 import {
 	changeRegistration,
 	createExternal,
-	discoverRepositories,
 	registerProject,
 	repository,
 	type Selection,
@@ -151,17 +150,6 @@ export async function managementOptions(access: SetupAccess, root?: string) {
 		detached,
 		problem,
 	};
-}
-
-// Preserve the original explicit setup endpoint for existing clients.
-export async function setupOptions(access: SetupAccess) {
-	const info = await managementOptions(access);
-	const members: Record<string, unknown> = Object.create(null);
-	for (const folder of info.workspaces) {
-		const state = await managementOptions(access, join(info.storage, folder));
-		members[folder] = state.members.map((p) => ({ id: p.id, name: p.name ?? p.id, offline: !!p.sourceUnavailable }));
-	}
-	return { ...info, members, repositories: await discoverRepositories(access.sources) };
 }
 
 function workspacePath(storage: string, folder: string) {

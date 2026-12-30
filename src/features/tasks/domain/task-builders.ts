@@ -8,7 +8,7 @@ import { AmbiguousTaskIdError, canonicalTaskId, taskIdsEqual } from "./task-path
 
 /**
  * Shared utilities for building tasks and validating dependencies
- * Used by both CLI and MCP to ensure consistent behavior
+ * Used by CLI commands to ensure consistent behavior
  */
 
 /**
@@ -77,7 +77,7 @@ export async function validateDependencies(
 		return { valid, invalid };
 	}
 	const view = snapshot ?? (await core.readDependencySnapshot());
-	const corpus = { tasks: view.activeTasks, archived: view.archivedTasks, drafts: await core.filesystem.listDrafts() };
+	const corpus = { tasks: view.activeTasks, archived: view.archivedTasks, drafts: await core.fs.listDrafts() };
 	const known = [...corpus.tasks, ...corpus.drafts, ...corpus.archived];
 	for (const dependency of dependencies) {
 		const resolved = resolveUniqueDependency(
@@ -149,8 +149,8 @@ interface DependencyCorpus {
 async function loadDependencyCorpus(core: Core): Promise<DependencyCorpus> {
 	const [tasks, drafts, archived] = await Promise.all([
 		core.queryTasks({ includeCrossBranch: false }),
-		core.filesystem.listDrafts(),
-		core.filesystem.listArchivedTasks(),
+		core.fs.listDrafts(),
+		core.fs.listArchivedTasks(),
 	]);
 	return { tasks, drafts, archived };
 }
@@ -209,7 +209,7 @@ export async function findDependencyDefects(core: Core): Promise<DependencyDefec
 }
 
 /**
- * Process acceptance criteria options from CLI/MCP arguments
+ * Process acceptance criteria options from CLI arguments
  * Handles both --ac and --acceptance-criteria options
  */
 export function processAcceptanceCriteriaOptions(options: {

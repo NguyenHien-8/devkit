@@ -51,7 +51,7 @@ async function createProject(folder: string, name: string, options: { projects?:
 
 async function addTasks(folder: string, milestone: string, statuses: string[]) {
 	const core = new Core(join(root, folder));
-	const files = core.filesystem;
+	const files = core.fs;
 	const id = requireMilestoneId(milestone, await files.listMilestones(), await files.listArchivedMilestones());
 	// These projects only append fixture tasks. No branch scan or ID allocation is needed per row.
 	let number = (await files.listTasks()).length;
@@ -75,7 +75,7 @@ async function addTasks(folder: string, milestone: string, statuses: string[]) {
 // Seed the starting graph in one commit. The commands under test still commit each project separately.
 async function seedRelease(projects: string[], shopProjects: string[] = [], dueDate?: string, title = "Release 1.0") {
 	const create = async (folder: string, links: string[] = []) => {
-		const files = new Core(join(root, folder)).filesystem;
+		const files = new Core(join(root, folder)).fs;
 		return files.createMilestoneFile("m-0", title, undefined, dueDate, links);
 	};
 	const shopLinks = [];
@@ -119,7 +119,7 @@ async function linesOf(...args: string[]): Promise<string[]> {
 }
 
 async function milestoneTitles(folder: string): Promise<string[]> {
-	const milestones = await new Core(join(root, folder)).filesystem.listMilestones();
+	const milestones = await new Core(join(root, folder)).fs.listMilestones();
 	return milestones.map(({ id, title, dueDate }) => [id, title, dueDate].filter(Boolean).join(" "));
 }
 
@@ -154,7 +154,7 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("links a milestone in each project, also through a nested workspace, and counts each task once", async () => {
-		const billing = new Core(join(root, "billing")).filesystem;
+		const billing = new Core(join(root, "billing")).fs;
 		await billing.createMilestoneFile("m-0", "Release 1.0", undefined, "2027-01-20");
 		await billing.createMilestoneFile("m-1", "Invoices");
 		await $`git add . && git commit -q -m "Billing milestones"`.cwd(root);
@@ -571,7 +571,7 @@ describe("milestones of a workspace", () => {
 				{ title: `Work ${milestone}`, status: milestone === "0" ? "Done" : "To Do" },
 				false,
 			);
-			await web.filesystem.saveTask({ ...task, milestone });
+			await web.fs.saveTask({ ...task, milestone });
 		}
 
 		const listed = await linesOf("milestone", "list", "--plain");
@@ -587,7 +587,7 @@ describe("milestones of a workspace", () => {
 		await addTasks("billing", "Release 2.0", ["To Do"]);
 		const web = new Core(join(platform, "web"));
 		const { task } = await web.createTaskFromInput({ title: "Old value" }, false);
-		await web.filesystem.saveTask({ ...task, milestone: "Release 1.0" });
+		await web.fs.saveTask({ ...task, milestone: "Release 1.0" });
 		expect(await linesOf("task", "list", "-m", "Release 1.0", "--plain")).toEqual(["[web] TASK-1 - Old value (To Do)"]);
 	});
 
@@ -655,7 +655,7 @@ describe("milestones of a workspace", () => {
 		expect((await shop.archiveMilestone("Release 2.0", false)).success).toBe(true);
 		await commitFixture();
 		await milestonesOf("platform").editMilestone({ ...edit, linkedProjects: ["shop", "billing", "shop/pay"] });
-		const [release] = await new Core(platform).filesystem.listMilestones();
+		const [release] = await new Core(platform).fs.listMilestones();
 		expect(release).toMatchObject({ title: "Release 2.0", dueDate: "2027-03-01" });
 		expect(release?.projectMilestones).toEqual([
 			expect.stringMatching(/^shop::m-0#[^#]+$/),
@@ -671,7 +671,7 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("links the projects that a browser page of a nested workspace names", async () => {
-		const billing = new Core(join(root, "billing")).filesystem;
+		const billing = new Core(join(root, "billing")).fs;
 		for (const id of ["m-0", "m-1"]) await billing.createMilestoneFile(id, "Release 3.0");
 		const file = join(platform, "devkit", "config.yml");
 		const server = new DevKitServer({ root: platform, file, projects: await readWorkspaceProjects(platform) });
@@ -712,7 +712,7 @@ describe("milestones of a workspace", () => {
 			const edit = { title: "Release 2.0", linkedProjects: [pay] };
 			const edited = await send("PUT", "/projects/shop/api/milestones/m-0", edit);
 			expect(edited.status, await edited.text()).toBe(200);
-			const [shopRelease] = await new Core(join(platform, "shop")).filesystem.listMilestones();
+			const [shopRelease] = await new Core(join(platform, "shop")).fs.listMilestones();
 			expect(shopRelease).toMatchObject({
 				title: "Release 2.0",
 				projectMilestones: [expect.stringMatching(/^pay::m-0#[^#]+$/)],
@@ -729,7 +729,7 @@ describe("milestones of a workspace", () => {
 			const renamed = { title: "Release 2.1", linkedProjects };
 			const response = await send("PUT", "/projects/shop/api/milestones/m-0", renamed);
 			expect(response.status, await response.text()).toBe(200);
-			const [renamedRelease] = await new Core(join(platform, "shop")).filesystem.listMilestones();
+			const [renamedRelease] = await new Core(join(platform, "shop")).fs.listMilestones();
 			expect(renamedRelease).toMatchObject({ title: "Release 2.1", projectMilestones: shopRelease?.projectMilestones });
 
 			const inBilling = { title: "Release 3.0", linkedProjects: [join(root, "billing")] };
@@ -760,10 +760,10 @@ describe("milestones of a workspace", () => {
 	});
 
 	it("refuses a link before anything is written", async () => {
-		const owner = new Core(platform).filesystem;
+		const owner = new Core(platform).fs;
 		await owner.createMilestoneFile("m-0", "Release 1.0");
 		await owner.createMilestoneFile("m-1", "m-7");
-		const billing = new Core(join(root, "billing")).filesystem;
+		const billing = new Core(join(root, "billing")).fs;
 		await billing.createMilestoneFile("m-0", "Release 1.0");
 		await billing.createMilestoneFile("m-1", "Release 1.0");
 		await mkdir(join(platform, "shop", "devkit", "milestones"), { recursive: true });

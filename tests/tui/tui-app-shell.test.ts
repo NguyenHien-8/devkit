@@ -342,7 +342,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 
 	it("shows the whole decision when its author added text outside the managed sections", async () => {
 		await writeFile(
-			join(core.filesystem.decisionsDir, "Return-dates.md"),
+			join(core.fs.decisionsDir, "Return-dates.md"),
 			[
 				"---",
 				"id: decision-1",
@@ -387,9 +387,9 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		const recent = await core.createDecisionFromInput({ title: "Recent rule", decision: "Recent text." });
 		const [, year, month, day, time] = recent.date.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/) ?? [];
 		if (!time) throw new Error(`Expected a stored timestamp, got ${recent.date}`);
-		const recentFile = join(core.filesystem.decisionsDir, recent.path ?? "");
+		const recentFile = join(core.fs.decisionsDir, recent.path ?? "");
 		// Decisions written by older releases can carry a date with no time.
-		const legacyFile = join(core.filesystem.decisionsDir, "Legacy-rule.md");
+		const legacyFile = join(core.fs.decisionsDir, "Legacy-rule.md");
 		await writeFile(
 			legacyFile,
 			[
@@ -678,7 +678,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			const promoteCol = harness.getLine(promoteRow).indexOf("[P]Promote to Task");
 			harness.click(promoteCol + 2, promoteRow);
 			await harness.waitFor(() => harness.getText().includes("Promoted"));
-			expect(await core.filesystem.listDrafts()).toHaveLength(0);
+			expect(await core.fs.listDrafts()).toHaveLength(0);
 
 			// Mouse-click Settings tab -> single-click Hide Empty Columns toggle row, and verify TextPromptPopup [Enter]Add / [Esc]Cancel buttons
 			clickTopBarLabel("[9]Settings");
@@ -688,7 +688,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			expect(hideEmptyRow).toBeGreaterThan(0);
 			harness.click(6, hideEmptyRow);
 			await harness.waitFor(() => harness.getText().includes("hideEmptyColumns: ON"));
-			expect((await core.filesystem.loadConfig())?.hideEmptyColumns).toBe(true);
+			expect((await core.fs.loadConfig())?.hideEmptyColumns).toBe(true);
 
 			const addDodRow = harness.getLines().findIndex((line) => line.includes("[+]Add DoD"));
 			expect(addDodRow).toBeGreaterThan(0);
@@ -752,7 +752,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			harness.typeText("\x13");
 			await harness.waitFor(() => harness.getText().includes("delimiter"));
 			expect(harness.getText()).toContain("Checked invoices");
-			expect((await core.filesystem.loadTask(task.id))?.comments ?? []).toHaveLength(0);
+			expect((await core.fs.loadTask(task.id))?.comments ?? []).toHaveLength(0);
 			harness.typeText(" notes thử");
 			harness.typeText("\x17");
 			harness.typeText("\x7f");
@@ -770,7 +770,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			await harness.waitFor(() => harness.getText().includes("Comments") && !harness.getText().includes("Add comment"));
 			expect(openEditor).not.toHaveBeenCalled();
 			expect(harness.getText()).toContain("Checked invoices");
-			expect((await core.filesystem.loadTask(task.id))?.comments).toEqual([
+			expect((await core.fs.loadTask(task.id))?.comments).toEqual([
 				expect.objectContaining({ body: "Checked invoices\n--- notes", author: "Alex" }),
 			]);
 			harness.typeText("q");
@@ -788,7 +788,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		const harness = createHeadlessHarness();
 		/** Opens the W picker on the saved task, picks the row `downPresses` below "Ask a question" and waits for its prompt. */
 		const openPrompt = async (downPresses: number, promptTitle: string) => {
-			const saved = await core.filesystem.loadTask(task.id);
+			const saved = await core.fs.loadTask(task.id);
 			if (!saved) throw new Error("Missing saved task");
 			const closed = editTaskQuestions(harness.screen, core, saved);
 			await harness.waitFor(() => harness.getText().includes(`${task.id} · Questions & answers`));
@@ -835,13 +835,13 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			expect(await promote.closed).toBeNull();
 			expect(harness.getText()).not.toContain("Keep editing");
 
-			const questions = (await core.filesystem.loadTask(task.id))?.questions ?? [];
+			const questions = (await core.fs.loadTask(task.id))?.questions ?? [];
 			expect(questions.map((question) => [question.body, question.answers[0]?.body])).toEqual([
 				["Clear codes on quantity change?", "Keep them with a warning."],
 				["Which currency first?", undefined],
 				["Ship to Canada?", undefined],
 			]);
-			expect(await core.filesystem.listDecisions()).toHaveLength(0);
+			expect(await core.fs.listDecisions()).toHaveLength(0);
 		} finally {
 			harness.destroy();
 		}
@@ -1171,7 +1171,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		await $`git mv src/checkout.ts src/basket.ts`.cwd(testDir).quiet();
 		await $`git mv inventory src/list.ts`.cwd(testDir).quiet();
 		const directory = join(testDir, "groma");
-		await Bun.write(join(directory, "index.md"), "# Shop");
+		await Bun.write(join(directory, "index.md"), '---\nokf_version: "0.3"\n---\n# Shop');
 		for (const [id, file] of [
 			["cart", "src/basket.ts"],
 			["items", "src/list.ts"],
@@ -1209,7 +1209,7 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		const directory = join(testDir, ".groma");
 		const components = join(directory, "systems/web/containers/site/components");
 		await mkdir(components, { recursive: true });
-		await writeFile(join(directory, "index.md"), "# Web");
+		await writeFile(join(directory, "index.md"), '---\nokf_version: "0.3"\n---\n# Web');
 		await writeFile(
 			join(components, "wishlist.md"),
 			"---\ntype: C4 Component\ntitle: Wish list drawer\nstatus: draft\ngroma:\n  id: wishlist\n---\nSaves items across visits.",
@@ -1503,14 +1503,14 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 			harness.click(targetCol, row);
 			await harness.waitFor(() => harness.getLine(row).indexOf(moving.task.id) >= targetCol);
 			expect(harness.getText()).toContain("MOVE MODE");
-			expect((await core.filesystem.loadTask(moving.task.id))?.status).toBe("To Do");
+			expect((await core.fs.loadTask(moving.task.id))?.status).toBe("To Do");
 
 			harness.click(targetCol, row);
 			await harness.waitFor(() => !harness.getText().includes("MOVE MODE"));
 			// Closing the board awaits a pending write even if another render has already hidden the move footer.
 			harness.typeText("q");
 			await shell;
-			expect((await core.filesystem.loadTask(moving.task.id))?.status).toBe("In Progress");
+			expect((await core.fs.loadTask(moving.task.id))?.status).toBe("In Progress");
 		} finally {
 			harness.destroy();
 		}
@@ -1630,8 +1630,8 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		// Hold the initial Overview read open until the user has left the tab.
 		const overviewStarted = Promise.withResolvers<void>();
 		const finishOverview = Promise.withResolvers<void>();
-		const listDecisions = core.filesystem.listDecisions.bind(core.filesystem);
-		core.filesystem.listDecisions = async (...args) => {
+		const listDecisions = core.fs.listDecisions.bind(core.fs);
+		core.fs.listDecisions = async (...args) => {
 			overviewStarted.resolve();
 			await finishOverview.promise;
 			return listDecisions(...args);
@@ -2040,7 +2040,7 @@ describe("The Kanban of a project with milestone lanes", () => {
 
 	it("keeps the sort of a milestone board separate from Tasks and leaves manual order alone", async () => {
 		await core.updateTaskFromInput("TASK-2", { dueDate: "2027-01-03" }, false);
-		const before = await core.filesystem.listTasks();
+		const before = await core.fs.listTasks();
 		await withBoard(true, async (harness) => {
 			const order = () => harness.getText().indexOf("Explain codes") < harness.getText().indexOf("Reject codes");
 			expect(order()).toBe(false);
@@ -2061,7 +2061,7 @@ describe("The Kanban of a project with milestone lanes", () => {
 			harness.press("enter");
 			await harness.waitFor(() => !order());
 		});
-		expect(await core.filesystem.listTasks()).toEqual(before);
+		expect(await core.fs.listTasks()).toEqual(before);
 	});
 
 	it("shows the lanes with G, folds them, and has them again after a visit to another tab", async () => {
@@ -2185,7 +2185,7 @@ describe("The Kanban of a project with milestone lanes", () => {
 		await harness.waitFor(() => !harness.getText().includes("MOVE MODE"));
 	};
 	const loadTasks = async () => {
-		const tasks = await core.filesystem.listTasks();
+		const tasks = await core.fs.listTasks();
 		return new Map(tasks.map((task) => [task.title, task]));
 	};
 

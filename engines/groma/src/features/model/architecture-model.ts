@@ -22,7 +22,6 @@ export const expectedParentKinds = new Map<C4Kind, C4Kind>([
   ['component', 'container'],
 ])
 const rootKinds = new Set<C4Kind>(['actor', 'system'])
-const statuses = new Set<string>(['draft', 'stable'])
 
 export class ArchitectureModelError extends Error {
   readonly code: string
@@ -42,10 +41,9 @@ function invalidElement(sourceFilename: string, message: string): never {
   throw new ArchitectureModelError('INVALID_ELEMENT', sourceFilename, message)
 }
 
-/** Groma 1.0.0 also wrote `draft`; src/features/drafts/upgrade.ts takes it out of every record that is loaded. */
 function validateGromaFields(groma: Record<string, unknown>, sourceFilename: string): void {
   const unknownFields = Object.keys(groma).filter(field => {
-    return !['id', 'parent', 'technology', 'project', 'color', 'icon', 'code', 'draft'].includes(field)
+    return !['id', 'parent', 'technology', 'project', 'color', 'icon', 'code'].includes(field)
   })
   if (unknownFields.length > 0) {
     invalidElement(sourceFilename, `unsupported groma field(s): ${unknownFields.join(', ')}`)
@@ -112,15 +110,11 @@ function requireTitle(value: unknown, sourceFilename: string, id: string): strin
   return value as string
 }
 
-/**
- * What exists is stable, and OKF reads a missing status the same way. A planned part has no document: the ones that
- * groma 1.0.0 stored with the status draft become draft pages in src/features/drafts/upgrade.ts.
- */
 function requireStatus(frontmatter: Record<string, unknown>, sourceFilename: string): void {
   const status = frontmatter.status
   if (isAbsent(status)) return
-  if (typeof status !== 'string' || !statuses.has(status)) {
-    invalidElement(sourceFilename, 'status must be draft or stable')
+  if (status !== 'stable') {
+    invalidElement(sourceFilename, 'status must be stable')
   }
 }
 

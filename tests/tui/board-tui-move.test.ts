@@ -164,7 +164,7 @@ describe("TUI board single-task mover", () => {
 			expect(footer()).not.toContain("MOVE MODE");
 			pressKey((screen as unknown as { focused?: EmittingWidget }).focused ?? screen, "escape");
 
-			expect((await core.filesystem.loadTask("TASK-1"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("TASK-1"))?.status).toBe("To Do");
 		});
 	});
 
@@ -189,12 +189,12 @@ describe("TUI board single-task mover", () => {
 			pressKey(screen, "right");
 			pressKey(screen, keyName);
 			await retry(async () => {
-				const moved = await core.filesystem.loadTask("TASK-1");
+				const moved = await core.fs.loadTask("TASK-1");
 				if (moved?.status !== "In Progress") throw new Error("move not persisted yet");
 			}, 6);
 
-			expect((await core.filesystem.loadTask("TASK-2"))?.status).toBe("To Do");
-			expect((await core.filesystem.loadTask("TASK-3"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("TASK-2"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("TASK-3"))?.status).toBe("To Do");
 			await quit();
 		});
 	});
@@ -205,11 +205,11 @@ describe("TUI board single-task mover", () => {
 			pressKey(screen, "right");
 			pressKey(screen, "m");
 			await retry(async () => {
-				const moved = await core.filesystem.loadTask("TASK-1");
+				const moved = await core.fs.loadTask("TASK-1");
 				if (moved?.status !== "In Progress") throw new Error("move not persisted yet");
 			}, 6);
 
-			expect((await core.filesystem.loadTask("TASK-2"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("TASK-2"))?.status).toBe("To Do");
 			await quit();
 		});
 	});
@@ -220,7 +220,7 @@ describe("TUI board single-task mover", () => {
 			pressKey(screen, "right");
 			pressKey(screen, "escape");
 
-			expect((await core.filesystem.loadTask("TASK-1"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("TASK-1"))?.status).toBe("To Do");
 			await quit();
 		});
 	});
@@ -320,14 +320,14 @@ describe("TUI board multi-select mover", () => {
 			pressKey(screen, "enter");
 
 			await retry(async () => {
-				const moved = await core.filesystem.loadTask("TASK-1");
+				const moved = await core.fs.loadTask("TASK-1");
 				if (moved?.status !== "In Progress") throw new Error("set move not persisted yet");
 			}, 6);
-			const companion = await core.filesystem.loadTask("TASK-2");
+			const companion = await core.fs.loadTask("TASK-2");
 			expect(companion?.status).toBe("In Progress");
-			const first = await core.filesystem.loadTask("TASK-1");
+			const first = await core.fs.loadTask("TASK-1");
 			expect((first?.ordinal ?? 0) < (companion?.ordinal ?? 0)).toBe(true);
-			expect((await core.filesystem.loadTask("TASK-3"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("TASK-3"))?.status).toBe("To Do");
 			await quit();
 		});
 	});
@@ -343,21 +343,21 @@ describe("TUI board multi-select mover", () => {
 			// see the exact order before anything persists.
 			pressKey(screen, "enter");
 			expect(rowIds(rows())).toEqual(["TASK-1", "TASK-3", "TASK-2"]);
-			expect((await core.filesystem.loadTask("TASK-3"))?.ordinal).toBe(3000);
+			expect((await core.fs.loadTask("TASK-3"))?.ordinal).toBe(3000);
 
 			pressKey(screen, "enter");
 			await retry(async () => {
-				const first = await core.filesystem.loadTask("TASK-1");
-				const second = await core.filesystem.loadTask("TASK-2");
-				const third = await core.filesystem.loadTask("TASK-3");
+				const first = await core.fs.loadTask("TASK-1");
+				const second = await core.fs.loadTask("TASK-2");
+				const third = await core.fs.loadTask("TASK-3");
 				const ordinalOf = (task: Task | null) => task?.ordinal ?? Number.NaN;
 				// The set [TASK-1, TASK-3] collapses adjacent at the grabbed task's position.
 				if (!(ordinalOf(first) < ordinalOf(third) && ordinalOf(third) < ordinalOf(second))) {
 					throw new Error("adjacency collapse not persisted yet");
 				}
 			}, 6);
-			expect((await core.filesystem.loadTask("TASK-1"))?.status).toBe("To Do");
-			expect((await core.filesystem.loadTask("TASK-3"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("TASK-1"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("TASK-3"))?.status).toBe("To Do");
 			await quit();
 		});
 	});
@@ -372,8 +372,8 @@ describe("TUI board multi-select mover", () => {
 			pressKey(screen, "escape");
 
 			expect(movingIds(rows())).toEqual([]);
-			expect((await core.filesystem.loadTask("TASK-1"))?.status).toBe("To Do");
-			expect((await core.filesystem.loadTask("TASK-2"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("TASK-1"))?.status).toBe("To Do");
+			expect((await core.fs.loadTask("TASK-2"))?.status).toBe("To Do");
 			await quit();
 		});
 	});
@@ -439,9 +439,9 @@ describe("TUI board multi-select mover", () => {
 
 				pressKey(screen, "enter");
 				await retry(async () => {
-					const first = await core.filesystem.loadTask(previewed[0] ?? "");
-					const second = await core.filesystem.loadTask(previewed[1] ?? "");
-					const third = await core.filesystem.loadTask("TASK-2");
+					const first = await core.fs.loadTask(previewed[0] ?? "");
+					const second = await core.fs.loadTask(previewed[1] ?? "");
+					const third = await core.fs.loadTask("TASK-2");
 					const a = first?.ordinal ?? Number.NaN;
 					const b = second?.ordinal ?? Number.NaN;
 					const c = third?.ordinal ?? Number.NaN;
@@ -479,8 +479,8 @@ describe("TUI board multi-select mover", () => {
 			// until the write the user confirmed has landed.
 			await quit();
 
-			expect((await core.filesystem.loadTask("TASK-1"))?.status).toBe("In Progress");
-			expect((await core.filesystem.loadTask("TASK-2"))?.status).toBe("In Progress");
+			expect((await core.fs.loadTask("TASK-1"))?.status).toBe("In Progress");
+			expect((await core.fs.loadTask("TASK-2"))?.status).toBe("In Progress");
 		});
 	});
 
@@ -503,8 +503,8 @@ describe("TUI board multi-select mover", () => {
 			]);
 
 			await quit();
-			const first = await core.filesystem.loadTask("TASK-1");
-			const second = await core.filesystem.loadTask("TASK-2");
+			const first = await core.fs.loadTask("TASK-1");
+			const second = await core.fs.loadTask("TASK-2");
 			expect(first?.status).toBe("In Progress");
 			expect(second?.status).toBe("In Progress");
 			expect((first?.ordinal ?? Number.NaN) < (second?.ordinal ?? Number.NaN)).toBe(true);
@@ -535,8 +535,8 @@ describe("TUI board multi-select mover", () => {
 				await quit();
 
 				expect(tabHandoffs()).toBe(0);
-				expect((await core.filesystem.loadTask("TASK-1"))?.status).toBe("In Progress");
-				expect((await core.filesystem.loadTask("TASK-2"))?.status).toBe("In Progress");
+				expect((await core.fs.loadTask("TASK-1"))?.status).toBe("In Progress");
+				expect((await core.fs.loadTask("TASK-2"))?.status).toBe("In Progress");
 			},
 			{ trackTabHandoff: true },
 		);
@@ -566,11 +566,11 @@ describe("TUI board multi-select mover", () => {
 				pressKey(screen, "escape");
 
 				await retry(async () => {
-					const moved = await core.filesystem.loadTask("TASK-1");
+					const moved = await core.fs.loadTask("TASK-1");
 					if (moved?.status !== "In Progress") throw new Error("set move not persisted yet");
 				}, 6);
-				expect((await core.filesystem.loadTask("TASK-2"))?.status).toBe("In Progress");
-				expect((await core.filesystem.loadTask("TASK-3"))?.status).toBe("To Do");
+				expect((await core.fs.loadTask("TASK-2"))?.status).toBe("In Progress");
+				expect((await core.fs.loadTask("TASK-3"))?.status).toBe("To Do");
 				expect(writes).toBe(1);
 				await quit();
 			});
@@ -584,7 +584,7 @@ describe("TUI board multi-select mover", () => {
 			pressKey(screen, "S-m");
 
 			// Remove the recruited task's file behind the board's back so its move fails.
-			const recruited = await core.filesystem.loadTask("TASK-2");
+			const recruited = await core.fs.loadTask("TASK-2");
 			if (!recruited?.filePath) throw new Error("expected TASK-2 to have a file path");
 			await rm(recruited.filePath, { force: true });
 
@@ -593,7 +593,7 @@ describe("TUI board multi-select mover", () => {
 			pressKey(screen, "enter");
 
 			await retry(async () => {
-				const moved = await core.filesystem.loadTask("TASK-1");
+				const moved = await core.fs.loadTask("TASK-1");
 				if (moved?.status !== "In Progress") throw new Error("partial move not persisted yet");
 				expect(footer()).toContain("Could not move 1 of the selected tasks");
 				expect(footer()).toContain("TASK-2");

@@ -266,7 +266,7 @@ import {
 } from "../shared/status.ts";
 import { isTerminalStatus } from "../shared/terminal-status.ts";
 import { EntityType } from "../shared/types/index.ts";
-import { formatUtcTimestamp, normalizeStoredTimestamp, parseStoredUtcDate } from "../shared/utc-timestamp.ts";
+import { formatUtcTimestamp, parseStoredUtcDate, requireStoredDate } from "../shared/utc-timestamp.ts";
 import { openProjectStorage, type ProjectStorage } from "./project-storage.ts";
 
 interface CreatedTaskWrite {
@@ -1906,9 +1906,6 @@ export class Core {
 		// The question of another project can only name this decision with the link name of this project.
 		if (!origin || (origin !== this && !linkName)) return { ...decision, sourceQuestion: undefined };
 		const reference = projectReference(origin === this ? undefined : linkName, decision.id);
-		// Earlier promotions kept the old decision ID on the answer. Its promotion ID still has to match.
-		const legacyId =
-			!source.projectId && decision.sourceProject && decision.promotionId ? decision.sourceDecisionId : undefined;
 		try {
 			const tasks =
 				decision.recordSource && origin === this
@@ -1925,8 +1922,7 @@ export class Core {
 			if (
 				question?.decisionId &&
 				question.promotionId === decision.promotionId &&
-				(decisionReferenceKey(question.decisionId) === decisionReferenceKey(reference) ||
-					(legacyId && decisionReferenceKey(question.decisionId) === decisionReferenceKey(legacyId)))
+				decisionReferenceKey(question.decisionId) === decisionReferenceKey(reference)
 			)
 				return decision;
 		} catch (error) {
@@ -2015,15 +2011,6 @@ export class Core {
 		this.activeBranchRefreshPromise = null;
 		this.remoteRefRefreshPromise = null;
 		this.lastRemoteRefRefreshAt = 0;
-	}
-
-	// Backward compatibility aliases
-	get filesystem() {
-		return this.fs;
-	}
-
-	get gitOps() {
-		return this.git;
 	}
 
 	async ensureConfigLoaded(): Promise<void> {
@@ -3751,7 +3738,7 @@ export class Core {
 			const original = await readFile(this.fs.contentRecordFilePath("decision", existing), "utf8");
 			try {
 				if (serializeDecision(updated, original) !== original) {
-					updated.date = normalizeStoredTimestamp(existing.date);
+					updated.date = requireStoredDate(existing.date);
 					updated.updatedDate = formatUtcTimestamp();
 				}
 			} catch (error) {
@@ -3898,7 +3885,7 @@ export class Core {
 					...existing,
 					status: supersededStatus,
 					supersededBy: decisionIdKey(successor.id) ?? successor.id,
-					date: normalizeStoredTimestamp(existing.date),
+					date: requireStoredDate(existing.date),
 					updatedDate: formatUtcTimestamp(),
 				};
 				const { filepath: oldPath, movedFrom } = await this.fs
@@ -4281,7 +4268,7 @@ export class Core {
 
 	/**
 	 * Change a document in the docs folder. An archived document is read-only: the update is refused
-	 * with `ContentRecordArchivedError` and no file is written. The CLI, MCP and the web save all update
+	 * with `ContentRecordArchivedError` and no file is written. The CLI and the web save all update
 	 * through this method, so they refuse with that one message.
 	 */
 	updateDocumentFromInput(input: DocumentUpdateInput, autoCommit?: boolean): Promise<Document> {

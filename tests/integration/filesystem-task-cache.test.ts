@@ -18,7 +18,7 @@ function task(id: string, title: string): Task {
 		labels: ["cache"],
 		dependencies: [],
 		description: "Cached task",
-		workflowHistory: [{ at: "2026-08-10 12:00:00", checked: { ac: [1] } }],
+		workflowHistory: [{ at: "2026-08-10T12:00:00Z", checked: { ac: [1] } }],
 		acceptanceCriteriaItems: [{ checked: false, text: "Stay independent", index: 1 }],
 		comments: [{ body: "Keep the cached value isolated", createdDate: "2026-08-10", index: 1 }],
 	};
@@ -149,10 +149,10 @@ describe("FileSystem task parse cache", () => {
 		// Another program can create a task after the snapshot was read. It is not damaged.
 		const created = join(filesystem.tasksDir, "task-4 - Created.md");
 		await Bun.write(created, serializeTask(task("TASK-4", "Created")));
-		const read = spyOn(core.filesystem, "readActiveTaskFile");
+		const read = spyOn(core.fs, "readActiveTaskFile");
 
 		try {
-			const unreadable = await core.filesystem.findUnreadableTaskFiles(snapshot);
+			const unreadable = await core.fs.findUnreadableTaskFiles(snapshot);
 			expect(unreadable.map((file) => file.path)).toEqual(["devkit/tasks/task-3 - Damaged.md"]);
 			expect(read.mock.calls.flat()).toEqual([damaged, created]);
 		} finally {

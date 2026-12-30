@@ -116,7 +116,7 @@ process.stdout.write("__EDITOR_READY__\\n");
 	const core = new Core(testDir);
 	await initializeTestProject(core, `Interactive ${options.scenario}`);
 
-	const config = await core.filesystem.loadConfig();
+	const config = await core.fs.loadConfig();
 	if (!config) {
 		throw new Error(`Failed to load config for scenario ${options.scenario}`);
 	}
@@ -127,14 +127,14 @@ process.stdout.write("__EDITOR_READY__\\n");
 		checkActiveBranches: false,
 		defaultEditor: `node ${editorScriptPath}`,
 	};
-	await core.filesystem.saveConfig(updatedConfig);
+	await core.fs.saveConfig(updatedConfig);
 
 	const task: Task = {
 		id: "task-1",
 		title: options.taskTitle,
 		status: "To Do",
 		assignee: [],
-		createdDate: "2026-02-11 00:00",
+		createdDate: "2026-02-11T00:00:00Z",
 		labels: [],
 		dependencies: [],
 		description: "TUI interactive editor test",
@@ -241,16 +241,16 @@ async function runLiveRefreshScenario(): Promise<{ title: string; transcriptPath
 	await $`git init -b main`.cwd(testDir).quiet();
 	const core = new Core(testDir);
 	await initializeTestProject(core, "Interactive live refresh");
-	const config = await core.filesystem.loadConfig();
+	const config = await core.fs.loadConfig();
 	if (!config) throw new Error("Failed to load live refresh config");
-	await core.filesystem.saveConfig({ ...config, remoteOperations: false, checkActiveBranches: false });
+	await core.fs.saveConfig({ ...config, remoteOperations: false, checkActiveBranches: false });
 	await core.createTask(
 		{
 			id: "task-1",
 			title: "before-refresh",
 			status: "To Do",
 			assignee: [],
-			createdDate: "2026-07-14 00:00",
+			createdDate: "2026-07-14T00:00:00Z",
 			labels: [],
 			dependencies: [],
 			description: "Compiled TUI live refresh test",
@@ -300,7 +300,7 @@ exit $exit_code
 	const transcript = await Bun.file(transcriptPath)
 		.text()
 		.catch(() => "(no transcript captured)");
-	const finalTask = await core.filesystem.loadTask("task-1");
+	const finalTask = await core.fs.loadTask("task-1");
 	await safeCleanup(testDir);
 
 	if (![0, 130].includes(exitCode)) {
@@ -322,9 +322,9 @@ async function runSelectedTaskRemovalScenario(): Promise<{ transcriptPath: strin
 	await $`git init -b main`.cwd(testDir).quiet();
 	const core = new Core(testDir);
 	await initializeTestProject(core, "Interactive selected task removal");
-	const config = await core.filesystem.loadConfig();
+	const config = await core.fs.loadConfig();
 	if (!config) throw new Error("Failed to load selected task removal config");
-	await core.filesystem.saveConfig({ ...config, remoteOperations: false, checkActiveBranches: false });
+	await core.fs.saveConfig({ ...config, remoteOperations: false, checkActiveBranches: false });
 	for (const [id, title, description] of [
 		["task-1", "Alpha neighbor", "ALPHA_DETAIL_MARKER"],
 		["task-2", "Selected middle", "SELECTED_DETAIL_MARKER"],
@@ -336,7 +336,7 @@ async function runSelectedTaskRemovalScenario(): Promise<{ transcriptPath: strin
 				title,
 				status: "To Do",
 				assignee: [],
-				createdDate: "2026-07-14 00:00",
+				createdDate: "2026-07-14T00:00:00Z",
 				labels: [],
 				dependencies: [],
 				description,
@@ -344,7 +344,7 @@ async function runSelectedTaskRemovalScenario(): Promise<{ transcriptPath: strin
 			false,
 		);
 	}
-	const selectedTaskPath = (await core.filesystem.loadTask("task-2"))?.filePath;
+	const selectedTaskPath = (await core.fs.loadTask("task-2"))?.filePath;
 	if (!selectedTaskPath) throw new Error("Failed to resolve selected task path");
 
 	await writeFile(
@@ -427,9 +427,9 @@ setTimeout(() => process.exit(0), 300);
 	await $`git init -b main`.cwd(testDir).quiet();
 	const core = new Core(testDir);
 	await initializeTestProject(core, "Interactive navigation after edit");
-	const config = await core.filesystem.loadConfig();
+	const config = await core.fs.loadConfig();
 	if (!config) throw new Error("Failed to load navigation after edit config");
-	await core.filesystem.saveConfig({ ...config, remoteOperations: false, checkActiveBranches: false });
+	await core.fs.saveConfig({ ...config, remoteOperations: false, checkActiveBranches: false });
 	const createdDate = new Date().toISOString().slice(0, 16).replace("T", " ");
 	for (const [id, title] of [
 		["task-1", "First row"],

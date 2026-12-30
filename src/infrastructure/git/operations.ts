@@ -1063,8 +1063,7 @@ export class GitOperations {
 			bytes?: (bytes: Buffer) => void;
 		},
 	): Promise<{ stdout: string; stderr: string }> {
-		// Use Bun.spawn so we can explicitly control stdio behaviour on Windows. When running
-		// under the MCP stdio transport, delegating to git with inherited stdin can deadlock.
+		// Use Bun.spawn so we can explicitly control stdio behaviour on Windows. Running git with inherited stdin can deadlock.
 		const env = {
 			...process.env,
 			...(options?.readOnly ? { GIT_OPTIONAL_LOCKS: "0", GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "" } : {}),

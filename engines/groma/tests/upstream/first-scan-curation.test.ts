@@ -94,7 +94,9 @@ test.concurrent('explicit refresh updates only older instructions in the selecte
     + '<!-- DEVKIT GUIDELINES START -->\nKeep this\n<!-- DEVKIT GUIDELINES END -->\n'
   try {
     await writeTree(workspace, {
-      'groma/config.json': JSON.stringify({ projects: ['./shop'] }),
+      'groma/config.json': '{"scanners":[]}',
+      'devkit/config.yml': 'devkit_data_version: v2.2.0\nproject_name: Workspace\nprojects: [./shop]\n',
+      'shop/devkit/config.yml': 'devkit_data_version: v2.2.0\nproject_name: Shop\n',
       'AGENTS.md': block('0.0.1'),
       'shop/AGENTS.md': '',
     })
@@ -113,7 +115,7 @@ test.concurrent('explicit refresh updates only older instructions in the selecte
     await writeTree(shop, { 'AGENTS.md': current, 'CLAUDE.md': '<!-- groma:start -->\nLegacy\n<!-- groma:end -->' })
     await refreshAgentInstructions(shop)
     assert.equal(await readRelative(shop, 'AGENTS.md'), current)
-    assert.equal(await readRelative(shop, 'CLAUDE.md'), installed)
+    assert.equal(await readRelative(shop, 'CLAUDE.md'), '<!-- groma:start -->\nLegacy\n<!-- groma:end -->')
   } finally {
     await rm(workspace, { recursive: true, force: true })
   }
@@ -125,7 +127,7 @@ test.concurrent('a scan and the agent guide index point to curation while nobody
   const component = (prose: string) => `---\ntype: C4 Component\ntitle: Cart\nstatus: stable\ngroma:\n  id: cart\n  parent: app\n  code:\n    - scanner: fixture\n      file: src/cart.ts\n${prose}---\n`
   try {
     await writeTree(root, {
-      'groma/index.md': '---\nokf_version: "0.2"\n---\n',
+      'groma/index.md': '---\nokf_version: "0.3"\n---\n',
       'groma/project.md': '---\ntype: Groma Project\ntitle: Shop\ngroma:\n  profile: architecture\n---\n\nArchitecture for Shop.\n',
       'groma/config.json': '{ "scanners": [] }\n',
       'groma/systems/shop/system.md': '---\ntype: C4 System\ntitle: Shop\nstatus: stable\ngroma:\n  id: shop\n---\n',
@@ -133,7 +135,9 @@ test.concurrent('a scan and the agent guide index point to curation while nobody
       'groma/systems/shop/containers/app/components/cart.md': component(''),
       'src/cart.ts': 'export const cart = []\n',
     })
-    await writeTree(workspace, { 'groma/config.json': JSON.stringify({ projects: ['./shop'] }) })
+    await writeTree(workspace, { 'groma/config.json': '{"scanners":[]}',
+      'devkit/config.yml': 'devkit_data_version: v2.2.0\nproject_name: Workspace\nprojects: [./shop]\n',
+      'shop/devkit/config.yml': 'devkit_data_version: v2.2.0\nproject_name: Shop\n' })
     const notice = await run(root, 'view', '--plain')
     assert.match(notice, /Uncurated first scan: 1 scanned part/)
     assert.match(notice, /app  app  \(1 part\)/)

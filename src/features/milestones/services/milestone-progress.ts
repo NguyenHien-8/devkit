@@ -129,8 +129,8 @@ export async function listMilestonesWithTasks(
 /** The rows of `milestone list --archived`. The archived files are enough for them, so no tasks are read. */
 export async function listArchivedMilestones(scope: MilestoneListScope): Promise<ArchivedMilestoneRow[]> {
 	return await readProjects(scope, async (project) => {
-		const { filesystem } = new Core(project.root);
-		const [milestones, config] = await Promise.all([filesystem.listArchivedMilestones(), filesystem.loadConfig()]);
+		const { fs } = new Core(project.root);
+		const [milestones, config] = await Promise.all([fs.listArchivedMilestones(), fs.loadConfig()]);
 		const rowProject = toRowProject(project, config?.projectName);
 		return milestones.map(({ id, title, dueDate }) => ({ ...rowProject, id, title, dueDate }));
 	});
@@ -262,9 +262,9 @@ async function loadProject(root: string, openProject: Core | undefined): Promise
 	const [tasks, milestones, archived, config] = await Promise.all([
 		// An open project already has its current tasks.
 		core.queryTasks({ refreshCrossBranch: !openProject }),
-		core.filesystem.listMilestones(),
-		core.filesystem.listArchivedMilestones(),
-		core.filesystem.loadConfig(),
+		core.fs.listMilestones(),
+		core.fs.listArchivedMilestones(),
+		core.fs.loadConfig(),
 	]);
 	const statuses = config?.statuses ?? [...DEFAULT_STATUSES];
 	const buckets = buildMilestoneBuckets(tasks, milestones, statuses, { archivedMilestones: archived });

@@ -14,7 +14,7 @@ export async function openTaskYankPopup(options: {
 	copy?: typeof copyToClipboard;
 }): Promise<void> {
 	const { screen, core, task, onFeedback, copy = copyToClipboard } = options;
-	const absolutePath = task.filePath ? resolve(core.filesystem.rootDir, task.filePath) : null;
+	const absolutePath = task.filePath ? resolve(core.fs.rootDir, task.filePath) : null;
 	const repositoryPath = absolutePath && (await core.git.getRepositoryRelativePath(absolutePath));
 	const githubUrl = repositoryPath && (await core.git.getGitHubFileUrl(repositoryPath));
 	const references = [

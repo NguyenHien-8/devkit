@@ -100,7 +100,7 @@ describe("ContentStore", () => {
 			title: "Sample Task",
 			status: "To Do",
 			assignee: [],
-			createdDate: "2025-09-19 10:00",
+			createdDate: "2025-09-19T10:00:00Z",
 			labels: [],
 			dependencies: [],
 			rawContent: "## Description\nSeed content",
@@ -2592,11 +2592,11 @@ describe("ContentStore", () => {
 		await filesystem.saveTask(sampleTask);
 
 		const remoteTask: Task = {
-			id: "task-remote",
+			id: "task-94",
 			title: "Remote Task",
 			status: "In Progress",
 			assignee: ["alice"],
-			createdDate: "2025-10-01 12:00",
+			createdDate: "2025-10-01T12:00:00Z",
 			labels: ["remote"],
 			dependencies: [],
 			rawContent: "## Description\nRemote content",
@@ -2612,12 +2612,12 @@ describe("ContentStore", () => {
 		});
 
 		await store.ensureInitialized();
-		expect(store.getTasks().map((task) => task.id)).toContain("task-remote");
+		expect(store.getTasks().map((task) => task.id)).toContain("task-94");
 
 		await (store as unknown as { refreshTasksFromDisk: () => Promise<void> }).refreshTasksFromDisk();
 
 		const refreshedTasks = store.getTasks();
-		expect(refreshedTasks.map((task) => task.id)).toContain("task-remote");
+		expect(refreshedTasks.map((task) => task.id)).toContain("task-94");
 		expect(loaderCalls).toBeGreaterThanOrEqual(2);
 	});
 
@@ -3474,7 +3474,7 @@ function makeTask(idSuffix: string, title: string): Task {
 		title,
 		status: "To Do",
 		assignee: [],
-		createdDate: "2025-09-19 10:00",
+		createdDate: "2025-09-19T10:00:00Z",
 		labels: [],
 		dependencies: [],
 		rawContent: `## Description\n${title}`,

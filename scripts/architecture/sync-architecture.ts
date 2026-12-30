@@ -102,7 +102,17 @@ function adapt(file: string, bytes: Buffer) {
 	const csharp = file === "scripts/package-csharp-scanner.ts";
 	if (!csharp && !file.endsWith("/build.ts") && !file.endsWith("-package.ts")) return text;
 	const manifest = csharp ? "value" : file === "plugins/scanners/rust/build.ts" ? "source" : "manifest";
-	const result = text
+	let source = text;
+	if (file === "plugins/scanners/jvm-package.ts") {
+		const worker = "  await buildWorker(path.join(destination, 'dist'))\n";
+		const setup = `  await mkdir(destination, { recursive: true })\n${worker}`;
+		const bundle = "  const built = await Bun.build({";
+		if (!text.includes(setup) || !text.includes(bundle)) throw new Error(`Review JVM build order in ${file}`);
+		source = text
+			.replace(setup, "  // Link first so Windows can finish inspecting the new runtime while the worker compiles.\n")
+			.replace(bundle, worker + bundle);
+	}
+	const result = source
 		.replaceAll("license: 'MIT'", `license: ${manifest}.license`)
 		.replace(
 			/repository: \{ type: 'git', url: '[^']+', directory: 'plugins\/scanners\/(\w+)' \}/,
@@ -154,12 +164,26 @@ for (const { id, file } of entries) {
 	offset = end + 1;
 	if (file.includes("\\") || file.split("/").includes("..") || file.startsWith("/"))
 		throw new Error(`Unsafe path: ${file}`);
+	// The retired conversion suite has no fixtures in the supported record format.
+	if (file.startsWith("test/fixtures/drafts-1.0.0/")) continue;
 	if (file === "LICENSE") {
 		if (!identical(bytes, Buffer.from(at(base, "LICENSE"))))
 			throw new Error("Review the license change in the reference checkout");
 		continue;
 	}
 	const dest = destination(file);
+	// Fixture indexes are DevKit-owned. Compare the rest against the reference, never rewrite a version.
+	if (file.startsWith("test/fixtures/") && file.endsWith("/groma/index.md")) {
+		const current = readFileSync(target + dest, "utf8").replaceAll("\r\n", "\n");
+		const reference = bytes.toString("utf8").replaceAll("\r\n", "\n");
+		if (
+			!/^okf_version: "0\.3"$/m.test(current) ||
+			current.replace(/^okf_version: "0\.3"$/m, "") !== reference.replace(/^okf_version: "0\.[23]"$/m, "")
+		) {
+			throw new Error(`Review reference fixture index: ${file}`);
+		}
+		continue;
+	}
 	const next = adapt(file, bytes);
 	sync(target + dest, (ref) =>
 		ref === revision

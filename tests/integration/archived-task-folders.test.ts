@@ -31,14 +31,14 @@ describe("archived task folder", () => {
 		return path;
 	};
 
-	const archivedIds = async () => (await core.filesystem.listArchivedTasks()).map((task) => task.id);
+	const archivedIds = async () => (await core.fs.listArchivedTasks()).map((task) => task.id);
 
 	beforeEach(async () => {
 		testDir = createUniqueTestDir("test-archived-task-folders");
 		await mkdir(testDir, { recursive: true });
 		core = new Core(testDir);
 		await initializeFilesystemTestProject(core, "Archived Task Folders");
-		archiveFolder = core.filesystem.archiveTasksDir;
+		archiveFolder = core.fs.archiveTasksDir;
 	});
 
 	afterEach(async () => {
@@ -48,12 +48,12 @@ describe("archived task folder", () => {
 	describe("reading", () => {
 		it("reads both archive/tasks and completed/ as read-only records, reserves IDs across both, and scopes directory queries", async () => {
 			await writeTask(archiveFolder, "task-1 - Set-aside.md", makeTask("TASK-1", "Set aside", "To Do"));
-			const completedFolder = core.filesystem.completedTasksDir;
+			const completedFolder = core.fs.completedTasksDir;
 			await writeTask(completedFolder, "task-2 - Shipped-history.md", makeTask("TASK-2", "Shipped history", "Done"));
 
 			expect(await archivedIds()).toEqual(["TASK-1", "TASK-2"]);
-			expect((await core.filesystem.listArchivedTasks("archived")).map((task) => task.id)).toEqual(["TASK-1"]);
-			expect((await core.filesystem.listArchivedTasks("completed")).map((task) => task.id)).toEqual(["TASK-2"]);
+			expect((await core.fs.listArchivedTasks("archived")).map((task) => task.id)).toEqual(["TASK-1"]);
+			expect((await core.fs.listArchivedTasks("completed")).map((task) => task.id)).toEqual(["TASK-2"]);
 
 			const archived = await core.getTask("task-1");
 			expect(archived?.source).toBe("archived");
@@ -73,9 +73,9 @@ describe("archived task folder", () => {
 		});
 
 		it("works when the archive folder does not exist", async () => {
-			await safeCleanup(join(core.filesystem.devkitDir, "archive"));
+			await safeCleanup(join(core.fs.devkitDir, "archive"));
 
-			expect(await core.filesystem.getArchivedTaskDirs()).toEqual([]);
+			expect(await core.fs.getArchivedTaskDirs()).toEqual([]);
 			expect(await archivedIds()).toEqual([]);
 		});
 
@@ -111,11 +111,7 @@ describe("archived task folder", () => {
 	describe("records that share a task ID", () => {
 		it("keeps the ID on the board task and renumbers the archived record", async () => {
 			await writeTask(archiveFolder, "task-1 - Archived-earlier.md", makeTask("TASK-1", "Archived earlier", "To Do"));
-			await writeTask(
-				core.filesystem.tasksDir,
-				"task-1 - On-the-board.md",
-				makeTask("TASK-1", "On the board", "To Do"),
-			);
+			await writeTask(core.fs.tasksDir, "task-1 - On-the-board.md", makeTask("TASK-1", "On the board", "To Do"));
 
 			await expect(core.getTask("task-1")).rejects.toThrow("is ambiguous");
 			const plan = await core.previewDuplicateTaskIdRepair();

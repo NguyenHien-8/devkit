@@ -8,7 +8,7 @@ import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
-import { mountProjects, okfFixtureRoot, repositoryRoot, withFixture } from '../../tests/support/helpers.ts'
+import { withRegistry, mountProjects, okfFixtureRoot, repositoryRoot, withFixture } from '../../tests/support/helpers.ts'
 
 /** Every form that a page can have, written the short way a person or an agent writes it. */
 const reviews = `---
@@ -238,7 +238,7 @@ test.concurrent('an agent that sends a page again moves nothing that a person pl
   })
 })
 
-test.concurrent('the map of a superproject approves its own draft and one of a mounted project', async () => {
+test.concurrent('the map of a superproject approves its own draft and one of a mounted project', () => withRegistry(async () => {
   await withFixture(path.join(repositoryRoot, 'test/fixtures/empty-project'), async root => {
     for (const project of ['front', 'back']) await cp(path.join(repositoryRoot, 'test/fixtures/flows'), path.join(root, project), { recursive: true })
     await mountProjects(root, ['./front', './back'])
@@ -256,7 +256,7 @@ test.concurrent('the map of a superproject approves its own draft and one of a m
     } finally { await map.close() }
     expect(await approved()).toEqual([['shared-prices', true], ['front::price-list', true]])
   })
-})
+}))
 
 test.concurrent('a page that no longer fits says so and plans nothing, while the map and the other drafts stay', async () => {
   await withFixture(okfFixtureRoot, async root => {

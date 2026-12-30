@@ -606,9 +606,9 @@ describe("devkit doc archive in a Git repository", () => {
 		await $`git config user.email test@example.com`.cwd(TEST_DIR).quiet();
 		const core = new Core(TEST_DIR);
 		await initializeTestProject(core, "Doc Archive Commit Project", true);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected the project config");
-		await core.filesystem.saveConfig({ ...config, autoCommit, remoteOperations: false });
+		await core.fs.saveConfig({ ...config, autoCommit, remoteOperations: false });
 		expect(await createDocument("API Guidelines", "guides")).toBe(NAME);
 		await $`git add -A`.cwd(TEST_DIR).quiet();
 		await $`git commit -m "Set up the project"`.cwd(TEST_DIR).quiet().nothrow();

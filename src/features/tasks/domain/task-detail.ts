@@ -278,7 +278,7 @@ export async function loadTaskDetail(
 
 	const [active, archived] = related
 		? [related.decisions.filter((item) => !item.archived), related.decisions.filter((item) => item.archived)]
-		: await Promise.all([core.filesystem.listDecisions(), core.filesystem.listArchivedDecisions()]);
+		: await Promise.all([core.fs.listDecisions(), core.fs.listArchivedDecisions()]);
 	for (const decision of linked.decisions) (decision.archived ? archived : active).push(decision);
 	return { ...detail, ...resolveTaskDecisionLinks(task, detail.capabilities, active, archived) };
 }

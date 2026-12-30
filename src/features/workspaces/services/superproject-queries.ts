@@ -424,7 +424,7 @@ export async function collectSuperprojectTasks(
 	const readTasks = async (project: (typeof projects)[number]): Promise<ScopedTask[]> => {
 		const { query, parentTaskId } = project.prepared;
 		if (query.parent && !parentTaskId) return [];
-		const config = await project.core.filesystem.loadConfig();
+		const config = await project.core.fs.loadConfig();
 		const items = await readTaskListItems(project.core, query, parentTaskId);
 		const tasks = items.filter((task) => inMilestone(project.root, task));
 		return tasks.map((task) => ({

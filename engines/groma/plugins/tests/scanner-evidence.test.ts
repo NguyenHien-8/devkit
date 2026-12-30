@@ -18,7 +18,7 @@ import { scannerFiles } from '../../src/features/scanning/runtime/modules/select
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
 
 const packageFiles = {
-  'groma/index.md': '---\nokf_version: "0.2"\n---\n',
+  'groma/index.md': '---\nokf_version: "0.3"\n---\n',
   'groma/project.md': `---
 type: Groma Project
 title: Shop architecture

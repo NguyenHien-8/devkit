@@ -10,7 +10,7 @@ export function settingsRoutes(core: Core) {
 
 	async function handleGetConfig(): Promise<Response> {
 		try {
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) {
 				return Response.json({ error: "Configuration not found" }, { status: 404 });
 			}
@@ -27,8 +27,8 @@ export function settingsRoutes(core: Core) {
 			if (!input || typeof input !== "object" || Array.isArray(input)) {
 				return Response.json({ error: "Invalid configuration" }, { status: 400 });
 			}
-			core.filesystem.invalidateConfigCache();
-			const currentConfig = await core.filesystem.loadConfig();
+			core.fs.invalidateConfigCache();
+			const currentConfig = await core.fs.loadConfig();
 			if (!currentConfig) return Response.json({ error: "Configuration not found" }, { status: 404 });
 
 			const applied = applyBrowserConfigUpdates(currentConfig, input);
@@ -36,7 +36,7 @@ export function settingsRoutes(core: Core) {
 				return Response.json({ error: applied.error }, { status: 400 });
 			}
 
-			await core.filesystem.saveConfig(applied.next);
+			await core.fs.saveConfig(applied.next);
 			return Response.json(applied.next);
 		} catch (error) {
 			console.error("Error updating config:", error);

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { writes } from '../../src/features/authoring/authoring.ts'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
-import { mountProjects } from '../../tests/support/helpers.ts'
+import { mountProjects, withRegistry } from '../../tests/support/helpers.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
 
@@ -12,7 +12,11 @@ const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
  * The outer root mounts commerce and identity; commerce has no bundle of its own and mounts front and back. The outer
  * root and every project are copies of the flows fixture, so each declares the actor requester.
  */
-async function withNestedSuperproject(run: (root: string, commerce: string) => Promise<void>): Promise<void> {
+function withNestedSuperproject(run: (root: string, commerce: string) => Promise<void>) {
+  return withRegistry(() => nestedFixture(run))
+}
+
+async function nestedFixture(run: (root: string, commerce: string) => Promise<void>): Promise<void> {
   const root = await mkdtemp(path.join(tmpdir(), 'groma-nested-superproject-writes-'))
   try {
     await cp(fixture, root, { recursive: true })

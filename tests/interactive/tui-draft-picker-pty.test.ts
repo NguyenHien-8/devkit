@@ -29,7 +29,7 @@ describe("interactive draft picker collision guard", () => {
 						title: "Alpha",
 						status: "Draft",
 						assignee: [],
-						createdDate: "2026-08-24 10:00",
+						createdDate: "2026-08-24T10:00:00Z",
 						labels: [],
 						dependencies: [],
 					}),

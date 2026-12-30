@@ -16,6 +16,12 @@
 
 - Setup, the Browser and the CLI prefer [locally built scanners](../architecture/scanners/index.md) for official names. Explicit npm, Git and directory selections remain available.
 
+### Changed
+
+- DevKit reads architecture bundles with `okf_version: "0.3"`. Use draft pages, group records and `config.json` for architecture settings. The DevKit workspace registry owns project membership, including nested projects and comparison snapshots.
+- Browser setup uses the session-protected `/api/management` endpoints. Statistics return schema 2 with summaries, distributions, recent task references and bottlenecks. The MCP command and the Nix `devkit-md` alias have been removed.
+- Use numeric or hierarchical task IDs, UTC timestamps ending in `Z` and marked Markdown sections. DevKit leaves unversioned instruction blocks untouched.
+
 ### Fixed
 
 - Browser architecture maps enforce project access for linked and nested maps, source watchers, writes and scanner plugins.

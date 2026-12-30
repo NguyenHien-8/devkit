@@ -18,7 +18,7 @@ async function createProject(root: string, id: string, name: string) {
 	await initializeFilesystemTestProject(core, name);
 	const { filePath } = await core.createTaskFromInput({ title: name, status: "To Do" });
 	if (!filePath) throw new Error("Expected a stored task");
-	await Bun.write(join(core.filesystem.devkitDir, "assets", "note.txt"), name);
+	await Bun.write(join(core.fs.devkitDir, "assets", "note.txt"), name);
 	return { entry: { id, name, path }, core, filePath };
 }
 
@@ -91,9 +91,9 @@ describe("workspace browser server", () => {
 	});
 
 	it("returns only the project name and open count for a sidebar summary", async () => {
-		const config = await app.core.filesystem.loadConfig();
+		const config = await app.core.fs.loadConfig();
 		if (!config) throw new Error("Expected the fixture config");
-		await app.core.filesystem.saveConfig({ ...config, statuses: ["Queued", "Review", "Published"] });
+		await app.core.fs.saveConfig({ ...config, statuses: ["Queued", "Review", "Published"] });
 		await app.core.createTaskFromInput({ title: "Private completed record", status: "Published" });
 		await app.core.createTaskFromInput({ title: "Private active record", status: "Review" });
 		const response = await fetch(`${origin}/projects/app/api/overview?records=false`);
@@ -120,10 +120,10 @@ describe("workspace browser server", () => {
 	});
 
 	it("reports external changes to an unvisited project's configuration without hiding its neighbors", async () => {
-		const appConfig = await app.core.filesystem.loadConfig();
+		const appConfig = await app.core.fs.loadConfig();
 		if (!appConfig) throw new Error("Expected the workspace fixture's configuration");
-		await app.core.filesystem.saveConfig({ ...appConfig, projectName: "External rename" });
-		await unlink(lib.core.filesystem.configFilePath);
+		await app.core.fs.saveConfig({ ...appConfig, projectName: "External rename" });
+		await unlink(lib.core.fs.configFilePath);
 
 		const { projects } = await (await fetch(`${origin}/api/workspace`)).json();
 		expect(projects[0].projectName).toBe("External rename");
@@ -165,7 +165,7 @@ describe("workspace browser server", () => {
 		expect((await fetch(`${base}world.json`)).ok).toBe(true);
 	});
 
-	it("matches Groma mounts by checkout and uses the selected map's own keys for descendants", async () => {
+	it("ignores attempted membership overrides outside the workspace registry", async () => {
 		await Bun.write(join(root, "groma/config.json"), JSON.stringify({ projects: ["./app"] }));
 		await Bun.write(join(app.entry.path, "groma/config.json"), JSON.stringify({ projects: ["../lib"] }));
 		const workspace = await (await fetch(`${origin}/api/groma/status`)).json();
@@ -175,7 +175,7 @@ describe("workspace browser server", () => {
 		]);
 		const nested = await (await fetch(`${origin}/api/groma/status?project=app`)).json();
 		expect(nested.mountKey).toBe("app");
-		expect(nested.projectLinks).toEqual([{ devkitId: "lib", gromaKey: "lib" }]);
+		expect(nested.projectLinks).toEqual([]);
 	});
 
 	it("reads what each reference names only in the project that owns the task", async () => {
@@ -193,7 +193,7 @@ describe("workspace browser server", () => {
 		}
 		await Bun.write(join(app.entry.path, "Makefile"), "all:\n");
 		const bundle = join(app.entry.path, ".groma");
-		await Bun.write(join(bundle, "index.md"), "# Contents\n");
+		await Bun.write(join(bundle, "index.md"), '---\nokf_version: "0.3"\n---\n# Contents\n');
 		const components = join(bundle, "systems/shop/containers/web/components");
 		await Bun.write(
 			join(components, "wishlist.md"),
@@ -251,14 +251,14 @@ describe("workspace browser server", () => {
 		}
 
 		const originalAppTask = await Bun.file(app.filePath).text();
-		const originalAppConfig = await Bun.file(app.core.filesystem.configFilePath).text();
+		const originalAppConfig = await Bun.file(app.core.fs.configFilePath).text();
 		expect((await put("/projects/lib/api/tasks/TASK-1", { status: "Done" })).status).toBe(200);
 		expect((await put("/projects/lib/api/config", { projectName: "Renamed library" })).status).toBe(200);
-		expect((await lib.core.filesystem.loadTask("TASK-1"))?.status).toBe("Done");
-		lib.core.filesystem.invalidateConfigCache();
-		expect((await lib.core.filesystem.loadConfig())?.projectName).toBe("Renamed library");
+		expect((await lib.core.fs.loadTask("TASK-1"))?.status).toBe("Done");
+		lib.core.fs.invalidateConfigCache();
+		expect((await lib.core.fs.loadConfig())?.projectName).toBe("Renamed library");
 		expect(await Bun.file(app.filePath).text()).toBe(originalAppTask);
-		expect(await Bun.file(app.core.filesystem.configFilePath).text()).toBe(originalAppConfig);
+		expect(await Bun.file(app.core.fs.configFilePath).text()).toBe(originalAppConfig);
 	});
 
 	it("rejects missing, unknown or unavailable projects and keeps request validation on project routes", async () => {
@@ -304,14 +304,14 @@ describe("workspace browser server", () => {
 	});
 
 	it("opens a workspace project page without rewriting config files on disk", async () => {
-		const untouchedApp = await Bun.file(app.core.filesystem.configFilePath).text();
-		const untouchedLib = await Bun.file(lib.core.filesystem.configFilePath).text();
+		const untouchedApp = await Bun.file(app.core.fs.configFilePath).text();
+		const untouchedLib = await Bun.file(lib.core.fs.configFilePath).text();
 		expect((await fetch(`${origin}/api/workspace`)).status).toBe(200);
 		const open = () => fetch(`${origin}/projects/app/api/open`, { method: "POST" });
 		const responses = await Promise.all([open(), open()]);
 		expect(responses.map((response) => response.status)).toEqual([204, 204]);
-		expect(await Bun.file(app.core.filesystem.configFilePath).text()).toBe(untouchedApp);
-		expect(await Bun.file(lib.core.filesystem.configFilePath).text()).toBe(untouchedLib);
+		expect(await Bun.file(app.core.fs.configFilePath).text()).toBe(untouchedApp);
+		expect(await Bun.file(lib.core.fs.configFilePath).text()).toBe(untouchedLib);
 	});
 
 	it("notifies an overview when another checkout creates an untracked task", async () => {

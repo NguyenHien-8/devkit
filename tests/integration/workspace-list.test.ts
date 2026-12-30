@@ -35,9 +35,9 @@ async function createProject(name: string, statuses: string[], folder?: string) 
 	await mkdir(path, { recursive: true });
 	const core = new Core(path);
 	await initializeFilesystemTestProject(core, name, folder);
-	const config = await core.filesystem.loadConfig();
+	const config = await core.fs.loadConfig();
 	if (!config) throw new Error("Expected initialized project");
-	await core.filesystem.saveConfig({ ...config, statuses, prefixes: { task: "wk" } });
+	await core.fs.saveConfig({ ...config, statuses, prefixes: { task: "wk" } });
 	return core;
 }
 
@@ -439,19 +439,19 @@ describe("workspace list and recursive discovery", () => {
 
 	it("enforces unique project IDs and project names across nested workspaces without silent suffixing", async () => {
 		const commerceApi = await createProject("commerce/api", ["To Do", "Done"]);
-		const cCfg = await commerceApi.filesystem.loadConfig();
+		const cCfg = await commerceApi.fs.loadConfig();
 		if (!cCfg) throw new Error("Expected commerce/api config");
-		await commerceApi.filesystem.saveConfig({ ...cCfg, projectName: "Commerce API" });
+		await commerceApi.fs.saveConfig({ ...cCfg, projectName: "Commerce API" });
 
 		const billingApi = await createProject("billing/api", ["To Do", "Done"]);
-		const bCfg = await billingApi.filesystem.loadConfig();
+		const bCfg = await billingApi.fs.loadConfig();
 		if (!bCfg) throw new Error("Expected billing/api config");
-		await billingApi.filesystem.saveConfig({ ...bCfg, projectName: "Billing API" });
+		await billingApi.fs.saveConfig({ ...bCfg, projectName: "Billing API" });
 
 		const sameNameProject = await createProject("analytics/events", ["To Do", "Done"]);
-		const aCfg = await sameNameProject.filesystem.loadConfig();
+		const aCfg = await sameNameProject.fs.loadConfig();
 		if (!aCfg) throw new Error("Expected analytics/events config");
-		await sameNameProject.filesystem.saveConfig({ ...aCfg, projectName: "commerce api" });
+		await sameNameProject.fs.saveConfig({ ...aCfg, projectName: "commerce api" });
 
 		const addedFirst = await cli(root, "workspace", "add", "./commerce/api");
 		expect(addedFirst.exitCode, addedFirst.stderr.toString()).toBe(0);
@@ -526,7 +526,7 @@ describe("workspace list and recursive discovery", () => {
 		// --project before the subcommand
 		const scopedEditBefore = await cli(root, "--project", "api", "task", "edit", task.id, "-t", "Updated API endpoint");
 		expect(scopedEditBefore.exitCode, scopedEditBefore.stderr.toString()).toBe(0);
-		expect((await api.filesystem.loadTask(task.id))?.title).toBe("Updated API endpoint");
+		expect((await api.fs.loadTask(task.id))?.title).toBe("Updated API endpoint");
 
 		// --project after the subcommand
 		const scopedViewAfter = await cli(root, "task", "view", task.id, "--project", "web", "--plain");
@@ -627,9 +627,9 @@ describe("workspace list and recursive discovery", () => {
 
 	it("supports --project on intermediate workspaces, workspace task pagination/sorting/parent, task view conflict resolution, draft list, and overview", async () => {
 		const shopFe = await createProject("commerce/checkout/shop-fe", ["To Do", "In Progress", "Done"]);
-		const feCfg = await shopFe.filesystem.loadConfig();
+		const feCfg = await shopFe.fs.loadConfig();
 		if (!feCfg) throw new Error("Expected shop-fe config");
-		await shopFe.filesystem.saveConfig({ ...feCfg, projectName: "Shop Storefront", prefixes: { task: "fe" } });
+		await shopFe.fs.saveConfig({ ...feCfg, projectName: "Shop Storefront", prefixes: { task: "fe" } });
 
 		const shopBe = await createProject("commerce/checkout/shop-be", ["To Do", "Done"]);
 		const authB = await createProject("identity/auth-api", ["To Do", "Done"]);
@@ -770,9 +770,9 @@ describe("workspace list and recursive discovery", () => {
 			const result = await inCommerce(...args);
 			expect(result.exitCode, `${args.join(" ")}: ${result.stderr.toString()}`).toBe(0);
 		}
-		expect((await commerce.filesystem.loadTask("WK-1"))?.implementationNotes).toBe("Agreed with finance");
-		expect((await commerce.filesystem.loadTask("WK-2"))?.title).toBe("Checkout tax table");
-		expect((await commerce.filesystem.listDrafts()).map((draft) => draft.title)).toEqual(["Gift cards"]);
+		expect((await commerce.fs.loadTask("WK-1"))?.implementationNotes).toBe("Agreed with finance");
+		expect((await commerce.fs.loadTask("WK-2"))?.title).toBe("Checkout tax table");
+		expect((await commerce.fs.listDrafts()).map((draft) => draft.title)).toEqual(["Gift cards"]);
 		expect((await inCommerce("milestone", "list", "--plain")).text()).toContain("Spring sale");
 		const exported = await Bun.file(exportPath).text();
 		expect(exported).toContain("Checkout price rules");

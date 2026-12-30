@@ -18,7 +18,6 @@ import { kebabCase, requireText } from '../../shared/naming.ts'
 import { GROUP_TYPE } from '../okf/okf-profile.ts'
 import { freeId } from '../okf/record-ids.ts'
 import type {
-  ArchitectureDocument,
   ArchitectureElement,
   ArchitectureGroup,
   ArchitectureModel,
@@ -107,11 +106,7 @@ async function joiningWrites(
 }
 
 /** Validate the resulting group documents before applying any change. */
-async function applyGroupChanges(
-  context: GroupContext,
-  writes: readonly GroupWrite[],
-  persist: boolean,
-): Promise<ArchitectureDocument[]> {
+export async function writeGroups(context: GroupContext, writes: readonly GroupWrite[]): Promise<void> {
   const written = new Set(writes.map(write => write.sourceFilename))
   const changed = await Promise.all(writes.map(async ({ sourceFilename, source }) => ({
     ...await parsedDocument(sourceFilename, source), markdown: source,
@@ -121,15 +116,7 @@ async function applyGroupChanges(
     ...changed,
   ]
   resolveGroups(documents, context.model)
-  if (persist) {
-    for (const write of writes) await writeDocument(context.repositoryRoot, write.sourceFilename, write.source)
-  }
-  return documents
-}
-
-/** Save validated changes to group meaning and membership. */
-export async function writeGroups(context: GroupContext, writes: readonly GroupWrite[]): Promise<void> {
-  await applyGroupChanges(context, writes, true)
+  for (const write of writes) await writeDocument(context.repositoryRoot, write.sourceFilename, write.source)
 }
 
 function requireComponent(model: ArchitectureModel, id: string): ArchitectureElement {
@@ -201,10 +188,9 @@ interface Grouping {
 /**
  * The writes that group components of one container under a name, without writing them. When their container
  * already has a group of exactly this title, they join it. Otherwise a record is created; its id is the
- * container's id followed by the kebab-case name, so two containers can each have a group of the same name,
- * unless the caller gives the new record an id it has checked itself.
+ * container's id followed by the kebab-case name, so two containers can each have a group of the same name.
  */
-async function groupingWrites(context: GroupContext, input: AddGroupInput, newId?: string): Promise<Grouping> {
+async function groupingWrites(context: GroupContext, input: AddGroupInput): Promise<Grouping> {
   const title = requireText(input.name, 'name').trim()
   if (kebabCase(title) === '') throw new Error('name must contain a letter or a digit')
   if (input.members.length === 0) throw new Error('a group takes at least one member id')
@@ -217,7 +203,7 @@ async function groupingWrites(context: GroupContext, input: AddGroupInput, newId
     }
     return { id: existing.id, created: [], changed: await joiningWrites(context, existing, members), members }
   }
-  const id = newId ?? freeId(context.records, context.model, `${containerId}-${title}`)
+  const id = freeId(context.records, context.model, `${containerId}-${title}`)
   const created = newGroupRecord(context.repositoryRoot, { id, title, description: input.description, overview: input.overview }, members)
   return { id, created: [created], changed: await leavingWrites(context, members.map(member => member.id)), members }
 }
@@ -235,22 +221,6 @@ export async function addGroup(context: GroupContext, input: AddGroupInput): Pro
   const grouping = await groupingWrites(context, input)
   await writeGroups(context, inWriteOrder(grouping))
   return writeResult(grouping.id, grouping.created, grouping.changed, grouping.members)
-}
-
-/** One group of a batch: what addGroup takes, and the free id its record gets if its title is new in its container. */
-export interface BatchGroupInput extends AddGroupInput {
-  id: string
-}
-
-/** Convert independent groups against the same set of existing documents. */
-export async function convertGroups(
-  context: GroupContext,
-  inputs: readonly BatchGroupInput[],
-  persist: boolean,
-): Promise<ArchitectureDocument[]> {
-  const writes: GroupWrite[] = []
-  for (const input of inputs) writes.push(...inWriteOrder(await groupingWrites(context, input, input.id)))
-  return applyGroupChanges(context, writes, persist)
 }
 
 /**

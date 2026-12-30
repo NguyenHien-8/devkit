@@ -1,13 +1,10 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { computeProjectStatistics, formatDurationHoursOrDays, type StatisticsSnapshot } from "../../domain/statistics";
-import type { Task } from "../../../tasks/types/tasks.ts";
+import { formatDurationHoursOrDays, type StatisticsSnapshot } from "../../domain/statistics";
 import { isInitialStatus, isTerminalStatus } from "../../../../shared/terminal-status";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import type { BrowserStatistics } from "../../../../shared/web/lib/api.ts";
 import { APP_PAGES, localizedAppPage } from "../../../../app/web/lib/app-pages";
-import { taskLinkLabel } from "../../../tasks/web/lib/task-links.ts";
 import {
 	ActivityHeatmap,
 	Sparkline,
@@ -17,9 +14,7 @@ import {
 	TrendComboChart,
 	type TrendComboPoint,
 } from "../../../../shared/web/components/charts";
-import OpenQuestionsMark from "../../../tasks/web/components/OpenQuestionsMark";
 import { PageHeader } from "../../../../shared/web/components/PageHeader";
-import PriorityBars from "../../../overview/web/components/PriorityBars";
 import {
 	BottlenecksTabView,
 	buildPriorityMatrixRows,
@@ -41,7 +36,6 @@ import {
 import StatusMark from "../../../tasks/web/components/StatusMark";
 import StoredDate from "../../../../shared/web/components/StoredDate";
 import TaskLastChange from "../../../tasks/web/components/TaskLastChange";
-import TaskLink, { isTaskOpeningClick, useOpenTask } from "../../../tasks/web/components/TaskLink";
 
 export interface StatisticsProps {
 	statuses: string[];
@@ -80,60 +74,6 @@ function parseUrlCrossFilter(params: URLSearchParams): StatisticsCrossFilter | n
 		if (val) return { kind, value: val };
 	}
 	return null;
-}
-
-function normalizeStatisticsSnapshot(
-	raw: BrowserStatistics,
-	statuses: string[],
-	priorities?: string[],
-): StatisticsSnapshot {
-	if ("summary" in raw && raw.summary && raw.trends && raw.distributions) {
-		return raw as StatisticsSnapshot;
-	}
-
-	const seen = new Map<string, Task>();
-	const addList = (list: readonly Task[]) => {
-		for (const item of list) {
-			if (!seen.has(item.id)) seen.set(item.id, item);
-		}
-	};
-	addList(raw.recentActivity.created);
-	addList(raw.recentActivity.updated);
-	addList(raw.projectHealth.staleTasks);
-	addList(raw.projectHealth.blockedTasks);
-
-	const base = computeProjectStatistics({ tasks: [...seen.values()], statuses, priorities });
-	const unconfigured = Object.keys(raw.statusCounts).filter((s) => !statuses.includes(s));
-	const orderedStatuses = [...statuses, ...unconfigured];
-	const openTasks = Math.max(0, raw.totalTasks - raw.completedTasks);
-
-	return {
-		...base,
-		statusCounts: raw.statusCounts,
-		priorityCounts: raw.priorityCounts,
-		noPriorityCount: raw.noPriorityCount,
-		totalTasks: raw.totalTasks,
-		completedTasks: raw.completedTasks,
-		completionPercentage: raw.completionPercentage,
-		draftCount: raw.draftCount,
-		recentActivity: raw.recentActivity,
-		projectHealth: raw.projectHealth,
-		summary: {
-			...base.summary,
-			totalTasks: raw.totalTasks,
-			completedTasks: raw.completedTasks,
-			openTasks,
-			completionPercentage: raw.completionPercentage,
-			draftCount: raw.draftCount,
-		},
-		distributions: {
-			...base.distributions,
-			statusOrder: orderedStatuses,
-			statusCounts: raw.statusCounts,
-			priorityCounts: raw.priorityCounts,
-			noPriorityCount: raw.noPriorityCount,
-		},
-	};
 }
 
 function StatisticsHeaderControls({
@@ -209,7 +149,7 @@ export default function Statistics({
 	const { apiClient } = useBrowserAccess();
 	const { t } = useI18n();
 	const [searchParams, setSearchParams] = useSearchParams();
-	const [rawStatistics, setRawStatistics] = useState<BrowserStatistics | null>(null);
+	const [snapshot, setSnapshot] = useState<StatisticsSnapshot | null>(null);
 	const [failed, setFailed] = useState(false);
 	const [isRefreshing, setIsRefreshing] = useState(false);
 	const [request, setRequest] = useState(0);
@@ -271,7 +211,7 @@ export default function Statistics({
 			.then((data) => {
 				if (!isMounted) return;
 				setFailed(false);
-				setRawStatistics(data);
+				setSnapshot(data);
 				setLoadedWindowDays(windowDays);
 				setIsRefreshing(false);
 			})
@@ -286,11 +226,6 @@ export default function Statistics({
 			isMounted = false;
 		};
 	}, [apiClient, workspaceMode, scopeId, windowDays, request]);
-
-	const snapshot = useMemo(
-		() => (rawStatistics ? normalizeStatisticsSnapshot(rawStatistics, statuses, priorities) : null),
-		[rawStatistics, statuses, priorities],
-	);
 
 	const hasPortfolio = Boolean(workspaceMode && snapshot?.portfolio && snapshot.portfolio.nodes.length > 0);
 	const effectiveTab: StatsTabId = activeTab === "portfolio" && !hasPortfolio ? "pulse" : activeTab;
@@ -656,7 +591,7 @@ function PulseTabView({
 }: PulseTabViewProps) {
 	const { t } = useI18n();
 	const navigate = useNavigate();
-	const { summary, trends, timings, distributions, recentActivity, recentRefs } = snapshot;
+	const { summary, trends, timings, distributions, recentRefs } = snapshot;
 	const routeScope: StatisticsRouteScope = { workspaceMode, scopeId };
 
 	const terminalStatuses = statuses.filter((s) => isTerminalStatus(s, statuses));
@@ -665,10 +600,10 @@ function PulseTabView({
 	const priorityMatrixRows = buildPriorityMatrixRows(snapshot, priorities, t, (priority) =>
 		navigate(statisticsTasksHref({ priority }, routeScope)),
 	);
-	const unconfigured = Object.keys(snapshot.statusCounts).filter((s) => !statuses.includes(s));
+	const unconfigured = Object.keys(distributions.statusCounts).filter((s) => !statuses.includes(s));
 	const orderedStatuses = [...statuses, ...unconfigured];
 	const statusMatrixRows: StackedMatrixRow[] = orderedStatuses.map((status) => {
-		const count = snapshot.statusCounts[status] ?? 0;
+		const count = distributions.statusCounts[status] ?? 0;
 		const isDone = isTerminalStatus(status, statuses);
 		const isTodo = isInitialStatus(status, statuses);
 		const color = isDone
@@ -716,31 +651,29 @@ function PulseTabView({
 	const filteredUpdatedRefs = recentRefs.updated.filter((item) => matchesStatisticsCrossFilter(item, crossFilter));
 	const emptyRecentText = snapshot.scope.windowDays === null ? t("stats.noneLast7Days") : t("stats.noTasks");
 
-	const shownTasks = [...recentActivity.created, ...recentActivity.updated];
-	const idWidth = `${Math.max(4, ...shownTasks.map((task) => task.id.length))}ch`;
-	const rowContext = { idWidth, statuses, priorities, dateFormat };
-
-	const renderRecentList = (
-		refs: typeof filteredCreatedRefs,
-		rawTasks: Task[],
-		dateMode: "created" | "lastChange",
-	): ReactNode => {
-		if (workspaceMode || crossFilter) {
-			if (refs.length === 0) return <EmptyLine text={emptyRecentText} />;
-			return (
-				<RefTaskList
-					items={refs}
-					statuses={statuses}
-					priorities={priorities}
-					workspaceMode={workspaceMode}
-					rightLabel={(item) =>
-						dateMode === "created" ? item.createdDate.slice(0, 10) : (item.updatedDate ?? item.createdDate).slice(0, 10)
+	const renderRecentList = (refs: typeof filteredCreatedRefs, dateMode: "created" | "lastChange"): ReactNode => {
+		if (!refs.length) return <EmptyLine text={emptyRecentText} />;
+		return (
+			<RefTaskList
+				items={refs}
+				statuses={statuses}
+				priorities={priorities}
+				workspaceMode={workspaceMode}
+				rightLabel={(item) => {
+					if (workspaceMode || crossFilter) {
+						return (dateMode === "created" ? item.createdDate : item.updatedDate ?? item.createdDate).slice(0, 10);
 					}
-				/>
-			);
-		}
-		if (rawTasks.length === 0) return <EmptyLine text={emptyRecentText} />;
-		return <TaskRows tasks={rawTasks} date={dateMode} {...rowContext} />;
+					return dateMode === "created" ? (
+						<>
+							<span className="sr-only">{`${t("common.created")} `}</span>
+							<StoredDate value={item.createdDate} dateFormat={dateFormat} compact />
+						</>
+					) : (
+						<TaskLastChange task={{ createdDate: item.createdDate, updatedDate: item.updatedDate ?? undefined }} dateFormat={dateFormat} />
+					);
+				}}
+			/>
+		);
 	};
 
 	return (
@@ -872,10 +805,10 @@ function PulseTabView({
 
 			<div className={SECTION_PAIR}>
 				<Section title={t("stats.recentlyCreated")}>
-					{renderRecentList(filteredCreatedRefs, recentActivity.created, "created")}
+					{renderRecentList(filteredCreatedRefs, "created")}
 				</Section>
 				<Section title={t("stats.recentlyUpdated")}>
-					{renderRecentList(filteredUpdatedRefs, recentActivity.updated, "lastChange")}
+					{renderRecentList(filteredUpdatedRefs, "lastChange")}
 				</Section>
 			</div>
 		</div>
@@ -915,74 +848,4 @@ function KpiMetric({
 		);
 	}
 	return <div>{content}</div>;
-}
-
-interface TaskRowsProps extends Omit<TaskRowProps, "task"> {
-	tasks: Task[];
-	more?: number;
-}
-
-function TaskRows({ tasks, more = 0, ...rowProps }: TaskRowsProps) {
-	const { t } = useI18n();
-	return (
-		<>
-			<ul role="list">
-				{tasks.map((task) => (
-					<TaskRow key={task.id} task={task} {...rowProps} />
-				))}
-			</ul>
-			{more > 0 && <p className="panel-gutter pt-1 pb-2 text-xs text-ink-3">{t("overview.plusMore", { count: more })}</p>}
-		</>
-	);
-}
-
-interface TaskRowProps {
-	task: Task;
-	date: "created" | "lastChange";
-	idWidth: string;
-	statuses: string[];
-	priorities?: string[];
-	dateFormat?: string;
-}
-
-function TaskRow({ task, date, idWidth, statuses, priorities, dateFormat }: TaskRowProps) {
-	const { t } = useI18n();
-	const openTask = useOpenTask();
-	return (
-		<li>
-			<div
-				onClick={(event) => {
-					if (isTaskOpeningClick(event)) openTask(task);
-				}}
-				className="grid cursor-pointer grid-cols-[14px_auto_14px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-line-soft panel-gutter py-2 transition-colors duration-200 hover:bg-hover"
-			>
-				<PriorityBars priority={task.priority} priorities={priorities} />
-				<span className="font-mono text-xs font-medium text-ink-3" style={{ width: idWidth }}>
-					{task.id}
-				</span>
-				<StatusMark status={task.status} statuses={statuses} />
-				<span className="flex min-w-0 items-center gap-2">
-					<TaskLink
-						task={task}
-						title={task.title}
-						aria-label={taskLinkLabel(task, t)}
-						className="min-w-0 truncate rounded-[4px] text-sm font-medium text-ink focus-ring lg:text-[0.8125rem]/5"
-					>
-						{task.title}
-					</TaskLink>
-					<OpenQuestionsMark task={task} />
-				</span>
-				<span className="whitespace-nowrap text-xs text-ink-3">
-					{date === "created" ? (
-						<>
-							<span className="sr-only">{`${t("common.created")} `}</span>
-							<StoredDate value={task.createdDate} dateFormat={dateFormat} compact />
-						</>
-					) : (
-						<TaskLastChange task={task} dateFormat={dateFormat} />
-					)}
-				</span>
-			</div>
-		</li>
-	);
 }

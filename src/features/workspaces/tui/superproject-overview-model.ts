@@ -187,7 +187,7 @@ function collectWaitingOverviewRows(
 
 export async function loadWorkspaceOverviewViewModel(workspaceRoot: string, activeProjectId?: string) {
 	const rootCore = new Core(workspaceRoot);
-	const rootConfig = await rootCore.filesystem.loadConfig({ useCache: false });
+	const rootConfig = await rootCore.fs.loadConfig({ useCache: false });
 	const rootTitle = rootConfig?.projectName || "Workspace";
 	const entries = await readWorkspaceProjects(workspaceRoot);
 	const [rootSnap, ...children] = await mapWorkspaceProjects(

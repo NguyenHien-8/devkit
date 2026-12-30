@@ -22,7 +22,7 @@ import {
   workGroups,
   type WorkFocus,
 } from '../../src/features/work/tui/work/model.ts'
-import { SCREEN, mountProjects, navigationWorld, repositoryRoot, withFixture } from '../support/helpers.ts'
+import { SCREEN, withRegistry, mountProjects, navigationWorld, repositoryRoot, withFixture } from '../support/helpers.ts'
 
 const snapshot = (items: WorkItem[] = []): WorkSnapshot => ({
   statuses: ['To Do', 'In Progress', 'Done'],
@@ -49,7 +49,7 @@ function gitIn(root: string) {
   ], { cwd: root, encoding: 'utf8' }).trim()
 }
 
-test.concurrent('active and completed task diffs use the mounted project’s file in a shared checkout', async () => {
+test.concurrent('active and completed task diffs use the mounted project’s file in a shared checkout', () => withRegistry(async () => {
   await withFixture(path.join(repositoryRoot, 'test/fixtures/workspace'), async root => {
     await mountProjects(root, ['./first'])
     const tree = await resolveProjectTree(root)
@@ -70,7 +70,7 @@ test.concurrent('active and completed task diffs use the mounted project’s fil
       assert.deepEqual(lines.map(line => [line.kind, line.text]), [['removed', 'pending'], ['added', 'paid']])
     }
   })
-})
+}))
 
 test.concurrent('a task diff selects its squash commit and skips later changes with similar subjects', async () => {
   await withFixture(path.join(repositoryRoot, 'test/fixtures/source-view'), async root => {

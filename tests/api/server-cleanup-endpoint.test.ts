@@ -40,8 +40,8 @@ describe("DevKitServer cleanup endpoints", () => {
 		TEST_DIR = createUniqueTestDir("server-cleanup");
 		await mkdir(TEST_DIR, { recursive: true });
 		core = new Core(TEST_DIR);
-		await core.filesystem.ensureDevKitStructure();
-		await core.filesystem.saveConfig({
+		await core.fs.ensureDevKitStructure();
+		await core.fs.saveConfig({
 			projectName: "Server Cleanup",
 			statuses: ["To Do", "Review", "Closed"],
 			labels: [],
@@ -112,10 +112,10 @@ describe("DevKitServer cleanup endpoints", () => {
 		expect(result.movedCount).toBe(1);
 		expect(result.totalCount).toBe(1);
 
-		const activeTasks = await core.filesystem.listTasks();
+		const activeTasks = await core.fs.listTasks();
 		expect(activeTasks.map((task) => task.id)).toEqual(["TASK-2"]);
 
-		const archivedTasks = await core.filesystem.listArchivedTasks();
+		const archivedTasks = await core.fs.listArchivedTasks();
 		expect(archivedTasks.map((task) => task.id)).toEqual(["TASK-1"]);
 	});
 
@@ -144,8 +144,8 @@ describe("DevKitServer cleanup endpoints", () => {
 		});
 
 		expect(result).toMatchObject({ movedCount: 1, totalCount: 1 });
-		expect((await core.filesystem.listArchivedTasks()).map((task) => task.id)).toEqual(["TASK-1"]);
-		expect((await core.filesystem.listTasks()).map((task) => task.id)).toEqual(["TASK-2", "TASK-3"]);
+		expect((await core.fs.listArchivedTasks()).map((task) => task.id)).toEqual(["TASK-1"]);
+		expect((await core.fs.listTasks()).map((task) => task.id)).toEqual(["TASK-2", "TASK-3"]);
 	});
 
 	it("skips a previewed task that left the final status before the click", async () => {
@@ -166,7 +166,7 @@ describe("DevKitServer cleanup endpoints", () => {
 		expect(result.message).toBe(
 			"Skipped task TASK-1: its status is now To Do\nSuccessfully moved 0 of 1 task to Completed.",
 		);
-		expect(await core.filesystem.listArchivedTasks()).toEqual([]);
+		expect(await core.fs.listArchivedTasks()).toEqual([]);
 	});
 
 	it.each([
@@ -185,7 +185,7 @@ describe("DevKitServer cleanup endpoints", () => {
 
 		expect(response.status).toBe(400);
 		expect(await response.json()).toEqual({ error: "taskIds must be a non-empty list of task IDs" });
-		expect(await core.filesystem.listArchivedTasks()).toEqual([]);
+		expect(await core.fs.listArchivedTasks()).toEqual([]);
 	});
 
 	it("archives final-status work, keeps its ID and status, and preserves incoming links", async () => {
@@ -194,11 +194,9 @@ describe("DevKitServer cleanup endpoints", () => {
 		const result = await fetchJson<{ success: boolean }>("/api/tasks/TASK-1/archive", { method: "POST" });
 
 		expect(result).toEqual({ success: true });
-		expect(await core.filesystem.loadTask("TASK-1")).toBeNull();
-		expect((await core.filesystem.listArchivedTasks()).map((task) => [task.id, task.status])).toEqual([
-			["TASK-1", "Closed"],
-		]);
-		const dependent = await core.filesystem.loadTask("TASK-2");
+		expect(await core.fs.loadTask("TASK-1")).toBeNull();
+		expect((await core.fs.listArchivedTasks()).map((task) => [task.id, task.status])).toEqual([["TASK-1", "Closed"]]);
+		const dependent = await core.fs.loadTask("TASK-2");
 		expect(dependent?.dependencies).toEqual(["TASK-1"]);
 		expect(dependent?.references).toEqual(["TASK-1"]);
 	});
@@ -209,9 +207,9 @@ describe("DevKitServer cleanup endpoints", () => {
 		const result = await fetchJson<{ success: boolean }>("/api/tasks/TASK-2/archive", { method: "POST" });
 
 		expect(result).toEqual({ success: true });
-		expect(await core.filesystem.loadTask("TASK-2")).toBeNull();
-		expect((await core.filesystem.listArchivedTasks()).map((task) => task.id)).toEqual(["TASK-2"]);
-		const dependent = await core.filesystem.loadTask("TASK-1");
+		expect(await core.fs.loadTask("TASK-2")).toBeNull();
+		expect((await core.fs.listArchivedTasks()).map((task) => task.id)).toEqual(["TASK-2"]);
+		const dependent = await core.fs.loadTask("TASK-1");
 		expect(dependent?.dependencies).toEqual(["TASK-2"]);
 		expect(dependent?.references).toEqual(["TASK-2"]);
 	});
@@ -237,7 +235,7 @@ describe("DevKitServer cleanup endpoints", () => {
 		expect(complete.ok).toBe(false);
 		const remove = await fetch(`http://127.0.0.1:${serverPort}/api/tasks/TASK-2`, { method: "DELETE" });
 		expect(remove.ok).toBe(false);
-		expect((await core.filesystem.loadTask("TASK-2"))?.status).toBe("Done");
+		expect((await core.fs.loadTask("TASK-2"))?.status).toBe("Done");
 	});
 
 	it("answers an unknown ID with the shared not-found sentence", async () => {
@@ -248,10 +246,10 @@ describe("DevKitServer cleanup endpoints", () => {
 	});
 
 	it("refuses to archive over an archive file of the same name and changes nothing", async () => {
-		const boardPath = (await core.filesystem.loadTask("TASK-2"))?.filePath;
+		const boardPath = (await core.fs.loadTask("TASK-2"))?.filePath;
 		if (!boardPath) throw new Error("Expected the board task file");
-		const archivePath = join(core.filesystem.archiveTasksDir, basename(boardPath));
-		await mkdir(core.filesystem.archiveTasksDir, { recursive: true });
+		const archivePath = join(core.fs.archiveTasksDir, basename(boardPath));
+		await mkdir(core.fs.archiveTasksDir, { recursive: true });
 		await Bun.write(archivePath, serializeTask(makeTask({ id: "TASK-9", title: "Already archived" })));
 		const archiveBefore = await Bun.file(archivePath).text();
 
@@ -297,8 +295,8 @@ describe("DevKitServer archive endpoint and a task on another branch", () => {
 		await $`git config user.name "Test User"`.cwd(TEST_DIR).quiet();
 		await $`git config user.email test@example.com`.cwd(TEST_DIR).quiet();
 		core = new Core(TEST_DIR);
-		await core.filesystem.ensureDevKitStructure();
-		await core.filesystem.saveConfig({
+		await core.fs.ensureDevKitStructure();
+		await core.fs.saveConfig({
 			projectName: "Server Archive",
 			statuses: ["To Do", "In Progress", "Done"],
 			labels: [],
@@ -342,7 +340,7 @@ describe("DevKitServer archive endpoint and a task on another branch", () => {
 		expect(await refused.json()).toEqual({
 			error: 'Task TASK-2 exists only on branch "feature" and is read-only here. Switch to that branch to change it.',
 		});
-		expect((await core.filesystem.listTasks()).map((task) => task.id)).toEqual(["TASK-1"]);
-		expect(await core.filesystem.listArchivedTasks()).toEqual([]);
+		expect((await core.fs.listTasks()).map((task) => task.id)).toEqual(["TASK-1"]);
+		expect(await core.fs.listArchivedTasks()).toEqual([]);
 	});
 });

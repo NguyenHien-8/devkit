@@ -53,7 +53,7 @@ it("mounts the embedded router, reads tasks and releases it on stop", async () =
 			await reader.cancel();
 		}
 		const decisions = spyOn(project.core, "listDecisions");
-		const drafts = spyOn(project.core.filesystem, "listDrafts");
+		const drafts = spyOn(project.core.fs, "listDrafts");
 		const branch = spyOn(project.core.git, "getCurrentBranch");
 		const snapshot = await architectureWorkSource(project.core).read();
 		expect(decisions).not.toHaveBeenCalled();

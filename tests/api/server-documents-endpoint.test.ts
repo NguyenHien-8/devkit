@@ -333,12 +333,12 @@ async function startServerWithColliding(secondDocumentId: string, secondDecision
 	});
 
 	const document = (id: string, title: string): string =>
-		serializeDocument({ id, title, createdDate: "2026-01-01 00:00", rawContent: title });
+		serializeDocument({ id, title, createdDate: "2026-01-01T00:00:00Z", rawContent: title });
 	const decision = (id: string, title: string): string =>
 		serializeDecision({
 			id,
 			title,
-			date: "2026-01-01 00:00",
+			date: "2026-01-01T00:00:00Z",
 			status: "proposed",
 			context: "",
 			decision: "",

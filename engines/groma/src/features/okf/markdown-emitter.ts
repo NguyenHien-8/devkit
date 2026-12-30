@@ -106,23 +106,6 @@ export function withGromaField(
   })
 }
 
-/** Removes the `group` field groma 0.7 wrote on a component; src/features/okf/group-upgrade.ts turns it into a group record first. */
-export function withoutGroupField(source: string): string {
-  return withGromaChange(source, groma => {
-    delete groma.group
-  })
-}
-
-/**
- * Removes how groma 1.0.0 marked a part that a draft planned: the status `draft` and the `draft` field.
- * src/features/drafts/upgrade.ts puts the part on a draft page first.
- */
-export function withoutDraftMarks(source: string): string {
-  const { content, data } = documentParts(source)
-  const { draft: _draft, ...groma } = requireGromaMapping(data, 'document')
-  return sourceWithFrontmatter({ ...data, status: 'stable', groma }, content)
-}
-
 export function withTitle(source: string, title: string): string {
   const { content, data } = documentParts(source)
   return sourceWithFrontmatter({ ...data, title }, content)

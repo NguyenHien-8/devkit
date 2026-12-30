@@ -1,6 +1,6 @@
 import { initializeAgentInstructions } from '../../agent-instructions/agent-instructions.ts'
 import { mkdir } from 'node:fs/promises'
-import { recordDefaultWebHost, writeGromaConfig } from '../../../infrastructure/config.ts'
+import { readGromaConfig, recordDefaultWebHost, writeGromaConfig } from '../../../infrastructure/config.ts'
 import {
   GromaFileSystem,
   type GromaDirectory,
@@ -89,6 +89,7 @@ export async function initializeGroma(
   )
 
   const status = await filesystem.withAccess(async () => {
+    if (filesystem.exists('config.json')) await readGromaConfig(repositoryRoot)
     const current = await existingProjectProfile(filesystem)
     const renamed = current !== undefined && current.title !== projectName
     if (current === undefined) {
@@ -98,9 +99,8 @@ export async function initializeGroma(
       await saveProjectProfile(repositoryRoot, { ...current, title: projectName })
     }
     await filesystem.refreshIndex()
-    const upgraded = await filesystem.upgradeOkfVersion()
     if (current === undefined) return 'initialized'
-    return renamed || upgraded ? 'updated' : 'unchanged'
+    return renamed ? 'updated' : 'unchanged'
   })
   if (input.agentInstructions !== false) await initializeAgentInstructions(repositoryRoot)
 
@@ -114,7 +114,7 @@ export async function initializeGroma(
 /** A workspace hub owns cross-project relationships and flows. Membership comes from DevKit. */
 export async function initializeArchitectureHub(root: string): Promise<void> {
   const hub = GromaFileSystem.find(root) ?? GromaFileSystem.initialize(root, 'groma')
-  if (hub.exists('config.json') || hub.exists('scanners.json')) return
+  if (hub.exists('config.json')) return
   await mkdir(hub.absolute(), { recursive: true })
   await writeGromaConfig(root, { scanners: [], workSources: [] })
 }

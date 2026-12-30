@@ -3,7 +3,7 @@ import { needsFeedback } from "./task-questions.ts";
 /**
  * Task search: the single owner of the searchable-text builder, the Fuse configuration, and the
  * task filter predicates. Every surface that searches or filters tasks (the CLI, the TUI views,
- * the MCP adapter, the web API, and the cross-branch SearchService) goes through this module so
+ * the web API, and the cross-branch SearchService) goes through this module so
  * the same query and the same filters mean the same thing everywhere.
  *
  * Callers still decide which corpus to search: the local working copy or the cross-branch store.
@@ -60,8 +60,7 @@ export interface TaskSearchIndex {
 
 /**
  * Build the searchable text for one task. Labels and assignees are part of the searchable text on
- * every surface, so `--search backend` finds a task labelled `backend` from the CLI, the MCP
- * adapter, and the web API alike.
+ * every surface, so `--search backend` finds a task labelled `backend` from the CLI and the web API alike.
  */
 export function buildTaskSearchBodyText(record: Task): string {
 	const task = taskWithDetails(record);

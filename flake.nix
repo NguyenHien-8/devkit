@@ -179,7 +179,6 @@
           packages = {
             default = devkit;
             inherit devkit;
-            devkit-md = devkit;
           };
 
           checks.development-tools = pkgs.runCommand "devkit-development-tools" (buildTrust // {

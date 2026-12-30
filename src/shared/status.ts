@@ -2,13 +2,13 @@ import type { Core } from "../app/devkit.ts";
 import { DEFAULT_STATUSES } from "./constants/index.ts";
 import { resolveConfiguredStatuses } from "./status-filter.ts";
 
-type StatusConfigReader = Pick<Core, "filesystem">;
+type StatusConfigReader = Pick<Core, "fs">;
 
 /**
  * Load valid statuses from project configuration.
  */
 export async function getValidStatuses(core: StatusConfigReader): Promise<string[]> {
-	const config = await core.filesystem.loadConfig();
+	const config = await core.fs.loadConfig();
 	return config?.statuses && config.statuses.length > 0 ? config.statuses : [...DEFAULT_STATUSES];
 }
 

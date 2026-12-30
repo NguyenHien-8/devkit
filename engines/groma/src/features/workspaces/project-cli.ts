@@ -2,9 +2,7 @@ import path from 'node:path'
 import type { Command } from 'commander'
 
 import {
-  addConfiguredProjects,
   findGromaRoot,
-  removeConfiguredProject,
   resolveProjectTree,
   selectMountedProject,
   type MountedProject,
@@ -52,7 +50,7 @@ function formatProjectNode(node: MountedProject, indent = ''): string[] {
 export function registerProjectCommands(program: Command): void {
   const project = program
     .command('project')
-    .description('Manage child repositories mounted in config.json')
+    .description('Inspect projects registered in the DevKit workspace')
 
   project
     .command('list')
@@ -84,41 +82,6 @@ export function registerProjectCommands(program: Command): void {
           return
         }
         console.log(tree.children.flatMap(child => formatProjectNode(child)).join('\n'))
-      } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error))
-        process.exitCode = 1
-      }
-    })
-
-  project
-    .command('add')
-    .description('Add one or more relative repository paths to config.json')
-    .argument('<paths...>', 'relative folder paths to child DevKit Architecture projects')
-    .action(async (paths: string[]) => {
-      try {
-        const cwd = path.resolve(process.cwd())
-        const allRelativeToCwd = paths.every(item => {
-          try { return path.resolve(cwd, item) !== cwd } catch { return false }
-        })
-        const root = allRelativeToCwd ? cwd : (findGromaRoot(cwd) ?? cwd)
-        const updated = await addConfiguredProjects(root, paths)
-        console.log('ok')
-        for (const entry of updated) console.log(entry)
-      } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error))
-        process.exitCode = 1
-      }
-    })
-
-  project
-    .command('remove')
-    .description('Remove a child repository path or key from config.json')
-    .argument('<target>', 'relative path or project key')
-    .action(async (target: string) => {
-      try {
-        const root = await resolveCommandRoot(process.cwd())
-        await removeConfiguredProject(root, target)
-        console.log('ok')
       } catch (error) {
         console.error(error instanceof Error ? error.message : String(error))
         process.exitCode = 1

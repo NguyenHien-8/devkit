@@ -30,7 +30,7 @@ function getDefaultStatuses(): string[] {
  */
 export async function getTaskIds(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const tasks = await core.filesystem.listTasks();
+		const tasks = await core.fs.listTasks();
 		return tasks.map((task) => task.id).sort();
 	}, []);
 }
@@ -40,7 +40,7 @@ export async function getTaskIds(): Promise<string[]> {
  */
 export async function getArchivedTaskIds(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const tasks = await core.filesystem.listArchivedTasks();
+		const tasks = await core.fs.listArchivedTasks();
 		return tasks.map((task) => task.id).sort();
 	}, []);
 }
@@ -50,7 +50,7 @@ export async function getArchivedTaskIds(): Promise<string[]> {
  */
 export async function getStatuses(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const config: DevKitConfig | null = await core.filesystem.loadConfig();
+		const config: DevKitConfig | null = await core.fs.loadConfig();
 		const statuses = config?.statuses;
 		if (Array.isArray(statuses) && statuses.length > 0) {
 			return statuses;
@@ -64,7 +64,7 @@ export async function getStatuses(): Promise<string[]> {
  */
 export async function getPriorities(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const config: DevKitConfig | null = await core.filesystem.loadConfig();
+		const config: DevKitConfig | null = await core.fs.loadConfig();
 		return getPriorityValues(config);
 	}, getPriorityValues());
 }
@@ -74,7 +74,7 @@ export async function getPriorities(): Promise<string[]> {
  */
 export async function getTaskTypes(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const config: DevKitConfig | null = await core.filesystem.loadConfig();
+		const config: DevKitConfig | null = await core.fs.loadConfig();
 		return getTaskTypeValues(config);
 	}, getTaskTypeValues());
 }
@@ -99,11 +99,7 @@ export async function getProjects(): Promise<string[]> {
  */
 export async function getLabels(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const [config, tasks, docs] = await Promise.all([
-			core.filesystem.loadConfig(),
-			core.filesystem.listTasks(),
-			core.listDocuments(),
-		]);
+		const [config, tasks, docs] = await Promise.all([core.fs.loadConfig(), core.fs.listTasks(), core.listDocuments()]);
 		const labels = new Set<string>(config?.labels ?? []);
 		for (const task of tasks) {
 			for (const label of task.labels) {
@@ -124,7 +120,7 @@ export async function getLabels(): Promise<string[]> {
  */
 export async function getAssignees(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const tasks = await core.filesystem.listTasks();
+		const tasks = await core.fs.listTasks();
 		const assignees = new Set<string>();
 		for (const task of tasks) {
 			for (const assignee of task.assignee) {
@@ -153,7 +149,7 @@ export async function getActiveDocumentSelectors(includeFiles: boolean): Promise
  */
 export async function getArchivedDocumentIds(): Promise<string[]> {
 	return await withCore(async (core) => {
-		const docs = await core.filesystem.listArchivedDocuments();
+		const docs = await core.fs.listArchivedDocuments();
 		return docs.map((doc) => doc.id).sort();
 	}, []);
 }

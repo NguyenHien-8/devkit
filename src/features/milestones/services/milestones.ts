@@ -268,15 +268,15 @@ export class MilestoneHandlers {
 	constructor(private readonly core: Core) {}
 
 	private async listLocalTasks(): Promise<Task[]> {
-		return await this.core.filesystem.listTasks();
+		return await this.core.fs.listTasks();
 	}
 
 	private async listFileMilestones(): Promise<Milestone[]> {
-		return await this.core.filesystem.listMilestones();
+		return await this.core.fs.listMilestones();
 	}
 
 	private async listArchivedMilestones(): Promise<Milestone[]> {
-		return await this.core.filesystem.listArchivedMilestones();
+		return await this.core.fs.listArchivedMilestones();
 	}
 
 	/**
@@ -287,7 +287,7 @@ export class MilestoneHandlers {
 		const failedTaskIds: string[] = [];
 		for (const [taskId, milestone] of previousMilestones.entries()) {
 			try {
-				const task = await this.core.filesystem.loadTask(taskId);
+				const task = await this.core.fs.loadTask(taskId);
 				if (!task) throw new Error(`Task not found: ${taskId}`);
 				await this.core.updateTask({ ...task, milestone }, false);
 			} catch {
@@ -409,7 +409,7 @@ export class MilestoneHandlers {
 			: [];
 		const { references, messages } = await this.writeLinkedMilestones(plannedLinks, { title: name, dueDate });
 		const milestone = await this.core.createMilestone(name, args.description, dueDate, references);
-		const milestonePath = await this.core.filesystem.getMilestoneFilePath(milestone.id);
+		const milestonePath = await this.core.fs.getMilestoneFilePath(milestone.id);
 		await this.commitMilestoneMutation(`devkit: Add milestone ${milestone.id}`, {
 			taskFilePaths: milestonePath ? [milestonePath] : [],
 		});
@@ -434,7 +434,7 @@ export class MilestoneHandlers {
 	/** Removes the links to the projects. A project that left the workspace is named by the tree path in the link. */
 	async unlinkMilestone(args: MilestoneLinkArgs): Promise<{ message: string }> {
 		const milestone = await this.requireActiveMilestone(args.name);
-		const root = this.core.filesystem.rootDir;
+		const root = this.core.fs.rootDir;
 		const projects = await resolveSubprojectTree(root);
 		const removed = new Set<string>();
 		const messages: string[] = [];
@@ -465,7 +465,7 @@ export class MilestoneHandlers {
 	}
 
 	private async requireWorkspaceProjects(): Promise<WorkspaceProject[]> {
-		const projects = await resolveSubprojectTree(this.core.filesystem.rootDir);
+		const projects = await resolveSubprojectTree(this.core.fs.rootDir);
 		if (projects.length > 0) return projects;
 		throw new MilestoneOperationError(
 			"Only a milestone of a workspace can be linked, and this project is not a workspace. Run 'devkit workspace add <path>' to add projects to it.",
@@ -479,7 +479,7 @@ export class MilestoneHandlers {
 		milestone: Pick<Milestone, "title" | "projectMilestones">,
 		selectors: string[],
 	): Promise<PlannedLink[]> {
-		const root = this.core.filesystem.rootDir;
+		const root = this.core.fs.rootDir;
 		const selected = new Set(selectors.map((selector) => requireProjectToLink(projects, selector, root)));
 		const links = (milestone.projectMilestones ?? []).map(parseMilestoneLink);
 		const plannedLinks: PlannedLink[] = [];
@@ -494,7 +494,7 @@ export class MilestoneHandlers {
 
 	/** The project's active milestone with this title, or undefined when it can be created there. */
 	private async findMilestoneToLink(project: WorkspaceProject, title: string): Promise<Milestone | undefined> {
-		const milestones = await new Core(project.path).filesystem.listMilestones();
+		const milestones = await new Core(project.path).fs.listMilestones();
 		const matches = milestones.filter((milestone) => milestoneKey(milestone.title) === milestoneKey(title));
 		if (matches.length === 1) return matches[0];
 		const conflict = findMilestoneAliasConflict(title, milestones);
@@ -533,7 +533,7 @@ export class MilestoneHandlers {
 		action: "Link" | "Unlink",
 		change: (references: string[]) => string[],
 	): Promise<void> {
-		const filePath = await this.core.filesystem.updateMilestoneLinks(milestone.id, change);
+		const filePath = await this.core.fs.updateMilestoneLinks(milestone.id, change);
 		await this.commitMilestoneMutation(`devkit: ${action} milestone ${milestone.id}`, { taskFilePaths: [filePath] });
 	}
 
@@ -599,7 +599,7 @@ export class MilestoneHandlers {
 	 * tree paths of the other links, and `added` the selectors of the projects that have no link yet.
 	 */
 	private async compareLinks(references: string[], selectors: string[]) {
-		const root = this.core.filesystem.rootDir;
+		const root = this.core.fs.rootDir;
 		const projects = await resolveSubprojectTree(root);
 		const kept = new Set<string>();
 		const added: string[] = [];
@@ -618,7 +618,7 @@ export class MilestoneHandlers {
 
 	private async planLinkedRenames(plan: RenamePlan): Promise<LinkedRename[]> {
 		const linkedRenames: LinkedRename[] = [];
-		const links = await readMilestoneLinks(this.core.filesystem.rootDir, plan.source);
+		const links = await readMilestoneLinks(this.core.fs.rootDir, plan.source);
 		for (const link of uniqueMilestoneLinks(links)) {
 			const { treePath, target } = link;
 			const label = `[${treePath}] ${link.milestoneId}:`;

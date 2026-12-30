@@ -257,16 +257,11 @@ async function populateCorpus(root: string, options: Options): Promise<Corpus> {
 
 	const activePaths: string[] = [];
 	for (let index = 1; index <= options.localTasks; index += 1) {
-		activePaths.push(
-			await writeTask(setupCore.filesystem.tasksDir, benchmarkTask(index, `Benchmark local task ${index}`)),
-		);
+		activePaths.push(await writeTask(setupCore.fs.tasksDir, benchmarkTask(index, `Benchmark local task ${index}`)));
 	}
 	for (let index = 1; index <= options.archivedTasks; index += 1) {
 		const id = options.localTasks + index;
-		await writeTask(
-			setupCore.filesystem.archiveTasksDir,
-			benchmarkTask(id, `Benchmark archived task ${index}`, "Done"),
-		);
+		await writeTask(setupCore.fs.archiveTasksDir, benchmarkTask(id, `Benchmark archived task ${index}`, "Done"));
 	}
 
 	await runProcess(["git", "add", "."], projectRoot);
@@ -293,7 +288,7 @@ async function populateCorpus(root: string, options: Options): Promise<Corpus> {
 		for (let taskIndex = 1; taskIndex <= branchOnlyCount; taskIndex += 1) {
 			const id = options.localTasks + options.archivedTasks + (branchIndex - 1) * branchOnlyCount + taskIndex;
 			await writeTask(
-				setupCore.filesystem.tasksDir,
+				setupCore.fs.tasksDir,
 				benchmarkTask(id, `Benchmark branch ${branchIndex} task ${taskIndex}`, "In Progress"),
 			);
 		}
@@ -359,14 +354,14 @@ function instrumentCore(core: Core): Instrumentation {
 			methods[method] = original;
 		});
 	};
-	wrap(core.filesystem, "loadConfig", "configLoads");
-	wrap(core.filesystem, "listTasks", "localTaskScans");
-	wrap(core.filesystem, "listArchivedTasks", "archivedTaskScans");
-	wrap(core.gitOps, "fetch", "remoteFetches");
-	wrap(core.gitOps, "listRecentBranchTips", "branchTipSnapshots");
-	wrap(core.gitOps, "listWorktrees", "worktreeLists");
-	wrap(core.gitOps, "listTreeBlobs", "treeIndexes");
-	wrap(core.gitOps, "readBlobs", "blobBatches");
+	wrap(core.fs, "loadConfig", "configLoads");
+	wrap(core.fs, "listTasks", "localTaskScans");
+	wrap(core.fs, "listArchivedTasks", "archivedTaskScans");
+	wrap(core.git, "fetch", "remoteFetches");
+	wrap(core.git, "listRecentBranchTips", "branchTipSnapshots");
+	wrap(core.git, "listWorktrees", "worktreeLists");
+	wrap(core.git, "listTreeBlobs", "treeIndexes");
+	wrap(core.git, "readBlobs", "blobBatches");
 
 	return {
 		reset() {

@@ -66,19 +66,19 @@ export async function commitSamePathBranchTaskVariant(
 	branchTask: Task,
 	distinctBranchPath?: string,
 ): Promise<void> {
-	const taskPath = await core.filesystem.saveTask(localTask);
-	await $`git add .`.cwd(core.filesystem.rootDir).quiet();
-	await $`git commit -m "Add local task"`.cwd(core.filesystem.rootDir).quiet();
+	const taskPath = await core.fs.saveTask(localTask);
+	await $`git add .`.cwd(core.fs.rootDir).quiet();
+	await $`git commit -m "Add local task"`.cwd(core.fs.rootDir).quiet();
 
-	await $`git switch -c progressed-task-variant`.cwd(core.filesystem.rootDir).quiet();
+	await $`git switch -c progressed-task-variant`.cwd(core.fs.rootDir).quiet();
 	if (distinctBranchPath) {
-		await $`git rm -- ${taskPath}`.cwd(core.filesystem.rootDir).quiet();
+		await $`git rm -- ${taskPath}`.cwd(core.fs.rootDir).quiet();
 	}
 	const branchTaskPath = distinctBranchPath ?? taskPath;
 	await Bun.write(branchTaskPath, serializeTask(branchTask));
-	await $`git add -- ${branchTaskPath}`.cwd(core.filesystem.rootDir).quiet();
-	await $`git commit -m "Progress padded task variant"`.cwd(core.filesystem.rootDir).quiet();
-	await $`git switch main`.cwd(core.filesystem.rootDir).quiet();
+	await $`git add -- ${branchTaskPath}`.cwd(core.fs.rootDir).quiet();
+	await $`git commit -m "Progress padded task variant"`.cwd(core.fs.rootDir).quiet();
+	await $`git switch main`.cwd(core.fs.rootDir).quiet();
 }
 
 /**
@@ -421,7 +421,7 @@ async function initializeTestProjectWithOptions(
 	});
 
 	if (autoCommit) {
-		const repoRoot = await core.gitOps.stageDevKitDirectory(core.filesystem.devkitDirName);
-		await core.gitOps.commitChanges(`devkit: Initialize devkit project: ${projectName}`, repoRoot);
+		const repoRoot = await core.git.stageDevKitDirectory(core.fs.devkitDirName);
+		await core.git.commitChanges(`devkit: Initialize devkit project: ${projectName}`, repoRoot);
 	}
 }

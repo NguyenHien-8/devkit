@@ -37,8 +37,6 @@ export interface GromaConfig {
   scanners: ConfiguredScanner[]
   /** At most one in this revision. */
   workSources: ConfiguredWorkSource[]
-  /** Child Groma project directories, as relative paths from this repository root. */
-  projects?: string[]
   /** The UI themes the picker offers, in order; absent means every bundled theme. */
   themes?: ConfiguredTheme[]
   /** Git ignore patterns every scanner leaves out; Groma never writes them. */
@@ -212,34 +210,9 @@ function configuredWebHost(value: unknown, filename: string): string | undefined
   return value
 }
 
-/** Child project paths stay relative to the repository so config.json works across checkouts, and each folder is listed once. */
-function configuredProjects(value: unknown, filename: string, repositoryRoot: string): string[] | undefined {
-  if (value === undefined) return undefined
-  if (!stringArray(value)) throw new Error(`${filename} projects must be an array of relative folder paths`)
-  const seen = new Set<string>()
-  const entries: string[] = []
-  for (const raw of value) {
-    const trimmed = raw.trim()
-    if (trimmed === '' || path.isAbsolute(trimmed)) {
-      throw new Error(`${filename} projects entries must be non-empty relative paths, got ${JSON.stringify(raw)}`)
-    }
-    const resolved = path.resolve(repositoryRoot, trimmed)
-    if (resolved === path.resolve(repositoryRoot)) {
-      throw new Error(`${filename} projects cannot list its own folder (${raw})`)
-    }
-    if (seen.has(resolved)) {
-      throw new Error(`${filename} lists the folder ${raw} more than once`)
-    }
-    seen.add(resolved)
-    entries.push(trimmed)
-  }
-  return entries.length === 0 ? undefined : entries
-}
-
 const allowedConfigKeys = new Set([
   'scanners',
   'workSources',
-  'projects',
   'themes',
   'exclude',
   'useGitignore',
@@ -253,10 +226,8 @@ function requireConfigShape(value: unknown, sourceFilename: string): Record<stri
   }
   const config = value as Record<string, unknown>
   const invalidKey = Object.keys(config).some(key => !allowedConfigKeys.has(key))
-  const invalidScanners = config.scanners !== undefined && !Array.isArray(config.scanners)
-  const missingBoth = config.scanners === undefined && config.projects === undefined
-  if (invalidKey || invalidScanners || missingBoth) {
-    throw new Error(`${sourceFilename} must contain a scanners or projects array, and optionally workSources, themes, exclude, useGitignore, automaticUpdates and webHost`)
+  if (invalidKey || !Array.isArray(config.scanners)) {
+    throw new Error(`${sourceFilename} must contain a scanners array, and optionally workSources, themes, exclude, useGitignore, automaticUpdates and webHost`)
   }
   if (config.exclude !== undefined && !stringArray(config.exclude)) {
     throw new Error(`${sourceFilename} exclude must be an array of strings`)
@@ -267,21 +238,18 @@ function requireConfigShape(value: unknown, sourceFilename: string): Record<stri
 function parseGromaConfig(
   source: string,
   sourceFilename: string,
-  repositoryRoot: string,
 ): GromaConfig {
   const config = requireConfigShape(JSON.parse(source), sourceFilename)
   const useGitignore = configuredBoolean(config.useGitignore, sourceFilename, 'useGitignore')
   const automaticUpdates = configuredBoolean(config.automaticUpdates, sourceFilename, 'automaticUpdates')
   const webHost = configuredWebHost(config.webHost, sourceFilename)
   const workSources = configuredWorkSources(config.workSources, sourceFilename)
-  const projects = configuredProjects(config.projects, sourceFilename, repositoryRoot)
-  const scanners = configuredScanners((config.scanners as unknown[] | undefined) ?? [], sourceFilename)
+  const scanners = configuredScanners(config.scanners as unknown[], sourceFilename)
   const themes = configuredThemes(config.themes, sourceFilename)
   requireUniqueIds([...scanners, ...workSources, ...themes ?? []], sourceFilename)
   return {
     scanners,
     workSources,
-    ...(projects === undefined ? {} : { projects }),
     ...(themes === undefined ? {} : { themes }),
     ...(config.exclude === undefined ? {} : { exclude: config.exclude as string[] }),
     ...(useGitignore === undefined ? {} : { useGitignore }),
@@ -294,11 +262,9 @@ export async function readGromaConfig(repositoryRoot: string): Promise<GromaConf
   const filesystem = GromaFileSystem.open(repositoryRoot)
   return filesystem.withRead(async () => {
     if (filesystem.exists('config.json')) {
-      return parseGromaConfig(await filesystem.read('config.json'), filesystem.sourceFilename('config.json'), filesystem.repositoryRoot)
+      return parseGromaConfig(await filesystem.read('config.json'), filesystem.sourceFilename('config.json'))
     }
-    if (!filesystem.exists('scanners.json')) return { scanners: [], workSources: [] }
-
-    return parseGromaConfig(await filesystem.read('scanners.json'), filesystem.sourceFilename('scanners.json'), filesystem.repositoryRoot)
+    return { scanners: [], workSources: [] }
   })
 }
 
@@ -311,14 +277,13 @@ export async function writeGromaConfig(
   const text = `${JSON.stringify({
     scanners: [...config.scanners].sort((left, right) => left.id.localeCompare(right.id)),
     workSources: config.workSources,
-    ...(config.projects === undefined || config.projects.length === 0 ? {} : { projects: config.projects }),
     ...(config.themes === undefined ? {} : { themes: config.themes }),
     ...(config.exclude === undefined ? {} : { exclude: config.exclude }),
     ...(config.useGitignore === undefined ? {} : { useGitignore: config.useGitignore }),
     ...(config.automaticUpdates === undefined ? {} : { automaticUpdates: config.automaticUpdates }),
     ...(config.webHost === undefined ? {} : { webHost: config.webHost }),
   }, null, 2)}\n`
-  parseGromaConfig(text, filesystem.sourceFilename('config.json'), filesystem.repositoryRoot)
+  parseGromaConfig(text, filesystem.sourceFilename('config.json'))
   await filesystem.write('config.json', text)
 }
 
@@ -329,11 +294,9 @@ export async function updateGromaConfig(
 ): Promise<boolean> {
   const filesystem = GromaFileSystem.open(repositoryRoot)
   return filesystem.withAccess(async () => {
-    const upgradesLegacy = !filesystem.exists('config.json') && filesystem.exists('scanners.json')
     const next = change(await readGromaConfig(repositoryRoot))
     if (next === undefined) return false
     await writeGromaConfig(repositoryRoot, next)
-    if (upgradesLegacy) await filesystem.removeSource(filesystem.sourceFilename('scanners.json'))
     return true
   })
 }

@@ -23,8 +23,8 @@ const baseTask: Task = {
 	status: "In Progress",
 	assignee: ["@codex"],
 	reporter: "@codex",
-	createdDate: "2025-09-20 10:00",
-	updatedDate: "2025-09-20 10:00",
+	createdDate: "2025-09-20T10:00:00Z",
+	updatedDate: "2025-09-20T10:00:00Z",
 	labels: ["search"],
 	dependencies: [],
 	description: "Alpha token appears here",
@@ -57,8 +57,8 @@ const dependentTask: Task = {
 	status: "In Progress",
 	assignee: ["@codex"],
 	reporter: "@codex",
-	createdDate: "2025-09-20 10:30",
-	updatedDate: "2025-09-20 10:30",
+	createdDate: "2025-09-20T10:30:00Z",
+	updatedDate: "2025-09-20T10:30:00Z",
 	labels: ["search"],
 	dependencies: [baseTask.id],
 	description: "Depends on task-0007 for completion",
@@ -72,8 +72,8 @@ const customPriorityTask: Task = {
 	status: "In Progress",
 	assignee: ["@codex"],
 	reporter: "@codex",
-	createdDate: "2025-09-20 11:00",
-	updatedDate: "2025-09-20 11:00",
+	createdDate: "2025-09-20T11:00:00Z",
+	updatedDate: "2025-09-20T11:00:00Z",
 	labels: ["search"],
 	dependencies: [],
 	description: "Custom priority lookup target",
@@ -86,7 +86,7 @@ const draftTask: Task = {
 	title: "Server search draft",
 	status: "Draft",
 	assignee: [],
-	createdDate: "2025-09-20 12:00",
+	createdDate: "2025-09-20T12:00:00Z",
 	labels: [],
 	dependencies: [],
 	description: "Draft body for the browser",
@@ -178,19 +178,19 @@ describe("DevKitServer search endpoint", () => {
 			postJson({ taskIds: [customPriorityTask.id], targetStatus: "Done" }),
 		);
 
-		const collections: Record<string, Task[]> = {
+		const collections: Record<string, object[]> = {
 			search: search.flatMap((result) => (result.type === "task" ? [result.task] : [])),
 			tasks,
 			drafts,
 			overviewTasks: overview.tasks,
 			overviewDrafts: overview.drafts,
 			// The fixture tasks are old and one waits on another; the workspace statistics test covers recent activity.
-			staleTasks: statistics.projectHealth.staleTasks,
-			blockedTasks: statistics.projectHealth.blockedTasks,
+			staleTasks: statistics.bottlenecks.inactiveTasks.items,
+			blockedTasks: statistics.bottlenecks.blockedTasks.items,
 			reorder: [reorder.task, ...reorder.changedTasks],
 			move: [...move.tasks, ...move.changedTasks],
 		};
-		const namesWhere = (matches: (rows: Task[]) => boolean) =>
+		const namesWhere = (matches: (rows: object[]) => boolean) =>
 			Object.entries(collections)
 				.filter(([, rows]) => matches(rows))
 				.map(([name]) => name);

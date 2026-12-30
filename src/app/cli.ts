@@ -115,7 +115,7 @@ try {
 			resolvedRoot = context?.root;
 			if (context?.kind === "project") {
 				const core = new Core(context.root);
-				const cfg = await core.filesystem.loadConfig();
+				const cfg = await core.fs.loadConfig();
 				initialized = !!cfg;
 			}
 		} catch (error) {
@@ -174,9 +174,9 @@ program
 	.showSuggestionAfterError()
 	.showHelpAfterError("Run with --help to see arguments, options, and examples.");
 
-// Init targets the current directory. The retired MCP command only prints a removal notice.
+// Init targets the current directory.
 function skipsProjectLookup(topLevelCommand: Command): boolean {
-	return ["init", "mcp"].includes(topLevelCommand.name());
+	return topLevelCommand.name() === "init";
 }
 
 // Commander renders --help before preAction. Resolve the project before dispatch so
@@ -294,24 +294,6 @@ registerCompletionCommand(program);
 
 // Instructions command group
 registerInstructionsCommand(program);
-
-// Old MCP clients read stdout as protocol messages. Keep the removal notice on stderr
-// and accept their existing arguments without opening or changing the project.
-program
-	.command("mcp [ignored...]", { hidden: true })
-	// 1.x client configurations could name the project folder with `mcp start --cwd <path>`.
-	.option("--cwd <path>")
-	.allowUnknownOption()
-	.helpOption(false)
-	.action(() => {
-		console.error(
-			[
-				"The DevKit MCP server is no longer supported. Agents now use the devkit CLI: run devkit agent-instructions.",
-				"Remove the DevKit MCP server entry from your agent client.",
-			].join("\n"),
-		);
-		process.exitCode = 1;
-	});
 
 program
 	.parseAsync(process.argv)

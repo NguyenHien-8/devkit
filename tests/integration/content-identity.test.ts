@@ -18,7 +18,7 @@ function makeDocument(id: string, title: string): Document {
 	return {
 		id,
 		title,
-		createdDate: "2026-08-01 00:00",
+		createdDate: "2026-08-01T00:00:00Z",
 		rawContent: `${title} body`,
 	};
 }
@@ -27,7 +27,7 @@ function makeDecision(id: string, title: string): Decision {
 	return {
 		id,
 		title,
-		date: "2026-08-01 00:00",
+		date: "2026-08-01T00:00:00Z",
 		status: "proposed",
 		context: "",
 		decision: "",
@@ -37,15 +37,15 @@ function makeDecision(id: string, title: string): Decision {
 }
 
 async function writeDocument(relativePath: string, document: Document): Promise<string> {
-	const filePath = join(core.filesystem.docsDir, ...relativePath.split("/"));
+	const filePath = join(core.fs.docsDir, ...relativePath.split("/"));
 	await mkdir(join(filePath, ".."), { recursive: true });
 	await Bun.write(filePath, serializeDocument(document));
 	return filePath;
 }
 
 async function writeDecision(filename: string, decision: Decision): Promise<string> {
-	const filePath = join(core.filesystem.decisionsDir, filename);
-	await mkdir(core.filesystem.decisionsDir, { recursive: true });
+	const filePath = join(core.fs.decisionsDir, filename);
+	await mkdir(core.fs.decisionsDir, { recursive: true });
 	await Bun.write(filePath, serializeDecision(decision));
 	return filePath;
 }
@@ -94,16 +94,14 @@ describe("blank entity IDs", () => {
 		await writeDocument("no-id.md", makeDocument("", "Unidentified doc"));
 		await writeDecision("decision-blank.md", { ...makeDecision("", "Unidentified decision"), id: "" });
 
-		expect((await core.filesystem.listDocuments()).map((document) => document.title)).toContain("Unidentified doc");
-		expect((await core.filesystem.listDecisions()).map((decision) => decision.title)).toContain(
-			"Unidentified decision",
-		);
+		expect((await core.fs.listDocuments()).map((document) => document.title)).toContain("Unidentified doc");
+		expect((await core.fs.listDecisions()).map((decision) => decision.title)).toContain("Unidentified decision");
 
 		expect(await core.getDocument("")).toBeNull();
 		expect(await core.getDocumentViewText("")).toBeNull();
-		await expect(core.filesystem.loadDocument("")).rejects.toThrow("Document not found");
-		expect(await core.filesystem.loadDecision("")).toBeNull();
-		expect(await core.filesystem.loadDecision("decision-")).toBeNull();
+		await expect(core.fs.loadDocument("")).rejects.toThrow("Document not found");
+		expect(await core.fs.loadDecision("")).toBeNull();
+		expect(await core.fs.loadDecision("decision-")).toBeNull();
 	});
 });
 
@@ -113,7 +111,7 @@ describe("ambiguous content identity", () => {
 		await writeDocument("nested/doc-01 - Beta.md", makeDocument("doc-01", "Beta"));
 
 		await expect(core.getDocument("doc-1")).rejects.toBeInstanceOf(AmbiguousIdError);
-		await expect(core.filesystem.loadDocument("DOC-001")).rejects.toBeInstanceOf(AmbiguousIdError);
+		await expect(core.fs.loadDocument("DOC-001")).rejects.toBeInstanceOf(AmbiguousIdError);
 
 		const error = await core.getDocument("doc-1").catch((caught: unknown) => caught);
 		expect(error).toBeInstanceOf(AmbiguousIdError);
@@ -130,7 +128,7 @@ describe("ambiguous content identity", () => {
 		await writeDecision("decision-1 - Alpha.md", makeDecision("decision-1", "Alpha"));
 		await writeDecision("decision-01 - Beta.md", makeDecision("decision-01", "Beta"));
 
-		const error = await core.filesystem.loadDecision("decision-1").catch((caught: unknown) => caught);
+		const error = await core.fs.loadDecision("decision-1").catch((caught: unknown) => caught);
 		expect(error).toBeInstanceOf(AmbiguousIdError);
 		expect((error as AmbiguousIdError).message).toContain("Decision ID decision-1 is ambiguous; 2 files match:");
 		// Each file is named by its path from the project root, as for documents.
@@ -145,9 +143,9 @@ describe("ambiguous content identity", () => {
 		await writeDecision("decision-2 - Beta.md", makeDecision("decision-2", "Beta"));
 
 		expect((await core.getDocument("1"))?.title).toBe("Alpha");
-		expect((await core.filesystem.loadDecision("2"))?.title).toBe("Beta");
+		expect((await core.fs.loadDecision("2"))?.title).toBe("Beta");
 		expect(await core.getDocument("doc-9")).toBeNull();
-		expect(await core.filesystem.loadDecision("decision-9")).toBeNull();
+		expect(await core.fs.loadDecision("decision-9")).toBeNull();
 	});
 });
 
@@ -195,27 +193,27 @@ describe("diagnoseContentIdentity", () => {
 describe("unreadable content files", () => {
 	it("keeps every other document and decision resolvable", async () => {
 		await writeDocument("doc-1 - Alpha.md", makeDocument("doc-1", "Alpha"));
-		await writeRaw(core.filesystem.docsDir, "doc-2 - Broken.md", malformedFrontmatter("doc-2"));
+		await writeRaw(core.fs.docsDir, "doc-2 - Broken.md", malformedFrontmatter("doc-2"));
 		await writeDecision("decision-1 - Alpha.md", makeDecision("decision-1", "Alpha"));
-		await writeRaw(core.filesystem.decisionsDir, "decision-2 - Broken.md", malformedFrontmatter("decision-2"));
+		await writeRaw(core.fs.decisionsDir, "decision-2 - Broken.md", malformedFrontmatter("decision-2"));
 
 		const unreadableDocuments: string[] = [];
-		const documents = await core.filesystem.listDocuments(unreadableDocuments);
+		const documents = await core.fs.listDocuments(unreadableDocuments);
 		expect(documents.map((document) => document.id)).toEqual(["doc-1"]);
 		expect(unreadableDocuments).toEqual(["doc-2 - Broken.md"]);
 
 		const unreadableDecisions: string[] = [];
-		const decisions = await core.filesystem.listDecisions(unreadableDecisions);
+		const decisions = await core.fs.listDecisions(unreadableDecisions);
 		expect(decisions.map((decision) => decision.id)).toEqual(["decision-1"]);
 		expect(unreadableDecisions).toEqual(["decision-2 - Broken.md"]);
 
 		expect((await core.getDocument("doc-1"))?.title).toBe("Alpha");
-		expect((await core.filesystem.loadDecision("decision-1"))?.title).toBe("Alpha");
+		expect((await core.fs.loadDecision("decision-1"))?.title).toBe("Alpha");
 	});
 
 	it("are reported as findings so identity is never called healthy on an unread file", async () => {
-		await writeRaw(core.filesystem.docsDir, "nested/doc-2 - Broken.md", malformedFrontmatter("doc-9"));
-		await writeRaw(core.filesystem.decisionsDir, "decision-2 - Broken.md", malformedFrontmatter("decision-9"));
+		await writeRaw(core.fs.docsDir, "nested/doc-2 - Broken.md", malformedFrontmatter("doc-9"));
+		await writeRaw(core.fs.decisionsDir, "decision-2 - Broken.md", malformedFrontmatter("decision-9"));
 
 		const report = await core.diagnoseContentIdentity();
 		expect(report.documents.unreadable).toEqual(["devkit/docs/nested/doc-2 - Broken.md"]);
@@ -243,19 +241,19 @@ describe("unreadable content directories", () => {
 
 	it("reports a directory that cannot be scanned instead of calling identity healthy", async () => {
 		await writeDocument("doc-1 - Alpha.md", makeDocument("doc-1", "Alpha"));
-		const locked = await lockDirectory(core.filesystem.docsDir);
+		const locked = await lockDirectory(core.fs.docsDir);
 		if (!locked) return;
 
 		try {
 			const unreadable: string[] = [];
-			expect(await core.filesystem.listDocuments(unreadable)).toEqual([]);
+			expect(await core.fs.listDocuments(unreadable)).toEqual([]);
 			expect(unreadable).toEqual([""]);
 
 			const report = await core.diagnoseContentIdentity();
 			expect(report.documents.unreadable).toEqual(["devkit/docs"]);
 			expect(hasContentIdentityIssues(report)).toBe(true);
 		} finally {
-			await chmod(core.filesystem.docsDir, 0o755);
+			await chmod(core.fs.docsDir, 0o755);
 		}
 	});
 
@@ -265,13 +263,13 @@ describe("unreadable content directories", () => {
 		await mkdir(bareDir, { recursive: true });
 		const bare = new Core(bareDir);
 		await initializeFilesystemTestProject(bare, "Bare project");
-		await safeCleanup(bare.filesystem.docsDir);
-		await safeCleanup(bare.filesystem.decisionsDir);
+		await safeCleanup(bare.fs.docsDir);
+		await safeCleanup(bare.fs.decisionsDir);
 
 		try {
 			const unreadable: string[] = [];
-			expect(await bare.filesystem.listDocuments(unreadable)).toEqual([]);
-			expect(await bare.filesystem.listDecisions(unreadable)).toEqual([]);
+			expect(await bare.fs.listDocuments(unreadable)).toEqual([]);
+			expect(await bare.fs.listDecisions(unreadable)).toEqual([]);
 			expect(unreadable).toEqual([]);
 			expect(hasContentIdentityIssues(await bare.diagnoseContentIdentity())).toBe(false);
 		} finally {

@@ -18,11 +18,10 @@ import {
 	portfolioOpenTaskTiles,
 	type PortfolioSortKey,
 } from "../../domain/statistics-portfolio";
-import type { Task } from "../../../tasks/types/tasks.ts";
 import { formatPriorityLabel } from "../../../settings/domain/priority-config";
 import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { taskLinkTarget } from "../../../tasks/web/lib/task-links";
+import { taskLinkLabel, taskLinkTarget } from "../../../tasks/web/lib/task-links";
 import { projectPageBase, WORKSPACE_PAGE_ROUTERS, workspacePageAddress } from "../../../workspaces/web/lib/workspace";
 import {
 	DonutChart,
@@ -171,24 +170,6 @@ export function EmptyLine({ text }: { text: string }) {
 	return <p className="panel-gutter py-3 text-[13px] text-ink-3">{text}</p>;
 }
 
-function refToMinimalTask(ref: StatisticsTaskRef): Task {
-	return {
-		id: ref.id,
-		title: ref.title,
-		status: ref.status,
-		assignee: ref.assignees,
-		labels: ref.labels,
-		dependencies: ref.blockingDependencies,
-		createdDate: ref.createdDate,
-		updatedDate: ref.updatedDate ?? undefined,
-		dueDate: ref.dueDate ?? undefined,
-		priority: ref.priority ?? undefined,
-		type: ref.type ?? undefined,
-		milestone: ref.milestone ?? undefined,
-		questions: ref.needsFeedback ? [{ index: 1, body: "", createdDate: ref.createdDate, answers: [] }] : undefined,
-	};
-}
-
 function ProjectChip({ id, name }: { id: string; name?: string }) {
 	return (
 		<span className="inline-flex shrink-0 items-center gap-1 rounded-chip bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-2">
@@ -214,13 +195,13 @@ export function RefTaskList({
 	/** Id of the visible caption that names the list for screen readers. */
 	labelledBy?: string;
 }) {
+	const { t } = useI18n();
 	const navigate = useNavigate();
 	const addressLocation = useAddressBarLocation();
 	if (items.length === 0) return null;
 	const idWidth = `${Math.max(4, ...items.map((t) => t.id.length))}ch`;
 
 	const renderRow = (item: StatisticsTaskRef) => {
-		const taskObj = refToMinimalTask(item);
 		const overviewProject = workspaceMode ? (item.projectId ?? ".") : undefined;
 		const showProjectChip = Boolean(workspaceMode && item.projectId && item.projectId !== ".");
 		return (
@@ -228,7 +209,7 @@ export function RefTaskList({
 				<div
 					onClick={(event) => {
 						if (!isTaskOpeningClick(event)) return;
-						const target = taskLinkTarget(taskObj, addressLocation, overviewProject);
+						const target = taskLinkTarget(item, addressLocation, overviewProject);
 						navigate(target.to, { state: target.state, replace: target.replace });
 					}}
 					className="grid cursor-pointer grid-cols-[14px_auto_14px_minmax(0,1fr)_auto] items-center gap-x-2.5 panel-gutter py-2 transition-colors duration-150 hover:bg-hover"
@@ -241,14 +222,15 @@ export function RefTaskList({
 					<span className="flex min-w-0 items-center gap-2">
 						{showProjectChip && <ProjectChip id={item.projectId!} name={item.projectName} />}
 						<TaskLink
-							task={taskObj}
+							task={item}
 							overviewProject={overviewProject}
 							title={item.title}
+							aria-label={taskLinkLabel(item, t)}
 							className="min-w-0 truncate rounded-[4px] text-sm font-medium text-ink focus-ring lg:text-[0.8125rem]/5"
 						>
 							{item.title}
 						</TaskLink>
-						<OpenQuestionsMark task={taskObj} />
+						<OpenQuestionsMark task={item} />
 					</span>
 					<span className="whitespace-nowrap font-mono text-xs text-ink-3">
 						{rightLabel ? rightLabel(item) : `${item.ageDays}d`}
@@ -517,7 +499,6 @@ function UnblockerRow({
 }) {
 	const { t } = useI18n();
 	const pct = Math.max(4, Math.round((item.transitiveDependentsCount / maxImpact) * 100));
-	const taskObj = refToMinimalTask(item);
 	const overviewProject = workspaceMode ? (item.projectId ?? ".") : undefined;
 	const stateLabels: Record<UnblockerState, string> = {
 		"waiting-on-answer": t("stats.waitingOnYou"),
@@ -534,7 +515,7 @@ function UnblockerRow({
 					{workspaceMode && item.projectId && item.projectId !== "." && <ProjectMark id={item.projectId} />}
 					<span className="font-mono text-xs text-ink-3">{item.id}</span>
 					<TaskLink
-						task={taskObj}
+						task={item}
 						overviewProject={overviewProject}
 						className="truncate font-medium text-ink hover:underline focus-ring"
 					>
@@ -672,7 +653,6 @@ export function BottlenecksTabView({
 						{waiting.questions.length > 0 && (
 							<ul role="list" className="divide-y divide-line-soft border-t border-line-soft pt-1">
 								{waiting.questions.slice(0, 6).map((q) => {
-									const taskObj = refToMinimalTask(q.task);
 									const overviewProject = workspaceMode ? (q.task.projectId ?? ".") : undefined;
 									return (
 										<li
@@ -682,7 +662,7 @@ export function BottlenecksTabView({
 											<span className="flex min-w-0 items-center gap-2">
 												<span className="font-mono text-xs text-you">{q.task.id}</span>
 												<TaskLink
-													task={taskObj}
+													task={q.task}
 													overviewProject={overviewProject}
 													questionIndex={q.questionIndex}
 													className="truncate text-ink hover:underline focus-ring"

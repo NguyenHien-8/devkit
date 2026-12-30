@@ -3,7 +3,7 @@
  *
  * The query string is the only place these filters live. TasksPage reads them with readTaskFilters, changes them
  * with writeTaskFilters, and toTaskFilterOptions hands them to the shared task search (src/features/tasks/domain/task-search.ts)
- * that `devkit task list`, the TUI and MCP also use. Ready filters the same Core verdict as `devkit task list --ready`.
+ * that `devkit task list`, the TUI also use. Ready filters the same Core verdict as `devkit task list --ready`.
  * Multiple labels require every label, as in `devkit task list --labels`. Unset filters are omitted, so a plain /tasks or
  * /board link shows every task.
  */

@@ -339,19 +339,19 @@ describe("Statistics 2.0 TUI dashboard, analytical sub-tabs, and cross-tab drill
 					milestone: "m-1",
 					labels: [],
 					dependencies: [],
-					createdDate: "2026-12-01 09:00",
-					updatedDate: "2026-12-09 09:00",
+					createdDate: "2026-12-01T09:00:00Z",
+					updatedDate: "2026-12-09T09:00:00Z",
 					questions: [
 						{
 							index: 1,
 							body: "Split axes?",
 							author: "@agent",
-							createdDate: "2026-12-02 10:00",
+							createdDate: "2026-12-02T10:00:00Z",
 							answers: [
 								{
 									body: "Yes",
 									author: "@alex",
-									createdDate: "2026-12-02 14:00",
+									createdDate: "2026-12-02T14:00:00Z",
 								},
 							],
 						},

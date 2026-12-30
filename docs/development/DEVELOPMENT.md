@@ -269,7 +269,7 @@ trimming.
 
 ## Nix Packaging
 
-Install with `nix profile add github:NguyenHien-8/devkit#devkit`. For an existing profile, check the name with `nix profile list` and run `nix profile upgrade devkit` using the installed name. The legacy output `devkit-md` remains an alias. For a pinned flake input named `devkit`, run `nix flake update devkit` and rebuild your environment.
+Install with `nix profile add github:NguyenHien-8/devkit#devkit`. For an existing profile, check the name with `nix profile list` and run `nix profile upgrade devkit` using the installed name. For a pinned flake input named `devkit`, run `nix flake update devkit` and rebuild your environment.
 
 The flake uses bun2nix v2 to turn the repository's `bun.lock` into an offline
 dependency cache. It applies `package.json`'s `patchedDependencies` through
@@ -327,8 +327,7 @@ pinned AVX2-only Bun 1.3.13 archive before accepting the unified runtime.
 
 ## Agent instructions
 
-DevKit uses the CLI for agent integration. If your agent still tries to start the legacy MCP server,
-follow the [agent setup instructions](../guides/CLI-INSTRUCTIONS.md#agent-setup-for-existing-projects).
+DevKit uses the CLI for agent integration. Follow the [agent setup instructions](../guides/CLI-INSTRUCTIONS.md#agent-setup-for-existing-projects).
 
 The agent guides live in `src/features/agent-instructions/guides/cli-instructions/`. To check the
 instructions your agent sees, run `devkit agent-instructions` in a test

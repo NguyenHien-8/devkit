@@ -1,3 +1,4 @@
+import { inProjectSnapshot } from '../workspaces/project-discovery.ts'
 import { gitEnvironment } from '../../infrastructure/git-environment.ts'
 import { externalWorkspace, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
 import { spawn } from 'node:child_process'
@@ -465,7 +466,16 @@ export async function withGitRevision<T>(
   const snapshotRoot = await mkdtemp(path.join(tmpdir(), 'groma-revision-'))
   try {
     await populateGitTree(repositoryRoot, revisionId, snapshotRoot, isolateGitEnv)
-    return await load(snapshotRoot)
+    const tree = await superprojectTreeIfConfigured(repositoryRoot)
+    if (!tree) return await load(snapshotRoot)
+    const slot = (dir: string) => {
+      const relative = path.relative(tree.root, dir)
+      if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+        throw new Error('A single revision cannot include projects outside its repository')
+      }
+      return path.join(snapshotRoot, relative)
+    }
+    return await inProjectSnapshot(tree, slot, () => load(snapshotRoot))
   } finally {
     await rm(snapshotRoot, { recursive: true, force: true })
   }

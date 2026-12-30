@@ -79,7 +79,6 @@ export type {
 	RankedTaskGroup,
 	StatisticsSnapshot,
 	StatisticsTaskRef,
-	TaskStatistics,
 	UnblockerItem,
 	UnblockerState,
 	WorkspaceNodeInput,
@@ -512,6 +511,7 @@ function projectBottlenecks(rows: readonly StatisticsTask[], statuses: readonly 
 
 	const openById = new Map<string, StatisticsTaskRef>();
 	const blocked: StatisticsTaskRef[] = [];
+	const inactive: StatisticsTaskRef[] = [];
 	const stalledTasks: StatisticsTaskRef[] = [];
 	const stale: StatisticsTaskRef[] = [];
 	const overdue: StatisticsTaskRef[] = [];
@@ -521,7 +521,18 @@ function projectBottlenecks(rows: readonly StatisticsTask[], statuses: readonly 
 	let blockedByAbandonedCount = 0;
 	let openBugCount = 0;
 	let unassignedReadyCount = 0;
-	for (const { ref, canonicalId, completed, contested, inProgress, stalled, isBug, blockedByWork } of rows) {
+	for (const {
+		ref,
+		createdDate,
+		updatedDate,
+		canonicalId,
+		completed,
+		contested,
+		inProgress,
+		stalled,
+		isBug,
+		blockedByWork,
+	} of rows) {
 		if (completed) continue;
 		if (!contested) openById.set(canonicalId, ref);
 		if (isBug) openBugCount++;
@@ -533,6 +544,8 @@ function projectBottlenecks(rows: readonly StatisticsTask[], statuses: readonly 
 			if (ref.abandonedDependencies.length) blockedByAbandonedCount++;
 		}
 		if (stalled) stalledTasks.push(ref);
+		const lastActivity = updatedDate ?? createdDate;
+		if (lastActivity && now.getTime() - lastActivity.getTime() > 30 * DAY_MS) inactive.push(ref);
 		if (!inProgress && ref.daysSinceUpdate > 30) stale.push(ref);
 		const due = ref.dueDate?.trim().slice(0, 10);
 		if (!due || !/^\d{4}-\d{2}-\d{2}$/.test(due)) continue;
@@ -546,6 +559,7 @@ function projectBottlenecks(rows: readonly StatisticsTask[], statuses: readonly 
 		blockedByAbandonedCount,
 		unblockers: ranked(unblockers),
 		blockedTasks: ranked(blocked.sort(byAge)),
+		inactiveTasks: ranked(inactive.sort(byTimeSinceUpdate)),
 		stalledWipTasks: ranked(stalledTasks.sort(byTimeSinceUpdate)),
 		staleDevKitTasks: ranked(stale.sort(byTimeSinceUpdate)),
 		overdueTasks: ranked(overdue.sort(byDueDate)),
@@ -803,15 +817,6 @@ function projectReport(input: ProjectStatisticsInput): ProjectReport {
 		rigor: projectRigor(input, rows, readyToCloseParents),
 		records: summarizeDocumentsAndDecisions(documents, decisions, decisionStatuses),
 		recentRefs: activity.recentRefs,
-		totalTasks,
-		completedTasks,
-		completionPercentage,
-		draftCount: windowStages.draft,
-		noPriorityCount: distributions.noPriorityCount,
-		statusCounts: distributions.statusCounts,
-		priorityCounts: distributions.priorityCounts,
-		recentActivity: activity.recentActivity,
-		projectHealth: activity.projectHealth,
 	};
 	return { input, snapshot, tasksByMilestone, weeklyCompletions, liveTaskCount: rows.length, liveOpenTasks };
 }
@@ -1094,6 +1099,7 @@ function workspaceBottlenecks(snapshots: readonly StatisticsSnapshot[]): Statist
 		blockedByAbandonedCount: snapshots.reduce((s, snap) => s + snap.bottlenecks.blockedByAbandonedCount, 0),
 
 		unblockers: ranked(allUnblockers),
+		inactiveTasks: ranked(snapshots.flatMap((s) => s.bottlenecks.inactiveTasks.items).sort(byTimeSinceUpdate)),
 		blockedTasks: ranked(snapshots.flatMap((s) => s.bottlenecks.blockedTasks.items).sort(byAge)),
 		stalledWipTasks: ranked(snapshots.flatMap((s) => s.bottlenecks.stalledWipTasks.items).sort(byTimeSinceUpdate)),
 		staleDevKitTasks: ranked(snapshots.flatMap((s) => s.bottlenecks.staleDevKitTasks.items).sort(byTimeSinceUpdate)),
@@ -1271,6 +1277,7 @@ export function computeWorkspaceStatistics(input: WorkspaceStatisticsInput): Sta
 		waiting,
 		trends,
 		timings: {
+			taskAge: poolAgeDistributions(snapshots, "taskAge"),
 			leadTime: leadDist,
 			activeWipAge: poolAgeDistributions(snapshots, "activeWipAge"),
 			devkitAge: poolAgeDistributions(snapshots, "devkitAge"),
@@ -1300,29 +1307,6 @@ export function computeWorkspaceStatistics(input: WorkspaceStatisticsInput): Sta
 						(parseDateSafe(a.updatedDate ?? a.createdDate)?.getTime() ?? 0),
 				)
 				.slice(0, 8),
-		},
-		totalTasks,
-		completedTasks,
-		completionPercentage,
-		draftCount: stages.draft,
-
-		noPriorityCount: distributions.noPriorityCount,
-		statusCounts: distributions.statusCounts,
-		priorityCounts: distributions.priorityCounts,
-		recentActivity: {
-			created: snapshots
-				.flatMap((s) => s.recentActivity.created)
-				.sort((a, b) => (parseDateSafe(b.createdDate)?.getTime() ?? 0) - (parseDateSafe(a.createdDate)?.getTime() ?? 0))
-				.slice(0, 5),
-			updated: snapshots
-				.flatMap((s) => s.recentActivity.updated)
-				.sort((a, b) => (parseDateSafe(b.updatedDate)?.getTime() ?? 0) - (parseDateSafe(a.updatedDate)?.getTime() ?? 0))
-				.slice(0, 5),
-		},
-		projectHealth: {
-			averageTaskAge: leadDist.averageDays,
-			staleTasks: snapshots.flatMap((s) => s.projectHealth.staleTasks).slice(0, 5),
-			blockedTasks: snapshots.flatMap((s) => s.projectHealth.blockedTasks).slice(0, 5),
 		},
 	};
 }

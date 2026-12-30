@@ -384,14 +384,14 @@ describe.skipIf(isWindows)("Opening a file in the editor", () => {
 		});
 		expect(documentResponse.status).toBe(200);
 		const documentFile = (await readFile(editor.log, "utf8")).trim().split("\n")[1];
-		expect(documentFile).toBe(core.filesystem.contentRecordFilePath("document", document));
+		expect(documentFile).toBe(core.fs.contentRecordFilePath("document", document));
 
 		const decisionResponse = await fetch(`http://127.0.0.1:${port}/api/decisions/${decision.id}/open-in-editor`, {
 			method: "POST",
 		});
 		expect(decisionResponse.status).toBe(200);
 		const decisionFile = (await readFile(editor.log, "utf8")).trim().split("\n")[1];
-		expect(decisionFile).toBe(core.filesystem.contentRecordFilePath("decision", decision));
+		expect(decisionFile).toBe(core.fs.contentRecordFilePath("decision", decision));
 
 		const unknown = await fetch(`http://127.0.0.1:${port}/api/docs/doc-404/open-in-editor`, { method: "POST" });
 		expect(unknown.status).toBe(404);

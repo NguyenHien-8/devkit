@@ -26,7 +26,7 @@ export async function serveDevKitAsset(core: Core, basePath: string, req: Reques
 		if (!pathname.startsWith(prefix)) return new Response("Not Found", { status: 404 });
 
 		const relPath = pathname.slice(prefix.length);
-		const assets = await assetSourceRoot(core.filesystem.devkitDir);
+		const assets = await assetSourceRoot(core.fs.devkitDir);
 		const filePath = assets && (await sourceAsset(assets, relPath));
 		if (!filePath) return new Response("Not Found", { status: 404 });
 

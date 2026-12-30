@@ -27,7 +27,7 @@ function draft(id: string, title: string): Task {
 		assignee: [],
 		labels: [],
 		dependencies: [],
-		createdDate: "2026-08-15 10:00",
+		createdDate: "2026-08-15T10:00:00Z",
 	};
 }
 
@@ -430,13 +430,13 @@ describe("Task view status field", () => {
 			assignee: [],
 			labels: [],
 			dependencies: [],
-			createdDate: "2026-08-15 10:00",
+			createdDate: "2026-08-15T10:00:00Z",
 			questions: [
 				{
 					index: 1,
 					body: "Keep Markdown?",
-					createdDate: "2026-08-15 10:00",
-					answers: [{ body: "Yes.", createdDate: "2026-08-15 10:05" }],
+					createdDate: "2026-08-15T10:00:00Z",
+					answers: [{ body: "Yes.", createdDate: "2026-08-15T10:05:00Z" }],
 					decisionId: "decision-4",
 				},
 			],

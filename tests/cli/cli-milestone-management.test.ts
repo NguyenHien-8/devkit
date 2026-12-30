@@ -36,9 +36,9 @@ async function devkit(...args: string[]): Promise<{ exitCode: number; stdout: st
 
 /** Store a title or an unknown milestone in a task file, as older versions did, instead of a milestone ID. */
 async function storeMilestoneText(core: Core, taskId: string, milestone: string): Promise<void> {
-	const task = await core.filesystem.loadTask(taskId);
+	const task = await core.fs.loadTask(taskId);
 	if (!task) throw new Error(`Expected ${taskId} to exist`);
-	await core.filesystem.saveTask({ ...task, milestone });
+	await core.fs.saveTask({ ...task, milestone });
 }
 
 describe("CLI milestone management", () => {
@@ -63,7 +63,7 @@ describe("CLI milestone management", () => {
 		expect(add.exitCode).toBe(0);
 		expect(add.stdout.toString()).toContain('Created milestone "Release CLI" (m-0).');
 
-		const milestones = await core.filesystem.listMilestones();
+		const milestones = await core.fs.listMilestones();
 		expect(milestones).toHaveLength(1);
 		expect(milestones[0]?.title).toBe("Release CLI");
 		expect(milestones[0]?.description).toBe(description);
@@ -90,19 +90,19 @@ describe("CLI milestone management", () => {
 		await commitAll("Plan two milestones");
 
 		await $`git switch -c two main`.cwd(TEST_DIR).quiet();
-		expect(await new Core(TEST_DIR).filesystem.listMilestones()).toEqual([]);
+		expect(await new Core(TEST_DIR).fs.listMilestones()).toEqual([]);
 
 		expect((await devkit("milestone", "add", "Redesign")).stdout).toBe('Created milestone "Redesign" (m-2).\n');
 	});
 
 	it("auto-commits added milestone files when autoCommit is enabled", async () => {
 		const core = new Core(TEST_DIR);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) {
 			throw new Error("Expected test project config to exist");
 		}
 		config.autoCommit = true;
-		await core.filesystem.saveConfig(config);
+		await core.fs.saveConfig(config);
 		await core.ensureConfigLoaded();
 
 		await $`git add .`.cwd(TEST_DIR).quiet();
@@ -129,10 +129,10 @@ describe("CLI milestone management", () => {
 		expect(rename.stdout.toString()).toContain('Renamed milestone "Release A" (m-0) → "Release Prime" (m-0).');
 		expect(rename.stdout.toString()).toContain("Updated 1 local task: TASK-1");
 
-		const task = await core.filesystem.loadTask("task-1");
+		const task = await core.fs.loadTask("task-1");
 		expect(task?.milestone).toBe("m-0");
 
-		const milestones = await core.filesystem.listMilestones();
+		const milestones = await core.fs.listMilestones();
 		expect(milestones[0]?.title).toBe("Release Prime");
 	});
 
@@ -150,7 +150,7 @@ describe("CLI milestone management", () => {
 		expect(rename.exitCode).toBe(0);
 		expect(rename.stdout.toString()).toContain("Skipped updating tasks (updateTasks=false).");
 
-		const task = await core.filesystem.loadTask("task-1");
+		const task = await core.fs.loadTask("task-1");
 		expect(task?.milestone).toBe("Legacy Release");
 	});
 
@@ -172,7 +172,7 @@ describe("CLI milestone management", () => {
 		expect(await plainView("task", "view", "TASK-3")).toContain("Milestone: m-9\n");
 
 		// The task stores the ID, so a rename shows up in the view without rewriting the task file.
-		const taskFile = (await core.filesystem.loadTask("task-1"))?.filePath ?? "";
+		const taskFile = (await core.fs.loadTask("task-1"))?.filePath ?? "";
 		const storedTask = await Bun.file(taskFile).text();
 		await $`bun ${cliPath} milestone rename m-0 "Release 2.0"`.cwd(TEST_DIR).quiet();
 		expect(await Bun.file(taskFile).text()).toBe(storedTask);
@@ -198,7 +198,7 @@ describe("CLI milestone management", () => {
 
 		expect(clear.exitCode).toBe(0);
 		expect(clear.stdout.toString()).toContain("Cleared milestone for 1 local task: TASK-1");
-		expect((await core.filesystem.loadTask("task-1"))?.milestone).toBeUndefined();
+		expect((await core.fs.loadTask("task-1"))?.milestone).toBeUndefined();
 	});
 
 	it("removes milestones and keeps task values when requested", async () => {
@@ -211,7 +211,7 @@ describe("CLI milestone management", () => {
 
 		expect(keep.exitCode).toBe(0);
 		expect(keep.stdout.toString()).toContain("Kept task milestone values unchanged (taskHandling=keep).");
-		expect((await core.filesystem.loadTask("task-1"))?.milestone).toBe("m-0");
+		expect((await core.fs.loadTask("task-1"))?.milestone).toBe("m-0");
 	});
 
 	it("removes milestones and reassigns matching task values when requested", async () => {
@@ -229,7 +229,7 @@ describe("CLI milestone management", () => {
 		expect(reassign.exitCode).toBe(0);
 		expect(reassign.stdout.toString()).toContain('Removed milestone "Release A" (m-0).');
 		expect(reassign.stdout.toString()).toContain('Reassigned 1 local task to "Release B" (m-1): TASK-1');
-		expect((await core.filesystem.loadTask("task-1"))?.milestone).toBe("m-1");
+		expect((await core.fs.loadTask("task-1"))?.milestone).toBe("m-1");
 	});
 
 	it("validates remove task-handling flags and required reassign targets", async () => {
@@ -333,13 +333,13 @@ describe("CLI milestone management", () => {
 		const restore = await $`bun ${cliPath} milestone restore m-0`.cwd(TEST_DIR).quiet();
 		expect(restore.exitCode).toBe(0);
 		expect(restore.stdout.toString()).toContain('Restored milestone "Release Alpha" (m-0).');
-		expect((await core.filesystem.listMilestones()).map((m) => m.id)).toEqual(["m-0", "m-1"]);
+		expect((await core.fs.listMilestones()).map((m) => m.id)).toEqual(["m-0", "m-1"]);
 
 		await $`bun ${cliPath} milestone archive m-0`.cwd(TEST_DIR).quiet();
 		const del = await $`bun ${cliPath} milestone delete m-0`.cwd(TEST_DIR).quiet();
 		expect(del.exitCode).toBe(0);
 		expect(del.stdout.toString()).toContain('Deleted archived milestone "Release Alpha" (m-0).');
-		expect(await core.filesystem.listArchivedMilestones()).toHaveLength(0);
+		expect(await core.fs.listArchivedMilestones()).toHaveLength(0);
 	});
 
 	describe("saving a milestone that does not exist", () => {
@@ -355,8 +355,8 @@ describe("CLI milestone management", () => {
 
 			expect(task).toEqual({ exitCode: 1, stdout: "", stderr: `${unknownMilestone("m-77")}\n` });
 			expect(draft).toEqual({ exitCode: 1, stdout: "", stderr: `${unknownMilestone("Betta")}\n` });
-			expect(await core.filesystem.listTasks()).toEqual([]);
-			expect(await core.filesystem.listDrafts()).toEqual([]);
+			expect(await core.fs.listTasks()).toEqual([]);
+			expect(await core.fs.listDrafts()).toEqual([]);
 		});
 
 		it("refuses to edit a task or draft with it and writes nothing", async () => {
@@ -365,8 +365,8 @@ describe("CLI milestone management", () => {
 			await devkit("task", "create", "On the board", "-m", "Beta");
 			await devkit("task", "create", "Idea", "--draft", "-m", "Beta");
 			const files = [
-				(await core.filesystem.loadTask("task-1"))?.filePath ?? "",
-				(await core.filesystem.loadDraft("draft-1"))?.filePath ?? "",
+				(await core.fs.loadTask("task-1"))?.filePath ?? "",
+				(await core.fs.loadDraft("draft-1"))?.filePath ?? "",
 			];
 			const readFiles = () => Promise.all(files.map((file) => Bun.file(file).text()));
 			const before = await readFiles();
@@ -412,7 +412,7 @@ describe("CLI milestone management", () => {
 			);
 
 			expect((await devkit("task", "create", "This Beta", "-m", "5")).exitCode).toBe(0);
-			expect((await core.filesystem.listTasks()).map((task) => task.milestone)).toEqual(["m-5"]);
+			expect((await core.fs.listTasks()).map((task) => task.milestone)).toEqual(["m-5"]);
 		});
 
 		it("keeps a stored one through other edits, and lets it be cleared or replaced", async () => {
@@ -420,7 +420,7 @@ describe("CLI milestone management", () => {
 			await devkit("milestone", "add", "Beta");
 			await devkit("task", "create", "Old typo");
 			await storeMilestoneText(core, "task-1", "m-77");
-			const storedMilestone = async () => (await core.filesystem.loadTask("task-1"))?.milestone;
+			const storedMilestone = async () => (await core.fs.loadTask("task-1"))?.milestone;
 
 			expect((await devkit("task", "edit", "1", "--title", "Old task")).exitCode).toBe(0);
 			expect(await storedMilestone()).toBe("m-77");
@@ -436,9 +436,9 @@ describe("CLI milestone management", () => {
 
 	it("puts the milestone and its tasks back when a rename cannot be committed", async () => {
 		const core = new Core(TEST_DIR);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Expected test project config to exist");
-		await core.filesystem.saveConfig({ ...config, autoCommit: true });
+		await core.fs.saveConfig({ ...config, autoCommit: true });
 		await devkit("milestone", "add", "Beta");
 		await devkit("task", "create", "Names it by title", "-m", "Beta");
 		await storeMilestoneText(core, "task-1", "Beta");
@@ -450,15 +450,15 @@ describe("CLI milestone management", () => {
 
 		expect(rename.exitCode).toBe(1);
 		expect(rename.stderr).toBe('Failed while finalizing milestone rename "Beta".\n');
-		expect((await core.filesystem.listMilestones()).map((milestone) => milestone.title)).toEqual(["Beta"]);
-		expect((await core.filesystem.loadTask("task-1"))?.milestone).toBe("Beta");
+		expect((await core.fs.listMilestones()).map((milestone) => milestone.title)).toEqual(["Beta"]);
+		expect((await core.fs.loadTask("task-1"))?.milestone).toBe("Beta");
 	});
 
 	describe("deleting a milestone that tasks and drafts name", () => {
 		/** The stored milestone of every task and draft, active or not, by record ID; null when it has none. */
 		async function storedMilestones(core: Core): Promise<Record<string, string | null>> {
-			const { activeTasks, archivedTasks } = await core.filesystem.readWorkingCopyTaskLists();
-			const drafts = [...(await core.filesystem.listDrafts()), ...(await core.filesystem.listArchivedDrafts())];
+			const { activeTasks, archivedTasks } = await core.fs.readWorkingCopyTaskLists();
+			const drafts = [...(await core.fs.listDrafts()), ...(await core.fs.listArchivedDrafts())];
 			const records = [...activeTasks, ...archivedTasks, ...drafts];
 			return Object.fromEntries(records.map((record) => [record.id, record.milestone ?? null]));
 		}
@@ -547,15 +547,15 @@ describe("CLI milestone management", () => {
 					`---\nid: m-0\ntitle: "${title}"\n---\n\n## Description\n\nMilestone: ${title}\n`,
 				);
 			}
-			const first = await core.filesystem.findArchivedMilestone("m-0");
+			const first = await core.fs.findArchivedMilestone("m-0");
 			const remove = first?.milestone.title === "Beta" ? "Other" : "Beta";
 			await devkit("task", "create", "Release work");
 			await storeMilestoneText(core, "task-1", remove);
 
 			const deleted = await devkit("milestone", "delete", remove);
 			expect(deleted.stdout).toContain(`Deleted archived milestone "${remove}"`);
-			expect(await core.filesystem.findArchivedMilestone(remove)).toBeNull();
-			expect(await core.filesystem.findArchivedMilestone("m-0")).toEqual(first);
+			expect(await core.fs.findArchivedMilestone(remove)).toBeNull();
+			expect(await core.fs.findArchivedMilestone("m-0")).toEqual(first);
 			expect(await storedMilestones(core)).toEqual({ "TASK-1": null });
 		});
 
@@ -567,9 +567,9 @@ describe("CLI milestone management", () => {
 			await devkit("draft", "archive", "1");
 			await devkit("milestone", "archive", "Beta");
 			// Commit the fixture once. Only the deletion needs to auto-commit.
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Expected test project config to exist");
-			await core.filesystem.saveConfig({ ...config, autoCommit: true });
+			await core.fs.saveConfig({ ...config, autoCommit: true });
 			await $`git add -A`.cwd(TEST_DIR).quiet();
 			await $`git commit -m "Set up the project"`.cwd(TEST_DIR).quiet();
 
@@ -588,9 +588,9 @@ describe("CLI milestone management", () => {
 
 		it("says the milestone was deleted when the commit fails, and keeps the cleaned tasks", async () => {
 			const core = new Core(TEST_DIR);
-			const config = await core.filesystem.loadConfig();
+			const config = await core.fs.loadConfig();
 			if (!config) throw new Error("Expected test project config to exist");
-			await core.filesystem.saveConfig({ ...config, autoCommit: true });
+			await core.fs.saveConfig({ ...config, autoCommit: true });
 			await devkit("milestone", "add", "Beta");
 			await devkit("task", "create", "On the board", "-m", "Beta");
 			await devkit("milestone", "archive", "Beta");
@@ -603,7 +603,7 @@ describe("CLI milestone management", () => {
 
 			expect(deleted.exitCode).toBe(1);
 			expect(deleted.stderr).toContain("Milestone m-0 was deleted, but committing the change failed");
-			expect(await core.filesystem.listArchivedMilestones()).toEqual([]);
+			expect(await core.fs.listArchivedMilestones()).toEqual([]);
 			expect(await storedMilestones(core)).toEqual({ "TASK-1": null });
 			expect(await core.git.getLastCommitMessage()).toBe("Set up the project");
 		});

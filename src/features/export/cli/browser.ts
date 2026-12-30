@@ -71,7 +71,7 @@ export function registerBrowserCommands(program: Command, version: string) {
 					themeFiles: options.themeFile.map((file: string) => resolve(cwd, file)),
 				});
 				const core = server.standaloneProject?.core;
-				const config = setup ? undefined : await core?.filesystem.loadConfig();
+				const config = setup ? undefined : await core?.fs.loadConfig();
 				const defaultPort = config?.defaultPort ?? 6420;
 				const host = await resolveBrowserHost(options.host ?? config?.browserHostname);
 

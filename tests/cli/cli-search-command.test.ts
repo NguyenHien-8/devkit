@@ -51,14 +51,14 @@ describe("CLI search command", () => {
 			false,
 		);
 
-		await core.filesystem.saveDocument({
+		await core.fs.saveDocument({
 			id: "doc-1",
 			title: "Search Architecture Notes",
 			createdDate: "2025-09-18",
 			rawContent: "# Search Architecture Notes\nCentral search design",
 		});
 
-		await core.filesystem.saveDecision({
+		await core.fs.saveDecision({
 			id: "decision-1",
 			title: "Adopt centralized search",
 			date: "2025-09-18",
@@ -161,7 +161,7 @@ describe("CLI search command", () => {
 			},
 			false,
 		);
-		await core.filesystem.saveDocument({
+		await core.fs.saveDocument({
 			id: "doc-2",
 			title: "Search Security Runbook",
 			createdDate: "2025-09-18",

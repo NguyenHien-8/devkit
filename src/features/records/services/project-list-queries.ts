@@ -92,7 +92,7 @@ export async function parseTaskListQuery(
 ): Promise<TaskListQuery> {
 	if (options.assignee && options.unassigned) refuse("--unassigned cannot be combined with --assignee.");
 	if (options.completed && options.archived) refuse("--completed cannot be combined with --archived.");
-	const config = await core.filesystem.loadConfig();
+	const config = await core.fs.loadConfig();
 	const filters: TaskListFilter = parseStatusFilters(options, config, workspaceStatuses);
 	if (options.needsFeedback) filters.needsFeedback = true;
 	if (options.assignee) filters.assignee = options.assignee;
@@ -210,8 +210,8 @@ export function parseDraftSort(sort: string | undefined): string {
 
 /** The drafts `draft list` prints for this project, in the order `parseDraftSort` gives. */
 export async function readDraftList(core: Core, archived: boolean, sortField: string): Promise<Task[]> {
-	const drafts = archived ? await core.filesystem.listArchivedDrafts() : await core.filesystem.listDrafts();
-	const config = await core.filesystem.loadConfig();
+	const drafts = archived ? await core.fs.listArchivedDrafts() : await core.fs.listDrafts();
+	const config = await core.fs.loadConfig();
 	return sortTasks(drafts, sortField, config?.priorities);
 }
 
@@ -224,7 +224,7 @@ export async function parseSearchQuery(
 	types: SearchResultType[],
 	workspaceStatuses?: string[],
 ): Promise<SearchQuery> {
-	return searchQueryForConfig(options, await core.filesystem.loadConfig(), types, workspaceStatuses);
+	return searchQueryForConfig(options, await core.fs.loadConfig(), types, workspaceStatuses);
 }
 
 /** The records a search query finds in this project, best match first. */

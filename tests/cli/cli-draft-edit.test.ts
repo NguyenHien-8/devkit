@@ -40,7 +40,7 @@ describe("CLI draft edit", () => {
 		const draftId = match?.[1];
 		if (!draftId) throw new Error("draft create did not report a draft id");
 		const core = new Core(TEST_DIR);
-		const draft = await core.filesystem.loadDraft(draftId);
+		const draft = await core.fs.loadDraft(draftId);
 		if (!draft) throw new Error(`expected draft ${draftId} to exist`);
 		return draft;
 	};
@@ -58,7 +58,7 @@ describe("CLI draft edit", () => {
 		expect(output).toMatch(new RegExp(`^Updated draft ${draft.id}\nRevision: \\S+\n$`));
 
 		const core = new Core(TEST_DIR);
-		const reloaded = await core.filesystem.loadDraft(draft.id);
+		const reloaded = await core.fs.loadDraft(draft.id);
 		expect(reloaded?.title).toBe("Renamed draft");
 		expect(reloaded?.description).toBe("New body");
 		expect(reloaded?.assignee).toEqual(["@alice"]);
@@ -71,10 +71,10 @@ describe("CLI draft edit", () => {
 			.nothrow();
 		expect(blank.exitCode).toBe(1);
 		expect(blank.stderr.toString()).toContain("--clear-assignees");
-		expect(await core.filesystem.loadDraft(draft.id)).toMatchObject({ assignee: ["@alice"], labels: ["ui"] });
+		expect(await core.fs.loadDraft(draft.id)).toMatchObject({ assignee: ["@alice"], labels: ["ui"] });
 
 		await $`bun ${CLI_PATH} draft edit ${draft.id} --clear-assignees`.cwd(TEST_DIR).quiet();
-		expect((await core.filesystem.loadDraft(draft.id))?.assignee).toEqual([]);
+		expect((await core.fs.loadDraft(draft.id))?.assignee).toEqual([]);
 	});
 
 	it("reports an unchanged no-flag edit without mutating the draft", async () => {
@@ -88,7 +88,7 @@ describe("CLI draft edit", () => {
 		expect(normalizeCliOutput(result.stdout.toString())).toContain(`Updated draft ${draft.id}`);
 
 		const core = new Core(TEST_DIR);
-		const reloaded = await core.filesystem.loadDraft(draft.id);
+		const reloaded = await core.fs.loadDraft(draft.id);
 		expect(reloaded?.title).toBe("Untouched draft");
 		const reloadedFilePath = reloaded?.filePath;
 		if (!reloadedFilePath) throw new Error("expected reloaded draft file path");
@@ -108,7 +108,7 @@ describe("CLI draft edit", () => {
 		expect(invalidOutput).toContain("Invalid status: To Do. Valid statuses are: Draft");
 
 		const core = new Core(TEST_DIR);
-		const reloaded = await core.filesystem.loadDraft(draft.id);
+		const reloaded = await core.fs.loadDraft(draft.id);
 		expect(reloaded?.status).toBe("Draft");
 	});
 
@@ -126,7 +126,7 @@ describe("CLI draft edit", () => {
 				title,
 				status: "Draft",
 				assignee: [],
-				createdDate: "2026-08-24 10:00",
+				createdDate: "2026-08-24T10:00:00Z",
 				labels: [],
 				dependencies: [],
 			});
@@ -154,7 +154,7 @@ describe("CLI draft edit", () => {
 					title,
 					status: "Draft",
 					assignee: [],
-					createdDate: "2026-08-24 10:00",
+					createdDate: "2026-08-24T10:00:00Z",
 					labels: [],
 					dependencies: [],
 				}),
@@ -184,7 +184,7 @@ describe("CLI draft edit", () => {
 					title,
 					status: "Draft",
 					assignee: [],
-					createdDate: "2026-08-24 10:00",
+					createdDate: "2026-08-24T10:00:00Z",
 					labels: [],
 					dependencies: [],
 				}),
@@ -246,7 +246,7 @@ describe("CLI draft edit", () => {
 			title: "Drifted draft",
 			status: "Draft",
 			assignee: [],
-			createdDate: "2026-08-24 10:00",
+			createdDate: "2026-08-24T10:00:00Z",
 			labels: [],
 			dependencies: [],
 		});
@@ -265,7 +265,7 @@ describe("CLI draft edit", () => {
 		const after = await Bun.file(draftPath).text();
 		expect(after).toBe(before);
 		const core = new Core(TEST_DIR);
-		expect(await core.filesystem.loadDraft("DRAFT-99")).toBeNull();
+		expect(await core.fs.loadDraft("DRAFT-99")).toBeNull();
 	});
 
 	it("resolves zero-padded drafts through the same loose numeric rule as the TUI", async () => {
@@ -277,7 +277,7 @@ describe("CLI draft edit", () => {
 				title: "Padded",
 				status: "Draft",
 				assignee: [],
-				createdDate: "2026-08-24 10:00",
+				createdDate: "2026-08-24T10:00:00Z",
 				labels: [],
 				dependencies: [],
 			}),
@@ -290,7 +290,7 @@ describe("CLI draft edit", () => {
 		expect(paddedInput.exitCode).toBe(0);
 
 		const core = new Core(TEST_DIR);
-		const reloaded = await core.filesystem.loadDraft("DRAFT-001");
+		const reloaded = await core.fs.loadDraft("DRAFT-001");
 		expect(reloaded?.title).toBe("Padded edited");
 		expect(reloaded?.assignee).toEqual(["@alex"]);
 	});
@@ -299,7 +299,7 @@ describe("CLI draft edit", () => {
 		const healthy = await createDraft("Healthy sibling");
 		await createDraft("Damaged sibling");
 		const core = new Core(TEST_DIR);
-		const drafts = await core.filesystem.listDrafts();
+		const drafts = await core.fs.listDrafts();
 		const damaged = drafts.find((draft) => draft.title === "Damaged sibling");
 		if (!damaged?.filePath) throw new Error("expected damaged draft file path");
 		await Bun.write(damaged.filePath, "---\nid: [unclosed\ntitle: Damaged sibling\n---\nbroken yaml");
@@ -309,7 +309,7 @@ describe("CLI draft edit", () => {
 			.nothrow()
 			.quiet();
 		expect(healthyEdit.exitCode).toBe(0);
-		expect((await core.filesystem.loadDraft(healthy.id))?.title).toBe("Still editable");
+		expect((await core.fs.loadDraft(healthy.id))?.title).toBe("Still editable");
 
 		const damagedEdit = await $`bun ${CLI_PATH} draft edit 2 -t X`.cwd(TEST_DIR).nothrow().quiet();
 		const damagedOutput = normalizeCliOutput(damagedEdit.stdout.toString() + damagedEdit.stderr.toString());
@@ -322,7 +322,7 @@ describe("CLI draft edit", () => {
 		const healthy = await createDraft("Healthy wizard target");
 		await createDraft("Damaged wizard target");
 		const core = new Core(TEST_DIR);
-		expect((await core.filesystem.listHealthyDrafts()).length).toBe(2);
+		expect((await core.fs.listHealthyDrafts()).length).toBe(2);
 
 		const draftsDir = join(TEST_DIR, "devkit", "drafts");
 		const files = await Array.fromAsync(new Bun.Glob("draft-*.md").scan({ cwd: draftsDir }));
@@ -332,33 +332,33 @@ describe("CLI draft edit", () => {
 			}
 		}
 
-		expect((await core.filesystem.listDrafts()).length).toBe(0);
-		const afterDamage = await core.filesystem.listHealthyDrafts();
+		expect((await core.fs.listDrafts()).length).toBe(0);
+		const afterDamage = await core.fs.listHealthyDrafts();
 		expect(afterDamage.length).toBe(1);
 		expect(afterDamage[0]?.id).toBe(healthy.id);
 	});
 
 	it("preserves draft bytes and reports the correct source across archive and restore", async () => {
 		const { id } = await createDraft("Archive round trip");
-		const { filesystem } = new Core(TEST_DIR);
-		const active = await filesystem.loadDraft(id);
+		const { fs } = new Core(TEST_DIR);
+		const active = await fs.loadDraft(id);
 		if (!active?.filePath) throw new Error("Missing active draft");
 		const original = await Bun.file(active.filePath).bytes();
 
-		const archived = await filesystem.archiveDraft(id);
-		expect(await filesystem.loadDraft(id)).toBeNull();
-		expect(await filesystem.loadArchivedDraft(id)).toMatchObject({
+		const archived = await fs.archiveDraft(id);
+		expect(await fs.loadDraft(id)).toBeNull();
+		expect(await fs.loadArchivedDraft(id)).toMatchObject({
 			id,
 			source: "archived",
 			filePath: archived?.targetPath,
 		});
-		expect(await filesystem.listArchivedDrafts()).toMatchObject([{ id, source: "archived" }]);
+		expect(await fs.listArchivedDrafts()).toMatchObject([{ id, source: "archived" }]);
 
-		const restored = await filesystem.restoreDraft(id);
+		const restored = await fs.restoreDraft(id);
 		expect(restored?.targetPath).toBe(active.filePath);
 		expect(await Bun.file(active.filePath).bytes()).toEqual(original);
-		expect(await filesystem.loadArchivedDraft(id)).toBeNull();
-		expect((await filesystem.loadDraft(id))?.source).toBe(active.source);
+		expect(await fs.loadArchivedDraft(id)).toBeNull();
+		expect((await fs.loadDraft(id))?.source).toBe(active.source);
 	});
 
 	it("points recovery guidance at the draft commands", async () => {
@@ -402,7 +402,7 @@ describe("atomic draft editing", () => {
 		const match = created.stdout.toString().match(/Created draft (\S+)/);
 		const draftId = match?.[1];
 		if (!draftId) throw new Error("draft create did not report a draft id");
-		const reference = await setup.filesystem.resolveDraftReference(draftId);
+		const reference = await setup.fs.resolveDraftReference(draftId);
 		if (!reference) throw new Error("expected draft reference");
 
 		// Separate Cores race like separate processes: without serialization each one mutates
@@ -428,7 +428,7 @@ describe("atomic draft editing", () => {
 		}
 
 		const core = new Core(TEST_DIR);
-		const reloaded = await core.filesystem.loadDraft(draftId);
+		const reloaded = await core.fs.loadDraft(draftId);
 		expect([...(reloaded?.labels ?? [])].sort()).toEqual([...succeeded].sort());
 	});
 
@@ -439,7 +439,7 @@ describe("atomic draft editing", () => {
 			const match = created.stdout.toString().match(/Created draft (\S+)/);
 			const draftId = match?.[1];
 			if (!draftId) throw new Error("draft create did not report a draft id");
-			const reference = await setup.filesystem.resolveDraftReference(draftId);
+			const reference = await setup.fs.resolveDraftReference(draftId);
 			if (!reference) throw new Error("expected draft reference");
 
 			let release: () => void = () => {};
@@ -473,14 +473,14 @@ describe("atomic draft editing", () => {
 			}
 
 			const core = new Core(TEST_DIR);
-			const reloaded = await core.filesystem.loadDraft(draftId);
+			const reloaded = await core.fs.loadDraft(draftId);
 			expect(reloaded?.title).toBe("Archive race");
 			const archivedFiles = (await readdir(join(TEST_DIR, "devkit", "archive", "drafts")).catch(() => [])).length;
 			expect(archivedFiles).toBe(0);
 
 			// After release, archiving succeeds cleanly.
 			expect(await core.archiveDraft(draftId, false)).toBe(true);
-			expect(await core.filesystem.loadDraft(draftId)).toBeNull();
+			expect(await core.fs.loadDraft(draftId)).toBeNull();
 		},
 	);
 
@@ -494,7 +494,7 @@ describe("atomic draft editing", () => {
 					title,
 					status: "Draft",
 					assignee: [],
-					createdDate: "2026-08-24 10:00",
+					createdDate: "2026-08-24T10:00:00Z",
 					labels: [],
 					dependencies: [],
 				}),
@@ -503,7 +503,7 @@ describe("atomic draft editing", () => {
 		await writeTwin("draft-01 - Alpha twin.md", "DRAFT-01", "Alpha twin");
 		await $`bun ${CLI_PATH} draft create "Unrelated gamma"`.cwd(TEST_DIR).nothrow().quiet();
 
-		const rows = await setup.filesystem.listHealthyDrafts();
+		const rows = await setup.fs.listHealthyDrafts();
 		expect(rows.length).toBe(3);
 
 		const unrelated = await $`bun ${CLI_PATH} draft edit DRAFT-2 -t "Gamma edited"`.cwd(TEST_DIR).nothrow().quiet();
@@ -520,7 +520,7 @@ describe("atomic draft editing", () => {
 		const match = created.stdout.toString().match(/Created draft (\S+)/);
 		const draftId = match?.[1];
 		if (!draftId) throw new Error("draft create did not report a draft id");
-		const reference = await setup.filesystem.resolveDraftReference(draftId);
+		const reference = await setup.fs.resolveDraftReference(draftId);
 		if (!reference) throw new Error("expected draft reference");
 
 		let release: () => void = () => {};
@@ -553,9 +553,9 @@ describe("atomic draft editing", () => {
 		// No dual records were produced by the contended attempt; promotion then succeeds.
 		const promotingCore = new Core(TEST_DIR);
 		try {
-			expect(await promotingCore.filesystem.loadDraft(draftId)).not.toBeNull();
+			expect(await promotingCore.fs.loadDraft(draftId)).not.toBeNull();
 			expect(await promotingCore.promoteDraft(draftId, false)).not.toBeNull();
-			expect(await promotingCore.filesystem.loadDraft(draftId)).toBeNull();
+			expect(await promotingCore.fs.loadDraft(draftId)).toBeNull();
 		} finally {
 			promotingCore.disposeContentStore();
 		}
@@ -563,7 +563,7 @@ describe("atomic draft editing", () => {
 
 	it("does not contend with a task that shares the draft's id, but still fails fast on real contention", async () => {
 		await $`bun ${CLI_PATH} draft create "Namespaced draft"`.cwd(TEST_DIR).quiet();
-		const draftReference = await setup.filesystem.resolveDraftReference("DRAFT-1");
+		const draftReference = await setup.fs.resolveDraftReference("DRAFT-1");
 		if (!draftReference) throw new Error("expected draft reference");
 		await setup.createTask(
 			{
@@ -571,13 +571,13 @@ describe("atomic draft editing", () => {
 				title: "Task twin",
 				status: "To Do",
 				assignee: [],
-				createdDate: "2026-08-24 10:00",
+				createdDate: "2026-08-24T10:00:00Z",
 				labels: [],
 				dependencies: [],
 			},
 			false,
 		);
-		const taskTwin = await setup.filesystem.loadTask("draft-1");
+		const taskTwin = await setup.fs.loadTask("draft-1");
 		if (!taskTwin?.filePath) throw new Error("expected task twin");
 
 		let releaseTaskLock: (() => void) | undefined;
@@ -675,20 +675,18 @@ describe("draft wizard selection binding", () => {
 			title: "Alpha",
 			status: "Draft",
 			assignee: [],
-			createdDate: "2026-08-24 10:00",
+			createdDate: "2026-08-24T10:00:00Z",
 			labels: [],
 			dependencies: [],
 		});
 		await Bun.write(join(draftsDir, "draft-1 - Alpha.md"), drifted);
 		await $`bun ${CLI_PATH} draft create "Beta"`.cwd(TEST_DIR).nothrow().quiet();
 
-		const rows = await core.filesystem.listHealthyDrafts();
+		const rows = await core.fs.listHealthyDrafts();
 		const alphaRow = rows.find((row) => row.filePath?.includes("draft-1 - Alpha"));
 		if (!alphaRow?.filePath) throw new Error("expected drifted row");
 
-		await expect(core.filesystem.draftReferenceFromPath(alphaRow.filePath)).rejects.toThrow(
-			"does not match its filename",
-		);
+		await expect(core.fs.draftReferenceFromPath(alphaRow.filePath)).rejects.toThrow("does not match its filename");
 
 		const betaRow = rows.find((row) => row.filePath?.includes("- Beta"));
 		if (!betaRow?.filePath) throw new Error("expected beta row");
@@ -712,10 +710,10 @@ describe("CLI draft edit auto-commit rename staging", () => {
 
 		const core = new Core(TEST_DIR);
 		await initializeTestProject(core, "Draft Rename Autocommit Project", true);
-		const config = await core.filesystem.loadConfig();
+		const config = await core.fs.loadConfig();
 		if (config) {
 			config.autoCommit = true;
-			await core.filesystem.saveConfig(config);
+			await core.fs.saveConfig(config);
 		}
 	});
 
@@ -766,7 +764,7 @@ describe("draft identity sweep", () => {
 				title,
 				status: "Draft",
 				assignee: [],
-				createdDate: "2026-08-24 10:00",
+				createdDate: "2026-08-24T10:00:00Z",
 				labels: [],
 				dependencies: [],
 			}),
@@ -789,7 +787,7 @@ describe("draft identity sweep", () => {
 		expect((await readdir(draftsDir)).sort()).toEqual(["draft-001 - Converged.md"]);
 
 		const core = new Core(TEST_DIR);
-		const reloaded = await core.filesystem.loadDraft("DRAFT-001");
+		const reloaded = await core.fs.loadDraft("DRAFT-001");
 		expect(reloaded?.title).toBe("Converged");
 		expect(reloaded?.assignee).toEqual(["@alex"]);
 	});
@@ -852,7 +850,7 @@ describe("draft identity edge cases", () => {
 					title,
 					status: "Draft",
 					assignee: [],
-					createdDate: "2026-08-24 10:00",
+					createdDate: "2026-08-24T10:00:00Z",
 					labels: [],
 					dependencies: [],
 				}),
@@ -898,7 +896,7 @@ describe("draft identity edge cases", () => {
 				title: "Alpha",
 				status: "Draft",
 				assignee: [],
-				createdDate: "2026-08-24 10:00",
+				createdDate: "2026-08-24T10:00:00Z",
 				labels: [],
 				dependencies: [],
 			}),
@@ -910,7 +908,7 @@ describe("draft identity edge cases", () => {
 				title: "Beta",
 				status: "Draft",
 				assignee: [],
-				createdDate: "2026-08-24 10:00",
+				createdDate: "2026-08-24T10:00:00Z",
 				labels: [],
 				dependencies: [],
 			}),
@@ -940,7 +938,7 @@ describe("draft identity edge cases", () => {
 		expect(result.exitCode).toBe(0);
 
 		const core = new Core(TEST_DIR);
-		expect((await core.filesystem.loadDraft("DRAFT-1"))?.assignee).toEqual(["@alex"]);
+		expect((await core.fs.loadDraft("DRAFT-1"))?.assignee).toEqual(["@alex"]);
 	});
 
 	it("lists the real supported fields in draft edit help", async () => {

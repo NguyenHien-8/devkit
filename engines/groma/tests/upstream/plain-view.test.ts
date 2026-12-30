@@ -11,7 +11,7 @@ import { parseListWindow } from '../../src/shared/list-window.ts'
 import type { ListWindowInput } from '../../src/shared/list-window.ts'
 import { boundaryRelationships, fileConnections, renderPlainRecord, renderPlainWorld, rootRelationships } from '../../src/features/visualization/cli/plain-world.ts'
 import type { PlainRelationship } from '../../src/features/visualization/cli/plain-world.ts'
-import { mountProjects, withFixture } from '../../tests/support/helpers.ts'
+import { withRegistry, mountProjects, withFixture } from '../../tests/support/helpers.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
 const plainViewFixture = path.resolve(import.meta.dir, '../../test/fixtures/plain-view')
@@ -183,12 +183,12 @@ test.concurrent('a non-interactive flow view numbers the steps unless the full M
   })
 })
 
-test.concurrent('at a superproject root, plain root and mounted flows name the combined map IDs', async () => {
+test.concurrent('at a superproject root, plain root and mounted flows name the combined map IDs', () => withRegistry(async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'groma-plain-superproject-'))
   try {
     await cp(fixture, path.join(root, 'service'), { recursive: true })
     await mkdir(path.join(root, 'groma'))
-    await writeFile(path.join(root, 'groma/config.json'), JSON.stringify({ projects: ['./service'] }))
+    await mountProjects(root, ['./service'])
     const rootFlow = await writes.add(root, {
       thing: 'flow',
       name: 'Hand off work',
@@ -209,9 +209,9 @@ test.concurrent('at a superproject root, plain root and mounted flows name the c
   } finally {
     await rm(root, { recursive: true, force: true })
   }
-})
+}))
 
-test.concurrent('flows saved in nested superprojects read at the outer root under their project keys', async () => {
+test.concurrent('flows saved in nested superprojects read at the outer root under their project keys', () => withRegistry(async () => {
   // root -> domain (no bundle of its own) -> commerce (with a bundle) -> front and back; root also mounts identity
   const root = await mkdtemp(path.join(tmpdir(), 'groma-plain-nested-superproject-'))
   try {
@@ -262,7 +262,7 @@ test.concurrent('flows saved in nested superprojects read at the outer root unde
   } finally {
     await rm(root, { recursive: true, force: true })
   }
-})
+}))
 
 const backInStock = `---
 title: Back in stock

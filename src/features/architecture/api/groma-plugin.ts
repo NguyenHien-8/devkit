@@ -33,13 +33,13 @@ export class GromaPluginHost {
 		if (projectId) {
 			for (const project of this.getProjects()) {
 				if (project.id === projectId) {
-					return directoryHasGroma(project.core.filesystem.rootDir);
+					return directoryHasGroma(project.core.fs.rootDir);
 				}
 			}
 		}
 		if (directoryHasGroma(this.rootDir)) return true;
 		for (const project of this.getProjects()) {
-			if (directoryHasGroma(project.core.filesystem.rootDir)) return true;
+			if (directoryHasGroma(project.core.fs.rootDir)) return true;
 		}
 		return false;
 	}
@@ -48,7 +48,7 @@ export class GromaPluginHost {
 		const idsByRoot = new Map<string, string>();
 		for (const project of this.getProjects()) {
 			if (!project.id || project.id === ".") continue;
-			const root = await realpath(project.core.filesystem.rootDir).catch(() => null);
+			const root = await realpath(project.core.fs.rootDir).catch(() => null);
 			if (root) idsByRoot.set(root, project.id);
 		}
 		if (!idsByRoot.size) return {};
@@ -93,7 +93,7 @@ export class GromaPluginHost {
 		const wanted = await realpath(rawRoot).catch(() => null);
 		if (!wanted) return null;
 		for (const project of this.getProjects()) {
-			if ((await realpath(project.core.filesystem.rootDir).catch(() => null)) === wanted) return project;
+			if ((await realpath(project.core.fs.rootDir).catch(() => null)) === wanted) return project;
 		}
 		return null;
 	}

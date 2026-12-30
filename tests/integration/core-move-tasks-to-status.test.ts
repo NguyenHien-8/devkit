@@ -12,7 +12,7 @@ import { createUniqueTestDir, initializeTestProject, safeCleanup } from "../supp
 let TEST_DIR: string;
 let core: Core;
 
-const FIXED_DATE = "2025-01-01 00:00";
+const FIXED_DATE = "2025-01-01T00:00:00Z";
 
 const buildTask = (id: string, status: string, ordinal?: number, overrides: Partial<Task> = {}): Task => ({
 	id,
@@ -100,9 +100,9 @@ describe("Core.moveTasksToStatus", () => {
 
 		expect(result.failures).toHaveLength(0);
 		expect(result.movedTasks.map((task) => task.id)).toEqual(["TASK-1", "TASK-3"]);
-		expect((await core.filesystem.loadTask("task-1"))?.status).toBe("In Progress");
-		expect((await core.filesystem.loadTask("task-3"))?.status).toBe("In Progress");
-		expect((await core.filesystem.loadTask("task-2"))?.status).toBe("To Do");
+		expect((await core.fs.loadTask("task-1"))?.status).toBe("In Progress");
+		expect((await core.fs.loadTask("task-3"))?.status).toBe("In Progress");
+		expect((await core.fs.loadTask("task-2"))?.status).toBe("To Do");
 	});
 
 	it("appends the moved tasks after the tasks already in the target column", async () => {
@@ -118,9 +118,9 @@ describe("Core.moveTasksToStatus", () => {
 			autoCommit: false,
 		});
 
-		const existing = await core.filesystem.loadTask("task-3");
-		const first = await core.filesystem.loadTask("task-2");
-		const second = await core.filesystem.loadTask("task-1");
+		const existing = await core.fs.loadTask("task-3");
+		const first = await core.fs.loadTask("task-2");
+		const second = await core.fs.loadTask("task-1");
 
 		expect(existing?.ordinal).toBe(5000);
 		expect(first?.ordinal).toBeGreaterThan(5000);
@@ -139,7 +139,7 @@ describe("Core.moveTasksToStatus", () => {
 		expect(result.movedTasks.map((task) => task.id)).toEqual(["TASK-1"]);
 		expect(result.failures).toHaveLength(1);
 		expect(result.failures[0]?.taskId).toBe("task-404");
-		expect((await core.filesystem.loadTask("task-1"))?.status).toBe("Done");
+		expect((await core.fs.loadTask("task-1"))?.status).toBe("Done");
 	});
 
 	it("ignores a repeated task ID", async () => {
@@ -166,7 +166,7 @@ describe("Core.moveTasksToStatus", () => {
 
 		expect(result.failures).toHaveLength(0);
 		expect(result.changedTasks).toHaveLength(0);
-		expect((await core.filesystem.loadTask("task-1"))?.ordinal).toBe(1000);
+		expect((await core.fs.loadTask("task-1"))?.ordinal).toBe(1000);
 	});
 
 	it("keeps an already-in-status task in place in a mixed batch", async () => {
@@ -184,9 +184,9 @@ describe("Core.moveTasksToStatus", () => {
 
 		expect(result.failures).toHaveLength(0);
 		// task-2 already lives in the column, so nothing about it moves.
-		expect((await core.filesystem.loadTask("task-2"))?.ordinal).toBe(500);
+		expect((await core.fs.loadTask("task-2"))?.ordinal).toBe(500);
 		expect(result.changedTasks.map((task) => task.id)).toEqual(["TASK-1"]);
-		expect((await core.filesystem.loadTask("task-1"))?.ordinal ?? 0).toBeGreaterThan(1500);
+		expect((await core.fs.loadTask("task-1"))?.ordinal ?? 0).toBeGreaterThan(1500);
 	});
 
 	it("applies a named lane to an already-in-status task without touching its ordinal", async () => {
@@ -200,7 +200,7 @@ describe("Core.moveTasksToStatus", () => {
 		});
 
 		expect(result.failures).toHaveLength(0);
-		const task = await core.filesystem.loadTask("task-1");
+		const task = await core.fs.loadTask("task-1");
 		expect(task?.milestone).toBe("Release 1");
 		expect(task?.ordinal).toBe(500);
 	});
@@ -219,8 +219,8 @@ describe("Core.moveTasksToStatus", () => {
 		});
 
 		// task-4 had no ordinal and rendered last, so the appended task lands after it.
-		const withoutOrdinal = await core.filesystem.loadTask("task-4");
-		const appended = await core.filesystem.loadTask("task-1");
+		const withoutOrdinal = await core.fs.loadTask("task-4");
+		const appended = await core.fs.loadTask("task-1");
 		expect(withoutOrdinal?.ordinal ?? 0).toBeGreaterThan(1000);
 		expect(appended?.ordinal ?? 0).toBeGreaterThan(withoutOrdinal?.ordinal ?? 0);
 	});
@@ -231,7 +231,7 @@ describe("Core.moveTasksToStatus", () => {
 			["task-3", "In Progress", 1000],
 			["task-4", "In Progress", 2000],
 		]);
-		const corrupt = await core.filesystem.loadTask("task-4");
+		const corrupt = await core.fs.loadTask("task-4");
 		const rawPath = corrupt?.filePath ?? "";
 		const raw = await Bun.file(rawPath).text();
 		await Bun.write(rawPath, raw.replace(/^ordinal: .*$/m, "ordinal: not-a-number"));
@@ -242,7 +242,7 @@ describe("Core.moveTasksToStatus", () => {
 			autoCommit: false,
 		});
 
-		const appended = await core.filesystem.loadTask("task-1");
+		const appended = await core.fs.loadTask("task-1");
 		expect(Number.isFinite(appended?.ordinal)).toBe(true);
 		expect(appended?.ordinal ?? 0).toBeGreaterThan(1000);
 	});
@@ -316,7 +316,7 @@ describe("Core.moveTasksToStatus", () => {
 			});
 
 			for (const id of ["task-1", "task-2", "task-3"]) {
-				const task = await core.filesystem.loadTask(id);
+				const task = await core.fs.loadTask(id);
 				expect(task?.status).toBe("In Progress");
 				expect(task?.milestone).toBe("Release 1");
 			}
@@ -330,7 +330,7 @@ describe("Core.moveTasksToStatus", () => {
 				targetMilestone: "Release 1",
 				autoCommit: false,
 			});
-			expect((await core.filesystem.loadTask("task-1"))?.milestone).toBe("Release 1");
+			expect((await core.fs.loadTask("task-1"))?.milestone).toBe("Release 1");
 
 			await core.moveTasksToStatus({
 				taskIds: ["task-1"],
@@ -339,7 +339,7 @@ describe("Core.moveTasksToStatus", () => {
 				autoCommit: false,
 			});
 
-			expect((await core.filesystem.loadTask("task-1"))?.milestone).toBeUndefined();
+			expect((await core.fs.loadTask("task-1"))?.milestone).toBeUndefined();
 		});
 
 		it("keeps an archived milestone in the lane without a milestone, where its tasks stand", async () => {
@@ -356,7 +356,7 @@ describe("Core.moveTasksToStatus", () => {
 				targetMilestone: null,
 				autoCommit: false,
 			});
-			expect((await core.filesystem.loadTask("task-1"))?.milestone).toBe(fair.id);
+			expect((await core.fs.loadTask("task-1"))?.milestone).toBe(fair.id);
 
 			// Only task-3 comes from another lane.
 			await core.moveTasksToStatus({
@@ -365,8 +365,8 @@ describe("Core.moveTasksToStatus", () => {
 				targetMilestone: null,
 				autoCommit: false,
 			});
-			expect((await core.filesystem.loadTask("task-2"))?.milestone).toBe(fair.id);
-			expect((await core.filesystem.loadTask("task-3"))?.milestone).toBeUndefined();
+			expect((await core.fs.loadTask("task-2"))?.milestone).toBe(fair.id);
+			expect((await core.fs.loadTask("task-3"))?.milestone).toBeUndefined();
 		});
 
 		it("scopes append ordering to the target lane instead of the whole status", async () => {
@@ -384,11 +384,11 @@ describe("Core.moveTasksToStatus", () => {
 
 			expect(result.failures).toHaveLength(0);
 			expect(result.changedTasks.map((task) => task.id)).toEqual(["TASK-1"]);
-			const moved = await core.filesystem.loadTask("task-1");
+			const moved = await core.fs.loadTask("task-1");
 			expect(moved?.milestone).toBe("Release 1");
 			expect(moved?.ordinal ?? 0).toBeGreaterThan(1000);
 			// The other lane keeps its ordinal-less card exactly as it was.
-			expect((await core.filesystem.loadTask("task-4"))?.ordinal).toBeUndefined();
+			expect((await core.fs.loadTask("task-4"))?.ordinal).toBeUndefined();
 		});
 
 		it("appends after every task that stands in the target lane, however it stores its milestone", async () => {
@@ -406,8 +406,8 @@ describe("Core.moveTasksToStatus", () => {
 			await core.moveTasksToStatus({ ...drop, taskIds: ["task-1"], targetMilestone: release.id });
 			await core.moveTasksToStatus({ ...drop, taskIds: ["task-2"], targetMilestone: null });
 
-			expect((await core.filesystem.loadTask("task-1"))?.ordinal).toBeGreaterThan(5000);
-			expect((await core.filesystem.loadTask("task-2"))?.ordinal).toBeGreaterThan(6000);
+			expect((await core.fs.loadTask("task-1"))?.ordinal).toBeGreaterThan(5000);
+			expect((await core.fs.loadTask("task-2"))?.ordinal).toBeGreaterThan(6000);
 		});
 
 		it("leaves the milestone alone when the caller names no lane", async () => {
@@ -421,7 +421,7 @@ describe("Core.moveTasksToStatus", () => {
 
 			await core.moveTasksToStatus({ taskIds: ["task-1"], targetStatus: "Done", autoCommit: false });
 
-			const task = await core.filesystem.loadTask("task-1");
+			const task = await core.fs.loadTask("task-1");
 			expect(task?.status).toBe("Done");
 			expect(task?.milestone).toBe("Release 1");
 		});
@@ -460,7 +460,7 @@ describe("Core.moveTasksToStatus", () => {
 			]);
 			// A zero-padded second file makes TASK-1 match two files, so no lookup may pick a winner.
 			await Bun.write(
-				join(core.filesystem.tasksDir, "task-01 - Padded-duplicate.md"),
+				join(core.fs.tasksDir, "task-01 - Padded-duplicate.md"),
 				serializeTask(buildTask("TASK-01", "To Do", 1500, { title: "Padded duplicate" })),
 			);
 
@@ -474,7 +474,7 @@ describe("Core.moveTasksToStatus", () => {
 			expect(batch.movedTasks.map((task) => task.id)).toEqual(["TASK-2"]);
 			expect(batch.failures.map((failure) => failure.taskId)).toEqual(["task-1"]);
 			expect(batch.failures[0]?.reason).toContain("ambiguous");
-			expect((await core.filesystem.loadTask("task-2"))?.status).toBe("Done");
+			expect((await core.fs.loadTask("task-2"))?.status).toBe("Done");
 
 			await expect(
 				core.reorderTask({
@@ -525,16 +525,16 @@ describe("Core.moveTasksToStatus", () => {
 			});
 
 			expect(result.failures).toHaveLength(0);
-			const first = await core.filesystem.loadTask("task-1");
-			const second = await core.filesystem.loadTask("task-2");
+			const first = await core.fs.loadTask("task-1");
+			const second = await core.fs.loadTask("task-2");
 			expect(first?.status).toBe("In Progress");
 			expect(second?.status).toBe("In Progress");
 			expect(first?.ordinal ?? 0).toBeGreaterThan(1000);
 			expect(second?.ordinal ?? 0).toBeLessThan(2000);
 			expect(first?.ordinal ?? 0).toBeLessThan(second?.ordinal ?? 0);
 			// The neighbors keep their ordinals and stay out of the write set.
-			expect((await core.filesystem.loadTask("task-3"))?.ordinal).toBe(1000);
-			expect((await core.filesystem.loadTask("task-4"))?.ordinal).toBe(2000);
+			expect((await core.fs.loadTask("task-3"))?.ordinal).toBe(1000);
+			expect((await core.fs.loadTask("task-4"))?.ordinal).toBe(2000);
 			expect(result.changedTasks.map((task) => task.id).sort()).toEqual(["TASK-1", "TASK-2"]);
 		});
 
@@ -552,7 +552,7 @@ describe("Core.moveTasksToStatus", () => {
 				autoCommit: false,
 			});
 
-			expect((await core.filesystem.loadTask("task-1"))?.ordinal).toBe(1500);
+			expect((await core.fs.loadTask("task-1"))?.ordinal).toBe(1500);
 		});
 
 		it("writes nothing when the ordering already matches the column", async () => {
@@ -589,7 +589,7 @@ describe("Core.moveTasksToStatus", () => {
 			});
 
 			const ordinals = await Promise.all(
-				["task-3", "task-1", "task-2", "task-4"].map(async (id) => (await core.filesystem.loadTask(id))?.ordinal ?? 0),
+				["task-3", "task-1", "task-2", "task-4"].map(async (id) => (await core.fs.loadTask(id))?.ordinal ?? 0),
 			);
 			expect(ordinals).toEqual([...ordinals].sort((a, b) => a - b));
 			expect(new Set(ordinals).size).toBe(4);
@@ -636,7 +636,7 @@ describe("Core.moveTasksToStatus", () => {
 
 			expect(result.failures).toEqual([{ taskId: "task-9", reason: "Task task-9 not found." }]);
 			expect(result.movedTasks.map((task) => task.id)).toEqual(["TASK-1"]);
-			expect((await core.filesystem.loadTask("task-1"))?.ordinal).toBe(1500);
+			expect((await core.fs.loadTask("task-1"))?.ordinal).toBe(1500);
 		});
 	});
 });

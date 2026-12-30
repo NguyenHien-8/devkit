@@ -5,7 +5,6 @@ import {
 	parseFrontmatter,
 	preprocessFrontmatter,
 } from "../../../infrastructure/markdown/frontmatter.ts";
-import { normalizeStoredTimestamp } from "../../../shared/utc-timestamp.ts";
 
 function readFields(source: string): Record<string, unknown> {
 	return parseFrontmatter(`---\n${preprocessFrontmatter(source)}---`, ["created_date", "updated_date"]).data;
@@ -34,12 +33,7 @@ export function upsertTaskUpdatedDate(content: string, updatedDate: string): str
 	const rootStart = mapping.range[0];
 	const indent = source.slice(source.lastIndexOf("\n", rootStart - 1) + 1, rootStart);
 	const created = mapping.get("created_date", true);
-	const writtenCreation = original.created_date;
 	const updates: Record<string, string> = { updated_date: updatedDate };
-	if (typeof writtenCreation === "string") {
-		const normalized = normalizeStoredTimestamp(writtenCreation);
-		if (normalized !== writtenCreation) updates.created_date = normalized;
-	}
 	const edits: { start: number; end: number; text: string }[] = [];
 	for (const [key, stamp] of Object.entries(updates)) {
 		if (original[key] === stamp) continue;

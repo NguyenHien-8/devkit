@@ -55,10 +55,10 @@ describe("interactive board multi-select move", () => {
 				const core = new Core(testDir);
 				await initializeTestProject(core, "Board Multi Move");
 
-				const config = await core.filesystem.loadConfig();
+				const config = await core.fs.loadConfig();
 				if (!config) throw new Error("Failed to load config");
 				const updatedConfig: DevKitConfig = { ...config, remoteOperations: false, checkActiveBranches: false };
-				await core.filesystem.saveConfig(updatedConfig);
+				await core.fs.saveConfig(updatedConfig);
 
 				const baseTask = {
 					assignee: [],
