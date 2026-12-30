@@ -13,11 +13,10 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/NguyenHien-8/devkit" alt="AGPL-3.0 license"></a>
-  <a href="https://github.com"><img src="https://img.shields.io/github/v/release/NguyenHien-8/devkit" alt="GitHub Release"></a>
-  <a href="https://github.com"><img src="https://img.shields.io/github/repo-size/NguyenHien-8/devkit" alt="GitHub repo size"></a>
+  <a href="https://github.com"><img src="https://img.shields.io/github/v/release/NguyenHien-8/devkit" alt="Release"></a>
+  <a href="https://github.com"><img src="https://img.shields.io/github/repo-size/NguyenHien-8/devkit" alt="repo size"></a>
   <a href="https://github.com"><img src="https://img.shields.io/github/actions/workflow/status/NguyenHien-8/devkit/ci.yml" alt="CI"></a>
-  <a href="https://github.com"><img src="https://img.shields.io/github/actions/workflow/status/NguyenHien-8/devkit/architecture.yml" alt="Architecture"></a>
-  <a href="https://github.com"><img src="https://img.shields.io/github/actions/workflow/status/NguyenHien-8/devkit/groma-pr-request.yml" alt="Groma PR"></a>
+  <a href="https://github.com"><img src="https://img.shields.io/github/checks-status/NguyenHien-8/devkit/main" alt="branch check suites"></a>
 </p>
 
 <p align="center">
