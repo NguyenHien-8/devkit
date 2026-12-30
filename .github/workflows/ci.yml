@@ -160,9 +160,9 @@ jobs:
             target: bun-linux-arm64
           - os: macos-26-intel
             target: bun-darwin-x64
-          # Keep one native allocation. A rerun uses the release image instead of requesting 15 again.
+          # Use the release image first. A rerun requests a different Apple Silicon image.
           - os: macos-latest
-            first_runner: macos-15
+            retry_runner: macos-15
             target: bun-darwin-arm64
             test_profile: platform
             test_workers: 4
@@ -170,7 +170,7 @@ jobs:
             target: bun-windows-x64
           - os: windows-11-arm
             target: bun-windows-arm64
-    runs-on: ${{ github.run_attempt == '1' && matrix.first_runner || matrix.os }}
+    runs-on: ${{ github.run_attempt != '1' && matrix.retry_runner || matrix.os }}
     steps:
       - *secure-tls
       - uses: actions/checkout@v7.0.1

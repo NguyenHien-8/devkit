@@ -48,9 +48,9 @@ runs the tooling and Nix lock check, type check, lint and CLI bundle in parallel
 All four must pass before the test suite starts.
 
 The Apple Silicon build and platform tests share one runner and upload JUnit
-results. CI requests `macos-15` first. If GitHub reports that no hosted runner
-acquired the job, rerun the failed job to request `macos-latest`, the release
-image. Both labels require Apple Silicon and are subject to GitHub capacity.
+results. CI requests the release image, `macos-latest`, first. If GitHub reports
+that no hosted runner acquired the job, rerun the failed job to request
+`macos-15`. Both labels require Apple Silicon and are subject to GitHub capacity.
 The check name stays stable across attempts. The Intel build runs separately.
 
 Run a focused suite with `bun test ./tests/unit/lanes.test.ts` or

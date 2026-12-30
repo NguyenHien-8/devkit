@@ -64,7 +64,8 @@ test.concurrent('NASM retains macro call-site origins, include scope and uncerta
     expect(selected).toEqual(['helpers.asm', 'macros.inc', 'main.asm'])
     expect(await scanner.listSourceFiles!(root, {}, selected)).toEqual(selected)
     await scanner.checkReadiness!(root, {}, selected)
-    const text = (await readFile(path.join(root, 'main.asm'), 'utf8')).replace('A source', 'A 🚀 source').replaceAll('\n', '\r\n')
+    const text = (await readFile(path.join(root, 'main.asm'), 'utf8')).replace('A source', 'A 🚀 source').replace(/\r?\n/g, '\r\n')
+    expect(text).not.toContain('\r\r\n')
     await writeFile(path.join(root, 'main.asm'), text)
     const observation = (await scanner.scan(root, {}, selected))!
     const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))

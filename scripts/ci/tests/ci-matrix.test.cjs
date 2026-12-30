@@ -20,12 +20,13 @@ it("uses one Apple Silicon runner for both platform tests and the native build",
 	);
 
 	const arm = targets.find(({ target }) => target === "bun-darwin-arm64");
-	// Keep release labels and job identities stable. Only the first CI attempt uses another image.
+	// Keep release labels and job identities stable. Only a rerun uses another image.
 	assert.deepEqual(
-		targets.filter((row) => row.first_runner),
+		targets.filter((row) => row.retry_runner),
 		[arm],
 	);
-	assert.equal(arm.first_runner, "macos-15");
+	assert.equal(arm.retry_runner, "macos-15");
+	assert.match(builds["runs-on"], /^\$\{\{ github\.run_attempt != '1' && matrix\.retry_runner \|\| matrix\.os \}\}$/);
 	assert.equal(arm.os, "macos-latest");
 	const allocations = [...ci.test.strategy.matrix.include, ...targets].filter(({ os }) => os === arm.os);
 	assert.equal(allocations.length, 1, "macOS ARM64 should only be requested once");
