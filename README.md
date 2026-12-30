@@ -12,6 +12,15 @@
 </p>
 
 <p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/NguyenHien-8/devkit" alt="AGPL-3.0 license"></a>
+  <a href="https://github.com"><img src="https://img.shields.io/github/v/release/NguyenHien-8/devkit" alt="GitHub Release"></a>
+  <a href="https://github.com"><img src="https://img.shields.io/github/repo-size/NguyenHien-8/devkit" alt="GitHub repo size"></a>
+  <a href="https://github.com"><img src="https://img.shields.io/github/actions/workflow/status/NguyenHien-8/devkit/ci.yml" alt="CI"></a>
+  <a href="https://github.com"><img src="https://img.shields.io/github/actions/workflow/status/NguyenHien-8/devkit/architecture.yml" alt="Architecture"></a>
+  <a href="https://github.com"><img src="https://img.shields.io/github/actions/workflow/status/NguyenHien-8/devkit/groma-pr-request.yml" alt="Groma PR"></a>
+</p>
+
+<p align="center">
   <a href="https://nguyenhien-8.github.io/devkit/devkit/"><img src=".github/assets/explore-live-devkit.svg" alt="Explore the live board" width="244" height="48"></a>
 </p>
 
