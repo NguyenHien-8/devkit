@@ -283,6 +283,7 @@ export function mapDrawingCss(palette?: Palette, zoom = 1): string {
   #map .island > .label .text, #map .slab > .label .text, #map .zone > .label .text { font-weight: 600; }
   #map .route-base, #map .route .line { fill: none; stroke-linecap: round; opacity: 0.9; }
   #map .route-base { pointer-events: none; }
+  #map .route-base.dense { opacity: 0.4; }
   #map .route .line { opacity: 0; }
   #map .route .arrow { fill: ${line}; opacity: 0.9; }
   #map .route .hit { fill: none; stroke: transparent; stroke-width: 12; }

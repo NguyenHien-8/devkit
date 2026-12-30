@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "C scanner"
+title: C scanner
 status: stable
+tags:
+  - scanning
+  - experimental
 groma:
   id: scanner-c
   parent: devkit-cli
@@ -20,6 +23,8 @@ groma:
       file: engines/groma/plugins/scanners/c/src/parser.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/c/src/source.ts
+  color: violet
+  icon: sandbox
 ---
 
 Experimental C source declarations, outlines and unresolved call evidence.

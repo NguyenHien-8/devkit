@@ -2,6 +2,9 @@
 type: C4 Component
 title: Record navigation
 status: stable
+tags:
+  - web
+  - navigation
 groma:
   id: record-navigation
   parent: web-ui
@@ -32,6 +35,8 @@ groma:
       symbol: useLinkExitGuard
     - scanner: typescript
       file: src/shared/web/utils/urlHelpers.ts
+  color: blue
+  icon: link
 description: Opens tasks, documents and decisions in a panel or on their own page
 ---
 

@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Blood scanner"
+title: Blood scanner
 status: stable
+tags:
+  - scanning
+  - experimental
 groma:
   id: scanner-blood
   parent: devkit-cli
@@ -16,6 +19,8 @@ groma:
       file: engines/groma/plugins/scanners/blood/src/index.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/blood/src/parser.ts
+  color: violet
+  icon: sandbox
 ---
 
 Experimental Blood declarations, Code outlines, program entries and unresolved calls.

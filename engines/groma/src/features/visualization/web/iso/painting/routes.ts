@@ -22,9 +22,11 @@ export function routesSvg(scene: LayeredScene): SvgNode[] {
       node('title', {}, '', route.description),
     ])
   })
+  // Beyond two links per element, let the buildings and interactive highlights stand out.
+  const dense = scene.routes.length > 2 * (scene.buildings.length + scene.slabs.length + scene.islands.length)
   const base = [...basePathsByOrigin].map(([origin, lines]) => {
-    const planned = origin === 'draft' ? ' planned' : ''
-    return node('path', { d: lines.join('') }, `route route-base${planned}`)
+    const tone = origin === 'draft' ? ' planned' : dense ? ' dense' : ''
+    return node('path', { d: lines.join('') }, `route route-base${tone}`)
   })
   return [...base, ...interactiveRoutes]
 }

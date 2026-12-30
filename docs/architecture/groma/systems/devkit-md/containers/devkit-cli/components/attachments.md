@@ -2,12 +2,16 @@
 type: C4 Component
 title: Attachments
 status: stable
+tags:
+  - documents
 groma:
   id: attachments
   parent: devkit-cli
   code:
     - scanner: typescript
       file: src/infrastructure/storage/assets.ts
+  color: pink
+  icon: folder
 description: Saves uploaded images and files in the project's assets folder
 ---
 

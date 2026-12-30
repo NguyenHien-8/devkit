@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Vue scanner"
+title: Vue scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-vue
   parent: devkit-cli
@@ -24,6 +27,8 @@ groma:
       file: engines/groma/plugins/scanners/vue/src/server-routes.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/vue/src/sfc.ts
+  color: violet
+  icon: code
 ---
 
 Complementary Vue framework evidence. A dependency declaration does not verify runtime use.

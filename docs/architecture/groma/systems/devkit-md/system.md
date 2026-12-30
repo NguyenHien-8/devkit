@@ -2,8 +2,12 @@
 type: C4 System
 title: DevKit
 status: stable
+tags:
+  - devkit
 groma:
   id: devkit-md
+  color: blue
+  icon: blocks
 description: Git-backed task management and software architecture for developers and AI agents
 ---
 

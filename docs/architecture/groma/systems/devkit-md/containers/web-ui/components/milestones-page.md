@@ -2,6 +2,9 @@
 type: C4 Component
 title: Milestones page
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: milestones-page
   parent: web-ui
@@ -35,6 +38,8 @@ groma:
       symbol: useWorkspaceMilestones
     - scanner: typescript
       file: src/features/workspaces/web/lib/workspace-milestones.ts
+  color: orange
+  icon: flag
 description: Plan milestones and move tasks between them
 ---
 

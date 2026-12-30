@@ -2,6 +2,8 @@
 type: C4 Component
 title: Source scanners
 status: stable
+tags:
+  - architecture
 groma:
   id: groma-scanners
   parent: devkit-cli
@@ -74,6 +76,8 @@ groma:
       file: engines/groma/src/features/settings/plugins/settings-model.ts
     - scanner: typescript
       file: engines/groma/src/features/settings/plugins/settings.ts
+  color: violet
+  icon: plugin
 description: Loads selected language plugins and watches project sources
 ---
 

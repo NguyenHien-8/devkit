@@ -2,6 +2,8 @@
 type: C4 Component
 title: Terminal app
 status: stable
+tags:
+  - tui
 groma:
   id: terminal-shell
   parent: devkit-cli
@@ -22,6 +24,8 @@ groma:
     - scanner: typescript
       file: src/shared/tui/views/view-types.ts
   technology: neo-neo-bblessed
+  color: yellow
+  icon: terminal
 description: Full-screen terminal app with nine tabs and a project switcher
 ---
 

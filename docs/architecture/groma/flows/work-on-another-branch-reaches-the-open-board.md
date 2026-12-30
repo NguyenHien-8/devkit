@@ -1,6 +1,9 @@
 ---
 type: Groma Flow
 title: Work on another branch reaches the open board
+tags:
+  - git
+  - web
 groma:
   id: work-on-another-branch-reaches-the-open-board
 ---

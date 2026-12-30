@@ -2,6 +2,8 @@
 type: C4 Component
 title: Milestones
 status: stable
+tags:
+  - tasks
 groma:
   id: milestones
   parent: devkit-cli
@@ -32,6 +34,8 @@ groma:
     - scanner: typescript
       file: src/features/milestones/cli/milestone.ts
       symbol: registerMilestoneCommands
+  color: red
+  icon: flag
 description: Milestone records, and grouping tasks by milestone
 ---
 

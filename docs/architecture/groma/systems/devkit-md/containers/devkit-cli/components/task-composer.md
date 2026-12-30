@@ -2,6 +2,8 @@
 type: C4 Component
 title: Task composer
 status: stable
+tags:
+  - tui
 groma:
   id: task-composer
   parent: devkit-cli
@@ -9,6 +11,8 @@ groma:
     - scanner: typescript
       file: src/features/tasks/tui/task-composer.ts
   technology: neo-neo-bblessed
+  color: yellow
+  icon: edit
 description: Form for a new task or draft in the terminal app
 ---
 

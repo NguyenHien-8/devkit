@@ -2,6 +2,8 @@
 type: C4 Component
 title: OKF architecture model
 status: stable
+tags:
+  - architecture
 groma:
   id: groma-okf
   parent: devkit-cli
@@ -109,6 +111,8 @@ groma:
       file: engines/groma/src/shared/values.ts
     - scanner: typescript
       file: engines/groma/src/infrastructure/architecture-location.ts
+  color: violet
+  icon: model
 description: Reads and edits C4 elements, relationships and flows in OKF Markdown
 ---
 

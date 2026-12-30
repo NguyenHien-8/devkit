@@ -2,6 +2,9 @@
 type: C4 Component
 title: Architecture page
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: architecture-page
   parent: web-ui
@@ -14,6 +17,8 @@ groma:
     - scanner: typescript
       file: src/features/architecture/web/lib/groma-links.ts
   technology: iframe
+  color: orange
+  icon: map
 description: Shows the project's Groma map inside the web UI
 ---
 

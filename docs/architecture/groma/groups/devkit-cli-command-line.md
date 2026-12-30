@@ -1,8 +1,12 @@
 ---
 type: Groma Group
 title: Command line
+tags:
+  - cli
 groma:
   id: devkit-cli-command-line
+  color: blue
+  icon: terminal
 description: Commands, their output, the built-in guides and project setup
 ---
 

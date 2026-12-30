@@ -2,6 +2,8 @@
 type: C4 Component
 title: Architecture work source
 status: stable
+tags:
+  - core
 groma:
   id: architecture-work
   parent: devkit-cli
@@ -12,6 +14,8 @@ groma:
     - scanner: typescript
       file: src/features/architecture/services/architecture-work.ts
       symbol: architectureWorkSource
+  color: blue
+  icon: integration
 description: Supplies DevKit project tasks to the architecture engine
 ---
 

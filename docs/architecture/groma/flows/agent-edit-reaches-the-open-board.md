@@ -1,6 +1,10 @@
 ---
 type: Groma Flow
 title: Agent edit reaches the open board
+tags:
+  - agents
+  - tasks
+  - web
 groma:
   id: agent-edit-reaches-the-open-board
 ---

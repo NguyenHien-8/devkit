@@ -2,6 +2,8 @@
 type: C4 Component
 title: Task references
 status: stable
+tags:
+  - documents
 groma:
   id: task-references
   parent: devkit-cli
@@ -12,6 +14,8 @@ groma:
       file: src/features/tasks/domain/task-references.ts
     - scanner: typescript
       file: src/features/tasks/tui/task-architecture.ts
+  color: pink
+  icon: link
 description: Recognizes what a task's references name, including Groma parts and flows
 ---
 

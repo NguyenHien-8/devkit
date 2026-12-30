@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "NASM scanner"
+title: NASM scanner
 status: stable
+tags:
+  - scanning
+  - experimental
 groma:
   id: scanner-nasm
   parent: devkit-cli
@@ -16,6 +19,8 @@ groma:
       file: engines/groma/plugins/scanners/nasm/src/preprocess.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/nasm/src/reserved-words.ts
+  color: violet
+  icon: sandbox
 ---
 
 NASM x86-64 source, macro-aware routine locations and local calls in one Linux configuration.

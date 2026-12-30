@@ -2,6 +2,8 @@
 type: C4 Component
 title: Markdown format
 status: stable
+tags:
+  - storage
 groma:
   id: markdown
   parent: devkit-cli
@@ -30,6 +32,8 @@ groma:
     - scanner: typescript
       file: src/infrastructure/markdown/task-questions.ts
   technology: gray-matter, YAML
+  color: yellow
+  icon: document
 description: Parses and writes task, doc and decision Markdown with YAML frontmatter
 ---
 

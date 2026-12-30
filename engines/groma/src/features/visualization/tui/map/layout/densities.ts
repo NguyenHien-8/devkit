@@ -83,7 +83,8 @@ export const ZOOM_LAYOUTS: Readonly<Record<Zoom, ZoomLayout>> = {
   components: {
     fitsRoom: true,
     folds: false,
-    inset: { x: 2, top: 1, bottom: 1 },
+    // Keep one cell around lists for routes without forcing a wider layout than the sheet needs.
+    inset: { x: 1, top: 1, bottom: 1 },
     densities: [
       { ...LISTS, gap: { x: 5, y: 2 }, about: 38, loss: 0 },
       { ...LISTS, gap: { x: 4, y: 1 }, about: 30, loss: 0.05 },

@@ -55,5 +55,6 @@
     "/scripts/",
     "/tests/",
     "/engines/groma/test/fixtures/"
-  ]
+  ],
+  "automaticUpdates": true
 }

@@ -1,8 +1,12 @@
 ---
 type: Groma Group
 title: Terminal UI
+tags:
+  - tui
 groma:
   id: devkit-cli-terminal-ui
+  color: yellow
+  icon: terminal
 description: 'The full-screen terminal app: its tabs, views and shared widgets'
 ---
 
@@ -19,3 +23,4 @@ description: 'The full-screen terminal app: its tabs, views and shared widgets'
 - [Terminal milestones](../systems/devkit-md/containers/devkit-cli/components/terminal-milestones.md "terminal-milestones")
 - [Terminal settings](../systems/devkit-md/containers/devkit-cli/components/terminal-settings.md "terminal-settings")
 - [Terminal workspace views](../systems/devkit-md/containers/devkit-cli/components/terminal-workspace.md "terminal-workspace")
+- [Task sort](../systems/devkit-md/containers/devkit-cli/components/task-sort.md "task-sort")

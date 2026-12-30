@@ -1,8 +1,12 @@
 ---
 type: Groma Group
 title: Documents and links
+tags:
+  - documents
 groma:
   id: devkit-cli-documents-and-links
+  color: pink
+  icon: book
 description: Documents, decisions, attachments and the links between records
 ---
 

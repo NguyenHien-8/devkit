@@ -1,8 +1,12 @@
 ---
 type: Groma Group
 title: Architecture engine
+tags:
+  - architecture
 groma:
   id: devkit-cli-architecture-engine
+  color: violet
+  icon: blueprint
 description: Groma services embedded in the DevKit executable
 ---
 

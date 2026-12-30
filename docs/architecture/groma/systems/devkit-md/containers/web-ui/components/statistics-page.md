@@ -2,6 +2,9 @@
 type: C4 Component
 title: Statistics page
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: statistics-page
   parent: web-ui
@@ -15,6 +18,8 @@ groma:
       file: src/features/statistics/web/components/StatisticsSections.tsx
     - scanner: typescript
       file: src/features/statistics/web/components/StatisticsSections.tsx
+  color: orange
+  icon: chart
 description: Status, delivery, workload and health numbers for a project or workspace
 ---
 

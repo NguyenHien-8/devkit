@@ -2,6 +2,8 @@
 type: C4 Component
 title: Terminal architecture viewer
 status: stable
+tags:
+  - architecture
 groma:
   id: groma-terminal
   parent: devkit-cli
@@ -141,6 +143,8 @@ groma:
     - scanner: typescript
       file: engines/groma/src/features/work/tui/work/rows.ts
       symbol: taskRows
+  color: violet
+  icon: terminal
 description: Displays the interactive architecture map in the terminal
 ---
 

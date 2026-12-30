@@ -2,6 +2,8 @@
 type: C4 Component
 title: Terminal widgets
 status: stable
+tags:
+  - tui
 groma:
   id: terminal-widgets
   parent: devkit-cli
@@ -75,6 +77,8 @@ groma:
     - scanner: typescript
       file: src/shared/tui/tui.ts
   technology: neo-neo-bblessed
+  color: yellow
+  icon: blocks
 description: Shared screens, lists, popups and formatting for the terminal UI
 ---
 

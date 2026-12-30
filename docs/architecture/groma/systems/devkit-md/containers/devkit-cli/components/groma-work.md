@@ -2,6 +2,8 @@
 type: C4 Component
 title: Architecture task links
 status: stable
+tags:
+  - architecture
 groma:
   id: groma-work
   parent: devkit-cli
@@ -17,6 +19,8 @@ groma:
     - scanner: typescript
       file: engines/groma/src/features/work/supergraph-work.ts
       symbol: createSupergraphWorkSource
+  color: violet
+  icon: board
 description: Maps DevKit tasks and changed files to architecture components
 ---
 

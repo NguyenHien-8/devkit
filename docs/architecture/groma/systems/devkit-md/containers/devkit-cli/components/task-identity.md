@@ -2,6 +2,8 @@
 type: C4 Component
 title: Task identity
 status: stable
+tags:
+  - tasks
 groma:
   id: task-identity
   parent: devkit-cli
@@ -26,6 +28,8 @@ groma:
       file: src/infrastructure/storage/record-ids.ts
     - scanner: typescript
       file: src/shared/entity-id.ts
+  color: red
+  icon: identity
 description: Parses, allocates and resolves IDs, and fails closed on ambiguity
 ---
 

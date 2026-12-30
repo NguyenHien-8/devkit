@@ -2,6 +2,8 @@
 type: C4 Component
 title: Task lifecycle
 status: stable
+tags:
+  - tasks
 groma:
   id: task-lifecycle
   parent: devkit-cli
@@ -22,6 +24,8 @@ groma:
       file: src/features/tasks/services/task-update.ts
     - scanner: typescript
       file: src/features/tasks/types/tasks.ts
+  color: red
+  icon: history
 description: Decides what a task allows and records its workflow history
 ---
 

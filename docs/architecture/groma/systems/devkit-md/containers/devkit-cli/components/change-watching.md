@@ -2,6 +2,8 @@
 type: C4 Component
 title: Change watching
 status: stable
+tags:
+  - core
 groma:
   id: change-watching
   parent: devkit-cli
@@ -16,6 +18,8 @@ groma:
     - scanner: typescript
       file: src/infrastructure/storage/watch-project-records.ts
   technology: fs.watch, git CLI
+  color: blue
+  icon: eye
 description: Tells long-running views when project files or Git branches change
 ---
 

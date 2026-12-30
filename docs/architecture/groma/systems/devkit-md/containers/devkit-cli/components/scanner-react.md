@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "React scanner"
+title: React scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-react
   parent: devkit-cli
@@ -22,6 +25,8 @@ groma:
       file: engines/groma/plugins/scanners/react/src/routes.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/react/src/scan.ts
+  color: violet
+  icon: code
 ---
 
 Complementary React framework evidence. A dependency declaration does not verify runtime use.

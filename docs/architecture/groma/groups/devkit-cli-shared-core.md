@@ -1,8 +1,12 @@
 ---
 type: Groma Group
 title: Shared core
+tags:
+  - core
 groma:
   id: devkit-cli-shared-core
+  color: blue
+  icon: core
 description: Reads, watches, searches and measures project data for every interface
 ---
 
@@ -17,3 +21,4 @@ description: Reads, watches, searches and measures project data for every interf
 - [Change watching](../systems/devkit-md/containers/devkit-cli/components/change-watching.md "change-watching")
 - [Project overview](../systems/devkit-md/containers/devkit-cli/components/overview.md "overview")
 - [Architecture work source](../systems/devkit-md/containers/devkit-cli/components/architecture-work.md "architecture-work")
+- [Preferences](../systems/devkit-md/containers/devkit-cli/components/preferences.md "preferences")

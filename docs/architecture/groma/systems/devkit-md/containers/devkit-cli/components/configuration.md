@@ -2,6 +2,8 @@
 type: C4 Component
 title: Configuration
 status: stable
+tags:
+  - core
 groma:
   id: configuration
   parent: devkit-cli
@@ -36,6 +38,8 @@ groma:
       file: src/features/settings/types/settings.ts
     - scanner: typescript
       file: src/features/settings/cli/config.ts
+  color: blue
+  icon: settings
 description: Config keys, defaults, statuses, priorities and task types
 ---
 

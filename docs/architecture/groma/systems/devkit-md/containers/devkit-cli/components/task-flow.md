@@ -2,6 +2,8 @@
 type: C4 Component
 title: Task flow
 status: stable
+tags:
+  - tasks
 groma:
   id: task-flow
   parent: devkit-cli
@@ -16,6 +18,8 @@ groma:
     - scanner: typescript
       file: src/features/tasks/tui/task-flow.ts
       symbol: openTaskFlow
+  color: red
+  icon: workflow
 description: Puts open tasks into steps by their dependencies
 ---
 

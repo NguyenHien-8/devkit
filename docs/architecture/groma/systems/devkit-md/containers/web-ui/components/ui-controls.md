@@ -2,6 +2,9 @@
 type: C4 Component
 title: UI controls
 status: stable
+tags:
+  - web
+  - controls
 groma:
   id: ui-controls
   parent: web-ui
@@ -78,6 +81,8 @@ groma:
     - scanner: typescript
       file: src/shared/web/hooks/useOutsideDismiss.ts
       symbol: useOutsideDismiss
+  color: pink
+  icon: form
 description: Buttons, menus, drawers, dialogs and fields used on every page
 ---
 

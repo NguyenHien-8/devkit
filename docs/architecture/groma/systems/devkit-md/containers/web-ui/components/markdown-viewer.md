@@ -2,6 +2,9 @@
 type: C4 Component
 title: Markdown viewer
 status: stable
+tags:
+  - web
+  - controls
 groma:
   id: markdown-viewer
   parent: web-ui
@@ -23,6 +26,8 @@ groma:
     - scanner: typescript
       file: src/shared/web/utils/reading-markdown.ts
   technology: '@uiw/react-markdown-preview, Mermaid'
+  color: pink
+  icon: document
 description: Renders Markdown with Mermaid diagrams and links to records
 ---
 

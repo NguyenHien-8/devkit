@@ -2,6 +2,9 @@
 type: C4 Component
 title: Architecture viewer
 status: stable
+tags:
+  - architecture
+  - web
 groma:
   id: groma-viewer
   parent: web-ui
@@ -183,6 +186,8 @@ groma:
       file: engines/groma/src/features/work/web/work/summary.ts
     - scanner: typescript
       file: engines/groma/src/features/workspaces/web/project/editor.ts
+  color: violet
+  icon: map
 description: Coordinates map navigation, search and editing in the browser
 ---
 

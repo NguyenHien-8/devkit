@@ -60,16 +60,6 @@ function routeMargin(node: Node): number {
   return Math.max(0, routeReach(node.connections) - GAP / 2)
 }
 
-function subtreeConnections(key: string, children: readonly Node[], relationships: readonly Pick<AnnotatedRelationship, 'source' | 'target'>[]): number {
-  const keys = new Set([key])
-  const visit = (node: Node): void => {
-    keys.add(node.key)
-    for (const child of node.children) visit(child.node)
-  }
-  for (const child of children) visit(child)
-  return relationships.filter(relationship => keys.has(relationship.source) || keys.has(relationship.target)).length
-}
-
 /** The cells a surface's own name needs in its front band. */
 function nameWidth(paint: SurfacePaint): number {
   if (paint.kind === 'island') return nameCells('island', paint.name, paint.element?.icon !== undefined)
@@ -79,6 +69,9 @@ function nameWidth(paint: SurfacePaint): number {
 
 /** The relationships among siblings, lifted from whatever stands inside them. */
 interface Lifted {
+  /** Only links crossing the surface or using its own ports need lanes around it. */
+  connections: number
+  ownPorts: number
   /** Siblings something outside them feeds: an actor, or anything beyond their surface. */
   entries: Set<string>
   /** Directed edges between siblings, in relationship order. */
@@ -87,7 +80,11 @@ interface Lifted {
   partners: Map<string, Map<string, PartnerLink[]>>
 }
 
-function lifted(siblings: readonly Node[], relationships: readonly Pick<AnnotatedRelationship, 'source' | 'target'>[]): Lifted {
+function lifted(
+  siblings: readonly Node[],
+  relationships: readonly Pick<AnnotatedRelationship, 'source' | 'target'>[],
+  surface?: string,
+): Lifted {
   const holder = new Map<string, { key: string; point: { x: number; y: number } }>()
   const claim = (node: Node, sibling: Node, gx: number, gy: number): void => {
     const shadow = sibling.paint.kind === 'building' ? shadeOf(sibling.paint.heightUnits) / 2 : 0
@@ -99,6 +96,8 @@ function lifted(siblings: readonly Node[], relationships: readonly Pick<Annotate
   }
   for (const sibling of siblings) claim(sibling, sibling, 0, 0)
   const result: Lifted = {
+    connections: 0,
+    ownPorts: 0,
     entries: new Set(),
     edges: new Map(),
     partners: new Map(siblings.map(sibling => [sibling.key, new Map()])),
@@ -106,6 +105,12 @@ function lifted(siblings: readonly Node[], relationships: readonly Pick<Annotate
   for (const { source, target } of relationships) {
     const a = holder.get(source)
     const b = holder.get(target)
+    if (source === surface || target === surface) {
+      result.ownPorts += source === target ? 2 : 1
+      result.connections++
+    } else if ((a === undefined) !== (b === undefined)) {
+      result.connections++
+    }
     if (a === undefined && b !== undefined) result.entries.add(b.key)
     if (a === undefined || b === undefined || a.key === b.key) continue
     result.edges.set(a.key, [...(result.edges.get(a.key) ?? []), b.key])
@@ -129,7 +134,7 @@ function packed(
   relationships: readonly Pick<AnnotatedRelationship, 'source' | 'target'>[],
   stack = false,
 ): Node {
-  const { entries, partners } = lifted(children, relationships)
+  const { entries, partners, connections, ownPorts } = lifted(children, relationships, key)
   /**
    * A roof hides the ground to its north and west, so a building claims those
    * cells in the packing and stands that far inside the claim; only its
@@ -144,8 +149,6 @@ function packed(
     partners: partners.get(child.key)!,
   }))
   const placed = stack ? shelf(items, 1) : balance(items, grow(items))
-  const connections = subtreeConnections(key, children, relationships)
-  const ownPorts = connectionCounts(relationships).get(key) ?? 0
   const portSide = Math.ceil(portSideCells(ownPorts))
   const inset = contentInset(paint.kind === 'island' ? paint.islandKind : undefined)
   const padding = Math.max(inset, routeReach(connections))

@@ -1,6 +1,9 @@
 ---
 type: Groma Flow
 title: Scan and reconcile architecture
+tags:
+  - architecture
+  - scanning
 groma:
   id: scan-and-reconcile-architecture
 ---

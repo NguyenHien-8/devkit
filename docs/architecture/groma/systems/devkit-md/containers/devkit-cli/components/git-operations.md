@@ -2,6 +2,8 @@
 type: C4 Component
 title: Git operations
 status: stable
+tags:
+  - storage
 groma:
   id: git-operations
   parent: devkit-cli
@@ -15,6 +17,8 @@ groma:
       file: src/shared/github-file-url.ts
       symbol: buildGitHubFileUrl
   technology: git CLI
+  color: yellow
+  icon: repository
 description: Runs git for auto-commits and cross-branch reads
 ---
 

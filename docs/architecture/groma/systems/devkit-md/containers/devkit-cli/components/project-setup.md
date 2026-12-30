@@ -2,6 +2,8 @@
 type: C4 Component
 title: Project setup
 status: stable
+tags:
+  - cli
 groma:
   id: project-setup
   parent: devkit-cli
@@ -13,6 +15,8 @@ groma:
     - scanner: typescript
       file: src/features/settings/cli/configure-advanced-settings.ts
       symbol: configureAdvancedSettings
+  color: blue
+  icon: settings
 description: Creates projects and validates the data schema
 ---
 

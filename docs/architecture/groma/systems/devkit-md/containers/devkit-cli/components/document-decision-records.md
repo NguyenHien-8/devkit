@@ -2,6 +2,8 @@
 type: C4 Component
 title: Document and decision records
 status: stable
+tags:
+  - documents
 groma:
   id: document-decision-records
   parent: devkit-cli
@@ -21,6 +23,8 @@ groma:
       file: src/features/decisions/types/decisions.ts
     - scanner: typescript
       file: src/features/documents/types/documents.ts
+  color: pink
+  icon: book
 description: Reads documents and decisions and decides what each one allows
 ---
 

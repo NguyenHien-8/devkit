@@ -2,6 +2,8 @@
 type: C4 Component
 title: Terminal board
 status: stable
+tags:
+  - tui
 groma:
   id: terminal-board
   parent: devkit-cli
@@ -20,6 +22,8 @@ groma:
     - scanner: typescript
       file: src/features/tasks/tui/lane-rows.ts
   technology: neo-neo-bblessed
+  color: yellow
+  icon: board
 description: Kanban board in the terminal, plus its Markdown export
 ---
 

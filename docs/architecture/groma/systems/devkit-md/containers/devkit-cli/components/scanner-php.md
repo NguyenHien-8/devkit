@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "PHP scanner"
+title: PHP scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-php
   parent: devkit-cli
@@ -36,6 +39,8 @@ groma:
       file: engines/groma/plugins/scanners/php/src/syntax.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/php/src/tokens.ts
+  color: violet
+  icon: code
 ---
 
 PHP source declarations and operations without project dependencies.

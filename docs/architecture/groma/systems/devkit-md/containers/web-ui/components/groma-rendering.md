@@ -2,6 +2,9 @@
 type: C4 Component
 title: Map rendering
 status: stable
+tags:
+  - architecture
+  - web
 groma:
   id: groma-rendering
   parent: web-ui
@@ -214,6 +217,8 @@ groma:
       file: engines/groma/src/features/visualization/web/organisms/write-view.ts
     - scanner: typescript
       file: engines/groma/src/features/visualization/web/organisms/writes.ts
+  color: violet
+  icon: layers
 description: Draws architecture views, connections and interactive overlays
 ---
 

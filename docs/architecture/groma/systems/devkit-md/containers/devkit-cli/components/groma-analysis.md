@@ -2,6 +2,8 @@
 type: C4 Component
 title: Architecture analysis
 status: stable
+tags:
+  - architecture
 groma:
   id: groma-analysis
   parent: devkit-cli
@@ -52,6 +54,8 @@ groma:
       symbol: registerLintCommand
     - scanner: typescript
       file: engines/groma/src/features/validation/lint-drift.ts
+  color: violet
+  icon: search
 description: Reconciles scanner observations and checks for drift
 ---
 

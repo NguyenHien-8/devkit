@@ -2,6 +2,8 @@
 type: C4 Component
 title: Search
 status: stable
+tags:
+  - core
 groma:
   id: search
   parent: devkit-cli
@@ -30,6 +32,8 @@ groma:
       file: src/features/search/cli/search.ts
       symbol: registerSearchCommands
   technology: Fuse.js
+  color: blue
+  icon: search
 description: Fuzzy search and the task filters shared by every surface
 ---
 

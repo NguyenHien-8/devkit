@@ -2,6 +2,8 @@
 type: C4 Component
 title: Core
 status: stable
+tags:
+  - core
 groma:
   id: core
   parent: devkit-cli
@@ -50,6 +52,8 @@ groma:
       file: src/app/project-storage.ts
     - scanner: typescript
       file: src/features/records/types/records.ts
+  color: blue
+  icon: core
 description: Shared domain API every surface uses to read and change DevKit data
 ---
 

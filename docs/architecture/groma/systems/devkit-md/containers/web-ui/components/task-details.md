@@ -2,6 +2,9 @@
 type: C4 Component
 title: Task details
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: task-details
   parent: web-ui
@@ -72,6 +75,8 @@ groma:
       symbol: saveWithCompletionPrompt
     - scanner: typescript
       file: src/shared/web/lib/code-tokens.ts
+  color: orange
+  icon: ticket
 description: One task reader and editor for the panel and full page
 ---
 

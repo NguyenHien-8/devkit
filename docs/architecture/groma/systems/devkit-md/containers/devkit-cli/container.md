@@ -2,10 +2,14 @@
 type: C4 Container
 title: DevKit CLI
 status: stable
+tags:
+  - cli
 groma:
   id: devkit-cli
   parent: devkit-md
   technology: Bun, TypeScript, compiled to one binary
+  color: blue
+  icon: terminal
 description: DevKit commands, terminal interface and local web server
 ---
 

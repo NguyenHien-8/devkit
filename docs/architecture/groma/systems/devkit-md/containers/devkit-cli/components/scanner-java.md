@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Java scanner"
+title: Java scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-java
   parent: devkit-cli
@@ -44,6 +47,8 @@ groma:
       file: engines/groma/plugins/scanners/java/src/process.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/java/src/worker.ts
+  color: violet
+  icon: code
 ---
 
 Java compiler and project evidence. Framework runtime use is not verified.

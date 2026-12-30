@@ -2,6 +2,8 @@
 type: C4 Component
 title: Output formats
 status: stable
+tags:
+  - cli
 groma:
   id: output-formats
   parent: devkit-cli
@@ -21,6 +23,8 @@ groma:
       file: src/features/tasks/cli/task-plain-text.ts
     - scanner: typescript
       file: src/shared/utc-date-display.ts
+  color: blue
+  icon: text
 description: Plain text and versioned JSON output for people, scripts and agents
 ---
 

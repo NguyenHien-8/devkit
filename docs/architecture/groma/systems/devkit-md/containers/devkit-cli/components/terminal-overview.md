@@ -2,6 +2,8 @@
 type: C4 Component
 title: Terminal overview
 status: stable
+tags:
+  - tui
 groma:
   id: terminal-overview
   parent: devkit-cli
@@ -14,6 +16,8 @@ groma:
     - scanner: typescript
       file: src/features/workspaces/tui/superproject-overview-model.ts
   technology: neo-neo-bblessed
+  color: yellow
+  icon: dashboard
 description: Overview tab of the terminal app, for a project or a whole workspace
 ---
 

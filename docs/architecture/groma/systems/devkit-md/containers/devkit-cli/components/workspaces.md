@@ -2,6 +2,8 @@
 type: C4 Component
 title: Workspaces
 status: stable
+tags:
+  - workspaces
 groma:
   id: workspaces
   parent: devkit-cli
@@ -16,6 +18,8 @@ groma:
       file: src/features/workspaces/services/workspace.ts
     - scanner: typescript
       file: src/infrastructure/storage/workspace.ts
+  color: pink
+  icon: folder
 description: Finds the projects of a workspace and their tree
 ---
 

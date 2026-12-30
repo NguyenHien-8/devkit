@@ -2,6 +2,8 @@
 type: C4 Component
 title: Terminal settings
 status: stable
+tags:
+  - tui
 groma:
   id: terminal-settings
   parent: devkit-cli
@@ -10,6 +12,8 @@ groma:
       file: src/features/settings/tui/settings-view.ts
       symbol: mountSettingsTab
   technology: neo-neo-bblessed
+  color: yellow
+  icon: settings
 description: Settings tab of the terminal app
 ---
 

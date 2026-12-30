@@ -2,6 +2,9 @@
 type: C4 Component
 title: Markdown editor
 status: stable
+tags:
+  - web
+  - controls
 groma:
   id: markdown-editor
   parent: web-ui
@@ -28,6 +31,8 @@ groma:
     - scanner: typescript
       file: src/shared/web/components/MarkdownEditor.tsx
   technology: CodeMirror
+  color: pink
+  icon: edit
 description: Editor for task, document and decision text with a live preview
 ---
 

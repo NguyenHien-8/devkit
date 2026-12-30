@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "C++ scanner"
+title: C++ scanner
 status: stable
+tags:
+  - scanning
+  - experimental
 groma:
   id: scanner-cpp
   parent: devkit-cli
@@ -24,6 +27,8 @@ groma:
       file: engines/groma/plugins/scanners/cpp/src/outline.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/cpp/src/syntax.ts
+  color: violet
+  icon: sandbox
 ---
 
 Experimental C++ source declarations, outlines and unresolved call evidence.

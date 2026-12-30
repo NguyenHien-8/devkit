@@ -2,6 +2,9 @@
 type: C4 Component
 title: Task marks
 status: stable
+tags:
+  - web
+  - controls
 groma:
   id: task-marks
   parent: web-ui
@@ -55,6 +58,8 @@ groma:
       symbol: StoredDate
     - scanner: typescript
       file: src/shared/web/utils/date-display.ts
+  color: pink
+  icon: tag
 description: Small marks for status, priority, progress, dates and projects
 ---
 

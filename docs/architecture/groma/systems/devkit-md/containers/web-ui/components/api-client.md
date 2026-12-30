@@ -2,6 +2,9 @@
 type: C4 Component
 title: API client
 status: stable
+tags:
+  - web
+  - navigation
 groma:
   id: api-client
   parent: web-ui
@@ -15,6 +18,8 @@ groma:
     - scanner: typescript
       file: src/shared/web/lib/api.ts
   technology: fetch, JSON over HTTP
+  color: blue
+  icon: api
 description: Typed client for the local web server's JSON API
 ---
 

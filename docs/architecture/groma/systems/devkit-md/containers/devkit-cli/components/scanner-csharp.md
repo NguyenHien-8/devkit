@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "C# scanner"
+title: C# scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-csharp
   parent: devkit-cli
@@ -72,6 +75,8 @@ groma:
       file: engines/groma/plugins/scanners/csharp/src/index.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/csharp/src/process.ts
+  color: violet
+  icon: code
 ---
 
 C# project evidence through Roslyn.

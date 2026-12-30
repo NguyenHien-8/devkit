@@ -4,7 +4,7 @@ import { test } from 'bun:test'
 
 import { containerFlow } from '../../src/features/visualization/layout/compose.ts'
 import { MARGIN, contains, unionRects } from '../../src/features/visualization/layout/grid.ts'
-import { ISLAND_FONT, labelBand } from '../../src/features/visualization/layout/measure.ts'
+import { ISLAND_FONT, contentInset, labelBand } from '../../src/features/visualization/layout/measure.ts'
 import { placeWorld } from '../../src/features/visualization/layout/place.ts'
 import { ROUTE_SPACING, ROUTE_UNIT, routeReach } from '../../src/features/visualization/layout/route/space.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
@@ -44,6 +44,24 @@ function flowWorld(): AnnotatedArchitectureModel {
     ],
   }
 }
+
+test.concurrent('internal routes reserve lanes at their endpoints without inflating each enclosing surface', () => {
+  const world: AnnotatedArchitectureModel = {
+    drafts: [], flows: [], groups: [],
+    elements: [
+      box('system', 'system', unit),
+      box('container', 'container', unit, { parent: 'observed:system' }),
+      box('input', 'component', unit, { parent: 'observed:container' }),
+      box('output', 'component', unit, { parent: 'observed:container' }),
+    ],
+    relationships: Array.from({ length: 32 }, (_, i) => uses(`route:${i}`, 'input', 'output')),
+  }
+  const scene = sheetScene(world)
+  const system = scene.islands[0]!.rect
+  const container = scene.slabs[0]!.rect
+  assert.equal(system.w - container.w, 2 * contentInset('system'))
+  assert.deepEqual(scene.routes.map(route => route.id), world.relationships.map(link => link.id))
+})
 
 test.concurrent('leaf relationships derive weighted entry, mediator, and core roles', () => {
   const world = flowWorld()

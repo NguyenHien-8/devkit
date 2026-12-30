@@ -2,6 +2,8 @@
 type: C4 Component
 title: Repository history and workspaces
 status: stable
+tags:
+  - architecture
 groma:
   id: groma-repositories
   parent: devkit-cli
@@ -55,6 +57,8 @@ groma:
     - scanner: typescript
       file: engines/groma/src/infrastructure/repository-listing.ts
       symbol: repositoryListing
+  color: violet
+  icon: repository
 description: Combines repository maps and compares Git revisions
 ---
 

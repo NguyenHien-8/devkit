@@ -2,6 +2,9 @@
 type: C4 Component
 title: Translations
 status: stable
+tags:
+  - web
+  - controls
 groma:
   id: translations
   parent: web-ui
@@ -46,6 +49,8 @@ groma:
     - scanner: typescript
       file: src/shared/web/i18n/locales/vi.ts
       symbol: vi
+  color: pink
+  icon: translate
 description: Interface languages and English fallback
 ---
 

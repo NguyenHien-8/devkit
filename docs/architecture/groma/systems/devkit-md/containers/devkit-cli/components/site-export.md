@@ -2,6 +2,8 @@
 type: C4 Component
 title: Site export
 status: stable
+tags:
+  - server
 groma:
   id: site-export
   parent: devkit-cli
@@ -11,6 +13,8 @@ groma:
       symbol: copyBrowserAttachments
     - scanner: typescript
       file: src/features/export/services/browser-export.ts
+  color: orange
+  icon: upload
 description: Publishes the project as a read-only website
 ---
 

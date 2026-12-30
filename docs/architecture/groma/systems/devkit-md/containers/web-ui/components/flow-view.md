@@ -2,6 +2,9 @@
 type: C4 Component
 title: Flow view
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: flow-view
   parent: web-ui
@@ -13,6 +16,8 @@ groma:
       symbol: TaskFlowView
     - scanner: typescript
       file: src/features/tasks/web/lib/flow-layout.ts
+  color: orange
+  icon: workflow
 description: Draws open tasks as a graph of dependency steps
 ---
 

@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Scanner utilities"
+title: Scanner utilities
 status: stable
+tags:
+  - scanning
+  - tooling
 groma:
   id: scanner-support
   parent: devkit-cli
@@ -70,6 +73,8 @@ groma:
       file: engines/groma/plugins/scanners/worker-process.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/workspace-packages.ts
+  color: violet
+  icon: tools
 ---
 
 Shared project discovery, entry points, HTTP evidence, parser adapters and worker execution for the language packages.

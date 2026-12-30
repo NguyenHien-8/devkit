@@ -2,6 +2,8 @@
 type: C4 Component
 title: Terminal workspace views
 status: stable
+tags:
+  - tui
 groma:
   id: terminal-workspace
   parent: devkit-cli
@@ -16,6 +18,8 @@ groma:
       file: src/features/workspaces/tui/workspace-board-view.ts
       symbol: mountWorkspaceBoardTab
   technology: neo-neo-bblessed
+  color: yellow
+  icon: folder
 description: Task list, search and board across all projects of a workspace
 ---
 

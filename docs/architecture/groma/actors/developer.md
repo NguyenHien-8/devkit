@@ -3,8 +3,13 @@ type: C4 Actor
 title: Developer
 description: Plans, reviews and tracks work in the repository
 status: stable
+tags:
+  - cli
+  - web
 groma:
   id: developer
+  color: blue
+  icon: developer
 ---
 
 A person working in a Git repository or a plain folder. They capture intent as tasks with acceptance criteria, review specs and plans before an agent writes code, follow progress on the terminal board or in the browser, and keep finished tasks as a readable record. Everything works without an AI agent, an account or a server.

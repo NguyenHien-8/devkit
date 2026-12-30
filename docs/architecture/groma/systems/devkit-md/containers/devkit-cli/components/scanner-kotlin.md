@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Kotlin scanner"
+title: Kotlin scanner
 status: stable
+tags:
+  - scanning
+  - experimental
 groma:
   id: scanner-kotlin
   parent: devkit-cli
@@ -38,6 +41,8 @@ groma:
       file: engines/groma/plugins/scanners/kotlin/worker/md/groma/scanner/Types.kt
     - scanner: kotlin
       file: engines/groma/plugins/scanners/kotlin/worker/md/groma/scanner/Visibility.kt
+  color: violet
+  icon: sandbox
 ---
 
 Experimental Kotlin source declarations, outlines and bounded call evidence.

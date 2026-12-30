@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Scala scanner"
+title: Scala scanner
 status: stable
+tags:
+  - scanning
+  - experimental
 groma:
   id: scanner-scala
   parent: devkit-cli
@@ -32,6 +35,8 @@ groma:
       file: engines/groma/plugins/scanners/scala/worker/src/main/scala/md/groma/scanner/Symbols.scala
     - scanner: scala
       file: engines/groma/plugins/scanners/scala/worker/src/main/scala/md/groma/scanner/Visibility.scala
+  color: violet
+  icon: sandbox
 ---
 
 Experimental Scala 3 source declarations, outlines and bounded call evidence.

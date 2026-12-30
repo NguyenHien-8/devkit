@@ -1,6 +1,9 @@
 ---
 type: Groma Flow
 title: Open the Groma map in the browser
+tags:
+  - architecture
+  - web
 groma:
   id: open-the-groma-map-in-the-browser
 ---

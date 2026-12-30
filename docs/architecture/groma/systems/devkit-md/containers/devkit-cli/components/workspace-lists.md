@@ -2,6 +2,8 @@
 type: C4 Component
 title: Workspace lists
 status: stable
+tags:
+  - workspaces
 groma:
   id: workspace-lists
   parent: devkit-cli
@@ -10,6 +12,8 @@ groma:
       file: src/features/workspaces/cli/subproject-read.ts
     - scanner: typescript
       file: src/features/workspaces/services/superproject-queries.ts
+  color: pink
+  icon: table
 description: Runs lists and searches over all projects of a workspace
 ---
 

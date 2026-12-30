@@ -2,6 +2,8 @@
 type: C4 Component
 title: DevKit Architecture Engine
 status: stable
+tags:
+  - architecture
 groma:
   id: devkit
   parent: devkit-cli
@@ -48,6 +50,8 @@ groma:
       symbol: commanderSuggestion
     - scanner: typescript
       file: engines/groma/src/shared/list-window.ts
+  color: violet
+  icon: blueprint
 description: Dispatches DevKit architecture commands and exposes the embedded project router
 ---
 

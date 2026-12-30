@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Rust scanner"
+title: Rust scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-rust
   parent: devkit-cli
@@ -38,6 +41,8 @@ groma:
       file: engines/groma/plugins/scanners/rust/src/index.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/rust/src/project.ts
+  color: violet
+  icon: code
 ---
 
 Rust project evidence through established semantic tooling.

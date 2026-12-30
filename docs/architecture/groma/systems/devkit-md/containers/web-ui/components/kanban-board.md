@@ -2,6 +2,9 @@
 type: C4 Component
 title: Kanban board
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: kanban-board
   parent: web-ui
@@ -48,6 +51,8 @@ groma:
     - scanner: typescript
       file: src/features/tasks/web/components/TaskColumn.tsx
       symbol: TaskColumn
+  color: orange
+  icon: board
 description: Drag-and-drop board with status columns and milestone lanes
 ---
 

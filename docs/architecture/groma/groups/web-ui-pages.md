@@ -1,8 +1,13 @@
 ---
 type: Groma Group
 title: Pages
+tags:
+  - web
+  - pages
 groma:
   id: web-ui-pages
+  color: orange
+  icon: browser
 description: The pages people open in the browser
 ---
 
@@ -19,3 +24,4 @@ description: The pages people open in the browser
 - [Task details](../systems/devkit-md/containers/web-ui/components/task-details.md "task-details")
 - [Architecture page](../systems/devkit-md/containers/web-ui/components/architecture-page.md "architecture-page")
 - [Workspace pages](../systems/devkit-md/containers/web-ui/components/workspace-pages.md "workspace-pages")
+- [Projects and workspace management](../systems/devkit-md/containers/web-ui/components/workspacesetup.md "workspacesetup")

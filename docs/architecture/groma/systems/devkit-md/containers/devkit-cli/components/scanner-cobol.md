@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "COBOL scanner"
+title: COBOL scanner
 status: stable
+tags:
+  - scanning
+  - experimental
 groma:
   id: scanner-cobol
   parent: devkit-cli
@@ -16,6 +19,8 @@ groma:
       file: engines/groma/plugins/scanners/cobol/java/md/groma/cobol/Source.java
     - scanner: typescript
       file: engines/groma/plugins/scanners/cobol/src/index.ts
+  color: violet
+  icon: sandbox
 ---
 
 IBM fixed-format COBOL programs, local copybooks and bounded CALL evidence.

@@ -2,6 +2,8 @@
 type: C4 Component
 title: Terminal milestones
 status: stable
+tags:
+  - tui
 groma:
   id: terminal-milestones
   parent: devkit-cli
@@ -17,6 +19,8 @@ groma:
       file: src/features/workspaces/tui/workspace-milestones-view.ts
       symbol: mountWorkspaceMilestonesTab
   technology: neo-neo-bblessed
+  color: yellow
+  icon: flag
 description: Milestones tab of the terminal app
 ---
 

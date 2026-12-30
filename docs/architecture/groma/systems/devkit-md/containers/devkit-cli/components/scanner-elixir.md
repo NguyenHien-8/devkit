@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Elixir scanner"
+title: Elixir scanner
 status: stable
+tags:
+  - scanning
+  - experimental
 groma:
   id: scanner-elixir
   parent: devkit-cli
@@ -46,6 +49,8 @@ groma:
       file: engines/groma/plugins/scanners/elixir/src/syntax.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/elixir/src/tokens.ts
+  color: violet
+  icon: sandbox
 ---
 
 Experimental Elixir declarations, code outlines, Phoenix routes and Ash actions, code interfaces and JSON:API routes.

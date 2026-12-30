@@ -2,6 +2,8 @@
 type: C4 Component
 title: Terminal docs and decisions
 status: stable
+tags:
+  - tui
 groma:
   id: terminal-docs-and-decisions
   parent: devkit-cli
@@ -16,6 +18,8 @@ groma:
       file: src/shared/tui/markdown-document.ts
       symbol: viewMarkdownDocument
   technology: neo-neo-bblessed, @clack/prompts
+  color: yellow
+  icon: book
 description: Docs and Decisions tabs of the terminal app
 ---
 

@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Go scanner"
+title: Go scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-go
   parent: devkit-cli
@@ -58,6 +61,8 @@ groma:
       file: engines/groma/plugins/scanners/go/worker/tokens.go
     - scanner: go
       file: engines/groma/plugins/scanners/go/worker/values.go
+  color: violet
+  icon: code
 ---
 
 Go project evidence through Go language tooling.

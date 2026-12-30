@@ -2,6 +2,8 @@
 type: C4 Component
 title: Workspace record moves
 status: stable
+tags:
+  - workspaces
 groma:
   id: workspace-records
   parent: devkit-cli
@@ -11,6 +13,8 @@ groma:
       symbol: prepareRecordMove
     - scanner: typescript
       file: src/features/workspaces/services/workspace-records.ts
+  color: pink
+  icon: registry
 description: Moves documents and decisions between a project and its workspace
 ---
 

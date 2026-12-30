@@ -1,6 +1,9 @@
 ---
 type: Groma Flow
 title: Create a task with a free ID
+tags:
+  - tasks
+  - storage
 groma:
   id: create-a-task-with-a-free-id
 ---

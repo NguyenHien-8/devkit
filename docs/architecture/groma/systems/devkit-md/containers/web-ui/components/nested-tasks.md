@@ -2,6 +2,9 @@
 type: C4 Component
 title: Nested tasks
 status: stable
+tags:
+  - web
+  - controls
 groma:
   id: nested-tasks
   parent: web-ui
@@ -17,6 +20,8 @@ groma:
       symbol: SubtaskTree
     - scanner: typescript
       file: src/features/tasks/web/lib/task-nesting.ts
+  color: pink
+  icon: tree
 description: Shows subtasks inside lists, cards and the task page
 ---
 

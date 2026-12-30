@@ -2,6 +2,9 @@
 type: C4 Component
 title: Overview page
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: overview-page
   parent: web-ui
@@ -30,6 +33,8 @@ groma:
     - scanner: typescript
       file: src/features/workspaces/web/components/WorkspaceOverview.tsx
       symbol: WorkspaceOverview
+  color: orange
+  icon: dashboard
 description: Start page for one project or a whole workspace
 ---
 

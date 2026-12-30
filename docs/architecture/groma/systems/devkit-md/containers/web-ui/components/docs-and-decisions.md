@@ -2,6 +2,9 @@
 type: C4 Component
 title: Docs and decisions
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: docs-and-decisions
   parent: web-ui
@@ -88,6 +91,8 @@ groma:
       file: src/shared/web/components/OpenInEditor.tsx
     - scanner: typescript
       file: src/shared/web/components/OpenInEditor.tsx
+  color: orange
+  icon: book
 description: Lists, reads and edits project documents and decision records
 ---
 

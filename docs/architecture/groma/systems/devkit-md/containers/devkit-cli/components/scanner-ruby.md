@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Ruby scanner"
+title: Ruby scanner
 status: stable
+tags:
+  - scanning
+  - experimental
 groma:
   id: scanner-ruby
   parent: devkit-cli
@@ -30,6 +33,8 @@ groma:
       file: engines/groma/plugins/scanners/ruby/src/syntax.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/ruby/src/tokens.ts
+  color: violet
+  icon: sandbox
 ---
 
 Experimental Ruby and ERB declarations, code outlines and literal Rails route evidence.

@@ -2,6 +2,8 @@
 type: C4 Component
 title: Statistics
 status: stable
+tags:
+  - core
 groma:
   id: statistics
   parent: devkit-cli
@@ -30,6 +32,8 @@ groma:
       file: src/features/statistics/tui/statistics-tui-model.ts
     - scanner: typescript
       file: src/features/statistics/tui/statistics-tui.ts
+  color: blue
+  icon: chart
 description: Project and workspace statistics for the CLI, terminal and web app
 ---
 

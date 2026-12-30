@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "TypeScript scanner"
+title: TypeScript scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-typescript
   parent: devkit-cli
@@ -40,6 +43,8 @@ groma:
       file: engines/groma/plugins/scanners/typescript/src/source-usage.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/typescript/src/structure.ts
+  color: violet
+  icon: code
 ---
 
 TypeScript source and call evidence using the native TypeScript SDK.

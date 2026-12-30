@@ -2,6 +2,9 @@
 type: C4 Component
 title: Architecture compatibility tests
 status: stable
+tags:
+  - scanning
+  - tooling
 groma:
   id: architecture-tests
   parent: devkit-cli
@@ -24,6 +27,8 @@ groma:
       file: engines/groma/test/fixtures/source-view/src/orders.ts
     - scanner: typescript
       file: engines/groma/tests/support/helpers.ts
+  color: violet
+  icon: test
 description: Exercises the embedded engine against OKF bundles, scanner manifests, Git revisions, workspace routing and task pins.
 ---
 

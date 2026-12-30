@@ -1,8 +1,12 @@
 ---
 type: Groma Group
 title: Tasks and milestones
+tags:
+  - tasks
 groma:
   id: devkit-cli-tasks-and-milestones
+  color: red
+  icon: checklist
 description: Rules for task IDs, dependencies, order, completion and milestones
 ---
 

@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Python scanner"
+title: Python scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-python
   parent: devkit-cli
@@ -24,6 +27,8 @@ groma:
       file: engines/groma/plugins/scanners/python/worker/scan.py
     - scanner: python
       file: engines/groma/plugins/scanners/python/worker/sources.py
+  color: violet
+  icon: code
 ---
 
 Python source evidence through the standard Python parser.

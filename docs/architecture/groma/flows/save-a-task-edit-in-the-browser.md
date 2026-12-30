@@ -1,6 +1,9 @@
 ---
 type: Groma Flow
 title: Save a task edit in the browser
+tags:
+  - tasks
+  - web
 groma:
   id: save-a-task-edit-in-the-browser
 ---

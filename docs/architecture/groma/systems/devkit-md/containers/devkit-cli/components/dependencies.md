@@ -2,6 +2,8 @@
 type: C4 Component
 title: Dependencies and readiness
 status: stable
+tags:
+  - tasks
 groma:
   id: dependencies
   parent: devkit-cli
@@ -18,6 +20,8 @@ groma:
       file: src/features/tasks/domain/task-record-index.ts
     - scanner: typescript
       file: src/features/tasks/domain/task-subtasks.ts
+  color: red
+  icon: network
 description: Dependency graphs, readiness and subtask summaries for task details
 ---
 

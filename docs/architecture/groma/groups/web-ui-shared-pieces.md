@@ -1,8 +1,13 @@
 ---
 type: Groma Group
 title: Shared pieces
+tags:
+  - web
+  - controls
 groma:
   id: web-ui-shared-pieces
+  color: pink
+  icon: blocks
 description: Controls, marks, charts, editors and texts that several pages use
 ---
 

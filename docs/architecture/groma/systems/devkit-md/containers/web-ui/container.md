@@ -2,10 +2,14 @@
 type: C4 Container
 title: Web UI
 status: stable
+tags:
+  - web
 groma:
   id: web-ui
   parent: devkit-md
   technology: React, React Router, Tailwind CSS
+  color: orange
+  icon: browser
 description: Browser app for tasks, milestones, documentation, architecture and settings
 ---
 

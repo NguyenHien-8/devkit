@@ -2,6 +2,8 @@
 type: C4 Component
 title: Task browser
 status: stable
+tags:
+  - tui
 groma:
   id: task-browser
   parent: devkit-cli
@@ -20,6 +22,8 @@ groma:
     - scanner: typescript
       file: src/features/tasks/tui/task-viewer-with-search.ts
   technology: neo-neo-bblessed
+  color: yellow
+  icon: search
 description: Searchable task list and detail pane in the terminal
 ---
 

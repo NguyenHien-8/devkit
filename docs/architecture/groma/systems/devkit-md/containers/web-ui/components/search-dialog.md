@@ -2,6 +2,9 @@
 type: C4 Component
 title: Search dialog
 status: stable
+tags:
+  - web
+  - navigation
 groma:
   id: search-dialog
   parent: web-ui
@@ -14,6 +17,8 @@ groma:
       file: src/features/search/web/hooks/useProjectSearches.ts
     - scanner: typescript
       file: src/features/search/web/utils/search-command-query.ts
+  color: blue
+  icon: search
 description: Search over tasks, documents and decisions, opened with Ctrl or Cmd+K
 ---
 

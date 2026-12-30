@@ -2,6 +2,8 @@
 type: C4 Component
 title: Map layout and themes
 status: stable
+tags:
+  - architecture
 groma:
   id: groma-layout
   parent: devkit-cli
@@ -109,6 +111,8 @@ groma:
       file: engines/groma/src/shared/colors.ts
     - scanner: typescript
       file: engines/groma/src/shared/icons.ts
+  color: violet
+  icon: layers
 description: Places elements and routes connections on the shared sheet
 ---
 

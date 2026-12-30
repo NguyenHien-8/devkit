@@ -2,6 +2,8 @@
 type: C4 Component
 title: File storage
 status: stable
+tags:
+  - storage
 groma:
   id: file-storage
   parent: devkit-cli
@@ -36,6 +38,8 @@ groma:
     - scanner: typescript
       file: src/infrastructure/storage/write-record.ts
   technology: Node fs, proper-lockfile
+  color: yellow
+  icon: storage
 description: Reads and writes the devkit folder, with file locks
 ---
 

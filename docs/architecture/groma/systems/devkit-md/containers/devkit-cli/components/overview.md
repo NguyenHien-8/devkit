@@ -2,12 +2,16 @@
 type: C4 Component
 title: Project overview
 status: stable
+tags:
+  - core
 groma:
   id: overview
   parent: devkit-cli
   code:
     - scanner: typescript
       file: src/features/overview/domain/overview.ts
+  color: blue
+  icon: dashboard
 description: Works out what waits for a person, what is in progress and what comes next
 ---
 

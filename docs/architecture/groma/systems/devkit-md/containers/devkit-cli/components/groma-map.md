@@ -2,6 +2,8 @@
 type: C4 Component
 title: Architecture host
 status: stable
+tags:
+  - server
 groma:
   id: groma-map
   parent: devkit-cli
@@ -11,6 +13,8 @@ groma:
     - scanner: typescript
       file: src/features/architecture/types/groma.ts
   technology: Bun, TypeScript
+  color: orange
+  icon: map
 description: Mounts the engine in the DevKit web server
 ---
 

@@ -2,6 +2,8 @@
 type: C4 Component
 title: Agent instructions
 status: stable
+tags:
+  - cli
 groma:
   id: agent-instructions
   parent: devkit-cli
@@ -18,6 +20,8 @@ groma:
       file: src/features/agent-instructions/guides/human-instructions/index.ts
     - scanner: typescript
       file: src/features/agent-instructions/guides/index.ts
+  color: blue
+  icon: agent
 description: Workflow guides for agents and people, built into the executable
 ---
 

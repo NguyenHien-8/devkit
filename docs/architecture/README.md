@@ -39,9 +39,14 @@ decisions for review. Build and test commands alone do not establish runtime con
 
 ## Navigation
 
-In the browser,
-open a task’s architecture reference to see its component. Select a task pin
-on the map to return to the task.
+In the browser, select **Fit** to frame the map. Zoom percentages are relative to
+that view. On the DevKit map, open **Tags** (`T`) and choose `storage`, `web` or
+`scanning` to focus on a responsibility. Choose `scanning` and `experimental`
+with **all** to isolate the experimental scanners. Tags, icons and colors come
+from the saved records. Maps without tags omit the **Tags** button.
+
+Hover over a connection to highlight its path. Open a task’s architecture
+reference to see its component. Select a task pin on the map to return to the task.
 
 See [scanner setup and supported languages](scanners/index.md) for package options.
 Use `devkit architecture view --changed` to compare HEAD with the working tree.

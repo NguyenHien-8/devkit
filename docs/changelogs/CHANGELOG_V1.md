@@ -30,7 +30,7 @@
 - The Go scanner assigns files to their nearest module even when a nested module has a single-letter directory name.
 - Browser architecture maps enforce project access for linked and nested maps, source watchers, writes and scanner plugins.
 - `doctor --fix` refuses invalid UTF-8 in tasks and drafts and checks the original bytes before replacing a file. Section repairs preserve the BOM and line endings.
-- Architecture maps keep parallel relationships clear of buildings when routes share a narrow channel. This fixes static exports that failed the routing safety check.
+- Architecture maps reserve less space around groups with internal links and dim background lines on dense maps. Parallel routes stay clear of buildings in narrow channels, fixing static exports that failed the routing safety check.
 - JVM scanner packages retain their runtime license files when copied or moved. Windows scanner builds select the required JDK after Swift setup. Scanner settings reuse verified package metadata during discovery to avoid repeatedly hashing the same native runtime.
 - Concurrent scanner installs now publish validated packages atomically in a platform-specific cache. Failed updates preserve the previous selection.
 - Scanner outlines accept virtual files from project metadata and reject references that resolve outside the selected checkout, including through directory links.

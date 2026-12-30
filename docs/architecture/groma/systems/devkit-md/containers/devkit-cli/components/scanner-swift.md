@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Swift scanner"
+title: Swift scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-swift
   parent: devkit-cli
@@ -26,6 +29,8 @@ groma:
       file: engines/groma/plugins/scanners/swift/worker/Tokens.swift
     - scanner: swift
       file: engines/groma/plugins/scanners/swift/worker/main.swift
+  color: violet
+  icon: code
 ---
 
 Swift source declarations, outlines and operation bodies without project dependencies.

@@ -2,6 +2,9 @@
 type: C4 Component
 title: App shell
 status: stable
+tags:
+  - web
+  - navigation
 groma:
   id: app-shell
   parent: web-ui
@@ -95,6 +98,8 @@ groma:
     - scanner: typescript
       file: src/shared/web/utils/version.ts
       symbol: getWebVersion
+  color: blue
+  icon: browser
 description: Routing, live updates and the frame around every page of the web UI
 ---
 

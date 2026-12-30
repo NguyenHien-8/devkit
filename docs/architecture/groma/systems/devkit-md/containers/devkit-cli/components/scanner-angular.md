@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "Angular scanner"
+title: Angular scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-angular
   parent: devkit-cli
@@ -22,6 +25,8 @@ groma:
       file: engines/groma/plugins/scanners/angular/src/scan.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/angular/src/template.ts
+  color: violet
+  icon: code
 ---
 
 Complementary Angular framework evidence with its own compatible TypeScript tooling.

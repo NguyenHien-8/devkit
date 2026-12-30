@@ -2,6 +2,8 @@
 type: C4 Component
 title: Commands
 status: stable
+tags:
+  - cli
 groma:
   id: commands
   parent: devkit-cli
@@ -72,6 +74,8 @@ groma:
     - scanner: typescript
       file: src/features/tasks/cli/task.ts
   technology: Commander, @clack/prompts
+  color: blue
+  icon: terminal
 description: Parses devkit commands and runs them against the core
 ---
 

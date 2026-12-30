@@ -1,8 +1,13 @@
 ---
 type: Groma Group
 title: Architecture map
+tags:
+  - architecture
+  - web
 groma:
   id: web-ui-architecture-map
+  color: violet
+  icon: map
 description: Interactive map and rendering inside the Architecture page
 ---
 

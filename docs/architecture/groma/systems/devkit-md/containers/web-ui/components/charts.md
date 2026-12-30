@@ -2,6 +2,9 @@
 type: C4 Component
 title: Charts
 status: stable
+tags:
+  - web
+  - controls
 groma:
   id: charts
   parent: web-ui
@@ -49,6 +52,8 @@ groma:
     - scanner: typescript
       file: src/shared/web/components/charts/TrendComboChart.tsx
   technology: SVG, CSS
+  color: pink
+  icon: chart
 description: Chart components for the Statistics page
 ---
 

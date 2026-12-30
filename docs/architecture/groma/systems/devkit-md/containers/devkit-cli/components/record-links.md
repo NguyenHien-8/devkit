@@ -2,6 +2,8 @@
 type: C4 Component
 title: Record links
 status: stable
+tags:
+  - documents
 groma:
   id: record-links
   parent: devkit-cli
@@ -15,6 +17,8 @@ groma:
       file: src/features/records/domain/record-links.ts
     - scanner: typescript
       file: src/features/records/domain/record-reference.ts
+  color: pink
+  icon: link
 description: Finds the links between tasks, documents and decisions
 ---
 

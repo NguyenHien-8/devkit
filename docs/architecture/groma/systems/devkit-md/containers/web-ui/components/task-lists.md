@@ -2,6 +2,9 @@
 type: C4 Component
 title: Task lists
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: task-lists
   parent: web-ui
@@ -46,6 +49,8 @@ groma:
     - scanner: typescript
       file: src/features/tasks/web/hooks/use-task-text-search.ts
       symbol: useTaskTextSearch
+  color: orange
+  icon: checklist
 description: The Tasks page with its filters and list, and the Drafts page
 ---
 

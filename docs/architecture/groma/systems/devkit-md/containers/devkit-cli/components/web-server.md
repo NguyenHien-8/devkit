@@ -2,6 +2,8 @@
 type: C4 Component
 title: Web server
 status: stable
+tags:
+  - server
 groma:
   id: web-server
   parent: devkit-cli
@@ -43,6 +45,8 @@ groma:
       file: src/features/tasks/api/routes.ts
       symbol: taskRoutes
   technology: Bun.serve, HTTP, WebSocket
+  color: orange
+  icon: server
 description: Local HTTP and WebSocket server behind devkit browser
 ---
 

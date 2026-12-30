@@ -2,6 +2,9 @@
 type: C4 Component
 title: Workspace pages
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: workspace-pages
   parent: web-ui
@@ -44,6 +47,8 @@ groma:
       file: src/features/workspaces/web/lib/workspace-overview.ts
     - scanner: typescript
       file: src/features/workspaces/web/lib/workspace.ts
+  color: orange
+  icon: folder
 description: Pages that show all projects of a workspace together
 ---
 

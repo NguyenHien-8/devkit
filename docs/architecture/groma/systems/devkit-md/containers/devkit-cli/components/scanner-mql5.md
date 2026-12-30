@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "MQL5 scanner"
+title: MQL5 scanner
 status: stable
+tags:
+  - scanning
+  - experimental
 groma:
   id: scanner-mql5
   parent: devkit-cli
@@ -20,6 +23,8 @@ groma:
       file: engines/groma/plugins/scanners/mql5/src/preprocessing.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/mql5/src/syntax.ts
+  color: violet
+  icon: sandbox
 ---
 
 Experimental MQL5 source declarations, outlines and unresolved call evidence.

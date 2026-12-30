@@ -2,6 +2,8 @@
 type: C4 Component
 title: Architecture drafts
 status: stable
+tags:
+  - architecture
 groma:
   id: groma-drafts
   parent: devkit-cli
@@ -36,6 +38,8 @@ groma:
       file: engines/groma/src/features/drafts/take-code.ts
     - scanner: typescript
       file: engines/groma/src/features/drafts/write-page.ts
+  color: violet
+  icon: edit
 description: Tracks proposed changes and accepts implemented components
 ---
 

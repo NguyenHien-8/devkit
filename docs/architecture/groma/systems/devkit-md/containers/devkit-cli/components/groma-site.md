@@ -2,6 +2,8 @@
 type: C4 Component
 title: Architecture site
 status: stable
+tags:
+  - architecture
 groma:
   id: groma-site
   parent: devkit-cli
@@ -40,6 +42,8 @@ groma:
       file: engines/groma/src/features/workspaces/web/workspace/mount.ts
     - scanner: typescript
       file: engines/groma/src/features/workspaces/web/workspace/server.ts
+  color: violet
+  icon: server
 description: Hosts project maps and exports static snapshots
 ---
 

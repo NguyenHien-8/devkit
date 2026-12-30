@@ -1,7 +1,10 @@
 ---
 type: C4 Component
-title: "JavaScript scanner"
+title: JavaScript scanner
 status: stable
+tags:
+  - scanning
+  - stable
 groma:
   id: scanner-javascript
   parent: devkit-cli
@@ -24,6 +27,8 @@ groma:
       file: engines/groma/plugins/scanners/javascript/src/outline.ts
     - scanner: typescript
       file: engines/groma/plugins/scanners/javascript/src/sources.ts
+  color: violet
+  icon: code
 ---
 
 JavaScript source declarations, outlines and operation bodies without project dependencies.

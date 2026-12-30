@@ -1,8 +1,12 @@
 ---
 type: Groma Group
 title: Storage
+tags:
+  - storage
 groma:
   id: devkit-cli-storage
+  color: yellow
+  icon: storage
 description: Files on disk, their Markdown format and Git
 ---
 

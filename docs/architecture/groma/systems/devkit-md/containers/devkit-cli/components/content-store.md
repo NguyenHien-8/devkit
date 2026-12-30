@@ -2,6 +2,8 @@
 type: C4 Component
 title: Content store
 status: stable
+tags:
+  - core
 groma:
   id: content-store
   parent: devkit-cli
@@ -17,6 +19,8 @@ groma:
     - scanner: typescript
       file: src/infrastructure/cache/directory-watcher.ts
   technology: fs.watch
+  color: blue
+  icon: cache
 description: In-memory snapshot of tasks, docs and decisions, kept fresh by file watchers
 ---
 

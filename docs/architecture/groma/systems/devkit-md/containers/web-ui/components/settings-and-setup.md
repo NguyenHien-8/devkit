@@ -2,6 +2,9 @@
 type: C4 Component
 title: Settings and setup
 status: stable
+tags:
+  - web
+  - pages
 groma:
   id: settings-and-setup
   parent: web-ui
@@ -20,6 +23,8 @@ groma:
     - scanner: typescript
       file: src/features/settings/web/components/ProjectInitializationForm.tsx
       symbol: ProjectInitializationForm
+  color: orange
+  icon: settings
 description: Edit project settings, or initialize a project from the browser
 ---
 

@@ -1,8 +1,12 @@
 ---
 type: Groma Group
 title: Browser server
+tags:
+  - server
 groma:
   id: devkit-cli-browser-server
+  color: orange
+  icon: server
 description: Serves the web app, its static export and the Groma map
 ---
 

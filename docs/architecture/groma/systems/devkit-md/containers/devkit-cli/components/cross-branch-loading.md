@@ -2,6 +2,8 @@
 type: C4 Component
 title: Cross-branch loading
 status: stable
+tags:
+  - core
 groma:
   id: cross-branch-loading
   parent: devkit-cli
@@ -14,6 +16,8 @@ groma:
       file: src/infrastructure/git/record-reader.ts
     - scanner: typescript
       file: src/infrastructure/storage/record-history.ts
+  color: blue
+  icon: history
 description: Combines the copies of a task from branches, remotes and linked worktrees
 ---
 

@@ -2,6 +2,8 @@
 type: C4 Component
 title: Terminal drafts
 status: stable
+tags:
+  - tui
 groma:
   id: terminal-drafts
   parent: devkit-cli
@@ -10,6 +12,8 @@ groma:
       file: src/features/drafts/tui/drafts-view.ts
       symbol: mountDraftsTab
   technology: neo-neo-bblessed
+  color: yellow
+  icon: document
 description: Drafts tab of the terminal app
 ---
 
