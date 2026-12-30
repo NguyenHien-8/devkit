@@ -2,7 +2,7 @@
 id: doc-002
 title: Configuring VIM and Neovim as Default Editor
 type: other
-created_date: '2025-11-18 06:05'
+created_date: '2025-11-18T06:05:00Z'
 ---
 
 # Configuring VIM and Neovim as Default Editor

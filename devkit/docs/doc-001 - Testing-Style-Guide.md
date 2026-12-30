@@ -3,7 +3,7 @@ id: doc-001
 title: Testing Style Guide
 type: guide
 created_date: '2025-07-21'
-updated_date: '2026-07-16 22:20'
+updated_date: '2026-07-16T22:20:00Z'
 ---
 # Testing Style Guide
 

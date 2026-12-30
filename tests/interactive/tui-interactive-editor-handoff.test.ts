@@ -5,6 +5,7 @@ import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
 import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
+import { formatUtcTimestamp } from "../../src/shared/utc-timestamp.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 import { createUniqueTestDir, initializeTestProject, safeCleanup } from "../support/test-utils.ts";
 
@@ -430,7 +431,7 @@ setTimeout(() => process.exit(0), 300);
 	const config = await core.fs.loadConfig();
 	if (!config) throw new Error("Failed to load navigation after edit config");
 	await core.fs.saveConfig({ ...config, remoteOperations: false, checkActiveBranches: false });
-	const createdDate = new Date().toISOString().slice(0, 16).replace("T", " ");
+	const createdDate = formatUtcTimestamp();
 	for (const [id, title] of [
 		["task-1", "First row"],
 		["task-2", "Second row"],
