@@ -20,12 +20,10 @@ groma:
       file: src/features/tasks/domain/task-type-config.ts
     - scanner: typescript
       file: src/infrastructure/storage/config-serialization.ts
+      symbol: serializeConfig
     - scanner: typescript
       file: src/infrastructure/system/version.ts
       symbol: getVersion
-    - scanner: typescript
-      file: src/shared/app-info.ts
-      symbol: getPackageName
     - scanner: typescript
       file: src/shared/constants/index.ts
     - scanner: typescript
