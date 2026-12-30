@@ -723,7 +723,7 @@ Full documentation: See [completions/README.md](../../completions/README.md) for
 
 ## Opening a previous view
 
-Opening Architecture starts the configured scanners for that authorized project. Opening a combined map does not start a workspace scan. `--no-scan` disables scans, source watching and scanner plugin management for this browser session. The saved map remains available. Linked maps and combined views can only access registered projects. Theme paths resolve from the launch directory.
+Opening Architecture loads the saved model. Open a project to [preview and apply scanner changes](../architecture/README.md#review-a-scan). Use `devkit architecture scan --preview` to review from the CLI or `devkit architecture scan` to apply. `--no-scan` disables scans, source watching and scanner plugin management for this browser session. The saved map remains available. Linked maps and combined views can only access registered projects. Theme paths resolve from the launch directory.
 
 A fresh visit to the Browser root restores the last valid page and filters for that root. Direct links take precedence. If no project is selected, choose **Open last** in Projects or confirm the terminal prompt when the last root is within the allowed directories. A removed project must be selected again.
 

@@ -106,7 +106,8 @@ export async function watchObservations(
     canScan?: () => Promise<boolean>
     onScan?: (event: ScanEvent) => void
     watchesFile?: (file: string) => boolean
-    onObservations: (batch: ScanBatch, files: string[]) => void | Promise<void>
+    onObservations?: (batch: ScanBatch, files: string[]) => void | Promise<void>
+    onChange?: (files: string[], signal: AbortSignal) => Promise<void>
     onError?: (error: unknown) => void | Promise<void>
   },
 ): Promise<{ close(): Promise<void> }> {
@@ -132,8 +133,9 @@ export async function watchObservations(
     try {
       if (options.canScan && !await options.canScan()) return
       if (scanSource(repositoryRoot) !== source) throw new Error('Source moved. Reopen the workspace to resume watching.')
+      if (options.onChange) return await options.onChange(files, signal)
       const observations = await registry.collectObservations(repositoryRoot, files, options.onScan, signal)
-      if (!signal.aborted) await options.onObservations(observations, files)
+      if (!signal.aborted) await options.onObservations?.(observations, files)
     } catch (error) {
       if (!signal.aborted) await options.onError?.(error)
     } finally {

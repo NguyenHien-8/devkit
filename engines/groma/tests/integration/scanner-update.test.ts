@@ -44,6 +44,7 @@ async function fixture() {
       await writeFile(path.join(pkg, 'package.json'), JSON.stringify(manifest))
       await writeFile(path.join(pkg, 'index.js'), `import { appendFile } from 'node:fs/promises';
       export default { id: 'sample', async scan() {
+        await appendFile(${JSON.stringify(scanLog + '.pid')}, process.pid + '\\n');
         await appendFile(${JSON.stringify(scanLog)}, '${version}\\n');
         return { scanner: { id: 'sample', technology: 'sample', engine: 'fixture', engineVersion: '${version}' }, roots: [], files: [], diagnostics: [] };
       } }`)
@@ -135,6 +136,20 @@ test.concurrent('a one-shot CLI scan exits while its background registry check i
     while (f.scans.length < 2 && Date.now() < deadline) await Bun.sleep(20)
     expect(f.scans).toEqual(['1.0.0', '1.1.0'])
     expect((await readGromaConfig(f.root)).scanners[0]?.source).toBe(f.name + '@1.1.0')
+    // The worker logs entry before reconciliation finishes. Windows locks the detached CLI's
+    // working directory until it exits. Wait for that process within the same test deadline.
+    if (process.platform === 'win32') {
+      const pid = Number(readFileSync(path.join(f.root, 'scans.log.pid'), 'utf8').trim().split('\n').at(-1))
+      expect(pid).toBeGreaterThan(0)
+      while (Date.now() < deadline) {
+        try { process.kill(pid, 0) } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
+          return
+        }
+        await Bun.sleep(20)
+      }
+      throw new Error('Background scan did not exit')
+    }
   } finally {
     gate?.release()
     await child?.exited

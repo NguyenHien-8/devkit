@@ -57,7 +57,7 @@ function readerReason(file: string, config: GromaConfig, { byFile, failures }: F
   }))
   const waiting = readerPatterns.filter(({ pattern }) => pattern === undefined).map(({ scanner }) => scanner)
   const reasons = [
-    ...(waiting.length > 0 ? [`read by ${waiting.join(', ')} and waiting for a scan, so run devkit architecture scan`] : []),
+    ...(waiting.length > 0 ? [`read by ${waiting.join(', ')} with no owner, review Unassigned in Browser or run devkit architecture scan --preview`] : []),
     ...readerPatterns.flatMap(({ scanner, pattern }) => pattern === undefined ? [] : [`excluded for ${scanner} by config.json pattern ${pattern}`]),
     ...failures.map(({ scanner, message }) => `${scanner} could not list its sources: ${message}`),
   ]

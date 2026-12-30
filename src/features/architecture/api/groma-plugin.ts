@@ -130,7 +130,7 @@ export class GromaPluginHost {
 				basePath: this.basePath,
 				registry: await this.registry(),
 				themeFiles: this.options.themeFiles,
-				scan: this.options.scan !== false,
+				scan: this.options.scan === false ? false : undefined,
 				canRead: this.canRead,
 				canWrite: this.registered,
 				canScan: this.sourceAvailable,
@@ -160,7 +160,11 @@ export class GromaPluginHost {
 
 		// Progress is sent on a separate connection. The readiness request stays silent
 		// until scanning and layout finish. A mounted project's first page also waits for open().
-		if (req.method === "GET" && waitsForArchitecture(suffix)) disableTimeout?.(req);
+		if (
+			(req.method === "GET" && waitsForArchitecture(suffix)) ||
+			(req.method === "POST" && /^(?:\/projects\/[^/]+)?(?:\/linked\/[^/]+)?\/scan$/.test(suffix))
+		)
+			disableTimeout?.(req);
 		this.site ??= this.openSite();
 		const site = await this.site;
 		return site.fetch(req);

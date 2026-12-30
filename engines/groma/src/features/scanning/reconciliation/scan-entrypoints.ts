@@ -14,11 +14,18 @@ export interface EntryPlacement {
   components: WorldRecord[]
 }
 
+/** Execution declarations also describe development commands. Keep their code evidence, never a runtime boundary. */
+export function runtimeEntry(file: string, declaration = file): boolean {
+  const tooling = /(^|\/)(?:__tests__|tests?|specs?|fixtures?|examples?|scripts?|tools?|build|dist|packaging|dev|benchmarks?)(?:\/|\.|$)|(?:\.|-)(?:test|spec|config|bench)\./i
+  return !tooling.test(file) && !tooling.test(declaration)
+}
+
 /** Different compilers and build declarations can describe the same physical execution entry. */
 function combinedEntries(observations: readonly ScanObservation[]): Entry[] {
   const entries = new Map<string, Entry>()
   for (const observation of observations) {
     for (const fact of observation.entryPoints ?? []) {
+      if (!runtimeEntry(fact.file, fact.declaration)) continue
       const entry = entries.get(fact.file) ?? { file: fact.file, names: new Set(), files: new Set() }
       entry.names.add(fact.name)
       for (const file of fact.files) entry.files.add(file)

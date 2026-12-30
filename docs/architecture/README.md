@@ -14,7 +14,30 @@ devkit architecture view src/app/devkit.ts --plain
 devkit architecture lint
 ```
 
-Use `devkit architecture scan` to refresh source ownership. In the browser,
+## Review a scan
+
+Opening Architecture loads the saved map. In an individual project, select **Scan** and
+run **Scan** in **Preview Changes**. Review added, updated and removed records,
+source ownership changes, conflicts and unassigned files. Select related files under
+**Unassigned** and choose an existing component or create one under a system or container.
+**Group selected files** updates the preview. **Discard** drops it. **Apply Changes**
+checks the checkout, scanner inputs, permissions and saved model before writing.
+Scan again if another editor saved changes. Resolve scanner failures before applying.
+
+**Live Scan** previews source edits. **Auto Apply** starts off. Enabling it allows future
+live scans without conflicts or failures to write in this project's open session.
+These controls are shared by tabs using the same project session. `browser --no-scan`
+disables scanning, source watching and plugin management. Published views are read-only.
+
+Run `devkit architecture scan --preview` to inspect proposed changes from a terminal.
+`devkit architecture scan` scans again and applies changes. `--watch` keeps applying
+source edits and cannot be combined with `--preview`. A scan keeps known owners, recognizes
+scanner-declared source units and runtime entries, and leaves unsupported ownership
+decisions for review. Build and test commands alone do not establish runtime containers.
+
+## Navigation
+
+In the browser,
 open a task’s architecture reference to see its component. Select a task pin
 on the map to return to the task.
 

@@ -7,6 +7,10 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
+      file: engines/groma/src/infrastructure/git-environment.ts
+    - scanner: typescript
+      file: engines/groma/src/shared/repository-path.ts
+    - scanner: typescript
       file: engines/groma/src/features/history/comparison.ts
     - scanner: typescript
       file: engines/groma/src/features/history/file-renames.ts

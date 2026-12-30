@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it } from "bun:test";
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { listProjects, runArchitecture } from "@devkit/architecture";
+import { createWebSiteRouter, listProjects, runArchitecture } from "@devkit/architecture";
 import { EMPTY_WORK_SOURCE } from "@devkit/work-source";
 import { directory, scanSource } from "../../shared/external-storage.ts";
 import { DevKitServer } from "../../src/app/api/index.ts";
@@ -256,6 +256,28 @@ it("runs an installed scanner on the checkout and reconciles observations only i
 	const proof = JSON.parse(await readFile(join(path, ".devkit-scan.json"), "utf8"));
 	expect(proof.scanners[0].id).toBe("fixture");
 	expect(proof.head).toBeNull();
+	const site = await createWebSiteRouter(path, { workSourceFor: async () => EMPTY_WORK_SOURCE });
+	try {
+		await site.open();
+		const post = (input: object) =>
+			site.fetch(new Request("http://localhost/scan", { method: "POST", body: JSON.stringify(input) }));
+		const { preview } = (await (await post({ action: "scan" })).json()) as {
+			preview: { id: string; targets: { kind: string; id: string }[] };
+		};
+		const parent = preview.targets.find((item) => item.kind === "system")?.id;
+		const assign = await post({ action: "assign", id: preview.id, files: ["app.fixture"], title: "Exports", parent });
+		const { preview: group } = (await assign.json()) as { preview: { id: string } };
+		const moved = join(base, "moved");
+		await rename(a, moved);
+		await changeRegistration(root, "api", "relocate", moved);
+		const apply = await post({ action: "apply", id: group.id });
+		expect(apply.status).toBe(409);
+		expect(await apply.text()).toContain("changed");
+		expect(JSON.parse(await readFile(join(path, ".devkit-scan.json"), "utf8"))).toEqual(proof);
+		await rename(moved, a);
+	} finally {
+		await site.close();
+	}
 	expect((await readdir(a)).sort()).toEqual([".git", "app.fixture"]);
 	expect(await readFile(join(a, "app.fixture"), "utf8")).toBe("export");
 });

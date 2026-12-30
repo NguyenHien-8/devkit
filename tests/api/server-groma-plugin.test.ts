@@ -138,6 +138,15 @@ for (const mode of ["default", "disabled", "unregistered"]) {
 			const html = await (await request("?embed=devkit&theme=sky")).text();
 			expect(html).toContain('data-theme="sky"');
 			expect(html).toContain('[data-theme="violet"]');
+			expect(await Bun.file(join(root, "called")).exists()).toBe(false);
+			expect(html.includes('id="scan-open"')).toBe(mode === "default");
+			const scan = await host.handleRequest(
+				new Request("http://localhost/plugins/groma/scan", {
+					method: "POST",
+					body: JSON.stringify({ action: "scan" }),
+				}),
+			);
+			expect(scan.status).toBe(mode === "default" ? 200 : 403);
 			expect(await Bun.file(join(root, "called")).exists()).toBe(mode === "default");
 			expect(await Bun.file(join(root, "groma/config.json")).text()).toBe(config);
 		} finally {
@@ -147,7 +156,7 @@ for (const mode of ["default", "disabled", "unregistered"]) {
 	});
 }
 
-it("keeps the Browser readiness request connected while an initial scan outlasts the HTTP idle timeout", async () => {
+it("keeps the Browser request connected while an explicit scan outlasts the HTTP idle timeout", async () => {
 	const root = await createTestDirOutsideRepository("slow-architecture");
 	const project = new BrowserProject(root);
 	const host = new GromaPluginHost(root, () => [project]);
@@ -167,6 +176,9 @@ it("keeps the Browser readiness request connected while an initial scan outlasts
 		expect(startup).toContain('aria-busy="true"');
 		const ready = await fetch(`${base}ready`, { keepalive: false });
 		expect(ready.status).toBe(204);
+		expect(await Bun.file(join(root, "called")).exists()).toBe(false);
+		const scan = await fetch(`${base}scan`, { method: "POST", body: JSON.stringify({ action: "scan" }) });
+		expect(scan.status).toBe(200);
 		expect(await Bun.file(join(root, "called")).text()).toBe("yes");
 		const world = await fetch(`${base}world.json`);
 		expect(world.status).toBe(200);

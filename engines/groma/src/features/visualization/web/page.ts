@@ -1,3 +1,4 @@
+import { scanCss, scanDialog } from './scan-review.ts'
 import { resolve as resolveAsset } from 'node:path'
 import { fontCss } from './atoms/fonts/index.ts'
 import { floatingBarCss } from './atoms/floating-bar.ts'
@@ -437,6 +438,7 @@ function projectSwitcher(payload: WebBootPayload, url: URL | undefined): string 
 
 export function renderPage(payload: WebBootPayload, url?: URL): string {
   const json = JSON.stringify(payload).replace(/</g, '\\u003c')
+  const canScan = payload.delivery.kind === 'live' && payload.delivery.hasScan && !payload.delivery.readOnly
   const writable = payload.delivery.kind === 'live' && !payload.delivery.readOnly
   const readOnly = payload.delivery.kind === 'live' && payload.delivery.readOnly
     ? '<span id="read-only" title="Run devkit browser again to restore the missing plugins.">Read-only: plugins missing</span>' : ''
@@ -453,11 +455,11 @@ export function renderPage(payload: WebBootPayload, url?: URL): string {
     ? `<a class="header-home" href="${escaped(payload.delivery.workspaceUrl)}${suffix}" title="${escaped(homeLabel)}">${lockup}<span class="header-label">${escaped(homeLabel)}</span></a>` : lockup
   return `<!doctype html><html${themeAttr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(payload.project?.title ?? 'DevKit Architecture')}</title>`
     + sharingMetadata(payload.project, payload.themes, url)
-    + `<style>${style}${themeCss(payload.themes)}</style></head><body data-delivery="${payload.delivery.kind}"${inDevKit ? ' data-embed="devkit"' : ''}${chromeInset(url)}>`
+    + `<style>${canScan ? scanCss : ''}${style}${themeCss(payload.themes)}</style></head><body data-delivery="${payload.delivery.kind}"${inDevKit ? ' data-embed="devkit"' : ''}${chromeInset(url)}>`
     + `<header id="header"><div class="header-context">${brand}${switcher}<span id="stats"></span>${readOnly}${revisionControl(payload, { history: historyIcon, loader: revisionLoader })}</div>`
     + searchControl({ search: searchIcon, close: closeIcon })
-    + `<div class="header-actions">${projectReviewControl}<div id="map-controls" class="controls" aria-label="Map controls"><button id="fit" aria-label="Fit map">${fitIcon}<span>Fit</span></button><button id="zoom-out" aria-label="Zoom out"><span class="control-glyph">−</span></button><span id="zoom" aria-live="polite"></span><button id="zoom-in" aria-label="Zoom in"><span class="control-glyph">+</span></button></div><div class="header-utilities">${settingsControl(themeControl(payload.themes))}${helpControl(url !== undefined && devkitOwnsSearch(url))}${creditsControl(infoIcon, lockup)}</div></div>`
-    + '</header>'
+    + `<div class="header-actions">${canScan ? '<button class="chrome-button" id="scan-open" title="Preview Changes">Scan</button>' : ''}${projectReviewControl}<div id="map-controls" class="controls" aria-label="Map controls"><button id="fit" aria-label="Fit map">${fitIcon}<span>Fit</span></button><button id="zoom-out" aria-label="Zoom out"><span class="control-glyph">−</span></button><span id="zoom" aria-live="polite"></span><button id="zoom-in" aria-label="Zoom in"><span class="control-glyph">+</span></button></div><div class="header-utilities">${settingsControl(themeControl(payload.themes))}${helpControl(url !== undefined && devkitOwnsSearch(url))}${creditsControl(infoIcon, lockup)}</div></div>`
+    + '</header>' + (canScan ? scanDialog : '')
     + `<nav id="hierarchy" aria-label="Hierarchy"><div id="hierarchy-title"><span class="pane-label">Hierarchy</span>${writable ? '<button id="add" type="button" aria-label="Add">+</button>' : ''}<button id="hierarchy-toggle" type="button" aria-controls="hierarchy-content">${hierarchyIcon}</button></div><div id="hierarchy-content"><div id="flows"></div><div id="tree"></div><div id="legend">${legend()}</div></div></nav>`
     + `<div id="map" role="tabpanel" aria-label="Architecture map"></div><div id="map-toolbar">${mapViewControl()}<div id="draft-control" role="group" aria-label="Drafts" hidden></div><div id="tag-control" role="group" aria-label="Tag focus" hidden></div></div>${c4FilterControl()}`
     + emptyState(payload)

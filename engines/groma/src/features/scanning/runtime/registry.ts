@@ -33,6 +33,7 @@ export interface ScannerRegistry {
     changedFiles?: readonly string[],
     onScan?: (event: ScanEvent) => void,
     signal?: AbortSignal,
+    inputs?: readonly string[],
   ): Promise<ScanBatch>
   watchesFile(relativePath: string): boolean
   /** List the readers of repository files before exclusions, in scanner ID order, without scanning. */
@@ -231,7 +232,7 @@ export function createScannerRegistry(scanners: readonly ConfiguredPlugin[], use
     watchesFile(relativePath) {
       return scanners.some(scanner => reads(scanner)(relativePath))
     },
-    async collectObservations(root, changedFiles, onScan, signal) {
+    async collectObservations(root, changedFiles, onScan, signal, inputs) {
       for (const scanner of scanners) {
         if (!changedFiles || changedFiles.some(reads(scanner))) pending.add(scanner)
       }
@@ -239,7 +240,7 @@ export function createScannerRegistry(scanners: readonly ConfiguredPlugin[], use
       const checkout = scanSource(root)
       const source = checkout === root ? undefined : { root: checkout, revision: await currentGitRevision(checkout, true).catch(() => null) }
       // A collection with no scanner to run reads no repository listing, so it needs no Git repository.
-      const listing = selected.length ? await repositoryListing(root, useGitignore) : []
+      const listing = selected.length ? inputs ?? await repositoryListing(root, useGitignore) : []
       // Every scanner finishes before a failure surfaces, so none keeps a child process in the repository.
       const results = await Promise.allSettled(selected.map(async scanner => {
         const observation = await runSelectedScanner(checkout, listing, scanner, onScan, signal)

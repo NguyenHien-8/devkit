@@ -8,7 +8,7 @@ export interface Site {
 export function createWebSiteRouter(root: string, options: ProjectAccess & {
   basePath?: string
   registry?: WorkspaceRegistry
-  scan: boolean
+  scan?: boolean
   themeFiles?: readonly string[]
   workSourceFor(root: string): Promise<WorkSource>
 }): Promise<Site>

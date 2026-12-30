@@ -148,17 +148,15 @@ new ID survives every later scan.
 ## Splits and single-file moves
 
 Detach takes files out of a component that should not own them. The component
-keeps its ID and meaning, and its other files. The next scan gives each
-detached file its own new component under the established container or its known
-system's Unidentified container group, and
-combine or move then places it:
+keeps its ID and meaning, and its other files. Review detached files in the Browser scan preview.
+Assign related files to an existing component or group them under a new name.
+Apply the reviewed ownership changes before moving components.
 
 ```sh
 devkit architecture edit reports --detach src/reports/security.ts
-devkit architecture scan
+devkit architecture scan --preview
+# In Browser, assign the unassigned file to Security and apply the preview.
 devkit architecture view src/reports/security.ts
-# Combine the printed owner into the component that should own the file.
-devkit architecture edit security --combine <printed-owner-id>
 ```
 
 Detach refuses a file the component does not own and writes nothing. It also
@@ -172,7 +170,7 @@ component before scanning.
 
 A scanner may declare several files as one source unit, such as a component
 and its template. A scan returns a detached member to the owner of the rest of
-its unit. Detach every file of the unit to give the unit one new component.
+its unit. Detach every file of the unit to propose one new component for the unit.
 
 Do not clear authored meaning or edit architecture files to bypass a refused
 combine or move.
@@ -258,7 +256,7 @@ invariants:
 
 ## Example
 
-A first scan may report these files as separate components:
+A first scan may report these files as unassigned:
 
 ```text
 iso/map.ts

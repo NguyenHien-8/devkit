@@ -1,6 +1,6 @@
 import { architectureFindingsFor } from '../validation/architecture-findings.ts'
-import { reconcileScanObservations } from '../../app/core.ts'
-import { loadScannerRegistry, type ScanBatch } from './runtime/registry.ts'
+import { previewScan } from './reconciliation/scan-plan.ts'
+import { loadScannerRegistry } from './runtime/registry.ts'
 import { createScannerSession } from './runtime/session.ts'
 import type { ScannerInstallOptions, ScannerResolutionOptions } from './runtime/modules/inventory.ts'
 import type { ScanSummary } from '../model/types.ts'
@@ -38,13 +38,13 @@ export function formatScanReport(repositoryRoot: string, summary: ScanSummary): 
   const conflicts = summary.evidenceConflicts?.map(conflict => `${conflict.code}: ${conflict.message}`) ?? []
   const diagnostics = formatScannerDiagnostics(summary.scannerDiagnostics ?? [])
   const failures = summary.scannerFailures?.map(failure => `${failure.message} (saved scanner data kept)`) ?? []
-  return [formatScanSummary(summary), ...failures, ...diagnostics, ...conflicts, ...findings].join('\n')
+  const unassigned = summary.unassigned?.map(file => `unassigned: ${file}`) ?? []
+  return [formatScanSummary(summary), ...failures, ...diagnostics, ...conflicts, ...unassigned, ...findings].join('\n')
 }
 
-async function reconcileBatch(root: string, { observations, failures, source }: ScanBatch): Promise<ScanSummary> {
-  const summary = await reconcileScanObservations(root, observations, source)
-  if (failures.length) summary.scannerFailures = failures.map(({ scanner, message }) => ({ scanner, message }))
-  return summary
+export async function previewRepository(root: string, accept?: import('../drafts/accept.ts').AcceptInput) {
+  const { plan } = await previewScan(root, await loadScannerRegistry(root), { accept })
+  return plan
 }
 
 export async function scanRepository(
@@ -52,7 +52,10 @@ export async function scanRepository(
   options: ScannerResolutionOptions = {},
 ): Promise<ScanSummary> {
   const registry = await loadScannerRegistry(repositoryRoot, options)
-  return reconcileBatch(repositoryRoot, await registry.collectObservations(repositoryRoot))
+  const { plan } = await previewScan(repositoryRoot, registry)
+  if (!plan.preview.failures.length) await plan.apply()
+  if (plan.preview.unassigned.length) plan.summary.unassigned = plan.preview.unassigned
+  return plan.summary
 }
 
 export async function watchScan(
@@ -62,7 +65,7 @@ export async function watchScan(
     onError?: (error: unknown) => void
   } & ScannerInstallOptions = {},
 ): Promise<{ close(): Promise<void> }> {
-  const session = await createScannerSession(repositoryRoot, { ...options, scan: false })
+  const session = await createScannerSession(repositoryRoot, { ...options, scan: false, applyLive: true })
   await session.ready
   return { close: () => session.close() }
 }

@@ -7,6 +7,10 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
+      file: engines/groma/src/features/scanning/reconciliation/scan-plan.ts
+    - scanner: typescript
+      file: engines/groma/src/features/scanning/reconciliation/scan-storage.ts
+    - scanner: typescript
       file: engines/groma/src/features/authoring/annotate.ts
     - scanner: typescript
       file: engines/groma/src/features/model/source-index.ts
@@ -52,6 +56,8 @@ description: Reconciles scanner observations and checks for drift
 ---
 
 Reconciliation follows file ownership and Git renames while preserving curated descriptions and relationships. Analysis reports stale links and potential duplicate logic for review. Identical normalized bodies are grouped directly. For near matches the engine compares both individual tokens and adjacent token pairs in order, so scattered syntax alone does not connect unrelated operations.
+
+CLI and Browser scans stage OKF changes in a disposable directory. The project lock protects approval, source and model checks, and rollback. A preview never replaces the saved model.
 
 ## Relationships
 

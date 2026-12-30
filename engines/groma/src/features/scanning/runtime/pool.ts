@@ -48,6 +48,7 @@ export class ScannerPool {
       }
       return {
         get state() { return session.state },
+        scanState: session.scanState, review: session.review,
         change: session.change, refresh: session.refresh, reconfigure: session.reconfigure,
         close: release,
       }

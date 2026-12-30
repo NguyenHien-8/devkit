@@ -124,11 +124,12 @@ export async function applyGitFileRenames(
   elements: readonly ArchitectureElement[],
   connections: readonly RelationshipConnection[],
   observations: readonly ScanObservation[],
+  source = scanSource(repositoryRoot),
 ): Promise<Map<string, string>> {
-  const { ownedLiveFiles, missingFiles } = collectMissingAndOwnedFiles(scanSource(repositoryRoot), elements, connections)
+  const { ownedLiveFiles, missingFiles } = collectMissingAndOwnedFiles(source, elements, connections)
   if (missingFiles.size === 0) return new Map()
-  const eligibleTargets = collectEligibleRenameTargets(scanSource(repositoryRoot), observations, ownedLiveFiles)
-  const renames = await detectGitFileRenames(scanSource(repositoryRoot), missingFiles, eligibleTargets)
+  const eligibleTargets = collectEligibleRenameTargets(source, observations, ownedLiveFiles)
+  const renames = await detectGitFileRenames(source, missingFiles, eligibleTargets)
   if (renames.size === 0) return renames
   await repointElementCode(repositoryRoot, elements, renames)
   await repointStoredRelationships(repositoryRoot, renames)
@@ -198,6 +199,7 @@ export function flowProtectedFiles(
 export async function prepareScanArchitecture(
   repositoryRoot: string,
   observations: readonly ScanObservation[],
+  source = scanSource(repositoryRoot),
 ): Promise<{ records: ArchitectureRecords; model: ArchitectureModel; protectedFiles: Set<string> }> {
   let records = await loadArchitecture(repositoryRoot)
   let model = buildArchitectureModel(records.documents)
@@ -205,7 +207,7 @@ export async function prepareScanArchitecture(
     throw new Error(`${file}: ${message}`)
   }
   let connections = storedConnections(records.documents, model.elements, invalid)
-  const renames = await applyGitFileRenames(repositoryRoot, model.elements, connections, observations)
+  const renames = await applyGitFileRenames(repositoryRoot, model.elements, connections, observations, source)
   if (renames.size > 0) {
     records = await loadArchitecture(repositoryRoot)
     model = buildArchitectureModel(records.documents)
@@ -216,7 +218,7 @@ export async function prepareScanArchitecture(
   const surviving = [...retained, ...connections.filter(row => row.authored)]
   const protectedFiles = new Set([
     ...retained.flatMap(row => [row.source, row.target]),
-    ...flowProtectedFiles(scanSource(repositoryRoot), records.flows, model, surviving, active),
+    ...flowProtectedFiles(source, records.flows, model, surviving, active),
   ])
   return { records, model, protectedFiles }
 }

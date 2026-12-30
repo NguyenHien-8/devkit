@@ -20,6 +20,7 @@ interactive terminal, use `--plain` for the same result. Otherwise a bare
 
 | Command | Target | Result |
 | --- | --- | --- |
+| `devkit architecture scan --preview` | none | Reviews staged OKF changes, conflicts and unassigned files without saving them. |
 | `devkit architecture scan` | none | Scans the repository and updates the stored architecture. Prints `ok` and a summary, not the architecture. While no element has a description or an overview, a single scan ends with `First scan. Ask your coding agent to curate this architecture.` |
 | `devkit architecture find <words...>` | words about a feature | Finds elements and flows containing every word as a case-insensitive literal substring. Matches on ID or title rank first, then description or group name, then overview or flow actions. The last field needed determines rank. Ties sort by ID. Rows give the ID, kind, title, parent and first owned file, plus matching text when needed. Use `--max-count`, `--skip` or `--count`. No matches exits 1. A partial map can miss real code. |
 | `devkit architecture view` | none | Shows the project and complete levels of its parts with connections, actors, external systems, flows and drafts. On an uncurated first scan it reports containers and directs you to source files. |
@@ -51,7 +52,7 @@ mistyped name from a coverage gap:
 | `no owner: <file>; excluded by config.json pattern <pattern>` | That global pattern hides the file from every scanner, and no scanner's own list restores it. |
 | `no owner: <file>; excluded for <scanner> by config.json pattern <pattern>` | That scanner selects the file, but that pattern in its exclusions, the global list followed by its own, hides it from that scanner. |
 | `no owner: <file>; no enabled scanner reads it` | No enabled scanner selects the file for analysis, so no scan can own it. |
-| `no owner: <file>; read by <scanners> and waiting for a scan, so run devkit architecture scan` | Those scanners select the file, their exclusions keep it, and no scan has given it an owner since it appeared or was detached. |
+| `no owner: <file>; read by <scanners> with no owner, review Unassigned in Browser or run devkit architecture scan --preview` | Review the file and assign it to the component that implements the responsibility. |
 | `no owner: <file>; <scanner> could not list its sources: <error>` | That scanner's listing failed, so it may or may not read the file; its error's first line follows. When other scanners read the file, it follows the waiting-for-a-scan reason. |
 
 ## Paging

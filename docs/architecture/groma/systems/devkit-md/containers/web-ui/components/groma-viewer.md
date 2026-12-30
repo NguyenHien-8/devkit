@@ -7,6 +7,8 @@ groma:
   parent: web-ui
   code:
     - scanner: typescript
+      file: engines/groma/src/features/visualization/web/scan-review.ts
+    - scanner: typescript
       file: engines/groma/src/features/authoring/web/editing/appearance-preview.ts
     - scanner: typescript
       file: engines/groma/src/features/authoring/web/tags/tag-focus.ts

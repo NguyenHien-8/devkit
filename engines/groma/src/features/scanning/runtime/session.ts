@@ -1,11 +1,18 @@
-import { reconcileScanObservations } from '../../../app/core.ts'
-import { loadScannerRegistry, type ScanBatch, type ScanEvent } from './registry.ts'
+import { previewScan, type ScanPlan } from '../reconciliation/scan-plan.ts'
+import type { Assignment } from '../reconciliation/scan-reconciler.ts'
+import { loadScannerRegistry, type ScannerRegistry, type ScanEvent } from './registry.ts'
 import { watchObservations } from './source-watch.ts'
 import { readGromaConfig } from '../../../infrastructure/config.ts'
 import type { ScanSummary } from '../../model/types.ts'
 import type { ProjectReadiness } from './modules/readiness.ts'
 import { changePluginSettings, readPluginSettings, type PluginSettings, type PluginSettingsAction } from '../../settings/plugins/settings.ts'
 import { updateNpmScanners, type ScannerInstallOptions } from './modules/inventory.ts'
+
+export type ScanAction =
+  | { action: 'scan' }
+  | { action: 'settings'; live: boolean; autoApply: boolean }
+  | { action: 'apply' | 'discard'; id?: string }
+  | ({ action: 'assign'; id?: string } & Assignment)
 
 export type ScannerProgress =
   | { phase: 'preparing-scanners' | 'updating-architecture' }
@@ -28,6 +35,7 @@ async function scannerSignature(root: string): Promise<string> {
 /** Owns scanner execution, settings state and the one source-adapter subscription for an open viewer. */
 export async function createScannerSession(root: string, options: {
   scan?: boolean
+  applyLive?: boolean
   canScan?: () => Promise<boolean>
   canManagePlugins?: () => Promise<boolean>
   onProgress?: (progress: ScannerProgress) => void
@@ -42,6 +50,13 @@ export async function createScannerSession(root: string, options: {
   let state = await readPluginSettings(root, [], options)
   let checks: ProjectReadiness[] = []
   let watcher: Awaited<ReturnType<typeof watchObservations>> | undefined
+  let registry: ScannerRegistry
+  let pending: ScanPlan | undefined
+  let live = true
+  let refreshAll = true
+  let autoApply = options.applyLive === true
+  let busy = false
+  let message = ''
   let scannerConfig = ''
   let closed = false
   const updates = new AbortController()
@@ -74,17 +89,74 @@ export async function createScannerSession(root: string, options: {
     publish({ ...next, notice: { tone: 'error', message } })
     if (notifyError) options.onError?.(error)
   }
-  async function fold({ observations, failures, source }: ScanBatch, files: string[]) {
-    if (options.canScan && !await options.canScan()) return
-    if (observations.length) options.onProgress?.({ phase: 'updating-architecture' })
-    const summary = await reconcileScanObservations(root, observations, source)
-    if (failures.length) summary.scannerFailures = failures.map(({ scanner, message }) => ({ scanner, message }))
-    checks = [
-      ...observations.map((observation): ProjectReadiness => ({ id: observation.scanner.id, package: 'found', project: 'ready', message: 'Scan completed.' })),
-      ...failures.map((failure): ProjectReadiness => ({ id: failure.scanner, package: 'found', project: 'blocked', message: failure.message })),
-    ]
-    publish(await readPluginSettings(root, checks, options))
-    if (observations.length || failures.length || files.some(file => options.watchesFile?.(file))) await options.onFold?.(summary)
+  async function allowed() {
+    return !closed && (!options.canScan || await options.canScan())
+  }
+  async function runScan(files?: string[], signal = sessionAbort.signal) {
+    if (!await allowed()) throw new Error('Scan access denied')
+    busy = true
+    pending = undefined
+    message = 'Scanning source files...'
+    try {
+      if (await scannerSignature(root) !== scannerConfig) throw new Error('Scanner settings changed. Reopen the project.')
+      // Refresh the complete selection after a pause or a failed/stale fold.
+      const changes = refreshAll ? undefined : files
+      refreshAll = true
+      const { batch: { observations, failures }, plan } = await previewScan(root, registry, { files: changes, progress: scanProgress, signal })
+      if (signal.aborted || !await allowed()) return
+      const { summary, preview } = plan
+      refreshAll = failures.length > 0
+      pending = plan
+      message = registry.scannerIds.length ? 'Preview ready' : 'Configure scanners in Settings to begin.'
+      if (files?.length && autoApply && !failures.length && !preview.conflicts.length) {
+        await plan.apply(allowed)
+        pending = undefined
+        message = 'Live changes applied'
+      }
+      checks = [
+        ...observations.map((observation): ProjectReadiness => ({ id: observation.scanner.id, package: 'found', project: 'ready', message: 'Scan completed.' })),
+        ...failures.map((failure): ProjectReadiness => ({ id: failure.scanner, package: 'found', project: 'blocked', message: failure.message })),
+      ]
+      publish(await readPluginSettings(root, checks, options))
+      if (observations.length || failures.length || files?.some(file => options.watchesFile?.(file))) {
+        await options.onFold?.(summary)
+      }
+    } catch (error) {
+      refreshAll = true
+      message = error instanceof Error ? error.message : String(error)
+      throw error
+    } finally { busy = false }
+  }
+
+  async function review(input: ScanAction) {
+    if (!await allowed()) throw new Error('Scan access denied')
+    if (input.action === 'scan') return runScan()
+    if (input.action === 'settings') {
+      if (typeof input.live !== 'boolean' || typeof input.autoApply !== 'boolean') throw new Error('Invalid scan settings')
+      if (input.live !== live) refreshAll = true
+      live = input.live
+      autoApply = live && input.autoApply
+      return
+    }
+    if (!pending || pending.preview.id !== input.id) throw new Error('Preview expired. Review the latest scan.')
+    busy = true
+    try {
+      if (input.action === 'assign') {
+        pending = await pending.assign(input)
+        message = 'Ownership added to preview'
+        return
+      }
+      if (input.action === 'apply') {
+        await pending.apply(allowed)
+        const { summary } = pending
+        pending = undefined
+        message = 'Changes applied'
+        await options.onFold?.(summary)
+      } else if (input.action === 'discard') {
+        pending = undefined
+        message = 'Preview discarded'
+      } else throw new Error('Invalid scan action')
+    } finally { busy = false }
   }
   async function start(scan: boolean) {
     await watcher?.close()
@@ -93,7 +165,9 @@ export async function createScannerSession(root: string, options: {
     scannerConfig = await scannerSignature(root)
     checks = []
     publish(await readPluginSettings(root, checks, options))
-    const registry = await loadScannerRegistry(root, options)
+    pending = undefined
+    refreshAll = true
+    registry = await loadScannerRegistry(root, options)
     if (closed) return
     // With no selected scanner, only declaration matching runs; no scan evidence is written.
     watcher = await watchObservations(root, registry, {
@@ -101,7 +175,13 @@ export async function createScannerSession(root: string, options: {
       signal: sessionAbort.signal,
       canScan: options.canScan,
       onScan: scanProgress,
-      onObservations: fold,
+      onChange: async (files, signal) => {
+        if (!files.length) return runScan(files, signal)
+        // Do not await the session queue here. A reconfiguration can close this watcher.
+        void enqueue(async () => {
+          if (live && !signal.aborted) await runScan(files, signal)
+        })
+      },
       onError: report,
       watchesFile: options.watchesFile,
     })
@@ -136,7 +216,8 @@ export async function createScannerSession(root: string, options: {
     }, () => {}).catch(error => { if (!closed) return report(error) }).finally(() => { updateCheck = undefined })
     return updateCheck
   }
-  void checkUpdates()
+
+  if (options.applyLive) void checkUpdates()
 
   /** Refresh local settings immediately; check starts background updates without waiting for them. */
   async function refresh(check = false) {
@@ -149,6 +230,8 @@ export async function createScannerSession(root: string, options: {
     /** Resolves after the initial scan and failure reporting; rejects when session setup fails. */
     ready,
     get state() { return state },
+    scanState: () => ({ live, autoApply, busy, message, scanners: [...activeScanners.keys()], preview: pending?.preview }),
+    review: (input: ScanAction) => enqueue(() => review(input), true),
     subscribe(listener: (state: PluginSettings) => void) {
       listeners.add(listener)
       return () => { listeners.delete(listener) }

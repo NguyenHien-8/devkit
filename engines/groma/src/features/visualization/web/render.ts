@@ -1,3 +1,4 @@
+import { bindScanReview } from './scan-review.ts'
 import { comparisonDefaultTab } from '../../history/web/comparison/details.ts'
 import { createComparisonControl } from '../../history/web/comparison/control.ts'
 import { createProjectSettings } from '../../settings/web/settings/control.ts'
@@ -510,3 +511,5 @@ const embedBridge = bindEmbeddedHost(window, {
 })
 paintWorld()
 if (!reload && opened.selection.kind !== 'none') cameraFocus.onSelection()
+
+bindScanReview(document)

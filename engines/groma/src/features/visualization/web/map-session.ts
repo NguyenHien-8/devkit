@@ -404,6 +404,7 @@ export async function createWebMapSession(
     const delivery = {
       kind: 'live' as const,
       readOnly: options.readOnly,
+      hasScan: scannerSession !== undefined,
       hasPluginSettings: scannerSession !== undefined && (!access || await access.canManagePlugins(repositoryRoot)),
       isCombined: superTree !== undefined,
       workspaceUrl: options.mount?.workspaceUrl,
@@ -449,6 +450,19 @@ export async function createWebMapSession(
     ['/api/assets', request => assetUploadResponse(repositoryRoot, request)],
   ])
   if (scannerSession !== undefined) {
+    routes.set('/scan', async request => {
+      if (request.method !== 'GET' || !await canScan(repositoryRoot)) return new Response('Scan access denied', { status: 403 })
+      return Response.json(scannerSession.scanState(), { headers: { 'Cache-Control': 'no-store' } })
+    })
+    writeRoutes.set('/scan', async request => {
+      if (!await canScan(repositoryRoot)) return new Response('Scan access denied', { status: 403 })
+      try {
+        await scannerSession.review(await request.json())
+        return Response.json(scannerSession.scanState())
+      } catch (error) {
+        return new Response(error instanceof Error ? error.message : String(error), { status: 409 })
+      }
+    })
     routes.set('/plugin-settings', async (_request, url) => {
       const check = url.searchParams.has('updates')
       const settings = await scannerSession.refresh(check)
@@ -468,6 +482,7 @@ export async function createWebMapSession(
         if (!await access.canRead(project.root)) return new Response('Workspace access changed', { status: 403 })
       }
     }
+    if (path === '/scan' && !scannerSession) return new Response('Scan access denied', { status: 403 })
     if (request.method === 'POST' && options.readOnly) return new Response('This map is read-only because plugins are missing.', { status: 403 })
     const write = request.method === 'POST' ? writeRoutes.get(path) : undefined
     if (write !== undefined) return write(request)

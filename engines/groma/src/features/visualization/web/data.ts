@@ -35,8 +35,8 @@ export interface WebDataSource {
   }): { close(): void }
 }
 
-async function responseJson<T>(path: string): Promise<T> {
-  const response = await fetch(path)
+export async function responseJson<T>(path: string, input?: unknown): Promise<T> {
+  const response = input === undefined ? await fetch(path) : await post(path, input)
   if (!response.ok) throw new Error(await response.text())
   return response.json() as Promise<T>
 }
@@ -87,11 +87,7 @@ function selected(path: string, values: Record<string, string | undefined>): str
  */
 const livePluginSettings: Pick<WebDataSource, 'readPluginSettings' | 'changePluginSettings'> = {
   readPluginSettings: checkUpdates => responseJson(checkUpdates ? 'plugin-settings?updates' : 'plugin-settings'),
-  async changePluginSettings(action) {
-    const response = await fetch('plugin-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action) })
-    if (!response.ok) throw new Error(await response.text())
-    return response.json() as Promise<PluginSettings>
-  },
+  changePluginSettings: action => responseJson('plugin-settings', action),
 }
 
 /** The writers of a live map. Without them the map offers no write controls, as for a published one. */

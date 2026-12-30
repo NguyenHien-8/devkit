@@ -10,7 +10,7 @@ import { ICON_KINDS } from '../shared/icons.ts'
 import type { StructuralResult } from '../features/authoring/curate.ts'
 import { NotFoundByScan } from '../features/drafts/take-code.ts'
 import { resolveWriteCommandRoot } from '../features/workspaces/project-cli.ts'
-import { scanRepository } from '../features/scanning/scanner.ts'
+import { previewRepository } from '../features/scanning/scanner.ts'
 
 /** The --steps help of add flow and edit <flow>: an endpoint links an element's document or its ID. */
 const STEPS_HELP = 'flow Steps table: From | To | Action; link each endpoint to its document or element ID, such as [Entry](entry)'
@@ -105,8 +105,10 @@ export function registerWriteCommands(program: Command): void {
         const root = await resolveWriteCommandRoot(process.cwd(), program.opts().in)
         printWriteResult(await writes.accept(root, { id, found }).catch(async error => {
           if (!(error instanceof NotFoundByScan)) throw error
-          await scanRepository(root)
-          return writes.accept(root, { id, found })
+          const plan = await previewRepository(root, { id, found })
+          if (!plan.accepted) throw error
+          await plan.apply()
+          return plan.accepted
         }))
       } catch (error) {
         console.error(error instanceof Error ? error.message : String(error))

@@ -7,6 +7,8 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
+      file: src/infrastructure/storage/utf8.ts
+    - scanner: typescript
       file: src/features/documents/domain/document-path.ts
     - scanner: typescript
       file: src/features/tasks/domain/archived-task-move.ts

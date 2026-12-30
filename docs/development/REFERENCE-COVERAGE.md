@@ -16,7 +16,7 @@ The following rows map the excluded reference suites to behavior in DevKit. Run 
 | scanner-release | The [scanner comparison](../../scripts/architecture/compare-scanners.ts) and [CI workflow](../../.github/workflows/ci.yml) validate locally packaged scanners. |
 | terminal-lifecycle | [Terminal sessions](../../engines/groma/tests/upstream/terminal-session.test.ts) and [shell tests](../../tests/tui/tui-app-shell.test.ts) exercise shutdown and keyboard handling. |
 | web-browser-open | [Browser opening](../../tests/api/server-browser-open.test.ts) runs through the shared server. |
-| web-startup | [Port selection](../../tests/cli/cli-browser-port.test.ts) and [map startup](../../tests/api/server-groma-plugin.test.ts) cover binding, initial scanning and session themes. |
+| web-startup | [Port selection](../../tests/cli/cli-browser-port.test.ts) and [map startup](../../tests/api/server-groma-plugin.test.ts) cover binding, on-demand scanning and session themes. |
 | welcome-model | [Root entry](../../tests/cli/cli-root-entry.test.ts) and [storage setup](../../tests/integration/external-storage.test.ts) use DevKit Projects. |
 | npm-launcher | [DevKit launcher](../../tests/cli/cli-launcher.test.ts) resolves the platform executable. |
 

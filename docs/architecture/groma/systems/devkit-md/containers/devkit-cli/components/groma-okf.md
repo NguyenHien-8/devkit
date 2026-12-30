@@ -7,6 +7,8 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
+      file: engines/groma/src/shared/display-name.ts
+    - scanner: typescript
       file: engines/groma/src/app/core.ts
       symbol: loadAnnotatedArchitecture
     - scanner: typescript

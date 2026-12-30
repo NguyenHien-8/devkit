@@ -269,6 +269,18 @@ async function verifyScanner(root: string) {
 	const config = join(root, "groma/config.json");
 	await writeFile(config, JSON.stringify({ scanners: [{ id: "local", source: "./plugin", include: ["*.local"] }] }));
 	try {
+		const preview = await run([executable, "architecture", "scan", "--preview"], root);
+		assert(preview.includes("unassigned: probe.local"), `Unexpected ownership for a bare file: ${preview}`);
+		// Only a declared runtime entry should establish the probe's execution boundary.
+		await writeFile(
+			join(root, "plugin/scanner.js"),
+			`import evidence from 'scan-evidence';
+			export default { id: 'local', async scan() {
+				return { ...evidence, entryPoints: [
+					{ file: 'probe.local', declaration: 'package.json', name: 'Runtime', files: ['probe.local'] }
+				] }
+			} }`,
+		);
 		const summary = await run([executable, "architecture", "scan"], root);
 		const owner = await run([executable, "architecture", "view", "probe.local", "--plain"], root);
 		assert(/probe\s+component\s+Probe/.test(owner), `Compiled scanner did not record ownership ${summary} ${owner}`);

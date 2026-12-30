@@ -7,6 +7,18 @@ groma:
   parent: devkit-cli
   code:
     - scanner: typescript
+      file: engines/groma/plugins/tests/certificate-fixtures.ts
+    - scanner: typescript
+      file: engines/groma/plugins/tests/elixir-fixture.ts
+    - scanner: typescript
+      file: engines/groma/plugins/tests/scanner-examples.ts
+    - scanner: typescript
+      file: engines/groma/test/cli-helpers.ts
+    - scanner: typescript
+      file: engines/groma/tests/upstream/architecture-model-helpers.ts
+    - scanner: typescript
+      file: engines/groma/tests/integration/controlled-scan.test.ts
+    - scanner: typescript
       file: engines/groma/scripts/check-modules.ts
     - scanner: typescript
       file: engines/groma/test/fixtures/source-view/src/orders.ts

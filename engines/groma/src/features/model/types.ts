@@ -80,6 +80,7 @@ export interface FilesystemAccess {
 export type FilesystemAccessHandler = (access: FilesystemAccess) => void
 
 export interface ScanSummary {
+  unassigned?: string[]
   scannerFailures?: { scanner: string; message: string }[]
   created: number
   refreshed: number

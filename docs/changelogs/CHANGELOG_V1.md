@@ -7,7 +7,7 @@
 ### Added
 
 - [Browser and task views](../guides/CLI-INSTRUCTIONS.md#opening-a-previous-view) remember local choices. Sort by creation or due date without reordering records. Read public configuration with `config get` and `config list --json`.
-- Architecture starts configured scanners when opening a project map. Use `browser --no-scan` to disable scanner sessions and plugin management and repeat `--theme-file` for session themes.
+- Architecture opens the saved map and lets you [preview changes](../architecture/README.md#review-a-scan), group unassigned files and apply updates per project. Live Scan previews edits with optional Auto Apply. The CLI supports `architecture scan --preview`. Use `browser --no-scan` to disable scanner sessions and plugin management and repeat `--theme-file` for session themes.
 - DevKit requires data schema v2.2.0 for projects and workspaces. Older files are no longer upgraded on startup. `doctor --fix` repairs unambiguous task and draft sections. Terminal text fields use the same Unicode editing controls.
 
 - Compare architecture changes with `devkit architecture view --changed`. External projects use their own source history with the shared, branch-independent map. Build any of the [26 scanner packages](../architecture/scanners/index.md) from DevKit and install it on demand. DevKit builds include the engine’s AGPL-3.0 license and third-party notices.
@@ -25,7 +25,7 @@
 ### Fixed
 
 - Task edits now stop and identify the invalid timestamp in `field_updated_at` or `workflow_history` before any history can be lost.
-- The Browser keeps the Architecture map connected during long initial scans, including when opening a workspace project or a linked project.
+- The Browser keeps the Architecture map connected during startup and long scans, including when opening a workspace project or a linked project.
 - The Go scanner assigns files to their nearest module even when a nested module has a single-letter directory name.
 - Browser architecture maps enforce project access for linked and nested maps, source watchers, writes and scanner plugins.
 - `doctor --fix` refuses invalid UTF-8 in tasks and drafts and checks the original bytes before replacing a file. Section repairs preserve the BOM and line endings.

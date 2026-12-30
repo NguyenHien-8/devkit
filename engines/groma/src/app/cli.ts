@@ -20,7 +20,7 @@ import { registerLintCommand } from '../features/validation/lint-command.ts'
 import { registerPluginCommands } from '../features/settings/plugins/cli.ts'
 import { registerProjectCommands, resolveCommandRoot } from '../features/workspaces/project-cli.ts'
 import { registerScannerCommands, startBackgroundScannerUpdates } from '../features/scanning/runtime/cli.ts'
-import { formatScanReport, scanRepository, watchScan } from '../features/scanning/scanner.ts'
+import { formatScanReport, previewRepository, scanRepository, watchScan } from '../features/scanning/scanner.ts'
 import { superprojectTreeIfConfigured } from '../features/workspaces/supergraph.ts'
 import { parseTags } from '../features/model/tags.ts'
 import type { TagFocus } from '../features/authoring/tag-selection.ts'
@@ -157,7 +157,15 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     return { root, key: label ?? 'root', rawElements: model.elements }
   }
 
-  async function scanProject(root: string, label?: string): Promise<SupergraphSliceElements> {
+  async function scanProject(root: string, preview: boolean, label?: string): Promise<SupergraphSliceElements> {
+    if (preview) {
+      const { preview: changes, summary } = await previewRepository(root)
+      console.log(`[${label ?? 'root'}] preview (no changes written)`)
+      for (const kind of ['added', 'updated', 'removed', 'unassigned', 'conflicts'] as const) {
+        for (const file of changes[kind]) console.log(`${kind}: ${file}`)
+      }
+      return reportScan(root, summary, label)
+    }
     const slice = await reportScan(root, await scanRepository(root), label)
     try {
       await startBackgroundScannerUpdates(root)
@@ -167,25 +175,26 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     return slice
   }
 
-  async function scanOnce(): Promise<void> {
+  async function scanOnce(preview: boolean): Promise<void> {
     const root = await resolveCommandRoot(process.cwd(), selectedInOption())
     const superTree = await superprojectTreeIfConfigured(root)
     if (superTree !== undefined) {
       const slices: SupergraphSliceElements[] = []
-      if (superTree.hasBundle) slices.push(await scanProject(root, 'root'))
+      if (superTree.hasBundle) slices.push(await scanProject(root, preview, 'root'))
       for (const project of superTree.architectureProjects) {
-        slices.push(await scanProject(project.root, project.key))
+        slices.push(await scanProject(project.root, preview, project.key))
       }
       const links = await crossProjectDrift(root, slices)
       if (links.length) console.log('[superproject]')
       reportStaleLinks(links)
       return
     }
-    await scanProject(root)
+    await scanProject(root, preview)
   }
 
-  async function runScan(watchEnabled: boolean): Promise<void> {
-    if (!watchEnabled) return scanOnce()
+  async function runScan(watchEnabled: boolean, preview: boolean): Promise<void> {
+    if (!watchEnabled) return scanOnce(preview)
+    if (preview) throw new Error('--preview cannot be combined with --watch')
     const root = await resolveCommandRoot(process.cwd(), selectedInOption())
     const session = await watchScan(root, {
       onFold: async summary => {
@@ -287,10 +296,11 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     .command('scan')
     .description('Update the architecture and report unresolved file links')
     .addHelpText('after', 'Review missing or unowned files in Project review or run devkit architecture lint for repair commands.')
+    .option('--preview', 'review proposed changes without writing architecture records')
     .option('--watch', 'scan again when supported source changes')
     .action(async options => {
       try {
-        await runScan(options.watch === true)
+        await runScan(options.watch === true, options.preview === true)
       } catch (error) {
         console.error(error instanceof Error ? error.message : String(error))
         process.exitCode = 1
