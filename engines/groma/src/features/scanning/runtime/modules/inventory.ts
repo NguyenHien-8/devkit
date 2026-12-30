@@ -99,8 +99,11 @@ export async function scannerInventory(
   repositoryRoot: string,
   options: ScannerResolutionOptions = {},
 ): Promise<ScannerInventoryItem[]> {
-  const configured = await configuredScannerModules(repositoryRoot, options)
-  return configured.map(({ id, source, status }) => ({ id, source, status }))
+  return inventoryItems(await configuredScannerModules(repositoryRoot, options))
+}
+
+export function inventoryItems(modules: readonly ScannerModuleLocation[]): ScannerInventoryItem[] {
+  return modules.map(({ id, source, status }) => ({ id, source, status }))
 }
 
 // Only unversioned catalog names opt into host packages. Never search the project being scanned.

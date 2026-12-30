@@ -182,6 +182,10 @@ uses the six native executable jobs. CI selects changed packages from the Git di
 Shared scanner code and SDK changes select all affected hosts. Release verification
 selects every supported package, including native workers, on each host. Swift
 excludes Intel macOS. Linux x64 runs the full scanner suite for a complete selection.
+The JVM workers compile for Java 21. The Maven fixture also requires a JDK
+that supports `--release 25`. On Windows select the JDK after installing Swift,
+which can reset `JAVA_HOME`. The package builder copies internal runtime links
+as regular files so that moving a package preserves its license files.
 To repeat a host check with the required toolchains installed, run
 `bun scripts/architecture/qualify-scanners.ts dist/devkit php javascript`
 (use `dist/devkit.exe` on Windows). It builds and tests those packages, adds them

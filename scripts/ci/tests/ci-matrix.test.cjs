@@ -42,3 +42,16 @@ it("uses one Apple Silicon runner for both platform tests and the native build",
 	assert.match(upload.if, /always\(\)/);
 	assert.equal(upload.with["if-no-files-found"], "error");
 });
+
+it("selects the scanner JDK after the Windows Swift installer and verifies both Java targets", () => {
+	const action = yaml.load(
+		readFileSync(path.join(__dirname, "../../../.github/actions/qualify-scanners/action.yml"), "utf8"),
+	);
+	const steps = action.runs.steps;
+	const swift = steps.findIndex((step) => step.run?.includes("install-scanner-swift.ps1"));
+	const jdk = steps.findIndex((step) => step.uses?.startsWith("actions/setup-java@"));
+	const verify = steps.findIndex((step) => step.run?.includes("bin/javac"));
+	const build = steps.findIndex((step) => step.run?.includes("qualify-scanners.ts") && !step.run.includes("--plan"));
+	assert.ok(swift >= 0 && jdk > swift && verify > jdk && build > verify);
+	for (const target of [21, 25]) assert.ok(steps[verify].run.includes(`--release ${target}`));
+});

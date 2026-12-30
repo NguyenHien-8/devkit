@@ -1,11 +1,17 @@
 import { createHash } from 'node:crypto'
-import { open, readdir, realpath, rename } from 'node:fs/promises'
+import { copyFile, open, readdir, realpath, rename, unlink } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
 export async function containedFile(root: string, file: string) {
-  const relative = path.relative(await realpath(root), await realpath(file))
+  return resolveInside(await realpath(root), file)
+}
+
+async function resolveInside(root: string, file: string) {
+  const resolved = await realpath(file)
+  const relative = path.relative(root, resolved)
   if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error(`scanner asset outside package: ${file}`)
+  return resolved
 }
 
 async function digest(file: string) {
@@ -25,26 +31,39 @@ async function digest(file: string) {
 }
 
 // Cover the package's own workers, libraries and adapters. Dependencies have a separate package manager lock.
-export async function packageAssets(root: string, directory = ''): Promise<Record<string, string>> {
+export async function packageAssets(root: string, mode: 'inspect' | 'bundle' = 'inspect', directory = ''): Promise<Record<string, string>> {
   const assets: Record<string, string> = Object.create(null)
   for (const item of await readdir(path.join(root, directory), { withFileTypes: true })) {
     if (item.name === '.git' || item.name === 'node_modules') continue
     const name = path.posix.join(directory, item.name)
-    if (item.isDirectory()) Object.assign(assets, await packageAssets(root, name))
+    if (item.isDirectory()) Object.assign(assets, await packageAssets(root, mode, name))
     else {
-      if (item.isSymbolicLink()) await containedFile(root, path.join(root, name))
-      assets[name] = await digest(path.join(root, name))
+      const file = path.join(root, name)
+      if (item.isSymbolicLink()) {
+        const target = await containedFile(root, file)
+        // jlink shares legal files by relative link. Copies can point back at the original image.
+        if (mode === 'bundle') {
+          await unlink(file)
+          await copyFile(target, file)
+        }
+      }
+      assets[name] = await digest(file)
     }
   }
   return assets
 }
 
 export async function verifyAssets(root: string, assets: Record<string, string>) {
-  for (const [name, expected] of Object.entries(assets)) {
-    const file = path.resolve(root, name)
-    await containedFile(root, file)
-    if (await digest(file) !== expected) throw new Error(`scanner integrity mismatch: ${name}`)
+  const canonical = await realpath(root)
+  const pending = Object.entries(assets).values()
+  async function checkFiles() {
+    for (const [name, expected] of pending) {
+      const file = await resolveInside(canonical, path.resolve(root, name))
+      if (await digest(file) !== expected) throw new Error(`scanner integrity mismatch: ${name}`)
+    }
   }
+  // Bound open file handles even for SDKs containing hundreds of runtime libraries.
+  await Promise.all(Array.from({ length: 4 }, checkFiles))
 }
 
 // The C# adapter ships separately from its optional, host-specific runtime. npm can hoist it.

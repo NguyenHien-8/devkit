@@ -26,9 +26,9 @@ for (const id of new Set(ids)) {
     if (manifest.groma.scanner.id !== id || manifest.name !== `@groma/scanner-${id}`) throw new Error(`Invalid package for ${id}`)
     await access(path.join(stage, manifest.groma.scanner.entry))
     await access(path.join(stage, 'LICENSE'))
-    const assets = await packageAssets(stage)
+    const assets = await packageAssets(stage, 'bundle')
     delete assets['package.json']
-    if (id === 'csharp') manifest.devkitRuntime = await packageAssets(csharpRuntime(stage))
+    if (id === 'csharp') manifest.devkitRuntime = await packageAssets(csharpRuntime(stage), 'bundle')
     await writeFile(path.join(stage, 'package.json'), JSON.stringify({ ...manifest, devkitAssets: assets }, null, 2) + '\n')
     const previous = `${stage}-previous`
     if (existsSync(destination)) await publishDirectory(destination, previous)

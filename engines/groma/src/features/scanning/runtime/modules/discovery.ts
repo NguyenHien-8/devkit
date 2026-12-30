@@ -11,7 +11,7 @@ import { GromaFileSystem } from '../../../../infrastructure/groma-filesystem.ts'
 import { repositoryListing } from '../../../../infrastructure/repository-listing.ts'
 import { officialScannerCatalog, recommendScanners } from './catalog.ts'
 import type { TechnologyFinding, ScannerRecommendation, OfficialScanner } from './catalog.ts'
-import { scannerInventory, configuredScannerModules } from './inventory.ts'
+import { inventoryItems, configuredScannerModules } from './inventory.ts'
 import { exclusion, readGromaConfig, type GromaConfig } from '../../../../infrastructure/config.ts'
 import type { ScannerInventoryItem, ScannerResolutionOptions } from './inventory.ts'
 
@@ -118,6 +118,15 @@ export async function discoverScanners(
   options: ScannerResolutionOptions = {},
   catalog: readonly OfficialScanner[] = officialScannerCatalog,
 ): Promise<ScannerDiscovery> {
+  return (await discoverWithModules(repositoryRoot, options, catalog)).proposal
+}
+
+// Settings and recommendations must use the same verified package snapshot.
+export async function discoverWithModules(
+  repositoryRoot: string,
+  options: ScannerResolutionOptions,
+  catalog: readonly OfficialScanner[] = officialScannerCatalog,
+) {
   const initialized = GromaFileSystem.find(repositoryRoot) !== undefined
   const modules = initialized ? await configuredScannerModules(repositoryRoot, options) : []
   const installed = modules.flatMap(module => module.status === 'found' && module.discovery ? [{
@@ -130,7 +139,7 @@ export async function discoverScanners(
   })))
   const config = initialized ? await readGromaConfig(repositoryRoot) : undefined
   const { findings, limits } = await declaredFindings(repositoryRoot, rules, config)
-  const inventory = initialized ? await scannerInventory(repositoryRoot, options) : []
+  const inventory = inventoryItems(modules)
   const recommendations = recommendScanners(findings, inventory, catalog).map(candidate => {
     const scanner = installed.find(scanner => scanner.id === candidate.id)
     const required = scanner?.compatibility?.groma
@@ -138,10 +147,11 @@ export async function discoverScanners(
       ? { ...candidate, status: 'incompatible' as const, reason: `Requires Groma scanner host ${required}. Update DevKit to use this scanner.` }
       : candidate
   })
-  return {
+  const proposal: ScannerDiscovery = {
     findings, inventory, recommendations,
     limits: [...limits, ...coverageLimits(findings, catalog)],
   }
+  return { proposal, modules }
 }
 
 interface FindingGroup {

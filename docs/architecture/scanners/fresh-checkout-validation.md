@@ -1,5 +1,24 @@
 # Fresh-checkout scanner validation
 
+## DevKit 1.1.0 validation on Linux x64
+
+On 2026-12-30, all 26 scanner IDs in the [maintenance pin](../../../scripts/architecture/upstream.json)
+passed the [fixture comparison](../../../scripts/architecture/compare-scanners.ts) and the
+[compiled DevKit smoke test](../../../scripts/architecture/qualify-scanners.ts) on Ubuntu 24.04 x64.
+The eight additional native packages were Java, Kotlin, Scala, COBOL, C#, Dart, NASM and Swift.
+They also passed the isolated fresh-checkout suite with Git on PATH and no project dependencies.
+
+The comparison uses the same source fixtures and scanner settings for both implementations.
+It covers selected files, scan evidence including calls and operations, component ownership,
+relationships, authored OKF content, Git comparison and a refresh with one scanner absent.
+These results apply to the [selected examples](../../../engines/groma/plugins/tests/scanner-examples.ts).
+Other language constructs, plugin implementations and host combinations require their own checks.
+
+See [independent maintenance](../../development/DEVELOPMENT.md#independent-maintenance)
+for the build and comparison commands.
+
+## Earlier macOS arm64 run
+
 Validated on macOS arm64 on 2026-09-15. These are local source and package
 checks, not a published release or qualification of other platforms.
 

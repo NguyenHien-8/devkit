@@ -3,9 +3,9 @@ import { readGromaConfig, updateGromaConfig } from '../../../infrastructure/conf
 import { scannerNotice, type ScannerSetting, type PluginSettings, type PluginSettingsAction } from './settings-model.ts'
 export * from './settings-model.ts'
 import type { ScannerDiscovery } from '../../scanning/runtime/modules/discovery.ts'
-import { discoverScanners } from '../../scanning/runtime/modules/discovery.ts'
+import { discoverWithModules } from '../../scanning/runtime/modules/discovery.ts'
 import { officialScannerCatalog } from '../../scanning/runtime/modules/catalog.ts'
-import { configuredScannerModules, type ScannerInstallOptions, type ScannerModuleLocation } from '../../scanning/runtime/modules/inventory.ts'
+import type { ScannerInstallOptions, ScannerModuleLocation } from '../../scanning/runtime/modules/inventory.ts'
 import type { ProjectReadiness } from '../../scanning/runtime/modules/readiness.ts'
 import { parseScannerSource } from '../../scanning/runtime/modules/package.ts'
 import { selectPublishedScanner } from '../../scanning/runtime/modules/published.ts'
@@ -90,8 +90,8 @@ export function scannerSettingsState(
 
 export async function readPluginSettings(root: string, checks: readonly ProjectReadiness[] = [], options: ScannerInstallOptions = {}): Promise<PluginSettings> {
   try {
-    const [proposal, modules, config] = await Promise.all([
-      discoverScanners(root, options), configuredScannerModules(root, options), readGromaConfig(root),
+    const [{ proposal, modules }, config] = await Promise.all([
+      discoverWithModules(root, options), readGromaConfig(root),
     ])
     const mountsProjects = (workspaceChildren(root) ?? config.projects ?? []).length > 0
     const state = scannerSettingsState(proposal, modules, mountsProjects, checks)
