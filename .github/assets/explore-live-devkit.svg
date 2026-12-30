@@ -1,5 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="244" height="48" viewBox="0 0 244 48" role="img" aria-label="Explore the live board">
-  <rect x="1" y="1" width="242" height="46" rx="10" fill="#00C0C9"/>
-  <text x="24" y="29.5" fill="#08121B" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="650">Explore the live board</text>
-  <path d="M202 24h18m-6-6 6 6-6 6" fill="none" stroke="#08121B" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="244" height="48" viewBox="0 0 244 48" role="img" aria-labelledby="title desc">
+  <title id="title">Explore Live DevKit</title>
+  <desc id="desc">Open the read-only live DevKit project board.</desc>
+
+  <!-- Brand-aligned button -->
+  <rect x="1" y="1" width="242" height="46" rx="9" fill="#0E3149" stroke="#008A93" stroke-width="1.5"/>
+
+  <!-- Three-column Kanban icon -->
+  <g fill="none" stroke="#6ADDE1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="15" y="15" width="20" height="18" rx="3"/>
+    <path d="M21.7 19v10M28.3 19v10"/>
+    <path d="M18.3 20h.5m5.9 0h.5m6 0h.5M18.3 24h.5m5.9 0h.5"/>
+  </g>
+
+  <text x="45" y="29.3" fill="#FFFFFF" font-family="Inter, 'Segoe UI', Arial, sans-serif"
+        font-size="15" font-weight="600" letter-spacing="-0.25">Explore Live DevKit</text>
+
+  <!-- External destination indicator -->
+  <path d="M200 13v22" stroke="#456479" stroke-width="1" stroke-linecap="round"/>
+  <g fill="none" stroke="#6ADDE1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M214 30l12-12"/>
+    <path d="M218 18h8v8"/>
+  </g>
 </svg>
