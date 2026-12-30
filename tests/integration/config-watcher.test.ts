@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { writeFileSync } from "node:fs";
-import { mkdir, rename } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Core } from "../../src/app/devkit.ts";
 import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
 import { watchConfig, watchConfigFile } from "../../src/infrastructure/cache/config-watcher.ts";
 import { FileSystem } from "../../src/infrastructure/storage/operations.ts";
+import { replaceRecordFile } from "../../src/infrastructure/storage/replace-record.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { createUniqueTestDir, getPlatformTimeout, safeCleanup } from "../support/test-utils.ts";
 
 let testDir: string;
@@ -13,6 +15,7 @@ let core: Core;
 let watcherChild: Bun.Subprocess<"ignore", "ignore", "pipe"> | undefined;
 
 const initialConfig: DevKitConfig = {
+	dataVersion: DEVKIT_DATA_VERSION,
 	projectName: "Config watcher",
 	statuses: ["To Do", "Done"],
 	labels: ["web"],
@@ -38,11 +41,11 @@ function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
 	});
 }
 
-async function replaceConfigFile(content: string): Promise<void> {
-	const configPath = core.fs.configFilePath;
+async function replaceConfigFile(content: string, configPath = core.fs.configFilePath): Promise<void> {
 	const replacementPath = `${configPath}.replacement`;
 	await Bun.write(replacementPath, content);
-	await rename(replacementPath, configPath);
+	// A watcher can still hold the destination open on Windows. Publish once, without retries.
+	await replaceRecordFile(replacementPath, configPath, async () => {}, false);
 }
 
 describe("config watcher", () => {
@@ -380,9 +383,7 @@ describe("config watcher", () => {
 		});
 
 		try {
-			const replacementPath = `${rootConfigPath}.replacement`;
-			await Bun.write(replacementPath, candidateContent);
-			await rename(replacementPath, rootConfigPath);
+			await replaceConfigFile(candidateContent, rootConfigPath);
 			const snapshot = await withTimeout(firstPublished, "root config publication");
 			expect(injectedInterveningContent).toBe(true);
 			expect(snapshot.config.projectName).toBe("Candidate");
@@ -392,8 +393,7 @@ describe("config watcher", () => {
 			expect((await rootFilesystem.loadConfig())?.projectName).toBe("Candidate");
 			expect(rootFilesystem.devkitDirName).toBe("custom/a");
 
-			await Bun.write(replacementPath, sparseRootContent);
-			await rename(replacementPath, rootConfigPath);
+			await replaceConfigFile(sparseRootContent, rootConfigPath);
 			await withTimeout(sparseRootAttemptsExhausted, "sparse root config attempts");
 			expect(callbackCount).toBe(1);
 			expect((await rootFilesystem.loadConfig())?.projectName).toBe("Candidate");
@@ -401,8 +401,7 @@ describe("config watcher", () => {
 			expect(rootFilesystem.configFilePath).toBe(rootConfigPath);
 
 			await mkdir(join(rootDir, "devkit"), { recursive: true });
-			await Bun.write(replacementPath, malformedPointerContent);
-			await rename(replacementPath, rootConfigPath);
+			await replaceConfigFile(malformedPointerContent, rootConfigPath);
 			await withTimeout(malformedPointerAttemptsExhausted, "malformed root pointer attempts");
 			expect(callbackCount).toBe(1);
 			expect((await rootFilesystem.loadConfig())?.projectName).toBe("Candidate");
@@ -410,16 +409,14 @@ describe("config watcher", () => {
 			expect(rootFilesystem.devkitDirName).toBe("custom/a");
 			expect(rootFilesystem.configFilePath).toBe(rootConfigPath);
 
-			await Bun.write(replacementPath, invalidPointerContent);
-			await rename(replacementPath, rootConfigPath);
+			await replaceConfigFile(invalidPointerContent, rootConfigPath);
 			await withTimeout(invalidPointerAttemptsExhausted, "invalid root pointer attempts");
 			expect(callbackCount).toBe(1);
 			expect((await rootFilesystem.loadConfig())?.projectName).toBe("Candidate");
 			expect(rootFilesystem.devkitDirName).toBe("custom/a");
 			expect(rootFilesystem.configFilePath).toBe(rootConfigPath);
 
-			await Bun.write(replacementPath, nextValidContent);
-			await rename(replacementPath, rootConfigPath);
+			await replaceConfigFile(nextValidContent, rootConfigPath);
 			const nextSnapshot = await withTimeout(secondPublished, "next valid root config publication");
 			expect(nextSnapshot.config.projectName).toBe("Next valid");
 			expect(nextSnapshot.config.devkitDirectory).toBe("custom/b");

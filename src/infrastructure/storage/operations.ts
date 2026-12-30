@@ -32,7 +32,7 @@ import {
 	idForFilename,
 	normalizeId,
 } from "../../features/settings/domain/prefix-config.ts";
-import type { DevKitConfig } from "../../features/settings/types/settings.ts";
+import type { DevKitConfig, DevKitConfigInput } from "../../features/settings/types/settings.ts";
 import { normalizeDueDate } from "../../features/tasks/domain/due-date.ts";
 import {
 	AmbiguousTaskIdError,
@@ -69,6 +69,7 @@ import {
 	parseTask,
 	parseTaskSummary,
 	TaskDependenciesParseError,
+	TaskHistoryParseError,
 } from "../markdown/parser.ts";
 import { serializeDecision, serializeDocument, serializeTask } from "../markdown/serializer.ts";
 import { taskWithDetails } from "../markdown/task-body.ts";
@@ -562,7 +563,7 @@ export class FileSystem extends RecordLocks {
 				originalContent ??= await Bun.file(loadedFromPath).text();
 				existingTask = parseTask(originalContent);
 			} catch (error) {
-				if (error instanceof TaskDependenciesParseError) throw error;
+				if (error instanceof TaskDependenciesParseError || error instanceof TaskHistoryParseError) throw error;
 				existingTask = null;
 			}
 		}
@@ -2443,7 +2444,7 @@ ${description || `Milestone: ${title}`}`,
 		});
 	}
 
-	async saveConfig(config: DevKitConfig): Promise<void> {
+	async saveConfig(config: DevKitConfigInput): Promise<void> {
 		const normalizedConfig: DevKitConfig = {
 			...config,
 			dataVersion: config.dataVersion ?? DEVKIT_DATA_VERSION,

@@ -29,6 +29,7 @@ export type BrowserExportSections = Partial<Record<"tasks" | "docs" | "decisions
 function publishedConfig(config: DevKitConfig, sections: BrowserExportSections): DevKitConfig {
 	return {
 		projectName: config.projectName,
+		dataVersion: config.dataVersion,
 		statuses: config.statuses,
 		...(sections.decisions && { decisionStatuses: config.decisionStatuses }),
 		labels: config.labels,

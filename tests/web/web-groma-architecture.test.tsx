@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { JSDOM } from "jsdom";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -410,7 +411,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 
 	it("embeds a published map with task pins and flow links without a server", async () => {
 		const snapshot = {
-			version: "1", architectureMap: "../architecture/auto/", config: { projectName: "Demo", labels: [], dateFormat: "yyyy-mm-dd", statuses: ["Open", "Done"] },
+			version: "1", architectureMap: "../architecture/auto/", config: { dataVersion: DEVKIT_DATA_VERSION, projectName: "Demo", labels: [], dateFormat: "yyyy-mm-dd", statuses: ["Open", "Done"] },
 			tasks: [{ id: "DEV-1", title: "Example", status: "Open", dependencies: [], labels: [], assignee: [], createdDate: "2026-01-01", references: ["flow:signup"] }],
 		} as BrowserSnapshot;
 		const requests: string[] = [];
@@ -446,7 +447,7 @@ describe("Architecture navigation and Groma onboarding states", () => {
 	});
 
 	it("hides Architecture for snapshots without a map", async () => {
-		await renderWithProviders(<BrowserAccessProvider snapshot={{ version: "1", tasks: [], config: { projectName: "Demo", statuses: [], labels: [], dateFormat: "yyyy-mm-dd" } }}>
+		await renderWithProviders(<BrowserAccessProvider snapshot={{ version: "1", tasks: [], config: { dataVersion: DEVKIT_DATA_VERSION, projectName: "Demo", statuses: [], labels: [], dateFormat: "yyyy-mm-dd" } }}>
 			<SideNavigation />
 		</BrowserAccessProvider>);
 		expect(document.querySelector('a[href="/architecture"]')).toBeNull();

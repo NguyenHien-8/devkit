@@ -19,6 +19,7 @@ import {
 import { parseDecision, parseTask } from "../../src/infrastructure/markdown/parser.ts";
 import { serializeDocument, serializeTask } from "../../src/infrastructure/markdown/serializer.ts";
 import { FileSystem } from "../../src/infrastructure/storage/operations.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import {
 	createUniqueTestDir,
 	getPlatformTimeout,
@@ -1257,6 +1258,7 @@ describe("ContentStore", () => {
 		const saveTaskToDisk = filesystem.saveTask.bind(filesystem);
 		const filePath = await saveTaskToDisk({ ...sampleTask, type: "bug" });
 		const config: DevKitConfig = {
+			dataVersion: DEVKIT_DATA_VERSION,
 			projectName: "Content generation fixture",
 			statuses: ["To Do", "Done"],
 			labels: [],
@@ -2706,6 +2708,7 @@ describe("ContentStore", () => {
 		nextTaskLoad = heldRootBLoad;
 		filesystem.setDevKitDirectory("root-b");
 		const rootBConfig: DevKitConfig = {
+			dataVersion: DEVKIT_DATA_VERSION,
 			projectName: "Root B",
 			devkitDirectory: "root-b",
 			statuses: ["To Do", "Done"],
@@ -2761,6 +2764,7 @@ describe("ContentStore", () => {
 		nextTaskLoad = heldRootBLoad;
 		filesystem.setDevKitDirectory("root-b");
 		const rootBConfig: DevKitConfig = {
+			dataVersion: DEVKIT_DATA_VERSION,
 			projectName: "Root B",
 			devkitDirectory: "root-b",
 			statuses: ["To Do", "Done"],
@@ -2807,6 +2811,7 @@ describe("ContentStore", () => {
 
 		filesystem.setDevKitDirectory("root-b");
 		const rootBConfig: DevKitConfig = {
+			dataVersion: DEVKIT_DATA_VERSION,
 			projectName: "Root B",
 			devkitDirectory: "root-b",
 			statuses: ["To Do", "Done"],
@@ -2849,6 +2854,7 @@ describe("ContentStore", () => {
 
 		filesystem.setDevKitDirectory("root-b");
 		await (store as unknown as { handleConfigChanged: (config: DevKitConfig) => Promise<void> }).handleConfigChanged({
+			dataVersion: DEVKIT_DATA_VERSION,
 			projectName: "Root B",
 			devkitDirectory: "root-b",
 			statuses: ["To Do", "Done"],
@@ -2909,6 +2915,7 @@ describe("ContentStore", () => {
 		const transitionToB = (
 			store as unknown as { handleConfigChanged: (config: DevKitConfig) => Promise<void> }
 		).handleConfigChanged({
+			dataVersion: DEVKIT_DATA_VERSION,
 			projectName: "Root B",
 			devkitDirectory: "root-b",
 			statuses: ["To Do", "Done"],
@@ -2921,6 +2928,7 @@ describe("ContentStore", () => {
 		const transitionBackToA = (
 			store as unknown as { handleConfigChanged: (config: DevKitConfig) => Promise<void> }
 		).handleConfigChanged({
+			dataVersion: DEVKIT_DATA_VERSION,
 			projectName: "Root A returned",
 			devkitDirectory: "root-a",
 			statuses: ["To Do", "Done"],
@@ -2971,6 +2979,7 @@ describe("ContentStore", () => {
 		const transitionToB = (
 			store as unknown as { handleConfigChanged: (config: DevKitConfig) => Promise<void> }
 		).handleConfigChanged({
+			dataVersion: DEVKIT_DATA_VERSION,
 			projectName: "Root B",
 			devkitDirectory: "root-b",
 			statuses: ["To Do", "Done"],
@@ -3078,6 +3087,7 @@ describe("ContentStore", () => {
 			await bindRootWatchers(epoch);
 		};
 		const rootBConfig: DevKitConfig = {
+			dataVersion: DEVKIT_DATA_VERSION,
 			projectName: "Root B",
 			devkitDirectory: "root-b",
 			statuses: ["To Do", "Done"],

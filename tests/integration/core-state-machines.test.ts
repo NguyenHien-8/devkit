@@ -18,9 +18,11 @@ import {
 	formatConfigGetValue,
 } from "../../src/features/settings/domain/config-schema.ts";
 import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { ApiError } from "../../src/shared/web/lib/api.ts";
 
 const BASE_CONFIG: DevKitConfig = {
+	dataVersion: DEVKIT_DATA_VERSION,
 	projectName: "State Machine Test",
 	statuses: ["To Do", "In Progress", "Done"],
 	labels: ["core"],

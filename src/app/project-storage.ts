@@ -3,7 +3,7 @@ import { GitOperations } from "../infrastructure/git/operations.ts";
 import { ContentReader } from "../infrastructure/storage/content-reader.ts";
 import { FileSystem } from "../infrastructure/storage/operations.ts";
 import { RecordIds } from "../infrastructure/storage/record-ids.ts";
-import { DEFAULT_INIT_CONFIG, DEFAULT_STATUSES } from "../shared/constants/index.ts";
+import { DEFAULT_INIT_CONFIG, DEFAULT_STATUSES, DEVKIT_DATA_VERSION } from "../shared/constants/index.ts";
 
 /** Bind all readers and writers to one project. Replace the entire binding when switching projects. */
 export function openProjectStorage(projectRoot: string, recordsDirectory?: string) {
@@ -14,6 +14,7 @@ export function openProjectStorage(projectRoot: string, recordsDirectory?: strin
 					directory: recordsDirectory,
 					config: {
 						projectName: "Workspace",
+						dataVersion: DEVKIT_DATA_VERSION,
 						statuses: [...DEFAULT_STATUSES],
 						labels: [],
 						dateFormat: "yyyy-mm-dd",

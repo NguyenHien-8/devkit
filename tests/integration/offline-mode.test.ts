@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
 import { GitOperations } from "../../src/infrastructure/git/operations.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 
 describe("Offline Mode Configuration", () => {
 	let tempDir: string;
@@ -23,6 +24,7 @@ describe("Offline Mode Configuration", () => {
 	describe("GitOperations.fetch()", () => {
 		it("should skip fetch when remoteOperations is false", async () => {
 			const config: DevKitConfig = {
+				dataVersion: DEVKIT_DATA_VERSION,
 				projectName: "Test",
 				statuses: ["To Do", "Done"],
 				labels: [],
@@ -60,6 +62,7 @@ describe("Offline Mode Configuration", () => {
 
 		it("should proceed with fetch when remoteOperations is true", async () => {
 			const config: DevKitConfig = {
+				dataVersion: DEVKIT_DATA_VERSION,
 				projectName: "Test",
 				statuses: ["To Do", "Done"],
 				labels: [],
@@ -93,6 +96,7 @@ describe("Offline Mode Configuration", () => {
 
 		it("should handle network errors gracefully", async () => {
 			const config: DevKitConfig = {
+				dataVersion: DEVKIT_DATA_VERSION,
 				projectName: "Test",
 				statuses: ["To Do", "Done"],
 				labels: [],

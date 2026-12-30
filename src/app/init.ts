@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { applyFilesystemOnlyCascade } from "../features/settings/domain/config-schema.ts";
 import { getTaskPrefixError } from "../features/settings/domain/prefix-config.ts";
-import type { DevKitConfig } from "../features/settings/types/settings.ts";
+import type { DevKitConfig, DevKitConfigInput } from "../features/settings/types/settings.ts";
 import { normalizeProjectDevKitDirectory } from "../infrastructure/storage/devkit-directory.ts";
 import { normalizeBrowserHostname } from "../shared/browser-host.ts";
 import { DEFAULT_INIT_CONFIG, DEVKIT_DATA_VERSION } from "../shared/constants/index.ts";
@@ -67,7 +67,7 @@ export async function initializeProject(
 	const hasDefinitionOfDoneOverride = Object.hasOwn(normalizedAdvancedConfig, "definitionOfDone");
 
 	const d = DEFAULT_INIT_CONFIG;
-	const baseConfig: DevKitConfig = {
+	const baseConfig: DevKitConfigInput = {
 		projectName,
 		statuses: ["To Do", "In Progress", "Done"],
 		labels: [],

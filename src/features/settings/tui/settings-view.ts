@@ -1,6 +1,6 @@
 import blessed, { box, list, markdownview } from "neo-neo-bblessed";
 import { isEditorAvailable } from "../../../infrastructure/system/editor.ts";
-import { DEFAULT_INIT_CONFIG } from "../../../shared/constants/index.ts";
+import { DEFAULT_INIT_CONFIG, DEVKIT_DATA_VERSION } from "../../../shared/constants/index.ts";
 import {
 	ActionBar,
 	createInlineActionStrip,
@@ -220,6 +220,7 @@ export async function mountSettingsTab(ctx: ShellTabContext): Promise<MountedTab
 
 	let config: DevKitConfig = (await ctx.core.fs.loadConfig()) ?? {
 		projectName: "DevKit",
+		dataVersion: DEVKIT_DATA_VERSION,
 		statuses: ["To Do", "In Progress", "Done"],
 		labels: [],
 		dateFormat: "yyyy-mm-dd",

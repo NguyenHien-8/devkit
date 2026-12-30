@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Core } from "../../src/app/devkit.ts";
 import type { Decision } from "../../src/features/decisions/types/decisions.ts";
 import type { Document } from "../../src/features/documents/types/documents.ts";
-import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
+import type { DevKitConfigInput } from "../../src/features/settings/types/settings.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import { serializeTask } from "../../src/infrastructure/markdown/serializer.ts";
 import { FileSystem } from "../../src/infrastructure/storage/operations.ts";
@@ -330,7 +330,7 @@ Invalid content`,
 		});
 
 		it("should promote a draft to the configured default status", async () => {
-			const customConfig: DevKitConfig = {
+			const customConfig: DevKitConfigInput = {
 				projectName: "Custom Default Status Project",
 				defaultStatus: "Ready",
 				statuses: ["Ready", "In Progress", "Done"],
@@ -372,7 +372,7 @@ Invalid content`,
 
 		it("should promote draft with custom task prefix", async () => {
 			// Configure custom task prefix
-			const customConfig: DevKitConfig = {
+			const customConfig: DevKitConfigInput = {
 				projectName: "Custom Prefix Project",
 				statuses: ["To Do", "In Progress", "Done"],
 				labels: [],
@@ -444,7 +444,7 @@ Invalid content`,
 	});
 
 	describe("config operations", () => {
-		const sampleConfig: DevKitConfig = {
+		const sampleConfig: DevKitConfigInput = {
 			projectName: "Test Project",
 			defaultAssignee: ["@admin"],
 			defaultStatus: "To Do",
@@ -471,7 +471,7 @@ Invalid content`,
 		});
 
 		it("should handle defaultReporter field", async () => {
-			const cfg: DevKitConfig = {
+			const cfg: DevKitConfigInput = {
 				projectName: "Reporter",
 				defaultReporter: "@author",
 				statuses: ["To Do"],
@@ -838,7 +838,7 @@ Invalid content`,
 		});
 
 		it("should handle config with minimal fields", async () => {
-			const minimalConfig: DevKitConfig = {
+			const minimalConfig: DevKitConfigInput = {
 				projectName: "Minimal Project",
 				statuses: ["To Do", "Done"],
 				labels: [],

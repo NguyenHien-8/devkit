@@ -6,7 +6,7 @@ import { requireTaskId } from "../../features/tasks/domain/task-id.ts";
 import type { AcceptanceCriterion, Task } from "../../features/tasks/types/tasks.ts";
 import { requireStoredDate } from "../../shared/utc-timestamp.ts";
 import { patchFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
-import { parseDecision } from "./parser.ts";
+import { parseDecision, readFieldTimes, readWorkflowHistory } from "./parser.ts";
 import {
 	AcceptanceCriteriaManager,
 	CommentsManager,
@@ -67,7 +67,7 @@ export function serializeTask(task: Task, originalContent = ""): string {
 		reporter: task.reporter || undefined,
 		created_date: requireStoredDate(task.createdDate),
 		updated_date: task.updatedDate ? requireStoredDate(task.updatedDate) : undefined,
-		field_updated_at: task.fieldUpdatedAt,
+		field_updated_at: readFieldTimes(task.fieldUpdatedAt),
 		due_date: task.dueDate || undefined,
 		labels: task.labels,
 		milestone: task.milestone || undefined,
@@ -82,7 +82,7 @@ export function serializeTask(task: Task, originalContent = ""): string {
 		type: task.type || undefined,
 		ordinal: task.ordinal,
 		onStatusChange: task.onStatusChange || undefined,
-		workflow_history: task.workflowHistory?.length ? task.workflowHistory : undefined,
+		workflow_history: readWorkflowHistory(task.workflowHistory),
 	};
 
 	let contentBody = task.rawContent ?? "";

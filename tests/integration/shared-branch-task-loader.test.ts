@@ -6,6 +6,7 @@ import { Core } from "../../src/app/devkit.ts";
 import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import type { GitBranchTip, GitOperations } from "../../src/infrastructure/git/operations.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { pinTimeZone } from "../support/pin-timezone.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 import {
@@ -18,6 +19,7 @@ import {
 pinTimeZone("Asia/Taipei");
 
 const config: DevKitConfig = {
+	dataVersion: DEVKIT_DATA_VERSION,
 	projectName: "Loader test",
 	statuses: ["To Do", "In Progress", "Done"],
 	labels: [],

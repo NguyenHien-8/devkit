@@ -5,7 +5,6 @@ import { $ } from "bun";
 import { DevKitServer } from "../../src/app/api/index.ts";
 import { Core } from "../../src/app/devkit.ts";
 import type { WorkflowHistoryEntry } from "../../src/features/tasks/types/tasks.ts";
-import { formatUtcTimestamp } from "../../src/shared/utc-timestamp.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 import { createUniqueTestDir, initializeFilesystemTestProject, retry, safeCleanup } from "../support/test-utils.ts";
 
@@ -288,15 +287,8 @@ describe("task workflow history", () => {
 			legacy,
 			"---\nid: TASK-1\ntitle: Legacy\nstatus: In Progress\nassignee: []\ncreated_date: '2025-01-02T03:04:00Z'\nlabels: []\ndependencies: []\n---\n\n## Acceptance Criteria\n<!-- AC:BEGIN -->\n- [ ] #1 Old criterion\n<!-- AC:END -->\n",
 		);
-		const readable = formatUtcTimestamp(new Date(Date.now() - 60_000));
-		await Bun.write(
-			join(core.fs.tasksDir, "task-2 - Unreadable.md"),
-			`---\nid: TASK-2\ntitle: Unreadable\nstatus: To Do\nworkflow_history:\n  - at: someday\n    status: Done\n  - at: '${readable}'\n    status: To Do\n---\n`,
-		);
 
 		expect((await core.getTask("1"))?.workflowHistory).toBeUndefined();
-		expect((await core.getTask("2"))?.workflowHistory).toEqual([{ at: readable, status: "To Do" }]);
-
 		await core.updateTaskFromInput("1", { title: "Legacy renamed" }, false);
 		expect(await Bun.file(join(core.fs.tasksDir, "task-1 - Legacy-renamed.md")).text()).not.toContain(
 			"workflow_history",
@@ -305,6 +297,40 @@ describe("task workflow history", () => {
 		await core.updateTaskFromInput("1", { status: "Done", checkAcceptanceCriteria: [1] }, false);
 		expect(changes(await savedHistory("1"))).toEqual([{ from: "In Progress", status: "Done", checked: { ac: [1] } }]);
 	});
+
+	for (const [key, history] of [
+		["field_updated_at.status", "field_updated_at: {content: 2026-01-01T00:00:00Z, status: '2026-01-01 10:00'}"],
+		[
+			"workflow_history[0].at",
+			"workflow_history:\n  - at: someday\n    status: Done\n  - at: 2026-01-01T00:00:00Z\n    status: To Do",
+		],
+	] as const) {
+		it(`refuses edits with invalid ${key} and preserves the original bytes`, async () => {
+			const path = join(core.fs.tasksDir, "task-2 - History.md");
+			const original = new TextEncoder().encode(
+				`\uFEFF---\nid: TASK-2\ntitle: History\nstatus: To Do\n${history}\n---\nBody\n`.replaceAll("\n", "\r\n"),
+			);
+			await Bun.write(path, original);
+			await expect(
+				core.fs.saveTask({
+					id: "TASK-2",
+					filePath: path,
+					title: "History",
+					status: "Done",
+					assignee: [],
+					labels: [],
+					dependencies: [],
+					createdDate: "2026-01-01",
+				}),
+			).rejects.toThrow(key);
+			expect(await Bun.file(path).bytes()).toEqual(original);
+			await expect(core.updateTaskFromInput("2", { status: "Done" }, false)).rejects.toThrow(key);
+			expect(await Bun.file(path).bytes()).toEqual(original);
+			await expect(runCli("task", "edit", "2", "-t", "Renamed")).rejects.toThrow(key);
+			expect(await Bun.file(path).bytes()).toEqual(original);
+			expect(await Bun.file(join(core.fs.tasksDir, "task-2 - Renamed.md")).exists()).toBe(false);
+		});
+	}
 
 	it("records changes saved from the terminal editor where an ordinary save keeps the history", async () => {
 		const id = await createChecklistTask("Edited in the editor", ["One", "Two"], []);

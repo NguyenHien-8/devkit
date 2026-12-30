@@ -1,6 +1,6 @@
 import type { C4Kind } from '../model/types.ts'
 
-/** The version a new bundle declares. Groma reads a bundle whatever version its index declares. */
+/** The only OKF version accepted and written in a bundle index. */
 export const OKF_VERSION = '0.3'
 export const GROMA_PROJECT_TYPE = 'Groma Project'
 export const GROMA_PROFILE = 'architecture'

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveDevKitDirectory } from "../../src/infrastructure/storage/devkit-directory.ts";
 import { FileSystem } from "../../src/infrastructure/storage/operations.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 
 describe("resolveDevKitDirectory", () => {
 	let testDir: string;
@@ -17,10 +18,8 @@ describe("resolveDevKitDirectory", () => {
 		await rm(testDir, { recursive: true, force: true });
 	});
 
-	it.each([
-		["current", "v2.2.0"],
-		["planning/data", "v2.2.0"],
-	])("preserves DevKit settings and custom keys (%s)", async (folder, version) => {
+	it.each(["current", "planning/data"])("preserves DevKit settings and custom keys (%s)", async (folder) => {
+		const version = DEVKIT_DATA_VERSION;
 		const path = join(testDir, "devkit.config.yml");
 		const settings = [
 			"project_name: Example",

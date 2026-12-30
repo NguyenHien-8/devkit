@@ -1,3 +1,5 @@
+import type { DEVKIT_DATA_VERSION } from "../../../shared/constants/index.ts";
+
 /**
  * Configuration for ID prefixes used in task files.
  * Allows customization of task prefix (e.g., "JIRA-", "issue-", "bug-").
@@ -11,7 +13,7 @@ export interface PrefixConfig {
 export interface DevKitConfig {
 	projectName: string;
 	/** Set on every persisted project or workspace config. */
-	dataVersion?: string;
+	dataVersion: typeof DEVKIT_DATA_VERSION;
 	/** Assignees applied to new tasks when none are provided. Empty or unset means no default. */
 	defaultAssignee?: string[];
 	defaultReporter?: string;
@@ -53,3 +55,6 @@ export interface DevKitConfig {
 	/** ID prefix configuration for tasks and drafts. Defaults to { task: "task", draft: "draft" } */
 	prefixes?: PrefixConfig;
 }
+
+/** A new configuration can omit the version until storage applies its default. */
+export type DevKitConfigInput = Omit<DevKitConfig, "dataVersion"> & { dataVersion?: typeof DEVKIT_DATA_VERSION };

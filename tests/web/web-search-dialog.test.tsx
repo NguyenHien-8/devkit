@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, type Mock, mock, spyOn } from "bun:test";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { JSDOM } from "jsdom";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -367,7 +368,7 @@ describe("search dialog", () => {
 			<BrowserAccessProvider
 				snapshot={{
 					version: "1.0.0",
-					config: { projectName: "Export", statuses: STATUSES, labels: [], dateFormat: "yyyy-mm-dd" },
+					config: { dataVersion: DEVKIT_DATA_VERSION, projectName: "Export", statuses: STATUSES, labels: [], dateFormat: "yyyy-mm-dd" },
 					tasks: [loginBug, loginCopy],
 					docs: [guide],
 					decisions: [oauth],

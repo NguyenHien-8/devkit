@@ -65,12 +65,29 @@ function isStructuredDependency(value: unknown): boolean {
 	return Array.isArray(value) || Object.prototype.toString.call(value) === "[object Object]";
 }
 
-function readFieldTimes(value: unknown): TaskFieldTimes | undefined {
-	if (!value || typeof value !== "object" || Array.isArray(value)) return;
+export class TaskHistoryParseError extends Error {
+	constructor(path: string, expected: string) {
+		super(`Invalid ${path}: expected ${expected}.`);
+		this.name = "TaskHistoryParseError";
+	}
+}
+
+function historyInstant(value: unknown, path: string): Date {
+	const time = typeof value === "string" && value.endsWith("Z") && parseStoredUtcDate(value);
+	if (!time) throw new TaskHistoryParseError(path, "a UTC timestamp ending in Z");
+	return time;
+}
+
+export function readFieldTimes(value: unknown): TaskFieldTimes | undefined {
+	if (value === undefined) return;
+	if (!value || typeof value !== "object" || Array.isArray(value))
+		throw new TaskHistoryParseError("field_updated_at", "a mapping of fields to UTC timestamps");
 	const times: TaskFieldTimes = {};
-	for (const field of TASK_FIELDS) {
-		const time = parseStoredUtcDate(normalizeDate((value as Record<string, unknown>)[field]));
-		if (time) times[field] = time.toISOString();
+	for (const [key, time] of Object.entries(value)) {
+		const field = TASK_FIELDS.find((name) => name === key);
+		const path = `field_updated_at.${key}`;
+		if (!field) throw new TaskHistoryParseError(path, `one of ${TASK_FIELDS.join(", ")}`);
+		times[field] = historyInstant(time, path).toISOString();
 	}
 	return Object.keys(times).length ? times : undefined;
 }
@@ -88,16 +105,18 @@ function readItemNumbers(value: unknown): ChecklistItemNumbers | undefined {
 	return numbers.ac || numbers.dod ? numbers : undefined;
 }
 
-/** Keep each readable entry, as field_updated_at does. Entries are rebuilt in one key order. */
-function readWorkflowHistory(value: unknown): WorkflowHistoryEntry[] | undefined {
-	if (!Array.isArray(value)) return;
+/** Rebuild entries in a stable key order for cross-branch comparisons. */
+export function readWorkflowHistory(value: unknown): WorkflowHistoryEntry[] | undefined {
+	if (value === undefined) return;
+	if (!Array.isArray(value)) throw new TaskHistoryParseError("workflow_history", "a list of changes");
 	const entries: WorkflowHistoryEntry[] = [];
-	for (const item of value) {
-		if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+	for (const [index, item] of value.entries()) {
+		const path = `workflow_history[${index}]`;
+		if (!item || typeof item !== "object" || Array.isArray(item))
+			throw new TaskHistoryParseError(path, "a change with a UTC timestamp");
 		const fields = item as Record<string, unknown>;
-		const at = parseStoredUtcDate(String(fields.at ?? ""));
-		if (!at) continue;
-		const entry: WorkflowHistoryEntry = { at: formatUtcTimestamp(at) };
+		const at = historyInstant(fields.at, `${path}.at`);
+		const entry: WorkflowHistoryEntry = { at: at.getUTCMilliseconds() ? at.toISOString() : formatUtcTimestamp(at) };
 		if (typeof fields.author === "string" && fields.author.trim()) entry.author = fields.author.trim();
 		if (typeof fields.from === "string") entry.from = fields.from;
 		if (typeof fields.status === "string") entry.status = fields.status;
@@ -105,7 +124,9 @@ function readWorkflowHistory(value: unknown): WorkflowHistoryEntry[] | undefined
 		if (checked) entry.checked = checked;
 		const unchecked = readItemNumbers(fields.unchecked);
 		if (unchecked) entry.unchecked = unchecked;
-		if (entry.status !== undefined || checked || unchecked) entries.push(entry);
+		if (entry.status === undefined && !checked && !unchecked)
+			throw new TaskHistoryParseError(path, "a status or checklist change");
+		entries.push(entry);
 	}
 	return entries.length ? entries : undefined;
 }

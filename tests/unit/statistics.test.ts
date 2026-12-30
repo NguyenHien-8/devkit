@@ -8,6 +8,7 @@ import {
 	formatDurationHoursOrDays,
 } from "../../src/features/statistics/domain/statistics.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { formatUtcTimestamp } from "../../src/shared/utc-timestamp.ts";
 import { ApiClient } from "../../src/shared/web/lib/api.ts";
 import { pinTimeZone } from "../support/pin-timezone.ts";
@@ -240,7 +241,13 @@ describe("computeProjectStatistics baseline counts & health", () => {
 			{},
 			{
 				version: "test",
-				config: { projectName: "Storefront", statuses, labels: [], dateFormat: "yyyy-mm-dd" },
+				config: {
+					dataVersion: DEVKIT_DATA_VERSION,
+					projectName: "Storefront",
+					statuses,
+					labels: [],
+					dateFormat: "yyyy-mm-dd",
+				},
 				milestones: [{ id: "m-1", title: "Checkout", description: "", rawContent: "" }],
 				tasks: [
 					createTask({ id: "TASK-1", milestone: "m-1", dependencies: ["TASK-8"] }),

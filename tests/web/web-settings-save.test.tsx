@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, jest } from "bun:test";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { JSDOM } from "jsdom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -40,6 +41,7 @@ afterEach(() => {
 });
 
 const config: DevKitConfig = {
+	dataVersion: DEVKIT_DATA_VERSION,
 	projectName: "Settings test",
 	statuses: ["To Do", "Done"],
 	labels: [],

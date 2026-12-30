@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
-import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
+import type { DevKitConfigInput } from "../../src/features/settings/types/settings.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import { createUniqueTestDir, initializeTestProject, safeCleanup } from "../support/test-utils.ts";
 
@@ -35,7 +35,7 @@ describe("Auto-commit configuration", () => {
 		});
 
 		it("defaults autoCommit to false when omitted from config", async () => {
-			const minimalConfig: DevKitConfig = {
+			const minimalConfig: DevKitConfigInput = {
 				projectName: "Test Project",
 				statuses: ["To Do", "Done"],
 				labels: [],

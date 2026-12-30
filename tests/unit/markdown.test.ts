@@ -17,18 +17,42 @@ describe("Markdown Parser", () => {
 		}
 		expect(parseTask("---\nid: ENG-1.02\ncreated_date: 2026-01-01T01:30:00Z\n---\n").id).toBe("ENG-1.02");
 	});
-	it("reads only explicit UTC instants in field timestamps and workflow history", () => {
-		for (const time of ["2026-01-02T03:04:05", "'2026-01-02T03:04:05'"]) {
-			const task = parseTask(`---
-id: TASK-1
-field_updated_at: {status: ${time}, content: 2026-01-02T03:04:05Z}
-workflow_history:
-  - {at: ${time}, status: Wrong}
-  - {at: 2026-01-02T03:04:05Z, status: Done}
----`);
-			expect(task.fieldUpdatedAt).toEqual({ content: "2026-01-02T03:04:05.000Z" });
-			expect(task.workflowHistory).toEqual([{ at: "2026-01-02T03:04:05Z", status: "Done" }]);
+	it("requires explicit UTC instants throughout task history", () => {
+		const stamp = "2026-01-02T03:04:05Z";
+		const task = (field: string) => parseTask(`---\nid: TASK-1\n${field}\n---`);
+		for (const time of [
+			"2026-01-02T03:04:05",
+			"'2026-01-02T03:04:05'",
+			"2026-01-02",
+			"2026-02-30T03:04:05Z",
+			"null",
+			"[]",
+		]) {
+			expect(() => task(`field_updated_at: {content: ${stamp}, status: ${time}}`)).toThrow("field_updated_at.status");
+			expect(() => task(`workflow_history: [{at: ${stamp}, status: Done}, {at: ${time}, status: Wrong}]`)).toThrow(
+				"workflow_history[1].at",
+			);
 		}
+		expect(() => task("workflow_history: [{status: Done}]")).toThrow("workflow_history[0].at");
+		expect(() => task("workflow_history: [null]")).toThrow("workflow_history[0]");
+		expect(() => task("workflow_history: {}")).toThrow("workflow_history");
+		expect(() => task("field_updated_at: []")).toThrow("field_updated_at");
+		expect(() => task("field_updated_at: 2026-01-01")).toThrow("field_updated_at");
+		expect(() => task("field_updated_at: {title: invalid}")).toThrow("field_updated_at.title");
+		expect(() => task(`workflow_history: [{at: ${stamp}}]`)).toThrow("workflow_history[0]");
+		const valid = task(`field_updated_at: {content: ${stamp}}\nworkflow_history: [{at: ${stamp}, status: Done}]`);
+		expect(valid.fieldUpdatedAt).toEqual({ content: "2026-01-02T03:04:05.000Z" });
+		expect(valid.workflowHistory).toEqual([{ at: stamp, status: "Done" }]);
+		expect(() => serializeTask({ ...valid, fieldUpdatedAt: { status: "2026-01-01" } })).toThrow(
+			"field_updated_at.status",
+		);
+		expect(() => serializeTask({ ...valid, workflowHistory: [{ at: "invalid", status: "Done" }] })).toThrow(
+			"workflow_history[0].at",
+		);
+		expect(parseTask(serializeTask(valid)).workflowHistory).toEqual(valid.workflowHistory);
+		const precise = "2026-01-02T03:04:05.123Z";
+		const edited = task(`workflow_history: [{at: ${precise}, status: Done}]`);
+		expect(parseTask(serializeTask(edited)).workflowHistory?.[0]?.at).toBe(precise);
 	});
 
 	it("preserves owned timestamp scalars without changing opaque YAML dates", () => {

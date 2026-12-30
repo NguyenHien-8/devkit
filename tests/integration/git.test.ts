@@ -5,8 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
 import { GitOperations, isGitRepository, withoutUrlCredentials } from "../../src/infrastructure/git/operations.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 
 const TEST_CONFIG = {
+	dataVersion: DEVKIT_DATA_VERSION,
 	projectName: "Git operations",
 	statuses: [],
 	labels: [],

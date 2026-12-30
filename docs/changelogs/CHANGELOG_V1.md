@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- Task edits now stop and identify the invalid timestamp in `field_updated_at` or `workflow_history` before any history can be lost.
 - The Browser keeps the Architecture map connected during long initial scans, including when opening a workspace project or a linked project.
 - The Go scanner assigns files to their nearest module even when a nested module has a single-letter directory name.
 - Browser architecture maps enforce project access for linked and nested maps, source watchers, writes and scanner plugins.
