@@ -9,7 +9,7 @@ export interface PublishedScanner {
   groma?: { scanner?: { id?: string; entry?: string; discovery?: { compatibility?: { groma?: string } } } }
 }
 
-function supports(values: string[] | undefined, current: string): boolean {
+export function supports(values: string[] | undefined, current: string): boolean {
   if (!values) return true
   return !values.includes(`!${current}`)
     && (values.includes(current) || values.includes('any') || values.every(value => value.startsWith('!')))

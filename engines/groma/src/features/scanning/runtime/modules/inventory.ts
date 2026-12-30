@@ -1,3 +1,7 @@
+import path from 'node:path'
+import { stat } from 'node:fs/promises'
+import engine from '../../../../../package.json'
+import { officialScannerCatalog } from './official-catalog.ts'
 import { publishedScannerSource } from './published.ts'
 import { isNpmPackageName } from './package-name.ts'
 import {
@@ -48,6 +52,7 @@ export interface ScannerInstallOptions extends ScannerResolutionOptions {
    * `.npmrc` still wins for that scope, so this does not isolate a run from the user's npm settings. Only tests set it.
    */
   registry?: string
+  scannerDirectory?: string
 }
 
 function cacheRoot(options: ScannerResolutionOptions): string {
@@ -98,20 +103,45 @@ export async function scannerInventory(
   return configured.map(({ id, source, status }) => ({ id, source, status }))
 }
 
+// Only unversioned catalog names opt into host packages. Never search the project being scanned.
+async function installationSource(root: string, name: string, options: ScannerInstallOptions) {
+  if (!isNpmPackageName(name)) return parseScannerSource(root, name)
+  const official = officialScannerCatalog.find(item => item.package === name)
+  if (official) {
+    const directory = options.scannerDirectory || process.env.DEVKIT_SCANNER_DIR || (Bun.embeddedFiles.length > 0
+      ? path.join(path.dirname(process.execPath), 'devkit-scanners')
+      : path.resolve(import.meta.dir, '../../../../../plugins/dist'))
+    if (!path.isAbsolute(directory)) throw new Error('DEVKIT_SCANNER_DIR must be an absolute path')
+    const location = path.join(directory, official.id)
+    const present = await stat(location).catch(error => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    if (present) return parseScannerSource(root, location)
+  }
+  return parseScannerSource(root, await publishedScannerSource(name, options.registry, options.signal))
+}
+
 export async function addScanner(
   repositoryRoot: string,
   input: string,
   options: ScannerInstallOptions = {},
 ): Promise<ScannerInventoryItem> {
-  const selected = input.trim()
-  const source = parseScannerSource(repositoryRoot, isNpmPackageName(selected)
-    ? await publishedScannerSource(selected, options.registry) : selected)
+  const name = input.trim()
+  const source = await installationSource(repositoryRoot, name, options)
   const config = await readGromaConfig(repositoryRoot)
   const configured = config.scanners
   if (configured.some(scanner => scanner.source === source.source)) {
     throw new Error(`scanner source is already configured: ${source.source}`)
   }
-  const installed = await installScannerPackage(source, cacheRoot(options), options.registry)
+  const installed = await installScannerPackage(source, cacheRoot(options), options.registry, options.signal)
+  if (source.kind === 'local' && isNpmPackageName(name)) {
+    const pkg = installed.package
+    const official = officialScannerCatalog.find(item => item.package === name)
+    const required = pkg.discovery?.compatibility?.groma
+    if (pkg.name !== name || pkg.id !== official?.id || (required && !Bun.semver.satisfies(engine.version, required))) {
+      throw new Error(`Invalid or incompatible DevKit scanner at ${source.packageRoot}. Rebuild the package for this host.`)
+    }
+  }
   const resolved = installed.package
   // The package's include globs and default exclusions become this project's lists, which people then edit.
   const scanner = { id: resolved.id, source: installed.source, include: resolved.include,

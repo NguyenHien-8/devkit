@@ -84,6 +84,23 @@ can download packages. Background updates require `"automaticUpdates": true`
 in the project configuration and apply only to installed npm scanners.
 A scanner installed from a local directory continues to use that directory.
 
+For an unversioned official name such as `@groma/scanner-php`, setup, the Browser
+and the CLI first look for `php/package.json` under the absolute directory
+`DEVKIT_SCANNER_DIR`. The default is `engines/groma/plugins/dist` in a source
+checkout or `devkit-scanners` beside the executable. Use only a trusted directory.
+Build a host package with `bun run --cwd engines/groma/plugins build php`.
+A missing package falls back to the configured npm registry. An incompatible or
+incomplete package must be repaired or removed first. The selected local path is
+saved in the project configuration. Other machines need access to that path or
+must select their own installation. An explicit `package@version` still selects npm.
+Git refs, custom directories and existing pins keep their configured source.
+
+Remote installs use a shared cache keyed by exact source and host platform.
+A per-package lock serializes publication. Installation, entry checks and runtime
+asset hashing finish in a staging directory before the package becomes visible.
+A failed upgrade leaves the previous version available. Integrity checks detect
+local changes to recorded files. They do not authenticate a publisher.
+
 ## Fresh checkouts
 
 Each official scanner carries the tools needed for its supported source scan.

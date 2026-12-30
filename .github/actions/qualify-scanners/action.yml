@@ -1,0 +1,90 @@
+name: Qualify architecture scanners
+description: Verify selected host workers and scan fixture checkouts with the standalone executable
+inputs:
+  binary:
+    required: true
+    description: Path to the native DevKit binary
+  base:
+    description: Commit before the changes, omitted for full release qualification
+    required: false
+runs:
+  using: composite
+  steps:
+    - id: plan
+      shell: bash
+      env:
+        SCANNER_BASE: ${{ inputs.base }}
+      run: bun scripts/architecture/qualify-scanners.ts --plan
+    - name: Install isolated scanner dependencies
+      if: steps.plan.outputs.ids != ''
+      shell: bash
+      run: |
+        bun install --cwd engines/groma/plugins --cafile "$SSL_CERT_FILE" --ignore-scripts --frozen-lockfile --linker=isolated
+        bun run --cwd engines/groma/plugins typecheck
+    - name: Verify Windows ARM64 JDK
+      if: runner.os == 'Windows' && runner.arch == 'ARM64' && (contains(fromJSON(steps.plan.outputs.list), 'java') || contains(fromJSON(steps.plan.outputs.list), 'scala') || contains(fromJSON(steps.plan.outputs.list), 'kotlin') || contains(fromJSON(steps.plan.outputs.list), 'cobol'))
+      id: jdk
+      shell: bash
+      run: |
+        file="$RUNNER_TEMP/microsoft-jdk-25.0.4.1-windows-aarch64.zip"
+        curl --fail --location --proto '=https' --proto-redir '=https' --output "$file" https://aka.ms/download-jdk/microsoft-jdk-25.0.4.1-windows-aarch64.zip
+        echo "7118ce03f24d4460c5d4ccaae03a2c695a83cd3e48686fe9bbf3b34166dce588  $file" | sha256sum --check
+        echo "archive=$file" >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-java@v6.1.0
+      if: contains(fromJSON(steps.plan.outputs.list), 'java') || contains(fromJSON(steps.plan.outputs.list), 'scala') || contains(fromJSON(steps.plan.outputs.list), 'kotlin') || contains(fromJSON(steps.plan.outputs.list), 'cobol')
+      with:
+        distribution: ${{ steps.jdk.outputs.archive && 'jdkfile' || 'zulu' }}
+        jdk-file: ${{ steps.jdk.outputs.archive }}
+        java-version: ${{ steps.jdk.outputs.archive && '25.0.4.1' || '27' }}
+    - uses: actions/setup-go@v7.0.0
+      if: contains(fromJSON(steps.plan.outputs.list), 'go')
+      with:
+        go-version-file: engines/groma/plugins/scanners/go/worker/go.mod
+        cache-dependency-path: engines/groma/plugins/scanners/go/worker/go.sum
+    - uses: actions/setup-dotnet@v6.0.0
+      if: contains(fromJSON(steps.plan.outputs.list), 'csharp')
+      with:
+        dotnet-version: '10.0.402'
+    - shell: bash
+      if: contains(fromJSON(steps.plan.outputs.list), 'csharp')
+      run: dotnet restore engines/groma/plugins/scanners/csharp/dotnet/Groma.CSharpScanner.csproj --locked-mode
+    - uses: SwiftyLab/setup-swift@d60245579ea3836a3f2fa65ebbe1e8891d577c76
+      if: runner.os != 'Windows' && contains(fromJSON(steps.plan.outputs.list), 'swift')
+      with:
+        swift-version: '6.4.1'
+    - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f
+      if: runner.os == 'Windows' && contains(fromJSON(steps.plan.outputs.list), 'swift')
+      with:
+        swift-version: swift-6.4.1-release
+        swift-build: 6.4.1-RELEASE
+        build_arch: ${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}
+    - shell: bash
+      if: runner.os == 'macOS' && contains(fromJSON(steps.plan.outputs.list), 'swift')
+      run: echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
+    - shell: bash
+      if: runner.os == 'Linux' && contains(fromJSON(steps.plan.outputs.list), 'swift')
+      run: sudo apt-get update && sudo apt-get install -y patchelf
+    - uses: dart-lang/setup-dart@v1.8.1
+      if: contains(fromJSON(steps.plan.outputs.list), 'dart')
+      with:
+        sdk: '3.14.5'
+        problem-matcher: false
+    - uses: actions/cache@v6.1.0
+      if: contains(fromJSON(steps.plan.outputs.list), 'rust')
+      with:
+        path: engines/groma/plugins/scanners/rust/native/target
+        key: scanner-rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-${{ hashFiles('engines/groma/plugins/scanners/rust/native/**') }}
+    - shell: bash
+      if: contains(fromJSON(steps.plan.outputs.list), 'rust')
+      run: rustup toolchain install 1.99.1 --profile minimal
+    - name: Test packages, native workers and standalone resolution
+      if: steps.plan.outputs.ids != ''
+      shell: bash
+      env:
+        DEVKIT_TEST_SKIP_DOM_PRELOAD: '1'
+        RUSTUP_TOOLCHAIN: 1.99.1
+        BINARY: ${{ inputs.binary }}
+        IDS: ${{ steps.plan.outputs.ids }}
+      run: |
+        read -r -a scanners <<< "$IDS"
+        bun scripts/architecture/qualify-scanners.ts "$BINARY" "${scanners[@]}"

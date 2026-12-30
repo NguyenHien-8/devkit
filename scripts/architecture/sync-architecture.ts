@@ -11,41 +11,45 @@ const args = process.argv.slice(2);
 const reference = args.find((arg) => !arg.startsWith("--"));
 if (!reference) throw new Error("Specify a local reference checkout for this optional comparison");
 const checkout = resolve(reference);
-const base = execFileSync("git", ["-C", checkout, "rev-parse", "--verify", "HEAD^{commit}"], {
-	encoding: "utf8",
-}).trim();
+const base = pin.revision;
 const revision = args.find((arg) => arg.startsWith("--revision="))?.slice(11) ?? base;
-if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error("Expected a full commit SHA");
+if (![base, revision].every((value) => /^[a-f0-9]{40}$/.test(value))) throw new Error("Expected a full commit SHA");
 const at = (ref: string, file: string) =>
 	execFileSync("git", ["-C", checkout, "show", `${ref}:${file}`], { encoding: "utf8" }).replaceAll("\r\n", "\n");
+const added = new Set<string>();
+const obsolete = new Set<string>();
+function destination(file: string) {
+	if (file.startsWith("patches/")) return `plugins/${file}`;
+	if (file.startsWith("test-bun/") && pin.tests.includes(file.slice(9, -8)))
+		return file.replace("test-bun/", "tests/upstream/");
+	return file;
+}
+
 if (revision !== base) {
-	const changes = execFileSync(
-		"git",
-		[
-			"-C",
-			checkout,
-			"diff",
-			"--stat",
-			base,
-			revision,
-			"--",
-			"src",
-			"packages",
-			"test",
-			"test-bun",
-			"plugins/scanners",
-			"scripts",
-			"docs/scanners",
-		],
-		{ encoding: "utf8" },
-	);
-	console.log("Review upstream changes before integrating runtime and adapter code", changes);
+	const changes = execFileSync("git", ["-C", checkout, "diff", "--name-status", "-z", "-M", base, revision], {
+		encoding: "utf8",
+	}).split("\0");
+	for (let index = 0; index < changes.length - 1; ) {
+		const status = changes[index++];
+		const file = changes[index++];
+		if (!status || !file) throw new Error("Incomplete reference diff");
+		const next = status.startsWith("R") ? changes[index++] : undefined;
+		console.log(status, file, next ?? "");
+		if (status === "A" || next) added.add(destination(next ?? file));
+		if (status === "D" || next) obsolete.add(destination(file));
+	}
 }
 const target = "engines/groma/";
 if (!identical(readFileSync(`${target}LICENSE`), readFileSync("LICENSE")))
 	throw new Error("The engine license must match the DevKit license");
 const updates = new Map<string, Buffer>();
 const write = args.includes("--write");
+for (const file of obsolete) {
+	if (!existsSync(target + file)) continue;
+	console.error("Review removed or renamed reference file still present locally:", target + file);
+	process.exitCode = 1;
+}
+if (write && process.exitCode) throw new Error("Resolve obsolete files manually before writing");
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
 function identical(a: Buffer, b: Buffer) {
@@ -58,8 +62,18 @@ function sync(path: string, content: (ref: string) => string | Buffer) {
 	const current = existsSync(path) ? readFileSync(path) : undefined;
 	const next = Buffer.from(content(revision));
 	if (current && identical(current, next)) return;
-	if (write && current && !identical(current, Buffer.from(content(base))))
-		throw new Error(`Review local edits before updating ${path}`);
+	const isNew = added.has(path.slice(target.length));
+	const baseline = isNew ? undefined : Buffer.from(content(base));
+	const localChange = current ? !baseline || !identical(current, baseline) : !!baseline;
+	if (localChange) {
+		if (baseline && identical(baseline, next)) {
+			console.log("DevKit adaptation:", path);
+			if (!write) process.exitCode = 1;
+			return;
+		}
+		console.error("Three-way conflict:", path);
+		if (write) throw new Error(`Review local edits before updating ${path}`);
+	}
 	updates.set(path, next);
 }
 
@@ -145,7 +159,7 @@ for (const { id, file } of entries) {
 			throw new Error("Review the license change in the reference checkout");
 		continue;
 	}
-	const dest = file.startsWith("patches/") ? `plugins/${file}` : file;
+	const dest = destination(file);
 	const next = adapt(file, bytes);
 	sync(target + dest, (ref) =>
 		ref === revision

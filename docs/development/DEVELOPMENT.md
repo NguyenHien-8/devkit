@@ -177,9 +177,15 @@ From the target project run `devkit architecture plugin add /absolute/path/to/en
 then `devkit architecture scanner check` and `devkit architecture scan`.
 Keep local package directories available. Only install trusted code.
 See the [scanner inventory and limitations](../architecture/scanners/index.md).
-The `scanners` job in [CI](../../.github/workflows/ci.yml) lists the native toolchains,
-builds all host packages with `build --all`, runs the .NET tests and sets the package paths
-for `bun run --cwd engines/groma/plugins test`. No sibling checkout is used.
+The [scanner qualification action](../../.github/actions/qualify-scanners/action.yml)
+uses the six native executable jobs. CI selects changed packages from the Git diff.
+Shared scanner code and SDK changes select all affected hosts. Release verification
+selects every supported package, including native workers, on each host. Swift
+excludes Intel macOS. Linux x64 runs the full scanner suite for a complete selection.
+To repeat a host check with the required toolchains installed, run
+`bun scripts/architecture/qualify-scanners.ts dist/devkit php javascript`
+(use `dist/devkit.exe` on Windows). It builds and tests those packages, adds them
+by name and scans fresh fixtures with the compiled binary.
 
 ### Independent maintenance
 
@@ -199,10 +205,21 @@ Check source ownership, authored relationships and scan failures before
 running the full CI profile and compiled smoke tests.
 
 For optional scanner comparisons, `bun scripts/architecture/sync-architecture.ts <reference-checkout>`
-reads the committed files at that checkout's HEAD. Use `--revision=<full-commit-sha>`
-to preview another commit against that base. The script checks local changes
-against the base before applying `--write`. It records no checkout URL or commit.
-Builds and automated tests use only the DevKit checkout.
+reads the maintenance `revision` in [upstream.json](../../scripts/architecture/upstream.json).
+Use `--revision=<full-commit-sha>` to preview a target. Review the Git changes,
+including removals and renames, then compare local adaptations with the base and
+target. `--write` only applies reviewed mappings and stops on conflicts. Resolve
+obsolete files and changes to reorganized engine modules manually.
+
+Build the selected local packages first. On a trusted reference only, run
+`bun scripts/architecture/compare-scanners.ts <reference-checkout> php javascript`.
+Use the same optional `--revision` to test a candidate. This runs code from a temporary
+Git archive using installed dependencies. It compares fixture selection, observations,
+ownership, operations, call evidence, relationships, OKF models, partial refreshes,
+curation and Git comparisons. A pass covers only the selected fixtures.
+Advance the single maintenance revision manually after reviewing changes, resolving
+differences and passing affected regression and package checks. Neither command
+advances the pin. Normal builds and CI need only the DevKit checkout.
 
 ## Repository and data boundaries
 

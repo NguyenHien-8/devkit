@@ -23,7 +23,7 @@ export interface ScannerRecommendation {
   installSource?: string
 }
 
-/** Detection offers a package; the registry selects an actual release at install time. */
+/** Keep the logical name until the installer selects a DevKit host package or a registry release. */
 export function recommendScanners(
   findings: TechnologyFinding[],
   inventory: ScannerInventoryItem[],

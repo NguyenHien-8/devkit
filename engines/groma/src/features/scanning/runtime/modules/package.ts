@@ -1,9 +1,12 @@
+import lockfile from 'proper-lockfile'
+import { containedFile, csharpRuntime, packageAssets, publishDirectory, verifyAssets } from './package-assets.ts'
+import { supports } from './published.ts'
 import { gitEnvironment } from '../../../../infrastructure/git-environment.ts'
 import { requireObject as object } from '@groma/scanner'
 import { parseScannerDiscovery, type ScannerDiscoveryMetadata } from '@groma/scanner'
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
-import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { exactVersion, stringArray } from '../../../../infrastructure/config.ts'
 import { installDependencies } from './package-manager.ts'
@@ -94,10 +97,6 @@ function installDirectory(cacheRoot: string, source: string): string {
   return path.join(cacheRoot, key)
 }
 
-function npmPackageRoot(cacheRoot: string, source: NpmScannerSource): string {
-  return path.join(installDirectory(cacheRoot, source.source), 'node_modules', ...source.name.split('/'))
-}
-
 async function scannerEntry(packageRoot: string, value: unknown): Promise<string | undefined> {
   if (typeof value !== 'string' || !value.startsWith('./')) {
     throw new Error('scanner package.json groma.scanner.entry must be a relative ./path')
@@ -108,6 +107,7 @@ async function scannerEntry(packageRoot: string, value: unknown): Promise<string
     throw new Error('scanner package.json entry must stay inside its package')
   }
   try {
+    await containedFile(packageRoot, entry)
     if (!(await stat(entry)).isFile()) {
       throw new Error(`scanner package entry must be a file: ${value}`)
     }
@@ -138,6 +138,13 @@ async function scannerPackage(packageRoot: string): Promise<ResolvedScannerPacka
     throw error
   }
   const manifest = object(JSON.parse(source), 'scanner package.json')
+  if (!supports(manifest.os as string[] | undefined, process.platform) || !supports(manifest.cpu as string[] | undefined, process.arch)) {
+    throw new Error(`scanner does not support ${process.platform}/${process.arch}`)
+  }
+  if (manifest.devkitAssets) await verifyAssets(packageRoot, object(manifest.devkitAssets, 'scanner assets') as Record<string, string>)
+  if (manifest.name === '@groma/scanner-csharp' && manifest.devkitRuntime) {
+    await verifyAssets(csharpRuntime(packageRoot), object(manifest.devkitRuntime, 'scanner runtime') as Record<string, string>)
+  }
   const groma = object(manifest.groma, 'scanner package.json groma')
   const scanner = object(groma.scanner, 'scanner package.json groma.scanner')
   if (Object.keys(scanner).some(field => !['id', 'entry', 'discovery', 'include', 'exclude'].includes(field))) {
@@ -165,42 +172,6 @@ async function scannerPackage(packageRoot: string): Promise<ResolvedScannerPacka
   }
 }
 
-export async function resolveScannerPackage(
-  source: ScannerSource,
-  cacheRoot = defaultScannerCacheRoot(),
-): Promise<ResolvedScannerPackage | undefined> {
-  const packageRoot = source.kind === 'local'
-    ? source.packageRoot
-    : source.kind === 'git'
-      ? installDirectory(cacheRoot, source.source)
-      : npmPackageRoot(cacheRoot, source)
-  const resolved = await scannerPackage(packageRoot)
-  if (resolved !== undefined && source.kind === 'npm') {
-    if (resolved.name !== source.name || resolved.version !== source.version) {
-      throw new Error(`installed scanner does not match ${source.source}`)
-    }
-  }
-  return resolved
-}
-
-async function installNpmScanner(
-  source: NpmScannerSource,
-  cacheRoot = defaultScannerCacheRoot(),
-  registry?: string,
-  signal?: AbortSignal,
-): Promise<ResolvedScannerPackage> {
-  const directory = installDirectory(cacheRoot, source.source)
-  await mkdir(directory, { recursive: true })
-  await writeFile(path.join(directory, 'package.json'), `${JSON.stringify({
-    private: true,
-    dependencies: { [source.name]: source.version },
-  }, null, 2)}\n`)
-  await installDependencies(directory, source.source, registry, signal)
-  const resolved = await resolveScannerPackage(source, cacheRoot)
-  if (resolved === undefined) throw new Error(`installed scanner is missing: ${source.source}`)
-  return resolved
-}
-
 async function git(directory: string, ...args: string[]): Promise<string> {
   const child = Bun.spawn(['git', ...args], {
     cwd: directory, env: { ...gitEnvironment(true), GIT_TERMINAL_PROMPT: '0' },
@@ -213,44 +184,116 @@ async function git(directory: string, ...args: string[]): Promise<string> {
   return stdout.trim()
 }
 
-async function installGitScanner(
-  source: GitScannerSource,
-  cacheRoot: string,
-  registry?: string,
-): Promise<{ source: string; package: ResolvedScannerPackage }> {
-  await mkdir(cacheRoot, { recursive: true })
-  const temporary = await mkdtemp(path.join(cacheRoot, 'checkout-'))
+type RemoteSource = GitScannerSource | NpmScannerSource
+
+function cacheIdentity(source: RemoteSource) {
+  return JSON.stringify([source.kind, source.source, process.platform, process.arch])
+}
+
+function packageRoot(directory: string, source: RemoteSource) {
+  return source.kind === 'git' ? directory : path.join(directory, 'node_modules', ...source.name.split('/'))
+}
+
+async function checkedPackage(root: string, source: RemoteSource) {
+  const resolved = await scannerPackage(root)
+  if (resolved && source.kind === 'npm' && (resolved.name !== source.name || resolved.version !== source.version)) {
+    throw new Error(`installed scanner does not match ${source.source}`)
+  }
+  return resolved
+}
+
+export async function resolveScannerPackage(
+  source: ScannerSource,
+  cacheRoot = defaultScannerCacheRoot(),
+): Promise<ResolvedScannerPackage | undefined> {
+  if (source.kind === 'local') return scannerPackage(source.packageRoot)
+  const identity = cacheIdentity(source)
+  const directory = installDirectory(cacheRoot, identity)
+  let receipt: string
   try {
-    await git(temporary, 'init', '--quiet')
-    const revision = /^[0-9a-f]{40}$/i.test(source.revision)
-      ? source.revision : `refs/tags/${source.revision}`
-    await git(temporary, 'fetch', '--depth=1', source.repository, revision)
-    const commit = await git(temporary, 'rev-parse', 'FETCH_HEAD^{commit}')
-    await git(temporary, 'checkout', '--quiet', '--detach', commit)
-    const pinned = { ...source, revision: commit, source: `git+${source.repository}#${commit}` }
-    const existing = await resolveScannerPackage(pinned, cacheRoot)
-    if (existing !== undefined) return { source: pinned.source, package: existing }
-    const resolved = await scannerPackage(temporary)
-    if (resolved === undefined) throw new Error('Git repository must contain a runnable scanner package at its root')
-    await installDependencies(temporary, pinned.source, registry)
-    const destination = installDirectory(cacheRoot, pinned.source)
-    await rename(temporary, destination)
-    return { source: pinned.source, package: { ...resolved, entry: path.join(destination, path.relative(temporary, resolved.entry)) } }
+    receipt = await readFile(path.join(directory, 'receipt.json'), 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    // Pre-platform caches are read-only. Never install into a directory an older process may be using.
+    return checkedPackage(packageRoot(installDirectory(cacheRoot, source.source), source), source)
+  }
+  const { key, assets, runtime } = JSON.parse(receipt)
+  if (key !== identity) throw new Error('scanner cache identity mismatch')
+  const root = packageRoot(path.join(directory, 'payload'), source)
+  await containedFile(directory, root)
+  await verifyAssets(root, assets)
+  if (runtime) await verifyAssets(csharpRuntime(root), runtime)
+  return checkedPackage(root, source)
+}
+
+async function publish(source: RemoteSource, stage: string, cacheRoot: string, registry?: string, signal?: AbortSignal) {
+  const key = cacheIdentity(source)
+  const destination = installDirectory(cacheRoot, key)
+  const release = await lockfile.lock(destination, {
+    realpath: false, stale: 30000, retries: { retries: 240, minTimeout: 50, maxTimeout: 500, randomize: true },
+  })
+  try {
+    signal?.throwIfAborted()
+    const existing = await resolveScannerPackage(source, cacheRoot)
+    if (existing) return existing
+    const payload = path.join(stage, 'payload')
+    if (source.kind === 'npm') {
+      await writeFile(path.join(payload, 'package.json'), JSON.stringify({
+        private: true, dependencies: { [source.name]: source.version },
+      }))
+    }
+    await installDependencies(payload, source.source, registry, signal)
+    const root = packageRoot(payload, source)
+    await containedFile(payload, root)
+    const resolved = await checkedPackage(root, source)
+    if (!resolved) throw new Error(`installed scanner is missing: ${source.source}`)
+    const assets = await packageAssets(root)
+    let runtime
+    if (resolved.name === '@groma/scanner-csharp') {
+      const directory = csharpRuntime(root)
+      await containedFile(payload, directory)
+      const executable = process.platform === 'win32' ? 'Groma.CSharpScanner.exe' : 'Groma.CSharpScanner'
+      await containedFile(directory, path.join(directory, 'worker', executable))
+      runtime = await packageAssets(directory)
+    }
+    await writeFile(path.join(stage, 'receipt.json'), JSON.stringify({ key, assets, runtime }))
+    signal?.throwIfAborted()
+    await publishDirectory(stage, destination)
+    return { ...resolved, entry: path.join(destination, path.relative(stage, resolved.entry)) }
   } finally {
-    await rm(temporary, { recursive: true, force: true })
+    await release()
   }
 }
 
-/** Reuse an installed exact source before downloading it. Registry loading only resolves installed packages. */
+async function checkout(source: GitScannerSource, directory: string) {
+  await git(directory, 'init', '--quiet')
+  const revision = /^[0-9a-f]{40}$/i.test(source.revision)
+    ? source.revision : `refs/tags/${source.revision}`
+  await git(directory, 'fetch', '--depth=1', source.repository, revision)
+  const commit = await git(directory, 'rev-parse', 'FETCH_HEAD^{commit}')
+  await git(directory, 'checkout', '--quiet', '--detach', commit)
+  if (!await scannerPackage(directory)) throw new Error('Git repository must contain a runnable scanner package at its root')
+  return { ...source, revision: commit, source: `git+${source.repository}#${commit}` }
+}
+
+/** Readers only see immutable, fully verified packages. Tags are locked by resolved commit. */
 export async function installScannerPackage(
   source: ScannerSource,
   cacheRoot = defaultScannerCacheRoot(),
   registry?: string,
   signal?: AbortSignal,
 ): Promise<{ source: string; package: ResolvedScannerPackage }> {
-  if (source.kind === 'git') return installGitScanner(source, cacheRoot, registry)
-  const resolved = await resolveScannerPackage(source, cacheRoot)
-    ?? (source.kind === 'npm' ? await installNpmScanner(source, cacheRoot, registry, signal) : undefined)
-  if (resolved === undefined) throw new Error(`scanner package not found: ${source.source}`)
-  return { source: source.source, package: resolved }
+  const existing = await resolveScannerPackage(source, cacheRoot)
+  if (existing) return { source: source.source, package: existing }
+  if (source.kind === 'local') throw new Error(`scanner package not found: ${source.source}`)
+  await mkdir(cacheRoot, { recursive: true })
+  const stage = await mkdtemp(path.join(cacheRoot, '.install-'))
+  try {
+    const payload = path.join(stage, 'payload')
+    await mkdir(payload)
+    const pinned = source.kind === 'git' ? await checkout(source, payload) : source
+    return { source: pinned.source, package: await publish(pinned, stage, cacheRoot, registry, signal) }
+  } finally {
+    await rm(stage, { recursive: true, force: true, maxRetries: 3 })
+  }
 }

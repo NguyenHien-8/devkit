@@ -60,7 +60,7 @@ async function fixture(tls?: Bun.TLSOptions) {
       ...manifest, dist: { tarball: `${url.origin}/${id}.tgz` },
     } } })
   } })
-  const options = { registry: server.url.href, cacheRoot: path.join(root, 'cache') }
+  const options = { scannerDirectory: path.join(root, 'empty-host'), registry: server.url.href, cacheRoot: path.join(root, 'cache') }
   return { root, version, options, unavailable, downloads, access, async close() { await server.stop(true); await rm(root, { recursive: true, force: true }) } }
 }
 
@@ -72,7 +72,7 @@ async function addReactScanner(root: string, cli: string[], npmrc: string) {
   await mkdir(home, { recursive: true })
   await writeFile(path.join(home, '.npmrc'), npmrc)
   const child = Bun.spawn([...cli, 'plugin', 'add', '@groma/scanner-react'], {
-    cwd: root, env: { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home }, stdout: 'ignore', stderr: 'pipe',
+    cwd: root, env: { ...process.env, DEVKIT_SCANNER_DIR: path.join(root, 'empty-host'), HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home }, stdout: 'ignore', stderr: 'pipe',
   })
   const error = await new Response(child.stderr).text()
   return { exitCode: await child.exited, error }
@@ -132,7 +132,7 @@ test.concurrent('bulk installation retains successful releases, retries unpublis
     expect(f.downloads.filter(name => name === 'react.tgz')).toHaveLength(1)
     const selection = await readFile(path.join(f.root, 'groma/config.json'), 'utf8')
     await session.close()
-    const colleague = await createScannerSession(f.root, { registry: f.options.registry, cacheRoot: path.join(f.root, 'colleague-cache'), scan: false })
+    const colleague = await createScannerSession(f.root, { ...f.options, cacheRoot: path.join(f.root, 'colleague-cache'), scan: false })
     try {
       await colleague.ready
       expect(colleague.state.plugins.filter(item => item.status === 'missing')).toHaveLength(2)

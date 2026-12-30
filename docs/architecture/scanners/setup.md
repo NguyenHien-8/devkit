@@ -124,7 +124,7 @@ devkit architecture scanner setup
 ```
 
 Setup adds only selected scanners. `config.json` in the selected architecture
-directory records their resolved package versions; background checks refresh npm
+directory records their local paths or pinned package versions; background checks refresh npm
 selections automatically when enabled. Disable an existing scanner explicitly with
 `devkit architecture plugin remove <id>`.
 
@@ -132,8 +132,9 @@ selections automatically when enabled. Disable an existing scanner explicitly wi
 
 `devkit architecture scanner discover` reads declarations and reports project matches and official candidates;
 it does not run plugins or install anything. Detection offers a package name.
-Install resolves a published release for DevKit and this computer; the scanner
-then validates source inputs and language support.
+Install checks the [DevKit host directory](index.md) first for official names.
+If no local package is present, DevKit selects a compatible published release.
+The scanner then validates source inputs and language support.
 
 `devkit architecture plugin list` reports whether each listed plugin is on this computer without executing scanner code. `devkit architecture scanner check` separately loads
 enabled plugins and runs their source-readiness checks:

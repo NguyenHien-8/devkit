@@ -10,8 +10,11 @@
 
 - Manage one or more Git checkouts from a [central workspace](../guides/EXTERNAL-STORAGE.md) with branch-independent records and architecture maps. Use **Projects** in the local browser to initialize a folder, switch workspaces, import verified copies, and reconnect or restore projects by key. Other tabs must reload after a switch to avoid editing the wrong project.
 
+- Setup, the Browser and the CLI prefer [locally built scanners](../architecture/scanners/index.md) for official names. Explicit npm, Git and directory selections remain available.
+
 ### Fixed
 
+- Concurrent scanner installs now publish validated packages atomically in a platform-specific cache. Failed updates preserve the previous selection.
 - Scanner outlines accept virtual files from project metadata and reject references that resolve outside the selected checkout, including through directory links.
 - The Windows browser now opens projects under short directory names such as `RUNNER~1` while still rejecting linked paths.
 - On Windows, status callbacks can use the shell supplied by Git for Windows when `sh` is missing from `PATH`. Linked worktree reads avoid repeated Git executable searches and extra launcher processes.

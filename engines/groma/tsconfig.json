@@ -21,6 +21,7 @@
   },
   "include": [
     "index.ts",
+    "../../src/shared/types/proper-lockfile.d.ts",
     "src/**/*.ts",
     "scripts/build.ts",
     "scripts/check-modules.ts",

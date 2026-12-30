@@ -1,4 +1,5 @@
 {
+	"revision": "5736f3d1b44425d66e72ba0c8d87c624771d2eae",
 	"scannerHost": "1.0.0",
 	"scanners": [
 		"typescript",

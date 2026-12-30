@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
-import { access, cp, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
+import { access, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { csharpRuntime, packageAssets, publishDirectory } from '../src/features/scanning/runtime/modules/package-assets.ts'
 import { officialScannerCatalog } from '../src/features/scanning/runtime/modules/official-catalog.ts'
 
 const args = process.argv.slice(2)
@@ -25,8 +26,19 @@ for (const id of new Set(ids)) {
     if (manifest.groma.scanner.id !== id || manifest.name !== `@groma/scanner-${id}`) throw new Error(`Invalid package for ${id}`)
     await access(path.join(stage, manifest.groma.scanner.entry))
     await access(path.join(stage, 'LICENSE'))
-    await rm(destination, { recursive: true, force: true })
-    await rename(stage, destination)
+    const assets = await packageAssets(stage)
+    delete assets['package.json']
+    if (id === 'csharp') manifest.devkitRuntime = await packageAssets(csharpRuntime(stage))
+    await writeFile(path.join(stage, 'package.json'), JSON.stringify({ ...manifest, devkitAssets: assets }, null, 2) + '\n')
+    const previous = `${stage}-previous`
+    if (existsSync(destination)) await publishDirectory(destination, previous)
+    try {
+      await publishDirectory(stage, destination)
+    } catch (error) {
+      if (existsSync(previous)) await publishDirectory(previous, destination)
+      throw error
+    }
+    await rm(previous, { recursive: true, force: true })
     // Source adapters used by scanner authors resolve workers relative to their own module.
     const local = path.join(import.meta.dir, 'scanners', id, 'dist')
     if (id === 'javascript') await cp(destination, path.join(local, 'package'), { recursive: true })

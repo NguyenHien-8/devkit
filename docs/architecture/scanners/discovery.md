@@ -109,9 +109,11 @@ release whose embedded catalogue includes their metadata.
 There is no separately maintained technology detector or compatibility table.
 
 Every detected official technology offers Install. Detection neither contacts npm
-nor claims that a development manifest is a published release. Installation reads
-published package metadata, chooses the newest stable release satisfying the
-scanner host API requirement and this computer's OS/CPU, then records the exact version.
+nor claims that a development manifest is a published release. Install checks the
+[local DevKit package directory](index.md) first. If the package is absent,
+DevKit reads registry metadata and selects the newest stable release satisfying
+the scanner host API requirement and this computer's OS/CPU. The configuration
+records the selected local path or exact npm version.
 Missing language versions, prereleases, version ranges, Go minimum directives and
 .NET framework names do not disable installation. The scanner validates its
 actual projects when it runs.
@@ -126,7 +128,7 @@ and has unknown project matching.
 The discovery result distinguishes:
 
 - `configured`: keep the project's existing selection, even when its package is missing.
-- `installable`: offer the recommended package; resolve its published version during installation.
+- `installable`: offer the recommended package; resolve the local package or published version during installation.
 - `incompatible`: an installed plugin requires a different scanner host API version.
   Its code is not loaded; update DevKit or explicitly change the plugin version.
 

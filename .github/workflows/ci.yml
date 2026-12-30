@@ -174,6 +174,9 @@ jobs:
     steps:
       - *secure-tls
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 26.13.1
@@ -237,69 +240,11 @@ jobs:
           path: tmp/tui-interactive-transcripts/*.log
           if-no-files-found: ignore
 
-  scanners:
-    name: Architecture scanner packages
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      RUSTUP_TOOLCHAIN: 1.99.1
-      DEVKIT_TEST_SKIP_DOM_PRELOAD: '1'
-    steps:
-      - *secure-tls
-      - uses: actions/checkout@v7.0.1
+      - name: Qualify affected host scanners
+        uses: ./.github/actions/qualify-scanners
         with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 26.13.1
-      - name: Install checksum-verified Bun
-        run: node scripts/build/prepare-bun-runtime.cjs
-      - name: Install isolated scanner dependencies
-        run: |
-          bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
-          bun install --cwd engines/groma/plugins --cafile "$SSL_CERT_FILE" --ignore-scripts --frozen-lockfile --linker=isolated
-          bun run --cwd engines/groma/plugins typecheck
-      - uses: actions/setup-java@v6.1.0
-        with:
-          distribution: zulu
-          java-version: '27'
-      - uses: actions/setup-go@v7.0.0
-        with:
-          go-version-file: engines/groma/plugins/scanners/go/worker/go.mod
-          cache-dependency-path: engines/groma/plugins/scanners/go/worker/go.sum
-      - uses: actions/setup-dotnet@v6.0.0
-        with:
-          dotnet-version: '10.0.402'
-      - uses: dart-lang/setup-dart@v1.8.1
-        with:
-          sdk: '3.14.5'
-      - uses: SwiftyLab/setup-swift@d60245579ea3836a3f2fa65ebbe1e8891d577c76
-        with:
-          swift-version: '6.4.1'
-      - name: Prepare worker compilers and locked .NET dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y patchelf
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-          dotnet restore engines/groma/plugins/scanners/csharp/dotnet/Groma.CSharpScanner.csproj --locked-mode
-      - uses: actions/cache@v6.1.0
-        with:
-          path: engines/groma/plugins/scanners/rust/native/target
-          key: scanner-rust-${{ runner.os }}-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('engines/groma/plugins/scanners/rust/native/**') }}
-      - name: Build all host packages and test native C# worker
-        run: |
-          bun run --cwd engines/groma/plugins build --all
-          bun run --cwd engines/groma/plugins test:csharp
-      - name: Run scanner and packaged-runtime regressions
-        run: |
-          export GROMA_TEST_PACKAGES="$PWD/engines/groma/plugins/dist"
-          export GROMA_TEST_RUST="$GROMA_TEST_PACKAGES/rust/dist/bin/linux-x64/groma-rust-scanner"
-          export GROMA_TEST_GO=go
-          for id in cobol csharp dart java kotlin scala swift; do
-            export "GROMA_TEST_${id^^}_PACKAGE=$GROMA_TEST_PACKAGES/$id"
-          done
-          bun run --cwd engines/groma/plugins test
+          binary: devkit-test${{ contains(matrix.target,'windows') && '.exe' || '' }}
+          base: ${{ github.event.pull_request.base.sha || github.event.before }}
 
   nix-package:
     name: nix-package

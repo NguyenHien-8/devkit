@@ -1,5 +1,6 @@
+import { examples, prepareFiles } from './scanner-examples.ts'
 import { expect, test } from 'bun:test'
-import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { ScanObservation } from '@groma/scanner'
@@ -7,29 +8,6 @@ import { scannerFiles } from '../../src/features/scanning/runtime/modules/select
 
 const packages = process.env.GROMA_TEST_PACKAGES
 const packageTest = packages ? test.concurrent : test.skip
-const examples = {
-  c: 'c-source',
-  cpp: 'cpp-source',
-  ada: 'ada-source',
-  mql5: 'mql5-source',
-  mojo: 'mojo-source',
-  blood: 'blood-source',
-  ruby: 'ruby-coverage',
-  elixir: 'elixir-mix',
-  typescript: 'operation-wiring', python: 'python-project', java: 'java-maven', go: 'go-module',
-  javascript: 'javascript-source',
-  rust: 'rust-semantic', csharp: 'csharp-operations', angular: 'angular-output', react: 'react-callback', vue: 'vue-output', php: 'php-source',
-  scala: 'scala-sbt-single', kotlin: 'kotlin-source', dart: 'dart-source', swift: 'swift-source', cobol: 'cobol-source', nasm: 'nasm-source',
-}
-
-async function prepareFiles(root: string): Promise<void> {
-  for (const entry of await readdir(root, { withFileTypes: true })) {
-    const file = path.join(root, entry.name)
-    if (entry.isDirectory()) await prepareFiles(file)
-    else if (entry.name.endsWith('.fixture')) await rename(file, file.slice(0, -'.fixture'.length))
-  }
-}
-
 async function snapshot(root: string): Promise<Record<string, string>> {
   const result: Record<string, string> = {}
   for (const entry of await readdir(root, { withFileTypes: true })) {
@@ -69,6 +47,7 @@ async function installCSharpPackage(staged: string, temporary: string): Promise<
 }
 
 for (const [id, fixture] of Object.entries(examples)) {
+  if (id === 'r') continue // r-scanner.test.ts exercises a dedicated R package fixture.
   packageTest(`${id} package scans a fresh checkout with no project dependencies or language tools`, async () => {
     const temporary = await mkdtemp(path.join(os.tmpdir(), `groma-packaged-${id}-`))
     try {
