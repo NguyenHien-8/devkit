@@ -5,15 +5,27 @@ const path = require("node:path");
 const { it } = require("node:test");
 const yaml = createRequire(require.resolve("gray-matter"))("js-yaml");
 
-function jobs(file) {
-	return yaml.load(readFileSync(path.join(__dirname, "../../../.github/workflows", file), "utf8")).jobs;
+function workflow(file) {
+	return yaml.load(readFileSync(path.join(__dirname, "../../../.github/workflows", file), "utf8"));
 }
 
+it("queues main and PR publications together without cancelling pending Pages updates", () => {
+	const architecture = workflow("architecture.yml");
+	// Check every queue in the file covered by the actionlint exception, including YAML aliases.
+	assert.equal(architecture.concurrency?.queue, undefined);
+	const queued = {};
+	for (const [name, job] of Object.entries(architecture.jobs)) {
+		if (job.concurrency?.queue !== undefined) queued[name] = job.concurrency;
+	}
+	const pages = { group: "pages", queue: "max" };
+	assert.deepEqual(queued, { "publish-site": pages, "publish-comparison": pages });
+});
+
 it("uses one Apple Silicon runner for both platform tests and the native build", () => {
-	const ci = jobs("ci.yml");
+	const ci = workflow("ci.yml").jobs;
 	const builds = ci["build-test"];
 	const targets = builds.strategy.matrix.include;
-	const releaseTargets = jobs("release.yml").build.strategy.matrix.include;
+	const releaseTargets = workflow("release.yml").jobs.build.strategy.matrix.include;
 	assert.deepEqual(
 		targets.map(({ os, target }) => ({ os, target })),
 		releaseTargets,

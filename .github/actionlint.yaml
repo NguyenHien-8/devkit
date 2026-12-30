@@ -1,0 +1,6 @@
+paths:
+  .github/workflows/architecture.yml:
+    # Remove when https://github.com/rhysd/actionlint/issues/657 is fixed.
+    # scripts/ci/tests/ci-matrix.test.cjs validates the shared Pages queue.
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'

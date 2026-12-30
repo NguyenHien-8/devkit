@@ -254,6 +254,11 @@ Enable **GitHub Actions** as the Pages source. The [Architecture workflow](../..
 
 The publisher uses the existing `groma-previews` branch as a store for the whole site. It recognizes the previous ownership marker and writes its DevKit marker on the next successful update. Keep the Pages environment restricted to the default branch and keep the preview job that reads PR content separate from publication.
 
+Both publishing jobs use the `pages` concurrency group with `queue: max` so overlapping
+updates wait their turn. Run `actionlint` from the repository root and `bun run test:tooling`
+to check the workflows and the shared queue. Until [actionlint supports `queue`](https://github.com/rhysd/actionlint/issues/657),
+[its configuration](../../.github/actionlint.yaml) filters only the unknown-key diagnostic for `queue` in the Architecture workflow.
+
 ## Standalone Builds
 
 `bun run build` produces a standalone executable. CI and release workflows
