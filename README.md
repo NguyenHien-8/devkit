@@ -16,7 +16,6 @@
   <a href="https://github.com"><img src="https://img.shields.io/github/v/release/NguyenHien-8/devkit" alt="Release"></a>
   <a href="https://github.com"><img src="https://img.shields.io/github/repo-size/NguyenHien-8/devkit" alt="repo size"></a>
   <a href="https://github.com"><img src="https://img.shields.io/github/actions/workflow/status/NguyenHien-8/devkit/ci.yml" alt="CI"></a>
-  <a href="https://github.com"><img src="https://img.shields.io/github/checks-status/NguyenHien-8/devkit/main" alt="branch check suites"></a>
 </p>
 
 <p align="center">
