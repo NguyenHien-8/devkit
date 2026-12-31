@@ -9,7 +9,7 @@ import { useWorkspace } from "../../../features/workspaces/web/contexts/Workspac
 import { pageLabelOf } from "../../../app/web/lib/app-pages";
 import type { PanelRecordKind } from "../../../features/records/web/lib/record-panel";
 import { taskPageHref } from "../../../features/tasks/web/lib/task-links";
-import { projectPageBase } from "../../../features/workspaces/web/lib/workspace";
+import { publishedBase, projectPageBase } from "../../../features/workspaces/web/lib/workspace";
 import { renderMermaidIn } from "../utils/mermaid";
 import { createTaskIdLinkPlugin, resolveTaskReference } from "../../../features/tasks/web/utils/task-id-links";
 import { literalHtml, markReadingHeadings, withoutProseComments } from "../utils/reading-markdown";
@@ -113,11 +113,18 @@ function liveLinkUrl(url: string, key: string, projectId?: string, workspaceReco
 	return `${window.location.pathname}${window.location.search}${url}`;
 }
 
-function publishedLinkUrl(url: string, key: string): string {
+function publishedLinkUrl(url: string, key: string, projectId?: string, revision?: string): string {
 	const asset = /^(?:\.?\/)?(assets\/.*)$/.exec(url);
-	if (asset) return `./${asset[1]}`;
+	if (asset) {
+		const base = projectId && projectId !== "." ? `./assets/projects/${projectId}/` : "./assets/";
+		const path = base + asset[1]?.slice("assets/".length);
+		if (!revision) return path;
+		return path.replace(/^([^?#]+)(\?)?/, (_, name, query) => `${name}?published=${revision}${query ? "&" : ""}`);
+	}
+	if (key==="href" && url.startsWith("/projects/")) return "#"+url;
+	if (key==="href" && url.startsWith("/workspace/")) return "#"+url.slice(10);
 	if (key === "href" && /^\/(?:tasks|board|documentation|decisions|milestones|statistics)(?:[/?#]|$)/.test(url)) {
-		return `#${url}`;
+		return publishedBase(projectId)+url;
 	}
 	return url;
 }
@@ -203,7 +210,7 @@ export default function MermaidMarkdown({
 	onToggleCheckbox,
 }: Props) {
 	const ref = useRef<HTMLDivElement | null>(null);
-	const { canWrite, projectId, workspaceRecords } = useBrowserAccess();
+	const { canWrite, projectId, workspaceRecords, snapshot } = useBrowserAccess();
 	const recordLinkIndices = useRecordLinkIndices();
 	// Combined sections already hid comments before measuring their heading offsets.
 	const preview = useMemo(() => (sectionHeadings ? source : withoutProseComments(source)), [source, sectionHeadings]);
@@ -263,7 +270,7 @@ export default function MermaidMarkdown({
 			<MarkdownPreview
 				key={source}
 				source={preview}
-				urlTransform={canWrite ? (url, key) => liveLinkUrl(url, key, projectId, workspaceRecords) : publishedLinkUrl}
+				urlTransform={canWrite ? (url, key) => liveLinkUrl(url, key, projectId, workspaceRecords) : (url, key) => publishedLinkUrl(url, key, projectId, snapshot?.revision)}
 				remarkPlugins={remarkPlugins}
 				rehypePlugins={REHYPE_PLUGINS}
 				components={components}

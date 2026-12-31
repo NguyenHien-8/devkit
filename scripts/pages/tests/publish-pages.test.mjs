@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { publicationManifest, validateMap } from "../../../shared/publication.ts";
 import { storeSite } from "../publish-pages.mjs";
 
-test("publishes DevKit and PR previews without replacing other Pages paths", (t) => {
+test("publishes DevKit and PR previews without replacing other Pages paths", async (t) => {
 	const directory = mkdtempSync(join(tmpdir(), "devkit-pages-test-"));
 	t.after(() => rmSync(directory, { recursive: true, force: true }));
 	const origin = join(directory, "origin.git");
@@ -55,12 +56,35 @@ test("publishes DevKit and PR previews without replacing other Pages paths", (t)
 		PAGES_ARTIFACT: join(directory, "site"),
 	};
 	const context = { server, repo, token: "fixture", revision, preview: false };
-	file(env.PAGES_ARTIFACT, "architecture/auto/index.html", "map");
-	file(env.PAGES_ARTIFACT, "devkit/index.html", "board");
+	const world = JSON.stringify({
+		revision: { id: revision },
+		delivery: { kind: "published", views: [{ payload: { revision: { id: revision } } }] },
+	});
+	const map = `<script id="world">${world}</script>`;
+	file(env.PAGES_ARTIFACT, "architecture/auto/index.html", map);
+	file(
+		env.PAGES_ARTIFACT,
+		"architecture/auto/snapshot.js",
+		`globalThis.dispatchEvent(new CustomEvent("groma:published", { detail: ${world} }));`,
+	);
+	file(env.PAGES_ARTIFACT, "architecture/auto/render.js", "renderer");
+	file(env.PAGES_ARTIFACT, "architecture/auto/version.js", "version");
+	const { digest } = validateMap(join(env.PAGES_ARTIFACT, "architecture/auto"), revision);
+	const board = `<script src="./app.js"></script><script id="devkit-snapshot">${JSON.stringify({ revision, workspace: { projects: [] }, architectureMap: "../architecture/auto/", architectureDigest: digest })}</script>`;
+	file(env.PAGES_ARTIFACT, "devkit/index.html", board);
+	file(env.PAGES_ARTIFACT, "devkit/app.js", "application");
+	const reviewer = join(env.PAGES_ARTIFACT, "devkit");
+	file(reviewer, "publication.json", JSON.stringify(await publicationManifest(reviewer, revision)));
+	file(reviewer, "app.js", "stale");
+	await assert.rejects(() => storeSite(env, context), /inconsistent/);
+	file(reviewer, "app.js", "application");
+	file(env.PAGES_ARTIFACT, "architecture/auto/index.html", map.replace(revision, "1".repeat(40)));
+	await assert.rejects(() => storeSite(env, context), /mismatch/);
+	file(env.PAGES_ARTIFACT, "architecture/auto/index.html", map);
 
-	storeSite(env, { ...context, revision: "0".repeat(40) });
+	await storeSite(env, { ...context, revision: "0".repeat(40) });
 	assert.equal(existsSync(env.GITHUB_OUTPUT), false);
-	storeSite(env, context);
+	await storeSite(env, context);
 	const published = readFileSync(env.GITHUB_OUTPUT, "utf8").trim().slice("site=".length);
 	assert.equal(existsSync(join(published, ".git")), false);
 	assert.equal(git(origin, "show", "groma-previews:.groma-previews"), "DevKit Pages");
@@ -80,11 +104,11 @@ test("publishes DevKit and PR previews without replacing other Pages paths", (t)
 	);
 	const preview = { ...context, preview: true, number: "7" };
 	const oldTip = git(origin, "rev-parse", "groma-previews");
-	storeSite(env, preview, () => false);
+	await storeSite(env, preview, () => false);
 	assert.equal(git(origin, "rev-parse", "groma-previews"), oldTip);
-	storeSite(env, preview, () => true);
-	assert.equal(git(origin, "show", "groma-previews:devkit/index.html"), "board");
-	assert.equal(git(origin, "show", "groma-previews:architecture/auto/index.html"), "map");
+	await storeSite(env, preview, () => true);
+	assert.equal(git(origin, "show", "groma-previews:devkit/index.html"), board);
+	assert.equal(git(origin, "show", "groma-previews:architecture/auto/index.html"), map);
 	assert.equal(git(origin, "show", "groma-previews:comparison/pr-6/auto/index.html"), "keep this preview");
 	assert.equal(git(origin, "show", "groma-previews:comparison/pr-7/auto/index.html"), "comparison");
 	assert.equal(

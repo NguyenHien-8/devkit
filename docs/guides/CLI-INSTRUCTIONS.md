@@ -693,7 +693,19 @@ devkit browser export public/devkit
 
 # Export only selected sections
 devkit browser export public/devkit --tasks --milestones
+
+# Publish Browser and Architecture from one commit into dedicated sibling directories
+revision=$(git rev-parse HEAD)
+devkit architecture export site/architecture/auto --revision "$revision"
+devkit browser export site/devkit --revision "$revision" --architecture-map ../architecture/auto/
+
+# Publish the root, a registered parent and its child, including active drafts
+devkit browser export site/team --revision "$revision" --include-project app lib --tasks --docs --drafts
 ```
+
+Use an empty output directory or a previous unmodified pinned export. A pinned export reads only committed DevKit records under the project in that Git tree. Include every parent of a selected project by registry ID. A separate checkout or external data root outside the commit cannot be published under that SHA. Omitting `--revision` produces a local preview that can include changes from worktrees. Check the selected Markdown, comments, attachments and any map source excerpts before making them public.
+
+Serve the site over HTTPS or localhost. The Projects page at `#/projects` shows counts only for included sections. Each project has its own links, for example `#/projects/lib/tasks/TASK-1`. The reviewer checks `publication.json` while visible and verifies changed releases before navigating. Keep the relative directory structure and publish the complete output together. A standalone Architecture export retains its own watch behavior.
 
 ---
 

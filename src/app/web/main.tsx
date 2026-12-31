@@ -1,13 +1,14 @@
 import {browserView,openBrowserView,workspaceScope} from "../../shared/web/lib/view-preferences";
 import { browserSession } from "../../shared/web/lib/browser-session";
-import { StrictMode } from "react";
+import { StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { WorkspaceProject } from "../../infrastructure/storage/workspace";
 import App from "./App";
 import WorkspacePage from "../../features/workspaces/web/components/WorkspacePage";
-import { WorkspaceProvider } from "../../features/workspaces/web/contexts/WorkspaceContext";
+import { WorkspaceProvider, PublishedWorkspace } from "../../features/workspaces/web/contexts/WorkspaceContext";
 import { ApiClient } from "../../shared/web/lib/api";
-import { browserSnapshot } from "../../features/export/web/lib/browser-snapshot";
+import { browserSnapshot, type BrowserSnapshot } from "../../features/export/web/lib/browser-snapshot";
+import { watchPublication } from "../../features/export/web/lib/publication";
 import { readTaskRouteState } from "../../features/tasks/web/lib/task-links";
 import {
 	fetchBrowserWorkspace,
@@ -56,8 +57,44 @@ function resolveWorkspaceRoute(
 }
 
 const root = createRoot(document.getElementById("root") as HTMLElement);
+function watchProject(change: () => void) {
+	window.addEventListener("hashchange", change);
+	return () => window.removeEventListener("hashchange", change);
+}
+
+function Reviewer({ publication }: { publication: BrowserSnapshot }) {
+	const id = useSyncExternalStore(watchProject, () => {
+		try {
+			return projectIdFromPath(location.hash.slice(1).split(/[?#]/)[0] ?? "");
+		} catch {
+			return "";
+		}
+	});
+	if (id !== undefined && id !== "." && !publication.workspace?.projects.some((project) => project.id === id)) {
+		return (
+			<main role="alert" className="p-8">
+				<a href="#/projects">Project unavailable · Projects</a>
+			</main>
+		);
+	}
+	browserView.scope = id ? projectPageBase(id) : "/";
+	return (
+		<PublishedWorkspace publication={publication} selectedId={id}>
+			<App key={id} publishedProjectId={id} />
+		</PublishedWorkspace>
+	);
+}
+
 async function openPage() {
-	if (browserSnapshot) return <App />;
+	if (browserSnapshot) {
+		const { revision, workspace } = browserSnapshot;
+		if (revision) {
+			if (!/^[a-f0-9]{40}$/.test(revision) || !workspace?.projects.every(project => project.snapshot.revision === revision))
+				throw new Error("Inconsistent workspace revision");
+			watchPublication(revision);
+		}
+		return <Reviewer publication={browserSnapshot} />;
+	}
 	const workspace = await fetchBrowserWorkspace();
 	if (!browserSession.projects) openBrowserView(workspace);
 	const path = window.location.pathname;

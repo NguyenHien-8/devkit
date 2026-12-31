@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { manifestName, publicationManifest, readMapSnapshot } from "../../shared/publication.ts";
 
 const branch = "groma-previews";
 const markerFile = ".groma-previews";
@@ -39,13 +40,7 @@ function currentPullRequest({ repo, number, revision, base }) {
 
 export function readComparison(artifact, revision) {
 	// Use the renderer's comparison data. An exported snapshot is data, so parse its JSON without executing it.
-	const source = readFileSync(join(artifact, "architecture", "auto", "snapshot.js"), "utf8");
-	const prefix = 'globalThis.dispatchEvent(new CustomEvent("groma:published", { detail: ';
-	const suffix = " }));";
-	const text = source.trimEnd();
-	if (!text.startsWith(prefix) || !text.endsWith(suffix))
-		throw new Error("Expected a published Architecture snapshot.");
-	const snapshot = JSON.parse(text.slice(prefix.length, -suffix.length));
+	const snapshot = readMapSnapshot(join(artifact, "architecture", "auto"));
 	const from = snapshot.comparison?.from?.id;
 	if (snapshot.revision?.id !== revision || !sha.test(from ?? "")) {
 		throw new Error("Comparison revision does not match the build.");
@@ -81,7 +76,7 @@ function gitEnvironment(env, server, token) {
 	};
 }
 
-export function storeSite(env, context, checkPullRequest = currentPullRequest) {
+export async function storeSite(env, context, checkPullRequest = currentPullRequest) {
 	const { repo, server, token, preview, number, revision } = context;
 	const artifact = resolve(env.PAGES_ARTIFACT);
 	const architecture = join(artifact, "architecture");
@@ -101,6 +96,14 @@ export function storeSite(env, context, checkPullRequest = currentPullRequest) {
 	) {
 		console.log("Skipped an outdated Pages build.");
 		return;
+	}
+
+	if (!preview) {
+		const directory = join(artifact, "devkit");
+		const manifest = readFileSync(join(directory, manifestName), "utf8");
+		const rebuilt = await publicationManifest(directory, revision);
+		if (rebuilt.map !== "../architecture/auto/" || JSON.stringify(rebuilt) !== manifest)
+			throw new Error("Incomplete or inconsistent DevKit publication");
 	}
 
 	if (git("ls-remote", "--heads", "origin", `refs/heads/${branch}`)) {
@@ -186,7 +189,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 	const context = repositoryContext(process.env);
 	switch (process.argv[2]) {
 		case "store":
-			storeSite(process.env, context);
+			await storeSite(process.env, context);
 			break;
 		case "comment":
 			if (!context.preview) throw new Error("A pull request is required to post a preview comment.");

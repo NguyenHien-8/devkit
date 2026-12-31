@@ -434,6 +434,7 @@ function projectSwitcher(payload: WebBootPayload, url: URL | undefined): string 
 
 export function renderPage(payload: WebBootPayload, url?: URL): string {
   const json = JSON.stringify(payload).replace(/</g, '\\u003c')
+  const published = payload.delivery.kind === 'published' && payload.revision ? encodeURIComponent(payload.revision.id) : ''
   const canScan = payload.delivery.kind === 'live' && payload.delivery.hasScan && !payload.delivery.readOnly
   const writable = payload.delivery.kind === 'live' && !payload.delivery.readOnly
   const readOnly = payload.delivery.kind === 'live' && payload.delivery.readOnly
@@ -452,7 +453,7 @@ export function renderPage(payload: WebBootPayload, url?: URL): string {
     ? `<a class="header-home" href="${escaped(payload.delivery.workspaceUrl)}${suffix}" title="${escaped(homeLabel)}">${lockup}<span class="header-label">${escaped(homeLabel)}</span></a>` : lockup
   return `<!doctype html><html${themeAttr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(payload.project?.title ?? 'DevKit Architecture')}</title>`
     + sharingMetadata(payload.project, payload.themes, url)
-    + `<style>${canScan ? scanCss : ''}${style}${themeCss(payload.themes)}</style><script>${themeScript(payload.themes)}</script></head><body data-delivery="${payload.delivery.kind}"${inDevKit ? ' data-embed="devkit"' : ''}${chromeInset(url)}>`
+    + `<style>${canScan ? scanCss : ''}${style}${themeCss(payload.themes)}</style><script>${themeScript(payload.themes)}</script></head><body data-delivery="${payload.delivery.kind}"${published ? ` data-published="${published}"` : ''}${inDevKit ? ' data-embed="devkit"' : ''}${chromeInset(url)}>`
     + `<header id="header"><div class="header-context">${brand}${switcher}<span id="stats"></span>${readOnly}${revisionControl(payload, { history: historyIcon, loader: revisionLoader })}</div>`
     + searchControl({ search: searchIcon, close: closeIcon })
     + `<div class="header-actions">${canScan ? '<button class="chrome-button" id="scan-open" title="Preview Changes">Scan</button>' : ''}${projectReviewControl}<div id="map-controls" class="controls" aria-label="Map controls"><button id="fit" aria-label="Fit map">${fitIcon}<span>Fit</span></button><button id="zoom-out" aria-label="Zoom out"><span class="control-glyph">−</span></button><span id="zoom" aria-live="polite"></span><button id="zoom-in" aria-label="Zoom in"><span class="control-glyph">+</span></button></div><div class="header-utilities">${settingsControl(themeControl(payload.themes))}${helpControl(url !== undefined && devkitOwnsSearch(url))}${creditsControl(infoIcon, lockup)}</div></div>`
@@ -462,6 +463,6 @@ export function renderPage(payload: WebBootPayload, url?: URL): string {
     + emptyState(payload)
     + `<div id="details-dock"><aside id="details" aria-label="Details"><div class="details-controls"><button id="details-expand" aria-label="Expand details" title="Expand details" aria-expanded="false">${expandIcon}${collapseIcon}</button><button id="details-close" aria-label="Close details">${closeIcon}</button></div><p class="meta"></p><h1></h1><nav class="controls tabs"></nav><div class="body"></div></aside></div>`
     + `<script type="application/json" id="world">${json}</script>`
-    + '<script src="./render.js"></script>'
+    + `<script src="./render.js${published ? `?published=${published}` : ''}"></script>`
     + '</body></html>'
 }

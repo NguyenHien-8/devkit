@@ -5,6 +5,7 @@ import { $ } from "bun";
 import { Core } from "../../src/app/index.ts";
 import type { Decision } from "../../src/features/decisions/types/decisions.ts";
 import type { Document } from "../../src/features/documents/types/documents.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { ApiClient } from "../../src/shared/web/lib/api.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 import { createUniqueTestDir, initializeTestProject, safeCleanup } from "../support/test-utils.ts";
@@ -20,6 +21,106 @@ describe("CLI Integration", () => {
 
 	afterEach(async () => {
 		await safeCleanup(TEST_DIR);
+	});
+
+	it("pins the workspace, scopes duplicate IDs and only publishes selected projects and drafts", async () => {
+		await $`git init -b main`.cwd(TEST_DIR).quiet();
+		for (const [path, name, projects] of [
+			[".", "Root", ["app", "private"]],
+			["app", "App", ["lib"]],
+			["app/lib", "Library", []],
+			["private", "Hidden checkout", []],
+		] as const) {
+			const root = join(TEST_DIR, path);
+			await mkdir(root, { recursive: true });
+			await Bun.write(
+				join(root, "devkit/config.yml"),
+				`project_name: "${name}"\ndevkit_data_version: "${DEVKIT_DATA_VERSION}"\nprojects: ${JSON.stringify(projects)}\nremote_operations: false\n`,
+			);
+			await Bun.write(
+				join(root, "devkit/tasks/task-1 - Example.md"),
+				`---\nid: TASK-1\ntitle: ${name}\nstatus: To Do\ncreated_date: '2026-01-01'\n---\n`,
+			);
+			await Bun.write(
+				join(root, "devkit/drafts/draft-1 - Preview.md"),
+				"---\nid: DRAFT-1\ntitle: Confidential preview\nstatus: Draft\n---\n",
+			);
+		}
+		await $`git add .`.cwd(TEST_DIR).quiet();
+		await $`git commit -m publication`.cwd(TEST_DIR).quiet();
+		const revision = (await $`git rev-parse HEAD`.cwd(TEST_DIR).quiet()).text().trim();
+		await appendFile(join(TEST_DIR, "devkit/tasks/task-1 - Example.md"), "Dirty edit");
+		const output = join(TEST_DIR, "public");
+		const publish = async (...args: string[]) => {
+			await $`bun ${CLI_PATH} browser export ${output} --revision ${revision} --tasks ${args}`.cwd(TEST_DIR).quiet();
+			const html = await Bun.file(join(output, "index.html")).text();
+			const json = html.match(/id="devkit-snapshot">(.*?)<\/script>/s)?.[1] ?? "";
+			expect(json).not.toMatch(/Hidden checkout|Dirty edit|private|filePath|worktree/);
+			return JSON.parse(json);
+		};
+		const snapshot = await publish("--include-project", "app", "lib");
+		expect(snapshot.revision).toBe(revision);
+		expect(snapshot.tasks[0].title).toBe("Root");
+		expect(snapshot.docs).toBeUndefined();
+		expect(JSON.stringify(snapshot)).not.toContain("Confidential preview");
+		expect(snapshot.workspace.projects).toMatchObject([
+			{ id: "app", snapshot: { tasks: [{ id: "TASK-1", title: "App" }] } },
+			{ id: "lib", parentId: "app", snapshot: { tasks: [{ id: "TASK-1", title: "Library" }] } },
+		]);
+	});
+
+	it("publishes only root drafts when explicitly selected", async () => {
+		await $`git init -b main`.cwd(TEST_DIR).quiet();
+		await Bun.write(
+			join(TEST_DIR, "devkit/config.yml"),
+			`project_name: Root\ndevkit_data_version: "${DEVKIT_DATA_VERSION}"\nprojects: ["app"]\n`,
+		);
+		await Bun.write(
+			join(TEST_DIR, "devkit/drafts/draft-1 - Preview.md"),
+			"---\nid: DRAFT-1\ntitle: Confidential preview\nstatus: Draft\n---\n",
+		);
+		await $`git add devkit`.cwd(TEST_DIR).quiet();
+		await $`git commit -m drafts`.cwd(TEST_DIR).quiet();
+		const revision = (await $`git rev-parse HEAD`.cwd(TEST_DIR).quiet()).text().trim();
+		await $`bun ${CLI_PATH} browser export public --revision ${revision} --drafts`.cwd(TEST_DIR).quiet();
+		const html = await Bun.file(join(TEST_DIR, "public/index.html")).text();
+		const rootOnly = JSON.parse(html.match(/id="devkit-snapshot">(.*?)<\/script>/s)?.[1] ?? "");
+		expect(rootOnly.tasks).toBeUndefined();
+		expect(rootOnly.drafts[0].title).toBe("Confidential preview");
+		expect(rootOnly.workspace.projects).toEqual([]);
+	});
+
+	it("keeps a working publication when a pinned attachment is missing", async () => {
+		await $`git init -b main`.cwd(TEST_DIR).quiet();
+		await Bun.write(
+			join(TEST_DIR, "devkit/config.yml"),
+			`project_name: "Demo"\ndevkit_data_version: "${DEVKIT_DATA_VERSION}"\n`,
+		);
+		await Bun.write(join(TEST_DIR, "devkit/docs/guide.md"), "![Missing](/assets/missing.png)");
+		await $`git add devkit`.cwd(TEST_DIR).quiet();
+		await $`git commit -m records`.cwd(TEST_DIR).quiet();
+		const revision = (await $`git rev-parse HEAD`.cwd(TEST_DIR).quiet()).text().trim();
+		const page = join(TEST_DIR, "public/index.html");
+		await Bun.write(page, '<script id="devkit-snapshot"></script>');
+		const before = await Bun.file(page).text();
+		const result = await $`bun ${CLI_PATH} browser export public --revision ${revision} --docs`
+			.cwd(TEST_DIR)
+			.quiet()
+			.nothrow();
+		expect(result.exitCode).not.toBe(0);
+		expect(result.stderr.toString()).toContain("Missing published attachment");
+		expect(await Bun.file(page).text()).toBe(before);
+	});
+
+	it("refuses an unknown publication project before writing the site", async () => {
+		await initializeTestProject(new Core(TEST_DIR), "Root", true);
+		const result = await $`bun ${CLI_PATH} browser export public --include-project unknown`
+			.cwd(TEST_DIR)
+			.quiet()
+			.nothrow();
+		expect(result.exitCode).not.toBe(0);
+		expect(result.stderr.toString()).toContain("registered projects");
+		expect(await Bun.file(join(TEST_DIR, "public", "index.html")).exists()).toBe(false);
 	});
 
 	it("keeps exported links at the task's branch and excludes unselected sections", async () => {

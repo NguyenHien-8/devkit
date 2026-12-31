@@ -1,10 +1,17 @@
 import { feature } from "bun:bundle";
-import { mkdir, rename, rm } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { lstat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import { basename, dirname, resolve } from "node:path";
 import { assertActiveLocksHeld, withFileLock } from "../../../../shared/file-lock.ts";
-import type { Core } from "../../../app/devkit.ts";
+import {
+	checkPublicationDirectory,
+	manifestName,
+	publicationManifest,
+	validateMap,
+} from "../../../../shared/publication.ts";
+import { Core } from "../../../app/devkit.ts";
 import browserBundle from "../../../app/web/index.html";
 import { taskWithDetails } from "../../../infrastructure/markdown/task-body.ts";
+import { mapWorkspaceProjects, resolveSubprojectTree } from "../../../infrastructure/storage/workspace.ts";
 import { decisionIdKey } from "../../decisions/domain/decision-id.ts";
 import type { Decision } from "../../decisions/types/decisions.ts";
 import { documentStoreKey } from "../../documents/domain/document-id.ts";
@@ -18,12 +25,17 @@ import { buildDependencyGraph } from "../../tasks/domain/dependency-graph.ts";
 import { resolveTaskDecisionLinks, taskCorpusFromSnapshot } from "../../tasks/domain/task-detail.ts";
 import { canonicalTaskId } from "../../tasks/domain/task-id.ts";
 import { resolveTaskCapabilities } from "../../tasks/domain/task-lifecycle.ts";
+import { findLocalDuplicateTaskIds } from "../../tasks/services/duplicate-task-repair.ts";
 import type { Task } from "../../tasks/types/tasks.ts";
 import { BROWSER_SNAPSHOT_ID, type BrowserSnapshot, type PublishedTaskLinks } from "../web/lib/browser-snapshot.ts";
 import { copyBrowserAttachments } from "./browser-export-assets.ts";
 
-export type BrowserExportSections = Partial<Record<"tasks" | "docs" | "decisions" | "milestones", boolean>> & {
+export type BrowserExportSections = Partial<
+	Record<"drafts" | "tasks" | "docs" | "decisions" | "milestones", boolean>
+> & {
 	architectureMap?: string;
+	revision?: string;
+	includeProject?: string[];
 };
 
 function publishedConfig(config: DevKitConfig, sections: BrowserExportSections): DevKitConfig {
@@ -35,7 +47,6 @@ function publishedConfig(config: DevKitConfig, sections: BrowserExportSections):
 		labels: config.labels,
 		types: config.types,
 		priorities: config.priorities,
-		projects: config.projects,
 		dateFormat: config.dateFormat,
 		defaultStatus: config.defaultStatus,
 		definitionOfDone: config.definitionOfDone,
@@ -97,30 +108,38 @@ async function publishedTaskLinks(
 	return links;
 }
 
-async function loadPublishedTasks(core: Core, activeMilestones: Promise<Milestone[]>) {
+function publishedTask({
+	filePath: _,
+	fileRevision: _revision,
+	fieldSources: _sources,
+	onStatusChange: _hook,
+	...task
+}: Task) {
+	return task;
+}
+
+async function loadPublishedTasks(core: Core, activeMilestones: Promise<Milestone[]>, pinned: boolean) {
 	const fs = core.fs;
 	const [snapshot, milestones, archivedMilestones] = await Promise.all([
-		core.readTaskSnapshot(),
+		core.readTaskSnapshot({ includeCrossBranch: !pinned }),
 		activeMilestones,
 		fs.listArchivedMilestones(),
 	]);
+	if (
+		pinned &&
+		((await fs.findUnreadableTaskFiles(snapshot)).length || (await findLocalDuplicateTaskIds(core, snapshot)).length)
+	) {
+		throw new Error("Cannot publish unreadable or duplicate tasks");
+	}
 	const { tasks: records, archivedTasks } = taskCorpusFromSnapshot(snapshot);
 	const archivedKeys = new Set(collectArchivedMilestoneKeys(archivedMilestones, milestones));
 	const resolveMilestone = createMilestoneFilterValueResolver(milestones, archivedMilestones);
 	const activeTasks = records.filter((task) => task.status.trim().toLowerCase() !== "draft").map(taskWithDetails);
-	const tasks = activeTasks.map(
-		({
-			filePath: _filePath,
-			fileRevision: _fileRevision,
-			fieldSources: _fieldSources,
-			onStatusChange: _onStatusChange,
-			...task
-		}) => {
-			const milestone = task.milestone ?? "";
-			const resolvedMilestone = resolveMilestone.resolveId(milestone) ?? milestone;
-			return archivedKeys.has(milestoneKey(resolvedMilestone)) ? { ...task, milestone: undefined } : task;
-		},
-	);
+	const tasks = activeTasks.map(publishedTask).map((task) => {
+		const milestone = task.milestone ?? "";
+		const resolvedMilestone = resolveMilestone.resolveId(milestone) ?? milestone;
+		return archivedKeys.has(milestoneKey(resolvedMilestone)) ? { ...task, milestone: undefined } : task;
+	});
 	// Keep statuses for referenced archives so final-status tasks still satisfy dependencies.
 	const dependencyIds = new Set(tasks.flatMap((task) => task.dependencies.map((id) => canonicalTaskId(id))));
 	const archivedDependencyStatuses = archivedTasks
@@ -141,13 +160,16 @@ async function loadBrowserSnapshot(
 	// Task exports use active milestone IDs to distinguish them from archived references.
 	const activeMilestones = sections.tasks || sections.milestones ? fs.listMilestones() : Promise.resolve([]);
 	const [taskData, docs, decisions, milestones] = await Promise.all([
-		sections.tasks ? loadPublishedTasks(core, activeMilestones) : undefined,
+		sections.tasks ? loadPublishedTasks(core, activeMilestones, Boolean(sections.revision)) : undefined,
 		sections.docs ? core.listDocuments() : undefined,
 		sections.decisions ? core.listDecisions() : undefined,
 		sections.milestones ? activeMilestones : undefined,
 	]);
 	return {
 		version,
+		revision: sections.revision,
+		capabilities: { browseProjects: true, write: false, manageProjects: false },
+		drafts: sections.drafts ? (await fs.listDrafts()).map(taskWithDetails).map(publishedTask) : undefined,
 		config: publishedConfig(config, sections),
 		architectureMap: sections.architectureMap,
 		tasks: taskData?.tasks,
@@ -226,11 +248,66 @@ export async function exportBrowserSite(
 	sections: BrowserExportSections,
 ): Promise<void> {
 	const snapshot = await loadBrowserSnapshot(core, version, sections);
+	const selected = new Set(sections.includeProject);
+	const projects = selected.size ? await resolveSubprojectTree(core.fs.rootDir, Boolean(sections.revision)) : [];
+	const included = projects.filter((project) => selected.has(project.id));
+	if (
+		included.length !== selected.size ||
+		included.some((project) => project.error || (project.parentId && !selected.has(project.parentId)))
+	) {
+		throw new Error("Include valid registered projects and their parent IDs from the published revision");
+	}
+	const directories = new Map<string, string>();
+	snapshot.workspace = {
+		projects: await mapWorkspaceProjects(included, async ({ id, parentId, path }) => {
+			const child = new Core(path);
+			const data = await loadBrowserSnapshot(child, version, { ...sections, architectureMap: undefined });
+			directories.set(id, child.fs.devkitDir);
+			return { id, parentId, snapshot: data };
+		}),
+	};
+	if (snapshot.revision && snapshot.architectureMap) {
+		const map = validateMap(resolve(directory, snapshot.architectureMap), snapshot.revision, selected);
+		snapshot.architectureDigest = map.digest;
+		for (const member of snapshot.workspace.projects) {
+			if (!map.keys.has(member.id)) continue;
+			member.snapshot.architectureMap = snapshot.architectureMap;
+			member.snapshot.architectureDigest = map.digest;
+		}
+	}
 	const { html, assets } = await loadBrowserAssets();
-	await mkdir(directory, { recursive: true });
-	await withFileLock(resolve(directory, ".devkit-export.lock"), { requireTarget: directory }, () =>
-		writeBrowserSite(core.fs.devkitDir, directory, snapshot, html, assets),
-	);
+	const write = (target: string) => writeBrowserSite(core.fs.devkitDir, target, snapshot, html, assets, directories);
+	const parent = dirname(directory);
+	await mkdir(parent, { recursive: true });
+	await withFileLock(`${directory}.devkit-export.lock`, { requireTarget: parent }, async () => {
+		await mkdir(directory, { recursive: true });
+		if (!snapshot.revision) {
+			if (await Bun.file(resolve(directory, manifestName)).exists())
+				throw new Error("Use --revision to replace a pinned publication");
+			return write(directory);
+		}
+		if ((await lstat(directory)).isSymbolicLink()) throw new Error("Cannot publish through a symbolic link");
+
+		const stage = await mkdtemp(resolve(parent, ".devkit-site-"));
+		const backup = stage + ".previous";
+		try {
+			await write(stage);
+			const manifest = await publicationManifest(stage, snapshot.revision);
+			await Bun.write(resolve(stage, manifestName), JSON.stringify(manifest));
+			await checkPublicationDirectory(directory);
+			assertActiveLocksHeld();
+			await rename(directory, backup);
+			try {
+				await rename(stage, directory);
+			} catch (error) {
+				await rename(backup, directory);
+				throw error;
+			}
+			await rm(backup, { recursive: true, force: true });
+		} finally {
+			await rm(stage, { recursive: true, force: true });
+		}
+	});
 }
 
 async function writeBrowserSite(
@@ -239,6 +316,7 @@ async function writeBrowserSite(
 	snapshot: BrowserSnapshot,
 	html: string,
 	assets: BrowserAsset[],
+	directories: Map<string, string>,
 ): Promise<void> {
 	const indexPath = resolve(directory, "index.html");
 	const indexFile = Bun.file(indexPath);
@@ -247,7 +325,7 @@ async function writeBrowserSite(
 		throw new Error(`The destination already contains an index.html outside a DevKit export: ${indexPath}`);
 	}
 
-	const pruneAttachments = await copyBrowserAttachments(devkitDirectory, directory, snapshot);
+	const pruneAttachments = await copyBrowserAttachments(devkitDirectory, directory, snapshot, directories);
 	await Promise.all(assets.map(({ name, contents }) => Bun.write(resolve(directory, name), contents)));
 
 	// Swap in the new page only after its assets are available.

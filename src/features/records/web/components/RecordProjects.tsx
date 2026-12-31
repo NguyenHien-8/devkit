@@ -7,7 +7,7 @@ import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { useOverviewTaskProject, useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
 import type { ProjectRecordScope } from "../../../../shared/web/lib/api";
 import { buildOpenPanelNavigation, type PanelRecordKind } from "../lib/record-panel";
-import { projectPageBase, recordPageBase } from "../../../workspaces/web/lib/workspace";
+import { projectHref } from "../../../workspaces/web/lib/workspace";
 import { createRecordUrlPath, type RecordListPath } from "../../../../shared/web/utils/urlHelpers";
 import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
 
@@ -109,7 +109,7 @@ export function RecordProjects<T extends ScopedRecord>({
  * the current router (`to`). A child project has its own router, so its page must be opened by its full path (`href`).
  */
 export function indexLinkTarget(projectId: string | undefined, path: string): { to: string } | { href: string } {
-	return projectId && projectId !== "." ? { href: projectPageBase(projectId) + path } : { to: path };
+	return projectId && projectId !== "." ? { href: projectHref(projectId,path) } : { to: path };
 }
 
 export function RecordIndexLink({
@@ -159,7 +159,7 @@ export function RecordLink({
 		? createRecordUrlPath(base, { id, title: record.title })
 		: `/documentation/file?${new URLSearchParams({ path: id })}`;
 	const owner = project ?? overviewProject;
-	if (owner) return <a href={recordPageBase(owner) + path + suffix} {...props} />;
+	if (owner) return <a href={projectHref(owner,path+suffix,true)} {...props} />;
 	return (
 		<Link
 			to={path + suffix}

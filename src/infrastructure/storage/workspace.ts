@@ -5,6 +5,7 @@ import { hasArchitecture as detectGromaBundle } from "@devkit/architecture/refer
 import { externalWorkspace, scanSource, sourceBinding } from "../../../shared/external-storage.ts";
 import { relativeDisplayPath } from "../../../shared/text.ts";
 import { DEFAULT_DIRECTORIES, DEFAULT_STATUSES } from "../../shared/constants/index.ts";
+import { isWithin } from "../../shared/path-within.ts";
 import { withRepositoryReads } from "../git/record-reader.ts";
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
 import { FileSystem } from "./operations.ts";
@@ -93,7 +94,11 @@ export function resolveSuperprojectRoot(rootOrConfigPath: string): string {
 	return parent;
 }
 
-async function resolveProjectTreeForPaths(rootDir: string, topLevelPaths: string[]): Promise<WorkspaceProject[]> {
+async function resolveProjectTreeForPaths(
+	rootDir: string,
+	topLevelPaths: string[],
+	confined = false,
+): Promise<WorkspaceProject[]> {
 	if (!topLevelPaths.length) return [];
 
 	const rootResolution = resolveDevKitDirectory(rootDir);
@@ -119,6 +124,7 @@ async function resolveProjectTreeForPaths(rootDir: string, topLevelPaths: string
 
 		for (const rawRelPath of projectPaths) {
 			const candidatePath = resolve(parentDir, rawRelPath);
+			if (confined && !isWithin(rootReal, candidatePath)) continue;
 			const id = slugifyProjectId(basename(candidatePath));
 			const treePath = parentEntry?.treePath ? `${parentEntry.treePath}/${id}` : id;
 			const parentAncestors = parentEntry
@@ -257,7 +263,7 @@ async function resolveProjectTreeForPaths(rootDir: string, topLevelPaths: string
 }
 
 /** Resolve all configured `projects` recursively from a workspace root or config file. */
-export async function resolveSubprojectTree(rootOrConfigPath: string): Promise<WorkspaceProject[]> {
+export async function resolveSubprojectTree(rootOrConfigPath: string, confined = false): Promise<WorkspaceProject[]> {
 	const rootDir = resolveSuperprojectRoot(rootOrConfigPath);
 	const rootResolution = resolveDevKitDirectory(rootDir);
 	if (!rootResolution.configPath) {
@@ -268,7 +274,7 @@ export async function resolveSubprojectTree(rootOrConfigPath: string): Promise<W
 	if (!rootConfig?.projects?.length) {
 		return [];
 	}
-	return await resolveProjectTreeForPaths(rootDir, rootConfig.projects);
+	return await resolveProjectTreeForPaths(rootDir, rootConfig.projects, confined);
 }
 
 /** Keep configuration order and limit simultaneous project reads. */

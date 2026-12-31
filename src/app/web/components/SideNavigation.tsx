@@ -1,4 +1,4 @@
-import {browserSession} from "../../../shared/web/lib/browser-session";
+
 import { ArchitectureIcon } from "../../../shared/web/components/ui/icons.tsx";
 import { useWorkspace } from '../../../features/workspaces/web/contexts/WorkspaceContext';
 import WorkspaceNavigation from '../../../features/workspaces/web/components/WorkspaceNavigation';
@@ -127,10 +127,11 @@ const SideNavigation = memo(function SideNavigation({
 	onRetry,
 	onCloseDrawer,
 }: SideNavigationProps) {
-	const workspace = useWorkspace();
-	const inWorkspace = workspace !== null;
+	const access = useBrowserAccess();
+ const workspace = useWorkspace();
+	const inWorkspace = workspace !== null && !access.snapshot;
 	const selectedProject = workspace?.projects.find(project => project.id === workspace.selectedId);
-	const { canWrite, sections, canSearch: searchEnabled, snapshot } = useBrowserAccess();
+	const { canWrite, canBrowseProjects, sections, canSearch: searchEnabled, snapshot } = access;
 	const canSearch = searchEnabled && !projectsOnly;
 	const { t } = useI18n();
 	const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
@@ -200,12 +201,12 @@ const SideNavigation = memo(function SideNavigation({
 		count: inWorkspace ? countBadge(milestoneCount, t('nav.nounMilestone')) : null,
 	};
 	const draftLink = {
-		path: APP_PAGES.drafts.path, label: t(APP_PAGES.drafts.labelKey), Icon: Icons.Draft, visible: canWrite,
-		count: inWorkspace ? countBadge(selectedProject?.draftCount, t('nav.nounDraft')) : null,
+		path: APP_PAGES.drafts.path, label: t(APP_PAGES.drafts.labelKey), Icon: Icons.Draft, visible: sections.drafts,
+		count: inWorkspace || snapshot ? countBadge(snapshot?.drafts?.length ?? selectedProject?.draftCount, t('nav.nounDraft')) : null,
 	};
 	const hasProjectView = canWrite || Boolean(snapshot?.architectureMap);
 	const pageLinks: Array<{ path: string; label: string; Icon: ComponentType; visible: boolean; end?: boolean; count?: ReactNode }> = [
-		{ path: APP_PAGES.overview.path, label: t(APP_PAGES.overview.labelKey), Icon: Icons.Overview, visible: hasProjectView && sections.tasks, end: true, count: overviewCount },
+		{ path: APP_PAGES.overview.path, label: t(APP_PAGES.overview.labelKey), Icon: Icons.Overview, visible: sections.tasks, end: true, count: overviewCount },
 		{ path: tasksPath, label: t(APP_PAGES.tasks.labelKey), Icon: Icons.Tasks, visible: sections.tasks, count: countBadge(taskCount, t('nav.nounTask')) },
 		...(isCollapsed && !inWorkspace ? [draftLink, milestoneLink] : [milestoneLink, draftLink]),
 		{ path: APP_PAGES.documents.path, label: t(APP_PAGES.documents.labelKey), Icon: Icons.DocumentPage, visible: sections.docs, count: countBadge(docs.length, t('nav.nounDocument')) },
@@ -317,12 +318,12 @@ const SideNavigation = memo(function SideNavigation({
 				</div>
 			))}
 
-			{canWrite && browserSession.manage && (
+			{canBrowseProjects && (snapshot ? <a href="#/projects" {...projectsLink}>{projectsLabel}</a> :
 				inWorkspace || projectsOnly
 					? <a href="/projects" {...projectsLink}>{projectsLabel}</a>
 					: <Link to="/projects" {...projectsLink}>{projectsLabel}</Link>
 			)}
-			{workspace ? <WorkspaceNavigation collapsed={isCollapsed}>
+			{inWorkspace ? <WorkspaceNavigation collapsed={isCollapsed}>
 				{pageItems}
 			</WorkspaceNavigation> : <nav className="flex-1 overflow-y-auto">
 				{/* Error State */}
@@ -362,7 +363,7 @@ const SideNavigation = memo(function SideNavigation({
 			{/* The foot, in the project and the workspace view: Settings without a workspace file (in a workspace each project
 			    lists its own Settings), then the theme switch and the version. */}
 			<div className={`shrink-0 border-t border-line py-2 ${isCollapsed ? 'mx-2' : 'mx-4 lg:ml-1.5 lg:mr-0.5'}`}>
-				{!projectsOnly && !workspace && (!isCollapsed ? (
+				{!projectsOnly && !inWorkspace && (!isCollapsed ? (
 					<NavLink
 						to={APP_PAGES.settings.path}
 						className={({ isActive }) =>

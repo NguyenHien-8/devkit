@@ -167,6 +167,10 @@ function publishedDataSource(boot: WebBootPayload): WebDataSource {
       throw new Error('Tasks are unavailable in static DevKit Architecture')
     },
     subscribe(handlers) {
+      // Embedded exports receive their data and task pins as one publication from the host.
+      if (window.parent !== window && new URLSearchParams(window.location.search).get('embed') === 'devkit') {
+        return { close() {} }
+      }
       let checking = false
       let loadingSnapshot = false
       const load = (name: string, done: () => void): void => {

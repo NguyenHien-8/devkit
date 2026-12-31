@@ -6,6 +6,8 @@
 
 ### Added
 
+- [Publish a read-only workspace](../guides/CLI-INSTRUCTIONS.md#browser-static-export) at a full Git revision. Browse selected projects and search their records in the Browser. Include active drafts explicitly with `--drafts`. Pages verifies the Browser, Architecture and generated assets together.
+
 - Tick Markdown checkboxes directly in task and draft descriptions, plans, notes, final summaries and documents. The Browser queues clicks and rejects stale edits. Published views remain read-only.
 - Türkçe joins the [Browser languages](../guides/ADVANCED-CONFIG.md), including the Markdown editor.
 

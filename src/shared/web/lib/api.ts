@@ -24,7 +24,11 @@ import type {
 	DocumentUpdateInput,
 	ManagedDocument,
 } from "../../../features/documents/types/documents.ts";
-import { type BrowserSnapshot, browserSnapshot } from "../../../features/export/web/lib/browser-snapshot.ts";
+import {
+	type BrowserSnapshot,
+	browserSnapshot,
+	projectSnapshot,
+} from "../../../features/export/web/lib/browser-snapshot.ts";
 import type { ArchivedMilestoneRow, MilestoneRow } from "../../../features/milestones/services/milestone-progress.ts";
 import type { Milestone } from "../../../features/milestones/types/milestones.ts";
 import {
@@ -332,7 +336,11 @@ function publishedTaskCorpus(snapshot: BrowserSnapshot): TaskCorpus {
 }
 
 function toPublishedTaskDetail(task: Task, corpus: TaskCorpus, snapshot: BrowserSnapshot): BrowserTaskDetail {
-	const detail = toTaskDetail(task, corpus, { readOnly: true, milestones: snapshot.milestones });
+	const detail = toTaskDetail(task, corpus, {
+		readOnly: true,
+		isDraft: snapshot.drafts?.includes(task),
+		milestones: snapshot.milestones,
+	});
 	const links =
 		snapshot.taskLinks?.[task.id] ?? resolveTaskDecisionLinks(task, detail.capabilities, snapshot.decisions ?? [], []);
 	return { ...detail, ...links };
@@ -351,7 +359,7 @@ export class ApiClient {
 
 	constructor(
 		config: RequestConfig = {},
-		private readonly snapshot?: BrowserSnapshot,
+		private readonly snapshot = projectSnapshot(browserSnapshot, config.projectId),
 	) {
 		this.config = { ...DEFAULT_CONFIG, ...config };
 		this.routeBase = resolveRouteBase(config);
@@ -519,7 +527,10 @@ export class ApiClient {
 	async fetchTask(id: string): Promise<BrowserTaskDetail> {
 		if (this.snapshot) {
 			const corpus = publishedTaskCorpus(this.snapshot);
-			const result = resolveTaskById(corpus.tasks, id);
+			const result = resolveTaskById(
+				this.snapshot.drafts ? [...corpus.tasks, ...this.snapshot.drafts] : corpus.tasks,
+				id,
+			);
 			switch (result.status) {
 				case "found":
 					return toPublishedTaskDetail(result.task, corpus, this.snapshot);
@@ -593,6 +604,7 @@ export class ApiClient {
 	}
 
 	async fetchDrafts(options?: { archived?: boolean }): Promise<Task[]> {
+		if (this.snapshot) return options?.archived ? [] : (this.snapshot.drafts ?? []);
 		const query = options?.archived ? "?archived=true" : "";
 		const response = await this.fetchLive(`${API_BASE}/drafts${query}`);
 		if (!response.ok) throw new Error(`Failed to load drafts: ${response.statusText}`);
@@ -1095,7 +1107,7 @@ export class ApiClient {
 				statusCounts: [...statusCounts],
 				tasks: withReadiness(corpus.tasks, corpus),
 				branch: null,
-				drafts: [],
+				drafts: this.snapshot.drafts ?? [],
 			};
 		}
 		return this.fetchJson<WorkspaceProjectData>(`${API_BASE}/overview?records=true`);

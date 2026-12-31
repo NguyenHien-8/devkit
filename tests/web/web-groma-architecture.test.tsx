@@ -491,6 +491,8 @@ describe("Architecture navigation and Groma onboarding states", () => {
 			<SideNavigation />
 		</BrowserAccessProvider>);
 		expect(document.querySelector('a[href="/architecture"]')).toBeNull();
+		expect(document.querySelector('a[href="#/projects"]')).not.toBeNull();
+		expect(document.querySelector('a[href="/drafts"]')).toBeNull();
 	});
 
 	it("always shows Architecture in SideNavigation on live sessions", async () => {

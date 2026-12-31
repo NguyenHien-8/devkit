@@ -209,7 +209,9 @@ devkit browser export public/devkit --tasks --decisions
 devkit browser export public/devkit --decisions
 ```
 
-With no flags, the export includes tasks, docs, and decisions from configured branches and worktrees plus milestones from the current checkout. Pass any mix of `--tasks`, `--docs`, `--decisions`, and `--milestones` to limit what is published (board, list, Flow, and statistics belong to `--tasks`). Drafts and archived items are skipped automatically, while dependencies on archived tasks keep their ID and status.
+With no flags, the export includes tasks, docs, and decisions from configured branches and worktrees plus milestones from the current checkout. Pass any mix of `--tasks`, `--docs`, `--decisions`, and `--milestones` to limit what is published (board, list, Flow, and statistics belong to `--tasks`). Active drafts require `--drafts`. Archived items are skipped, while dependencies on archived tasks keep their ID and status.
+
+For publication, use [a committed snapshot](docs/guides/CLI-INSTRUCTIONS.md#browser-static-export) with `--revision <full-commit-sha>`. The reviewer’s Projects page lists the root and any registered projects explicitly selected with `--include-project`. A preview without a revision can include uncommitted changes.
 
 Anyone with access to the published site can read every exported record, including plans, notes, and comments, so check the output before sharing it publicly.
 

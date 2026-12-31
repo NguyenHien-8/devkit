@@ -19,9 +19,20 @@ export type PublishedTaskLinks = Partial<
 	>
 >;
 
+export interface PublishedProject {
+	id: string;
+	parentId?: string;
+	snapshot: BrowserSnapshot;
+}
+
 export interface BrowserSnapshot {
+	revision?: string;
+	capabilities?: { browseProjects: boolean; write: false; manageProjects: false };
+	workspace?: { projects: PublishedProject[] };
+	drafts?: Task[];
 	version: string;
 	architectureMap?: string;
+	architectureDigest?: string;
 	config: DevKitConfig;
 	tasks?: Task[];
 	taskLinks?: Record<string, PublishedTaskLinks>;
@@ -29,6 +40,14 @@ export interface BrowserSnapshot {
 	docs?: Document[];
 	decisions?: Decision[];
 	milestones?: Milestone[];
+}
+
+export function projectSnapshot(publication: BrowserSnapshot | undefined, id?: string) {
+	if (!publication || !id || id === ".") return publication;
+	const project = publication.workspace?.projects.find((project) => project.id === id);
+	if (!project || project.snapshot.revision !== publication.revision)
+		throw new Error("Project unavailable in this publication");
+	return project.snapshot;
 }
 
 const snapshotJson = globalThis.document?.getElementById(BROWSER_SNAPSHOT_ID)?.textContent;

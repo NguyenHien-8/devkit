@@ -20,7 +20,7 @@ import { useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext"
 import { type ProjectAnswer, useProjectSearches } from "../hooks/useProjectSearches";
 import type { TranslationKey } from "../../../../shared/web/i18n";
 import { APP_PAGES } from "../../../../app/web/lib/app-pages";
-import { projectPageBase, projectTasksPage, recordPageBase } from "../../../workspaces/web/lib/workspace";
+import { projectHref } from "../../../workspaces/web/lib/workspace";
 import type { WorkspaceProjectView } from "../../../workspaces/web/lib/workspace-overview";
 import { parseSearchCommandQuery } from "../utils/search-command-query";
 import { createRecordUrlPath, createUrlPath, documentUrlPath } from "../../../../shared/web/utils/urlHelpers";
@@ -540,7 +540,7 @@ function SearchResultList({
 						<ProjectOption
 							key={project.id}
 							project={project}
-							href={project.isSuperproject ? projectPageBase(project.id) : projectTasksPage(project.id, tasksPath)}
+							href={projectHref(project.id, project.isSuperproject ? "" : tasksPath)}
 							linkProps={linkPropsAt(position)}
 						/>
 					))}
@@ -663,7 +663,7 @@ function ResultOption({ result, statuses, otherProjectId, tasksPath, idWidth, li
 		</>
 	);
 	if (otherProjectId) {
-		const base = result.type === "task" ? projectPageBase(otherProjectId) : recordPageBase(otherProjectId);
+		const base = projectHref(otherProjectId, "", result.type !== "task");
 		return (
 			<a href={base + pagePathOf(result, tasksPath)} {...linkProps}>
 				{content}

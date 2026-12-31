@@ -6,7 +6,7 @@ import { directory } from "../../../../shared/external-storage.ts";
 import { onLauncherExit, onTerminationSignals } from "../../../app/cli/cli-parent.ts";
 import { addHelpSchema } from "../../../app/cli/help-schema.ts";
 import { hasInteractiveTTY, reportCommandFailure } from "../../../app/cli/options.ts";
-import { requireProjectRoot, requireRuntimeCwd } from "../../../app/cli/project.ts";
+import { requireProjectOrSuperprojectRoot, requireProjectRoot, requireRuntimeCwd } from "../../../app/cli/project.ts";
 import { Core } from "../../../app/index.ts";
 import { type DevKitContext, findDevKitContext } from "../../../infrastructure/storage/find-devkit-root.ts";
 import { readWorkspaceProjects } from "../../../infrastructure/storage/workspace.ts";
@@ -152,12 +152,15 @@ export function registerBrowserCommands(program: Command, version: string) {
 		arguments: [{ name: "directory", description: "Output directory (relative to the project root or absolute)" }],
 		notes: [
 			"With no section flags, exports tasks, documents, decisions, and milestones (drafts and archived records are excluded). Anyone with access to the exported static site can read the included records.",
-			"Review the output before publishing. The configured branches can include uncommitted work from linked checkouts.",
+			"Use --revision with a full Git commit for publication. Without it, a preview can include uncommitted changes from linked checkouts.",
 		],
 		examples: ["devkit browser export public/devkit", "devkit browser export public/devkit --tasks --milestones"],
 	})
 		.description("export the browser as a read-only static site")
 		.option("--architecture-map <directory>", "embed a separately published map at a relative directory URL")
+		.option("--revision <sha>", "publish only records from this full Git commit")
+		.option("--include-project <ids...>", "publish these registered project IDs in addition to the root")
+		.option("--drafts", "explicitly include active drafts")
 		.option("--tasks", "include tasks and task statistics")
 		.option("--docs", "include documents")
 		.option("--decisions", "include decisions")
@@ -171,16 +174,23 @@ export function registerBrowserCommands(program: Command, version: string) {
 				)
 					throw new Error("--architecture-map requires a relative directory such as ../architecture/auto/");
 				const sections =
-					options.tasks || options.docs || options.decisions || options.milestones
+					options.drafts || options.tasks || options.docs || options.decisions || options.milestones
 						? options
-						: { tasks: true, docs: true, decisions: true, milestones: true, architectureMap };
+						: { ...options, tasks: true, docs: true, decisions: true, milestones: true, architectureMap };
 				if (architectureMap && !sections.tasks) throw new Error("--architecture-map requires tasks");
-				const cwd = await requireProjectRoot();
-				const core = new Core(cwd);
-				if (sections.tasks && (await printTaskIntegrityWarnings(core))) return;
+				const cwd = await requireProjectOrSuperprojectRoot();
 				const { exportBrowserSite } = await import("../services/browser-export.ts");
 				const output = resolve(cwd, directory);
-				await exportBrowserSite(core, output, version, sections);
+				const publish = async (root: string) => {
+					const core = new Core(root);
+					if (!sections.revision && sections.tasks && (await printTaskIntegrityWarnings(core)))
+						throw new Error("Task integrity check failed");
+					await exportBrowserSite(core, output, version, sections);
+				};
+				if (options.revision !== undefined) {
+					const { withCommittedBrowser } = await import("../services/committed-browser.ts");
+					await withCommittedBrowser(cwd, options.revision, publish);
+				} else await publish(cwd);
 				console.log(`Exported browser to ${output}`);
 			} catch (error) {
 				reportCommandFailure("Failed to export browser", error);

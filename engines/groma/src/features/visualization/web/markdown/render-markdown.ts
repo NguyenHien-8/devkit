@@ -32,7 +32,11 @@ const ALLOWED_TAGS = [
 function normalizeAssetUrl(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
   const match = raw.match(/^(?:\.\/|(?:\.\.\/)+)?assets\/([A-Za-z0-9._-]+\.(?:png|jpe?g|gif|webp|svg|avif|pdf))([?#].*)?$/i)
-  return match ? `assets/${match[1]}${match[2] ?? ''}` : undefined
+  if (!match) return undefined
+  const revision = globalThis.document?.body?.dataset.published
+  const suffix = match[2] ?? ''
+  if (!revision) return `assets/${match[1]}${suffix}`
+  return `assets/${match[1]}?published=${revision}${suffix.replace(/^\?/, '&')}`
 }
 
 function extractPlainCallout(element: ElementNode): string {

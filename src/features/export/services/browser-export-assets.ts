@@ -52,6 +52,7 @@ function assetName(href: string): string | undefined {
 function publishedAssetNames(snapshot: BrowserSnapshot): string[] {
 	const records = [
 		...(snapshot.tasks ?? []),
+		...(snapshot.drafts ?? []),
 		...(snapshot.docs ?? []),
 		...(snapshot.decisions ?? []),
 		...(snapshot.milestones ?? []),
@@ -108,9 +109,9 @@ async function writeAssetManifest(path: string, names: Iterable<string>): Promis
 async function sourceAttachments(devkitDir: string, snapshot: BrowserSnapshot): Promise<Map<string, string>> {
 	const assets = await assetSourceRoot(devkitDir);
 	const sources = new Map<string, string>();
-	if (!assets) return sources;
 	for (const name of publishedAssetNames(snapshot)) {
-		const source = await sourceAsset(assets, name);
+		const source = assets && (await sourceAsset(assets, name));
+		if (!source && snapshot.revision) throw new Error(`Missing published attachment: ${name}`);
 		if (source) sources.set(name, source);
 	}
 	return sources;
@@ -121,6 +122,7 @@ export async function copyBrowserAttachments(
 	devkitDir: string,
 	outputDir: string,
 	snapshot: BrowserSnapshot,
+	directories = new Map<string, string>(),
 ): Promise<() => Promise<void>> {
 	const manifest = join(outputDir, ASSET_MANIFEST);
 	const previous = await readAssetManifest(manifest);
@@ -129,6 +131,15 @@ export async function copyBrowserAttachments(
 	);
 	const ownedPaths = new Set(previousPaths.filter((path) => path !== undefined));
 	const next = await sourceAttachments(devkitDir, snapshot);
+	for (const { id, snapshot: data } of snapshot.workspace?.projects ?? []) {
+		const source = directories.get(id);
+		if (!source) throw new Error("Missing published attachment source");
+		for (const [name, path] of await sourceAttachments(source, data)) {
+			const target = `projects/${id}/${name}`;
+			if (next.has(target)) throw new Error("Conflicting project attachments");
+			next.set(target, path);
+		}
+	}
 	const copies: Array<{ source: string; target: string }> = [];
 	for (const [name, source] of next) {
 		const target = await outputAsset(outputDir, name);
@@ -141,7 +152,7 @@ export async function copyBrowserAttachments(
 
 	const owned = [...new Set([...previous, ...next.keys()])];
 	// Keep track of additions before writing so an interrupted export can be safely retried.
-	if (owned.length > 0) await writeAssetManifest(manifest, owned);
+	if (!snapshot.revision && owned.length > 0) await writeAssetManifest(manifest, owned);
 	for (const { source, target } of copies) {
 		await mkdir(dirname(target), { recursive: true });
 		await copyFile(source, target);
@@ -154,7 +165,7 @@ export async function copyBrowserAttachments(
 		for (const path of stalePaths) {
 			if (await existingFile(path)) await unlink(path);
 		}
-		if (next.size > 0) await writeAssetManifest(manifest, next.keys());
+		if (!snapshot.revision && next.size > 0) await writeAssetManifest(manifest, next.keys());
 		else if (previous.size > 0) await unlink(manifest);
 	};
 }

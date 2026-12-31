@@ -6,8 +6,78 @@ import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { browserSession } from "../../../../shared/web/lib/browser-session";
 import { type Management, type Operation, type Project, managementRequest, projectLabels } from "../lib/management";
 import { useWorkspace } from "../contexts/WorkspaceContext";
-import { projectPageBase } from "../lib/workspace";
+import { browserSnapshot, projectSnapshot } from "../../../export/web/lib/browser-snapshot";
+import { projectPageBase, publishedBase } from "../lib/workspace";
 import WorkspaceSetup from "./WorkspaceSetup";
+
+export function PublishedProjects() {
+	const { t, locale } = useI18n();
+	const l = projectLabels(locale);
+	const [query, setQuery] = useState("");
+	const workspace = useWorkspace();
+	if (!browserSnapshot) return null;
+	const projects = workspace?.projectsWithRoot ?? [{ id: ".", name: browserSnapshot.config.projectName }];
+	const rows = projects.filter(({ id, name }) => `${id} ${name}`.toLowerCase().includes(query.trim().toLowerCase()));
+	return (
+		<div className="mx-auto max-w-6xl space-y-5 text-sm text-ink p-4 sm:p-7 lg:p-9">
+			<header className="flex flex-wrap items-center justify-between gap-3">
+				<h1 className="text-2xl font-semibold tracking-tight">{t("nav.projects")}</h1>
+				{browserSnapshot.revision && <code className="break-all text-xs text-ink-2">{browserSnapshot.revision}</code>}
+			</header>
+			{projects.length > 1 && (
+				<input
+					type="search"
+					className={INPUT_FIELD}
+					aria-label={l.search}
+					placeholder={l.search}
+					value={query}
+					onChange={(event) => setQuery(event.target.value)}
+				/>
+			)}
+			<ul className="divide-y divide-line rounded-panel border border-line">
+				{rows.map(({ id, name }) => {
+					const data = projectSnapshot(browserSnapshot, id);
+					if (!data) return null;
+					const parent = workspace?.projects.find((item) => item.id === id)?.parentId;
+					const base = publishedBase(id);
+					const counts = [
+						["tasks", t("nav.tasks"), data.tasks],
+						["drafts", t("nav.drafts"), data.drafts],
+						["documentation", t("nav.docs"), data.docs],
+						["decisions", t("nav.decisions"), data.decisions],
+						["milestones", t("nav.milestones"), data.milestones],
+					] as const;
+					return (
+						<li key={id} className="flex flex-wrap items-center justify-between gap-4 p-4">
+							<div className="min-w-0 flex-1 basis-72">
+								<h2 className="break-all font-semibold">
+									{id !== "." && (
+										<span className="text-ink-2">{projects.find((p) => p.id === (parent ?? "."))?.name} / </span>
+									)}
+									{name} <code className="text-xs text-ink-3">{id}</code>
+								</h2>
+								<div className="mt-2 flex flex-wrap gap-3 text-xs text-ink-2">
+									{counts.map(
+										([path, label, records]) =>
+											records && (
+												<a className="focus-ring hover:underline" key={path} href={base + "/" + path}>
+													{label} · {records.length}
+												</a>
+											),
+									)}
+								</div>
+							</div>
+							<ButtonAnchor size="sm" href={base + "/"} aria-label={l.view + " " + name}>
+								{l.view}
+							</ButtonAnchor>
+						</li>
+					);
+				})}
+			</ul>
+			{!rows.length && <p role="status">{l.noMatch}</p>}
+		</div>
+	);
+}
 
 interface ProjectActions {
 	state: Management;

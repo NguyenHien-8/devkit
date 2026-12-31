@@ -67,3 +67,47 @@ export const EMPTY_WORK_SOURCE: WorkSource = {
   readItem: async id => { throw new Error(`Task not found: ${id}`) },
   watch: () => ({ close() {} }),
 }
+
+interface SliceWork {
+  key: string
+  snapshot: WorkSnapshot
+  source?: WorkSource
+}
+
+export function mergeSupergraphSnapshots(
+  slices: readonly SliceWork[],
+): { snapshot: WorkSnapshot; owners: Map<string, { source: WorkSource; rawId: string }> } {
+  const owners = new Map<string, { source: WorkSource; rawId: string }>()
+  const activeSlices = slices.filter(slice => slice.snapshot.statuses.length > 0)
+  if (activeSlices.length === 0) return { snapshot: EMPTY_WORK_SNAPSHOT, owners }
+
+  const statuses: string[] = []
+  const seenStatuses = new Set<string>()
+  for (const slice of activeSlices) {
+    for (const status of slice.snapshot.statuses) {
+      if (!seenStatuses.has(status)) {
+        seenStatuses.add(status)
+        statuses.push(status)
+      }
+    }
+  }
+
+  const items: WorkItem[] = []
+  for (const slice of activeSlices) {
+    for (const item of slice.snapshot.items) {
+      // Links and open drawers must keep their owner even as other projects add or archive tasks.
+      const id = `${slice.key}:${item.id}`
+      if (slice.source) owners.set(id, { source: slice.source, rawId: item.id })
+      items.push({ ...item, id, projectKey: slice.key })
+    }
+  }
+
+  return {
+    snapshot: {
+      statuses,
+      defaultStatus: activeSlices[0]!.snapshot.defaultStatus,
+      items,
+    },
+    owners,
+  }
+}

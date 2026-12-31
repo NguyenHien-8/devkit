@@ -41,19 +41,24 @@ const MAP_OPTIONS = new Set([
 ]);
 
 /** Only the map receives Groma keys. An unmatched project must not select a different checkout. */
-export function gromaMapSelection(search: string, links: GromaProjectLink[] = []): string | undefined {
+export function gromaMapSelection(
+	search: string,
+	links: GromaProjectLink[] = [],
+	publishedOwner?: string,
+): string | undefined {
 	const params = new URLSearchParams(search);
 	const selection = new URLSearchParams();
 	const projects = new Map(links.map(({ devkitId, gromaKey }) => [devkitId, gromaKey]));
 	function mapId(id: string) {
 		const separator = id.indexOf("::");
-		if (separator < 0) return id;
+		if (separator < 0) return publishedOwner && publishedOwner !== "." ? `${publishedOwner}::${id}` : id;
 		const key = projects.get(id.slice(0, separator));
 		return key && key + id.slice(separator);
 	}
 
 	// The last selected element owns the details pane. Preserve order and repeated values.
 	for (const [name, value] of params) {
+		if (publishedOwner && ["revision", "revisions", "from"].includes(name)) continue;
 		if (MAP_IDS.has(name)) {
 			if (!value) continue;
 			const mapped = mapId(value);

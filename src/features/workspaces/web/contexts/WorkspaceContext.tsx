@@ -9,6 +9,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { type BrowserSnapshot } from "../../../export/web/lib/browser-snapshot";
 import type { WorkspaceProject } from "../../../../infrastructure/storage/workspace";
 import { findProjectByLinkName } from "../../../records/domain/record-reference";
 import { fetchBrowserWorkspace } from "../lib/workspace";
@@ -43,6 +44,45 @@ export function useOverviewTaskProject() {
 	const workspace = useWorkspace();
 	const { projectId } = useBrowserAccess();
 	return workspace && !workspace.selectedId ? projectId : undefined;
+}
+
+/** Static membership comes from the same snapshot as the selected project. No subscriptions or management requests. */
+export function PublishedWorkspace({
+	publication,
+	selectedId,
+	children,
+}: {
+	publication: BrowserSnapshot;
+	selectedId?: string;
+	children: ReactNode;
+}) {
+	const members = publication.workspace?.projects;
+	if (!members?.length) return children;
+	const projectsWithRoot = labelWorkspaceProjects(
+		[{ id: ".", snapshot: publication, parentId: undefined }, ...members].map(({ id, parentId, snapshot }) => ({
+			id,
+			parentId,
+			path: id,
+			name: snapshot.config.projectName,
+			draftCount: snapshot.drafts?.length,
+		})),
+	);
+	const projects = projectsWithRoot.slice(1);
+	return (
+		<WorkspaceContext.Provider
+			value={{
+				projects,
+				projectsWithRoot,
+				selectedId: selectedId ?? ".",
+				rootName: publication.config.projectName,
+				dataRevision: 0,
+				refreshAll: () => {},
+				canOpenLinkedProject: (name) => name === "." || Boolean(findProjectByLinkName(projects, name)),
+			}}
+		>
+			{children}
+		</WorkspaceContext.Provider>
+	);
 }
 
 /** A notification from one project only reloads that project's data. */

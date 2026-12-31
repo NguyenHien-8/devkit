@@ -16,13 +16,13 @@ import MilestonesPage from '../../features/milestones/web/components/MilestonesP
 import TaskDetails from '../../features/tasks/web/components/TaskDetails';
 import TaskPageLayout from '../../features/tasks/web/components/TaskPageLayout';
 import { useCloseTaskRoute, useOpenTask } from '../../features/tasks/web/components/TaskLink';
-import { browserSession } from '../../shared/web/lib/browser-session';
-import ProjectsPage, { ProjectsPanel } from '../../features/workspaces/web/components/ProjectsPage';
+
+import ProjectsPage, { ProjectsPanel, PublishedProjects } from '../../features/workspaces/web/components/ProjectsPage';
 import LoadingSpinner from '../../shared/web/components/LoadingSpinner';
 import { HealthIndicator } from '../../features/overview/web/components/HealthIndicator';
 import { SuccessToast } from '../../shared/web/components/SuccessToast';
 import { BrowserAccessProvider, useBrowserAccess } from '../../shared/web/contexts/BrowserAccessContext';
-import { browserSnapshot } from '../../features/export/web/lib/browser-snapshot';
+import { browserSnapshot, projectSnapshot } from '../../features/export/web/lib/browser-snapshot';
 import TaskRouteNotice from '../../features/tasks/web/components/TaskRouteNotice';
 import { I18nProvider, useI18n } from '../../shared/web/contexts/I18nContext';
 import { ThemeProvider } from '../../shared/web/contexts/ThemeContext';
@@ -60,10 +60,11 @@ export function AppContent({
   hasArchitecture?: boolean;
   onDependencyCleanup: ReportDependencyCleanup;
 }) {
-  const { apiClient, canWrite, projectId, sections } = useBrowserAccess();
+  const { apiClient, canWrite, canBrowseProjects, canManageProjects, projectId, sections, snapshot } = useBrowserAccess();
   const { t } = useI18n();
   const overviewProject = overviewTask ? projectId : undefined;
   const landingPath = (sections.tasks && TASK_LAYOUT_PATHS[readRememberedTaskLayout()])
+    || (sections.drafts && '/drafts')
     || (sections.docs && '/documentation')
     || (sections.decisions && '/decisions')
     || '/milestones';
@@ -532,7 +533,7 @@ export function AppContent({
       <Route path="flow/*" element={invalidTaskLink} />
       <Route path="tasks" element={tasksPage('list')} />
       <Route path="tasks/*" element={invalidTaskLink} />
-      {(canWrite || browserSnapshot?.architectureMap) && <Route path="architecture" element={<ArchitecturePage projectId={projectId} />} />}
+      {(canWrite || snapshot?.architectureMap) && <Route path="architecture" element={<ArchitecturePage projectId={projectId} />} />}
       <Route path="statistics" element={<Statistics statuses={statuses} priorities={config?.priorities} isLoading={isLoading} dateFormat={config?.dateFormat} />} />
     </>
   );
@@ -600,7 +601,7 @@ export function AppContent({
     dataVersion,
     onUpdated: () => setDataVersion(version => version + 1),
   };
-  const taskPage = sections.tasks && source ? (
+  const taskPage = (sections.tasks || sections.drafts) && source ? (
     <>
       <div className="contents" inert={Boolean(linkedId)}>
         <TaskSession
@@ -631,7 +632,7 @@ export function AppContent({
     />
   ) : undefined;
 
-  const indexRouteElement = (canWrite || browserSnapshot?.architectureMap) && sections.tasks ? (
+  const indexRouteElement = sections.tasks ? (
     <ProjectOverview
       refreshVersion={dataVersion}
       dateFormat={config?.dateFormat}
@@ -669,12 +670,15 @@ export function AppContent({
           >
             <Route index element={indexRouteElement} />
             {taskRoutes}
-            {canWrite && (
+            {sections.drafts && (
               <Route path="drafts" element={<DraftsList onNewDraft={handleNewDraft} statuses={statuses} priorities={config?.priorities} dateFormat={config?.dateFormat} onDependencyCleanup={onDependencyCleanup} />} />
             )}
             {projectRecordRoutes}
-            {canWrite && browserSession.manage && !projectId && <Route path="projects" element={<ProjectsPanel />} />}
+            {snapshot && canBrowseProjects && <Route path="projects" element={<PublishedProjects />} />}
+            {canManageProjects && !projectId && <Route path="projects" element={<ProjectsPanel />} />}
             <Route path="settings" element={<Settings />} />
+            {/* A hash change can reach the root router just before the scoped router mounts. */}
+            {snapshot && !projectId && <Route path="projects/*" element={null} />}
             {!canWrite && <Route path="*" element={<Navigate to={landingPath} replace />} />}
           </Route>
         </Routes>}
@@ -708,12 +712,12 @@ export function AppContent({
   );
 }
 
-function App({ hasArchitecture = false, projectsPage = false }: { hasArchitecture?: boolean; projectsPage?: boolean } = {}) {
+function App({ hasArchitecture = false, projectsPage = false, publishedProjectId }: { publishedProjectId?:string; hasArchitecture?: boolean; projectsPage?: boolean } = {}) {
   const { onDependencyCleanup, toast } = useDependencyCleanupNotice();
-  const projectId = browserSnapshot ? undefined : projectIdFromPath(window.location.pathname);
+  const projectId = browserSnapshot ? publishedProjectId : projectIdFromPath(window.location.pathname);
   const Router = browserSnapshot ? HashRouter : BrowserRouter;
   return (
-    <BrowserAccessProvider key={projectId} snapshot={browserSnapshot} projectId={projectId}>
+    <BrowserAccessProvider key={projectId} snapshot={projectSnapshot(browserSnapshot,projectId)} projectId={projectId}>
       {/* No transitions: the Tasks search field shows the URL, so a URL that renders late loses the keys typed meanwhile. */}
       <Router basename={projectId ? projectPageBase(projectId) : undefined} useTransitions={false}>
         <AddressBarLocationProvider>

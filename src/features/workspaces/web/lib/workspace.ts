@@ -1,5 +1,6 @@
 import type { WorkspaceProject } from "../../../../infrastructure/storage/workspace.ts";
 import { browserSession, sessionFetch } from "../../../../shared/web/lib/browser-session";
+import { browserSnapshot } from "../../../export/web/lib/browser-snapshot";
 
 export type BrowserWorkspace = {
 	/** Stable for this server root, including when another project later uses the same port. */
@@ -34,6 +35,19 @@ export const projectPagePaths = [
 
 // Browsers remove "." path segments. Mounted project IDs never contain "@".
 const ROOT_SEGMENT = "@root";
+
+export function publishedBase(projectId?: string): string {
+	return "#" + (projectId && projectId !== "." ? projectPageBase(projectId) : "");
+}
+
+export function projectHref(projectId: string, path: string, record = false) {
+	const base = browserSnapshot
+		? publishedBase(projectId)
+		: record
+			? recordPageBase(projectId)
+			: projectPageBase(projectId);
+	return base + path;
+}
 
 /** Shared records have a dedicated router. Tasks in the same root use /projects/@root. */
 export function recordPageBase(projectId: string): string {

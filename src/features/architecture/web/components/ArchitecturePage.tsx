@@ -1,7 +1,10 @@
 import { browserSession } from "../../../../shared/web/lib/browser-session";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { architectureSnapshot } from "../../services/architecture-snapshot";
+import { matchesPublishedMap } from "../../../export/web/lib/publication";
+import { browserSnapshot } from "../../../export/web/lib/browser-snapshot";
+import { publishedBase } from "../../../workspaces/web/lib/workspace";
+import { publishedArchitectureWork } from "../../services/architecture-snapshot";
 import type { GromaProjectLink, GromaStatusResponse } from "../../types/groma";
 import { subtreeProjectsOfScope } from "../../../workspaces/domain/subproject-tree";
 import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext";
@@ -125,6 +128,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	const navigate = useNavigate();
 	const mapEntry = useRef<string | null>(null);
 	const iframeRef = useRef<HTMLIFrameElement>(null);
+	const [attempt,setAttempt]=useState(0);
 	const [loadedFrame, setLoadedFrame] = useState<{ src: string; dock: HTMLElement | null }>();
 	const initialThemeRef = useRef(theme);
 
@@ -160,10 +164,11 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	};
 
 	const mountKey = status?.mountKey;
-	const projectLinks = status?.projectLinks;
-	const mapSelection = gromaMapSelection(mapPage.search, projectLinks);
+	const publication = browserSnapshot ?? snapshot;
+	const projectLinks = useMemo(()=>status?.projectLinks ?? publication?.workspace?.projects.filter(item=>item.snapshot.architectureMap).map(({id})=>({devkitId:id,gromaKey:id})),[status,publication]);
+	const mapSelection = gromaMapSelection(mapPage.search, projectLinks, snapshot?.revision ? projectId ?? "." : undefined);
 	const loading = loadingStatus && status === null;
-	const missingProject = (workspace && projectId && projectId !== "." && !mountKey) || mapSelection === undefined;
+	const missingProject = attempt > 1 || (!snapshot && workspace && projectId && projectId !== "." && !mountKey) || mapSelection === undefined;
 	const needsSetup = status && !status.architectureInitialized && !setupStarted;
 	const shouldShowIframe = !loading && !missingProject && !needsSetup;
 
@@ -173,11 +178,13 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 			: `${browserSession.map}/`);
 		const params = new URLSearchParams({
 			embed: "devkit",
+			...(snapshot?.revision && {published:snapshot.revision}),
+			...(attempt && {refresh:String(attempt)}),
 			...(canSearch && { search: "devkit" }),
 			[new URLSearchParams(mapSelection).has("theme") ? "hostTheme" : "theme"]: gromaThemeId(initialThemeRef.current),
 		});
 		return `${path}?${params}${mapSelection ? `&${mapSelection}` : ""}`;
-	}, [snapshot, mountKey, setupStarted, mapSelection, canSearch]);
+	}, [snapshot, mountKey, setupStarted, mapSelection, canSearch, attempt]);
 
 	// Safari paints the iframe white before its styles arrive. Keep the themed panel visible and the map sized.
 	const frameReady = loadedFrame?.src === iframeSrc;
@@ -212,8 +219,17 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 			}
 
 			if (event.data.gromaOpenTask) {
+				if(snapshot?.revision && !frameReady) return;
 				const { taskId, projectKey } = event.data.gromaOpenTask;
 				if (!taskId) return;
+				if(snapshot && projectKey) {
+					const owner=projectKey==="root"?".":projectLinks?.find(item=>item.gromaKey===projectKey)?.devkitId;
+					if (!owner) return;
+					if (owner!==(projectId??".")) {
+						window.location.hash=publishedBase(owner)+"/architecture?task="+encodeURIComponent(taskId);
+						return;
+					}
+				}
 				const params = new URLSearchParams(location.search);
 				if (workspace && !workspace.selectedId) {
 					const resolvedProject = resolveWorkspaceTaskProjectId(workspace, projectLinks, projectId, taskId, projectKey);
@@ -237,7 +253,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 		window.addEventListener("message", handleMessage);
 		return () => window.removeEventListener("message", handleMessage);
-	}, [location, navigate, openTask, closeTask, projectId, projectLinks, workspace, selectTheme]);
+	}, [location, navigate, openTask, closeTask, projectId, projectLinks, workspace, selectTheme, frameReady, snapshot]);
 
 	if (loading) {
 		return (
@@ -251,7 +267,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 		return (
 			<div className="flex h-full flex-col items-center justify-center gap-3 bg-surface text-sm text-ink">
 				<p role="alert">{t("architecture.projectUnavailable")}</p>
-				<button type="button" onClick={() => void loadStatus()} disabled={loadingStatus} className={SECONDARY_BUTTON}>
+				<button type="button" onClick={() => snapshot ? setAttempt(0) : void loadStatus()} disabled={loadingStatus} className={SECONDARY_BUTTON}>
 					{t("architecture.checkAgain")}
 				</button>
 			</div>
@@ -269,9 +285,19 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 			title={t("nav.architectureMap")}
 			src={iframeSrc}
 			style={{ visibility: frameReady ? "visible" : "hidden" }}
-			onLoad={({ currentTarget }) => {
-				if (snapshot?.architectureMap && snapshot.tasks) {
-					const devkitPublishedWork = architectureSnapshot({ tasks: snapshot.tasks, config: snapshot.config });
+			onLoad={async ({ currentTarget }) => {
+				if (snapshot?.revision) {
+					const doc = currentTarget.contentDocument;
+					const matches = await matchesPublishedMap(snapshot,doc?.getElementById("world")?.textContent);
+					if (currentTarget!==iframeRef.current || doc!==currentTarget.contentDocument) return;
+					if (!matches) {
+						setLoadedFrame(undefined);
+						setAttempt(attempt+1);
+						return;
+					}
+				}
+				if (snapshot?.architectureMap && snapshot.tasks && publication) {
+					const devkitPublishedWork = publishedArchitectureWork(publication);
 					currentTarget.contentWindow?.postMessage({ devkitPublishedWork }, window.location.origin);
 				}
 				const dock = currentTarget.contentDocument?.getElementById("details-dock") ?? null;
