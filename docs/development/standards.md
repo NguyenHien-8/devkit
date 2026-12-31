@@ -35,6 +35,10 @@ See [test preparation](../../scripts/ci/prepare-tests.sh) for independent gates.
   a source binding. Each can own records. A Repository or Project may stand alone. Membership
   comes from the marker, active bindings from configuration. Resolve by key, never by display
   name or directory position. Aggregate by owner and ID. Relocation must preserve identity.
+- [Registry operations](../../src/features/workspaces/services/external.ts) acquire the workspace marker lock before
+  [ordered owner locks](../../src/infrastructure/storage/scope-registry.ts). Record edits start with the owner
+  locks and revalidate the pinned binding before the record operation. Never acquire the registry lock
+  inside an owner lock. The [Dashboard](../../src/features/workspaces/services/setup.ts) rechecks the displayed revision under the marker lock.
 - [Project storage](../../src/app/project-storage.ts): use the [root definitions](DEVELOPMENT.md#local-storage).
   External data persists across source branch changes. Use the checkout for source revision
   evidence without committing external records there. Inspect [locks](../../src/infrastructure/storage/record-locks.ts)
@@ -43,9 +47,9 @@ See [test preparation](../../scripts/ci/prepare-tests.sh) for independent gates.
   `X-DevKit-Session` lifecycle and original request mount through asynchronous changes.
   Keep read, mutation and project management distinct. Published snapshots are read-only.
 - [MCP server](../../src/app/mcp/server.ts) and [tools](../../src/app/mcp/tools.ts):
-  follow the [launch and write contract](../guides/EXTERNAL-STORAGE.md#local-mcp).
-  Read-only by default. Exact write grants do not descend. Preserve confirmation, scope revision
-  and edit revision checks. Reserve stdout for protocol frames. Keep diagnostics on stderr.
+  use the official server SDK for stdio and discovery. Follow the [launch and write contract](../guides/EXTERNAL-STORAGE.md#local-mcp).
+  Exercise the [grant and protocol fixtures](../../tests/integration/project-core.test.ts) for changes here.
+  Reserve stdout for protocol frames. Keep diagnostics on stderr.
 - Translate expected failures at the owning adapter. Keep structured output parseable and
   existing errors distinguishable. Explain what failed and a safe next action. After cancellation
   during a write, verify the stored outcome before reporting or retrying.

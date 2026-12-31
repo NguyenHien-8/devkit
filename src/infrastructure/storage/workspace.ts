@@ -149,6 +149,7 @@ async function resolveProjectTreeForPaths(
 			let realTarget: string;
 			try {
 				if (external) {
+					if (relative(join(rootDir, "projects", id), candidatePath)) throw new Error("Invalid repository path.");
 					const binding = sourceBinding(candidatePath);
 					if (!binding) throw new Error("Missing external project binding.");
 					entry.sourceRoot = binding.source;

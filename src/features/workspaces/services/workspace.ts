@@ -1,4 +1,6 @@
+import { existsSync } from "node:fs";
 import { basename, relative, resolve } from "node:path";
+import { externalWorkspace, scopeWorkspace } from "../../../../shared/external-storage.ts";
 import { Core } from "../../../app/devkit.ts";
 import { resolveDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
 import {
@@ -83,6 +85,7 @@ export async function readWorkspaceProjectSummary(project: WorkspaceProject) {
 	const { id, path, relativePath, treePath, parentId, domainName, ancestors, children, isSuperproject, hasOwnRecords } =
 		project;
 	const metadata = {
+		...(project.kind ? { kind: project.kind } : {}),
 		...(project.sourceRoot
 			? { sourceRoot: project.sourceRoot, sourceUnavailable: Boolean(project.sourceUnavailable) }
 			: {}),
@@ -156,13 +159,14 @@ export function findWorkspaceProject(
 	superprojectRoot?: string,
 ): WorkspaceProject | undefined {
 	const cleaned = normalizeSubprojectSelector(selector);
-	const exact = projects.find(
+	// A local tree path such as web must win over the basename of shop/web.
+	const paths = projects.filter(
 		(entry) =>
-			entry.id === cleaned ||
-			entry.treePath === cleaned ||
-			(entry.relativePath && normalizeSubprojectSelector(entry.relativePath) === cleaned),
+			entry.treePath === cleaned || (entry.relativePath && normalizeSubprojectSelector(entry.relativePath) === cleaned),
 	);
-	let project = exact;
+	const exact = paths.length ? paths : projects.filter((entry) => entry.id === cleaned);
+	if (exact.length > 1) throw new Error("Ambiguous project key or path.");
+	let project = exact[0];
 	if (!project && superprojectRoot) {
 		const resolvedCandidate = resolve(superprojectRoot, selector);
 		const matches = projects.filter(
@@ -172,6 +176,17 @@ export function findWorkspaceProject(
 		);
 		if (matches.length > 1) throw new Error("Ambiguous project path. Use a project key.");
 		project = matches[0];
+	}
+	if (!project && superprojectRoot) {
+		const storage =
+			scopeWorkspace(superprojectRoot) ?? (externalWorkspace(superprojectRoot) ? superprojectRoot : undefined);
+		// Retained and out-of-scope keys must not fall through to a different owner's display name.
+		if (
+			storage &&
+			(!/^[^/\\]+$/.test(cleaned) ||
+				["projects", "scopes"].some((folder) => existsSync(resolve(storage, folder, cleaned.toLowerCase()))))
+		)
+			return;
 	}
 	if (!project) {
 		const byName = projects.filter(

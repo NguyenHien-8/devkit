@@ -1063,7 +1063,7 @@ function workspacePortfolio(
 				parentId: node.parentId,
 				isSuperproject: Boolean(node.isSuperproject),
 				hasOwnRecords: Boolean(node.hasOwnRecords),
-				repoCount: node.isSuperproject ? countLeafReposInSubtree(input.nodes, node.id) : 1,
+				repoCount: countLeafReposInSubtree(subtreeNodes),
 				archetype,
 				archetypeReason,
 				frictionScore,
@@ -1234,7 +1234,7 @@ export function computeWorkspaceStatistics(input: WorkspaceStatisticsInput): Sta
 		liveOpenTotal: live.open,
 		liveInProgressTotal: live.inProgress,
 	});
-	const leafProjectCount = scopedNodes.filter((n) => !n.isSuperproject && !n.error).length || snapshots.length;
+	const leafProjectCount = countLeafReposInSubtree(scopedNodes);
 	const leadDist = poolAgeDistributions(snapshots, "leadTime");
 
 	return {

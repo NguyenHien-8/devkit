@@ -11,6 +11,8 @@ description: Use to select or extend DevKit regression coverage for a named cont
 2. Compare existing fixtures and [usable evidence](../../../docs/development/rules/verification.md#builds-and-reuse) with the observable failure each criterion should catch.
 3. Run the missing checks in isolation where appropriate. For suite-only failures compare isolation and sequence. For [Code Quality](../../../docs/development/standards.md#code-quality) changes compare native and CLI results.
 
+For [scope and MCP changes](../../../docs/development/standards.md#scope-and-transport), exercise duplicate IDs under different owners and a grant invalidated while waiting to write.
+
 **Boundary** — If execution is excluded, deliver a proposed check and identify it as unrun.
 
 **Verify and return** — Return case, command, platform, expected versus actual outcome and residual risk. Confirm the assertion detects the specified defect.

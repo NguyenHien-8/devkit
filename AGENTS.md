@@ -22,6 +22,7 @@ These instructions govern this repository only.
 | What is authorized, uncertain or blocked? | [Scope and recovery](docs/development/rules/scope.md) |
 | Where should behavior live? | [Ownership](docs/development/rules/ownership.md) |
 | How should code or contracts change? | [Code](docs/development/rules/code.md) · [Contracts](docs/development/rules/contracts.md) |
+| Which owner and MCP grant apply? | [Scope and transport](docs/development/standards.md#scope-and-transport) |
 | Can this access or change data? | [Safety](docs/development/rules/safety.md) |
 | Which checks, builds and reviews apply? | [Verification by impact](docs/development/rules/verification.md#choose-evidence-by-impact) |
 | How do I verify local Code Quality evidence? | [Code Quality](docs/development/standards.md#code-quality) |

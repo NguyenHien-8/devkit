@@ -34,6 +34,13 @@ register --import-local` for those checkouts. Membership is explicit when layout
 alone cannot prove ownership. Move a member to `.` to make it independent. A group
 must retain a member. Detach keeps membership reserved and restore reactivates it.
 Use the repository key for relocation, detach, restore and local copies.
+In **Projects**, select **New project** for unassigned Repositories or **New organization**
+for unassigned Projects. **Rename** leaves keys and records intact. **Move** changes membership
+without moving files. Refresh and reselect after a conflicting edit. A disconnected checkout
+retains its records. Available repository counts exclude disconnected, detached and invalid
+bindings and can be zero even when a group owns records. For a detached checkout that has
+moved, run `workspace relocate` before restoring it. A detached key remains reserved.
+Discovery checks both visible and hidden data folders and root configuration before registration.
 
 From a checkout or subdirectory, `devkit --workspace-root /data/store task list`
 selects the bound repository. From storage, `devkit --project <key> task create
@@ -55,6 +62,13 @@ preview to update a curated model.
 
 ## Local MCP
 
+Use a client supporting [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28)
+over stdio. Each request includes `params._meta` with `io.modelcontextprotocol/protocolVersion`,
+`io.modelcontextprotocol/clientInfo` and `io.modelcontextprotocol/clientCapabilities`.
+Use `server/discover` to inspect capabilities. Older `initialize` sessions and JSON-RPC
+batches are unsupported. Send one message per line and keep stdin open until you receive
+the responses. Close stdin to stop the server.
+
 Launch the installed executable as a local stdio server. Replace both paths
 and the scope key in this example with trusted values.
 
@@ -74,6 +88,20 @@ tracked project can be opened for reading. Use `scopes` or the resource
 `devkit://workspace/scopes` to discover keys. Call `resolve_scope`, `records`,
 `search` or `architecture` with an exact `scope`. Record resources are listed
 by `resources/list`. Search includes descendants and returns each owner.
+Use `records` for the selected owner, or set `aggregate: true` for its subtree. Set
+`aggregate: false` on `search` to stay with one owner. Filter records by `type` (task,
+draft, document, decision or milestone), title or ID substring (`query`), or task/draft
+`status` and `label`. Search supports task, document and decision types. Use `get_record`
+with the exact owner, type and ID returned by the list, for example
+`{"scope":"api","type":"task","id":"TASK-1"}`. Use the returned `./path.md` for plain documents.
+
+`scopes`, `records` and `search` take `offset` (zero-based) and `limit` (1–100, default 50).
+For multi-owner reads each owner has its own page and `nextOffset`. Continue that owner
+by key, then pass `nextOwnerOffset` as `ownerOffset` for the next 20 owners. Resource
+lists use `nextCursor`. Record resources provide the first page. Use tools for further pages.
+Frames are limited to 1 MiB in and 4 MiB out. Narrow large responses by owner, type or page.
+These limits bound the returned context. Native indexing can still read the selected corpus.
+
 Treat Markdown in the granted scopes as visible to the client. Do not grant
 access to records containing secrets.
 
@@ -84,6 +112,12 @@ sending `confirm: true`. Pass `scope`, `scopeRevision` from `resolve_scope` and
 `title` to `create_task`. For `edit_task` also pass `id` and the task `revision`
 from `records`. Re-read stale records before retrying. The server checks each
 request against its launch grant. Restart it to authorize new or rebound scopes.
+Add `--allow-task-management` alongside the exact write grants to enable `manage_task`.
+Supply `scope`, `scopeRevision`, `id`, `revision`, `confirm: true` and at least one change.
+Supported fields are `status`, `priority`, `description`, `implementationPlan`, `appendNotes`,
+`finalSummary`, `labelAdd`, `assignee` (replace), `addAc`, `checkAc` and `checkDod` (one-based).
+Normal completion and assignment checks apply. Status changes requiring a command are refused.
+An oversized successful write returns its ID and revision as a receipt.
 Cancellation stops pending work before mutation. After dispatch, check the
 record before retrying a cancelled mutation.
 
@@ -141,7 +175,7 @@ devkit --project . doc list
 devkit browser
 ```
 
-Run `devkit` here in an interactive terminal for the workspace overview. Press `A` to register a checkout or `X` to detach the selected project after confirmation. Use
+Run `devkit` here in an interactive terminal for the workspace overview. Press `A` at the root to register a checkout or `X` to detach a directly mounted Repository after confirmation. Use
 the project key to disambiguate repeated titles. The registry in
 `devkit/config.yml` mounts `projects/<key>`. That directory owns the project's
 records, attachments, settings and map. Its `.devkit-source.json` records the

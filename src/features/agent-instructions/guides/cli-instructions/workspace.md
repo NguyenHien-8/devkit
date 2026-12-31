@@ -8,7 +8,7 @@ In an external workspace, run commands from the data workspace and select the st
 
 Run `devkit workspace scopes` for Organization, Project and Repository keys. From a bound checkout, `devkit --workspace-root <data-workspace> task list` resolves its owner. Always pair a record ID with its owner key.
 
-`devkit mcp --workspace <data-workspace> --scope <key>` serves that subtree on stdio. Use `scopes` and `resolve_scope` before `records`, `search` or `architecture`. Reads return saved data. Keep inferred edges separate from authored relationships. Only use `create_task` or `edit_task` when the operator explicitly granted that key with `--allow-write` and approved the change. Include `confirm: true` and the current `scopeRevision`. Title edits also require the current task `revision`. Re-read conflicts and never broaden the grant automatically.
+`devkit mcp --workspace <data-workspace> --scope <key>` serves that subtree on stdio. Use `scopes` and `resolve_scope` before `records`, `get_record`, `search` or `architecture`. Keep each result paired with its owner. Follow page offsets and use the exact owner, type and ID for a single record. Reads return saved data. Keep inferred edges separate from authored relationships. Only use `create_task` or `edit_task` when the operator explicitly granted that key with `--allow-write` and approved the change. Include `confirm: true` and the current `scopeRevision`. Edits also require the current task `revision`. Only use `manage_task` for approved workflow changes when the operator additionally enabled `--allow-task-management`. Re-read conflicts and never broaden the grant automatically.
 
 ### Choose where to work
 

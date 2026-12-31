@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DevKitServer } from "../../src/app/api/index.ts";
@@ -11,7 +11,9 @@ import {
 	formatStatisticsPlainText,
 } from "../../src/features/statistics/cli/statistics-plain-text.ts";
 import { computeProjectStatistics, type StatisticsSnapshot } from "../../src/features/statistics/domain/statistics.ts";
+import { loadWorkspaceStatistics } from "../../src/features/statistics/services/statistics-loader.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
+import { changeRegistration, createExternal, createGroup } from "../../src/features/workspaces/services/external.ts";
 import { readWorkspaceProjects } from "../../src/infrastructure/storage/workspace.ts";
 import { safeCleanup } from "../support/test-utils.ts";
 
@@ -479,4 +481,25 @@ describe("CLI statistics command and workspace HTTP endpoints", () => {
 		expect(assigneeLine()).toEndWith(" · +1 more");
 		expect(assigneeLine({ maxCount: 7 })).not.toContain(" more");
 	});
+});
+
+it("retains group records with zero available repositories after disconnect and detach", async () => {
+	const base = await createTempDir("devkit-statistics-");
+	const source = join(base, "checkout");
+	const root = join(base, "data");
+	await mkdir(source);
+	expect(Bun.spawnSync(["git", "init", "-q"], { cwd: source }).exitCode).toBe(0);
+	await createExternal(root, "Team", [{ id: "a", source }]);
+	const project = await createGroup(root, "project", "Service", ["a"]);
+	await new Core(join(root, "scopes", project)).createTaskFromInput({ title: "Shared" }, false);
+	expect((await loadWorkspaceStatistics(root)).scope.projectCount).toBe(1);
+	await rename(source, join(base, "moved"));
+	const offline = await loadWorkspaceStatistics(root);
+	expect(offline.scope.projectCount).toBe(0);
+	expect(offline.portfolio?.nodes.map((node) => node.repoCount)).toEqual([0, 0]);
+	await changeRegistration(root, "a", "detach");
+	const detached = await loadWorkspaceStatistics(root, { scopeSelector: project });
+	expect(detached.scope).toMatchObject({ kind: "workspace", projectCount: 0 });
+	expect(detached.summary.totalTasks).toBe(1);
+	expect((await loadWorkspaceStatistics(root)).scope.projectCount).toBe(0);
 });

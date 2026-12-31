@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Core } from "../../src/app/devkit.ts";
 import { openTools } from "../../src/app/mcp/tools.ts";
 import { scopeMap } from "../../src/features/architecture/services/scope-map.ts";
+import { taskRevision } from "../../src/features/tasks/domain/task-fields.ts";
+import { countLeafReposInSubtree } from "../../src/features/workspaces/domain/subproject-tree.ts";
 import {
 	changeRegistration,
 	createExternal,
@@ -15,6 +17,11 @@ import {
 	withScopeLocks,
 } from "../../src/features/workspaces/services/external.ts";
 import { resolveScope, scopes, subtree } from "../../src/features/workspaces/services/scopes.ts";
+import {
+	configureWorkspace,
+	managementOptions,
+	type SetupInput,
+} from "../../src/features/workspaces/services/setup.ts";
 import { findDevKitContext } from "../../src/infrastructure/storage/find-devkit-root.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 
@@ -160,51 +167,69 @@ it("pins grants and record revisions across agents, cancellation, detach and res
 	expect(await call("b")).toHaveProperty("task");
 });
 
-it("negotiates MCP over stdio and returns scoped resources, search and structured denials", async () => {
-	await createExternal(root, "Office", [{ source: a, id: "front" }]);
-	const request = (id: number, method: string, params: object = {}) => ({ jsonrpc: "2.0", id, method, params });
-	const messages = [
-		request(1, "initialize", {
-			protocolVersion: "2025-06-18",
-			capabilities: {},
-			clientInfo: { name: "test", version: "1" },
-		}),
-		{ jsonrpc: "2.0", method: "notifications/initialized" },
-		request(2, "tools/list"),
-		request(3, "resources/read", { uri: "devkit://workspace/scopes" }),
-		request(4, "tools/call", { name: "search", arguments: { scope: "front", query: "test" } }),
-		request(5, "tools/call", { name: "records", arguments: { scope: "../outside" } }),
-		request(6, "tools/call", { name: "records", arguments: { scope: "front", path: a } }),
-		request(7, "resources/read", { uri: "devkit://records/scope/front" }),
-	];
-	const proc = Bun.spawn([process.execPath, getTestCliPath(), "--workspace-root", root, "mcp"], {
+const metadata = {
+	"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+	"io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+	"io.modelcontextprotocol/clientCapabilities": {},
+};
+function request(id: number, method: string, params: object = {}) {
+	return { jsonrpc: "2.0", id, method, params: { _meta: metadata, ...params } };
+}
+
+// Closing stdin cancels in-flight requests. Keep it open until the last expected response.
+async function exchange(messages: unknown[], count: number, flags: string[] = []) {
+	const proc = Bun.spawn([process.execPath, getTestCliPath(), "--workspace-root", root, "mcp", ...flags], {
 		cwd: base,
 		stdin: "pipe",
 		stdout: "pipe",
 		stderr: "pipe",
 	});
-	proc.stdin.write(messages.map((m) => JSON.stringify(m)).join("\n") + "\n");
-	proc.stdin.end();
-	const [output, error, exit] = await Promise.all([
-		new Response(proc.stdout).text(),
-		new Response(proc.stderr).text(),
-		proc.exited,
-	]);
-	expect(error).toBe("");
-	expect(exit).toBe(0);
+	const stderr = new Response(proc.stderr).text();
+	let output = "";
+	try {
+		proc.stdin.write(messages.map((m) => (typeof m === "string" ? m : JSON.stringify(m))).join("\n") + "\n");
+		await proc.stdin.flush();
+		const decoder = new TextDecoder();
+		for await (const chunk of proc.stdout) {
+			output += decoder.decode(chunk, { stream: true });
+			if (output.split("\n").length > count) proc.stdin.end();
+		}
+	} finally {
+		proc.stdin.end();
+	}
+	expect(await stderr).toBe("");
+	expect(await proc.exited).toBe(0);
 	expect(output).not.toContain(JSON.stringify(base).slice(1, -1));
-	const replies = output
+	const frames = output
 		.trim()
 		.split("\n")
-		.map((line) => JSON.parse(line))
-		.sort((l, r) => l.id - r.id);
-	expect(replies[0].result.protocolVersion).toBe("2025-06-18");
+		.map((line) => JSON.parse(line));
+	expect(frames).toHaveLength(count);
+	return frames.sort((l, r) => l.id - r.id);
+}
+
+it("discovers MCP over stdio and returns scoped resources, search and structured denials", async () => {
+	await createExternal(root, "Office", [{ source: a, id: "front" }]);
+	const replies = await exchange(
+		[
+			request(1, "server/discover"),
+			request(2, "tools/list"),
+			request(3, "resources/read", { uri: "devkit://workspace/scopes" }),
+			request(4, "tools/call", { name: "search", arguments: { scope: "front", query: "test" } }),
+			request(5, "tools/call", { name: "records", arguments: { scope: "../outside" } }),
+			request(6, "tools/call", { name: "records", arguments: { scope: "front", path: a } }),
+			request(7, "resources/read", { uri: "devkit://records/scope/front" }),
+		],
+		7,
+	);
+	expect(replies[0].result.supportedVersions).toEqual(["2026-07-28"]);
+	expect(replies[0].result.capabilities).toMatchObject({ tools: {}, resources: {} });
 	expect(
 		replies[1].result.tools.every((tool: { annotations: { readOnlyHint: boolean } }) => tool.annotations.readOnlyHint),
 	).toBe(true);
 	expect(JSON.parse(replies[2].result.contents[0].text).scopes[1].id).toBe("front");
 	expect(replies[3].result.structuredContent.result[0].owner).toBe("front");
-	expect(replies[4].error.code).toBe(-32002);
+	expect(replies[4].error.code).toBe(-32602);
 	expect(replies[5].error.code).toBe(-32602);
 	expect(JSON.parse(replies[6].result.contents[0].text).result[0].owner).toBe("front");
 });
@@ -263,4 +288,244 @@ it("preserves exact keys, skips detached checkouts and validates the entire disc
 	await expect(discoverAndRegister(foreign, base)).rejects.toThrow("Review existing data");
 	expect(await scopes(foreign)).toHaveLength(1);
 	expect(await discoverAndRegister(foreign, a)).toHaveLength(1);
+});
+
+it("manages nested Dashboard owners with revision checks and counts zero after the last repository detaches", async () => {
+	await createExternal(root, "Office", [
+		{ id: "a", source: a },
+		{ id: "b", source: b },
+	]);
+	const access = { storage: base, sources: base };
+	const options = () => managementOptions(access, root);
+	const input = {
+		mode: "open",
+		folder: "store",
+		projects: [],
+		consent: true,
+		name: "Shared",
+		revision: (await options()).revision,
+	} as const;
+	const group = { ...input, projects: [], action: "project" as const, members: ["a", "b"] };
+	await configureWorkspace(access, group);
+	const project = (await options()).members.find((m) => m.kind === "project");
+	if (!project) throw new Error("Missing project");
+	await expect(configureWorkspace(access, { ...group, action: "rename", key: project.id })).rejects.toThrow("changed");
+	const change = async (action: SetupInput["action"], params: Partial<SetupInput>) =>
+		configureWorkspace(access, { ...input, projects: [], action, revision: (await options()).revision, ...params });
+	await change("organization", { members: [project.id] });
+	const org = (await options()).members[0];
+	if (!org) throw new Error("Missing organization");
+	expect(org.kind).toBe("organization");
+	await change("rename", { key: project.id, name: "Renamed" });
+	expect(resolveScope(await scopes(project.path), ".").id).toEqual(project.id);
+	expect(countLeafReposInSubtree((await options()).members, org.id)).toBe(2);
+	await expect(change("detach", { key: project.id })).rejects.toThrow("Unknown project");
+	await change("move", { key: "b", parent: "." });
+	const stale = new Core(join(root, "projects/a"));
+	const oldConfig = await stale.fs.loadConfig();
+	if (!oldConfig) throw new Error("Missing config");
+	await change("detach", { key: "a" });
+	expect(countLeafReposInSubtree((await options()).members, org.id)).toBe(0);
+	expect((await options()).detached[0]).toMatchObject({ id: "a", parentId: project.id, kind: "repository" });
+	await change("restore", { key: "a" });
+	await expect(stale.fs.saveConfig({ ...oldConfig, projectName: "Wrong" })).rejects.toThrow("changed");
+	await expect(stale.createTaskFromInput({ title: "Rejected" }, false)).rejects.toThrow();
+	expect(await new Core(join(root, "projects/a")).loadWorkingCopyTasks()).toHaveLength(0);
+});
+
+it("pages scoped records and restricts confirmed management to exact fresh grants", async () => {
+	await createExternal(root, "Office", [
+		{ id: "a", source: a },
+		{ id: "b", source: b },
+	]);
+	const service = await openTools(root, ".", ["a"], true);
+	const limited = await openTools(root, ".", ["a"]);
+	const signal = new AbortController().signal;
+	const entries = await scopes(root);
+	const first = resolveScope(entries, "a");
+	const core = new Core(first.path);
+	const { task } = await core.createTaskFromInput({ title: "Alpha", labels: ["red"] }, false);
+	await core.createTaskFromInput({ title: "Bravo" }, false);
+	await new Core(resolveScope(entries, "b").path).createTaskFromInput({ title: "Private" }, false);
+	const query = { scope: "a", type: "task" };
+	expect(await service.call("records", { ...query, limit: 1 }, signal)).toMatchObject({
+		result: [{ owner: "a", nextOffset: 1 }],
+	});
+	expect(await service.call("records", { ...query, limit: 1, offset: 1 }, signal)).toMatchObject({
+		result: [{ owner: "a", tasks: [{ title: "Bravo" }] }],
+	});
+	expect(await service.call("records", { ...query, label: "red" }, signal)).toMatchObject({
+		result: [{ owner: "a", tasks: [{ id: task.id }] }],
+	});
+	await expect(service.call("records", { ...query, limit: 101 }, signal)).rejects.toThrow("Invalid");
+	expect(await service.call("get_record", { ...query, id: task.id, scope: "b" }, signal)).toMatchObject({
+		result: [{ owner: "b", record: { title: "Private" } }],
+	});
+	await expect(service.call("get_record", { ...query, id: "1" }, signal)).rejects.toThrow("not found");
+	const edit = {
+		scope: "a",
+		scopeRevision: first.revision,
+		id: task.id,
+		revision: taskRevision(task),
+		confirm: true,
+		appendNotes: "Checked\nsecond line",
+		status: "In Progress",
+		addAc: "Code works",
+	};
+	await expect(limited.call("manage_task", edit, signal)).rejects.toThrow("Invalid tool");
+	await expect(service.call("manage_task", { ...edit, scope: "b" }, signal)).rejects.toThrow("denied");
+	await expect(service.call("manage_task", { ...edit, confirm: false }, signal)).rejects.toThrow("Invalid");
+	await expect(service.call("manage_task", { ...edit, scopeRevision: "stale" }, signal)).rejects.toThrow("changed");
+	const result = await service.call("manage_task", edit, signal);
+	if (!("task" in result)) throw new Error("Missing task");
+	expect(result.task).toMatchObject({
+		status: "In Progress",
+		acceptanceCriteriaItems: [{ text: "Code works", checked: false }],
+	});
+	await expect(service.call("manage_task", edit, signal)).rejects.toThrow("changed");
+	const config = await core.fs.loadConfig();
+	if (!config) throw new Error("Missing config");
+	await core.fs.saveConfig({ ...config, onStatusChange: "echo forbidden" });
+	await expect(
+		service.call("manage_task", { ...edit, revision: result.task.revision, status: "To Do" }, signal),
+	).rejects.toThrow();
+	expect((await core.loadTaskById(task.id))?.status).toBe("In Progress");
+});
+
+it("rejects replaced Git metadata and discovers hidden YAML records without importing them", async () => {
+	await createExternal(root, "Office", [{ id: "a", source: a }]);
+	await rename(join(a, ".git"), join(a, "old-git"));
+	expect(Bun.spawnSync(["git", "init", "-q"], { cwd: a }).exitCode).toBe(0);
+	const entries = await scopes(root);
+	expect(resolveScope(entries, "a").sourceUnavailable).toBe(true);
+	expect(countLeafReposInSubtree(entries)).toBe(0);
+	await mkdir(join(b, ".devkit"));
+	await writeFile(join(b, ".devkit/config.yaml"), "private");
+	await expect(discoverAndRegister(root, b)).rejects.toThrow("Review existing data");
+	expect(await scopes(root)).toHaveLength(2);
+});
+
+it("does not retarget a detached key or accept concurrent Dashboard edits from one snapshot", async () => {
+	await createExternal(root, "Office", [
+		{ id: "a", source: a },
+		{ id: "b", name: "a", source: b },
+	]);
+	await changeRegistration(root, "a", "detach");
+	const access = { storage: base, sources: base };
+	const { revision } = await managementOptions(access, root);
+	const awaited = await scopes(root);
+	expect(() => resolveScope(awaited, "a")).toThrow();
+	const results = await Promise.allSettled(
+		["one", "two"].map((name) =>
+			configureWorkspace(access, {
+				folder: "store",
+				mode: "open",
+				action: "rename",
+				key: "b",
+				projects: [],
+				consent: true,
+				revision,
+				name,
+			}),
+		),
+	);
+	expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+	expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+});
+
+it("rejects legacy sessions, batches and invalid cursors and cancels work on modern stdio", async () => {
+	await createExternal(root, "Team", [{ id: "a", source: a }]);
+	const frames = await exchange(
+		[
+			"{broken",
+			{
+				jsonrpc: "2.0",
+				id: 1,
+				method: "initialize",
+				params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+			},
+			[request(6, "tools/list"), request(7, "tools/list")],
+			request(2, "tools/call", { name: "records", arguments: { scope: "a" } }),
+			{ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 2 } },
+			request(3, "tools/list"),
+			request(4, "resources/list", { cursor: "-1" }),
+			request(5, "resources/list"),
+			request(8, "tools/call", {
+				name: "create_task",
+				arguments: {
+					scope: "a",
+					scopeRevision: resolveScope(await scopes(root), "a").revision,
+					title: "Forbidden",
+					confirm: true,
+				},
+				_meta: { ...metadata, "io.modelcontextprotocol/protocolVersion": "2025-03-26" },
+			}),
+		],
+		5,
+		["--allow-task-management", "--allow-write", "a"],
+	);
+	expect(frames.map((m) => m.id)).toEqual([1, 3, 4, 5, 8]);
+	expect(frames[0].error.data.supported).toEqual(["2026-07-28"]);
+	expect(frames[1].result.tools.some((t: { name: string }) => t.name === "manage_task")).toBe(true);
+	expect(frames[2].error.code).toBe(-32602);
+	expect(frames[3].result.resources.length).toBe(3);
+	expect(frames[0].error.code).toBe(-32022);
+	expect(frames[4].error.code).toBe(-32022);
+	expect(await new Core(join(root, "projects", "a")).loadWorkingCopyTasks()).toHaveLength(0);
+});
+it("serializes settings writes based on the same configuration and cancels while waiting for ownership", async () => {
+	await createExternal(root, "Office", [{ id: "a", source: a }]);
+	const scope = resolveScope(await scopes(root), "a");
+	const core = new Core(scope.path);
+	const config = await core.fs.loadConfig();
+	if (!config) throw new Error("Missing config");
+	const attempts = await Promise.allSettled(
+		["one", "two"].map((projectName) => core.fs.saveConfig({ ...config, projectName })),
+	);
+	expect(attempts.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+	expect(attempts.filter((r) => r.status === "rejected")).toHaveLength(1);
+	const service = await openTools(root, "a", ["a"]);
+	const control = new AbortController();
+	const revision = resolveScope(await scopes(root), "a").revision;
+	let release!: () => void;
+	let acquired!: () => void;
+	const wait = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const ready = new Promise<void>((resolve) => {
+		acquired = resolve;
+	});
+	const owner = withScopeLocks(root, ["a"], async () => {
+		acquired();
+		await wait;
+	});
+	await ready;
+	try {
+		const op = service.call(
+			"create_task",
+			{ scope: "a", scopeRevision: revision, title: "Cancelled", confirm: true },
+			control.signal,
+		);
+		await Bun.sleep(100);
+		control.abort();
+		await expect(op).rejects.toThrow();
+	} finally {
+		release();
+		await owner;
+	}
+	expect(await core.loadWorkingCopyTasks()).toHaveLength(0);
+});
+
+it("refuses nested external roots and hard-linked cross-owner data", async () => {
+	await createExternal(root, "Office", [
+		{ source: a, id: "a" },
+		{ source: b, id: "b" },
+	]);
+	await expect(createExternal(join(root, "nested"), "Nested", [])).rejects.toThrow("existing workspaces");
+	const core = new Core(join(root, "projects/a"));
+	const created = await core.createTaskFromInput({ title: "Do not share" }, false);
+	if (!created.filePath) throw new Error("No task path");
+	await link(created.filePath, join(root, "projects/b/devkit/tasks/task-1 - Shared.md"));
+	const service = await openTools(root, ".", []);
+	await expect(service.call("records", { scope: "b" }, new AbortController().signal)).rejects.toThrow("unavailable");
 });

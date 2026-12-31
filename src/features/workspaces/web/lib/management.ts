@@ -22,6 +22,14 @@ export async function managementRequest<T>(input?: SetupInput, signal?: AbortSig
 }
 
 const en = {
+	project: "New project",
+	organization: "New organization",
+	move: "Move",
+	rename: "Rename",
+	parent: "Destination",
+	members: "Members",
+	scopeName: "Name",
+	kinds: { organization: "Organization", project: "Project", repository: "Repository", workspace: "Workspace" },
 	create: "New workspace",
 	checkout: "Open local project",
 	initialize: "Initialize here",
@@ -73,6 +81,14 @@ const en = {
 	failed: "Unable to load projects.",
 };
 const vi: typeof en = {
+	project: "Tạo dự án",
+	organization: "Tạo tổ chức",
+	move: "Di chuyển",
+	rename: "Đổi tên",
+	parent: "Nơi đến",
+	members: "Thành viên",
+	scopeName: "Tên",
+	kinds: { organization: "Tổ chức", project: "Dự án", repository: "Kho mã", workspace: "Không gian làm việc" },
 	create: "Tạo không gian làm việc",
 	checkout: "Mở dự án cục bộ",
 	initialize: "Khởi tạo tại đây",

@@ -193,9 +193,9 @@ program.hook("preSubcommand", async (root, top) => {
 		const entries = await scopes(workspacePath);
 		const workspace = entries[0];
 		if (!workspace?.isSuperproject) throw new Error("Choose a workspace root.");
-		if (root.opts().project === undefined) {
+		if (root.opts().project === undefined && top.name() !== "workspace") {
 			automatic = resolveScope(entries, undefined, await requireRuntimeCwd());
-			if (automatic.id !== ".") root.setOptionValue("project", automatic.id);
+			if (automatic.id !== workspace.id) root.setOptionValue("project", automatic.id);
 		}
 		process.env[DEVKIT_CWD_ENV] = workspace.path;
 	}

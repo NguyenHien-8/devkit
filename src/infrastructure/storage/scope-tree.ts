@@ -1,68 +1,43 @@
 import { readdir } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { hasArchitecture } from "@devkit/architecture/references";
-import { directory, marker, workspaceMarker } from "../../../shared/external-storage.ts";
+import { directory, sourceBinding } from "../../../shared/external-storage.ts";
 import { FileSystem } from "./operations.ts";
+import { registry } from "./scope-registry.ts";
 import type { WorkspaceProject } from "./workspace.ts";
-
-export interface Group {
-	id: string;
-	kind: "organization" | "project";
-	members: string[];
-}
-export interface Registry {
-	version: 1;
-	id?: string;
-	groups: Group[];
-}
-export function registry(root: string): Registry {
-	const data = marker(root, workspaceMarker);
-	if (!data || (data.id !== undefined && typeof data.id !== "string")) throw new Error("Invalid workspace marker.");
-	const groups: Group[] = data.groups === undefined ? [] : data.groups;
-	if (!Array.isArray(groups)) throw new Error("Invalid workspace groups.");
-	const ids = new Set<string>();
-	const children = new Set<string>();
-	for (const group of groups) {
-		if (
-			!group ||
-			!["project", "organization"].includes(group.kind) ||
-			typeof group.id !== "string" ||
-			!/^[a-z][a-z0-9-]{0,62}$/.test(group.id) ||
-			ids.has(group.id) ||
-			!Array.isArray(group.members) ||
-			!group.members.length
-		)
-			throw new Error("Invalid scope registration.");
-		ids.add(group.id);
-		for (const member of group.members) {
-			if (typeof member !== "string" || !/^[a-z][a-z0-9-]{0,62}$/.test(member) || children.has(member))
-				throw new Error("Invalid or ambiguous membership.");
-			children.add(member);
-		}
-	}
-	return { ...data, groups };
-}
 
 /** Config owns active bindings. The marker owns only membership, retained across detach/restore. */
 export async function scopeTree(root: string, repositories: WorkspaceProject[], selected?: string) {
 	const { groups } = registry(root);
 	for (const entry of repositories) entry.kind = "repository";
-	if (!groups.length && !selected) return repositories;
+	const active = new Set(repositories.map((item) => item.id));
+	if (active.size !== repositories.length) throw new Error("Duplicate repository key.");
+	const sources = new Set<string>();
+	const identities = new Set<string>();
+	for (const entry of repositories) {
+		if (!entry.sourceRoot) continue;
+		const binding = sourceBinding(entry.path);
+		if (!binding || sources.has(binding.source) || identities.has(binding.identity))
+			throw new Error("Duplicate or missing checkout binding.");
+		sources.add(binding.source);
+		identities.add(binding.identity);
+	}
 	const stored = new Set(await readdir(directory(join(root, "projects"))));
 	const nodes = new Map(repositories.map((item) => [item.id, item]));
 	const parents = new Set<string>();
 	for (const { id, kind, members } of groups) {
-		if (stored.has(id)) throw new Error("Duplicate scope key.");
-		const path = directory(join(root, "scopes", id));
+		if (stored.has(id) || nodes.has(id)) throw new Error("Duplicate scope key.");
+		const path = join(root, "scopes", id);
 		const node: WorkspaceProject = {
 			id,
 			kind,
 			path,
 			isSuperproject: true,
 			hasOwnRecords: true,
-			children: members.filter((key) => kind === "organization" || nodes.has(key)),
+			children: members.filter((key) => kind === "organization" || active.has(key)),
 		};
 		try {
+			directory(path);
 			const config = await new FileSystem(path).loadConfig({ useCache: false });
 			if (!config) throw new Error("Missing scope config.");
 			node.name = config.projectName;
@@ -97,7 +72,8 @@ export async function scopeTree(root: string, repositories: WorkspaceProject[], 
 	}
 	if (selected) {
 		const scope = nodes.get(basename(selected));
-		if (!scope?.isSuperproject) throw new Error("Unknown workspace scope.");
+		if (!scope?.isSuperproject || scope.error || relative(scope.path, selected))
+			throw new Error("Unknown workspace scope.");
 		for (const id of scope.children ?? []) visit(id);
 	} else {
 		for (const id of nodes.keys()) if (!parents.has(id)) visit(id);

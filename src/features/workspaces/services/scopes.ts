@@ -1,9 +1,15 @@
-import { dirname, join, relative } from "node:path";
-import { directory, directoryIdentity, externalWorkspace, sourceBinding } from "../../../../shared/external-storage.ts";
+import { basename, dirname, join, relative } from "node:path";
+import {
+	directory,
+	directoryIdentity,
+	externalWorkspace,
+	scopeWorkspace,
+	sourceBinding,
+} from "../../../../shared/external-storage.ts";
 import { resolveDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
 import { assertActiveDataRoot } from "../../../infrastructure/storage/find-devkit-root.ts";
 import { FileSystem } from "../../../infrastructure/storage/operations.ts";
-import { registry } from "../../../infrastructure/storage/scope-tree.ts";
+import { registry } from "../../../infrastructure/storage/scope-registry.ts";
 import { exists } from "../../../infrastructure/storage/storage-transfer.ts";
 import { resolveSubprojectTree, type WorkspaceProject } from "../../../infrastructure/storage/workspace.ts";
 import { getRevision } from "../../../shared/revision.ts";
@@ -13,18 +19,37 @@ export interface Scope extends WorkspaceProject {
 	kind: "workspace" | "organization" | "project" | "repository";
 	revision: string;
 }
-export function describeScope({ id, kind, name, parentId, revision, sourceUnavailable }: Scope) {
-	return { id, kind, name, parentId, revision, available: !sourceUnavailable };
+export function describeScope({
+	id,
+	kind,
+	name,
+	parentId,
+	revision,
+	sourceUnavailable,
+	error,
+	treePath,
+	children,
+}: Scope) {
+	return { id, kind, name, parentId, treePath, children, revision, available: !error && !sourceUnavailable };
 }
 
-export async function scopes(workspace: string, confined = false) {
+export async function scopes(workspace: string, confined = false): Promise<Scope[]> {
 	const root = directory(workspace);
 	await assertActiveDataRoot(root);
 	const config = await new FileSystem(root).loadConfig({ useCache: false });
 	if (!config) throw new Error("Open a configured DevKit project or workspace.");
 	const external = externalWorkspace(root);
+
+	const owner = scopeWorkspace(root) ?? sourceBinding(root)?.workspace;
+	if (owner) {
+		const all = await scopes(owner, confined);
+		const self = all.find((s) => s.id === basename(root) && !relative(s.path, root));
+		if (!self || self.error) throw new Error("Unknown or detached scope.");
+		return subtree(all, self);
+	}
 	const projects = await resolveSubprojectTree(root, confined);
-	const workspaceId = external ? registry(root).id : undefined;
+	const data = external ? registry(root) : undefined;
+	const workspaceId = data?.id;
 	const all: WorkspaceProject[] = [
 		{ id: ".", name: config.projectName, path: root, isSuperproject: external || projects.length > 0 },
 		...projects,
@@ -37,6 +62,10 @@ export async function scopes(workspace: string, confined = false) {
 				workspaceId,
 				entry.id,
 				entry.treePath,
+				entry.kind,
+				entry.children,
+				entry.ancestors?.map((a) => [a.id, data?.groups.find((g) => g.id === a.id)?.generation]),
+				data?.groups.find((g) => g.id === entry.id)?.generation,
 				entry.name,
 				directoryIdentity(entry.path),
 				binding,
@@ -55,7 +84,7 @@ export function resolveScope(entries: Scope[], selector?: string, cwd?: string):
 	const root = entries[0];
 	if (!root) throw new Error("Missing workspace.");
 	if (selector !== undefined) {
-		if (selector === ".") return root;
+		if (selector === "." || selector === root.id) return root;
 		const found = findWorkspaceProject(entries.slice(1), selector, root.path);
 		if (!found || found.error) throw new Error("Unknown or detached scope.");
 		return found as Scope;
@@ -82,5 +111,5 @@ export function resolveScope(entries: Scope[], selector?: string, cwd?: string):
 }
 
 export function subtree(entries: Scope[], target: Scope) {
-	return entries.filter((e) => target.id === "." || e === target || e.ancestors?.some((a) => a.id === target.id));
+	return entries.filter((e) => target.id === "." || e.id === target.id || e.ancestors?.some((a) => a.id === target.id));
 }

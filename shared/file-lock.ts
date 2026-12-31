@@ -9,6 +9,7 @@ const MIN_HEARTBEAT_MS = 1_000;
 const MAX_HEARTBEAT_MS = 5_000;
 
 export interface FileLockOptions {
+	signal?: AbortSignal;
 	staleMs?: number;
 	retries?: number;
 	retryDelayMs?: number;
@@ -20,6 +21,7 @@ export interface FileLockOptions {
 }
 
 interface ActiveLock {
+	signal?: AbortSignal;
 	lockPath: string;
 	owner: Stats;
 	lastUpdate: number;
@@ -55,7 +57,14 @@ function checkOwnership(entry: ActiveLock): void {
 
 /** Throw ECOMPROMISED if any lock held by the current async flow was lost. */
 export function assertActiveLocksHeld(): void {
-	for (const entry of heldLocks.getStore() ?? []) checkOwnership(entry);
+	for (const entry of heldLocks.getStore() ?? []) {
+		entry.signal?.throwIfAborted();
+		checkOwnership(entry);
+	}
+}
+
+export function ownsFileLock(path: string) {
+	return heldLocks.getStore()?.some((entry) => entry.lockPath === resolve(path) && !entry.released) ?? false;
 }
 
 function codedError(message: string, code: "ELOCKED" | "ECOMPROMISED", cause?: unknown): Error {
@@ -205,11 +214,13 @@ async function acquireFileLockInternal(
 	await mkdir(dirname(canonicalLockPath), { recursive: true });
 
 	for (let attempt = 0; attempt <= retries; attempt++) {
+		options.signal?.throwIfAborted();
 		if (await tryAcquireOnce(canonicalLockPath, staleMs)) {
 			const info = lstatSync(canonicalLockPath);
 			if (!info.isDirectory()) throw codedError(`Invalid lock path: ${canonicalLockPath}`, "ECOMPROMISED");
 			const entry: ActiveLock = {
 				lockPath: canonicalLockPath,
+				signal: options.signal,
 				owner: info,
 				lastUpdate: Date.now(),
 				released: false,

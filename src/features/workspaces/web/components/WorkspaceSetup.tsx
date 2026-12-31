@@ -3,6 +3,7 @@ import { Button, CloseIcon, IconButton, INPUT_FIELD } from "../../../../shared/w
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { useOnChange } from "../../../../shared/web/hooks/useOnChange.ts";
 import ProjectInitializationForm from "../../../settings/web/components/ProjectInitializationForm";
+import { groupCandidates, moveTargets } from "../../domain/subproject-tree";
 import { type Management, managementRequest, type Operation, projectLabels } from "../lib/management";
 
 function RepositoryPicker({ sources }: { sources: string }) {
@@ -140,6 +141,9 @@ export default function WorkspaceSetup({
 				consent: true,
 				action: kind === "create" || kind === "checkout" || kind === "open" ? undefined : kind,
 				key: project?.id,
+				revision: state.revision,
+				members: data.getAll("members").map(String),
+				parent: value("parent"),
 				projects: pick
 					? [
 							{
@@ -158,6 +162,10 @@ export default function WorkspaceSetup({
 		}
 	}
 	const note = {
+		project: "",
+		organization: "",
+		rename: "",
+		move: "",
 		create: l.createNote,
 		open: l.openNote,
 		import: l.importNote,
@@ -207,6 +215,40 @@ export default function WorkspaceSetup({
 							{state.storage}
 							{operation.folder && " / " + operation.folder}
 						</p>
+					)}
+					{(kind === "project" || kind === "organization" || kind === "rename") && (
+						<label className="block">
+							{l.scopeName}
+							<input className={INPUT_FIELD} name="name" defaultValue={project?.name} maxLength={120} required />
+						</label>
+					)}
+					{(kind === "project" || kind === "organization") && (
+						<label className="block">
+							{l.members}
+							<select name="members" multiple required className={INPUT_FIELD}>
+								{groupCandidates(state.members, kind).map((m) => (
+									<option key={m.id} value={m.id}>
+										{m.id === "." ? state.name : m.name} · {m.id}
+									</option>
+								))}
+							</select>
+						</label>
+					)}
+					{kind === "move" && project && (
+						<label className="block">
+							{l.parent}
+							<select name="parent" required defaultValue="" className={INPUT_FIELD}>
+								<option value="" disabled>
+									{l.parent}
+								</option>
+
+								{moveTargets([...state.members, ...state.detached], project).map((m) => (
+									<option key={m.id} value={m.id}>
+										{m.id === "." ? state.name : m.name} · {m.id}
+									</option>
+								))}
+							</select>
+						</label>
 					)}
 					<OperationFields state={state} kind={kind} pick={pick} />
 					{error && (

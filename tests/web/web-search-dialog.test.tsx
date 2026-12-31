@@ -507,6 +507,48 @@ describe("search dialog in a workspace", () => {
 		return loads;
 	};
 
+	it("offers group management and restricts checkout actions to repositories", async () => {
+		const previous = browserSession.manage;
+		browserSession.manage = true;
+		try {
+			const members = [
+				{ id: "team", kind: "organization", name: "Team" },
+				{ id: "p", kind: "project", name: "Shared" },
+				{ id: "a", kind: "repository", name: "Shared" },
+			];
+			await render(
+				<WorkspaceProvider projects={PROJECTS} showOverview={false}>
+					<ProjectsPage />
+				</WorkspaceProvider>,
+				{
+					path: "/projects",
+					answer: (url) =>
+						url.pathname === "/api/management"
+							? Response.json({
+									name: "Office",
+									revision: "v",
+									external: true,
+									canDiscover: true,
+									workspace: true,
+									workspaces: [],
+									members,
+									detached: [],
+								})
+							: answerProjects(url),
+				},
+			);
+			const buttons = (label: string) =>
+				Array.from(document.querySelectorAll("button")).filter((button) => button.textContent?.trim() === label);
+			expect(buttons("New project")).toHaveLength(1);
+			expect(buttons("New organization")).toHaveLength(1);
+			expect(buttons("Rename")).toHaveLength(3);
+			expect(buttons("Detach")).toHaveLength(1);
+			expect(buttons("Relocate")).toHaveLength(1);
+			expect(buttons("Detach")[0]?.closest("fieldset")?.getAttribute("aria-label")).toBe("Shared a");
+		} finally {
+			browserSession.manage = previous;
+		}
+	});
 	it("keeps sidebar search and project-specific results available on Projects", async () => {
 		const previous = browserSession.manage;
 		browserSession.manage = true;

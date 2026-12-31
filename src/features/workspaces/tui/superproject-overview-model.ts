@@ -1,5 +1,6 @@
 import { Core } from "../../../app/devkit.ts";
 import { taskWithDetails } from "../../../infrastructure/markdown/task-body.ts";
+import { pinOwner } from "../../../infrastructure/storage/scope-registry.ts";
 import {
 	mapWorkspaceProjects,
 	readWorkspaceProjects,
@@ -12,7 +13,12 @@ import { type OverviewLabel, plainOverviewLabel } from "../../overview/tui/overv
 import { newestOpenQuestion } from "../../tasks/domain/task-questions.ts";
 import type { FilterPopupChoice } from "../../tasks/tui/filter-popup.ts";
 import type { Task } from "../../tasks/types/tasks.ts";
-import { isLeafOrRecordProject, relativeLineageLabel, subtreeProjectsOfScope } from "../domain/subproject-tree.ts";
+import {
+	countLeafReposInSubtree,
+	isLeafOrRecordProject,
+	relativeLineageLabel,
+	subtreeProjectsOfScope,
+} from "../domain/subproject-tree.ts";
 import {
 	readWorkspaceProjectData,
 	readWorkspaceProjectSummary,
@@ -190,6 +196,9 @@ export async function loadWorkspaceOverviewViewModel(workspaceRoot: string, acti
 	const rootConfig = await rootCore.fs.loadConfig({ useCache: false });
 	const rootTitle = rootConfig?.projectName || "Workspace";
 	const entries = await readWorkspaceProjects(workspaceRoot);
+	const owners = new Map(
+		entries.filter((e) => e.kind === "repository" && !e.error).map((e) => [e.id, pinOwner(e.path)]),
+	);
 	const [rootSnap, ...children] = await mapWorkspaceProjects(
 		[{ id: ".", path: workspaceRoot, name: rootTitle }, ...entries],
 		loadNodeSnapshot,
@@ -254,17 +263,24 @@ export async function loadWorkspaceOverviewViewModel(workspaceRoot: string, acti
 		}
 		if (entry.isSuperproject) {
 			const subtree = subtreeProjectsOfScope(entries, entry.id);
-			const children = subtree.length - 1;
+			const children = entry.kind ? countLeafReposInSubtree(entries, entry.id) : subtree.length - 1;
+			const countLabel = entry.kind
+				? children === 1
+					? "repository"
+					: "repositories"
+				: children === 1
+					? "project"
+					: "projects";
 			const subtreeOpen = subtree.reduce((sum, node) => sum + (snapshots.get(node.id)?.openTasks ?? 0), 0);
 			const name = entry.name ?? entry.id;
 			rows.push({
 				kind: "domain",
 				label: {
-					full: `${indent}{bold}▸ ${name}{/bold} {gray-fg}(${entry.relativePath ?? entry.path}){/gray-fg} · ${children} ${children === 1 ? "project" : "projects"} · ${subtreeOpen} open`,
+					full: `${indent}{bold}▸ ${name}{/bold} {gray-fg}(${entry.relativePath ?? entry.path}){/gray-fg} · ${children} ${countLabel} · ${subtreeOpen} open`,
 					compact: `${indent}{bold}▸ ${name}{/bold} · ${subtreeOpen} open`,
 				},
 				detail: () =>
-					`{bold}${name} (Nested Workspace){/bold}\nKey: ${entry.id}\nPath: ${entry.relativePath ?? entry.path}\nNested projects: ${children}\nOpen tasks including nested projects: ${subtreeOpen}\n\nPress Enter to open ${name}.`,
+					`{bold}${name} (Nested Workspace){/bold}\nKey: ${entry.id}\nPath: ${entry.relativePath ?? entry.path}\n${entry.kind ? "Available repositories" : "Nested projects"}: ${children}\nOpen tasks including nested projects: ${subtreeOpen}\n\nPress Enter to open ${name}.`,
 				root: entry.path,
 				projectId: entry.id,
 				isDirectChild,
@@ -274,7 +290,11 @@ export async function loadWorkspaceOverviewViewModel(workspaceRoot: string, acti
 		const snap = snapshots.get(entry.id);
 		if (!snap) continue;
 		const lineage = relativeLineageLabel({ ...entry, name: snap.projectName }, undefined, byId);
-		const activeMark = entry.id === activeProjectId ? "{cyan-fg}★{/cyan-fg}" : "●";
+		const activeMark = entry.sourceUnavailable
+			? "Source unavailable ·"
+			: entry.id === activeProjectId
+				? "{cyan-fg}★{/cyan-fg}"
+				: "●";
 		rows.push({
 			kind: "repo",
 			label: {
@@ -288,8 +308,18 @@ export async function loadWorkspaceOverviewViewModel(workspaceRoot: string, acti
 		});
 	}
 
-	const totalRepos = entries.filter((item) => !item.isSuperproject && !item.error).length;
-	return { rootTitle, entries, rows, waitingCount: waitingRows.length, totalRepos, totalOpen, totalDone, totalTasks };
+	const totalRepos = countLeafReposInSubtree(entries);
+	return {
+		owners,
+		rootTitle,
+		entries,
+		rows,
+		waitingCount: waitingRows.length,
+		totalRepos,
+		totalOpen,
+		totalDone,
+		totalTasks,
+	};
 }
 
 export function printPlainWorkspaceOverview(

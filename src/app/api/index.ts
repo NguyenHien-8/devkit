@@ -4,13 +4,7 @@ import net from "node:net";
 import { join, resolve } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import pc from "picocolors";
-import {
-	directory,
-	directoryIdentity,
-	externalWorkspace,
-	inside,
-	sourceBinding,
-} from "../../../shared/external-storage.ts";
+import { directory, directoryIdentity, externalWorkspace, inside } from "../../../shared/external-storage.ts";
 import {
 	type ArchitectureBrowserOptions,
 	GROMA_PLUGIN_PREFIX,
@@ -56,6 +50,7 @@ import {
 import { backgroundRefresh } from "../../infrastructure/git/refresh.ts";
 import { resolveDevKitDirectory } from "../../infrastructure/storage/devkit-directory.ts";
 import { isTaskLockError } from "../../infrastructure/storage/record-locks.ts";
+import { pinOwner } from "../../infrastructure/storage/scope-registry.ts";
 import {
 	readWorkspaceProjects,
 	resolveSuperprojectRoot,
@@ -244,7 +239,7 @@ export class DevKitServer {
 	};
 
 	private binding(path: string) {
-		return JSON.stringify([directoryIdentity(path), sourceBinding(path)]);
+		return pinOwner(path, externalWorkspace(path))?.stamp ?? directoryIdentity(path);
 	}
 	private current(project: BrowserProject | undefined) {
 		if (!project) return false;

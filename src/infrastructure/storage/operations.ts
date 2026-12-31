@@ -92,6 +92,7 @@ import {
 import { parseConfig } from "./parse-config.ts";
 import { type DraftFileReference, RecordLocks } from "./record-locks.ts";
 import { RepositoryRoots } from "./repository-roots.ts";
+import { pinOwner } from "./scope-registry.ts";
 import { listCompletely, listMatchingFiles, readStableDirectories, stableCheckoutVersion } from "./stable-read.ts";
 import { assertIsolatedTree, atomicFile, exists } from "./storage-transfer.ts";
 import { decodeUtf8 } from "./utf8.ts";
@@ -251,6 +252,7 @@ export class FileSystem extends RecordLocks {
 		this.location = localDataLocation(resolution);
 		const central = externalWorkspace(projectRoot);
 		this.external = central || Boolean(scopeWorkspace(projectRoot) || sourceBinding(projectRoot));
+		if (this.external) this.owner = pinOwner(projectRoot, central);
 		if (central && this.location.directory !== "devkit")
 			throw new Error("Workspace records must stay in the shared devkit folder.");
 		if (this.external) {
@@ -2452,6 +2454,10 @@ ${description || `Milestone: ${title}`}`,
 	}
 
 	async saveConfig(config: DevKitConfigInput): Promise<void> {
+		const expected = this.cachedConfigSnapshot?.content;
+		return this.withOwners([this.owner], () => this.saveCurrentConfig(config, expected));
+	}
+	private async saveCurrentConfig(config: DevKitConfigInput, expected: string | undefined): Promise<void> {
 		const normalizedConfig: DevKitConfig = {
 			...config,
 			dataVersion: config.dataVersion ?? DEVKIT_DATA_VERSION,
@@ -2471,6 +2477,8 @@ ${description || `Milestone: ${title}`}`,
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 		}
+		if (this.external && expected !== undefined && expected !== original)
+			throw new Error("Project configuration changed. Read again.");
 		if (original !== undefined) {
 			try {
 				this.parseConfig(original);

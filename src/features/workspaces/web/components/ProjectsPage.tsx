@@ -5,6 +5,7 @@ import { Button, ButtonAnchor, INPUT_FIELD, PlusIcon } from "../../../../shared/
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { browserSession } from "../../../../shared/web/lib/browser-session";
 import { browserSnapshot, projectSnapshot } from "../../../export/web/lib/browser-snapshot";
+import { groupCandidates, moveTargets } from "../../domain/subproject-tree";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import { type Management, managementRequest, type Operation, type Project, projectLabels } from "../lib/management";
 import { projectPageBase, publishedBase } from "../lib/workspace";
@@ -102,7 +103,11 @@ function ProjectRow({
 		<li className="flex flex-wrap items-center justify-between gap-4 p-4">
 			<div className="min-w-0 flex-1 basis-72">
 				<div className="flex flex-wrap items-center gap-2">
-					<h2 className="break-all font-semibold">{project.name || project.id}</h2>
+					<h2 className="break-all font-semibold">
+						{project.ancestors?.map((a) => a.name + " / ")}
+						{project.name || project.id}
+					</h2>
+					{project.kind && <span className="text-xs text-ink-2">{l.kinds[project.kind]}</span>}
 					<span
 						className={`rounded-full bg-paper px-2 py-0.5 text-xs ${project.error || project.sourceUnavailable ? "text-blocked" : "text-ink-2"}`}
 					>
@@ -140,7 +145,20 @@ function ProjectRow({
 								</ButtonAnchor>
 							</>
 						)}
-						{state.external && (
+						{state.external && !project.error && (
+							<>
+								{" "}
+								<Button size="sm" variant="quiet" onClick={() => manage({ kind: "rename", project })}>
+									{l.rename}
+								</Button>
+								{moveTargets([...state.members, ...state.detached], project).length > 0 && (
+									<Button size="sm" variant="quiet" onClick={() => manage({ kind: "move", project })}>
+										{l.move}
+									</Button>
+								)}
+							</>
+						)}
+						{state.external && project.kind === "repository" && !project.error && (
 							<>
 								{state.canDiscover && (
 									<Button size="sm" variant="quiet" onClick={() => manage({ kind: "relocate", project })}>
@@ -166,7 +184,9 @@ function ProjectList({ state, manage }: ProjectActions) {
 	const [filter, setFilter] = useState("all");
 	const workspace = useWorkspace();
 	const members: Project[] = state.workspace
-		? (workspace?.projects.map((p) => ({ ...p, name: p.projectName ?? p.name })) ?? state.members)
+		? state.external
+			? state.members
+			: (workspace?.projects.map((p) => ({ ...p, name: p.projectName ?? p.name })) ?? state.members)
 		: state.root && state.name
 			? [{ id: ".", path: state.root, name: state.name }]
 			: [];
@@ -195,7 +215,14 @@ function ProjectList({ state, manage }: ProjectActions) {
 	const filtered = rows.filter(
 		({ project, status }) =>
 			(filter === "all" || filter === status) &&
-			[project.id, project.name, project.sourceRoot, project.path]
+			[
+				project.id,
+				project.name,
+				project.treePath,
+				project.ancestors?.map((a) => a.name).join(" "),
+				project.sourceRoot,
+				project.path,
+			]
 				.join(" ")
 				.toLowerCase()
 				.includes(query.trim().toLowerCase()),
@@ -345,12 +372,24 @@ export function ProjectsPanel() {
 						) : (
 							<h2 className="break-all font-semibold">{state.name || l.workspace}</h2>
 						)}
-						{state.external && state.canDiscover && !problem && (
+						{state.external && !problem && (
 							<div className="flex flex-wrap gap-2">
-								<Button onClick={() => manage({ kind: "import" })}>{l.import}</Button>
-								<Button variant="primary" leadingIcon={<PlusIcon />} onClick={() => manage({ kind: "register" })}>
-									{l.register}
-								</Button>
+								{(["project", "organization"] as const).map(
+									(kind) =>
+										groupCandidates(state.members, kind).length > 0 && (
+											<Button key={kind} onClick={() => manage({ kind })}>
+												{l[kind]}
+											</Button>
+										),
+								)}
+								{state.canDiscover && (
+									<>
+										<Button onClick={() => manage({ kind: "import" })}>{l.import}</Button>
+										<Button variant="primary" leadingIcon={<PlusIcon />} onClick={() => manage({ kind: "register" })}>
+											{l.register}
+										</Button>
+									</>
+								)}
 							</div>
 						)}
 					</div>

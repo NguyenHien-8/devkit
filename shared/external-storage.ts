@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -83,6 +84,10 @@ export function sourceBinding(data: string) {
 	if (
 		!binding ||
 		binding.id !== id ||
+		typeof binding.identity !== "string" ||
+		!/^\d+:\d+$/.test(binding.identity) ||
+		(binding.generation !== undefined && typeof binding.generation !== "string") ||
+		(binding.gitIdentity !== undefined && typeof binding.gitIdentity !== "string") ||
 		typeof binding.source !== "string" ||
 		!isAbsolute(binding.source) ||
 		inside(workspace, binding.source) ||
@@ -94,6 +99,7 @@ export function sourceBinding(data: string) {
 		workspace,
 		source: binding.source as string,
 		identity: String(binding.identity),
+		gitIdentity: binding.gitIdentity as string | undefined,
 		generation: binding.generation as string | undefined,
 	};
 }
@@ -103,12 +109,26 @@ export function directoryIdentity(path: string) {
 	return `${info.dev}:${info.ino}`;
 }
 
+export function checkoutIdentity(source: string) {
+	const path = join(directory(source), ".git");
+	const info = lstatSync(path, { bigint: true });
+	if (!info.isDirectory() && !info.isFile()) throw new Error("Invalid Git metadata.");
+	return [
+		String(info.dev),
+		String(info.ino),
+		info.isFile() ? createHash("sha256").update(readFileSync(path)).digest("hex") : "",
+	].join(":");
+}
+
 /** A missing checkout must never turn the data directory into a scanner target. */
 export function scanSource(data: string) {
 	const binding = sourceBinding(data);
 	if (!binding) return data;
 	try {
-		if (directoryIdentity(binding.source) === binding.identity) {
+		if (
+			directoryIdentity(binding.source) === binding.identity &&
+			(!binding.gitIdentity || checkoutIdentity(binding.source) === binding.gitIdentity)
+		) {
 			const git = lstatSync(join(binding.source, ".git"), { throwIfNoEntry: false });
 			if (git?.isDirectory() || git?.isFile()) return binding.source;
 		}

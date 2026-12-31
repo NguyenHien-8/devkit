@@ -91,6 +91,7 @@ async function readListedProjects(selection: {
 	if (mounted.length === 0 && !externalWorkspace(root)) return [];
 	const ownProject: WorkspaceProject = {
 		id: WORKSPACE_ROOT_KEY,
+		...(externalWorkspace(root) ? { kind: "workspace" as const } : {}),
 		path: root,
 		relativePath: ".",
 		treePath: ".",

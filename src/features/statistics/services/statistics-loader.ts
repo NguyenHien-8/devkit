@@ -158,7 +158,7 @@ async function readStatisticsTree(
 
 	if (options.scopeSelector) {
 		const target = requireWorkspaceProject(entries, options.scopeSelector, workspaceRoot);
-		if (!target.isSuperproject || (target.children?.length ?? 0) === 0) {
+		if (!target.isSuperproject) {
 			const leafCore = new Core(target.path);
 			const leafConfig = await leafCore.fs.loadConfig({ useCache: false });
 			return {

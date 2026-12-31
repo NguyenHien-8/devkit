@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { hasArchitecture } from "@devkit/architecture/references";
 import {
 	assertOutsideGit,
+	checkoutIdentity,
 	directory,
 	directoryIdentity,
 	externalWorkspace,
@@ -13,12 +14,13 @@ import {
 	sourceMarker,
 	workspaceMarker,
 } from "../../../../shared/external-storage.ts";
-import { assertActiveLocksHeld, withFileLock, withOrderedLocks } from "../../../../shared/file-lock.ts";
+import { assertActiveLocksHeld, withFileLock } from "../../../../shared/file-lock.ts";
 import { localGit } from "../../../../shared/git.ts";
 import { Core } from "../../../app/devkit.ts";
 import { initializeProject } from "../../../app/init.ts";
+import { resolveDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
 import { FileSystem } from "../../../infrastructure/storage/operations.ts";
-import { type Group, registry } from "../../../infrastructure/storage/scope-tree.ts";
+import { type Group, registry, withScopeLocks } from "../../../infrastructure/storage/scope-registry.ts";
 import {
 	atomicFile,
 	copyVerified,
@@ -104,23 +106,31 @@ async function prepare(root: string, selection: Selection) {
 	const id = selection.id ?? "p-" + randomUUID();
 	if (!/^[a-z][a-z0-9-]{0,62}$/.test(id) || ["root", "con", "prn", "aux", "nul", "workspace"].includes(id))
 		throw new Error("Use a unique lowercase project key starting with a letter.");
-	return { id, source, identity: directoryIdentity(source), generation: randomUUID(), version: 1 };
+	return {
+		id,
+		source,
+		identity: directoryIdentity(source),
+		gitIdentity: checkoutIdentity(source),
+		generation: randomUUID(),
+		version: 1,
+	};
 }
 
 async function register(root: string, choices: Selection[], discovery = false) {
 	const parent = directory(join(root, "projects"));
 	const fs = new FileSystem(root);
-	const config = await fs.loadConfig({ useCache: false });
+	const config = await fs.loadConfig();
 	if (!config) throw new Error("Missing workspace configuration.");
 	const projects = [...(config.projects ?? [])];
 	const seen = new Set<string>();
-	const sources = new Set<string>();
+	const sources = new Map<string, { identity: string; gitIdentity?: string }>();
 	for (const id of await readdir(parent)) {
 		if (id.startsWith(".")) continue;
 		const binding = sourceBinding(join(parent, id));
 		if (binding) {
+			if (seen.has(binding.identity) || sources.has(binding.source)) throw new Error("Duplicate checkout binding.");
 			seen.add(binding.identity);
-			sources.add(binding.source);
+			sources.set(binding.source, binding);
 		}
 	}
 	const pending = [];
@@ -129,16 +139,20 @@ async function register(root: string, choices: Selection[], discovery = false) {
 		const binding = await prepare(root, choice);
 		const { id, identity, source } = binding;
 		const data = join(parent, id);
-		if (discovery && sources.has(source) && seen.has(identity)) continue;
+		const known = sources.get(source);
+		if (discovery && known?.identity === identity && (!known.gitIdentity || known.gitIdentity === binding.gitIdentity))
+			continue;
 		if (
 			discovery &&
-			(exists(join(source, "devkit", "config.yml")) ||
-				exists(join(source, "devkit.config.yml")) ||
+			(resolveDevKitDirectory(source).configPath ||
+				["devkit", ".devkit", "devkit.config.yml", "devkit.config.yaml"].some((file) => exists(join(source, file))) ||
 				hasArchitecture(source))
 		)
 			throw new Error("Review existing data and use workspace register --import-local: " + source);
 		if (
 			ids.includes(id) ||
+			projects.includes("./projects/" + id) ||
+			registry(root).groups.some((group) => group.id === id) ||
 			exists(data) ||
 			exists(join(root, "scopes", id)) ||
 			seen.has(identity) ||
@@ -146,7 +160,7 @@ async function register(root: string, choices: Selection[], discovery = false) {
 		)
 			throw new Error("Project or key already registered. Use relocate or restore a detached key.");
 		seen.add(identity);
-		sources.add(source);
+		sources.set(source, binding);
 		ids.push(id);
 		pending.push({ choice, binding, data, stage: join(parent, ".pending-" + randomUUID()) });
 	}
@@ -170,12 +184,36 @@ async function register(root: string, choices: Selection[], discovery = false) {
 		}
 		await atomicFile(join(stage, sourceMarker), JSON.stringify(binding, null, 2));
 	}
-	for (const { stage, data, binding } of pending) {
+	const published: typeof pending = [];
+	try {
+		for (const item of pending) {
+			const { stage, data, binding } = item;
+			if (
+				directoryIdentity(binding.source) !== binding.identity ||
+				checkoutIdentity(binding.source) !== binding.gitIdentity ||
+				exists(data)
+			)
+				throw new Error("Checkout or destination changed.");
+			assertActiveLocksHeld();
+			await rename(stage, data);
+			published.push(item);
+			projects.push("./projects/" + binding.id);
+		}
+		await fs.saveConfig({ ...config, projects });
+	} catch (error) {
 		assertActiveLocksHeld();
-		await rename(stage, data);
-		projects.push("./projects/" + binding.id);
+		const latest = await new FileSystem(root).loadConfig();
+		for (const { stage, data, binding } of published.reverse()) {
+			if (
+				latest &&
+				!latest.projects?.includes("./projects/" + binding.id) &&
+				sourceBinding(data)?.generation === binding.generation &&
+				!exists(stage)
+			)
+				await rename(data, stage);
+		}
+		throw error;
 	}
-	await fs.saveConfig({ ...config, projects });
 	return ids;
 }
 
@@ -183,6 +221,10 @@ export async function createExternal(destination: string, name: string, choices:
 	const target = resolve(destination);
 	const parent = directory(dirname(target));
 	assertOutsideGit(parent);
+	for (let ancestor = parent; ; ancestor = dirname(ancestor)) {
+		if (exists(join(ancestor, workspaceMarker))) throw new Error("Choose storage outside existing workspaces.");
+		if (dirname(ancestor) === ancestor) break;
+	}
 	if (exists(target)) throw new Error("Choose a new workspace directory.");
 	const stage = join(parent, ".pending-" + randomUUID());
 	await mkdir(stage, { mode: 0o700 });
@@ -201,186 +243,238 @@ export async function createExternal(destination: string, name: string, choices:
 	return ids;
 }
 
-export async function editWorkspace<T>(root: string, action: () => Promise<T>) {
+type Guard = () => Promise<void>;
+export async function editWorkspace<T>(root: string, action: () => Promise<T>, guard?: Guard) {
 	if (!externalWorkspace(root)) throw new Error("Open an external DevKit workspace first.");
+	const identity = directoryIdentity(root);
 	const marker = join(root, workspaceMarker);
-	return withFileLock(`${marker}.lock`, { requireTarget: marker }, async () => {
+	return withFileLock(`${marker}.lock`, { requireTarget: marker, retries: 100 }, async () => {
+		if (directoryIdentity(root) !== identity || !externalWorkspace(root)) throw new Error("Workspace changed.");
 		await readWorkspaceProjects(root);
+		await guard?.();
 		return action();
 	});
 }
 
-export function registerProject(root: string, selection: Selection) {
-	return editWorkspace(root, () => register(root, [selection]));
+export function registerProject(root: string, selection: Selection, guard?: Guard) {
+	return editWorkspace(root, () => register(root, [selection]), guard);
 }
 
-export function changeRegistration(root: string, id: string, action: "detach" | "restore" | "relocate", path?: string) {
-	return editWorkspace(root, () =>
-		withScopeLocks(root, [id], async () => {
-			const parent = directory(join(root, "projects"));
-			if (!/^[a-z][a-z0-9-]*$/.test(id) || !(await readdir(parent)).includes(id))
-				throw new Error("Unknown project key: " + id);
-			const data = join(parent, id);
-			const binding = sourceBinding(data);
-			if (!binding) throw new Error("Missing source binding.");
-			const fs = new FileSystem(root);
-			const config = await fs.loadConfig();
-			if (!config) throw new Error("Missing workspace configuration.");
-			const projects = config.projects ?? [];
-			const key = "./projects/" + id;
-			if (action === "relocate") {
-				if (!path) throw new Error("Choose the new checkout path.");
-				const next = await prepare(root, { id, source: path });
-				if (next.source === binding.source && next.identity === binding.identity) return;
-				for (const other of await readdir(parent)) {
-					if (other === id || other.startsWith(".")) continue;
-					const saved = sourceBinding(join(parent, other));
-					if (saved?.identity === next.identity || saved?.source === next.source)
-						throw new Error("Checkout already registered.");
+export function changeRegistration(
+	root: string,
+	id: string,
+	action: "detach" | "restore" | "relocate",
+	path?: string,
+	guard?: Guard,
+) {
+	return editWorkspace(
+		root,
+		() =>
+			withScopeLocks(root, [".", id], async () => {
+				const parent = directory(join(root, "projects"));
+				if (!/^[a-z][a-z0-9-]*$/.test(id) || !(await readdir(parent)).includes(id))
+					throw new Error("Unknown project key: " + id);
+				const data = join(parent, id);
+				const binding = sourceBinding(data);
+				if (!binding) throw new Error("Missing source binding.");
+				const fs = new FileSystem(root);
+				const config = await fs.loadConfig();
+				if (!config) throw new Error("Missing workspace configuration.");
+				const projects = config.projects ?? [];
+				const key = "./projects/" + id;
+				if (action === "relocate") {
+					if (!path) throw new Error("Choose the new checkout path.");
+					const next = await prepare(root, { id, source: path });
+					if (
+						next.source === binding.source &&
+						next.identity === binding.identity &&
+						next.gitIdentity === binding.gitIdentity
+					)
+						return;
+					for (const other of await readdir(parent)) {
+						if (other === id || other.startsWith(".")) continue;
+						const saved = sourceBinding(join(parent, other));
+						if (saved?.identity === next.identity || saved?.source === next.source)
+							throw new Error("Checkout already registered.");
+					}
+					await atomicFile(join(data, sourceMarker), JSON.stringify(next, null, 2));
+					return;
 				}
-				await atomicFile(join(data, sourceMarker), JSON.stringify(next, null, 2));
-				return;
-			}
-			if (action === "restore" ? projects.includes(key) : !projects.includes(key))
-				throw new Error("Check the project registration status.");
-			if (action === "restore") {
-				const restored = await new FileSystem(data).loadConfig();
-				if (!restored || restored.projects?.length) throw new Error("Invalid stored project.");
-				for (const entry of await readWorkspaceProjects(root)) {
-					if (sourceBinding(entry.path)?.identity === binding.identity) throw new Error("Checkout already registered.");
+				if (action === "restore" ? projects.includes(key) : !projects.includes(key))
+					throw new Error("Check the project registration status.");
+				if (action === "restore") {
+					if (
+						directoryIdentity(binding.source) !== binding.identity ||
+						(binding.gitIdentity && checkoutIdentity(binding.source) !== binding.gitIdentity)
+					)
+						throw new Error("Source unavailable or replaced.");
+					const restored = await new FileSystem(data).loadConfig();
+					if (!restored || restored.projects?.length) throw new Error("Invalid stored project.");
+					for (const entry of await readWorkspaceProjects(root)) {
+						if (
+							entry.kind === "repository" &&
+							(entry.sourceRoot === binding.source || sourceBinding(entry.path)?.identity === binding.identity)
+						)
+							throw new Error("Checkout already registered.");
+					}
+					await atomicFile(
+						join(data, sourceMarker),
+						JSON.stringify(
+							{
+								version: 1,
+								id,
+								source: binding.source,
+								identity: binding.identity,
+								gitIdentity: binding.gitIdentity,
+								generation: randomUUID(),
+							},
+							null,
+							2,
+						),
+					);
 				}
-				await atomicFile(
-					join(data, sourceMarker),
-					JSON.stringify(
-						{ version: 1, id, source: binding.source, identity: binding.identity, generation: randomUUID() },
-						null,
-						2,
-					),
-				);
-			}
-			await fs.saveConfig({
-				...config,
-				projects: action === "restore" ? [...projects, key] : projects.filter((p) => p !== key),
-			});
-		}),
+				await fs.saveConfig({
+					...config,
+					projects: action === "restore" ? [...projects, key] : projects.filter((p) => p !== key),
+				});
+			}),
+		guard,
 	);
 }
 
 /** Restore into a new folder or, with explicit consent, the bound source checkout. */
 export function restoreLocal(root: string, id: string, destination: string, apply: boolean) {
-	return editWorkspace(root, async () => {
-		const project = (await readWorkspaceProjects(root)).find((entry) => entry.id === id);
-		if (!project || project.error || !project.sourceRoot) throw new Error("Select an available project by key.");
-		const target = resolve(destination);
-		const parent = directory(dirname(target));
-		if (inside(root, target) || inside(target, root)) throw new Error("Choose a directory outside external storage.");
-		const checkout = exists(target);
-		const paths = transferPaths(project.path);
-		const digest = await inventory(project.path, paths);
-		if (checkout) {
-			if (!project.sourceRoot || target !== project.sourceRoot || project.sourceUnavailable)
-				throw new Error("Choose an unused folder or the bound source checkout.");
-			await repository(target);
-			await restoreCheckout(project.path, target, id, paths, digest, apply);
-		} else if (apply) {
-			const stage = join(parent, ".pending-" + randomUUID());
-			await mkdir(stage, { mode: 0o700 });
-			await copyVerified(project.path, stage);
-			if (digest !== (await inventory(stage, paths)) || exists(target))
-				throw new Error("Transfer changed. Review the destination and retry.");
-			assertActiveLocksHeld();
-			await rename(stage, target);
-		}
-		return { paths, digest, target, applied: apply };
-	});
-}
-
-export function withScopeLocks<T>(root: string, keys: string[], action: () => Promise<T>) {
-	if (keys.some((id) => id !== "." && !/^[a-z][a-z0-9-]*$/.test(id))) throw new Error("Invalid scope key.");
-	return withOrderedLocks(
-		[...new Set(keys)].sort(),
-		(key, next) => withFileLock(join(root, `.scope-${key}.lock`), { retries: 100 }, next),
-		action,
+	return editWorkspace(root, () =>
+		withScopeLocks(root, [id], async () => {
+			const project = (await readWorkspaceProjects(root)).find((entry) => entry.id === id);
+			if (!project || project.error || !project.sourceRoot) throw new Error("Select an available project by key.");
+			const target = resolve(destination);
+			const parent = directory(dirname(target));
+			if (inside(root, target) || inside(target, root)) throw new Error("Choose a directory outside external storage.");
+			const checkout = exists(target);
+			const paths = transferPaths(project.path);
+			const digest = await inventory(project.path, paths);
+			if (checkout) {
+				if (!project.sourceRoot || target !== project.sourceRoot || project.sourceUnavailable)
+					throw new Error("Choose an unused folder or the bound source checkout.");
+				await repository(target);
+				await restoreCheckout(project.path, target, id, paths, digest, apply);
+			} else if (apply) {
+				const stage = join(parent, ".pending-" + randomUUID());
+				await mkdir(stage, { mode: 0o700 });
+				await copyVerified(project.path, stage);
+				if (digest !== (await inventory(stage, paths)) || exists(target))
+					throw new Error("Transfer changed. Review the destination and retry.");
+				assertActiveLocksHeld();
+				await rename(stage, target);
+			}
+			return { paths, digest, target, applied: apply };
+		}),
 	);
 }
+
+export { withScopeLocks };
 
 async function saveGroups(root: string, groups: Group[]) {
 	const current = registry(root);
-	await atomicFile(
-		join(root, workspaceMarker),
-		JSON.stringify({ ...current, id: current.id ?? randomUUID(), groups }, null, 2),
+	await atomicFile(join(root, workspaceMarker), JSON.stringify({ ...current, groups }, null, 2));
+}
+
+export function createGroup(root: string, kind: Group["kind"], name: string, members: string[], guard?: Guard) {
+	return editWorkspace(
+		root,
+		async () => {
+			if (!["project", "organization"].includes(kind) || !members.length || new Set(members).size !== members.length)
+				throw new Error("Choose a project or organization with distinct members.");
+			const entries = await readWorkspaceProjects(root);
+			for (const key of members) {
+				const child = entries.find((item) => item.id === key);
+				if (!child || child.error || child.parentId || child.kind !== (kind === "project" ? "repository" : "project"))
+					throw new Error("Unknown, already assigned or invalid member: " + key);
+			}
+			const id = (kind === "project" ? "project-" : "org-") + randomUUID();
+			const parent = join(root, "scopes");
+			await mkdir(parent, { recursive: true });
+			directory(parent);
+			const stage = join(parent, ".pending-" + randomUUID());
+			await mkdir(stage);
+			await setupProject(stage, { source: stage, name }, true);
+			const { initializeArchitectureHub } = await import("@devkit/architecture");
+			await initializeArchitectureHub(stage);
+			await initializeArchitectureHub(root);
+			return withScopeLocks(
+				root,
+				entries.filter((e) => members.includes(e.id) || members.includes(e.parentId ?? "")).map((e) => e.id),
+				async () => {
+					assertActiveLocksHeld();
+					await rename(stage, join(parent, id));
+					try {
+						await saveGroups(root, [...registry(root).groups, { id, kind, members }]);
+					} catch (error) {
+						assertActiveLocksHeld();
+						if (!registry(root).groups.some((g) => g.id === id) && !exists(stage))
+							await rename(join(parent, id), stage);
+						throw error;
+					}
+					return id;
+				},
+			);
+		},
+		guard,
 	);
 }
 
-export function createGroup(root: string, kind: Group["kind"], name: string, members: string[]) {
-	return editWorkspace(root, async () => {
-		if (!["project", "organization"].includes(kind) || !members.length || new Set(members).size !== members.length)
-			throw new Error("Choose a project or organization with distinct members.");
-		const entries = await readWorkspaceProjects(root);
-		for (const key of members) {
-			const child = entries.find((item) => item.id === key);
-			if (!child || child.error || child.parentId || child.kind !== (kind === "project" ? "repository" : "project"))
-				throw new Error("Unknown, already assigned or invalid member: " + key);
-		}
-		const id = (kind === "project" ? "project-" : "org-") + randomUUID();
-		const parent = join(root, "scopes");
-		await mkdir(parent, { recursive: true });
-		directory(parent);
-		const stage = join(parent, ".pending-" + randomUUID());
-		await mkdir(stage);
-		await setupProject(stage, { source: stage, name }, true);
-		const { initializeArchitectureHub } = await import("@devkit/architecture");
-		await initializeArchitectureHub(stage);
-		await initializeArchitectureHub(root);
-		return withScopeLocks(
-			root,
-			entries.filter((e) => members.includes(e.id) || members.includes(e.parentId ?? "")).map((e) => e.id),
-			async () => {
-				assertActiveLocksHeld();
-				await rename(stage, join(parent, id));
-				await saveGroups(root, [...registry(root).groups, { id, kind, members }]);
-				return id;
-			},
-		);
-	});
+export function moveMember(root: string, id: string, parent: string, guard?: Guard) {
+	return editWorkspace(
+		root,
+		async () => {
+			const entries = await readWorkspaceProjects(root);
+			const member = entries.find((item) => item.id === id);
+			const { groups } = registry(root);
+			const next = groups.find((group) => group.id === parent);
+			if (
+				!member ||
+				member.error ||
+				member.kind === "organization" ||
+				(parent !== "." &&
+					(!next ||
+						!entries.some((e) => e.id === parent && !e.error) ||
+						next.kind !== (member.kind === "repository" ? "project" : "organization")))
+			)
+				throw new Error("Invalid scope or parent.");
+			if ((member.parentId ?? ".") === parent) return;
+			const previous = groups.find((group) => group.id === member.parentId);
+			if (previous) {
+				if (previous.members.length === 1) throw new Error("Cannot remove the last member.");
+				previous.members = previous.members.filter((key) => key !== id);
+			}
+			next?.members.push(id);
+			for (const group of groups)
+				if (group === previous || group === next || group.id === id) group.generation = randomUUID();
+			const affected = entries.filter((e) => e.ancestors?.some((a) => a.id === parent || a.id === member.parentId));
+			return withScopeLocks(
+				root,
+				[id, ...(member.children ?? []), parent, member.parentId ?? ".", ...affected.map((e) => e.id)],
+				() => saveGroups(root, groups),
+			);
+		},
+		guard,
+	);
 }
 
-export function moveMember(root: string, id: string, parent: string) {
-	return editWorkspace(root, async () => {
-		const entries = await readWorkspaceProjects(root);
-		const member = entries.find((item) => item.id === id);
-		const { groups } = registry(root);
-		const next = groups.find((group) => group.id === parent);
-		if (
-			!member ||
-			member.error ||
-			member.kind === "organization" ||
-			(parent !== "." && (!next || next.kind !== (member.kind === "repository" ? "project" : "organization")))
-		)
-			throw new Error("Invalid scope or parent.");
-		if ((member.parentId ?? ".") === parent) return;
-		const previous = groups.find((group) => group.id === member.parentId);
-		if (previous) {
-			if (previous.members.length === 1) throw new Error("Cannot remove the last member.");
-			previous.members = previous.members.filter((key) => key !== id);
-		}
-		next?.members.push(id);
-		return withScopeLocks(root, [id, ...(member.children ?? []), parent, member.parentId ?? "."], () =>
-			saveGroups(root, groups),
-		);
-	});
-}
-
-export function renameScope(root: string, id: string, name: string) {
-	return editWorkspace(root, () =>
-		withScopeLocks(root, [id], async () => {
-			const entry = (await readWorkspaceProjects(root)).find((item) => item.id === id);
-			if (!entry || entry.error) throw new Error("Unknown scope.");
-			const fs = new FileSystem(entry.path);
-			const config = await fs.loadConfig();
-			if (!config) throw new Error("Missing configuration.");
-			await fs.saveConfig({ ...config, projectName: checkName(name) });
-		}),
+export function renameScope(root: string, id: string, name: string, guard?: Guard) {
+	return editWorkspace(
+		root,
+		() =>
+			withScopeLocks(root, [id], async () => {
+				const entry = (await readWorkspaceProjects(root)).find((item) => item.id === id);
+				if (!entry || entry.error) throw new Error("Unknown scope.");
+				const fs = new FileSystem(entry.path);
+				const config = await fs.loadConfig();
+				if (!config) throw new Error("Missing configuration.");
+				await fs.saveConfig({ ...config, projectName: checkName(name) });
+			}),
+		guard,
 	);
 }
 

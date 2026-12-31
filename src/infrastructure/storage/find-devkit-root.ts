@@ -5,7 +5,7 @@ import { $ } from "bun";
 import { externalWorkspace, scopeWorkspace, sourceBinding } from "../../../shared/external-storage.ts";
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
 import { FileSystem } from "./operations.ts";
-import { registry } from "./scope-tree.ts";
+import { registry } from "./scope-registry.ts";
 
 /** A retained directory is not an active registry grant. */
 export async function assertActiveDataRoot(root: string) {

@@ -1,9 +1,13 @@
 import { resolve } from "node:path";
 import { box, list, markdownview, renderHorizontalSmoothBar, visibleWidth } from "neo-neo-bblessed";
-import { externalWorkspace } from "../../../../shared/external-storage.ts";
+import { externalWorkspace, scopeWorkspace } from "../../../../shared/external-storage.ts";
 import { backgroundRefresh } from "../../../infrastructure/git/refresh.ts";
 import { taskWithDetails } from "../../../infrastructure/markdown/task-body.ts";
-import { addConfiguredSubprojects, removeConfiguredSubproject } from "../../../infrastructure/storage/workspace.ts";
+import {
+	addConfiguredSubprojects,
+	readWorkspaceProjects,
+	removeConfiguredSubproject,
+} from "../../../infrastructure/storage/workspace.ts";
 import { getVersion } from "../../../infrastructure/system/version.ts";
 import { isTerminalStatus } from "../../../shared/terminal-status.ts";
 import { ActionBar, createInlineActionStrip } from "../../../shared/tui/components/action-bar.ts";
@@ -629,18 +633,25 @@ async function mountWorkspaceOverviewTab(ctx: ShellTabContext, workspaceRoot: st
 		` ${tuiFg("[Tab]", theme.accentText)}Next Tab | ${tuiFg("[Enter/Click]", theme.accentText)}Open | ${tuiFg("[A]", theme.accentText)}Add | ${tuiFg("[X]", theme.accentText)}Remove | ${tuiFg("[0]", theme.accentText)}Intro | ${tuiFg("[S]", theme.accentText)}Stats${backHint} | ${formatShellKeyHints(theme)}`,
 	);
 
-	const external = externalWorkspace(workspaceRoot);
+	const storageRoot = scopeWorkspace(workspaceRoot) ?? workspaceRoot;
+	const external = externalWorkspace(storageRoot);
 	const formatWorkspaceWelcomeText = () =>
 		[
 			` ${tuiFg("◈", theme.accent, { bold: true })} {bold}DevKit{/bold} ${tuiFg(`v${version}`, theme.accentText)}`,
 			"",
 			` ${tuiFg("Workspace Quick Start:", theme.waiting, { bold: true })}`,
-			`  • Press ${tuiFg("[A]", theme.accentText)} to add ${external ? "a Git checkout" : "an initialized DevKit project"} to this workspace`,
+			storageRoot !== workspaceRoot
+				? "  • Add repositories at the workspace root."
+				: `  • Press ${tuiFg("[A]", theme.accentText)} to add ${external ? "a Git checkout" : "an initialized DevKit project"} to this workspace`,
 			`  • Press ${tuiFg("[0]", theme.accentText)} or click ${tuiFg("[0]Intro & Guides", theme.accentText)} for full CLI and agent guides`,
 			`  • Run ${tuiFg("devkit workspace list", theme.accentText)} or ${tuiFg("devkit browser", theme.accentText)} from your shell`,
 		].join("\n");
 
 	const promptAddProject = async () => {
+		if (storageRoot !== workspaceRoot) {
+			actionBar.showNotice(" Register repositories at the workspace root, then move them into a project.");
+			return;
+		}
 		if (modalOpen) return;
 		modalOpen = true;
 		try {
@@ -654,7 +665,7 @@ async function mountWorkspaceOverviewTab(ctx: ShellTabContext, workspaceRoot: st
 				confirmLabel: "Add",
 			});
 			if (!rawPath) return;
-			if (external) await registerProject(workspaceRoot, { source: resolve(workspaceRoot, rawPath) });
+			if (external) await registerProject(storageRoot, { source: resolve(workspaceRoot, rawPath) });
 			else await addConfiguredSubprojects(workspaceRoot, [rawPath]);
 			viewModel = await loadWorkspaceOverviewViewModel(workspaceRoot, ctx.activeProjectId);
 			renderRows();
@@ -751,6 +762,11 @@ async function mountWorkspaceOverviewTab(ctx: ShellTabContext, workspaceRoot: st
 		if (modalOpen) return;
 		const current = viewModel.rows[navList.selected ?? 0];
 		if (!current || (current.kind !== "repo" && current.kind !== "domain")) return;
+		const owner = viewModel.owners.get(current.projectId);
+		if (external && !owner) {
+			actionBar.showNotice(" Only repositories can be detached.");
+			return;
+		}
 		if (!current.isDirectChild) {
 			actionBar.showNotice(
 				` ${tuiFg("Scope into the owning nested workspace first to remove this project.", theme.waiting)}`,
@@ -765,7 +781,12 @@ async function mountWorkspaceOverviewTab(ctx: ShellTabContext, workspaceRoot: st
 				message: `Remove "${current.projectId}" from this workspace?\n(Project files stay untouched)`,
 			});
 			if (!confirmed) return;
-			if (external) await changeRegistration(workspaceRoot, current.projectId, "detach");
+			if (external && owner)
+				await changeRegistration(storageRoot, current.projectId, "detach", undefined, async () => {
+					owner.check();
+					if (!(await readWorkspaceProjects(workspaceRoot)).some((e) => e.id === owner.id && !e.parentId && !e.error))
+						throw new Error("Membership changed. Refresh the workspace.");
+				});
 			else await removeConfiguredSubproject(workspaceRoot, current.projectId);
 			viewModel = await loadWorkspaceOverviewViewModel(workspaceRoot, ctx.activeProjectId);
 			renderRows();

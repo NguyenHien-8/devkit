@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { withFileLock, withOrderedLocks } from "../../../shared/file-lock.ts";
+import { assertActiveLocksHeld, withFileLock, withOrderedLocks } from "../../../shared/file-lock.ts";
 import { decisionIdKey } from "../../features/decisions/domain/decision-id.ts";
 import { documentIdKey } from "../../features/documents/domain/document-id.ts";
 import type { ContentRecordKind } from "../../features/records/types/records.ts";
 import { canonicalTaskId } from "../../features/tasks/domain/task-id.ts";
 import type { Task } from "../../features/tasks/types/tasks.ts";
+import { type pinOwner, withScopeLocks } from "./scope-registry.ts";
 import { type GitCheckout, MOVE_LOCK_STALE_MS, moveLockPath } from "./stable-read.ts";
 
 interface CreateLockOptions {
@@ -83,6 +84,22 @@ export interface DraftFileReference {
 
 /** Lock keys follow the current data directory and the shared repository of a worktree. */
 export abstract class RecordLocks {
+	protected owner?: ReturnType<typeof pinOwner>;
+	protected withOwners<T>(owners: (typeof this.owner)[], fn: () => Promise<T>): Promise<T> {
+		const mounted = owners.filter((o) => o !== undefined);
+		const root = mounted[0]?.root;
+		if (!root) return fn();
+		if (mounted.some((o) => o.root !== root) || mounted.length !== owners.length)
+			throw new Error("Cannot move records between registries.");
+		return withScopeLocks(
+			root,
+			mounted.map((o) => o.id),
+			async () => {
+				for (const owner of mounted) owner.check();
+				return fn();
+			},
+		);
+	}
 	abstract get devkitDir(): string;
 	abstract get devkitDirName(): string;
 	abstract getGitCheckout(): Promise<GitCheckout | null>;
@@ -172,7 +189,9 @@ export abstract class RecordLocks {
 		]);
 		if (a.project === b.project) throw new Error("The source and destination point to the same DevKit project.");
 		const [first, second] = a.project < b.project ? ([a, b] as const) : ([b, a] as const);
-		return this.lockAllocation(first, () => this.lockAllocation(second, fn));
+		return this.withOwners([this.owner, other.owner], () =>
+			this.lockAllocation(first, () => other.lockAllocation(second, fn)),
+		);
 	}
 
 	private async lockAllocation<T>(
@@ -311,18 +330,21 @@ export abstract class RecordLocks {
 	): Promise<T> {
 		let ran = false;
 		try {
-			return await withFileLock(
-				lockDir,
-				{
-					requireTarget: existingTarget,
-					staleMs: settings.staleMs,
-					retries: settings.retries,
-					retryDelayMs: settings.retryDelayMs,
-				},
-				async () => {
-					ran = true;
-					return await fn();
-				},
+			return await this.withOwners([this.owner], () =>
+				withFileLock(
+					lockDir,
+					{
+						requireTarget: existingTarget,
+						staleMs: settings.staleMs,
+						retries: settings.retries,
+						retryDelayMs: settings.retryDelayMs,
+					},
+					async () => {
+						ran = true;
+						assertActiveLocksHeld();
+						return await fn();
+					},
+				),
 			);
 		} catch (error) {
 			const code = (error as NodeJS.ErrnoException | undefined)?.code;

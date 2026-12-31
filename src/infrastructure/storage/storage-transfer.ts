@@ -86,7 +86,8 @@ export function assertIsolatedTree(root: string, folder: string) {
 	function visit(current: string) {
 		for (const entry of readdirSync(current, { withFileTypes: true })) {
 			const path = join(current, entry.name);
-			if (entry.isSymbolicLink()) throw new Error("Unsafe linked storage entry: " + path);
+			if (entry.isSymbolicLink() || (entry.isFile() && lstatSync(path).nlink !== 1))
+				throw new Error("Unsafe linked storage entry: " + path);
 			if (entry.isDirectory()) visit(path);
 		}
 	}

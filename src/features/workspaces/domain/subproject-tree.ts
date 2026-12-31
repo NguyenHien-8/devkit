@@ -1,6 +1,8 @@
 import type { WorkspaceAncestor } from "../../../infrastructure/storage/workspace.ts";
 
 export interface SubprojectTreeNode {
+	kind?: "workspace" | "organization" | "project" | "repository";
+	sourceUnavailable?: boolean;
 	id: string;
 	name?: string;
 	parentId?: string;
@@ -9,6 +11,23 @@ export interface SubprojectTreeNode {
 	isSuperproject?: boolean;
 	hasOwnRecords?: boolean;
 	error?: string;
+}
+
+export function groupCandidates<T extends SubprojectTreeNode>(
+	projects: readonly T[],
+	kind: "project" | "organization",
+) {
+	return projects.filter((m) => !m.parentId && !m.error && m.kind === (kind === "project" ? "repository" : "project"));
+}
+export function moveTargets<T extends SubprojectTreeNode>(projects: readonly T[], member: SubprojectTreeNode) {
+	if (member.error || (member.kind !== "repository" && member.kind !== "project")) return [];
+	if (member.parentId && projects.filter((m) => m.parentId === member.parentId).length <= 1) return [];
+	const targets: SubprojectTreeNode[] = projects.filter(
+		(m) =>
+			m.id !== member.parentId && !m.error && m.kind === (member.kind === "repository" ? "project" : "organization"),
+	);
+	if (member.parentId) targets.unshift({ id: ".", kind: "workspace" });
+	return targets;
 }
 
 export interface ScopeBreadcrumb {
@@ -70,8 +89,9 @@ export function countLeafReposInSubtree<T extends SubprojectTreeNode>(
 	scopeId?: string,
 ): number {
 	const descendants = descendantProjectsOfScope(projects, scopeId);
-	const leaves = descendants.filter((project) => !project.isSuperproject);
-	return leaves.length || descendants.length;
+	return descendants.filter(
+		(node) => !node.error && !node.sourceUnavailable && (node.kind ? node.kind === "repository" : !node.isSuperproject),
+	).length;
 }
 
 export function relativeLineageLabel(

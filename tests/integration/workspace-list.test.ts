@@ -1077,33 +1077,23 @@ describe("workspace filters", () => {
 		}
 	}
 
-	it("lists for each project exactly the tasks the same task list filter lists in that project", async () => {
+	it.each([
+		{ filter: ["--assignee", "@sam"] },
+		{ filter: ["--assignee", "sam"] },
+		{ filter: ["--unassigned"] },
+		{ filter: ["-m", "spring"] },
+		{ filter: ["--priority", "high"] },
+		{ filter: ["--type", "bug"] },
+		{ filter: ["-s", "To Do"] },
+		{ filter: ["--exclude-status", "Done"] },
+		{ filter: ["--labels", "cart,backend"] },
+		{ filter: ["--search", "coupons"] },
+		{ filter: ["--needs-feedback"] },
+		{ filter: ["--ready"] },
+		{ filter: ["--archived"] },
+	])("matches each project for task list filter $filter", async ({ filter }) => {
 		await createFilterWorkspace();
-		for (const filter of [
-			["--assignee", "@sam"],
-			["--assignee", "sam"],
-			["--unassigned"],
-			["-m", "spring"],
-			["--priority", "high"],
-			["--type", "bug"],
-			["-s", "To Do"],
-		]) {
-			await expectRootMatchesProjects(["task", "list", ...filter], "tasks");
-		}
-	});
-
-	it("applies task exclusions, labels, text and workflow filters as each project does", async () => {
-		await createFilterWorkspace();
-		for (const filter of [
-			["--exclude-status", "Done"],
-			["--labels", "cart,backend"],
-			["--search", "coupons"],
-			["--needs-feedback"],
-			["--ready"],
-			["--archived"],
-		]) {
-			await expectRootMatchesProjects(["task", "list", ...filter], "tasks");
-		}
+		await expectRootMatchesProjects(["task", "list", ...filter], "tasks");
 	});
 
 	it("applies search filters as each project does", async () => {
