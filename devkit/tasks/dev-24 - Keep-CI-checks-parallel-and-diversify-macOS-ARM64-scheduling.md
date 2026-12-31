@@ -1,5 +1,5 @@
 ---
-id: BACK-1188
+id: DEV-24
 title: Keep CI checks parallel and diversify macOS ARM64 scheduling
 status: Done
 assignee:

@@ -1,5 +1,5 @@
 ---
-id: BACK-1167
+id: DEV-3
 title: Complete the DevKit rename across the browser, CLI and project records
 status: Done
 assignee:

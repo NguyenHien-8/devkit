@@ -1,5 +1,5 @@
 ---
-id: BACK-1172
+id: DEV-8
 title: >-
   Finalize native architecture queries, workspace sessions and scanner
   compatibility

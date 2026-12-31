@@ -258,13 +258,11 @@ See [release history](CHANGELOG.md) for changes by major version.
 
 ## Contributing and attribution
 
-For current priorities, report issues and propose changes in [NguyenHien-8/devkit](https://github.com/NguyenHien-8/devkit/issues). The live board is a read-only product demonstration built from this repository's project records.
-
-Choose [Direct Development or Task-based Development](CONTRIBUTING.md#development-workflow).
-A clear, authorized change can proceed without a task or routine plan approval.
-Use DevKit Tasks when requested or useful for planning, dependencies, coordination or handoffs.
-Both modes follow the same review and verification standards. Before every development
-commit, [check whether the change belongs in Unreleased](CONTRIBUTING.md#changelog-and-release-preparation).
+Submit external reports and proposals through [GitHub Issues](https://github.com/NguyenHien-8/devkit/issues).
+For work on DevKit itself, [Task-based Development](CONTRIBUTING.md#development-workflow) is required.
+Search and reuse [DevKit Tasks](devkit/tasks/) before creating a new record. Authorized developers
+build, verify and commit directly on `main`, then push. [Assess the changelog](CONTRIBUTING.md#changelog-and-release-preparation)
+before every development commit. Other projects choose their own workflow and task prefix.
 
 ## License
 

@@ -102,7 +102,7 @@ This runs Bun's error-level lint rules on `src`, `tests` and `scripts`, then Bio
 The `--no-script` flag selects Bun's built-in commands because this project
 defines its own `check` and `lint` scripts. The project's `bun run lint` writes fixes.
 
-The same checks apply to [Direct Development and Task-based Development](../../CONTRIBUTING.md#development-workflow).
+Follow [Task-based Development](../../CONTRIBUTING.md#development-workflow) and record verification on the task before committing to `main`.
 Before every development commit, [assess the change for Unreleased](../../CONTRIBUTING.md#changelog-and-release-preparation).
 
 ## Finding the owner of a change

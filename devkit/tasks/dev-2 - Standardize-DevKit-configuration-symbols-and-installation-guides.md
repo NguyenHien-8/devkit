@@ -1,5 +1,5 @@
 ---
-id: BACK-1166
+id: DEV-2
 title: Standardize DevKit configuration, symbols and installation guides
 status: Done
 assignee:

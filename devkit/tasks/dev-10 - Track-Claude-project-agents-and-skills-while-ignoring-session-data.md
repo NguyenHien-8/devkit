@@ -1,5 +1,5 @@
 ---
-id: BACK-1174
+id: DEV-10
 title: Track Claude project agents and skills while ignoring session data
 status: Done
 assignee:

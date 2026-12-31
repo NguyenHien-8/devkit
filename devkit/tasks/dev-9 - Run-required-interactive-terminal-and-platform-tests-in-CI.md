@@ -1,5 +1,5 @@
 ---
-id: BACK-1173
+id: DEV-9
 title: Run required interactive terminal and platform tests in CI
 status: Done
 assignee:

@@ -14,6 +14,6 @@ filesystem_only: false
 bypass_git_hooks: false
 check_active_branches: true
 active_branch_days: 10
-task_prefix: "back"
+task_prefix: "dev"
 devkit_data_version: "v2.2.0"
 browser_hostname: "127.0.0.1"

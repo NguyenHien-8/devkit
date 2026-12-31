@@ -1,5 +1,5 @@
 ---
-id: BACK-1182
+id: DEV-18
 title: Organize Core and Groma tests by type
 status: Done
 assignee:

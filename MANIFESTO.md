@@ -45,12 +45,11 @@ separate mode with a different source of truth.
 
 ## Developing DevKit
 
-We encourage using DevKit to develop DevKit. [Direct Development](CONTRIBUTING.md#development-workflow)
-lets contributors act on a clear, authorized request without creating a task or
-seeking routine plan approval. Task-based Development keeps a durable record when
-requested or valuable for planning, dependencies, coordination or handoffs.
-Both modes preserve human authority, review proportional to risk and verification.
-The [major changelogs](CHANGELOG.md) are the authoritative release history across both modes.
+We use [Task-based Development](CONTRIBUTING.md#development-workflow) for every authorized
+implementation in DevKit itself. Search and reuse tasks before creating new ones. Tasks preserve
+scope, progress, verification and outcomes. Review consequential decisions in proportion to risk
+and respect existing approvals. Other projects choose their own workflows.
+The [major changelogs](CHANGELOG.md) are the authoritative release history.
 
 ## The Source of Truth
 

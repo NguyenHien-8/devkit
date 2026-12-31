@@ -1,17 +1,7 @@
-## Maintainer approval
-
-Before opening a PR, wait for a project maintainer's approval in a GitHub issue.
-Paste a link to the comment where the maintainer agreed to a PR for this specific change.
-If the maintainer requested the PR in the issue description, link the issue itself.
-
-If the PR closes the approved issue, include `Closes #123`.
-
 ## Summary
 
-Briefly explain the change, its purpose and any significant tradeoffs.
-
-<!-- For task-based work only, link the DevKit task by ID and confirm its
-acceptance criteria are complete. Link the implementation plan if applicable. -->
+DevKit development uses direct commits on `main`. If submitting a pull request, link the DevKit
+task and any related external report. Describe the outcome, tradeoffs and applicable reviews.
 
 ## Changelog
 

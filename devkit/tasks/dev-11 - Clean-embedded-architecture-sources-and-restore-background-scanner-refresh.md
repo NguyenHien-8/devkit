@@ -1,5 +1,5 @@
 ---
-id: BACK-1175
+id: DEV-11
 title: Clean embedded architecture sources and restore background scanner refresh
 status: Done
 assignee:

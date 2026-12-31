@@ -19,7 +19,9 @@ or the manifesto.
 
 ## Working agreement and scope
 
-Use maintainer decisions in [DevKit Issues](https://github.com/NguyenHien-8/devkit/issues) to establish current priorities. The retained records in `devkit/tasks/` provide project history and context. A historical status, issue or comment alone does not approve new work.
+DevKit Tasks in `devkit/tasks/` are the authoritative internal development records. Maintainers decide priorities.
+Use [GitHub Issues](https://github.com/NguyenHien-8/devkit/issues) for external reports and proposals. Link relevant
+evidence to the task. A historical status, issue or comment alone does not authorize implementation.
 
 - An explicit implementation request authorizes its stated scope. Respect any accepted task criteria.
   Background, examples, and future plans do not authorize additions. Investigation, review, and design requests
@@ -40,18 +42,19 @@ Use maintainer decisions in [DevKit Issues](https://github.com/NguyenHien-8/devk
 
 ## Development workflow
 
-Choose the [development mode](CONTRIBUTING.md#development-workflow) for this repository.
+Follow [Task-based Development](CONTRIBUTING.md#development-workflow) for every authorized implementation in
+this repository, including small fixes. Read-only questions, investigation and review do not require a task.
 
-- **Direct Development** — Implement well-scoped, explicitly authorized work directly from the request.
-  No DevKit task, task ID or implementation plan is required by default. Honor explicit review requirements.
-- **Task-based Development** — Use DevKit Tasks when explicitly requested or when persistent planning,
-  dependencies, multi-agent coordination or continuity across sessions adds value. Search for and reuse a
-  suitable task before creating one. Follow `devkit agent-instructions` for task creation and execution,
-  including acceptance criteria, planning, verification and finalization. Use the CLI allocator and lock for
-  IDs. Never reserve them manually. Assign yourself with `-a @your-name` when picking up available work.
-
-We encourage using DevKit here. Its task instructions apply when working with tasks. Both modes follow the
-same engineering, security, verification, risk-based review, Git and release rules below.
+1. Search with `devkit search "keywords" --type task` and check `devkit task list`. Inspect matches with
+   `devkit task view <id>`. Reuse a suitable task. Otherwise use `devkit task create "Title"` with the scope,
+   acceptance criteria and relevant dependencies. Let the native allocator and lock assign the ID.
+2. Follow `devkit agent-instructions` for the task lifecycle. Claim the task with `devkit task edit <id> -a @your-name
+   -s "In Progress"`. Record a plan for non-trivial work and update progress with `--append-notes`. Seek review
+   for unresolved consequential choices, scope changes or explicitly required checkpoints. Recording an already
+   authorized plan does not require another approval.
+3. Use native commands for task changes. Verify acceptance criteria and the Definition of Done, record results and
+   limitations, check only proven items and write the final summary before marking the task Done. Follow the Git
+   workflow below. These repository rules take precedence over general examples in the shipped guides.
 
 ## Design for a junior developer
 
@@ -195,9 +198,9 @@ and any remaining limitations.
 
 - Treat GitHub issues as reports, proposals, or evidence, not implementation specs. Evaluate the requested solution
   against the manifesto, public contracts, and current documented behavior before implementing it.
-- Ask a project maintainer to resolve consequential product ambiguities before implementing affected changes.
-  A broad feature needs a scoped issue or discussion before implementation. Before opening any PR, obtain
-  maintainer approval for that PR in a GitHub issue and link the approval.
+- Resolve consequential product ambiguities with a maintainer. For broad features, establish scope on the
+  task before implementation and link any relevant discussion.
+
 - When posting publicly on behalf of a contributor or maintainer, use neutral language and say whose agent you are
   when attribution is needed. Keep private strategy, roadmap, and status framing out of public issues and PR discussions.
 
@@ -205,24 +208,15 @@ and any remaining limitations.
 
 - Inspect current changes before editing shared files. Preserve unrelated changes by other contributors and agents.
   Do not revert, reformat, or stage them.
-- Respect explicit limits on Git actions and branch protections in both modes. A maintainer request for a
-  documentation-only change (including `AGENTS.md` alone) permits a direct commit and push to `main` after
-  review and verification, without an issue or PR, unless the request restricts those actions.
-- For other work, use a feature branch such as `feature/search-filters` or `tasks/back-123-feature-name`.
-  Once authorized, push verified changes to that branch and open or update the approved PR. Get a project
-  maintainer's approval before any other commit, push, or merge that places commits on `main`.
+- Work directly on `main`. Do not create feature branches. No pull request is required.
+  Confirm the checkout, respect branch protections and explicit limits, and never force-push.
 - **Before every development commit**, [assess the changelog](CONTRIBUTING.md#changelog-and-release-preparation).
-  Consolidate meaningful changes under `Unreleased` in the relevant major changelog. Skip insignificant internal edits.
-- Use descriptive commit subjects and PR titles for direct work. For task-based work, use the exact task ID
-  and title for both, e.g. `BACK-123 - Title of the task`.
+  Consolidate meaningful changes under `Unreleased` in the relevant major changelog. Record the reason on
+  the task when an entry is unnecessary.
+- Run the affected checks and `bun run build`. After successful verification and review, commit each
+  implementation together with its task record and push to `origin/main`. Use the exact task ID and title
+  as the subject, `DEV-<id> - <Task title>`. If blocked, retain the work and record the blocker on the task.
 - Use `gh` for GitHub work when available.
-
-### PR descriptions
-
-Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Link the maintainer approval, summarize the purpose
-and explain relevant tradeoffs or dependencies. For task-based work, link the task and any applicable plan.
-Confirm the changelog update or explain why no entry is needed. Include concise verification results and
-limitations. Link to longer evidence and avoid repeating the diff.
 
 ### Releases
 

@@ -1,5 +1,5 @@
 ---
-id: BACK-1165
+id: DEV-1
 title: Restore DevKit CI and release standalone binaries on GitHub
 status: Done
 assignee:

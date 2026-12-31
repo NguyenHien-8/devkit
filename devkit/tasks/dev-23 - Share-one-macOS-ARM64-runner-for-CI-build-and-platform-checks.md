@@ -1,5 +1,5 @@
 ---
-id: BACK-1187
+id: DEV-23
 title: Share one macOS ARM64 runner for CI build and platform checks
 status: Done
 assignee:
