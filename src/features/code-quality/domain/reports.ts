@@ -1,5 +1,5 @@
 export type Check = "biome" | "types" | "test";
-export type Output = { stdout: string; stderr: string; exitCode: number };
+export type Output = { stdout: string; stderr: string; exitCode: number; incomplete?: boolean };
 export type Finding = {
 	severity: string;
 	message: string;
@@ -9,9 +9,15 @@ export type Finding = {
 	rule?: string;
 };
 
-function count(value: unknown): number {
+export function count(value: unknown): number {
 	if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new Error("Invalid report count.");
 	return value;
+}
+
+function position(value: unknown) {
+	const n = count(value);
+	if (!n) throw new Error("Invalid diagnostic position.");
+	return n;
 }
 
 function biomeReport(text: string) {
@@ -21,6 +27,30 @@ function biomeReport(text: string) {
 	const findings: Finding[] = diagnostics.map(({ severity, message, category, location }) => {
 		if (typeof message !== "string" || !["fatal", "error", "warning", "info", "hint"].includes(severity))
 			throw new Error("Invalid Biome diagnostic.");
+		if (category != null && typeof category !== "string") throw new Error("Invalid diagnostic category.");
+		if (location != null) {
+			if (
+				typeof location !== "object" ||
+				Array.isArray(location) ||
+				(location.path != null &&
+					(typeof location.path !== "string" || !location.path.trim() || location.path.includes("\0")))
+			)
+				throw new Error("Invalid diagnostic location.");
+			for (const p of [location.start, location.end])
+				if (p != null) {
+					if (p.line !== 0 || p.column !== 0) {
+						position(p.line);
+						position(p.column);
+					}
+				}
+			if (
+				location.end &&
+				(!location.start ||
+					location.end.line < location.start.line ||
+					(location.end.line === location.start.line && location.end.column < location.start.column))
+			)
+				throw new Error("Invalid diagnostic range.");
+		}
 		return {
 			severity,
 			message,
@@ -34,13 +64,15 @@ function biomeReport(text: string) {
 	const warnings = count(summary.warnings);
 	if (
 		errors !== findings.filter((f) => f.severity === "error" || f.severity === "fatal").length ||
-		warnings !== findings.filter((f) => f.severity === "warning").length
+		warnings !== findings.filter((f) => f.severity === "warning").length ||
+		(summary.infos !== undefined && count(summary.infos) !== findings.filter((f) => f.severity === "info").length)
 	)
 		throw new Error("Inconsistent Biome totals.");
 	return { findings, summary: { errors, warnings, checked: count(summary.unchanged) } };
 }
 
 export function normalize(check: Check, output: Output): { findings: Finding[]; summary: Record<string, number> } {
+	if (output.incomplete) throw new Error("Output stream did not close.");
 	if (check === "biome") return biomeReport(output.stdout);
 	const text = Bun.stripANSI(check === "test" ? output.stderr : [output.stdout, output.stderr].join("\n"));
 	const findings: Finding[] = [];
@@ -48,8 +80,8 @@ export function normalize(check: Check, output: Output): { findings: Finding[]; 
 		for (const match of text.matchAll(/^(?:(.+)\((\d+),(\d+)\): )?(error|warning) (TS\d+): (.+)$/gm)) {
 			findings.push({
 				path: match[1],
-				line: match[2] ? Number(match[2]) : undefined,
-				column: match[3] ? Number(match[3]) : undefined,
+				line: match[2] ? position(Number(match[2])) : undefined,
+				column: match[3] ? position(Number(match[3])) : undefined,
 				severity: match[4] ?? "error",
 				rule: match[5],
 				message: match[6] ?? "",
@@ -64,8 +96,12 @@ export function normalize(check: Check, output: Output): { findings: Finding[]; 
 	const result = Array.from(text.matchAll(totals)).at(-1);
 	if (!result) throw new Error("Missing Bun test totals.");
 	const failed = count(Number(result[4]));
+	const total = Array.from(text.matchAll(/^Ran (\d+) tests? across \d+ files?\./gm)).at(-1);
+	if (total && Number(total[1]) !== result.slice(1).reduce((n, x) => n + Number(x ?? 0), 0))
+		throw new Error("Inconsistent test counts.");
 	if (failed)
-		for (const match of text.matchAll(/^\(fail\) (.+)$/gm))
+		// Bun repeats failures in its final recap. Keep at most the declared count.
+		for (const match of Array.from(text.matchAll(/^\(fail\) (.+)$/gm)).slice(-failed))
 			findings.push({ severity: "error", message: match[1] ?? "" });
 	return {
 		findings,
@@ -76,33 +112,4 @@ export function normalize(check: Check, output: Output): { findings: Finding[]; 
 			failed,
 		},
 	};
-}
-
-// A single Bun invocation owns the report. Keep its SF paths and counts verbatim.
-// Never sum independent test runs or duplicate source records.
-export function coverageReport(lcov: string) {
-	const files: { path: string; lines: number; covered: number }[] = [];
-	const seen = new Set<string>();
-	for (const block of lcov.trim().split(/^end_of_record\r?$/m)) {
-		if (!block.trim()) continue;
-		const paths = Array.from(block.matchAll(/^SF:(.+)$/gm));
-		const path = paths[0]?.[1];
-		if (!path || paths.length !== 1 || seen.has(path)) throw new Error("Invalid or duplicate LCOV source.");
-		seen.add(path);
-		const lines = new Map<number, number>();
-		for (const row of block.split(/\r?\n/)) {
-			if (!row.startsWith("DA:")) continue;
-			const match = /^DA:(\d+),(\d+)$/.exec(row);
-			const line = count(Number(match?.[1]));
-			if (!line || lines.has(line)) throw new Error("Invalid LCOV line.");
-			lines.set(line, count(Number(match?.[2])));
-		}
-		const covered = [...lines.values()].filter((n) => n > 0).length;
-		const totals = block.split(/\r?\n/).filter((row) => /^L[FH]:/.test(row));
-		if (totals.length !== 2 || !totals.includes("LF:" + lines.size) || !totals.includes("LH:" + covered))
-			throw new Error("Inconsistent LCOV totals.");
-		files.push({ path, lines: lines.size, covered });
-	}
-	if (!files.length || !lcov.trimEnd().endsWith("end_of_record")) throw new Error("Incomplete LCOV report.");
-	return { lcov, files };
 }

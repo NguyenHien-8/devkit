@@ -77,13 +77,14 @@ No check installs tools or requests automatic fixes.
 devkit quality biome --allow-execution --json
 devkit quality types --allow-execution --json
 devkit quality test --allow-execution --file tests/unit/code-path.test.ts --coverage --json
+devkit quality test --allow-execution --profile platform --coverage --json
 ```
 
 - **biome** uses the project's installed Biome and root `biome.json` or `biome.jsonc`
   to check formatting, imports and lint. It never passes `--write`.
 - **types** runs the project's own `check:types` package script through Bun.
   The tool version identifies the Bun runner. Child tools and checks belong to the script.
-- **test** uses Bun's native discovery and project settings unless you select one file.
+- **test** uses Bun's native discovery and project settings unless you select one file or profile.
   Both Bun checks require an installed Bun and respect an exact `packageManager` Bun pin.
   `--coverage` adds LCOV to the same run. DevKit uses a fresh temporary directory
   and removes it afterwards. Without JSON, successful coverage output goes to stdout.
@@ -96,13 +97,34 @@ errors can stop before a report exists. JSON includes the selected check, tool,
 version, opaque local project identity, scope, duration in milliseconds, findings,
 summary and raw output with process exit code. Keep diagnostics private.
 
-Git evidence includes HEAD and a fingerprint of pending changes, including
-untracked files visible to Git. Changes to that state or source binding during
-execution invalidate results. Ignored inputs and environment changes are outside
-this comparison. Without Git, `revision` is null. Re-run after changes.
-Coverage retains original source paths and line counts in `coverage.files` with
-the complete `coverage.lcov`. Use only that invocation's records together.
-Do not add counts across runs, projects or revisions.
+### Test profiles and evidence
+
+Use `--profile <name>` instead of `--file` when the repository defines a
+`quality:plan:<name>` package script. It writes a JSON array of named Bun test passes
+to stdout. For example, `[{"name":"unit","files":["tests/math.test.ts"],"args":["--isolate"]}]`.
+Each pass selects distinct local files. Optional arguments cover isolation,
+parallelism, concurrency and timeout. Optional `env` sets test variables such as
+`DEVKIT_TEST_SKIP_DOM_PRELOAD` to strings or clears them with null. See
+[plan validation](../../src/features/code-quality/services/profiles.ts).
+Missing profiles fail without falling back to unrestricted discovery.
+
+Check `status` for execution and `evidence` for reuse. A passing run on a non-Git
+or unborn checkout has no verified revision. Git evidence binds HEAD, index and
+working changes, including visible untracked files. DevKit also checks root
+configuration and lock files, the tool's file identity and explicitly selected
+test inputs, even if ignored. Profile fingerprints include the validated plan.
+Changes detected between passes or at completion invalidate the result.
+`verified` describes these checks. `reusable` additionally requires a clean checkout.
+Reuse only with the same project, revision, scope, tool version, fingerprint and
+environment. Arbitrary script dependencies, other ignored files and transient
+changes between observations are outside this check.
+
+Profile coverage requires `--json`. Each entry in `invocations` retains its own
+raw diagnostics and LCOV. A single invocation keeps the top-level `raw` and
+`coverage` fields. Inspect `invalidLcov` for rejected data. Unresolved or external
+sources appear in `coverage.excluded` and prevent certification. The profile
+`aggregate` counts each canonical source line once, covered if any pass hit it.
+Different line sets for one file prevent aggregation. Never add totals across runs.
 
 ## Branch visibility and concurrent edits
 

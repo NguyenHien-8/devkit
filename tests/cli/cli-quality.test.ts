@@ -3,6 +3,7 @@ import { mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
+import { execute } from "../../src/features/code-quality/services/execute.ts";
 import { runQuality } from "../../src/features/code-quality/services/run.ts";
 import { createExternal } from "../../src/features/workspaces/services/external.ts";
 import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
@@ -79,6 +80,7 @@ it("matches the native LCOV and test outcome without writing project coverage", 
 		scope: { file: testFile },
 		tool: "bun",
 	});
+	expect(evidence.evidence).toMatchObject({ verified: false, reusable: false, reason: "unversioned" });
 	expect(evidence.coverage.lcov).toBe(await readFile(join(root, "native/lcov.info"), "utf8"));
 	expect(evidence.coverage.files).toContainEqual({ path: "math.ts", lines: 1, covered: 1 });
 	expect(await readFile(file, "utf8")).toBe("keep");
@@ -121,7 +123,7 @@ it("cancels a running test and releases its child process", async () => {
 		'import {test} from "bun:test";test("wait",async()=>{await Bun.write("started","yes");await Bun.sleep(30000)});',
 	);
 	const control = new AbortController();
-	const pending = runQuality(new Core(root), { check: "test", allowExecution: true }, control.signal);
+	const pending = runQuality(new Core(root), { check: "test", allowExecution: true, coverage: true }, control.signal);
 	const observed = await Promise.race([
 		pending.then(() => false),
 		(async () => {
@@ -155,4 +157,124 @@ it("runs from the active external source, never the data folder or a sibling", a
 	expect(second.exitCode).not.toBe(0);
 	expect(second.json().scope.project).not.toBe(result.json().scope.project);
 	expect(second.json().raw.stderr).toContain("foreign");
+});
+
+it("keeps separate LCOV per profile pass and merges identical line sets once", async () => {
+	await Bun.write(
+		join(root, "other.test.ts"),
+		'import {test,expect} from "bun:test";import {add} from "./math"; test("again",()=>expect(add(2)).toBe(3));',
+	);
+	await Bun.write(join(root, "package.json"), JSON.stringify({ scripts: { "quality:plan:two": "bun plan.ts" } }));
+	await Bun.write(
+		join(root, "plan.ts"),
+		'console.log(JSON.stringify([{name:"first",files:["math.test.ts"],args:["--isolate"]},{name:"second",files:["other.test.ts"]}]))',
+	);
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	const result = await run("--profile", "two", "--coverage");
+	const report = result.json();
+	expect(report).toMatchObject({
+		status: "passed",
+		summary: { passed: 2, failed: 0 },
+		evidence: { verified: true, reusable: true },
+	});
+	expect(report.invocations.map((p: { name: string }) => p.name)).toEqual(["first", "second"]);
+	for (const pass of report.invocations) expect(pass.coverage.lcov).toContain("SF:math.ts");
+	expect(report.aggregate).toEqual([{ path: "math.ts", lines: 1, covered: 1 }]);
+	expect(await Bun.file(join(root, "coverage/lcov.info")).exists()).toBe(false);
+});
+
+it("rejects a planner that would execute a foreign test and preserves the raw plan", async () => {
+	await Bun.write(join(root, "package.json"), JSON.stringify({ scripts: { "quality:plan:escape": "bun plan.ts" } }));
+	await Bun.write(join(base, "foreign.test.ts"), 'await Bun.write("unauthorized","bad");');
+	await Bun.write(join(root, "plan.ts"), 'console.log(JSON.stringify([{name:"escape",files:["../foreign.test.ts"]}]))');
+	const result = await run("--profile", "escape");
+	expect(result.exitCode).not.toBe(0);
+	expect(result.json()).toMatchObject({ status: "invalid-report", invocations: [] });
+	expect(result.json().plan.stdout).toContain("../foreign.test.ts");
+	expect(await Bun.file(join(root, "unauthorized")).exists()).toBe(false);
+});
+
+it("discards results when an ignored configuration changes without changing HEAD or status", async () => {
+	await Bun.write(join(root, ".gitignore"), "tsconfig.json\n");
+	await Bun.write(join(root, "tsconfig.json"), "{}");
+	await Bun.write(join(root, "package.json"), JSON.stringify({ scripts: { "check:types": "bun edit.ts" } }));
+	await Bun.write(join(root, "edit.ts"), 'await Bun.write("tsconfig.json","{ }")');
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	const report = await runQuality(
+		new Core(root),
+		{ allowExecution: true, check: "types" },
+		new AbortController().signal,
+	);
+	expect(report).toMatchObject({
+		status: "stale",
+		raw: { exitCode: 0 },
+		revision: { dirty: false },
+		evidence: { verified: false, reusable: false },
+	});
+});
+
+it("reaps inherited writers even when the leader exits before cancellation", async () => {
+	await Bun.write(
+		join(root, "writer.ts"),
+		'await Bun.write("pid",String(process.pid));await Bun.sleep(3000);console.log("late");',
+	);
+	await Bun.write(
+		join(root, "leader.ts"),
+		'const worker=Bun.spawn([process.execPath,"writer.ts"],{stdout:"inherit",stderr:"inherit"});worker.unref();while(!await Bun.file("pid").exists())await Bun.sleep(5);console.log("leader");process.exit(0);',
+	);
+	const result = await execute(root, [process.execPath, "leader.ts"], new AbortController().signal);
+	expect(result.stdout.trim()).toBe("leader");
+	const pid = Number(await readFile(join(root, "pid"), "utf8"));
+	expect(pid).toBeGreaterThan(1);
+	let alive = true;
+	for (let i = 0; i < 40 && alive; i++) {
+		try {
+			process.kill(pid, 0);
+			await Bun.sleep(20);
+		} catch {
+			alive = false;
+		}
+	}
+	expect(alive).toBe(false);
+});
+
+it("rejects a changed ignored profile input even when Git reports no worktree changes", async () => {
+	await Bun.write(join(root, ".gitignore"), "hidden.test.ts\n");
+	await Bun.write(
+		join(root, "hidden.test.ts"),
+		'import {test} from "bun:test";test("edit",async()=>{await Bun.write("hidden.test.ts","// changed")});',
+	);
+	await Bun.write(join(root, "package.json"), JSON.stringify({ scripts: { "quality:plan:hidden": "bun plan.ts" } }));
+	await Bun.write(join(root, "plan.ts"), 'console.log(JSON.stringify([{name:"single",files:["hidden.test.ts"]}]))');
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	const report = await runQuality(
+		new Core(root),
+		{ allowExecution: true, check: "test", profile: "hidden" },
+		new AbortController().signal,
+	);
+	expect(report).toMatchObject({
+		status: "stale",
+		summary: { passed: 1 },
+		revision: { dirty: false },
+		evidence: { verified: false, reusable: false },
+	});
+});
+
+it("preserves failing test diagnostics even without a usable LCOV payload", async () => {
+	await Bun.write(join(root, testFile), 'import {test} from "bun:test";test("failure",()=>{throw Error("invalid")});');
+	const report = await runQuality(
+		new Core(root),
+		{ allowExecution: true, check: "test", coverage: true },
+		new AbortController().signal,
+	);
+	expect(report.evidence.reusable).toBe(false);
+	expect(report.summary.failed).toBe(1);
+	expect(report.findings[0]?.message).toContain("failure");
+	expect(report.raw?.stderr).toContain("invalid");
 });

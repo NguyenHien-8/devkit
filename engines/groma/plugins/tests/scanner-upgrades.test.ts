@@ -12,7 +12,7 @@ test.concurrent('upgrade checks preserve scan health and offer only a newer comp
     if (unavailable) return new Response('Unavailable', { status: 503 })
     const versions = Object.fromEntries(['1.0.0', '1.1.0', '2.0.0'].map(version => [version, {
       name: '@example/scanner', version,
-      groma: { scanner: { id: 'sample', entry: './index.js', discovery: { compatibility: { groma: version === '2.0.0' ? '^9.0.0' : packageJson.version } } } },
+      groma: { scanner: { id: 'sample', entry: './index.js', discovery: { compatibility: { groma: version === '2.0.0' ? '^9.0.0' : packageJson.scannerHost } } } },
     }]))
     return Response.json({ versions })
   } })

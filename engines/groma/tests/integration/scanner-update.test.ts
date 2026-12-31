@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import packageJson from '../../package.json'
 import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -38,7 +39,7 @@ async function fixture() {
     await mkdir(pkg)
     for (const version of ['1.0.0', '1.1.0', '2.0.0']) {
       const manifest = { name, version, groma: { scanner: { id: 'sample', entry: './index.js', include: ['**/*.sample'], exclude: ['**/*.snap'], discovery: {
-        technologies: ['sample'], rules: [], compatibility: { groma: version === '2.0.0' ? '^9.0.0' : '1.0.0' },
+        technologies: ['sample'], rules: [], compatibility: { groma: version === '2.0.0' ? '^9.0.0' : packageJson.scannerHost },
       } } } }
       await writeFile(path.join(pkg, 'package.json'), JSON.stringify(manifest))
       await writeFile(path.join(pkg, 'index.js'), `import { appendFile } from 'node:fs/promises';

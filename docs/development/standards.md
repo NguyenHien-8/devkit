@@ -21,6 +21,9 @@ Keep the [CLI](../../src/features/code-quality/cli/quality.ts) thin. Extend chec
 validated native output and regression fixtures for both success and failure.
 See the [execution and evidence contract](../guides/CLI-INSTRUCTIONS.md#code-quality).
 For DevKit itself, substitute `bun src/app/cli.ts` for `devkit` in those examples.
+[Repository profiles](../../package.json) use the [CI runner](../../scripts/ci/run-ci-tests.ts)
+to plan `full` and `platform`. Match the CI environment when comparing results, including
+the bundled CLI and `RUN_INTERACTIVE_TUI_TESTS=1` with Expect on the full Linux job.
 Compare native exit codes, diagnostics, test counts and coverage on unchanged inputs.
 The [existing checks](DEVELOPMENT.md#local-development) remain independent, including Bun lint,
 the engine type and module checks, and both CI test profiles.

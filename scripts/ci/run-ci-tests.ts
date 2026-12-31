@@ -21,6 +21,8 @@ const PLATFORM_CONTRACT_FILES = [
 
 	// Shipped CLI, executable resolution, and child-process boundaries.
 	"tests/integration/agent-instructions.test.ts",
+	"tests/cli/cli-quality.test.ts",
+	"tests/unit/quality-reports.test.ts",
 	"tests/cli/cli-browser-port.test.ts",
 	"tests/cli/cli-doctor.test.ts",
 	"tests/cli/cli-init-create.test.ts",
@@ -46,73 +48,84 @@ const PLATFORM_CONTRACT_FILES = [
 
 const profileArgument = process.argv.find((argument) => argument.startsWith("--profile="));
 const profile = profileArgument?.slice("--profile=".length) ?? "full";
-const forwardedArguments = process.argv.slice(2).filter((argument) => argument !== profileArgument);
+const forwardedArguments = process.argv
+	.slice(2)
+	.filter((argument) => argument !== profileArgument && argument !== "--plan");
 
 if (profile !== "full" && profile !== "platform") {
 	console.error(`Unknown CI test profile: ${profile}`);
 	process.exit(2);
 }
 
-async function runBunTest(
-	files: readonly string[],
-	args: readonly string[],
-	options: { skipDomPreload: boolean },
-): Promise<number> {
-	const child = Bun.spawn([process.execPath, "test", ...files, ...args], {
-		stdin: "inherit",
-		stdout: "inherit",
-		stderr: "inherit",
-		env: options.skipDomPreload ? { ...process.env, DEVKIT_TEST_SKIP_DOM_PRELOAD: "1" } : process.env,
-	});
-	return await child.exited;
+function pass(name: string, files: readonly string[], args: string[], skipDom: boolean) {
+	if (!files.length) throw new Error("Empty test pass: " + name);
+	return { name, files, args, env: { DEVKIT_TEST_SKIP_DOM_PRELOAD: skipDom ? "1" : null } };
 }
+async function testPlan() {
+	if (profile === "platform") return [pass("platform", PLATFORM_CONTRACT_FILES, forwardedArguments, true)];
+	// Bun's default test root is tests. Pass explicit engine paths in a separate
+	// process so upstream Git and watcher fixtures run without the DOM preload.
+	const engineTests = [...new Bun.Glob("engines/groma/tests/**/*.test.{ts,tsx}").scanSync()]
+		.map((file) => `./${file.replaceAll("\\", "/")}`)
+		.sort();
+	if (!engineTests.length) throw new Error("No architecture engine tests discovered");
+	const allTestFiles = [...new Bun.Glob("tests/**/*.test.{ts,tsx}").scanSync()]
+		.map((file) => file.replaceAll("\\", "/"))
+		.sort();
 
-if (profile === "platform") {
-	process.exit(await runBunTest(PLATFORM_CONTRACT_FILES, forwardedArguments, { skipDomPreload: true }));
+	// Test files whose realms need the jsdom/react-dom preload must not run inside
+	// `bun test --parallel` worker processes on Linux: the jsdom -> undici ->
+	// node:assert import chain lazily constructs process.stderr per isolated
+	// realm, and in a worker (whose stdio is a Bun socketpair) that construction
+	// intermittently dies with an uncatchable "EEXIST: file already exists,
+	// epoll_ctl", failing whole unrelated test files with "Cannot call describe()
+	// after the test run has completed" (BACK-585). A plain single-process
+	// `bun test --isolate` run has never shown the failure, so the full profile
+	// runs these files in a separate non-parallel pass with the DOM preload, and
+	// every other pass skips the preload via DEVKIT_TEST_SKIP_DOM_PRELOAD.
+	// Files are detected by content: anything referencing jsdom, plus
+	// react-dom-preload.test.ts, which loads jsdom through react-dom-preload.ts.
+	const domTestFiles = new Set<string>(["tests/web/react-dom-preload.test.ts"]);
+	const jsdomReference = /["']jsdom["']/;
+	for (const file of allTestFiles) {
+		if (jsdomReference.test(await Bun.file(file).text())) domTestFiles.add(file);
+	}
+	const parallelFiles = allTestFiles.filter((file) => !domTestFiles.has(file));
+	const domFiles = allTestFiles.filter((file) => domTestFiles.has(file));
+
+	// The DOM pass drops --parallel* (single process) and writes its own JUnit file.
+	const domArguments = forwardedArguments
+		.filter((argument) => !argument.startsWith("--parallel"))
+		.map((argument) =>
+			argument.startsWith("--reporter-outfile=") ? argument.replace(/\.xml$/, "-dom.xml") : argument,
+		);
+
+	return [
+		pass(
+			"architecture",
+			engineTests,
+			domArguments.map((arg) =>
+				arg.startsWith("--reporter-outfile=") ? arg.replace(/-dom\.xml$/, "-architecture.xml") : arg,
+			),
+			true,
+		),
+		pass("core", parallelFiles, forwardedArguments, true),
+		pass("dom", domFiles, domArguments, false),
+	];
 }
-
-// Bun's default test root is tests. Pass explicit engine paths in a separate
-// process so upstream Git and watcher fixtures run without the DOM preload.
-const engineTests = [...new Bun.Glob("engines/groma/tests/**/*.test.{ts,tsx}").scanSync()]
-	.map((file) => `./${file.replaceAll("\\", "/")}`)
-	.sort();
-if (!engineTests.length) throw new Error("No architecture engine tests discovered");
-const allTestFiles = [...new Bun.Glob("tests/**/*.test.{ts,tsx}").scanSync()]
-	.map((file) => file.replaceAll("\\", "/"))
-	.sort();
-
-// Test files whose realms need the jsdom/react-dom preload must not run inside
-// `bun test --parallel` worker processes on Linux: the jsdom -> undici ->
-// node:assert import chain lazily constructs process.stderr per isolated
-// realm, and in a worker (whose stdio is a Bun socketpair) that construction
-// intermittently dies with an uncatchable "EEXIST: file already exists,
-// epoll_ctl", failing whole unrelated test files with "Cannot call describe()
-// after the test run has completed" (BACK-585). A plain single-process
-// `bun test --isolate` run has never shown the failure, so the full profile
-// runs these files in a separate non-parallel pass with the DOM preload, and
-// every other pass skips the preload via DEVKIT_TEST_SKIP_DOM_PRELOAD.
-// Files are detected by content: anything referencing jsdom, plus
-// react-dom-preload.test.ts, which loads jsdom through react-dom-preload.ts.
-const domTestFiles = new Set<string>(["tests/web/react-dom-preload.test.ts"]);
-const jsdomReference = /["']jsdom["']/;
-for (const file of allTestFiles) {
-	if (jsdomReference.test(await Bun.file(file).text())) domTestFiles.add(file);
+const plan = await testPlan();
+if (process.argv.includes("--plan")) console.log(JSON.stringify(plan));
+else {
+	let status = 0;
+	for (const { files, args, env } of plan) {
+		const child = Bun.spawn([process.execPath, "test", ...files, ...args], {
+			stdin: "inherit",
+			stdout: "inherit",
+			stderr: "inherit",
+			env: { ...process.env, DEVKIT_TEST_SKIP_DOM_PRELOAD: env.DEVKIT_TEST_SKIP_DOM_PRELOAD ?? undefined },
+		});
+		const code = await child.exited;
+		status ||= code;
+	}
+	process.exit(status);
 }
-const parallelFiles = allTestFiles.filter((file) => !domTestFiles.has(file));
-const domFiles = allTestFiles.filter((file) => domTestFiles.has(file));
-
-// The DOM pass drops --parallel* (single process) and writes its own JUnit file.
-const domArguments = forwardedArguments
-	.filter((argument) => !argument.startsWith("--parallel"))
-	.map((argument) => (argument.startsWith("--reporter-outfile=") ? argument.replace(/\.xml$/, "-dom.xml") : argument));
-
-const engineExit = await runBunTest(
-	engineTests,
-	domArguments.map((arg) =>
-		arg.startsWith("--reporter-outfile=") ? arg.replace(/-dom\.xml$/, "-architecture.xml") : arg,
-	),
-	{ skipDomPreload: true },
-);
-const parallelExit = await runBunTest(parallelFiles, forwardedArguments, { skipDomPreload: true });
-const domExit = await runBunTest(domFiles, domArguments, { skipDomPreload: false });
-process.exit(engineExit || parallelExit || domExit);

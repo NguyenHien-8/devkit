@@ -55,6 +55,8 @@
   },
   "scripts": {
     "test": "bun test --timeout=10000",
+    "quality:plan:full": "bun scripts/ci/run-ci-tests.ts --plan --profile=full --parallel=2 --isolate --timeout=10000 --max-concurrency=2",
+    "quality:plan:platform": "bun scripts/ci/run-ci-tests.ts --plan --profile=platform --parallel=1 --isolate --timeout=10000 --max-concurrency=1",
     "test:tooling": "node --test \"scripts/*/tests/*.test.cjs\" \"scripts/*/tests/*.test.mjs\"",
     "test:archive-links": "bun test tests/cli/cli-task-delete.test.ts tests/cli/cli-task-restore.test.ts tests/api/server-drafts-endpoint.test.ts --timeout=10000 -t \"symlinked archived task|existing archive symlink\"",
     "benchmark:task-loading": "bun scripts/benchmarks/benchmark-task-loading.ts",

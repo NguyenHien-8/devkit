@@ -6,7 +6,7 @@
 
 ### Added
 
-- Run [local Code Quality checks](../guides/CLI-INSTRUCTIONS.md#code-quality) with explicit permission. Inspect Biome, project type checks and Bun tests as revision-scoped JSON, with optional LCOV.
+- Run [local Code Quality checks](../guides/CLI-INSTRUCTIONS.md#code-quality) with explicit permission. Inspect Biome, project type checks and Bun tests as revision-scoped JSON, with optional LCOV. Run repository-defined test profiles with per-pass coverage and check whether results are reusable.
 
 - Group external repositories into [Projects and Organizations](../guides/EXTERNAL-STORAGE.md#project-scopes), resolve a checkout from its working directory and inspect dependency evidence alongside the saved map. [Local MCP](../guides/EXTERNAL-STORAGE.md#local-mcp) shares the registry and supports explicitly authorized task writes.
 
