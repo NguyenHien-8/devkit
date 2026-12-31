@@ -23,6 +23,7 @@ These instructions govern this repository only.
 | How should code or contracts change? | [Code](docs/development/rules/code.md) · [Contracts](docs/development/rules/contracts.md) |
 | Can this access or change data? | [Safety](docs/development/rules/safety.md) |
 | What evidence and review are needed? | [Verification](docs/development/rules/verification.md) |
+| How do I verify local Code Quality evidence? | [Code Quality](docs/development/standards.md#code-quality) |
 | Which files and tools implement the contract? | [Technical standards](docs/development/standards.md) |
 
 Run commands at the repository root. In generated blocks below, substitute

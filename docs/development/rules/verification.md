@@ -12,6 +12,8 @@ as BLOCKED. Distinguish PASS from FAIL with commands, observations and platform.
 | Human interface | Inspect rendered states, keyboard and focus, narrow layouts and recovery. Exercise interactive terminal changes. |
 | Distribution | Check involved targets, runtime assets and the compiled executable. Follow [delivery](../../../CONTRIBUTING.md#git-workflow). |
 
+For local [Code Quality evidence](../standards.md#code-quality), verify the selected project, revision and scope before reusing a result.
+
 Use [test layout](../DEVELOPMENT.md#test-layout) and the [CI runner](../../../scripts/ci/run-ci-tests.ts).
 Preserve separate serial DOM and parallel passes. Recheck affected behavior after corrections.
 Do not broaden a successful run without a new risk, requirement or change.

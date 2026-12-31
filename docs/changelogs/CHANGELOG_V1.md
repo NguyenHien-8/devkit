@@ -6,6 +6,8 @@
 
 ### Added
 
+- Run [local Code Quality checks](../guides/CLI-INSTRUCTIONS.md#code-quality) with explicit permission. Inspect Biome, project type checks and Bun tests as revision-scoped JSON, with optional LCOV.
+
 - Group external repositories into [Projects and Organizations](../guides/EXTERNAL-STORAGE.md#project-scopes), resolve a checkout from its working directory and inspect dependency evidence alongside the saved map. [Local MCP](../guides/EXTERNAL-STORAGE.md#local-mcp) shares the registry and supports explicitly authorized task writes.
 
 - [Publish a read-only workspace](../guides/CLI-INSTRUCTIONS.md#browser-static-export) at a full Git revision. Browse selected projects and search their records in the Browser. Include active drafts explicitly with `--drafts`. Pages verifies the Browser, Architecture and generated assets together.

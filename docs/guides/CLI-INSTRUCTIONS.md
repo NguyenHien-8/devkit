@@ -64,6 +64,46 @@ For repository-local workspaces, list child project paths under `projects` in `d
 
 Run `devkit init` in the workspace folder to install or refresh the startup instruction in `AGENTS.md` (and `CLAUDE.md` when present). The instruction runs `devkit agent-instructions` in the current folder. A person or agent starting inside a child project uses the usual project commands and sees only its own records.
 
+## Code Quality
+
+Use one trusted checkout at a time. From a workspace select a repository with
+`--project <key>`. External storage resolves its registered source. Aggregate scopes
+cannot run tools. Inspect scripts, dependencies, test preloads and configuration first.
+`--allow-execution` authorizes that invocation, including project code running with
+your account's permissions. This is not a sandbox. Avoid running untrusted projects.
+No check installs tools or requests automatic fixes.
+
+```sh
+devkit quality biome --allow-execution --json
+devkit quality types --allow-execution --json
+devkit quality test --allow-execution --file tests/unit/code-path.test.ts --coverage --json
+```
+
+- **biome** uses the project's installed Biome and root `biome.json` or `biome.jsonc`
+  to check formatting, imports and lint. It never passes `--write`.
+- **types** runs the project's own `check:types` package script through Bun.
+  The tool version identifies the Bun runner. Child tools and checks belong to the script.
+- **test** uses Bun's native discovery and project settings unless you select one file.
+  Both Bun checks require an installed Bun and respect an exact `packageManager` Bun pin.
+  `--coverage` adds LCOV to the same run. DevKit uses a fresh temporary directory
+  and removes it afterwards. Without JSON, successful coverage output goes to stdout.
+  Redirect it outside the checkout if you want a file.
+
+Only `passed` exits zero. Inspect `status` before consuming evidence. A failed check,
+unavailable tool, execution error, invalid report, cancellation or stale result
+cannot certify the checkout. Invalid arguments, authorization and project selection
+errors can stop before a report exists. JSON includes the selected check, tool,
+version, opaque local project identity, scope, duration in milliseconds, findings,
+summary and raw output with process exit code. Keep diagnostics private.
+
+Git evidence includes HEAD and a fingerprint of pending changes, including
+untracked files visible to Git. Changes to that state or source binding during
+execution invalidate results. Ignored inputs and environment changes are outside
+this comparison. Without Git, `revision` is null. Re-run after changes.
+Coverage retains original source paths and line counts in `coverage.files` with
+the complete `coverage.lcov`. Use only that invocation's records together.
+Do not add counts across runs, projects or revisions.
+
 ## Branch visibility and concurrent edits
 
 Task lists, search, boards, statistics and exports use the configured branches of each selected project. Documents and decisions use the same scope. Drafts stay in the current checkout. In a workspace, use `devkit --project api task view 7 --plain` to choose a project if several have task 7.

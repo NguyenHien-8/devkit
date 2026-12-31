@@ -98,16 +98,9 @@ Check formatting, imports and lint rules without changing files:
 bun run check
 ```
 
-This runs Bun's error-level lint rules on `src`, `tests` and `scripts`, then Biome.
-[The full existing gate](../../biome.core.jsonc) inherits [the root policy](../../biome.json).
-[The TSX pass](../../scripts/ci/check-tsx.ts) checks entire new and changed files under
-`src` and `tests`, including staged and untracked files. Locally it compares with HEAD.
-Set `DEVKIT_TSX_BASE` to a local commit to include committed changes. The full CI job
-uses the pre-push commit or pull request base. A missing comparison object fails the check.
-The pre-commit hook also applies the root policy to staged TS and TSX.
-
-Run `bun run check:tsx` for a separate report on all TSX files. It returns a nonzero status
-for outstanding errors. Unchanged TSX debt does not block unrelated work.
+This runs Bun's error-level lint on source, tests, shared code and scripts, then a full
+[Biome check](../../biome.json) including TS and TSX. CI calls the same script.
+The pre-commit hook uses that policy for staged files. Engine checks remain independent.
 The `--no-script` flag selects Bun's built-in commands because this project
 defines its own `check` and `lint` scripts. The project's `bun run lint` writes fixes.
 

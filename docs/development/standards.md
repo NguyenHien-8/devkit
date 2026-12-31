@@ -13,6 +13,18 @@ platform commands and publishing procedures. [Verification](rules/verification.m
 | Bun | Use the pinned [toolchain](DEVELOPMENT.md#local-development) and [scripts](../../package.json). Keep runtime imports compatible with standalone compilation. Check [Biome overrides](../../biome.json) before formatting. Source defaults are tabs and double quotes. |
 | React | Follow the [shell](../../src/app/web/App.tsx) and [connection hook](../../src/app/web/hooks/useBrowserConnection.ts). Derive views from scoped state. Tie effects and disposal to the active selection. Keep keyboard access, visible focus and theme preferences through reloads. |
 
+## Code Quality
+
+[Code Quality](../../src/features/code-quality/) owns [execution and tool selection](../../src/features/code-quality/services/run.ts),
+[scope](../../src/features/code-quality/services/scope.ts) and [report validation](../../src/features/code-quality/domain/reports.ts).
+Keep the [CLI](../../src/features/code-quality/cli/quality.ts) thin. Extend checks with a fixed invocation,
+validated native output and regression fixtures for both success and failure.
+See the [execution and evidence contract](../guides/CLI-INSTRUCTIONS.md#code-quality).
+For DevKit itself, substitute `bun src/app/cli.ts` for `devkit` in those examples.
+Compare native exit codes, diagnostics, test counts and coverage on unchanged inputs.
+The [existing checks](DEVELOPMENT.md#local-development) remain independent, including Bun lint,
+the engine type and module checks, and both CI test profiles.
+
 ## Scope and transport
 
 - [Scope tree](../../src/infrastructure/storage/scope-tree.ts) and [external workspaces](../guides/EXTERNAL-STORAGE.md#project-scopes):
