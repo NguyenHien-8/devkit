@@ -1,7 +1,7 @@
 import type { WorkSource } from '@devkit/work-source'
 import { resolveProjectTree } from './src/features/workspaces/project-discovery.ts'
 import { createWebSiteRouter as createRouter } from './src/features/workspaces/web/workspace/server.ts'
-import { inWorkspace, type WorkspaceRegistry } from './src/features/workspaces/workspace-context.ts'
+import { inWorkspace, projectReads, type WorkspaceRegistry } from './src/features/workspaces/workspace-context.ts'
 
 export async function createWebSiteRouter(root: string, options: NonNullable<Parameters<typeof createRouter>[1]> & {registry?: WorkspaceRegistry}) {
   const {registry, ...settings} = options
@@ -20,3 +20,19 @@ export async function runArchitecture(args: string[], version: string, sourceFor
   await inWorkspace(registry, () => cli.runArchitecture(args, version, sourceFor))
 }
 export { initializeGroma, initializeArchitectureHub } from './src/features/setup/cli/initialize.ts'
+
+/** Read the saved model only. Inspection never starts a scanner or follows an unmounted project. */
+export async function inspectArchitecture(root: string, registry: WorkspaceRegistry) {
+  const { loadSupergraphFromTree } = await import('./src/features/workspaces/supergraph.ts')
+  return projectReads.run(async path => registry.has(path), () => inWorkspace(registry, async () => {
+    const graph = await loadSupergraphFromTree(await resolveProjectTree(root))
+    return {
+      elements: graph.elements.map(({ id, kind, title, parent }) => ({ id, kind, title, parent })),
+      relationships: graph.relationships.map(({ source, target, origin, connections }) =>
+        ({ source, target, origin, authored: connections?.some(row => row.authored) === true })),
+      flows: graph.flows.map(({ id, title }) => ({ id, title })),
+    }
+  }))
+}
+export { repositoryListing } from './src/infrastructure/repository-listing.ts'
+export { currentGitRevision } from './src/features/history/revisions.ts'

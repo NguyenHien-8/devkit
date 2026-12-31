@@ -5,6 +5,88 @@ Choose this mode to keep records on one machine across branch switches. Use
 records should follow Git history. Opening a checkout alone continues to use
 local discovery. Open the data workspace to use external records.
 
+## Project scopes
+
+`devkit workspace create ../data ./client ../services/api --name Store` creates
+external storage for one Project with two Repositories. Choose a new directory
+outside Git. Add `--import-local` to verify and adopt existing Markdown and maps
+from each checkout, retaining the originals. Use `--architecture` instead to
+initialize empty repository maps. `devkit init` still creates a tracked project.
+
+From the data workspace, run `devkit workspace scopes` for keys, owners and
+revisions. An empty workspace has only `.`. A checkout can stand alone or belong
+to one Project. A Project can stand alone or belong to one Organization. Commands
+use keys even when two checkouts or Projects have the same display name.
+
+```sh
+devkit workspace discover ../more-sources
+devkit workspace discover ../more-sources --register
+devkit workspace group project Payments <repository-key> <another-key>
+devkit workspace group organization Commerce <project-key> <payments-key>
+devkit workspace move <repository-key> <payments-key>
+devkit workspace rename <payments-key> Billing
+devkit workspace scopes <organization-key> --architecture
+```
+
+Discovery visits physical Git checkouts under the supplied directory. Registration
+skips known bindings and refuses to adopt local records implicitly. Use `workspace
+register --import-local` for those checkouts. Membership is explicit when layout
+alone cannot prove ownership. Move a member to `.` to make it independent. A group
+must retain a member. Detach keeps membership reserved and restore reactivates it.
+Use the repository key for relocation, detach, restore and local copies.
+
+From a checkout or subdirectory, `devkit --workspace-root /data/store task list`
+selects the bound repository. From storage, `devkit --project <key> task create
+"Review contract"` targets exactly that owner. Project and Organization lists
+include their descendants. Use the owner key together with a record ID.
+
+The root config registers active repositories. The workspace marker stores group
+membership. Source bindings under `projects/<key>` and group records under
+`scopes/<key>` keep the same locations across rename and membership changes.
+The Browser, terminal, CLI and [MCP](#local-mcp) consume the same tree.
+
+Architecture inspection reads saved OKF through the Supergraph. It reports
+dependency evidence separately for package.json dependencies, JavaScript and
+TypeScript imports and literal GET requests matching OpenAPI JSON paths. Only
+available external checkouts participate. Multiple providers leave an unresolved
+edge. Evidence never changes authored connections. The inspector skips linked
+files and files over 2 MB. Run the regular Architecture scan and review its
+preview to update a curated model.
+
+## Local MCP
+
+Launch the installed executable as a local stdio server. Replace both paths
+and the scope key in this example with trusted values.
+
+```json
+{
+  "mcpServers": {
+    "devkit": {
+      "command": "/path/to/devkit",
+      "args": ["mcp", "--workspace", "/data/store", "--scope", "project-key"]
+    }
+  }
+}
+```
+
+Omitting `--scope` grants the workspace and its descendants. A standalone
+tracked project can be opened for reading. Use `scopes` or the resource
+`devkit://workspace/scopes` to discover keys. Call `resolve_scope`, `records`,
+`search` or `architecture` with an exact `scope`. Record resources are listed
+by `resources/list`. Search includes descendants and returns each owner.
+Treat Markdown in the granted scopes as visible to the client. Do not grant
+access to records containing secrets.
+
+By default the server offers no writes. To enable task creation and title edits,
+append `--allow-write` followed by exact external keys at launch. A parent write
+grant never includes its children. Confirm the operation with the user before
+sending `confirm: true`. Pass `scope`, `scopeRevision` from `resolve_scope` and
+`title` to `create_task`. For `edit_task` also pass `id` and the task `revision`
+from `records`. Re-read stale records before retrying. The server checks each
+request against its launch grant. Restart it to authorize new or rebound scopes.
+Cancellation stops pending work before mutation. After dispatch, check the
+record before retrying a cancelled mutation.
+
 ## Set up in the browser
 
 Run `devkit browser` to open the current project or workspace. In a new

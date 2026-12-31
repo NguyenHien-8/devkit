@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { previewRepository, scanRepository } from '../../src/features/scanning/scanner.ts'
 import { createWebSiteRouter } from '../../src/features/workspaces/web/workspace/server.ts'
+import { previewScan } from '../../src/features/scanning/reconciliation/scan-plan.ts'
 import { scanBase } from '../../src/features/scanning/reconciliation/scan-storage.ts'
 import { loadScannerRegistry } from '../../src/features/scanning/runtime/registry.ts'
 import { runtimeEntry } from '../../src/features/scanning/reconciliation/scan-entrypoints.ts'
@@ -161,4 +162,30 @@ test('Live Scan defaults to preview, resumes after pause and only applies future
     expect((await loadAnnotatedArchitecture(root)).elements.map(item => item.id)).toEqual(['shop'])
     expect(session.scanState().preview).toBeUndefined()
   } finally { await session.close() }
+}))
+
+test('reuses successful observations for duplicate events but reruns dirty inputs, explicit scans and failures', () => fixture(async root => {
+  const registry = await loadScannerRegistry(root)
+  let starts = 0
+  const scan = (files?: string[]) => previewScan(root, registry, {
+    files, progress(event) { if (event.type === 'start') starts++ },
+  })
+  const first = await scan()
+  expect(starts).toBe(1)
+  expect((await scan(['one.sample'])).batch.observations).toEqual(first.batch.observations)
+  expect(starts).toBe(1)
+  await writeFile(join(root, 'one.sample'), 'dirty')
+  await scan(['one.sample'])
+  expect(starts).toBe(2)
+  await scan(['one.sample'])
+  expect(starts).toBe(2)
+  await scan(['two.sample'])
+  expect(starts).toBe(3)
+  await scan()
+  expect(starts).toBe(4)
+  await writeFile(join(root, 'broken.sample'), 'fail')
+  for (let attempt = 0; attempt < 2; attempt++) {
+    expect((await scan(['broken.sample'])).batch.failures.length).toBeGreaterThan(0)
+  }
+  expect(starts).toBe(6)
 }))

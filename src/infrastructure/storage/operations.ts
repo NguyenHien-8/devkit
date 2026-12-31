@@ -2,7 +2,13 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Dirent } from "node:fs";
 import { lstat, mkdir, readdir, readFile, realpath, rename, stat, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { directory, externalWorkspace, scanSource, sourceBinding } from "../../../shared/external-storage.ts";
+import {
+	directory,
+	externalWorkspace,
+	scanSource,
+	scopeWorkspace,
+	sourceBinding,
+} from "../../../shared/external-storage.ts";
 import { trimmedValues } from "../../../shared/text.ts";
 import { decisionIdKey, decisionIdsEqual, findDecisionById } from "../../features/decisions/domain/decision-id.ts";
 import type { Decision } from "../../features/decisions/types/decisions.ts";
@@ -244,7 +250,7 @@ export class FileSystem extends RecordLocks {
 			: resolveDevKitDirectory(projectRoot);
 		this.location = localDataLocation(resolution);
 		const central = externalWorkspace(projectRoot);
-		this.external = central || Boolean(sourceBinding(projectRoot));
+		this.external = central || Boolean(scopeWorkspace(projectRoot) || sourceBinding(projectRoot));
 		if (central && this.location.directory !== "devkit")
 			throw new Error("Workspace records must stay in the shared devkit folder.");
 		if (this.external) {
@@ -2433,7 +2439,8 @@ ${description || `Milestone: ${title}`}`,
 	private enforceStorageMode(config: DevKitConfig) {
 		if (!this.external) return;
 		const external = externalWorkspace(this.projectRoot);
-		if (!external && !sourceBinding(this.projectRoot)) throw new Error("External storage binding has changed.");
+		if (!external && !scopeWorkspace(this.projectRoot) && !sourceBinding(this.projectRoot))
+			throw new Error("External storage binding has changed.");
 		if (config.projects?.some((path) => !external || !/^\.\/projects\/[a-z][a-z0-9-]*$/.test(path)))
 			throw new Error("Invalid external workspace registration.");
 		Object.assign(config, {

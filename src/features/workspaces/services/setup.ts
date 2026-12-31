@@ -65,7 +65,7 @@ export async function authorizedProjects(access: SetupAccess, root: string) {
 		const source = external ? project.sourceRoot : project.path;
 		if (source && !inside(access.sources, source))
 			throw new Error("Workspace has a checkout outside the selected sources. Use a common source parent.");
-		if (external && !inside(join(root, "projects"), project.path))
+		if (external && !inside(join(root, project.sourceRoot ? "projects" : "scopes"), project.path))
 			throw new Error("Workspace project is outside its storage directory.");
 	}
 	return projects;

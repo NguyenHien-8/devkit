@@ -2,13 +2,14 @@ import { existsSync, statSync } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { hasArchitecture as detectGromaBundle } from "@devkit/architecture/references";
-import { externalWorkspace, scanSource, sourceBinding } from "../../../shared/external-storage.ts";
+import { externalWorkspace, scanSource, scopeWorkspace, sourceBinding } from "../../../shared/external-storage.ts";
 import { relativeDisplayPath } from "../../../shared/text.ts";
 import { DEFAULT_DIRECTORIES, DEFAULT_STATUSES } from "../../shared/constants/index.ts";
 import { isWithin } from "../../shared/path-within.ts";
 import { withRepositoryReads } from "../git/record-reader.ts";
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
 import { FileSystem } from "./operations.ts";
+import { scopeTree } from "./scope-tree.ts";
 
 const MAX_WORKSPACE_DEPTH = 16;
 
@@ -18,6 +19,7 @@ export interface WorkspaceAncestor {
 }
 
 export interface WorkspaceProject {
+	kind?: "workspace" | "organization" | "project" | "repository";
 	sourceRoot?: string;
 	sourceUnavailable?: boolean;
 	id: string;
@@ -125,7 +127,7 @@ async function resolveProjectTreeForPaths(
 		for (const rawRelPath of projectPaths) {
 			const candidatePath = resolve(parentDir, rawRelPath);
 			if (confined && !isWithin(rootReal, candidatePath)) continue;
-			const id = slugifyProjectId(basename(candidatePath));
+			const id = external ? basename(candidatePath) : slugifyProjectId(basename(candidatePath));
 			const treePath = parentEntry?.treePath ? `${parentEntry.treePath}/${id}` : id;
 			const parentAncestors = parentEntry
 				? [...(parentEntry.ancestors ?? []), { id: parentEntry.id, name: parentEntry.name ?? parentEntry.id }]
@@ -157,6 +159,7 @@ async function resolveProjectTreeForPaths(
 					}
 				}
 				realTarget = await realpath(candidatePath);
+				if (confined && !isWithin(rootReal, realTarget)) continue;
 				const targetStat = await stat(realTarget);
 				if (!targetStat.isDirectory()) {
 					entry.error = `Not a project directory: ${candidatePath}`;
@@ -269,12 +272,12 @@ export async function resolveSubprojectTree(rootOrConfigPath: string, confined =
 	if (!rootResolution.configPath) {
 		throw new Error(`No DevKit configuration found at ${rootDir}.`);
 	}
-	const rootFs = new FileSystem(rootDir);
-	const rootConfig = await rootFs.loadConfig({ useCache: false });
-	if (!rootConfig?.projects?.length) {
-		return [];
-	}
-	return await resolveProjectTreeForPaths(rootDir, rootConfig.projects, confined);
+	const workspace = scopeWorkspace(rootDir) ?? rootDir;
+	const rootConfig = await new FileSystem(workspace).loadConfig({ useCache: false });
+	const entries = await resolveProjectTreeForPaths(workspace, rootConfig?.projects ?? [], confined);
+	return externalWorkspace(workspace)
+		? scopeTree(workspace, entries, workspace === rootDir ? undefined : rootDir)
+		: entries;
 }
 
 /** Keep configuration order and limit simultaneous project reads. */

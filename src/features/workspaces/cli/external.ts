@@ -4,8 +4,12 @@ import { resolveRuntimeCwd } from "../../../infrastructure/system/runtime-cwd.ts
 import {
 	changeRegistration,
 	createExternal,
+	createGroup,
+	discoverAndRegister,
 	discoverRepositories,
+	moveMember,
 	registerProject,
+	renameScope,
 	restoreLocal,
 } from "../services/external.ts";
 
@@ -14,32 +18,77 @@ export function registerExternalCommands(group: Command, workspace: () => Promis
 	group
 		.command("discover <directory>")
 		.description("find local Git checkouts without following directory links")
-		.action(async (path) => {
-			for (const source of await discoverRepositories(await absolute(path))) console.log(source);
+		.option("--register", "register new checkouts in the current external workspace")
+		.action(async (path, options) => {
+			const folder = await absolute(path);
+			const results = options.register
+				? await discoverAndRegister(await workspace(), folder)
+				: await discoverRepositories(folder);
+			for (const result of results) console.log(result);
 		});
 	group
-		.command("external <directory> [repositories...]")
-		.description("create an external workspace outside Git, optionally with checkouts")
-		.option("--name <name>", "workspace title")
-		.option("--architecture", "initialize empty OKF maps")
-		.option("--import-local", "verify and copy the selected repositories’ local records")
-		.action(async (path: string, repos: string[], options) => {
-			if (!repos.length && (options.architecture || options.importLocal))
-				throw new Error("Choose a checkout for --architecture or --import-local.");
-			const target = await absolute(path);
-			const ids = await createExternal(
-				target,
-				options.name ?? basename(target),
-				await Promise.all(
-					repos.map(async (source) => ({
-						source: await absolute(source),
-						architecture: options.architecture,
-						importLocal: options.importLocal,
-					})),
-				),
-			);
-			console.log(target, ids.join(" "));
+		.command("group <kind> <name> <members...>")
+		.description("group repository keys into a project or project keys into an organization")
+		.action(async (kind, name, members) => {
+			console.log(await createGroup(await workspace(), kind, name, members));
 		});
+	group
+		.command("move <key> <parent>")
+		.description("change membership, using . to return to the workspace")
+		.action(async (id, parent) => moveMember(await workspace(), id, parent));
+	group
+		.command("rename <key> <name>")
+		.description("change a display name without changing the key")
+		.action(async (id, name) => renameScope(await workspace(), id, name));
+	group
+		.command("scopes [key]")
+		.description("show scoped identities and revisions, optionally for a subtree")
+		.option("--from <directory>", "resolve by checkout or data directory")
+		.option("--architecture", "inspect saved architecture and dependency evidence")
+		.action(async (key, options) => {
+			const { scopes, describeScope, resolveScope, subtree } = await import("../services/scopes.ts");
+			const entries = await scopes(await workspace());
+			const target = resolveScope(
+				entries,
+				key ?? (options.from ? undefined : "."),
+				options.from ? await absolute(options.from) : undefined,
+			);
+			const selected = subtree(entries, target);
+			const result = options.architecture
+				? await (await import("../../architecture/services/scope-map.ts")).scopeMap(selected)
+				: selected.map(describeScope);
+			console.log(JSON.stringify(result, null, 2));
+		});
+	for (const grouped of [true, false]) {
+		group
+			.command(grouped ? "create <directory> <repositories...>" : "external <directory> [repositories...]")
+			.description(
+				grouped
+					? "create an external workspace with one project and its checkouts"
+					: "create an external workspace outside Git, optionally with checkouts",
+			)
+			.option("--name <name>", grouped ? "project name" : "workspace title")
+			.option("--architecture", "initialize empty OKF maps")
+			.option("--import-local", "verify and copy the selected repositories’ local records")
+			.action(async (path: string, repos: string[], options) => {
+				if (!repos.length && (options.architecture || options.importLocal))
+					throw new Error("Choose a checkout for --architecture or --import-local.");
+				const target = await absolute(path);
+				const ids = await createExternal(
+					target,
+					grouped ? basename(target) : (options.name ?? basename(target)),
+					await Promise.all(
+						repos.map(async (source) => ({
+							source: await absolute(source),
+							architecture: options.architecture,
+							importLocal: options.importLocal,
+						})),
+					),
+					grouped ? (options.name ?? basename(target)) : undefined,
+				);
+				console.log(target, ids.join(" "));
+			});
+	}
 	group
 		.command("register <repository>")
 		.description("attach a checkout to external storage")

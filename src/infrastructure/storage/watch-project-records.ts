@@ -1,5 +1,12 @@
 import { type Stats, unwatchFile, watch, watchFile } from "node:fs";
 import { join } from "node:path";
+import {
+	externalWorkspace,
+	scopeWorkspace,
+	sourceBinding,
+	sourceMarker,
+	workspaceMarker,
+} from "../../../shared/external-storage.ts";
 import { DEFAULT_DIRECTORIES } from "../../shared/constants/index.ts";
 import { watchConfigFile } from "../cache/config-watcher.ts";
 import type { FileSystem } from "./operations.ts";
@@ -112,7 +119,17 @@ export function watchProjectRecords(
 		config.stop();
 		throw error;
 	}
+	const data = filesystem.rootDir;
+	const workspace = scopeWorkspace(data) ?? (externalWorkspace(data) ? data : undefined);
+	const registration = workspace
+		? join(workspace, workspaceMarker)
+		: sourceBinding(data)
+			? join(data, sourceMarker)
+			: undefined;
+	const refresh = () => onChange("config");
+	if (registration) watchFile(registration, { persistent: false, interval: 500 }, refresh);
 	return () => {
+		if (registration) unwatchFile(registration, refresh);
 		config.stop();
 		stopRecords();
 		clearTimeout(timer);

@@ -147,6 +147,8 @@ Moving a task to Done with unchecked acceptance criteria or Definition of Done i
 
 ## Multi-repo workspaces
 
+Use [Project scopes](docs/guides/EXTERNAL-STORAGE.md#project-scopes) to group checkouts and share records across a Project or Organization. Connect a [local MCP client](docs/guides/EXTERNAL-STORAGE.md#local-mcp) with read-only access by default.
+
 Choose [external storage](docs/guides/EXTERNAL-STORAGE.md) to keep a workspace and
 its projects outside source control. Start `devkit browser --setup ./checkouts --storage-parent ./data`
 with two existing directories. In **Projects**, create an empty workspace or open an

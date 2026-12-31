@@ -6,6 +6,10 @@ This folder mounts nested DevKit projects recursively via `projects` in `devkit/
 
 In an external workspace, run commands from the data workspace and select the stable project key from `devkit workspace list`. Display names can repeat. Keep shared records at `--project .`. Source checkouts provide code and Git revisions. Their branches do not select different records. Never initialize or commit in a checkout to manage external records. If a source is offline, confirm the replacement before `devkit workspace relocate <id> <repository>`. Use `devkit workspace detach <id>` to retain its records for later restoration.
 
+Run `devkit workspace scopes` for Organization, Project and Repository keys. From a bound checkout, `devkit --workspace-root <data-workspace> task list` resolves its owner. Always pair a record ID with its owner key.
+
+`devkit mcp --workspace <data-workspace> --scope <key>` serves that subtree on stdio. Use `scopes` and `resolve_scope` before `records`, `search` or `architecture`. Reads return saved data. Keep inferred edges separate from authored relationships. Only use `create_task` or `edit_task` when the operator explicitly granted that key with `--allow-write` and approved the change. Include `confirm: true` and the current `scopeRevision`. Title edits also require the current task `revision`. Re-read conflicts and never broaden the grant automatically.
+
 ### Choose where to work
 
 - Select a child with `devkit --project <key> agent-instructions` and keep that selector on each command. For example, `devkit --project <key> task list` shows the IDs to use with `devkit --project <key> task view <task-id>`.

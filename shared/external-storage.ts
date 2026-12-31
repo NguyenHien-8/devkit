@@ -46,7 +46,7 @@ export function assertOutsideGit(root: string) {
 	}
 }
 
-function marker(root: string, file: string) {
+export function marker(root: string, file: string) {
 	const path = join(root, file);
 	const info = lstatSync(path, { throwIfNoEntry: false });
 	if (!info) return;
@@ -62,12 +62,24 @@ export function externalWorkspace(path: string) {
 	return true;
 }
 
+function storageOwner(data: string, folder: "scopes" | "projects") {
+	if (basename(dirname(data)) !== folder) return;
+	const root = dirname(dirname(data));
+	if (!externalWorkspace(root)) return;
+	directory(data);
+	return root;
+}
+
+/** Aggregate data roots have no checkout and cannot acquire local Git semantics. */
+export function scopeWorkspace(data: string) {
+	return storageOwner(data, "scopes");
+}
+
 export function sourceBinding(data: string) {
-	if (basename(dirname(data)) !== "projects") return;
-	const workspace = dirname(dirname(data));
-	if (!externalWorkspace(workspace)) return;
+	const workspace = storageOwner(data, "projects");
+	if (!workspace) return;
 	const id = basename(data);
-	const binding = marker(directory(data), sourceMarker);
+	const binding = marker(data, sourceMarker);
 	if (
 		!binding ||
 		binding.id !== id ||
@@ -77,7 +89,13 @@ export function sourceBinding(data: string) {
 		inside(binding.source, workspace)
 	)
 		throw new Error(`Invalid source binding for ${id}`);
-	return { id, workspace, source: binding.source as string, identity: String(binding.identity) };
+	return {
+		id,
+		workspace,
+		source: binding.source as string,
+		identity: String(binding.identity),
+		generation: binding.generation as string | undefined,
+	};
 }
 
 export function directoryIdentity(path: string) {

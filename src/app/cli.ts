@@ -29,6 +29,7 @@ import { registerCompletionCommand } from "./cli/completion.ts";
 import { hasInteractiveTTY, NO_CHANGES_APPLIED, reportCommandFailure } from "./cli/options.ts";
 import { PROJECT_SELECTION_REQUIRED, requireRuntimeCwd } from "./cli/project.ts";
 import { Core } from "./index.ts";
+import { registerMcp } from "./mcp/server.ts";
 import { onUiOpen } from "./tui/startup.ts";
 
 // Windows color fix
@@ -169,6 +170,7 @@ const program = new Command();
 program
 	.name("devkit")
 	.description("DevKit - Markdown-native task and project management CLI")
+	.option("--workspace-root <path>", "resolve the current checkout against this workspace")
 	.option("--project <project>", "run this command in the named workspace project (or . for the workspace root)")
 	.version(version, "-v, --version", "display version number")
 	.showSuggestionAfterError()
@@ -176,13 +178,26 @@ program
 
 // Init targets the current directory.
 function skipsProjectLookup(topLevelCommand: Command): boolean {
-	return topLevelCommand.name() === "init";
+	return ["init", "mcp"].includes(topLevelCommand.name());
 }
 
 // Commander renders --help before preAction. Resolve the project before dispatch so
 // help and the command itself read the same task prefix and workflow configuration.
 program.hook("preSubcommand", async (root, top) => {
 	if (skipsProjectLookup(top)) return;
+	let automatic: { id: string; path: string } | undefined;
+	const workspacePath: string | undefined = root.opts().workspaceRoot;
+	if (workspacePath) {
+		const { scopes, resolveScope } = await import("../features/workspaces/services/scopes.ts");
+		const entries = await scopes(workspacePath);
+		const workspace = entries[0];
+		if (!workspace?.isSuperproject) throw new Error("Choose a workspace root.");
+		if (root.opts().project === undefined) {
+			automatic = resolveScope(entries, undefined, await requireRuntimeCwd());
+			if (automatic.id !== ".") root.setOptionValue("project", automatic.id);
+		}
+		process.env[DEVKIT_CWD_ENV] = workspace.path;
+	}
 	const targetProject: string | undefined = root.opts().project;
 	// A move names a child but runs from the workspace that contains it.
 	const subcommand = root.args[1];
@@ -198,7 +213,7 @@ program.hook("preSubcommand", async (root, top) => {
 				process.env[DEVKIT_FORCE_PROJECT_ROOT_ENV] = "1";
 			}
 		} else {
-			const project = await selectWorkspaceProject(workspaceRoot, targetProject);
+			const project = automatic ?? (await selectWorkspaceProject(workspaceRoot, targetProject));
 			process.env.DEVKIT_ACTIVE_SUBPROJECT = project.id;
 			process.env[DEVKIT_CWD_ENV] = project.path;
 		}
@@ -257,7 +272,7 @@ program.hook("preAction", async (root, command) => {
 	// Setup is scoped to explicitly chosen roots. Never refresh the launch directory.
 	if (
 		(top.name() === "browser" && (command.opts().setup || command.opts().storageParent)) ||
-		(top.name() === "workspace" && ["discover", "external"].includes(command.name()))
+		(top.name() === "workspace" && ["discover", "external", "create"].includes(command.name()))
 	)
 		return;
 	const context = await findDevKitContext(await requireRuntimeCwd());
@@ -273,6 +288,7 @@ program.hook("preAction", async (root, command) => {
 	}
 });
 
+registerMcp(program, version);
 registerInitCommands(program);
 const taskCmd = registerTaskCommands(program);
 registerSearchCommands(program);

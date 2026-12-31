@@ -1,10 +1,23 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { $ } from "bun";
-import { externalWorkspace } from "../../../shared/external-storage.ts";
+import { externalWorkspace, scopeWorkspace, sourceBinding } from "../../../shared/external-storage.ts";
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
 import { FileSystem } from "./operations.ts";
+import { registry } from "./scope-tree.ts";
+
+/** A retained directory is not an active registry grant. */
+export async function assertActiveDataRoot(root: string) {
+	const binding = sourceBinding(root);
+	if (binding) {
+		const parent = await new FileSystem(binding.workspace).loadConfig({ useCache: false });
+		if (!parent?.projects?.includes(`./projects/${binding.id}`)) throw new Error("Detached repository.");
+	}
+	const workspace = scopeWorkspace(root);
+	if (workspace && !registry(workspace).groups.some((group) => group.id === basename(root)))
+		throw new Error("Unknown workspace scope.");
+}
 
 export const DEVKIT_FORCE_PROJECT_ROOT_ENV = "DEVKIT_FORCE_PROJECT_ROOT";
 
@@ -14,9 +27,10 @@ export type DevKitContext = { kind: "project"; root: string } | { kind: "workspa
 async function devkitContextAt(directory: string): Promise<DevKitContext | null> {
 	const resolution = resolveDevKitDirectory(directory);
 	if (resolution.configPath) {
+		await assertActiveDataRoot(directory);
 		const config = await new FileSystem(directory).loadConfig({ useCache: false });
 		if (
-			(config?.projects?.length || externalWorkspace(directory)) &&
+			(config?.projects?.length || externalWorkspace(directory) || scopeWorkspace(directory)) &&
 			process.env[DEVKIT_FORCE_PROJECT_ROOT_ENV] !== "1"
 		) {
 			return { kind: "workspace", root: directory, file: resolution.configPath };
@@ -50,18 +64,4 @@ export async function findDevKitContext(startDir: string): Promise<DevKitContext
 export async function findDevKitRoot(startDir: string): Promise<string | null> {
 	const context = await findDevKitContext(startDir);
 	return context?.kind === "project" ? context.root : null;
-}
-
-let cachedProjectRoot: string | null | undefined;
-
-export async function getProjectRoot(startDir: string): Promise<string | null> {
-	if (cachedProjectRoot !== undefined) {
-		return cachedProjectRoot;
-	}
-	cachedProjectRoot = await findDevKitRoot(startDir);
-	return cachedProjectRoot;
-}
-
-export function clearProjectRootCache(): void {
-	cachedProjectRoot = undefined;
 }

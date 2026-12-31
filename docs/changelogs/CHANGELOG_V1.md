@@ -6,6 +6,8 @@
 
 ### Added
 
+- Group external repositories into [Projects and Organizations](../guides/EXTERNAL-STORAGE.md#project-scopes), resolve a checkout from its working directory and inspect dependency evidence alongside the saved map. [Local MCP](../guides/EXTERNAL-STORAGE.md#local-mcp) shares the registry and supports explicitly authorized task writes.
+
 - [Publish a read-only workspace](../guides/CLI-INSTRUCTIONS.md#browser-static-export) at a full Git revision. Browse selected projects and search their records in the Browser. Include active drafts explicitly with `--drafts`. Pages verifies the Browser, Architecture and generated assets together.
 
 - Tick Markdown checkboxes directly in task and draft descriptions, plans, notes, final summaries and documents. The Browser queues clicks and rejects stale edits. Published views remain read-only.

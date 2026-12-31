@@ -1,6 +1,7 @@
 import { acceptPart, type AcceptInput } from '../../drafts/accept.ts'
 import { normalizeRepositoryPath } from '../../okf/architecture-markdown.ts'
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import type { ScanBatch, ScannerRegistry, ScanEvent } from '../runtime/registry.ts'
 import type { ScanSummary } from '../../model/types.ts'
 import { rememberArchitectureFindings } from '../../validation/architecture-findings.ts'
@@ -80,6 +81,11 @@ async function plan(root: string, base: Awaited<ReturnType<typeof scanBase>>, ba
   }
 }
 
+// A registry owns the observations for one scanner configuration. Duplicate watcher
+// events may reuse them, but an explicit scan always runs the selected plugins.
+type ScanBase = Awaited<ReturnType<typeof scanBase>>
+const previousInputs = new WeakMap<ScannerRegistry, Pick<ScanBase, 'inputs' | 'listing'> & { config?: Buffer; events?: string[] }>()
+
 export async function previewScan(root: string, registry: ScannerRegistry, { files, progress, signal, accept }: {
   files?: string[]
   progress?: (event: ScanEvent) => void
@@ -87,7 +93,13 @@ export async function previewScan(root: string, registry: ScannerRegistry, { fil
   accept?: AcceptInput
 } = {}) {
   const base = await scanBase(root, registry)
-  const batch = await registry.collectObservations(root, files, progress, signal, base.listing)
+  const stamp = { inputs: base.inputs, listing: base.listing, config: base.before.get('config.json') }
+  const previous = previousInputs.get(registry)
+  // Two different notifications may arrive after both writes. A partial fold only
+  // covers the scanners selected by its own event, even if both snapshots match.
+  const unchanged = files && previous && isDeepStrictEqual(previous, { ...stamp, events: previous.events === undefined ? undefined : files })
+  previousInputs.delete(registry)
+  const batch = await registry.collectObservations(root, unchanged ? [] : files, progress, signal, base.listing)
   signal?.throwIfAborted()
   const allowed = new Set(base.inputs.files)
   for (const observation of batch.observations) {
@@ -95,5 +107,7 @@ export async function previewScan(root: string, registry: ScannerRegistry, { fil
       if (!allowed.has(file)) throw new Error(`Scanner returned an unselected file: ${file}`)
     }
   }
-  return { batch, plan: await plan(root, base, batch, [], accept) }
+  const result = await plan(root, base, batch, [], accept)
+  if (!batch.failures.length && !signal?.aborted) previousInputs.set(registry, { ...stamp, events: files?.slice() })
+  return { batch, plan: result }
 }

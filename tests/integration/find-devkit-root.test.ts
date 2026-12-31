@@ -3,7 +3,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
-import { clearProjectRootCache, findDevKitRoot } from "../../src/infrastructure/storage/find-devkit-root.ts";
+import { findDevKitRoot } from "../../src/infrastructure/storage/find-devkit-root.ts";
 
 describe("findDevKitRoot", () => {
 	let testDir: string;
@@ -11,11 +11,9 @@ describe("findDevKitRoot", () => {
 	beforeEach(async () => {
 		testDir = join(tmpdir(), `devkit-root-test-${Date.now()}`);
 		await mkdir(testDir, { recursive: true });
-		clearProjectRootCache();
 	});
 
 	afterEach(async () => {
-		clearProjectRootCache();
 		await rm(testDir, { recursive: true, force: true });
 	});
 
