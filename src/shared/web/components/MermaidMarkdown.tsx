@@ -21,7 +21,55 @@ interface Props {
 	theme?: "light" | "dark";
 	omitLeadingTitle?: string;
 	sectionHeadings?: ReadonlyMap<number, string>;
+	/** Called with sequential checkbox index and next state. Omitting keeps checkboxes disabled. */
+	onToggleCheckbox?: (index: number, checked: boolean) => void;
 }
+
+type HastNode = {
+	value?: string;
+	tagName?: string;
+	properties?: Record<string, unknown>;
+	children?: HastNode[];
+};
+
+/** Count in Markdown order. Footnotes can be omitted or reordered when converted to HTML. */
+function indexTaskListItems() {
+	return (tree: ReturnType<typeof fromMarkdown>) => {
+		let index = 0;
+		function visit(node: (typeof tree)["children"][number]) {
+			if (node.type === "listItem" && typeof node.checked === "boolean") {
+				node.data ??= {};
+				node.data.hProperties = { ...node.data.hProperties, dataCheckboxIndex: index++ };
+			}
+			if ("children" in node) node.children.forEach(visit);
+		}
+		tree.children.forEach(visit);
+	};
+}
+
+function markTaskListCheckboxIndices() {
+	return (tree: HastNode) => {
+		function itemText(node: HastNode): string {
+			if (node.tagName === "ul" || node.tagName === "ol") return "";
+			return node.value ?? node.children?.map(itemText).join("") ?? "";
+		}
+		function visit(node: HastNode, index?: unknown, label?: string) {
+			if (node.tagName === "li") {
+				index = node.properties?.dataCheckboxIndex;
+				if (node.properties) delete node.properties.dataCheckboxIndex;
+				if (index !== undefined) label = itemText(node).trim();
+			}
+			if (node.tagName === "input" && node.properties?.type === "checkbox" && index !== undefined) {
+				node.properties.dataCheckboxIndex = index;
+				if (label) node.properties.ariaLabel = label;
+			}
+			for (const child of node.children ?? []) visit(child, index, label);
+		}
+		visit(tree);
+	};
+}
+
+const REHYPE_PLUGINS = [markTaskListCheckboxIndices];
 
 /**
  * Remark plugin that switches HTML syntax off in the Markdown parser, so tag-like text such
@@ -147,21 +195,54 @@ function MarkdownHeading({ node: _node, "data-record-title": repeatedTitle, ...p
 
 const MARKDOWN_COMPONENTS = { a: MarkdownLink, h1: MarkdownHeading };
 
-export default function MermaidMarkdown({ source, theme = "light", omitLeadingTitle, sectionHeadings }: Props) {
+export default function MermaidMarkdown({
+	source,
+	theme = "light",
+	omitLeadingTitle,
+	sectionHeadings,
+	onToggleCheckbox,
+}: Props) {
 	const ref = useRef<HTMLDivElement | null>(null);
 	const { canWrite, projectId, workspaceRecords } = useBrowserAccess();
 	const recordLinkIndices = useRecordLinkIndices();
 	// Combined sections already hid comments before measuring their heading offsets.
-	const preview = useMemo(() => sectionHeadings ? source : withoutProseComments(source), [source, sectionHeadings]);
+	const preview = useMemo(() => (sectionHeadings ? source : withoutProseComments(source)), [source, sectionHeadings]);
+	const latest = useRef({ onToggleCheckbox });
+	latest.current = { onToggleCheckbox };
+	const canToggle = canWrite && onToggleCheckbox !== undefined;
 	const remarkPlugins = useMemo(() => {
 		const links = createTaskIdLinkPlugin(recordLinkIndices);
 		return [
 			treatHtmlAsText,
+			indexTaskListItems,
 			...(sectionHeadings ? [markReadingHeadings(sectionHeadings)] : []),
 			...(omitLeadingTitle ? [omitRepeatedHeading(omitLeadingTitle)] : []),
 			links,
 		];
 	}, [omitLeadingTitle, recordLinkIndices, sectionHeadings]);
+	const components = useMemo(() => {
+		if (!canToggle) return MARKDOWN_COMPONENTS;
+		function TaskListCheckbox({
+			node: _node,
+			"data-checkbox-index": rawIndex,
+			...props
+		}: ComponentProps<"input"> & { node?: unknown; "data-checkbox-index"?: number | string }) {
+			if (props.type !== "checkbox" || rawIndex === undefined) return <input {...props} />;
+			const index = Number(rawIndex);
+			if (!Number.isInteger(index) || index < 0) return <input {...props} />;
+			return (
+				<input
+					{...props}
+					data-checkbox-index={index}
+					checked={Boolean(props.checked)}
+					disabled={false}
+					className={props.className ? `${props.className} checkbox focus-ring cursor-pointer` : "checkbox focus-ring cursor-pointer"}
+					onChange={(event) => latest.current.onToggleCheckbox?.(index, event.target.checked)}
+				/>
+			);
+		}
+		return { ...MARKDOWN_COMPONENTS, input: TaskListCheckbox };
+	}, [canToggle]);
 
 	useEffect(() => {
 		if (!ref.current) return;
@@ -184,7 +265,8 @@ export default function MermaidMarkdown({ source, theme = "light", omitLeadingTi
 				source={preview}
 				urlTransform={canWrite ? (url, key) => liveLinkUrl(url, key, projectId, workspaceRecords) : publishedLinkUrl}
 				remarkPlugins={remarkPlugins}
-				components={MARKDOWN_COMPONENTS}
+				rehypePlugins={REHYPE_PLUGINS}
+				components={components}
 			/>
 		</div>
 	);

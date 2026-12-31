@@ -3,7 +3,7 @@ import { lstat, mkdtemp, readdir, realpath, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { $ } from "bun";
-import lockfile from "proper-lockfile";
+import { assertActiveLocksHeld, withFileLock } from "../../../shared/file-lock.ts";
 import { gitSucceeded, localGit } from "../../../shared/git.ts";
 import type { DevKitConfig } from "../../features/settings/types/settings.ts";
 import { buildGitHubFileUrl } from "../../shared/github-file-url.ts";
@@ -227,16 +227,11 @@ export class GitOperations {
 		if (held?.root === root) return apply(held.gitDir);
 		const { stdout } = await this.execGit(["rev-parse", "--absolute-git-dir"], { cwd: root, readOnly: true });
 		const gitDir = stdout.trimEnd();
-		const release = await lockfile.lock(join(gitDir, "devkit-index"), {
-			realpath: false,
-			stale: 10_000,
-			retries: { retries: 400, minTimeout: 50, maxTimeout: 100, randomize: true, factor: 1 },
-		});
-		try {
-			return await this.lockedIndex.run({ root, gitDir }, apply, gitDir);
-		} finally {
-			await release();
-		}
+		return withFileLock(
+			join(gitDir, "devkit-index.lock"),
+			{ staleMs: 10_000, retries: 400, retryDelayMs: 50, maxRetryDelayMs: 100, randomizeRetry: true },
+			() => this.lockedIndex.run({ root, gitDir }, apply, gitDir),
+		);
 	}
 
 	private async updateIndex(args: string[], root = this.projectRoot): Promise<void> {
@@ -1063,6 +1058,7 @@ export class GitOperations {
 			bytes?: (bytes: Buffer) => void;
 		},
 	): Promise<{ stdout: string; stderr: string }> {
+		if (!options?.readOnly) assertActiveLocksHeld();
 		// Use Bun.spawn so we can explicitly control stdio behaviour on Windows. Running git with inherited stdin can deadlock.
 		const env = {
 			...process.env,

@@ -4,10 +4,12 @@ import { basename, join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../../src/app/index.ts";
 import { pickTaskForEditWizard } from "../../src/features/tasks/cli/task-wizard.ts";
+import { taskRevision } from "../../src/features/tasks/domain/task-fields.ts";
 import { findDuplicateDraftFilenameGroups } from "../../src/features/tasks/domain/task-path.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import { serializeTask } from "../../src/infrastructure/markdown/serializer.ts";
 import { isTaskLockError } from "../../src/infrastructure/storage/record-locks.ts";
+import { RecordChangedError } from "../../src/shared/revision.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 import {
 	createUniqueTestDir,
@@ -981,5 +983,37 @@ describe("draft identity edge cases", () => {
 		]) {
 			expect(output).toContain(flag);
 		}
+	});
+
+	it("invalidates a draft revision after A -> B -> A edits while preserving it on no-op edits", async () => {
+		const core = new Core(TEST_DIR);
+		await $`bun ${CLI_PATH} draft create "Original draft" -l alpha`.cwd(TEST_DIR).quiet();
+		const draftPath = await core.fs.resolveDraftFilePath("DRAFT-1");
+		if (!draftPath) throw new Error("Missing draft file");
+		const reference = await core.fs.draftReferenceFromPath(draftPath);
+		const before = taskRevision(reference.task);
+
+		const noop = await core.updateDraftFromInput(
+			reference,
+			{ title: "Original draft", expectedRevision: before },
+			false,
+		);
+		expect(taskRevision(noop)).toBe(before);
+
+		const changed = await core.updateDraftFromInput(reference, { labels: ["beta"], expectedRevision: before }, false);
+		const restored = await core.updateDraftFromInput(
+			{ ...reference, filePath: changed.filePath ?? reference.filePath },
+			{ labels: ["alpha"], expectedRevision: taskRevision(changed) },
+			false,
+		);
+		expect(restored.labels).toEqual(["alpha"]);
+		expect(taskRevision(restored)).not.toBe(before);
+		await expect(
+			core.updateDraftFromInput(
+				{ ...reference, filePath: restored.filePath ?? reference.filePath },
+				{ description: "Stale draft edit", expectedRevision: before },
+				false,
+			),
+		).rejects.toThrow(RecordChangedError);
 	});
 });

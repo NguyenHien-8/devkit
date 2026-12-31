@@ -4,6 +4,7 @@ import {
 	assertSectionInputHasNoMarkerLines,
 	assertValidChecklistMarks,
 } from "../../../infrastructure/markdown/structured-sections.ts";
+import { type TaskMarkdownCheckboxUpdate, toggleMarkdownCheckbox } from "../../../infrastructure/markdown/task-list.ts";
 import { normalizeStringList, parseDelimitedStringList } from "../../../shared/list-values.ts";
 import { formatUtcTimestamp } from "../../../shared/utc-timestamp.ts";
 import {
@@ -180,9 +181,19 @@ export async function applyTaskUpdateInput(
 	task: Task,
 	requested: TaskUpdateInput,
 	statusResolver: (status: string) => Promise<string>,
-	{ snapshot, visible = task }: { snapshot?: TaskCorpusSnapshot; visible?: Task } = {},
+	{
+		snapshot,
+		visible = task,
+		checkbox,
+	}: { snapshot?: TaskCorpusSnapshot; visible?: Task; checkbox?: TaskMarkdownCheckboxUpdate } = {},
 ): Promise<{ input: TaskUpdateInput; mutated: boolean }> {
-	const input = withLabelEdits(requested, visible);
+	let input = withLabelEdits(requested, visible);
+	if (checkbox) {
+		const { field, index, checked } = checkbox;
+		const next = toggleMarkdownCheckbox(visible[field] ?? "", index, checked);
+		if (!next.changed) return { input: requested, mutated: false };
+		input = { ...input, [field]: next.source };
+	}
 	assertSectionInputsSafe(input);
 	if (
 		input.acceptanceCriteria !== undefined ||

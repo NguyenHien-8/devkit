@@ -3,7 +3,7 @@ import { stdin as input } from "node:process";
 import { createInterface } from "node:readline/promises";
 import type { Command } from "commander";
 import { directory } from "../../../../shared/external-storage.ts";
-import { onBrowserInterrupt, onLauncherExit } from "../../../app/cli/cli-parent.ts";
+import { onLauncherExit, onTerminationSignals } from "../../../app/cli/cli-parent.ts";
 import { addHelpSchema } from "../../../app/cli/help-schema.ts";
 import { hasInteractiveTTY, reportCommandFailure } from "../../../app/cli/options.ts";
 import { requireProjectRoot, requireRuntimeCwd } from "../../../app/cli/project.ts";
@@ -55,6 +55,8 @@ export function registerBrowserCommands(program: Command, version: string) {
 		)
 		.addHelpText("after", `\n${"=".repeat(72)}\n${REMOTE_ACCESS_WARNING}\n${"=".repeat(72)}\n`)
 		.action(async (options) => {
+			let disposeSignals: (() => void) | undefined;
+			let disposeLauncher: (() => void) | undefined;
 			try {
 				const { DevKitServer, findNextAvailablePort, isPortAvailable, resolveBrowserHost } = await import(
 					"../../../app/api/index.ts"
@@ -126,15 +128,13 @@ export function registerBrowserCommands(program: Command, version: string) {
 						const timeout = new Promise<void>((resolve) => setTimeout(resolve, 1500));
 						await Promise.race([stopPromise, timeout]);
 					} finally {
+						disposeLauncher?.();
 						process.exit(0);
 					}
 				};
 
-				onBrowserInterrupt(() => void shutdown("SIGINT"));
-				process.on("SIGTERM", () => void shutdown("SIGTERM"));
-				process.on("SIGQUIT", () => void shutdown("SIGQUIT"));
-				process.on("SIGHUP", () => void shutdown("SIGHUP"));
-				onLauncherExit(() => void shutdown());
+				disposeSignals = onTerminationSignals((signal) => void shutdown(signal), { allowSecondInterrupt: true });
+				disposeLauncher = onLauncherExit(() => void shutdown());
 
 				if (!shuttingDown) {
 					await server.start(port, options.open !== false, host);
@@ -142,6 +142,8 @@ export function registerBrowserCommands(program: Command, version: string) {
 						rememberOpenedRoot(typeof target === "string" ? target : target.root);
 				}
 			} catch (err) {
+				disposeSignals?.();
+				disposeLauncher?.();
 				reportCommandFailure("Failed to start browser interface", err);
 			}
 		});

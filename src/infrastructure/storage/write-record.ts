@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { assertActiveLocksHeld } from "../../../shared/file-lock.ts";
 import { moveWithoutReplacing } from "../../features/tasks/domain/archived-task-move.ts";
 import { assertRevision, getRevision, RecordChangedError } from "../../shared/revision.ts";
 import { replaceRecordFile } from "./replace-record.ts";
@@ -81,6 +82,7 @@ export async function writeRecordFile(
 		}
 		if (!previous || !loadedFromPath || !source) {
 			await verifyCheckout();
+			assertActiveLocksHeld();
 			// Claim a new name only after writing every byte. Never overwrite an existing file.
 			await link(temp, targetPath);
 			return;
@@ -88,6 +90,7 @@ export async function writeRecordFile(
 		// Check the version used to prepare the edit, even if Windows captured newer metadata.
 		const verifyCurrent = async (path: string) => {
 			await verifyCheckout();
+			assertActiveLocksHeld();
 			if ("bytes" in previous) {
 				if (!(await readFile(path)).equals(previous.bytes)) throw new RecordChangedError(previous.record);
 				return;

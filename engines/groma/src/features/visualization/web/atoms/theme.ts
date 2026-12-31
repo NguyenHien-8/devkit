@@ -78,16 +78,17 @@ export function themeScript(themes: readonly ThemeDefinition[], setup = false): 
     const params = new URLSearchParams(location.search);
     const embedded = window.parent !== window && params.get('embed') === 'devkit';
     const allowed = id => ids.includes(id) || id === 'auto';
-    const apply = host => {
+    const apply = (host, linked) => {
       let saved;
       try { saved = localStorage.getItem(embedded ? '${embeddedThemeKey}' : '${THEME_STORAGE_KEY}'); } catch {}
       const path = location.pathname.match(/\\/architecture\\/([^/]+)\\/?$/)?.[1];
-      const mode = (embedded ? [saved,host] : [host,path,saved]).find(allowed);
+      const mode = (embedded ? [linked,saved,host] : [host,path,saved]).find(allowed);
       const auto = window.matchMedia?.('(prefers-color-scheme: dark)').matches
         ? ids[${index(shownTheme(AUTO_THEME, themes, true))}] : ids[${index(shownTheme(AUTO_THEME, themes, false))}];
       document.documentElement.dataset.theme = mode === 'auto' ? auto : mode || ids[${index(defaultTheme(themes))}];
     };
-    apply(params.get('theme'));
+    if (embedded && params.has('hostTheme')) apply(params.get('hostTheme'), params.get('theme'));
+    else apply(params.get('theme'));
     ${setup ? `if (embedded) window.addEventListener('message', event => {
       if (event.source !== window.parent || event.origin !== location.origin) return;
       if (allowed(event.data?.gromaTheme)) apply(event.data.gromaTheme);

@@ -1,5 +1,6 @@
 import * as clack from "@clack/prompts";
 import type { Command, OptionValues } from "commander";
+import { exitIfTerminated } from "../../../app/cli/cli-parent.ts";
 import { addHelpSchema, priorityType, statusType, taskType } from "../../../app/cli/help-schema.ts";
 import { formatJson, printJson, taskListJson, taskViewJson, toTaskSummaryJson } from "../../../app/cli/json-output.ts";
 import { formatTaskListRow } from "../../../app/cli/list-row-plain-text.ts";
@@ -645,7 +646,7 @@ export function registerTaskCommands(program: Command) {
 			// Bun can retain a native stdout write after stream destruction when the reader
 			// stops draining a pipe. Watch cleanup has finished; do not wait for that reader
 			// after an explicit termination request.
-			if (process.exitCode === 130 || process.exitCode === 143) process.exit(process.exitCode);
+			exitIfTerminated();
 		});
 
 	const taskEditCommand = addHelpSchema(taskCmd.command("edit [taskIds...]"), {

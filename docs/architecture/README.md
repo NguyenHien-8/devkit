@@ -29,6 +29,20 @@ A standalone exported map keeps its own preference. A `?theme=` link takes
 precedence over the published theme path and the saved standalone choice.
 The theme changes the palette, leaving authored color names, tags and icons intact.
 
+## Open a map link
+
+Open `/architecture?view=layers&tag=api&tag=web&match=all` to focus both tags.
+Use `component=<id>&tab=how&file=<path>&line=12` for source, or
+`flow=<id>&step=2` for a flow. Repeat element, relationship and flow parameters
+in selection order. A combined map uses DevKit project IDs, for example
+`relationship=shop::cart/billing::payment` and `file=shop/src/cart.ts`.
+Unknown project IDs cannot select a different checkout.
+
+Use `revision=<commit>` and optionally `from=<commit>` for a historical view,
+or `revisions` to open the picker. An enabled `theme` in a link applies to
+that view without changing the saved preference. Task links still open the
+DevKit task panel.
+
 ## Review a scan
 
 Opening Architecture loads the saved map. In an individual project, select **Scan** and

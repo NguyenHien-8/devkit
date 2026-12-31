@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
-import { mkdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import lockfile from "proper-lockfile";
+import { join } from "node:path";
+import { withFileLock, withOrderedLocks } from "../../../shared/file-lock.ts";
 import { decisionIdKey } from "../../features/decisions/domain/decision-id.ts";
 import { documentIdKey } from "../../features/documents/domain/document-id.ts";
 import type { ContentRecordKind } from "../../features/records/types/records.ts";
@@ -142,19 +141,20 @@ export abstract class RecordLocks {
 	async withSharedTaskLocks<T>(ids: string[], apply: (project: string) => Promise<T>): Promise<T> {
 		const { locksDir, project } = await this.getCreateLockTarget(this.devkitDir);
 		const keys = [...new Set(ids.map((id) => canonicalTaskId(id)))].sort();
-		const acquire = async (index: number): Promise<T> => {
-			const id = keys[index];
-			if (!id) return apply(project);
-			const key = createHash("sha256").update(id).digest("hex");
-			return this.withLockTarget(
-				undefined,
-				join(locksDir, `fields-${key}`),
-				{ staleMs: DEFAULT_CREATE_LOCK_STALE_MS, retries: 0, retryDelayMs: 0 },
-				(error) => this.toTaskLockError(error, id),
-				() => acquire(index + 1),
-			);
-		};
-		return acquire(0);
+		return withOrderedLocks(
+			keys,
+			(id, next) => {
+				const key = createHash("sha256").update(id).digest("hex");
+				return this.withLockTarget(
+					undefined,
+					join(locksDir, `fields-${key}`),
+					{ staleMs: DEFAULT_CREATE_LOCK_STALE_MS, retries: 0, retryDelayMs: 0 },
+					(error) => this.toTaskLockError(error, id),
+					next,
+				);
+			},
+			() => apply(project),
+		);
 	}
 
 	// Uses a maintained lockfile with stale-lock recovery.
@@ -200,12 +200,9 @@ export abstract class RecordLocks {
 	 * It fails fast instead of waiting: on contention the caller (human or agent) decides
 	 * whether to retry, and nothing is merged or overwritten behind their back.
 	 *
-	 * The lock target is the task file itself because proper-lockfile keys its in-process
-	 * lock registry by target path: a shared target with per-task lockfile paths would
-	 * clobber concurrent locks held by one process. Unlike the create lock, the lockfile
-	 * lives under this project's devkit directory rather than the shared git common dir:
-	 * an edit protects one file, so sibling worktrees editing their own copy of a task must
-	 * not fail each other.
+	 * Unlike the create lock, the lockfile lives under this project's devkit directory rather than
+	 * the shared git common dir: an edit protects one file, so sibling worktrees editing their own
+	 * copy of a task must not fail each other.
 	 */
 	async withTaskLock<T>(task: Pick<Task, "id" | "filePath">, fn: () => Promise<T>): Promise<T> {
 		const filePath = task.filePath?.trim();
@@ -279,7 +276,7 @@ export abstract class RecordLocks {
 			(task) => task.id,
 		);
 
-		return this.withOrderedLocks(uniqueTasks, (task, next) => this.withTaskLock(task, next), fn);
+		return withOrderedLocks(uniqueTasks, (task, next) => this.withTaskLock(task, next), fn);
 	}
 
 	/** Draft counterpart of {@link withTaskLocks}: every draft lock is held, in a stable order, before `fn` runs. */
@@ -290,32 +287,19 @@ export abstract class RecordLocks {
 			(ref) => ref.canonicalId,
 		);
 
-		return this.withOrderedLocks(ordered, (reference, next) => this.withDraftLock(reference, next), fn);
+		return withOrderedLocks(ordered, (reference, next) => this.withDraftLock(reference, next), fn);
 	}
 
 	/** Decision counterpart of {@link withTaskLocks}: the lock of every decision ID is held, in a stable order, before `fn` runs. */
 	async withDecisionLocks<T>(decisionIds: string[], fn: () => Promise<T>): Promise<T> {
 		const ordered = Array.from(new Set(decisionIds.map((id) => decisionIdKey(id) ?? id))).sort();
 
-		return this.withOrderedLocks(ordered, (id, next) => this.withContentRecordLock("decision", id, next), fn);
+		return withOrderedLocks(ordered, (id, next) => this.withContentRecordLock("decision", id, next), fn);
 	}
 
 	private orderedLockTargets<K>(targets: K[], key: (item: K) => string, order: (item: K) => string) {
 		const unique = new Map(targets.map((target) => [key(target), target]));
 		return Array.from(unique.values()).sort((a, b) => order(a).localeCompare(order(b)));
-	}
-
-	private async withOrderedLocks<K, T>(
-		ordered: readonly K[],
-		lock: (key: K, next: () => Promise<T>) => Promise<T>,
-		fn: () => Promise<T>,
-	): Promise<T> {
-		const acquire = async (index: number): Promise<T> => {
-			const key = ordered[index];
-			if (!key) return await fn();
-			return await lock(key, async () => await acquire(index + 1));
-		};
-		return await acquire(0);
 	}
 
 	private async withLockTarget<T>(
@@ -325,43 +309,24 @@ export abstract class RecordLocks {
 		toError: (error: unknown) => Error,
 		fn: () => Promise<T>,
 	): Promise<T> {
-		await mkdir(dirname(lockDir), { recursive: true });
-
-		let release: (() => Promise<void>) | undefined;
+		let ran = false;
 		try {
-			// Without an existing target, proper-lockfile can use the per-ID lock directory itself as its registry key.
-			release = await lockfile.lock(existingTarget ?? lockDir, {
-				lockfilePath: lockDir,
-				realpath: existingTarget !== undefined,
-				stale: Math.max(settings.staleMs, 2_000),
-				retries: {
+			return await withFileLock(
+				lockDir,
+				{
+					requireTarget: existingTarget,
+					staleMs: settings.staleMs,
 					retries: settings.retries,
-					factor: 1,
-					minTimeout: settings.retryDelayMs,
-					maxTimeout: settings.retryDelayMs,
-					randomize: false,
+					retryDelayMs: settings.retryDelayMs,
 				},
-			});
+				async () => {
+					ran = true;
+					return await fn();
+				},
+			);
 		} catch (error) {
-			throw toError(error);
-		}
-
-		try {
-			const result = await fn();
-			try {
-				await release?.();
-			} catch (error) {
-				throw toError(error);
-			}
-			return result;
-		} catch (error) {
-			if (release) {
-				try {
-					await release();
-				} catch {
-					// Preserve the original operation error if lock cleanup also fails.
-				}
-			}
+			const code = (error as NodeJS.ErrnoException | undefined)?.code;
+			if (!ran || code === "ECOMPROMISED") throw toError(error);
 			throw error;
 		}
 	}

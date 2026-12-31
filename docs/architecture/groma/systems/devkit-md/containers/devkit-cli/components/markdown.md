@@ -31,6 +31,10 @@ groma:
       file: src/infrastructure/markdown/task-body.ts
     - scanner: typescript
       file: src/infrastructure/markdown/task-questions.ts
+    - scanner: typescript
+      file: src/infrastructure/markdown/prose-comments.ts
+    - scanner: typescript
+      file: src/infrastructure/markdown/task-list.ts
   technology: gray-matter, YAML
   color: yellow
   icon: document

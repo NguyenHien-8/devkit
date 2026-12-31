@@ -656,6 +656,33 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 				url,
 			);
 		}
+		it.each([true,false])("chains document checkbox revisions and stops on a conflict (conflict=%s)",async(conflict)=>{
+			const body="- [ ] A\n- [ ] B";
+			stored=documentVersion("first",body);
+			globalThis.fetch=(async (input,init)=>{
+				if(init?.method!=="POST") return Response.json(stored);
+				expect(String(input)).toContain("/api/docs/doc-1/toggle-checkbox");
+				saves.push(JSON.parse(String(init.body)));
+				if(conflict){
+					stored=documentVersion("outside","- [ ] Replacement");
+					return Response.json({error:"New version",code:"RECORD_CHANGED"},{status:409});
+				}
+				stored=documentVersion(saves.length===1?"second":"third",saves.length===1?"- [x] A\n- [ ] B":"- [x] A\n- [x] B");
+				return Response.json(stored);
+			}) as typeof fetch;
+			await show("/documentation/1");
+			const inputs=container.querySelectorAll<HTMLInputElement>("input[data-checkbox-index]");
+			expect(inputs).toHaveLength(2);
+			await act(async()=>{
+				inputs[0]?.click();
+				inputs[1]?.click();
+			});
+			const first={index:0,checked:true,expectedRevision:"first"};
+			expect(saves).toEqual(conflict?[first]:[first,{index:1,checked:true,expectedRevision:"second"}]);
+			if(conflict) expect(container.textContent).toContain("Replacement");
+			else expect(container.querySelectorAll("input[data-checkbox-index]:checked")).toHaveLength(2);
+		});
+
 		const click = (label: string) => act(async () => findButton(label)!.click());
 		const editorOf = (label: string) =>
 			EditorView.findFromDOM(container.querySelector<HTMLElement>(`[role="textbox"][aria-label="${label}"]`)!)!;

@@ -3,6 +3,7 @@ import { lstatSync, readdirSync } from "node:fs";
 import { link, mkdir, readdir, readFile, rename, rmdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { directory, inside } from "../../../shared/external-storage.ts";
+import { assertActiveLocksHeld } from "../../../shared/file-lock.ts";
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
 
 export function exists(path: string) {
@@ -12,12 +13,15 @@ export function exists(path: string) {
 export async function atomicFile(path: string, contents: string, mode: "create" | "replace" = "replace") {
 	const temporary = join(dirname(path), ".pending-" + randomUUID());
 	await writeFile(temporary, contents, { flag: "wx", mode: 0o600 });
-	if (mode === "replace") return rename(temporary, path);
-	// Never clobber a configuration another process created after the initial read.
 	try {
+		assertActiveLocksHeld();
+		if (mode === "replace") return await rename(temporary, path);
+		// Never clobber a configuration another process created after the initial read.
 		await link(temporary, path);
 	} finally {
-		await unlink(temporary);
+		await unlink(temporary).catch((error) => {
+			if (error.code !== "ENOENT") throw error;
+		});
 	}
 }
 
@@ -142,6 +146,7 @@ export async function restoreCheckout(
 			if (exists(destination)) throw new Error("Destination is occupied: " + destination);
 			await mkdir(dirname(destination), { recursive: true });
 			directory(dirname(destination));
+			assertActiveLocksHeld();
 			await rename(join(stage, path), destination);
 			published.push(path);
 		}

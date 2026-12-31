@@ -1,4 +1,4 @@
-import lockfile from 'proper-lockfile'
+import { withFileLock, assertActiveLocksHeld } from '../../../../../../../shared/file-lock.ts'
 import { containedFile, csharpRuntime, packageAssets, publishDirectory, verifyAssets } from './package-assets.ts'
 import { supports } from './published.ts'
 import { gitEnvironment } from '../../../../infrastructure/git-environment.ts'
@@ -229,10 +229,9 @@ export async function resolveScannerPackage(
 async function publish(source: RemoteSource, stage: string, cacheRoot: string, registry?: string, signal?: AbortSignal) {
   const key = cacheIdentity(source)
   const destination = installDirectory(cacheRoot, key)
-  const release = await lockfile.lock(destination, {
-    realpath: false, stale: 30000, retries: { retries: 240, minTimeout: 50, maxTimeout: 500, randomize: true },
-  })
-  try {
+  return withFileLock(`${destination}.lock`, {
+    staleMs: 30000, retries: 240, retryDelayMs: 50, maxRetryDelayMs: 500, randomizeRetry: true,
+  }, async () => {
     signal?.throwIfAborted()
     const existing = await resolveScannerPackage(source, cacheRoot)
     if (existing) return existing
@@ -258,11 +257,10 @@ async function publish(source: RemoteSource, stage: string, cacheRoot: string, r
     }
     await writeFile(path.join(stage, 'receipt.json'), JSON.stringify({ key, assets, runtime }))
     signal?.throwIfAborted()
+    assertActiveLocksHeld()
     await publishDirectory(stage, destination)
     return { ...resolved, entry: path.join(destination, path.relative(stage, resolved.entry)) }
-  } finally {
-    await release()
-  }
+  })
 }
 
 async function checkout(source: GitScannerSource, directory: string) {

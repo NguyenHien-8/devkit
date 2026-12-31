@@ -2,6 +2,10 @@
 
 [Maintenance pins](../../scripts/architecture/upstream.json) identify the architecture reference and the Core comparison through the marker migration. They are review inputs only. The Core comparison covers text editing, saved views, date sorting, JSON settings and section handling. It does not imply a repository-wide sync.
 
+## Selected Core updates
+
+The focused comparison against `1c05f3ecf5eb0a975d4148ed3d1107af31697b8d` covers field revisions (`0fc01ac9`), Turkish localization (`1cbd359f`), file locks and CLI signals (`36979740`), and Markdown checkboxes (`7baa65eb`). The notice below applies to the adapted sources and tests. DevKit requires the displayed revision for checkbox writes, preserves headerless files, and shares the lock implementation with external workspaces and the scanner cache. No reference checkout is required to build or run these features.
+
 ## Checking the embedded viewer
 
 Compare against the Git tree named by `revision` in the maintenance pins. Run

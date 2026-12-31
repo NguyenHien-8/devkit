@@ -49,6 +49,38 @@ function post(path: string, value?: unknown) {
 	});
 }
 
+it("scopes Markdown checkboxes to the selected project when workspace IDs collide", async () => {
+	const workspace = new Core(workspaceDir);
+	try {
+		const { task } = await project.createTaskFromInput({ title: "Project", description: "- [ ] Local" });
+		const shared = await workspace.createTaskFromInput({ title: "Shared", description: "- [ ] Team" });
+		expect(shared.task.id).toBe(task.id);
+		const route = `/api/tasks/${task.id}/toggle-checkbox`;
+		const detail = await (await fetch(`${origin}/projects/api/api/task/${task.id}`)).json();
+		const input = { field: "description", index: 0, checked: true, expectedRevision: detail.revision };
+		expect((await post("/projects/missing" + route, input)).ok).toBe(false);
+		expect(detail.revision, JSON.stringify(detail)).toBeString();
+		const stale = await post("/workspace" + route, input);
+		expect(stale.status).toBe(400);
+		expect((await stale.json()).error).toContain("workspace project is required");
+		expect((await post("/projects/api" + route, input)).status).toBe(200);
+		expect((await project.fs.loadTask(task.id))?.description).toBe("- [x] Local");
+		expect((await workspace.fs.loadTask(task.id))?.description).toBe("- [ ] Team");
+		const doc = await workspace.createDocumentFromInput({ title: "Shared", content: "- [ ] Shared" });
+		const local = await project.createDocumentFromInput({ title: "Project", content: "- [ ] Project" });
+		expect(local.id).toBe(doc.id);
+		const docRoute = `/api/docs/${doc.id}/toggle-checkbox`;
+		const payload = { index: 0, checked: true, expectedRevision: doc.revision };
+		expect((await post("/projects/api" + docRoute, payload)).status).toBe(409);
+		expect((await post("/workspace" + docRoute, payload)).status).toBe(200);
+		expect((await project.getDocument(local.id))?.rawContent).toBe("- [ ] Project");
+		expect((await workspace.getDocument(doc.id))?.rawContent).toBe("- [x] Shared");
+	} finally {
+		workspace.disposeContentStore();
+		workspace.disposeSearchService();
+	}
+});
+
 it("updates project routes and removes stale write targets when workspace membership changes", async () => {
 	const path = join(root, "peer");
 	await mkdir(path);

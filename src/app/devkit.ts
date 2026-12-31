@@ -134,6 +134,7 @@ import {
 	preserveManualChanges,
 	recordFieldChanges,
 	sameField,
+	stampFieldChanges,
 	TaskAssignmentConflict,
 	taskRevision,
 } from "../features/tasks/domain/task-fields.ts";
@@ -226,10 +227,18 @@ import {
 	backgroundRefresh,
 	REMOTE_INTERVAL_MS as REMOTE_REF_REFRESH_INTERVAL_MS,
 } from "../infrastructure/git/refresh.ts";
+import { markdownHeader } from "../infrastructure/markdown/document-file.ts";
 import { FrontmatterReferenceError, patchFrontmatter } from "../infrastructure/markdown/frontmatter.ts";
-import { parseTask } from "../infrastructure/markdown/parser.ts";
+import { parseDocument, parseTask } from "../infrastructure/markdown/parser.ts";
 import { serializeDecision } from "../infrastructure/markdown/serializer.ts";
 import { taskWithDetails } from "../infrastructure/markdown/task-body.ts";
+import {
+	assertCheckboxUpdate,
+	isTaskMarkdownCheckboxField,
+	type MarkdownCheckboxUpdate,
+	type TaskMarkdownCheckboxUpdate,
+	toggleMarkdownCheckbox,
+} from "../infrastructure/markdown/task-list.ts";
 import { writeAssetToDirectory } from "../infrastructure/storage/assets.ts";
 import { type Library, type LibraryRead, libraryFolders } from "../infrastructure/storage/content-reader.ts";
 import { findDevKitRoot } from "../infrastructure/storage/find-devkit-root.ts";
@@ -259,7 +268,7 @@ import {
 } from "../shared/constants/index.ts";
 import { isAmbiguousIdError, RecordRefusedError } from "../shared/entity-id.ts";
 import { normalizeStringList, parseDelimitedStringList } from "../shared/list-values.ts";
-import { assertRevision, RecordChangedError } from "../shared/revision.ts";
+import { assertRevision, getRevision, RecordChangedError } from "../shared/revision.ts";
 import {
 	getCanonicalStatus as resolveCanonicalStatus,
 	getValidStatuses as resolveValidStatuses,
@@ -2574,6 +2583,7 @@ export class Core {
 		input: TaskUpdateInput,
 		autoCommit: boolean | undefined,
 		options: TaskReadOptions,
+		checkbox?: TaskMarkdownCheckboxUpdate,
 	): Promise<TaskEditResult> {
 		const selection = await this.selectActiveTask(target, { ...options, verifyAssignee: input.assignee !== undefined });
 		if (!selection) throw new Error(`Task not found: ${target}`);
@@ -2601,7 +2611,7 @@ export class Core {
 					current,
 					input,
 					(status) => this.requireCanonicalStatus(status),
-					{ visible, snapshot },
+					{ visible, snapshot, checkbox },
 				);
 				if (effective.status !== undefined) {
 					this.checkTaskCompletion(current, config?.statuses ?? DEFAULT_STATUSES, effective.force, {
@@ -2650,6 +2660,7 @@ export class Core {
 		reference: DraftFileReference,
 		input: TaskUpdateInput,
 		autoCommit?: boolean,
+		checkbox?: TaskMarkdownCheckboxUpdate,
 	): Promise<Task> {
 		// Same discipline as task edits: acquire the namespaced per-file lock before the
 		// read-modify-write and re-read inside it, so a concurrent editor fails fast instead of
@@ -2666,6 +2677,7 @@ export class Core {
 
 				// Without a snapshot, the check of the dependencies reads all branches itself. So every edit that names
 				// dependencies needs one, also when it only removes an entry.
+				const original = structuredClone(current.task);
 				const namesDependencies = input.dependencies?.length || input.addDependencies?.length;
 				const snapshot = namesDependencies
 					? await this.loadTasksWithStableBranchSnapshot({
@@ -2683,13 +2695,14 @@ export class Core {
 						}
 						return "Draft";
 					},
-					{ snapshot },
+					{ snapshot, checkbox },
 				);
 
 				if (!mutated) {
 					return current.task;
 				}
 
+				stampFieldChanges(original, current.task, undefined, input);
 				const savedPath = await this.updateDraft(current.task, autoCommit);
 				const refreshed = await this.fs.draftReferenceFromPath(savedPath);
 				return refreshed.task;
@@ -2707,6 +2720,23 @@ export class Core {
 			if (error instanceof DraftParseError || error instanceof DraftIdentityError) return null;
 			throw error;
 		}
+	}
+
+	async toggleTaskMarkdownCheckbox(
+		target: string | TaskSelection,
+		input: TaskMarkdownCheckboxUpdate,
+		autoCommit?: boolean,
+	): Promise<Task> {
+		assertCheckboxUpdate(input);
+		if (!isTaskMarkdownCheckboxField(input.field)) throw new RecordRefusedError("Invalid task Markdown field.");
+		// Compute the new field inside the same locked edit as any other task or draft change.
+		const guard = { expectedRevision: input.expectedRevision };
+		if (typeof target === "string" && isDraftId(target)) {
+			const reference = await this.fs.resolveDraftReference(target);
+			if (!reference) throw new Error(`Draft not found: ${target}`);
+			return this.updateDraftFromInput(reference, guard, autoCommit, input);
+		}
+		return (await this.editActiveTask(target, guard, autoCommit, {}, input)).task;
 	}
 
 	async editTaskOrDraft(
@@ -4275,6 +4305,34 @@ export class Core {
 		return this.editDocument(input.id, () => input, autoCommit, input.selectorKind);
 	}
 
+	async toggleDocumentMarkdownCheckbox(
+		identifier: string,
+		input: MarkdownCheckboxUpdate & { selectorKind?: DocumentSelectorKind },
+		autoCommit?: boolean,
+	): Promise<Document> {
+		assertCheckboxUpdate(input);
+		return this.withEditableDocument(identifier, input.selectorKind, "edit", async (document) => {
+			assertRevision(`Document ${documentKey(document)}`, document.revision, input.expectedRevision);
+			const next = toggleMarkdownCheckbox(document.rawContent, input.index, input.checked);
+			if (!next.changed) return document;
+			// Do not serialize the whole document. A plain Markdown file must stay headerless,
+			// and a managed document may have comments or whitespace outside its parsed body.
+			const before = await this.fs.readDocumentSource(document);
+			const start = before.indexOf(document.rawContent, markdownHeader(before).length);
+			if (start < 0 || getRevision(before) !== input.expectedRevision) {
+				throw new RecordChangedError(`Document ${documentKey(document)}`);
+			}
+			const after = before.slice(0, start) + next.source + before.slice(start + document.rawContent.length);
+			const path = this.fs.contentRecordFilePath("document", document);
+			const updated = parseDocument(after, document.path);
+			const commit = await this.shouldAutoCommit(autoCommit);
+			await this.fs.writeRecordIfUnchanged(path, before, after, documentKey(document));
+			this.contentStore?.addDocument(updated);
+			if (commit) await this.commitWrittenFile(`devkit: Update document ${documentKey(document)}`, [], path);
+			return updated;
+		});
+	}
+
 	/** Apply changes to the current file under its lock, including changes that depend on its stored kind or content. */
 	async editDocument(
 		identifier: string,
@@ -4805,8 +4863,14 @@ export class Core {
 				// Validate the private copy by the same filename rules as the original.
 				const draft = await this.fs.draftReferenceFromPath(copy);
 				// Only a check: the file keeps the milestone as typed.
-				if (draft.task.milestone !== parseTask(before).milestone) await normalizeMilestone(this, draft.task.milestone);
-				const stamped = upsertTaskUpdatedDate(after, formatUtcTimestamp());
+				const previous = parseTask(before);
+				if (draft.task.milestone !== previous.milestone) await normalizeMilestone(this, draft.task.milestone);
+				stampFieldChanges(previous, draft.task);
+				const stamped = patchFrontmatter(
+					upsertTaskUpdatedDate(after, formatUtcTimestamp()),
+					{ field_updated_at: draft.task.fieldUpdatedAt },
+					{ keepEntryPositions: true },
+				);
 				saved = await this.fs.withDraftLock({ filePath, canonicalId: draft.canonicalId }, async () => {
 					await verifyCheckout();
 					await this.fs.writeRecordIfUnchanged(filePath, before, stamped, `Draft ${draft.canonicalId}`);

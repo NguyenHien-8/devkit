@@ -1,3 +1,4 @@
+import type { TaskMarkdownCheckboxField } from "../../../../infrastructure/markdown/task-list.ts";
 import { needsCompletionOverride } from "../../domain/task-completion";
 import { useLinkExitGuard } from "../../../../shared/web/hooks/useLinkExitGuard";
 import TaskProperties, { type TaskPropertyOptions, type TaskPropertyUpdate, type TaskPropertyValues } from "./TaskProperties";
@@ -158,7 +159,7 @@ export default function TaskDetails({
 }: Props) {
   const { theme } = useTheme();
   const { t, tPlural } = useI18n();
-  const { apiClient, canWrite } = useBrowserAccess();
+  const { apiClient, canWrite, projectId } = useBrowserAccess();
   const recordLinkIndices = useRecordLinkIndices();
   const isCreateMode = !task;
   const capabilities = useMemo(
@@ -172,7 +173,7 @@ export default function TaskDetails({
   // Promoting a draft replaces it with a new task ID, which the Drafts page does through its own
   // Promote action, so the page shows the draft status without turning the field into a second one.
   const isOpenDraft = task ? isDraftTaskRecord(task, isDraftMode) : Boolean(isDraftMode);
-  const recordIdentity = [task?.id, task?.source, task?.branch, isOpenDraft ? "draft" : "task"].join("\0");
+  const recordIdentity = [projectId, task?.id, task?.source, task?.branch, isOpenDraft ? "draft" : "task"].join("\0");
   const recordIdentityRef = useRef(recordIdentity);
   recordIdentityRef.current = recordIdentity;
   const [interactiveMode, setMode] = useState<Mode>(isCreateMode ? "edit" : "preview");
@@ -205,7 +206,7 @@ export default function TaskDetails({
   const formRevisionRef = useRef(task?.revision);
   const lastIncomingVersionRef = useRef<string | undefined>(undefined);
   const editSessionRef = useRef(0);
-  const updateQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const updateQueueRef = useRef<Promise<BrowserTaskDetail> | null>(null);
   const saveInFlightRef = useRef(false);
   const [newVersionAvailable, setNewVersionAvailable] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -301,23 +302,29 @@ export default function TaskDetails({
     setError(null);
   }, []);
 
-  const persistTaskUpdates = async (updates: TaskUpdatePayload): Promise<BrowserTaskDetail> => {
+  const persistTaskUpdates = async (updates: TaskUpdatePayload | { field: TaskMarkdownCheckboxField; index: number; checked: boolean }): Promise<BrowserTaskDetail> => {
     if (!task) throw new Error("No task is open for editing.");
     const identity = recordIdentityRef.current;
     const session = editSessionRef.current;
     const owner = `${identity}\0${session}`;
     setPendingUpdates(current => ({ identity: owner, count: current.identity === owner ? current.count + 1 : 1 }));
-    // Read the revision only after earlier writes have acknowledged their version.
-    const result = updateQueueRef.current.then(async () => {
+    // Chain only acknowledged revisions. A live update must never retarget a queued click.
+    const revision = formRevisionRef.current;
+    const result = Promise.resolve(updateQueueRef.current).then(async (saved) => {
       if (recordIdentityRef.current !== identity || editSessionRef.current !== session) {
         throw new Error("The task editing session ended before this change could be saved.");
       }
-      const request = { ...updates, expectedRevision: formRevisionRef.current };
+      const request = { ...updates, expectedRevision: saved ? saved.revision : revision };
       let updated: BrowserTaskDetail;
       try {
-        updated = await apiClient.updateTask(task.id, request);
+        if ("field" in request) {
+          if (!request.expectedRevision) throw new Error("Reload the task before changing this checkbox.");
+          updated = await apiClient.toggleTaskCheckbox(task.id, { ...request, expectedRevision: request.expectedRevision });
+        } else {
+          updated = await apiClient.updateTask(task.id, request);
+        }
       } catch (error) {
-        if (recordIdentityRef.current !== identity || editSessionRef.current !== session) throw error;
+        if ("field" in request || recordIdentityRef.current !== identity || editSessionRef.current !== session) throw error;
         if (isCompletionConflict(error)) {
           if (!window.confirm(t("taskDetails.confirmIncomplete"))) throw new DOMException("", "AbortError");
           updated = await apiClient.updateTask(task.id, { ...request, force: true });
@@ -337,19 +344,45 @@ export default function TaskDetails({
           task: updated, isCreateMode: false, isDraftMode, availableStatuses,
           defaultDefinitionOfDone, createModeAssignee,
         });
+        if ("field" in updates && modeRef.current !== "edit") {
+          const setters = {
+            description: setDescription,
+            implementationPlan: setPlan,
+            implementationNotes: setNotes,
+            finalSummary: setFinalSummary,
+          };
+          setters[updates.field](updated[updates.field] ?? "");
+        }
         onTaskUpdated?.(updated);
       }
       return updated;
     });
-    updateQueueRef.current = result.then(() => {}, () => {});
+    updateQueueRef.current = result;
     try {
       return await result;
     } catch (error) {
-      if (recordIdentityRef.current === identity && editSessionRef.current === session && isRecordChangedError(error)) setNewVersionAvailable(true);
+      if (recordIdentityRef.current === identity && editSessionRef.current === session && isRecordChangedError(error)) {
+        setNewVersionAvailable(true);
+      }
       throw error;
     } finally {
+      if (updateQueueRef.current === result) updateQueueRef.current = null;
       setPendingUpdates(current => current.identity === owner ? { identity: owner, count: current.count - 1 } : current);
     }
+  };
+
+  const toggleMarkdownFor = (field: TaskMarkdownCheckboxField) => {
+    if (!canEditPreview || !task?.revision || isEditing || isReadOnly) return undefined;
+    if (demoting || refreshing || newVersionAvailable || lifecycleMutating) return undefined;
+    return (index: number, checked: boolean) => {
+      const session = editSessionRef.current;
+      void persistTaskUpdates({ field, index, checked }).then(async () => {
+        if (session === editSessionRef.current) await onSaved?.();
+      }).catch(error => {
+        if (session !== editSessionRef.current || isRecordChangedError(error)) return;
+        setError(error instanceof Error ? error.message : String(error));
+      });
+    };
   };
 
   const baseline = formBaselineRef.current;
@@ -382,6 +415,7 @@ export default function TaskDetails({
 
   useEffect(() => {
     editSessionRef.current += 1;
+    updateQueueRef.current = null;
     activeDemotionRequest.current = null;
     saveInFlightRef.current = false;
     setSaving(false);
@@ -408,7 +442,7 @@ export default function TaskDetails({
       return;
     }
     // While a file is open the page has no Edit button, so E does not edit either.
-    if (mode !== "preview" || viewedFile || isEditableKeyboardTarget(e.target)) {
+    if (mode !== "preview" || viewedFile || hasPendingUpdates || refreshing || isEditableKeyboardTarget(e.target)) {
       return;
     }
     if (e.key.toLowerCase() === "e" && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -715,6 +749,7 @@ export default function TaskDetails({
     if (!task || refreshing) return;
     const isCurrent = captureEditSession();
     const incomingAtStart = lastIncomingVersionRef.current;
+    const wasEditing = modeRef.current === "edit";
     setRefreshing(true);
     setError(null);
     try {
@@ -729,8 +764,10 @@ export default function TaskDetails({
         return;
       }
       resetForm(next, latest.revision);
-      modeRef.current = "edit";
-      setMode("edit");
+      if (wasEditing) {
+        modeRef.current = "edit";
+        setMode("edit");
+      }
       if (onSaved) await onSaved();
     } catch (err) {
       if (isCurrent()) setError(err instanceof Error ? err.message : String(err));
@@ -1156,6 +1193,7 @@ export default function TaskDetails({
         value={description}
         onChange={setDescription}
         isEditing={isEditing}
+        onToggleCheckbox={toggleMarkdownFor("description")}
       />
 
       {hasOpenQuestions && questionsBlock}
@@ -1221,8 +1259,20 @@ export default function TaskDetails({
         </TaskSection>
       )}
 
-      <TaskTextSection field="implementationPlan" value={plan} onChange={setPlan} isEditing={isEditing} />
-      <TaskTextSection field="implementationNotes" value={notes} onChange={setNotes} isEditing={isEditing} />
+      <TaskTextSection
+        field="implementationPlan"
+        value={plan}
+        onChange={setPlan}
+        isEditing={isEditing}
+        onToggleCheckbox={toggleMarkdownFor("implementationPlan")}
+      />
+      <TaskTextSection
+        field="implementationNotes"
+        value={notes}
+        onChange={setNotes}
+        isEditing={isEditing}
+        onToggleCheckbox={toggleMarkdownFor("implementationNotes")}
+      />
 
       {task && (
         <TaskComments
@@ -1248,6 +1298,7 @@ export default function TaskDetails({
         value={finalSummary}
         onChange={setFinalSummary}
         isEditing={isEditing}
+        onToggleCheckbox={toggleMarkdownFor("finalSummary")}
       />
     </fieldset>
   );
@@ -1292,7 +1343,7 @@ export default function TaskDetails({
     <Button
       variant="secondary"
       leadingIcon={<EditPencilIcon />}
-      disabled={demoting}
+      disabled={demoting || hasPendingUpdates || refreshing}
       onClick={() => setMode("edit")}
     >
       {t("common.edit")}
@@ -1338,7 +1389,7 @@ export default function TaskDetails({
         );
       })}
       {demoting && <p role="status" className="text-sm text-ink-2">{t("taskDetails.movingToDrafts")}</p>}
-      {newVersionAvailable && mode === "edit" && (
+      {newVersionAvailable && !isCreateMode && (
         <NewerVersionNotice
           message={t("taskDetails.newerVersion")}
           refreshing={refreshing}

@@ -361,6 +361,27 @@ export function taskRoutes(
 		}
 	}
 
+	async function handleToggleTaskCheckbox(req: Request, taskId: string): Promise<Response> {
+		try {
+			const payload = await req.json();
+			const task = await core.toggleTaskMarkdownCheckbox(taskId, payload);
+			broadcastDataUpdated();
+			return Response.json(await taskDetail(task, isDraftId(taskId)));
+		} catch (error) {
+			if (error instanceof SyntaxError) return Response.json({ error: "Invalid request payload" }, { status: 400 });
+			if (error instanceof RecordChangedError) return recordChangedResponse(error);
+			if (isAmbiguousIdError(error) || isAmbiguousTaskIdError(error) || isTaskLockError(error)) {
+				return Response.json({ error: error.message }, { status: 409 });
+			}
+			if (error instanceof RecordRefusedError) {
+				return Response.json({ error: error.message }, { status: 400 });
+			}
+			const message = formatErrorForWeb(error instanceof Error ? error.message : "Failed to update checkbox");
+			const status = /^(?:Task|Draft) not found:/i.test(message) ? 404 : 400;
+			return Response.json({ error: message }, { status });
+		}
+	}
+
 	async function handleReorderTask(req: Request): Promise<Response> {
 		try {
 			const body = await req.json();
@@ -554,6 +575,9 @@ export function taskRoutes(
 			"/api/tasks/:id": {
 				GET: async (req: Request & { params: { id: string } }) => await handleGetTask(req.params.id),
 				PUT: async (req: Request & { params: { id: string } }) => await handleUpdateTask(req, req.params.id),
+			},
+			"/api/tasks/:id/toggle-checkbox": {
+				POST: (req: Request & { params: { id: string } }) => handleToggleTaskCheckbox(req, req.params.id),
 			},
 			"/api/tasks/:id/promote-answer": {
 				POST: (req: Request & { params: { id: string } }) => handlePromoteTaskAnswer(req, req.params.id),

@@ -39,6 +39,9 @@ test('saved choices respect enabled themes, host defaults and explicit publicati
   expect(paint('/architecture/blueprint/', 'light')).toBe('blueprint')
   expect(paint('/architecture/blueprint/?theme=auto', 'dark')).toBe('light')
   expect(paint('/?embed=devkit&theme=devkit-light', 'midnight')).toBe('midnight')
+  expect(paint('/?embed=devkit&theme=blueprint&hostTheme=devkit-light', 'midnight')).toBe('blueprint')
+  expect(paint('/?embed=devkit&theme=removed&hostTheme=devkit-light', 'midnight')).toBe('midnight')
+  expect(paint('/?embed=devkit&theme=removed&hostTheme=devkit-light')).toBe('devkit-light')
   expect(paint('/?embed=devkit&theme=devkit-light', 'removed')).toBe('devkit-light')
   const storage = { getItem: (key: string) => key === embeddedThemeKey ? 'blueprint' : 'light' }
   expect(savedTheme(storage, themes, true)).toBe('blueprint')

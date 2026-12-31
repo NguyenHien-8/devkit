@@ -184,6 +184,46 @@ describe("Architecture navigation and Groma onboarding states", () => {
 		expect(map.searchParams.get("component")).toBe("storefront-web::wishlist");
 	});
 
+	it("opens an ordered map link with child IDs, source, comparison and presentation intact", async () => {
+		globalThis.fetch = (async () => Response.json({
+			architectureInitialized: true,
+			projectLinks: [
+				{ devkitId: "shop_web", gromaKey: "shop-web" },
+				{ devkitId: "shop-web", gromaKey: "shop-web-2" },
+			],
+		})) as unknown as typeof fetch;
+		await renderWithProviders(
+			<ArchitecturePage />,
+			"light",
+			"/architecture?component=shop_web::cart&relationship=shop_web::cart/shop-web::pay&component=shop-web::pay" +
+				"&file=shop-web/src/A%26B.ts&line=9&tab=how&flow=checkout&flow=shop-web::charge&step=2" +
+				"&tag=web&not=private&tag=api&match=all&view=layers&hide=actor&hud=off&theme=blueprint" +
+				"&revision=next&from=&revisions&embed=other&search=other&project=private&token=secret",
+		);
+		const query = new URL(document.querySelector("iframe")!.src).searchParams;
+		expect(query.getAll("component")).toEqual(["shop-web::cart", "shop-web-2::pay"]);
+		expect(query.getAll("flow")).toEqual(["checkout", "shop-web-2::charge"]);
+		expect(query.getAll("tag")).toEqual(["web", "api"]);
+		expect([...query.keys()].filter(key => key === "relationship" || key === "component")).toEqual([
+			"component", "relationship", "component",
+		]);
+		expect(Object.fromEntries(query)).toMatchObject({
+			relationship: "shop-web::cart/shop-web-2::pay",
+			file: "shop-web-2/src/A&B.ts", line: "9", tab: "how", step: "2",
+			not: "private", match: "all", view: "layers", hide: "actor", hud: "off", theme: "blueprint",
+			revision: "next", from: "", revisions: "", embed: "devkit", search: "devkit",
+		});
+		expect(query.has("token")).toBe(false);
+		expect(query.has("project")).toBe(false);
+	});
+
+	it("refuses an unmapped relationship endpoint even alongside a valid selection", async () => {
+		globalThis.fetch = (async () => Response.json({ architectureInitialized: true })) as unknown as typeof fetch;
+		await renderWithProviders(<ArchitecturePage />, "dark", "/architecture?component=cart&relationship=cart/private::pay");
+		expect(document.querySelector("iframe")).toBeNull();
+		expect(document.querySelector('[role="alert"]')).not.toBeNull();
+	});
+
 	it("opens a referenced flow on the map of the project that owns the task", async () => {
 		globalThis.fetch = (async (input: RequestInfo | URL) => {
 			const { pathname, searchParams } = new URL(String(input), window.location.origin);

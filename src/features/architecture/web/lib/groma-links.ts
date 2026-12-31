@@ -21,25 +21,63 @@ export function flowLink(flowId: string, overviewProject?: string, scopeId?: str
 	return { to: `${scopeId ? projectPageBase(scopeId) : ""}/architecture${search}` };
 }
 
-/** The query parameters that select something on the map: an element of one kind, or a flow. */
-const MAP_SELECTIONS = ["actor", "system", "container", "component", "flow"];
+const MAP_IDS = new Set(["actor", "system", "container", "component", "group", "draft", "flow"]);
+// Task panels, project routing, search and embedding belong to the host.
+const MAP_OPTIONS = new Set([
+	"from",
+	"revision",
+	"revisions",
+	"step",
+	"tab",
+	"line",
+	"tag",
+	"not",
+	"match",
+	"view",
+	"hide",
+	"hud",
+	"theme",
+	"inset",
+]);
 
 /** Only the map receives Groma keys. An unmatched project must not select a different checkout. */
 export function gromaMapSelection(search: string, links: GromaProjectLink[] = []): string | undefined {
 	const params = new URLSearchParams(search);
 	const selection = new URLSearchParams();
-	for (const parameter of MAP_SELECTIONS) {
-		const id = params.get(parameter);
-		if (!id) continue;
+	const projects = new Map(links.map(({ devkitId, gromaKey }) => [devkitId, gromaKey]));
+	function mapId(id: string) {
 		const separator = id.indexOf("::");
-		if (separator < 0) {
-			selection.set(parameter, id);
-			continue;
+		if (separator < 0) return id;
+		const key = projects.get(id.slice(0, separator));
+		return key && key + id.slice(separator);
+	}
+
+	// The last selected element owns the details pane. Preserve order and repeated values.
+	for (const [name, value] of params) {
+		if (MAP_IDS.has(name)) {
+			if (!value) continue;
+			const mapped = mapId(value);
+			if (!mapped) return undefined;
+			selection.append(name, mapped);
+		} else if (name === "relationship") {
+			const [source, target, extra] = value.split("/");
+			if (!source || !target || extra !== undefined) continue;
+			const from = mapId(source);
+			const to = mapId(target);
+			if (!from || !to) return undefined;
+			selection.append(name, `${from}/${to}`);
+		} else if (name === "file") {
+			// Root files can have a directory named after a child. Only translate a qualified component's prefix.
+			const component = params.getAll("component").at(-1);
+			const project = component?.includes("::") ? component.split("::")[0] : undefined;
+			const key = project && projects.get(project);
+			selection.append(
+				name,
+				project && key && value.startsWith(`${project}/`) ? key + value.slice(project.length) : value,
+			);
+		} else if (MAP_OPTIONS.has(name)) {
+			selection.append(name, value);
 		}
-		const projectId = id.slice(0, separator);
-		const link = links.find((item) => item.devkitId === projectId);
-		if (!link) return undefined;
-		selection.set(parameter, link.gromaKey + id.slice(separator));
 	}
 	return selection.toString();
 }

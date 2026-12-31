@@ -226,6 +226,40 @@ afterEach(() => {
 	activeDom = null;
 });
 
+it("queues rapid Markdown checks and sends the acknowledged revision for the next box", async () => {
+	const source = "- [ ] One\n- [ ] Two";
+	const container = await renderTask({...task,description:source},{revision:"first"});
+	const boxes = container.querySelectorAll<HTMLInputElement>("input[data-checkbox-index]");
+	expect(boxes).toHaveLength(2);
+	const originalFetch = globalThis.fetch;
+	const requests:unknown[]=[];
+	const first = Promise.withResolvers<Response>();
+	globalThis.fetch = (async (url, options) => {
+		expect(String(url)).toContain("/tasks/BACK-1/toggle-checkbox");
+		requests.push(JSON.parse(String(options?.body)));
+		if(requests.length===1) return first.promise;
+		return Response.json({...task,description:"- [x] One\n- [x] Two",revision:"third"});
+	}) as typeof fetch;
+	try {
+		await act(async () => {
+			boxes[0]?.click();
+			boxes[1]?.click();
+		});
+		expect(requests).toHaveLength(1);
+		await act(async () => {
+			first.resolve(Response.json({...task,description:"- [x] One\n- [ ] Two",revision:"second"}));
+			await Bun.sleep(0);
+		});
+		expect(requests).toEqual([
+			{field:"description",index:0,checked:true,expectedRevision:"first"},
+			{field:"description",index:1,checked:true,expectedRevision:"second"},
+		]);
+		expect(container.querySelectorAll("input[data-checkbox-index]:checked")).toHaveLength(2);
+	} finally {
+		globalThis.fetch=originalFetch;
+	}
+});
+
 it("restores the displayed status when completion is declined and forces only a confirmed change", async () => {
 	const container = await renderTask(task, { revision: "initial" });
 	const status = findCombobox(container, "Task status");

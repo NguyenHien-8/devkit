@@ -37,7 +37,9 @@ groma:
       symbol: RepositoryRoots
     - scanner: typescript
       file: src/infrastructure/storage/write-record.ts
-  technology: Node fs, proper-lockfile
+    - scanner: typescript
+      file: shared/file-lock.ts
+  technology: Node fs, AsyncLocalStorage
   color: yellow
   icon: storage
 description: Reads and writes the devkit folder, with file locks

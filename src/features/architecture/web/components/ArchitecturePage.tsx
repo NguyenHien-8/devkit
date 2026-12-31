@@ -174,7 +174,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 		const params = new URLSearchParams({
 			embed: "devkit",
 			...(canSearch && { search: "devkit" }),
-			theme: gromaThemeId(initialThemeRef.current),
+			[new URLSearchParams(mapSelection).has("theme") ? "hostTheme" : "theme"]: gromaThemeId(initialThemeRef.current),
 		});
 		return `${path}?${params}${mapSelection ? `&${mapSelection}` : ""}`;
 	}, [snapshot, mountKey, setupStarted, mapSelection, canSearch]);
@@ -188,11 +188,8 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	}, [theme]);
 
 	useEffect(() => {
-		if (!shouldShowIframe) {
-			initialThemeRef.current = theme;
-			return;
-		}
-		syncIframeTheme();
+		initialThemeRef.current = theme;
+		if (shouldShowIframe) syncIframeTheme();
 	}, [shouldShowIframe, syncIframeTheme, theme]);
 
 	useEffect(() => {
@@ -277,9 +274,10 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 					const devkitPublishedWork = architectureSnapshot({ tasks: snapshot.tasks, config: snapshot.config });
 					currentTarget.contentWindow?.postMessage({ devkitPublishedWork }, window.location.origin);
 				}
- const dock = currentTarget.contentDocument?.getElementById("details-dock") ?? null;
+				const dock = currentTarget.contentDocument?.getElementById("details-dock") ?? null;
 				setLoadedFrame({ src: iframeSrc, dock });
-				syncIframeTheme();
+				// A shared map theme wins on entry. A sidebar change during loading still reaches the frame.
+				if (new URL(currentTarget.src).searchParams.get("hostTheme") !== gromaThemeId(theme)) syncIframeTheme();
 			}}
 			className="architecture-map block h-full w-full border-0"
 		/>

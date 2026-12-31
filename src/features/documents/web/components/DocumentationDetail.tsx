@@ -64,12 +64,12 @@ export default function DocumentationDetail(props: DocumentationDetailProps) {
 	const { id = "" } = useParams();
 	const [params] = useSearchParams();
 	const path = id === "file" ? params.get("path") : null;
-	const { canWrite } = useBrowserAccess();
+	const { canWrite, projectId, workspaceRecords } = useBrowserAccess();
 	const { t } = useI18n();
 	const creating = id === "new";
 	const identity = path === null ? (documentIdKey(id) ?? "") : isDocumentFileSelector(path) ? path : "";
 	const kind = path === null ? "managed" : "file";
-	const sessionKey = creating ? "create" : `${kind}:${identity}`;
+	const sessionKey = JSON.stringify([projectId, workspaceRecords, kind, identity, creating]);
 	const [loaded, setLoaded] = useState<DocumentWithDetail | null>(null);
 	const [reloadCounter, setReloadCounter] = useState(0);
 	const record = identity && loaded && matchesDocument(loaded, identity, kind) ? loaded : null;
@@ -158,6 +158,7 @@ function DocumentSession({
 	const writing = useRef(false);
 	const mounted = useRef(false);
 	const latestRead = useRef(0);
+	const checkboxQueue = useRef<Promise<string | undefined> | null>(null);
 	const [saveError, setSaveError] = useState("");
 	const [savedTitle, setSavedTitle] = useState("");
 	const editor = useOpenInEditor(identity);
@@ -294,6 +295,36 @@ function DocumentSession({
 			writing.current = false;
 			if (mounted.current) setBusy(false);
 		}
+	}
+
+	// The session is keyed by project and document. Each click depends on the previous
+	// acknowledgement, so a conflict cancels all clicks made against the old preview.
+	function toggleCheckbox(index: number, checked: boolean) {
+		if (!writable || !record?.revision || editing || record.archived || writing.current) return;
+		const previous = checkboxQueue.current ?? Promise.resolve(record.revision);
+		setSaveError("");
+		setBusy(true);
+		const next = previous.then(async (expectedRevision) => {
+			if (!mounted.current || !expectedRevision) return;
+			const updated = await apiClient.toggleDocCheckbox(identity, { index, checked, expectedRevision }, kind);
+			if (!mounted.current) return;
+			latestRead.current++;
+			onLoaded(updated);
+			setReadError(null);
+			return updated.revision;
+		});
+		checkboxQueue.current = next;
+		void next.then(async () => {
+			if (mounted.current && checkboxQueue.current === next) await onRefreshData();
+		}).catch(error => {
+			if (!mounted.current || checkboxQueue.current !== next) return;
+			if (isRecordChangedError(error)) setRetry((count) => count + 1);
+			setSaveError(error instanceof Error ? error.message : String(error));
+		}).finally(() => {
+			if (checkboxQueue.current !== next) return;
+			checkboxQueue.current = null;
+			if (mounted.current) setBusy(false);
+		});
 	}
 
 	function saveText() {
@@ -587,7 +618,12 @@ function DocumentSession({
 			) : (
 				<div className="record-markdown task-markdown" data-color-mode={theme} data-record-prose>
 					{content.trim() ? (
-						<MermaidMarkdown source={content} theme={theme} omitLeadingTitle={title} />
+						<MermaidMarkdown
+							source={content}
+							theme={theme}
+							omitLeadingTitle={title}
+							onToggleCheckbox={writable && record?.revision && !editing && !record.archived && !archive.isArchiving ? toggleCheckbox : undefined}
+						/>
 					) : (
 						<p className="text-ink-3">{t("docs.noContentYet")}</p>
 					)}

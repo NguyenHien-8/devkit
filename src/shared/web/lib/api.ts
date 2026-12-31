@@ -70,6 +70,7 @@ import type {
 } from "../../../features/tasks/types/tasks.ts";
 import type { WorkspaceProjectCounts, WorkspaceProjectData } from "../../../features/workspaces/services/workspace.ts";
 import { projectPageBase } from "../../../features/workspaces/web/lib/workspace.ts";
+import type { MarkdownCheckboxUpdate, TaskMarkdownCheckboxUpdate } from "../../../infrastructure/markdown/task-list.ts";
 import { DEFAULT_DECISION_STATUSES } from "../../constants/index.ts";
 import { isAmbiguousIdError, RecordRefusedError } from "../../entity-id.ts";
 import { overviewTaskCounts } from "../../terminal-status.ts";
@@ -550,6 +551,10 @@ export class ApiClient {
 		return this.fetchJson<BrowserTaskDetail>(url, request);
 	}
 
+	async toggleTaskCheckbox(id: string, payload: TaskMarkdownCheckboxUpdate): Promise<BrowserTaskDetail> {
+		return this.postJsonOnce(`${API_BASE}/tasks/${encodeURIComponent(id)}/toggle-checkbox`, payload);
+	}
+
 	async reorderTask(payload: ReorderTaskPayload): Promise<{ success: boolean; task: Task; changedTasks: Task[] }> {
 		return this.fetchJson<{ success: boolean; task: Task; changedTasks: Task[] }>(`${API_BASE}/tasks/reorder`, {
 			method: "POST",
@@ -768,6 +773,14 @@ export class ApiClient {
 			"Failed to update document",
 		);
 		return response.json();
+	}
+
+	async toggleDocCheckbox(
+		selector: string,
+		payload: MarkdownCheckboxUpdate,
+		kind: DocumentSelectorKind = "managed",
+	): Promise<Document> {
+		return this.postJsonOnce(documentEndpoint(selector, kind, "/toggle-checkbox"), payload);
 	}
 
 	async createDoc(input: DocumentCreateInput): Promise<Document> {

@@ -3,7 +3,6 @@ import { lstatSync } from "node:fs";
 import { mkdir, readdir, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { hasArchitecture } from "@devkit/architecture/references";
-import lockfile from "proper-lockfile";
 import {
 	assertOutsideGit,
 	directory,
@@ -14,6 +13,7 @@ import {
 	sourceMarker,
 	workspaceMarker,
 } from "../../../../shared/external-storage.ts";
+import { assertActiveLocksHeld, withFileLock } from "../../../../shared/file-lock.ts";
 import { localGit } from "../../../../shared/git.ts";
 import { Core } from "../../../app/devkit.ts";
 import { initializeProject } from "../../../app/init.ts";
@@ -148,6 +148,7 @@ async function register(root: string, choices: Selection[]) {
 			await initializeArchitectureHub(root);
 		}
 		await atomicFile(join(stage, sourceMarker), JSON.stringify(binding, null, 2));
+		assertActiveLocksHeld();
 		await rename(stage, data);
 		projects.push("./projects/" + id);
 		ids.push(id);
@@ -170,19 +171,18 @@ export async function createExternal(destination: string, name: string, choices:
 	const failed = (await readWorkspaceProjects(stage)).find((entry) => entry.error);
 	if (failed) throw new Error(failed.error);
 	if (exists(target)) throw new Error("Workspace destination is in use.");
+	assertActiveLocksHeld();
 	await rename(stage, target);
 	return ids;
 }
 
 export async function editWorkspace<T>(root: string, action: () => Promise<T>) {
 	if (!externalWorkspace(root)) throw new Error("Open an external DevKit workspace first.");
-	const release = await lockfile.lock(join(root, workspaceMarker));
-	try {
+	const marker = join(root, workspaceMarker);
+	return withFileLock(`${marker}.lock`, { requireTarget: marker }, async () => {
 		await readWorkspaceProjects(root);
-		return await action();
-	} finally {
-		await release();
-	}
+		return action();
+	});
 }
 
 export function registerProject(root: string, selection: Selection) {
@@ -252,6 +252,7 @@ export function restoreLocal(root: string, id: string, destination: string, appl
 			await copyVerified(project.path, stage);
 			if (digest !== (await inventory(stage, paths)) || exists(target))
 				throw new Error("Transfer changed. Review the destination and retry.");
+			assertActiveLocksHeld();
 			await rename(stage, target);
 		}
 		return { paths, digest, target, applied: apply };

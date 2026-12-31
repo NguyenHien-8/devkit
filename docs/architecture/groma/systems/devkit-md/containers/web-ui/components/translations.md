@@ -49,9 +49,12 @@ groma:
     - scanner: typescript
       file: src/shared/web/i18n/locales/vi.ts
       symbol: vi
+    - scanner: typescript
+      file: src/shared/web/i18n/locales/tr.ts
+      symbol: tr
   color: pink
   icon: translate
 description: Interface languages and English fallback
 ---
 
-Pages ask for text by key. The browser language applies until a person chooses a language in the sidebar or Settings. Vietnamese covers Projects, navigation and initialization. Other pages use English where a translation is unavailable. User content stays unchanged.
+Pages ask for text by key. The browser language applies until a person chooses a language in the sidebar or Settings. Turkish includes the Markdown editor toolbar. Vietnamese covers Projects, navigation and initialization. Other pages use English where a translation is unavailable. User content stays unchanged.

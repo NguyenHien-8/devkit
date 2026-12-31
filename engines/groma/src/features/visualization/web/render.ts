@@ -68,12 +68,14 @@ const preferences = {
 }
 const preferred = () => savedTheme(preferences, boot.themes, embedded)
 const saved = preferred()
+// A shared link supplies its own theme. Otherwise the host sends its scheme as the theme fallback.
+const hostTheme = embedded ? new URLSearchParams(location.search).get('hostTheme') : null
+const fallback = boot.themes.find(theme => theme.id === hostTheme) ?? defaultTheme(boot.themes)
 const opened = readView(
-  initialUrl, world, work.items, boot.revisions, saved ?? defaultTheme(boot.themes).id,
+  initialUrl, world, work.items, boot.revisions, saved ?? fallback.id,
   boot.comparison, readSavedMapControls(preferences), boot.themes,
 )
-// A host's light/dark query supplies a fallback. An explicit map choice survives navigation.
-if (embedded) opened.theme = saved ?? opened.theme
+if (embedded && hostTheme === null && saved) opened.theme = saved
 saveMapControls(opened, preferences)
 const changes = createComparisonControl(document.body, select, () => { repaintScene(false); paintViewState() })
 changes.update(world, boot.comparison, boot.revision?.id, undefined)

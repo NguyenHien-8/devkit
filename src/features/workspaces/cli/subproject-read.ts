@@ -1,4 +1,5 @@
 import type { OptionValues } from "commander";
+import { exitIfTerminated } from "../../../app/cli/cli-parent.ts";
 import {
 	decisionListJson,
 	decisionSearchJson,
@@ -121,7 +122,7 @@ async function watchWorkspaceTasks(
 			return formatWorkspaceTasksPlain(collected, listWindow);
 		},
 	);
-	if (process.exitCode === 130 || process.exitCode === 143) process.exit(process.exitCode);
+	exitIfTerminated();
 }
 
 /**
