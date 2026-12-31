@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Check } from "../../code-quality/domain/reports.ts";
+import type { ProfileSelection } from "../../code-quality/services/profiles.ts";
 
 export const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export const digestPattern = /^[a-f0-9]{64}$/;
@@ -38,6 +39,13 @@ export type Measurement = {
 	verified: boolean;
 	portable: boolean;
 	inputs?: string;
+	project?: string;
+	selection?: ProfileSelection;
+	files?: string[];
+	fileDigest?: string;
+	limitations?: string[];
+	// The observed checkout and Task basis stay attached to the result across saves.
+	basis?: { git: string; source: string; task: string; scope: string };
 	version?: string;
 	durationMs?: number;
 	reason?: string;
@@ -66,6 +74,7 @@ export type State = {
 	related?: { key: string; revision: string; head: string; fingerprint: string }[];
 	references: { path: string; digest: string }[];
 	review?: string;
+	scopeChange?: string;
 	closed: boolean;
 };
 export function referencePath(path: string) {
@@ -101,6 +110,7 @@ export function validate(state: State) {
 		if (state.git.head !== null && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(state.git.head))
 			throw new Error("Invalid Git state.");
 	}
+	if (state.scopeChange !== undefined) brief(state.scopeChange);
 	if (state.review !== undefined) brief(state.review);
 	if (
 		!Array.isArray(state.checks) ||
@@ -144,6 +154,31 @@ export function validate(state: State) {
 			typeof check.portable !== "boolean"
 		)
 			throw new Error("Invalid measurement.");
+		for (const value of [check.inputs, check.project, check.selection?.digest, check.fileDigest])
+			if (value !== undefined && !digestPattern.test(value)) throw new Error("Invalid fingerprint.");
+		if (
+			check.basis &&
+			![check.basis.git, check.basis.source, check.basis.task, check.basis.scope].every((v) => digestPattern.test(v))
+		)
+			throw new Error("Invalid measurement basis.");
+		if (check.reason !== undefined) label(check.reason);
+		if (check.version !== undefined) brief(check.version);
+		for (const value of check.limitations ?? []) label(value);
+		for (const file of check.files ?? []) referencePath(file);
+		if (check.selection) {
+			if (!check.profile || !digestPattern.test(check.selection.digest) || !check.selection.passes.length)
+				throw new Error("Invalid selection.");
+			for (const executable of check.selection.executables) {
+				referencePath(executable.path);
+				if (typeof executable.bundle !== "boolean") throw new Error("Invalid executable reference.");
+			}
+			for (const pass of check.selection.passes) {
+				label(pass.name);
+				if (!pass.files.length) throw new Error("Empty selection.");
+				for (const path of pass.files) referencePath(path);
+				for (const flag of pass.flags) if (!/^--[\w-]+(?:=\d+)?$/.test(flag)) throw new Error("Invalid flag.");
+			}
+		}
 		if (check.file !== undefined) referencePath(check.file);
 		if (check.profile !== undefined) label(check.profile);
 	}

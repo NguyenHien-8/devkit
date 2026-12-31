@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
 import { lstat, readlink, realpath } from "node:fs/promises";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import {
 	directory,
 	directoryIdentity,
@@ -16,7 +16,7 @@ import { assertActiveDataRoot } from "../../../infrastructure/storage/find-devki
 import { isWithin } from "../../../shared/path-within.ts";
 import type { Check } from "../domain/reports.ts";
 import { execute } from "./execute.ts";
-import type { Invocation } from "./profiles.ts";
+import { type Invocation, type ProfileSelection, profileSelection, testExecutable } from "./profiles.ts";
 
 export async function qualitySource(core: Core) {
 	const data = core.fs.rootDir;
@@ -34,6 +34,18 @@ export async function qualitySource(core: Core) {
 
 // Fingerprint dirty bytes too: two edits to an already-modified file have identical Git status.
 export async function revision(root: string, signal: AbortSignal = new AbortController().signal) {
+	return checkoutState(root, signal);
+}
+
+// Used only to compare the rest of a checkout after updating the authoritative Task.
+// Full revision and reuse eligibility always come from the unfiltered check.
+export async function revisionOutsideTask(root: string, taskFile: string, signal = new AbortController().signal) {
+	if (!isWithin(root, taskFile)) return revision(root, signal);
+	return checkoutState(root, signal, relative(root, taskFile).split(sep).join("/"));
+}
+
+async function checkoutState(root: string, signal: AbortSignal, taskPath?: string) {
+	const paths = taskPath ? [".", ":(exclude,literal)" + taskPath] : ["."];
 	if (process.env.GIT_DIR || process.env.GIT_WORK_TREE || process.env.GIT_INDEX_FILE)
 		throw new Error("Clear Git checkout overrides before running checks.");
 	let parent = root;
@@ -59,7 +71,7 @@ export async function revision(root: string, signal: AbortSignal = new AbortCont
 		"--untracked-files=all",
 		"--ignore-submodules=none",
 		"--",
-		".",
+		...paths,
 	);
 	// -v lowercases assume-unchanged entries, -f lowercases fsmonitor-valid
 	// entries, and S marks skip-worktree. Read their bytes without mutating the index.
@@ -93,7 +105,7 @@ export async function revision(root: string, signal: AbortSignal = new AbortCont
 				"--no-renames",
 				"-z",
 				"--",
-				".",
+				...paths,
 			),
 		);
 	for (const path of new Set([
@@ -145,14 +157,15 @@ export async function inputs(
 	root: string,
 	bin: string,
 	file?: string,
-	plan?: Invocation[],
+	plan?: Invocation[] | ProfileSelection,
 	check: Check = "test",
 	signal?: AbortSignal,
 ) {
 	const hash = createHash("sha256");
 	const seen = new Set<string>();
 	const reasons = new Set<string>();
-	hash.update(JSON.stringify([check, process.platform, process.arch, plan]));
+	const selection = Array.isArray(plan) ? profileSelection(plan) : plan;
+	hash.update(JSON.stringify([check, process.platform, process.arch, selection?.digest, selection?.passes]));
 	async function include(path: string, external = false) {
 		signal?.throwIfAborted();
 		const absolute = resolve(root, path);
@@ -194,7 +207,7 @@ export async function inputs(
 	];
 	if (check === "test") {
 		if (file) paths.push(file);
-		for (const pass of plan ?? []) paths.push(...pass.args.filter((arg) => arg.startsWith("./")));
+		for (const pass of selection?.passes ?? []) paths.push(...pass.files.map((path) => "./" + path));
 	}
 	for (const path of paths) await include(path);
 	if (check !== "biome") {
@@ -209,12 +222,22 @@ export async function inputs(
 			hash.update(JSON.stringify([key, value]));
 		}
 		// Only the launching environment can name a trusted executable outside the checkout.
-		for (const env of [process.env, ...(plan ?? []).map((pass) => pass.env ?? {})]) {
+		for (const env of [process.env, ...(Array.isArray(plan) ? plan : []).map((pass) => pass.env ?? {})]) {
 			for (const [key, value] of Object.entries(env)) {
-				if (!value || !/(?:^|_)TEST_(?:BINARY|CLI(?:_BUNDLE|_PATH|_RUNTIME)?|EXECUTABLE)$/i.test(key)) continue;
+				if (!value || !testExecutable.test(key)) continue;
 				const path = env === process.env && !/[\\/]/.test(value) ? (Bun.which(value, { cwd: root }) ?? value) : value;
-				if (!(await include(path, env === process.env))) reasons.add("unresolved-executable");
-				if (/_BUNDLE$/i.test(key)) reasons.add("bundle-assets");
+				const bundle = /_BUNDLE$/i.test(key);
+				const physical = await include(path, env === process.env);
+				if (!physical) reasons.add("unresolved-executable");
+				else if (env !== process.env)
+					selection?.executables.push({ path: relative(root, resolve(root, path)).split(sep).join("/"), bundle });
+				if (bundle) reasons.add("bundle-assets");
+			}
+		}
+		if (plan && !Array.isArray(plan)) {
+			for (const executable of plan.executables) {
+				if (!(await include(executable.path))) reasons.add("unresolved-executable");
+				if (executable.bundle) reasons.add("bundle-assets");
 			}
 		}
 	}
@@ -298,5 +321,5 @@ export async function inputs(
 		}
 	}
 	if (check === "types") reasons.add("project-script");
-	return { fingerprint: hash.digest("hex"), limitations: [...reasons].sort() };
+	return { fingerprint: hash.digest("hex"), limitations: [...reasons].sort(), selection };
 }

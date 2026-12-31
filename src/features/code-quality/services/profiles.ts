@@ -1,7 +1,24 @@
+import { createHash } from "node:crypto";
 import { isAbsolute, relative, sep } from "node:path";
 import type { Core } from "../../../app/devkit.ts";
 
 export type Invocation = { name: string; args: string[]; env?: Record<string, string | null> };
+
+export const testExecutable = /(?:^|_)TEST_(?:BINARY|CLI(?:_BUNDLE|_PATH|_RUNTIME)?|EXECUTABLE)$/i;
+
+// Only resolved project-relative executable references may accompany the opaque plan identity.
+export function profileSelection(plan: Invocation[]) {
+	return {
+		executables: [] as { path: string; bundle: boolean }[],
+		digest: createHash("sha256").update(JSON.stringify(plan)).digest("hex"),
+		passes: plan.map(({ name, args }) => ({
+			name,
+			files: args.filter((arg) => arg.startsWith("./")).map((arg) => arg.slice(2)),
+			flags: args.slice(2).filter((arg) => !arg.startsWith("./")),
+		})),
+	};
+}
+export type ProfileSelection = ReturnType<typeof profileSelection>;
 
 export async function testPlan(core: Core, root: string, text: string) {
 	const plan: unknown = JSON.parse(text);

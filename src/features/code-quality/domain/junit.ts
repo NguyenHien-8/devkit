@@ -99,4 +99,5 @@ export function validateJUnit(
 		totals.skipped - todo !== summary.skipped
 	)
 		invalid();
+	return [...seen];
 }

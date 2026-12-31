@@ -278,3 +278,185 @@ it("checks linked repository state only with current explicit access", async () 
 	await writeFile(join(other, "changed"), "modified");
 	expect(await continuity(owner, "resume", id, access)).toMatchObject({ drift: ["related"] });
 });
+
+async function snapshot() {
+	const { disk } = await context(core, "codex", store);
+	const saved = disk.load(task);
+	if (!saved) throw new Error("No state");
+	return { disk, ...saved };
+}
+async function commitFixture() {
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c user.name=Test -c user.email=test@example.org commit -qm fixture`.cwd(root).quiet();
+}
+const passingTest = 'import { test, expect } from "bun:test"; test("sample",()=>expect(true).toBe(true));';
+
+it("recovers a damaged completion over a stopped running snapshot with explicit confirmation", async () => {
+	const id = await save();
+	const { disk, state } = await snapshot();
+	const running = await disk.publish(
+		{
+			...state,
+			parent: id,
+			checks: [{ name: "build", check: "build", status: "running", verified: false, portable: false }],
+		},
+		id,
+	);
+	const end = await disk.publish({ ...state, parent: running }, running);
+	await writeFile(join(disk.folder, end + ".json"), "bad");
+	const recovery = { expected: running, recoverPrevious: true };
+	await expect(save(recovery)).rejects.toThrow("confirm-stopped");
+	await save({ ...recovery, confirmStopped: true });
+	expect(await call("resume")).toMatchObject({ ready: false, results: [{ status: "interrupted" }] });
+});
+
+it("cancels and drains a managed child on lock loss and fences overlapping recovery", async () => {
+	await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { build: "bun work.ts" } }));
+	await writeFile(join(root, "work.ts"), 'await Bun.write("child.pid",String(process.pid));await Bun.sleep(30000);');
+	const expected = await save();
+	const { disk } = await snapshot();
+	const control = new AbortController();
+	const operation = continuity(
+		core,
+		"run",
+		task,
+		{ ...options(), expected, check: "build", allowExecution: true },
+		control.signal,
+	).then(
+		() => "unexpected success",
+		(error) => error.code,
+	);
+	try {
+		const pidFile = Bun.file(join(root, "child.pid"));
+		const start = Date.now();
+		while (!(await pidFile.exists()) && Date.now() - start < 4000) await Bun.sleep(20);
+		const pid = Number(await pidFile.text());
+		if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error("Invalid live child PID");
+		const running = disk.load(task)?.id;
+		await rm(join(disk.folder, disk.taskKey(task) + ".run.lock"), { recursive: true });
+		const takeover = save({ expected: running, confirmStopped: true }).then(
+			() => true,
+			() => false,
+		);
+		expect(await operation).toBe("ECOMPROMISED");
+		expect(() => process.kill(pid, 0)).toThrow();
+		expect(await takeover).toBe(false);
+		expect(await call("resume")).toMatchObject({ id: running, operation: "interrupted", ready: false });
+	} finally {
+		control.abort();
+		await operation;
+	}
+});
+
+it("retires missing pins and optional checks explicitly without discarding required gates or history", async () => {
+	await writeFile(join(root, "old.ts"), "before");
+	const id = await save({ input: ["old.ts"], require: ["gate"] });
+	const { disk, state } = await snapshot();
+	const failed = { check: "test", status: "failed", portable: false, verified: false } as const;
+	const expected = await disk.publish(
+		{
+			...state,
+			parent: id,
+			checks: [
+				{ ...failed, name: "old" },
+				{ ...failed, name: "gate", file: "old.test.ts" },
+			],
+		},
+		id,
+	);
+	await rm(join(root, "old.ts"));
+	await writeFile(join(root, "new.ts"), "current");
+	const args = { expected, acceptDrift: true, retireInput: ["old.ts"], input: ["new.ts"], retireCheck: ["old"] };
+	await expect(save(args)).rejects.toThrow("scope-change");
+	const authorized = { ...args, scopeChange: "Replaced the obsolete unit fixture" };
+	await expect(save({ ...authorized, retireCheck: ["gate"] })).rejects.toThrow("required");
+	await expect(save({ ...authorized, retireInput: ["unknown"] })).rejects.toThrow();
+	const updated = await save(authorized);
+	expect(await call("resume")).toMatchObject({ pinned: ["new.ts"], unresolved: ["gate"], results: [{ name: "gate" }] });
+	expect(disk.load(task, true)?.id).toBe(expected);
+	await expect(call("review", { expected: updated, review: "No waiver" })).rejects.toThrow();
+	await writeFile(join(root, "new.test.ts"), passingTest);
+	await commitFixture();
+	const next = await save({ expected: updated, acceptDrift: true });
+	const selection = { expected: next, name: "gate", check: "test", file: "new.test.ts", allowExecution: true } as const;
+	await expect(call("run", selection)).rejects.toThrow();
+	await call("run", { ...selection, scopeChange: "Replace test file for the same gate" });
+	expect(await call("resume")).toMatchObject({ ready: true, unresolved: [], results: [{ file: "new.test.ts" }] });
+});
+
+it("rechecks the actual ignored profile selection without running discovery or recording secrets", async () => {
+	const file = "hidden.test.ts";
+	const marker = join(base, "discovery");
+	const secret = "TEST_PASSWORD_DO_NOT_PERSIST";
+	await writeFile(join(root, ".gitignore"), file + "\nrunner.js\n");
+	await writeFile(join(root, "runner.js"), "initial");
+	await writeFile(join(root, file), passingTest);
+	await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { "quality:plan:small": "bun plan.ts" } }));
+	await writeFile(
+		join(root, "plan.ts"),
+		'import {appendFileSync} from "node:fs";appendFileSync(' +
+			JSON.stringify(marker) +
+			',"x");console.log(JSON.stringify(' +
+			JSON.stringify([
+				{ name: "unit", files: [file], args: ["--isolate"], env: { TEST_PASSWORD: secret, TEST_BINARY: "runner.js" } },
+			]) +
+			"));",
+	);
+	await commitFixture();
+	const expected = await save({ require: ["test"] });
+	const run = await call("run", { check: "test", profile: "small", allowExecution: true, expected });
+	expect(run).toMatchObject({ outcome: "passed" });
+	const { state } = await snapshot();
+	expect(state.checks[0]?.inputs).toMatch(/^[0-9a-f]{64}$/);
+	expect(JSON.stringify(state)).not.toContain(secret);
+	expect(await call("resume")).toMatchObject({ ready: true, verified: false });
+	await writeFile(join(root, "runner.js"), "edited");
+	expect(await call("resume")).toMatchObject({ drift: [], results: [{ status: "stale" }] });
+	await writeFile(join(root, "runner.js"), "initial");
+	await writeFile(join(root, file), passingTest + "\n// edited");
+	expect(await call("resume")).toMatchObject({ drift: [], results: [{ status: "stale" }], ready: false });
+	expect(state.checks[0]).toMatchObject({
+		portable: false,
+		limitations: expect.arrayContaining(["ignored-paths"]),
+		selection: { passes: [{ name: "unit", files: [file] }] },
+	});
+	expect(await readFile(marker, "utf8")).toBe("x");
+});
+
+it("invalidates edits to freeform Task requirements outside progress sections", async () => {
+	const file = "gate.test.ts";
+	await writeFile(join(root, file), passingTest);
+	await commitFixture();
+	const expected = await save();
+	await call("run", { check: "test", file, expected, allowExecution: true });
+	const filePath = (await core.fs.loadTask(task))?.filePath;
+	if (!filePath) throw new Error("Missing Task");
+	await writeFile(filePath, (await readFile(filePath, "utf8")) + "\n## Constraints\nAlso verify the ARM build.\n");
+	expect(await call("resume")).toMatchObject({ drift: ["git", "task"], results: [{ status: "stale" }] });
+});
+
+it("keeps a focused check reviewable across notes only but invalidates other source edits", async () => {
+	const file = "math.test.ts";
+	await writeFile(join(root, file), passingTest);
+	await commitFixture();
+	const expected = await save({ require: ["test"] });
+	await call("run", { check: "test", file, expected, allowExecution: true });
+	const { id } = await snapshot();
+	await core.updateTaskFromInput(task, { implementationNotes: "Verified fixture" }, false);
+	expect(await call("resume")).toMatchObject({
+		drift: ["git", "task"],
+		verified: false,
+		results: [{ status: "review-required" }],
+	});
+	const current = await save({ expected: id, acceptDrift: true });
+	expect(await call("verify")).toMatchObject({
+		ready: true,
+		verified: false,
+		results: [{ status: "review-required" }],
+	});
+	await expect(call("review", { expected: current, review: "new session" })).rejects.toThrow("same-session");
+	await call("review", { expected: current, review: "No Task inputs", sameSession: true });
+	await writeFile(join(root, "other.ts"), "changed");
+	expect(await call("resume")).toMatchObject({ results: [{ status: "stale" }], verified: false });
+});

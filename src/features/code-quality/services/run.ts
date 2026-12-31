@@ -117,13 +117,14 @@ export async function collectResult(
 		}
 		errors.push(budget.exceeded ? name + " exceeds output limit." : "Cannot read " + name + " as UTF-8.");
 	}
+	let tested: string[] | undefined;
 	let lcov: string | undefined;
 	let evidence: ReturnType<typeof coverageReport> | undefined;
 	if (check === "test") {
 		raw.junit = await read("junit.xml");
 		if (raw.junit !== undefined && terminal.fileCount !== undefined) {
 			try {
-				validateJUnit(raw.junit, root, files, terminal.summary, terminal.fileCount);
+				tested = validateJUnit(raw.junit, root, files, terminal.summary, terminal.fileCount);
 			} catch {
 				errors.push("Invalid or inconsistent JUnit report.");
 			}
@@ -150,6 +151,7 @@ export async function collectResult(
 	if (errors.length) raw.reportErrors = errors;
 	return {
 		lines,
+		tested,
 		result: {
 			raw,
 			findings,
@@ -180,7 +182,7 @@ async function invoke(
 		}
 		const raw = await execute(root, args, signal, pass.env, budget);
 		const durationMs = Math.round(performance.now() - started);
-		const { lines, result } = await collectResult(
+		const { lines, result, tested } = await collectResult(
 			check,
 			raw,
 			root,
@@ -189,7 +191,7 @@ async function invoke(
 			coverage,
 			budget,
 		);
-		return { lines, result: { name: pass.name, durationMs, ...result } };
+		return { lines, tested, result: { name: pass.name, durationMs, ...result } };
 	} finally {
 		if (folder) await rm(folder, { recursive: true, force: true });
 	}
@@ -234,6 +236,7 @@ async function checkProject(
 	let version: string | null = null;
 	let probe: Output | undefined;
 	let plan: Output | undefined;
+	let selection: Invocation[] | undefined;
 	const runs: Awaited<ReturnType<typeof invoke>>[] = [];
 	const finish = (outcome: Status, detail?: string) => {
 		const status: Status = deadline.aborted || budget.exceeded ? "error" : signal.aborted ? "cancelled" : outcome;
@@ -268,7 +271,14 @@ async function checkProject(
 			tool: check === "biome" ? "biome" : "bun",
 			version,
 			revision: before,
-			scope: { project, file, profile, coverage: Boolean(coverage) },
+			scope: {
+				project,
+				file,
+				profile,
+				coverage: Boolean(coverage),
+				selection: observed?.selection,
+				files: profile ? undefined : runs[0]?.tested,
+			},
 			status,
 			reason,
 			evidence,
@@ -308,7 +318,6 @@ async function checkProject(
 				return finish("invalid-report", "Invalid or out-of-scope test profile.");
 			}
 		}
-		let selection: Invocation[] | undefined;
 		async function unchanged(bin: string) {
 			const after = await qualitySource(core);
 			return (

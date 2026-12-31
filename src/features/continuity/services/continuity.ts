@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { isFileLockHeld, withFileLock } from "../../../../shared/file-lock.ts";
+import { assertActiveLocksHeld, isFileLockHeld, ownsFileLock, withFileLock } from "../../../../shared/file-lock.ts";
 import type { Core } from "../../../app/devkit.ts";
 import {
 	brief,
@@ -37,6 +37,10 @@ export type Options = Partial<Progress> & {
 	recoverPrevious?: boolean;
 	confirmStopped?: boolean;
 	require?: string[];
+	retireInput?: string[];
+	retireCheck?: string[];
+	scopeChange?: string;
+	sameSession?: boolean;
 	input?: string[];
 	related?: string[];
 	replaceBinding?: string;
@@ -73,17 +77,39 @@ function runLock(c: Context, id: string) {
 	return join(c.disk.folder, c.disk.taskKey(id) + ".run.lock");
 }
 
-async function inspect(c: Context, state: State, related?: string[]) {
+// If either directory is removed, the other still excludes takeover while the
+// supervisor drains. withFileLock rejects immediately on a compromised heartbeat.
+async function exclusive<T>(c: Context, id: string, fn: (lost: AbortSignal) => Promise<T>) {
+	const lost = new AbortController();
+	async function hold(path: string, work: () => Promise<T>) {
+		let pending: Promise<T> | undefined;
+		try {
+			return await withFileLock(path, { retries: 0, onCompromised: () => lost.abort() }, () => {
+				assertActiveLocksHeld();
+				pending = work();
+				return pending;
+			});
+		} finally {
+			if (lost.signal.aborted) await pending?.catch(() => undefined);
+		}
+	}
+	const lock = runLock(c, id);
+	return hold(lock + ".guard", () => hold(lock, () => fn(lost.signal)));
+}
+
+async function inspect(c: Context, state: State, related?: string[], signal?: AbortSignal) {
 	const live = await c.current(state.task);
 	if (live.task.createdDate !== state.created) throw new Error("Task identity changed.");
-	const git = await gitState(c.source);
-	const { drift, results } = await assess(c.core, state, git, related);
+	const git = await gitState(c.source, signal);
+	const { drift, results } = await assess(c.core, state, git, live.task, related, signal);
 	if (live.revision !== state.revision) drift.push("task");
 	const unresolved = state.required.filter(
 		(key) => !results.some((item) => item.name === key && ["review-required", "reusable"].includes(item.status)),
 	);
 	const unfinished = results.some((item) => item.status === "unfinished");
-	const running = unfinished && (await isFileLockHeld(runLock(c, state.task)));
+	const lock = runLock(c, state.task);
+	const running =
+		unfinished && !ownsFileLock(lock) && ((await isFileLockHeld(lock)) || (await isFileLockHeld(lock + ".guard")));
 	const ready =
 		!drift.length &&
 		!unresolved.length &&
@@ -92,31 +118,45 @@ async function inspect(c: Context, state: State, related?: string[]) {
 	return { git, drift, results, unresolved, unfinished, running, ready, live };
 }
 
-async function save(c: Context, id: string, old: State | undefined, o: Options) {
-	const observation = old ? await inspect(c, old, o.related) : undefined;
+async function save(c: Context, id: string, old: State | undefined, o: Options, signal?: AbortSignal) {
+	const observation = old ? await inspect(c, old, o.related, signal) : undefined;
 	const live = observation?.live ?? (await c.current(id));
 	if (observation?.drift.length && !o.acceptDrift)
 		throw new Error("Inspect changes with resume before save --accept-drift.");
 	if (observation?.unfinished && (!o.confirmStopped || observation.running))
 		throw new Error("Check the operation and use --confirm-stopped only after it stops.");
 	const git = observation ? observation.git : await gitState(c.source);
-	const paths = [...new Set([...(old?.references.map((item) => item.path) ?? []), ...(o.input ?? [])])];
+	const retired = new Set(o.retireInput?.map(referencePath));
+	const removed = new Set(o.retireCheck?.map(label));
+	if (retired.size || removed.size) {
+		if (!old || !o.scopeChange) throw new Error("Explain the authorized retirement with --scope-change.");
+		for (const path of retired) {
+			if (!old.references.some((item) => item.path === path) || o.input?.includes(path))
+				throw new Error("Choose a distinct existing input to retire.");
+		}
+		for (const key of removed) {
+			if (old.required.includes(key) || o.require?.includes(key)) throw new Error("Cannot retire a required check.");
+			if (!old.checks.some((item) => item.name === key)) throw new Error("Unknown check to retire.");
+		}
+	} else if (o.scopeChange !== undefined) throw new Error("Select obsolete inputs or checks to retire.");
+	const kept = old?.references.filter((item) => !retired.has(item.path)) ?? [];
+	const paths = [...new Set([...kept.map((item) => item.path), ...(o.input ?? [])])];
 	if (paths.length > 32) throw new Error("Too many pinned inputs.");
 	if (observation?.drift.includes("related-authorization")) throw new Error("Repeat the original --related keys.");
-	const related = o.related?.length ? await relatedState(c.core, o.related) : undefined;
+	const related = o.related?.length ? await relatedState(c.core, o.related, signal) : undefined;
 	const changedInputs =
-		hash(related ?? []) !== hash(old?.related ?? []) || paths.length !== (old?.references.length ?? 0);
+		hash(related ?? []) !== hash(old?.related ?? []) || retired.size > 0 || paths.length !== kept.length;
 	if (!c.source && paths.length) throw new Error("Choose a repository for input references.");
 	const checks =
-		old?.checks.map((item) => {
-			if (item.status === "running") return { ...item, status: "interrupted" };
-			if (
-				item.status === "passed" &&
-				(changedInputs || observation?.results.some((r) => r.name === item.name && r.status === "stale"))
-			)
-				return { ...item, status: "stale" };
-			return item;
-		}) ?? [];
+		old?.checks
+			.filter((item) => !removed.has(item.name))
+			.map((item) => {
+				const status = observation?.results.find((r) => r.name === item.name)?.status;
+				if (item.status === "running") return { ...item, status: "interrupted" };
+				if (item.status === "passed" && (changedInputs || status === "stale"))
+					return { ...item, status: "stale", verified: false, portable: false };
+				return status === "review-required" ? { ...item, portable: false } : item;
+			}) ?? [];
 	const state: State = {
 		version: 1,
 		owner: c.owner,
@@ -128,6 +168,7 @@ async function save(c: Context, id: string, old: State | undefined, o: Options) 
 		parent: o.expected ?? null,
 		git,
 		progress: progress(o, old?.progress),
+		scopeChange: o.scopeChange === undefined ? undefined : brief(o.scopeChange),
 		required: [...new Set([...(old?.required ?? []), ...(o.require ?? []).map(label)])],
 		references: await references(c.core, paths),
 		related,
@@ -136,7 +177,13 @@ async function save(c: Context, id: string, old: State | undefined, o: Options) 
 	};
 	return { id: await c.publish(state, o.recoverPrevious), task: id };
 }
-async function run(c: Context, state: State, o: Options, signal: AbortSignal) {
+async function run(
+	c: Context,
+	state: State,
+	o: Options,
+	signal: AbortSignal,
+	live: Awaited<ReturnType<Context["current"]>>,
+) {
 	const check = o.check;
 	if (!o.allowExecution || !check || !["test", "biome", "types", "build"].includes(check) || !c.source)
 		throw new Error("Select a trusted repository check and pass --allow-execution.");
@@ -156,18 +203,24 @@ async function run(c: Context, state: State, o: Options, signal: AbortSignal) {
 		verified: false,
 	};
 	const existing = state.checks.find((item) => item.name === name);
-	if (
-		existing &&
-		(existing.check !== request.check || existing.file !== request.file || existing.profile !== request.profile)
-	)
-		throw new Error("Use a new name for a different check.");
-	return withFileLock(runLock(c, state.task), { retries: 0 }, async () => {
+	if (existing && existing.check !== check) throw new Error("Use a new name for a different check kind.");
+	const replacing = existing && (existing.file !== request.file || existing.profile !== request.profile);
+	if (replacing && !o.scopeChange) throw new Error("Use a new name or explain replacement with --scope-change.");
+	if (!replacing && o.scopeChange !== undefined) throw new Error("Choose an existing selection to replace.");
+	return exclusive(c, state.task, async (lost) => {
 		const others = state.checks.filter((item) => item.name !== name);
-		const begin = { ...state, checks: [...others, request], review: undefined };
+		const begin = {
+			...state,
+			scopeChange: o.scopeChange === undefined ? undefined : brief(o.scopeChange),
+			checks: [...others, request],
+			review: undefined,
+		};
 		const before = await c.publish(begin);
 		await c.check();
-		const result = await measure(c.core, request, timeout, signal);
-		const after = await inspect(c, begin, o.related);
+		assertActiveLocksHeld();
+		const result = await measure(c.core, request, timeout, AbortSignal.any([signal, lost]), live.task, state.git);
+		assertActiveLocksHeld();
+		const after = await inspect(c, begin, o.related, lost);
 		if (after.drift.length) {
 			result.status = "stale";
 			result.verified = false;
@@ -179,6 +232,8 @@ async function run(c: Context, state: State, o: Options, signal: AbortSignal) {
 			parent: before,
 			checks: [...others, result],
 		};
+		if (signal.aborted) Object.assign(result, { status: "cancelled", portable: false, verified: false });
+		assertActiveLocksHeld();
 		const id = await c.publish(end, false, after.live.revision);
 		return { id, before, task: state.task, result, outcome: result.status };
 	});
@@ -212,14 +267,24 @@ export async function continuity(
 	if (!read && action !== "export" && previous?.closed) throw new Error("Checkpoint closed.");
 	if (action === "save") {
 		const id = task;
-		if (o.recoverPrevious) {
+		if (o.recoverPrevious || previous?.checks.some((item) => item.status === "running")) {
 			if (!previous) throw new Error("No previous checkpoint.");
-			return withFileLock(runLock(c, id), { retries: 0 }, () => save(c, id, previous, o));
+			if (previous.checks.some((item) => item.status === "running") && !o.confirmStopped)
+				throw new Error("Check the process and use --confirm-stopped.");
+			return exclusive(c, id, (lost) => save(c, id, previous, o, lost)).catch((error) => {
+				if (error.code === "ELOCKED") throw new Error("Wait until the operation has stopped.");
+				throw error;
+			});
 		}
 		return save(c, id, previous, o);
 	}
 	if (!snapshot || !previous) throw new Error("No checkpoint in this scope.");
-	const { live, git, drift, results, unresolved, unfinished, running, ready } = await inspect(c, previous, o.related);
+	const { live, git, drift, results, unresolved, unfinished, running, ready } = await inspect(
+		c,
+		previous,
+		o.related,
+		action === "run" && !signal.aborted ? signal : undefined,
+	);
 	const handoff = {
 		version: 1,
 		task,
@@ -251,6 +316,8 @@ export async function continuity(
 			unresolved,
 			operation: unfinished ? (o.recoverPrevious ? "historical" : running ? "running" : "interrupted") : undefined,
 			review: previous.review,
+			scopeChange: previous.scopeChange,
+			required: previous.required,
 			ready: ready && !o.recoverPrevious && !previous.closed,
 			verified:
 				ready && !o.recoverPrevious && results.length > 0 && results.every((item) => item.status === "reusable"),
@@ -263,12 +330,14 @@ export async function continuity(
 	}
 	if (drift.length || unfinished) throw new Error("Reconcile drift or unfinished work with resume and save.");
 	const state = { ...previous, parent: snapshot.id, at: new Date().toISOString() };
-	if (action === "run") return run(c, state, o, signal);
+	if (action === "run") return run(c, state, o, signal, live);
 	if (action === "export") {
 		if (!o.confirmExport) throw new Error("Review recipients and pass --confirm-export.");
 		return { handoff, sha256: hash(handoff) };
 	}
 	if (!ready) throw new Error("Complete required checks with current evidence first.");
+	if (results.some((item) => item.status === "review-required") && !o.sameSession)
+		throw new Error("Rerun in this session or attest observed evidence with --same-session.");
 	if (action === "review") {
 		if (!o.review) throw new Error("Record explicit acceptance and review of outstanding evidence with --review.");
 		state.review = brief(o.review);

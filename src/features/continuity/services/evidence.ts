@@ -4,20 +4,28 @@ import { relative } from "node:path";
 import { externalWorkspace, scanSource, scopeWorkspace, sourceBinding } from "../../../../shared/external-storage.ts";
 import { localGit, readOnlyGitEnvironment } from "../../../../shared/git.ts";
 import type { Core } from "../../../app/devkit.ts";
+import {
+	AcceptanceCriteriaManager,
+	DefinitionOfDoneManager,
+	updateStructuredSections,
+} from "../../../infrastructure/markdown/structured-sections.ts";
+import { taskWithDetails } from "../../../infrastructure/markdown/task-body.ts";
 import { execute } from "../../code-quality/services/execute.ts";
 import { resolveTool, runQuality } from "../../code-quality/services/run.ts";
-import { inputs, qualitySource, revision } from "../../code-quality/services/scope.ts";
+import { inputs, qualitySource, revision, revisionOutsideTask } from "../../code-quality/services/scope.ts";
+import { taskRevision } from "../../tasks/domain/task-fields.ts";
+import type { Task } from "../../tasks/types/tasks.ts";
 import { scopes } from "../../workspaces/services/scopes.ts";
-import { brief, hash, type Measurement, referencePath, type State } from "../domain/checkpoint.ts";
+import { brief, hash, label, type Measurement, referencePath, type State } from "../domain/checkpoint.ts";
 
-export async function gitState(source: string | null): Promise<State["git"]> {
+export async function gitState(source: string | null, signal?: AbortSignal): Promise<State["git"]> {
 	if (!source) return null;
-	const git = await revision(source);
+	const git = await revision(source, signal);
 	if (!git) return null;
 	const ref = await execute(
 		source,
 		[localGit(), "symbolic-ref", "--quiet", "--short", "HEAD"],
-		AbortSignal.timeout(10000),
+		signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
 		readOnlyGitEnvironment,
 	);
 	if (ref.incomplete || ![0, 1].includes(ref.exitCode)) throw new Error("Cannot verify Git branch.");
@@ -26,7 +34,7 @@ export async function gitState(source: string | null): Promise<State["git"]> {
 
 // A checkpoint never grants access to another checkout. The caller must name
 // the exact related owners again before their Git state can be inspected.
-export async function relatedState(core: Core, keys: string[]) {
+export async function relatedState(core: Core, keys: string[], signal?: AbortSignal) {
 	if (!keys.length) return [];
 	if (keys.length > 12) throw new Error("Too many related repositories.");
 	const data = core.fs.rootDir;
@@ -38,7 +46,7 @@ export async function relatedState(core: Core, keys: string[]) {
 		const repo = choices.find((entry) => entry.id === key);
 		if (repo?.kind !== "repository" || repo.error || repo.sourceUnavailable || repo.path === data)
 			throw new Error("Choose a different active repository key.");
-		const git = await gitState(scanSource(repo.path));
+		const git = await gitState(scanSource(repo.path), signal);
 		if (!git?.head) throw new Error("A related repository needs a committed revision.");
 		result.push({ key, revision: repo.revision, head: git.head, fingerprint: hash(git) });
 	}
@@ -61,7 +69,39 @@ export async function references(core: Core, paths: string[]) {
 	return result;
 }
 
-async function inspect(core: Core, m: Measurement) {
+// Remove only progress fields from the comparison. A changed requirement,
+// owner, plan or checklist text still invalidates a previous measurement.
+function taskBasis(task: Task) {
+	const details = taskWithDetails(task);
+	const ac = details.acceptanceCriteriaItems?.map((item) => ({ ...item, checked: false }));
+	const dod = details.definitionOfDoneItems?.map((item) => ({ ...item, checked: false }));
+	// Preserve freeform Markdown, including requirements outside managed sections.
+	let rawContent = updateStructuredSections(details.rawContent ?? "", {
+		description: details.description,
+		implementationPlan: details.implementationPlan,
+	});
+	if (ac?.length) rawContent = AcceptanceCriteriaManager.updateContent(rawContent, ac);
+	if (dod?.length) rawContent = DefinitionOfDoneManager.updateContent(rawContent, dod);
+	const scope = taskRevision({
+		...details,
+		rawContent,
+		status: "",
+		implementationNotes: undefined,
+		finalSummary: undefined,
+		fieldUpdatedAt: undefined,
+		acceptanceCriteriaItems: ac,
+		definitionOfDoneItems: dod,
+	});
+	return { task: hash(taskRevision(task)), scope: hash([task.filePath, scope]) };
+}
+
+async function sourceBasis(root: string, task: Task, git: State["git"], signal?: AbortSignal) {
+	if (!git?.dirty || !task.filePath) return hash(git);
+	const rest = await revisionOutsideTask(root, task.filePath, signal);
+	return hash(rest && { ...rest, branch: git.branch });
+}
+
+async function inspect(core: Core, m: Measurement, signal?: AbortSignal) {
 	const { root, project } = await qualitySource(core);
 	if (m.check === "build") {
 		const manifest = JSON.parse(await core.fs.readProjectFileText("package.json"));
@@ -72,8 +112,22 @@ async function inspect(core: Core, m: Measurement) {
 	const tool = await resolveTool(core, root, { check, file: m.file, profile: m.profile });
 	if (!tool) throw new Error("Tool unavailable.");
 	if (m.file) await references(core, [m.file]);
-	const observed = await inputs(core, root, tool.bin, m.file, undefined, check);
-	return { root, tool, fingerprint: hash([project, tool.args, observed]) };
+	const observed = await inputs(core, root, tool.bin, m.file, m.selection, check, signal);
+	return { root, project, tool, ...observed };
+}
+
+async function matches(core: Core, m: Measurement, git: State["git"], signal?: AbortSignal) {
+	if (!m.inputs || !m.project || !m.limitations || Boolean(m.profile) !== Boolean(m.selection)) return false;
+	if (m.check === "test" && !m.profile && !m.files?.length) return false;
+	const after = await inspect(core, m, signal);
+	if (after.project !== m.project || after.fingerprint !== m.inputs) return false;
+	if (m.files?.length && hash(await references(core, m.files)) !== m.fileDigest) return false;
+	const limitations = [...after.limitations];
+	if (m.check !== "build") {
+		if (git?.submodules) limitations.push("unverified-submodules");
+		if (git?.ignored) limitations.push("ignored-paths");
+	}
+	return hash(limitations) === hash(m.limitations);
 }
 
 export async function measure(
@@ -81,17 +135,25 @@ export async function measure(
 	m: Measurement,
 	timeoutMs: number,
 	signal: AbortSignal,
+	task: Task,
+	git: State["git"],
 ): Promise<Measurement> {
 	const started = Date.now();
 	const abort = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
 	try {
 		abort.throwIfAborted();
-		const before = await inspect(core, m);
+		const { root } = await qualitySource(core);
+		const basis = { ...taskBasis(task), git: hash(git), source: await sourceBasis(root, task, git, abort) };
 		let measured: Measurement;
 		if (m.check === "build") {
+			const before = await inspect(core, m, abort);
 			const output = await execute(before.root, [before.tool.bin, "--no-install", "run", "build"], abort);
 			measured = {
 				...m,
+				basis,
+				project: before.project,
+				inputs: before.fingerprint,
+				limitations: before.limitations,
 				status: output.exitCode || output.incomplete ? "failed" : "passed",
 				durationMs: Date.now() - started,
 			};
@@ -101,26 +163,51 @@ export async function measure(
 				{ check: m.check, file: m.file, profile: m.profile, allowExecution: true, timeoutMs },
 				abort,
 			);
+			// Validate before importing any tool-controlled metadata into private storage.
+			const selection = q.scope.selection;
+			for (const exe of selection?.executables ?? []) referencePath(exe.path);
+			for (const pass of selection?.passes ?? []) {
+				label(pass.name);
+				for (const file of pass.files) referencePath(file);
+			}
+			const files = q.scope.files?.map(referencePath);
 			measured = {
 				...m,
+				basis,
+				project: q.scope.project,
+				selection,
+				files,
+				fileDigest: files?.length ? hash(await references(core, files)) : undefined,
+				inputs: q.evidence.inputs,
+				limitations: q.evidence.limitations,
 				status: q.status,
 				verified: q.evidence.verified,
 				reason: q.evidence.reason,
 				portable: q.evidence.reusable && !m.profile,
-				version: q.version ?? undefined,
+				version: q.status === "passed" ? (q.version ?? undefined) : undefined,
 				durationMs: q.durationMs,
 			};
+			if (q.status === "passed" && hash(q.revision && { ...q.revision, branch: git?.branch }) !== basis.git)
+				return { ...measured, status: "stale", verified: false, portable: false };
 		}
 		if (abort.aborted) return { ...m, status: "cancelled" };
-		if ((await inspect(core, m)).fingerprint !== before.fingerprint) return { ...m, status: "stale" };
-		return { ...measured, inputs: before.fingerprint };
+		if (measured.status === "passed" && !(await matches(core, measured, git, abort)))
+			return { ...measured, status: "stale", verified: false, portable: false };
+		return measured;
 	} catch {
 		return { ...m, status: abort.aborted ? "cancelled" : "error" };
 	}
 }
 
 // A passed process can still need review. Never rediscover a profile by executing a project script here.
-export async function assess(core: Core, state: State, git: State["git"], related?: string[]) {
+export async function assess(
+	core: Core,
+	state: State,
+	git: State["git"],
+	task: Task,
+	related?: string[],
+	signal?: AbortSignal,
+) {
 	const drift: string[] = [];
 	if (hash(state.git) !== hash(git)) drift.push("git");
 	try {
@@ -140,17 +227,30 @@ export async function assess(core: Core, state: State, git: State["git"], relate
 		if (hash(state.related.map((item) => item.key)) !== hash(related ?? [])) drift.push("related-authorization");
 		else
 			try {
-				if (hash(await relatedState(core, related ?? [])) !== hash(state.related)) drift.push("related");
+				if (hash(await relatedState(core, related ?? [], signal)) !== hash(state.related)) drift.push("related");
 			} catch {
 				drift.push("related");
 			}
 	}
 	const results = [];
+	if (!state.checks.length) return { drift, results: [] };
+	const currentTask = taskBasis(task);
+	const checkout = hash(git);
+	let source: string | undefined;
 	for (const item of state.checks) {
+		signal?.throwIfAborted();
 		let current = false;
-		if (item.inputs && !drift.length) {
+		const exact = item.basis?.git === checkout && item.basis.task === currentTask.task;
+		if (
+			item.status === "passed" &&
+			item.basis &&
+			item.basis.scope === currentTask.scope &&
+			drift.every((reason) => reason === "git")
+		) {
 			try {
-				current = item.inputs === (await inspect(core, item)).fingerprint;
+				if (!exact) source ??= await sourceBasis(scanSource(core.fs.rootDir), task, git, signal);
+				current =
+					(exact || (Boolean(git?.head) && source === item.basis.source)) && (await matches(core, item, git, signal));
 			} catch {
 				current = false;
 			}
@@ -164,7 +264,13 @@ export async function assess(core: Core, state: State, git: State["git"], relate
 						? "stale"
 						: !item.verified && item.check !== "build"
 							? "unverified"
-							: !git?.head || !item.portable
+							: !exact ||
+									!git?.head ||
+									git.dirty ||
+									!item.portable ||
+									item.profile ||
+									item.check === "build" ||
+									item.limitations?.length
 								? "review-required"
 								: "reusable";
 		results.push({
@@ -176,6 +282,11 @@ export async function assess(core: Core, state: State, git: State["git"], relate
 			version: item.version,
 			durationMs: item.durationMs,
 			reason: item.reason,
+			inputs: item.inputs,
+			limitations: item.limitations,
+			project: item.project,
+			files: item.files,
+			selection: item.selection,
 		});
 	}
 	return { drift, results };

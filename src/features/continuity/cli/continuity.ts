@@ -42,8 +42,14 @@ export function registerContinuity(program: Command) {
 			cmd.option("--handoff <sha256>", "compare a trusted export digest with the current local checkpoint");
 		if (action === "save" || action === "resume")
 			cmd.option("--recover-previous", "inspect the prior snapshot or recover a corrupt current snapshot");
+		if (action === "save" || action === "run")
+			cmd.option("--scope-change <reason>", "record authorized retirement or selection replacement");
+		if (action === "review" || action === "close")
+			cmd.option("--same-session", "attest personally observed checks and unchanged relevant inputs in this session");
 		if (action === "save")
 			cmd
+				.option("--retire-input <paths...>", "remove obsolete pins with --scope-change")
+				.option("--retire-check <names...>", "retire optional checks with --scope-change")
 				.option("--objective <text>", "short objective")
 				.option("--scope <text>", "authorized work only")
 				.option("--next <text>", "next safe action")

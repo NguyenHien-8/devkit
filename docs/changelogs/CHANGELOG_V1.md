@@ -38,6 +38,8 @@
 
 ### Fixed
 
+- [Task Continuity](../guides/TASK-CONTINUITY.md) cancels checks on lock loss, recovers interrupted snapshots and tracks the actual files selected by test profiles. Reconcile obsolete pins and optional checks explicitly.
+
 - Live views detect new and replaced documents behind folder links even when Windows reports an unchanged directory timestamp.
 
 - Architecture uses the DevKit product version and keeps scanner compatibility independent. The startup header shows the DevKit logo once, without the project name or version.

@@ -7,7 +7,7 @@ description: Use after interrupted DevKit work or for a task handoff.
 
 **Inputs** — Task ID or search terms, intended repository and latest user direction.
 
-1. Follow [Task continuity](../../../docs/development/rules/scope.md#task-continuity). Use `bun src/app/cli.ts continuity bootstrap --agent <family> --json` or `resume <id>` for an exact selection. Read the saved next action, unresolved checks and live unchecked items. If no checkpoint exists, use Task Notes.
+1. Follow [Task continuity](../../../docs/development/rules/scope.md#task-continuity). Use `bun src/app/cli.ts continuity bootstrap --agent <family> --json` or `resume <id>` for an exact selection. Read the saved next action, unresolved checks and live unchecked items. If no checkpoint exists, use Task Notes. Follow the [evidence statuses](../../../docs/guides/TASK-CONTINUITY.md#interpret-evidence) before reusing work. For an authorized selection change, [reconcile the saved scope](../../../docs/guides/TASK-CONTINUITY.md#reconcile-an-authorized-scope-change).
 2. Inspect HEAD, staged and unstaged changes and untracked files. Follow [task lookup](../../../CONTRIBUTING.md#development-workflow) to confirm the task and revision.
 3. Compare the last failure signature and attempted fixes in Task Notes with current artifacts. Resume at the next discriminating check in the [recovery rule](../../../docs/development/rules/scope.md#failure-recovery). Identify who owns pending edits and [which checks remain valid](../../../docs/development/rules/verification.md#builds-and-reuse).
 4. Select the first unmet criterion. For handoff record the last verified state, pending change and next check.

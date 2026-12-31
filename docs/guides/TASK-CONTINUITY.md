@@ -19,7 +19,18 @@ After the first save, copy the latest `id` into `--expected` for each write or e
 
 `bootstrap` selects one open checkpoint or fails on ambiguity. Bind a task with `bind TASK-1 --agent codex --session work --expected <id>` and use `bootstrap --agent codex --session work`. To switch, supply the current `binding` from `discover --session work --agent codex` to `bind --replace-binding <binding>` along with the new Task and its expected checkpoint.
 
-For a shared external Task, `--related api ui` pins the exact registered repository keys and Git revisions as read-only references. Repeat the list in order to authorize inspection. Missing access leaves verification unresolved. Use `--input` for additional direct repository files such as a specification, never credentials. Keep the original pinned files available. Repository commands run only on the selected source owner.
+For a shared external Task, `--related api ui` pins the exact registered repository keys and Git revisions as read-only references. Repeat the list in order to authorize inspection. Missing access leaves verification unresolved. Use `--input` for additional direct repository files such as a specification, never credentials. Repository commands run only on the selected source owner.
+
+## Reconcile an authorized scope change
+
+Inspect `resume` before changing selections. For example, if a specification moved and an optional probe was retired, use the current checkpoint ID and record why.
+
+```sh
+devkit continuity save TASK-1 --agent codex --expected <id> --accept-drift --retire-input src/parser.ts --input src/reader.ts --retire-check probe --scope-change "Reader replaces parser and the exploratory probe is complete"
+devkit continuity run TASK-1 --agent codex --expected <new-id> --check test --name unit --file tests/reader.test.ts --scope-change "Unit gate moved with the reader" --allow-execution
+```
+
+Only retire existing pins or optional checks. A missing file can be retired by its original relative path. Replacement pins must resolve in the current project. Shared pin changes invalidate the checks that rely on that baseline. Earlier snapshots keep the old measurements. Required names cannot be retired. Replace a selection under its original name and check kind only with approval for the new scope. The replacement must pass before it counts. Task criteria and independent gates still apply.
 
 ## Manage verification
 
@@ -32,7 +43,13 @@ Replace angle-bracket placeholders. Use `--require` on save to add mandatory lab
 
 The runner saves immediately before execution and after settlement. A missing completion indicates possible interruption. Check processes and partial outputs first. Only after the process stops, use `save --expected <id> --confirm-stopped`, reconcile drift if necessary and address the interrupted check. Manual commands outside this runner are not intercepted. Record their evidence on the Task.
 
-A successful process alone does not certify reuse. `verify` exits successfully only with current, reusable measurements and all required checks satisfied. Check `results`, `drift` and `unresolved`. A changed shared Git snapshot or reference invalidates dependent results. Each check also revalidates its own observed inputs. A profile plan is never re-executed by a reader. Review nonportable results against their limitations and environment. Repeat checks when that evidence is insufficient. An unverified quality result cannot satisfy review. Non-Git projects can still record progress. Use the project's native checks and record manual evidence on the Task when automatic verification is unavailable.
+### Interpret evidence
+
+`drift` describes the entire recovery state. Inspect each entry in `results` separately. The checkpoint retains the Code Quality fingerprint, project identity, limitations and selected paths. Profile passes include file lists, options and a digest of the plan. The reader verifies the saved selection, including ignored files and resolved project executables, without running discovery or storing raw environment variables.
+
+- `reusable` requires a current, verified, portable result. `verify` succeeds only with reusable evidence and all required checks satisfied. Recheck applicability independently.
+- `review-required` covers nonportable results, including profiles and builds. A Task progress edit can leave a result reviewable if its requirements, other checkout inputs and check fingerprint still match. Reconcile drift first. Pass `--same-session` to both `review` and `close` only when you witnessed the checks in this uninterrupted session and verified every limitation, including that the check did not consume changed Task or Git data. Document the basis on the Task. This is a personal attestation and cannot make the result portable. After handoff, rerun nonportable checks.
+- Rerun stale, interrupted or uncertain checks. Old snapshots remain readable. Measurements without a verifiable input basis require a fresh run. Unverified Code Quality results cannot satisfy review. Non-Git projects can still record progress and manual evidence on the Task.
 
 ## Handoff and completion
 
@@ -44,4 +61,4 @@ Complete the authoritative Task through normal Task commands. Reconcile its fina
 
 `storage --agent codex` shows the private folder under `~/.devkit-continuity`. Optionally supply the same absolute `--store` on each command. Choose a local private directory outside Git and project data with an existing parent. Restrict Windows ACLs to the authorized OS user. On Unix the store must be user-owned and private. Account switching assumes authorized access to this same local workspace and store.
 
-Snapshots are immutable versioned JSON addressed by SHA-256 under an owner, worktree and family namespace. The existing native locks serialize publication and the current pointer changes atomically. A corrupt current file fails closed. Use `resume TASK-1 --agent codex --recover-previous` to inspect the previous valid snapshot. Reconcile intervening work before an explicit `save --recover-previous --expected <previous-id>` with the same Task and agent. Never infer success from an interrupted operation. Local storage is trusted, unencrypted and retained until explicitly cleaned up by its owner.
+Snapshots are immutable versioned JSON addressed by SHA-256 under an owner, worktree and family namespace. The existing native locks serialize publication and the current pointer changes atomically. A corrupt current file fails closed. Use `resume TASK-1 --agent codex --recover-previous` to inspect the previous valid snapshot. Reconcile intervening work before an explicit `save --recover-previous --expected <previous-id>` with the same Task and agent. If that snapshot shows a running check, inspect the real process and partial effects before also passing `--confirm-stopped`. Recovery refuses an active run. Detected lock loss cancels managed work and waits for subprocess cleanup. Reconcile any unfinished operation before rerunning it. Local storage is trusted, unencrypted and retained until explicitly cleaned up by its owner.
