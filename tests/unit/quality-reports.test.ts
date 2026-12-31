@@ -51,7 +51,7 @@ it("retains locations, rules and messages for failing native checks", () => {
 it("keeps test output separate from Bun totals and failures", () => {
 	const report = normalize("test", {
 		stdout: "(fail) sample\n",
-		stderr: "(fail) logged\n 1 pass\n 1 skip\n 2 todo\n 0 fail\n",
+		stderr: "(fail) logged\n 1 pass\n 1 skip\n 2 todo\n 0 fail\nRan 4 tests across 1 file. [1s]\n",
 		exitCode: 0,
 	});
 	expect(report).toEqual({ findings: [], summary: { passed: 1, skipped: 1, todo: 2, failed: 0 } });
@@ -110,4 +110,48 @@ it("counts a failure once when Bun repeats the case in the final recap", () => {
 	const raw = { stdout: "", stderr, exitCode: 1 };
 	expect(normalize("test", raw).findings).toEqual([{ severity: "error", message: "case" }]);
 	expect(() => normalize("test", { ...raw, incomplete: true })).toThrow();
+});
+
+it("rejects missing Bun totals and all-skipped success", () => {
+	for (const stderr of ["1 pass\n0 fail\n", "0 pass\n2 skip\n0 fail\nRan 2 tests across 1 file. [3ms]"])
+		expect(() => normalize("test", { stdout: "", stderr, exitCode: 0 })).toThrow();
+});
+
+it("binds Bun JUnit to the selected files, testcase outcomes and terminal totals", () => {
+	const stderr = " 1 pass\n 1 skip\n 0 fail\nRan 2 tests across 1 file. [1s]\n";
+	const counts = 'tests="2" failures="0" skipped="1"';
+	const junit = `<testsuites ${counts}><testsuite file="case.test.ts" ${counts}>
+ <testcase file="case.test.ts" name="ok"/><testcase file="case.test.ts" name="platform"><skipped/></testcase>
+ </testsuite></testsuites>`;
+	const report = (xml: string) =>
+		normalize(
+			"test",
+			{ exitCode: 0, stdout: "", stderr, junit: xml },
+			{ root: process.cwd(), files: ["./case.test.ts"] },
+		);
+	const emptyFile = '<testsuite file="empty.test.ts" tests="0" failures="0" skipped="0"/>';
+	expect(() =>
+		normalize(
+			"test",
+			{
+				exitCode: 0,
+				stdout: "",
+				stderr: stderr.replace("1 file.", "2 files."),
+				junit: junit.replace("</testsuites>", emptyFile + "</testsuites>"),
+			},
+			{ root: process.cwd(), files: ["case.test.ts", "empty.test.ts"] },
+		),
+	).toThrow();
+	expect(report(junit).summary).toEqual({ passed: 1, skipped: 1, todo: 0, failed: 0 });
+	for (const malformed of [
+		"",
+		junit.slice(0, -3),
+		junit.replaceAll("case.test.ts", "wrong.test.ts"),
+		junit.replace("<skipped/>", "<failure/>"),
+		junit.replace("<skipped/>", "<skipped/><skipped/>"),
+		junit.replace('tests="2"', 'tests="1"'),
+		"<!DOCTYPE test>" + junit,
+	]) {
+		expect(() => report(malformed)).toThrow();
+	}
 });

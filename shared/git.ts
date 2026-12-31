@@ -1,6 +1,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+export const readOnlyGitEnvironment = {
+	GIT_OPTIONAL_LOCKS: "0",
+	GIT_NO_LAZY_FETCH: "1",
+	GIT_ALLOW_PROTOCOL: "",
+} as const;
+
 // A worktree scan can run hundreds of queries. Cache only the standard installation,
 // never a custom command, a missing executable or the result of a Git query.
 let windowsGit: { search: string; executable: string } | undefined;

@@ -1,5 +1,13 @@
+import { validateJUnit } from "./junit.ts";
 export type Check = "biome" | "types" | "test";
-export type Output = { stdout: string; stderr: string; exitCode: number; incomplete?: boolean };
+export type Output = {
+	stdout: string;
+	stderr: string;
+	exitCode: number;
+	incomplete?: boolean;
+	junit?: string;
+	limitExceeded?: boolean;
+};
 export type Finding = {
 	severity: string;
 	message: string;
@@ -71,7 +79,11 @@ function biomeReport(text: string) {
 	return { findings, summary: { errors, warnings, checked: count(summary.unchanged) } };
 }
 
-export function normalize(check: Check, output: Output): { findings: Finding[]; summary: Record<string, number> } {
+export function normalize(
+	check: Check,
+	output: Output,
+	selection?: { root: string; files: string[] },
+): { findings: Finding[]; summary: Record<string, number> } {
 	if (output.incomplete) throw new Error("Output stream did not close.");
 	if (check === "biome") return biomeReport(output.stdout);
 	const text = Bun.stripANSI(check === "test" ? output.stderr : [output.stdout, output.stderr].join("\n"));
@@ -96,20 +108,24 @@ export function normalize(check: Check, output: Output): { findings: Finding[]; 
 	const result = Array.from(text.matchAll(totals)).at(-1);
 	if (!result) throw new Error("Missing Bun test totals.");
 	const failed = count(Number(result[4]));
-	const total = Array.from(text.matchAll(/^Ran (\d+) tests? across \d+ files?\./gm)).at(-1);
-	if (total && Number(total[1]) !== result.slice(1).reduce((n, x) => n + Number(x ?? 0), 0))
+	const total = /^Ran (\d+) tests? across (\d+) files?\./m.exec(text.slice(result.index + result[0].length));
+	if (
+		!total ||
+		!Number(total[2]) ||
+		(!failed && !Number(result[1])) ||
+		Number(total[1]) !== result.slice(1).reduce((n, x) => n + Number(x ?? 0), 0)
+	)
 		throw new Error("Inconsistent test counts.");
 	if (failed)
 		// Bun repeats failures in its final recap. Keep at most the declared count.
 		for (const match of Array.from(text.matchAll(/^\(fail\) (.+)$/gm)).slice(-failed))
 			findings.push({ severity: "error", message: match[1] ?? "" });
-	return {
-		findings,
-		summary: {
-			passed: count(Number(result[1])),
-			skipped: count(Number(result[2] ?? 0)),
-			todo: count(Number(result[3] ?? 0)),
-			failed,
-		},
+	const summary = {
+		passed: count(Number(result[1])),
+		skipped: count(Number(result[2] ?? 0)),
+		todo: count(Number(result[3] ?? 0)),
+		failed,
 	};
+	if (selection) validateJUnit(output.junit ?? "", selection.root, selection.files, summary, count(Number(total[2])));
+	return { findings, summary };
 }

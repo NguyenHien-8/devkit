@@ -5,6 +5,8 @@ import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
 import { execute } from "../../src/features/code-quality/services/execute.ts";
 import { runQuality } from "../../src/features/code-quality/services/run.ts";
+import { inputs, revision } from "../../src/features/code-quality/services/scope.ts";
+import { windowsJob } from "../../src/features/code-quality/services/windows-job.ts";
 import { createExternal } from "../../src/features/workspaces/services/external.ts";
 import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
@@ -172,7 +174,12 @@ it("keeps separate LCOV per profile pass and merges identical line sets once", a
 	await $`git init -q`.cwd(root).quiet();
 	await $`git add .`.cwd(root).quiet();
 	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
-	const result = await run("--profile", "two", "--coverage");
+	// The outer CI launcher is not an input of this self-contained positive reuse fixture.
+	const result = await $`bun ${getTestCliPath()} quality test --allow-execution --json --profile two --coverage`
+		.cwd(root)
+		.env({ ...process.env, DEVKIT_TEST_CLI_BUNDLE: undefined })
+		.quiet()
+		.nothrow();
 	const report = result.json();
 	expect(report).toMatchObject({
 		status: "passed",
@@ -277,4 +284,112 @@ it("preserves failing test diagnostics even without a usable LCOV payload", asyn
 	expect(report.summary.failed).toBe(1);
 	expect(report.findings[0]?.message).toContain("failure");
 	expect(report.raw?.stderr).toContain("invalid");
+});
+
+it("refuses empty execution even when Bun exits successfully", async () => {
+	await Bun.write(join(root, testFile), 'import {test} from "bun:test";test.skip("platform",()=>{});');
+	const result = await run("--file", testFile);
+	expect(result.json()).toMatchObject({
+		status: "invalid-report",
+		raw: { exitCode: 0 },
+		evidence: { verified: false, reusable: false },
+	});
+	expect(result.exitCode).toBe(1);
+});
+
+it("detects edits hidden from Git status by index flags", async () => {
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	for (const flag of ["assume-unchanged", "skip-worktree"]) {
+		await $`git update-index ${"--" + flag} math.ts`.cwd(root).quiet();
+		const before = await revision(root);
+		await Bun.write(join(root, "math.ts"), "export const add=(n:number)=>n+1; // " + flag);
+		expect((await $`git status --porcelain`.cwd(root).quiet()).text()).toBe("");
+		expect(before).toMatchObject({ dirty: true, hidden: 1 });
+		expect(await revision(root)).not.toEqual(before);
+		await $`git update-index ${"--no-" + flag} math.ts`.cwd(root).quiet();
+		await Bun.write(join(root, "math.ts"), "export const add=(n:number)=>n+1;\n");
+	}
+});
+
+it("invalidates inputs after changes to config chains, installed entries and test executables", async () => {
+	await Bun.write(join(root, "package.json"), JSON.stringify({ dependencies: { sample: "1.0.0" } }));
+	await Bun.write(join(root, "tsconfig.json"), '{"extends":"./base.json"}');
+	await Bun.write(join(root, "node_modules/sample/package.json"), '{"main":"entry.js","module":""}');
+	const paths = ["base.json", "node_modules/sample/entry.js", "node_modules/sample/index.d.ts", "runner.js"];
+	for (const path of paths) await Bun.write(join(root, path), "{}");
+	const plan = [
+		{
+			name: "pass",
+			args: ["--no-install", "test", "./math.test.ts"],
+			env: { DEVKIT_TEST_CLI_BUNDLE: join(root, "runner.js") },
+		},
+	];
+	const snapshot = () => inputs(new Core(root), root, process.execPath, undefined, plan);
+	for (const path of paths) {
+		const before = await snapshot();
+		expect(before.limitations).not.toContain("unreadable-input");
+		await Bun.write(join(root, path), "{ }");
+		expect(await snapshot()).not.toEqual(before);
+	}
+});
+
+it("bounds combined output and aborts stalled project scripts", async () => {
+	await Bun.write(join(root, "package.json"), JSON.stringify({ scripts: { "check:types": "bun wait.ts" } }));
+	await Bun.write(
+		join(root, "wait.ts"),
+		'process.stdout.write("x".repeat(800));process.stderr.write("y".repeat(800));await Bun.sleep(2500)',
+	);
+	const command = (...args: string[]) => cli("quality", "types", "--allow-execution", "--json", ...args);
+	const over = (await command("--max-output-bytes", "1024")).json();
+	expect(over).toMatchObject({ status: "error", raw: { incomplete: true }, evidence: { reusable: false } });
+	expect(Buffer.byteLength(over.raw.stdout + over.raw.stderr)).toBeLessThanOrEqual(1024);
+	const timeout = await command("--timeout-ms", "500");
+	expect(timeout.json()).toMatchObject({
+		status: "error",
+		reason: expect.stringContaining("deadline"),
+		evidence: { verified: false },
+	});
+	expect(timeout.exitCode).toBe(1);
+});
+
+it.skipIf(process.platform !== "win32")("closing the last Windows job handle terminates a live worker", async () => {
+	const job = windowsJob();
+	const worker = Bun.spawn([process.execPath, "-e", "await Bun.sleep(30000)"], {
+		cwd: root,
+		stdout: "ignore",
+		stderr: "ignore",
+	});
+	try {
+		try {
+			expect(job.attach(worker.pid)).toBeTruthy();
+		} finally {
+			job.close();
+		}
+		const exit = await Promise.race([worker.exited, Bun.sleep(2000).then(() => null)]);
+		expect(exit).not.toBeNull();
+	} finally {
+		if (worker.exitCode === null) worker.kill();
+		await worker.exited;
+	}
+});
+
+it("keeps passing execution distinct from reusable evidence with an opaque installation", async () => {
+	await Bun.write(join(root, ".gitignore"), "node_modules/\n");
+	await Bun.write(join(root, "node_modules/sample/index.js"), "export default 1;");
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	const report = await runQuality(
+		new Core(root),
+		{ check: "test", allowExecution: true },
+		new AbortController().signal,
+	);
+	expect(report).toMatchObject({
+		status: "passed",
+		revision: { dirty: false },
+		evidence: { reusable: false, reason: "unverified-inputs" },
+	});
+	expect(report.evidence.limitations).toContain("installed-dependencies");
 });

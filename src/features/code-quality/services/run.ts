@@ -1,15 +1,23 @@
 import { existsSync } from "node:fs";
-import { lstat, mkdtemp, readFile, rm } from "node:fs/promises";
+import { lstat, mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import type { Core } from "../../../app/devkit.ts";
 import { coverageReport, type LineMap, mergeLines } from "../domain/coverage.ts";
 import { type Check, normalize, type Output } from "../domain/reports.ts";
-import { execute } from "./execute.ts";
+import { defaultOutputBytes, execute, type OutputBudget } from "./execute.ts";
 import { type Invocation, testPlan } from "./profiles.ts";
 import { inputs, qualitySource, revision } from "./scope.ts";
 
-type Request = { check: Check; allowExecution: boolean; file?: string; profile?: string; coverage?: boolean };
+type Request = {
+	timeoutMs?: number;
+	maxOutputBytes?: number;
+	check: Check;
+	allowExecution: boolean;
+	file?: string;
+	profile?: string;
+	coverage?: boolean;
+};
 type Status = "passed" | "failed" | "unavailable" | "invalid-report" | "error" | "cancelled" | "stale";
 
 async function resolveTool(core: Core, root: string, request: Request) {
@@ -51,6 +59,32 @@ async function resolveTool(core: Core, root: string, request: Request) {
 	return { bin: bun, args, pinned };
 }
 
+async function readReport(path: string, budget: OutputBudget) {
+	const info = await lstat(path).catch(() => undefined);
+	if (!info?.isFile() || info.nlink !== 1) return;
+	if (info.size > budget.remaining) {
+		budget.exceeded = true;
+		return;
+	}
+	const file = await open(path, "r");
+	try {
+		const current = await file.stat();
+		if (!current.isFile() || current.nlink !== 1 || current.ino !== info.ino || current.dev !== info.dev) return;
+		const bytes = Buffer.alloc(info.size);
+		let offset = 0;
+		while (offset < bytes.length) {
+			const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, offset);
+			if (!bytesRead) return;
+			offset += bytesRead;
+		}
+		if ((await file.stat()).size !== offset) return;
+		budget.remaining -= offset;
+		return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+	} finally {
+		await file.close();
+	}
+}
+
 async function invoke(
 	root: string,
 	bin: string,
@@ -58,24 +92,31 @@ async function invoke(
 	check: Check,
 	coverage: boolean,
 	signal: AbortSignal,
+	budget: OutputBudget,
 ) {
-	const folder = coverage ? await mkdtemp(join(tmpdir(), "devkit-quality-")) : undefined;
+	const folder = check === "test" ? await mkdtemp(join(tmpdir(), "devkit-quality-")) : undefined;
 	const args = [bin, ...pass.args];
 	const started = performance.now();
 	try {
-		if (folder) args.push("--coverage-reporter=lcov", "--coverage-dir=" + folder);
-		const raw = await execute(root, args, signal, pass.env);
+		if (folder) {
+			args.push("--reporter=junit", "--reporter-outfile=" + join(folder, "junit.xml"));
+			if (coverage) args.push("--coverage-reporter=lcov", "--coverage-dir=" + folder);
+		}
+		const raw = await execute(root, args, signal, pass.env, budget);
 		const output = { name: pass.name, raw, durationMs: Math.round(performance.now() - started) };
 		let lcov: string | undefined;
-		if (folder && !signal.aborted) {
-			const path = join(folder, "lcov.info");
-			const info = await lstat(path).catch(() => undefined);
-			if (info?.isFile() && info.nlink === 1) lcov = await readFile(path, "utf8");
+		if (folder && !signal.aborted && !budget.exceeded) {
+			raw.junit = await readReport(join(folder, "junit.xml"), budget);
+			if (coverage && !budget.exceeded) lcov = await readReport(join(folder, "lcov.info"), budget);
+			if (budget.exceeded) {
+				raw.incomplete = true;
+				raw.limitExceeded = true;
+			}
 		}
 		const lines: LineMap = new Map();
 		let report: ReturnType<typeof normalize> = { findings: [], summary: {} };
 		try {
-			report = normalize(check, raw);
+			report = normalize(check, raw, { root, files: pass.args.filter((arg) => arg.startsWith("./")) });
 			const evidence = coverage ? coverageReport(lcov ?? "", root, lines) : undefined;
 			const failed = Boolean(raw.exitCode || report.summary.errors || report.summary.failed);
 			return {
@@ -105,7 +146,30 @@ async function invoke(
 	}
 }
 
-export async function runQuality(core: Core, request: Request, signal: AbortSignal) {
+export async function runQuality(core: Core, request: Request, cancel: AbortSignal) {
+	const timeout = request.timeoutMs ?? 3600000;
+	const remaining = request.maxOutputBytes ?? defaultOutputBytes;
+	for (const value of [timeout, remaining])
+		if (!Number.isSafeInteger(value) || value < 1 || value > 2147483647)
+			throw new Error("Quality limits must be positive integers up to 2147483647.");
+	const deadline = new AbortController();
+	const timer = setTimeout(() => deadline.abort(), timeout);
+	try {
+		return await checkProject(core, request, AbortSignal.any([cancel, deadline.signal]), deadline.signal, {
+			remaining,
+		});
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+async function checkProject(
+	core: Core,
+	request: Request,
+	signal: AbortSignal,
+	deadline: AbortSignal,
+	budget: OutputBudget,
+) {
 	if (!request.allowExecution)
 		throw new Error("Only run trusted project tools and tests. Pass --allow-execution to authorize this check.");
 	const { check, file, profile, coverage } = request;
@@ -117,12 +181,18 @@ export async function runQuality(core: Core, request: Request, signal: AbortSign
 	const start = performance.now();
 	const { root, project } = await qualitySource(core);
 	let before: Awaited<ReturnType<typeof revision>> = null;
-	let fingerprint: string | undefined;
+	let observed: Awaited<ReturnType<typeof inputs>> | undefined;
 	let version: string | null = null;
 	let probe: Output | undefined;
 	let plan: Output | undefined;
 	const runs: Awaited<ReturnType<typeof invoke>>[] = [];
-	const finish = (status: Status, reason?: string) => {
+	const finish = (outcome: Status, detail?: string) => {
+		const status: Status = deadline.aborted || budget.exceeded ? "error" : signal.aborted ? "cancelled" : outcome;
+		const reason = deadline.aborted
+			? "Quality deadline exceeded."
+			: budget.exceeded
+				? "Quality output limit exceeded."
+				: detail;
 		const single = profile ? undefined : runs[0]?.result;
 		const summary: Record<string, number> = {};
 		for (const { result } of runs)
@@ -133,11 +203,14 @@ export async function runQuality(core: Core, request: Request, signal: AbortSign
 		else if (runs.some((r) => r.result.coverage?.excluded.length)) issue = "unresolved-source";
 		const aggregate = profile && coverage && !issue ? mergeLines(runs.map((r) => r.lines)) : undefined;
 		if (profile && coverage && !issue && !aggregate) issue = "incompatible-coverage";
+		const limitations = [...(observed?.limitations ?? [])];
+		if (before?.ignored) limitations.push("ignored-paths");
 		const evidence = {
 			verified: !issue,
-			reusable: !issue && !before?.dirty,
-			inputs: fingerprint,
-			reason: issue ?? (before?.dirty ? "dirty" : undefined),
+			reusable: !issue && !before?.dirty && !limitations.length,
+			inputs: observed?.fingerprint,
+			limitations,
+			reason: issue ?? (before?.dirty ? "dirty" : limitations.length ? "unverified-inputs" : undefined),
 		};
 		return {
 			check,
@@ -162,11 +235,11 @@ export async function runQuality(core: Core, request: Request, signal: AbortSign
 	};
 	try {
 		signal.throwIfAborted();
-		before = await revision(core, root);
+		before = await revision(root, signal);
 		const tool = await resolveTool(core, root, request);
 		if (!tool) return finish("unavailable", "Missing local tool, configuration or requested script.");
-		fingerprint = await inputs(core, root, tool.bin, file);
-		probe = await execute(root, [tool.bin, "--version"], signal);
+		observed = await inputs(core, root, tool.bin, file, undefined, check, signal);
+		probe = await execute(root, [tool.bin, "--version"], signal, {}, budget);
 		if (signal.aborted) return finish("cancelled");
 		if (probe.incomplete || probe.exitCode !== 0) return finish("error", "Tool version probe failed.");
 		version = probe.stdout.trim().replace(/^Version:\s*/, "");
@@ -175,7 +248,7 @@ export async function runQuality(core: Core, request: Request, signal: AbortSign
 			return finish("unavailable", "Bun version differs from packageManager.");
 		let passes: Invocation[] = [{ name: check, args: tool.args }];
 		if (profile) {
-			plan = await execute(root, [tool.bin, ...tool.args], signal);
+			plan = await execute(root, [tool.bin, ...tool.args], signal, {}, budget);
 			if (signal.aborted) return finish("cancelled");
 			if (plan.incomplete || plan.exitCode) return finish("error", "Profile discovery failed.");
 			try {
@@ -190,19 +263,20 @@ export async function runQuality(core: Core, request: Request, signal: AbortSign
 			return (
 				after.project === project &&
 				after.root === root &&
-				JSON.stringify(before) === JSON.stringify(await revision(core, root)) &&
-				fingerprint === (await inputs(core, root, bin, file, selection))
+				JSON.stringify(before) === JSON.stringify(await revision(root, signal)) &&
+				JSON.stringify(observed) === JSON.stringify(await inputs(core, root, bin, file, selection, check, signal))
 			);
 		}
 		if (profile && !(await unchanged(tool.bin).catch(() => false)))
 			return finish("stale", "Inputs changed during profile discovery.");
 		if (profile) {
 			selection = passes;
-			fingerprint = await inputs(core, root, tool.bin, file, selection);
+			observed = await inputs(core, root, tool.bin, file, selection, check, signal);
 		}
 		for (const pass of passes) {
 			if (signal.aborted) return finish("cancelled");
-			runs.push(await invoke(root, tool.bin, pass, check, Boolean(coverage), signal));
+			runs.push(await invoke(root, tool.bin, pass, check, Boolean(coverage), signal, budget));
+			if (budget.exceeded) return finish("error");
 			if (signal.aborted) return finish("cancelled");
 			if (!(await unchanged(tool.bin).catch(() => false)))
 				return finish("stale", "Project or check inputs changed or could no longer be verified.");

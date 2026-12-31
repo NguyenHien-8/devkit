@@ -14,6 +14,8 @@ export function registerQualityCommand(program: Command) {
 		.option("--file <path>", "run Bun tests from one project file")
 		.option("--profile <name>", "execute the project quality:plan:<name> Bun test profile")
 		.option("--coverage", "include LCOV in the test result")
+		.option("--timeout-ms <ms>", "total check deadline in milliseconds")
+		.option("--max-output-bytes <bytes>", "combined capture limit for output and reports")
 		.option("--json", "print structured evidence with raw diagnostics")
 		.action(async (check: Check, options) => {
 			if (options.coverage && options.profile !== undefined && !options.json)
@@ -30,6 +32,8 @@ export function registerQualityCommand(program: Command) {
 					core,
 					{
 						check,
+						timeoutMs: options.timeoutMs === undefined ? undefined : Number(options.timeoutMs),
+						maxOutputBytes: options.maxOutputBytes === undefined ? undefined : Number(options.maxOutputBytes),
 						allowExecution: options.allowExecution === true,
 						profile: options.profile,
 						file: options.file,

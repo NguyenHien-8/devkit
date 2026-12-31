@@ -5,6 +5,7 @@ import { dlopen } from "bun:ffi";
 export function windowsJob() {
 	const api = dlopen("kernel32.dll", {
 		CreateJobObjectW: { args: ["ptr", "ptr"], returns: "u64" },
+		SetInformationJobObject: { args: ["u64", "u32", "ptr", "u32"], returns: "bool" },
 		OpenProcess: { args: ["u32", "bool", "u32"], returns: "u64" },
 		AssignProcessToJobObject: { args: ["u64", "u64"], returns: "bool" },
 		TerminateJobObject: { args: ["u64", "u32"], returns: "bool" },
@@ -15,6 +16,14 @@ export function windowsJob() {
 	if (!job) {
 		api.close();
 		throw new Error("Cannot create a Windows process job.");
+	}
+	// JOBOBJECT_EXTENDED_LIMIT_INFORMATION on 64-bit Windows. LimitFlags follows two LARGE_INTEGER values.
+	const limits = new Uint32Array(144 / 4);
+	limits[4] = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+	if (!win.SetInformationJobObject(job, 9, limits, limits.byteLength)) {
+		win.CloseHandle(job);
+		api.close();
+		throw new Error("Cannot enforce Windows job cleanup.");
 	}
 	return {
 		attach(pid: number) {

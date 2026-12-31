@@ -1,11 +1,14 @@
 import type { Output } from "../domain/reports.ts";
 import { windowsJob } from "./windows-job.ts";
 
+export const defaultOutputBytes = 64 * 1024 * 1024;
+export type OutputBudget = { remaining: number; exceeded?: boolean };
 export async function execute(
 	cwd: string,
 	command: string[],
 	signal: AbortSignal,
 	overrides: Record<string, string | null> = {},
+	budget: OutputBudget = { remaining: defaultOutputBytes },
 ): Promise<Output> {
 	signal.throwIfAborted();
 	const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: "1" };
@@ -52,6 +55,14 @@ export async function execute(
 			while (true) {
 				const { done, value } = await reader.read();
 				if (done) return text + decoder.decode();
+				if (value.byteLength > budget.remaining) {
+					text += decoder.decode(value.subarray(0, budget.remaining), { stream: true });
+					budget.remaining = 0;
+					budget.exceeded = true;
+					abort();
+					return text;
+				}
+				budget.remaining -= value.byteLength;
 				text += decoder.decode(value, { stream: true });
 			}
 		}
@@ -65,7 +76,13 @@ export async function execute(
 				deadline = setTimeout(closeStreams, 1000);
 			});
 			const [exitCode, out, err] = await Promise.all([exit, read(stdout), read(stderr)]);
-			return { exitCode, stdout: out, stderr: err, incomplete: incomplete || undefined };
+			return {
+				exitCode,
+				stdout: out,
+				stderr: err,
+				incomplete: incomplete || undefined,
+				limitExceeded: budget.exceeded,
+			};
 		} finally {
 			signal.removeEventListener("abort", abort);
 			if (child.exitCode === null) {

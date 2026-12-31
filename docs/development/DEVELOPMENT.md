@@ -42,7 +42,8 @@ in `support/`.
 Core fixtures live in `tests/fixtures/`. The engine keeps its
 fixture tree in `engines/groma/test/fixtures/`. Use the sync script below
 when updating pinned suites. The full CI runner discovers suites recursively
-and runs DOM tests serially. The platform profile lists specific paths in
+and runs DOM tests serially. The Architecture pass also includes the lightweight
+[scanner upgrade regression](../../engines/groma/plugins/tests/scanner-upgrades.test.ts). The platform profile lists specific paths in
 `scripts/ci/run-ci-tests.ts`. On Ubuntu, [test preparation](../../scripts/ci/prepare-tests.sh)
 runs the tooling and Nix lock check, type check, lint and CLI bundle in parallel.
 All four must pass before the test suite starts.

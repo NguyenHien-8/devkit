@@ -108,16 +108,32 @@ parallelism, concurrency and timeout. Optional `env` sets test variables such as
 [plan validation](../../src/features/code-quality/services/profiles.ts).
 Missing profiles fail without falling back to unrestricted discovery.
 
-Check `status` for execution and `evidence` for reuse. A passing run on a non-Git
-or unborn checkout has no verified revision. Git evidence binds HEAD, index and
-working changes, including visible untracked files. DevKit also checks root
-configuration and lock files, the tool's file identity and explicitly selected
-test inputs, even if ignored. Profile fingerprints include the validated plan.
-Changes detected between passes or at completion invalidate the result.
-`verified` describes these checks. `reusable` additionally requires a clean checkout.
-Reuse only with the same project, revision, scope, tool version, fingerprint and
-environment. Arbitrary script dependencies, other ignored files and transient
-changes between observations are outside this check.
+Check `status` for execution and `evidence` for reuse. Each Bun invocation writes a
+private JUnit report (`raw.junit`). DevKit checks its file set against explicit
+selections and its suite and testcase counts against the terminal summary. A pass
+requires a completed test. Platform skips and TODOs are allowed alongside executed
+tests. Missing, contradictory or all-skipped results cannot certify a run, even
+when Bun exits zero.
+
+`--timeout-ms` sets one deadline for the check (default 3,600,000 ms), independent
+of Bun's individual test timeout. `--max-output-bytes` limits combined stdout,
+stderr, JUnit and LCOV across tool probes, planning and passes (default 64 MiB).
+Both accept positive integers up to 2,147,483,647. Exceeding a limit returns
+`error` and prevents reuse. Captured output may be partial. Allow time for cleanup.
+
+A non-Git or unborn checkout has no verified revision. Git evidence binds HEAD,
+the index and working changes. DevKit hashes files marked assume-unchanged,
+skip-worktree or fsmonitor-valid and treats these states as dirty for reuse.
+It fingerprints the selected tool, local configuration chains, lockfiles,
+direct dependency manifests and entrypoints, selected tests, profile plan and
+test executable inputs. Changes observed between passes invalidate the result.
+
+`verified` covers observed revision and report checks. Reuse requires
+`reusable: true` and matching project, revision, scope, tool version, inputs and
+environment. Check `evidence.limitations` when reuse is refused. Ignored paths,
+opaque scripts, unresolved inputs, bundle assets and installed dependency trees
+can prevent reuse. DevKit does not hash all of `node_modules`. Transient changes
+between observations and undeclared external inputs still require separate review.
 
 Profile coverage requires `--json`. Each entry in `invocations` retains its own
 raw diagnostics and LCOV. A single invocation keeps the top-level `raw` and

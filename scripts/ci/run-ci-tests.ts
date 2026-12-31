@@ -66,10 +66,13 @@ async function testPlan() {
 	if (profile === "platform") return [pass("platform", PLATFORM_CONTRACT_FILES, forwardedArguments, true)];
 	// Bun's default test root is tests. Pass explicit engine paths in a separate
 	// process so upstream Git and watcher fixtures run without the DOM preload.
-	const engineTests = [...new Bun.Glob("engines/groma/tests/**/*.test.{ts,tsx}").scanSync()]
+	const engineTests = [
+		"engines/groma/plugins/tests/scanner-upgrades.test.ts",
+		...new Bun.Glob("engines/groma/tests/**/*.test.{ts,tsx}").scanSync(),
+	]
 		.map((file) => `./${file.replaceAll("\\", "/")}`)
 		.sort();
-	if (!engineTests.length) throw new Error("No architecture engine tests discovered");
+	if (engineTests.length === 1) throw new Error("No architecture engine tests discovered");
 	const allTestFiles = [...new Bun.Glob("tests/**/*.test.{ts,tsx}").scanSync()]
 		.map((file) => file.replaceAll("\\", "/"))
 		.sort();

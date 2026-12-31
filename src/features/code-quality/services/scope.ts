@@ -10,9 +10,12 @@ import {
 	scopeWorkspace,
 	sourceBinding,
 } from "../../../../shared/external-storage.ts";
+import { localGit, readOnlyGitEnvironment } from "../../../../shared/git.ts";
 import type { Core } from "../../../app/devkit.ts";
 import { assertActiveDataRoot } from "../../../infrastructure/storage/find-devkit-root.ts";
 import { isWithin } from "../../../shared/path-within.ts";
+import type { Check } from "../domain/reports.ts";
+import { execute } from "./execute.ts";
 import type { Invocation } from "./profiles.ts";
 
 export async function qualitySource(core: Core) {
@@ -30,7 +33,7 @@ export async function qualitySource(core: Core) {
 }
 
 // Fingerprint dirty bytes too: two edits to an already-modified file have identical Git status.
-export async function revision(core: Core, root: string) {
+export async function revision(root: string, signal: AbortSignal = new AbortController().signal) {
 	if (process.env.GIT_DIR || process.env.GIT_WORK_TREE || process.env.GIT_INDEX_FILE)
 		throw new Error("Clear Git checkout overrides before running checks.");
 	let parent = root;
@@ -38,19 +41,41 @@ export async function revision(core: Core, root: string) {
 		if (parent === dirname(parent)) return null;
 		parent = dirname(parent);
 	}
-	const git = (...args: string[]) => core.git.readGit(args, undefined, root);
+	const git = async (...args: string[]) => {
+		const output = await execute(root, [localGit(), ...args], signal, readOnlyGitEnvironment);
+		signal.throwIfAborted();
+		if (output.incomplete || output.exitCode !== 0) throw new Error("Cannot verify Git inputs.");
+		return output.stdout;
+	};
 	if (relative(parent, (await git("rev-parse", "--show-toplevel")).trimEnd()))
 		throw new Error("Unexpected Git checkout.");
 	const head = (await git("rev-parse", "--revs-only", "HEAD")).trim();
 	if (head && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head)) throw new Error("Invalid Git HEAD.");
 	const status = await git("status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", ".");
-	const hash = createHash("sha256").update(status);
+	// -v lowercases assume-unchanged entries, -f lowercases fsmonitor-valid
+	// entries, and S marks skip-worktree. Read their bytes without mutating the index.
+	const hidden = new Set<string>();
+	for (const option of ["-v", "-f"]) {
+		const entries = await git("ls-files", option, "--full-name", "-z", "--", ".");
+		for (const entry of entries.split("\0")) if (/^[a-zS] /.test(entry)) hidden.add(entry.slice(2));
+	}
+	const ignored = await git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z", "--", ".");
+	const hash = createHash("sha256")
+		.update(status)
+		.update(JSON.stringify([...hidden]));
 	if (status)
 		hash.update(
 			await git("diff", "--cached", "--no-ext-diff", "--raw", "--no-abbrev", "--no-renames", "-z", "--", "."),
 		);
-	for (const item of status.split("\0").filter(Boolean)) {
-		const file = resolve(parent, item.slice(3));
+	for (const path of new Set([
+		...hidden,
+		...status
+			.split("\0")
+			.filter(Boolean)
+			.map((item) => item.slice(3)),
+	])) {
+		hash.update(JSON.stringify(path));
+		const file = resolve(parent, path);
 		if (!isWithin(root, file)) throw new Error("Unexpected Git status path.");
 		const info = await lstat(file).catch((e) => {
 			if (e.code !== "ENOENT") throw e;
@@ -59,54 +84,184 @@ export async function revision(core: Core, root: string) {
 		const folder = await realpath(dirname(file));
 		if (folder !== root && !isWithin(root, folder)) throw new Error("Unsafe Git status path.");
 		if (info.isSymbolicLink()) hash.update(await readlink(file));
-		else if (info.isFile()) hash.update(await digest(file));
+		else if (info.isFile()) hash.update(await digest(file, signal));
 		else throw new Error("Cannot verify a nested checkout.");
 	}
-	return { head: head || null, dirty: Boolean(status), changes: status ? hash.digest("hex") : null };
+	const dirty = Boolean(status) || hidden.size > 0;
+	return {
+		head: head || null,
+		dirty,
+		changes: dirty ? hash.digest("hex") : null,
+		hidden: hidden.size || undefined,
+		ignored: ignored ? createHash("sha256").update(ignored).digest("hex") : undefined,
+	};
 }
 
-async function digest(file: string) {
+async function digest(file: string, signal?: AbortSignal) {
 	const hash = createHash("sha256");
-	for await (const chunk of createReadStream(file)) hash.update(chunk);
+	for await (const chunk of createReadStream(file, { highWaterMark: 1024 * 1024, signal })) hash.update(chunk);
 	return hash.digest("hex");
 }
 
-// Include direct inputs even when ignored by Git. Keep contents out of the result.
-export async function inputs(core: Core, root: string, bin: string, file?: string, plan?: Invocation[]) {
+// Record direct inputs, local config chains and installed entrypoints. A lockfile
+// does not prove the contents of an installed dependency tree.
+export async function inputs(
+	core: Core,
+	root: string,
+	bin: string,
+	file?: string,
+	plan?: Invocation[],
+	check: Check = "test",
+	signal?: AbortSignal,
+) {
 	const hash = createHash("sha256");
-	hash.update(JSON.stringify([process.platform, process.arch, plan]));
-	for (const key of Object.keys(process.env).sort()) {
-		if (/^(?:[A-Z0-9]+_)*TEST_[A-Z0-9_]+$/.test(key) || key === "CI" || key === "NODE_ENV")
-			hash.update(JSON.stringify([key, process.env[key]]));
+	const seen = new Set<string>();
+	const reasons = new Set<string>();
+	hash.update(JSON.stringify([check, process.platform, process.arch, plan]));
+	async function include(path: string, external = false) {
+		signal?.throwIfAborted();
+		const absolute = resolve(root, path);
+		if (!external && !isWithin(root, absolute)) {
+			reasons.add("outside-project");
+			return;
+		}
+		if (!existsSync(absolute)) {
+			hash.update(JSON.stringify([path, null]));
+			return;
+		}
+		try {
+			const physical = external ? await realpath(absolute) : (await core.fs.resolveProjectFile(absolute)).filePath;
+			hash.update(JSON.stringify([absolute, physical]));
+			if (seen.has(physical)) return physical;
+			if (!(await lstat(physical)).isFile()) throw new Error("Expected a regular input.");
+			hash.update(await digest(physical, signal));
+			seen.add(physical);
+			return physical;
+		} catch {
+			reasons.add("unreadable-input");
+		}
 	}
+	await include(bin, true);
+	if (!seen.size) throw new Error("Cannot fingerprint the selected tool.");
 	const paths = [
 		"package.json",
 		"bun.lock",
 		"bun.lockb",
+		"package-lock.json",
+		"yarn.lock",
+		"pnpm-lock.yaml",
 		"bunfig.toml",
 		"tsconfig.json",
 		"biome.json",
 		"biome.jsonc",
-		...(file ? [file] : []),
-		...(plan?.flatMap((pass) => pass.args.filter((arg) => arg.startsWith("./"))) ?? []),
+		".editorconfig",
+		".gitignore",
 	];
-	for (const path of paths) {
-		if (!existsSync(resolve(root, path))) continue;
-		const { filePath } = await core.fs.resolveProjectFile(path);
-		hash.update(JSON.stringify([path, filePath, await digest(filePath)]));
+	if (check === "test") {
+		if (file) paths.push(file);
+		for (const pass of plan ?? []) paths.push(...pass.args.filter((arg) => arg.startsWith("./")));
 	}
-	const physical = await realpath(bin);
-	const binary = await lstat(physical, { bigint: true });
-	hash.update(
-		JSON.stringify([
-			bin,
-			physical,
-			String(binary.dev),
-			String(binary.ino),
-			String(binary.size),
-			String(binary.mtimeNs),
-			String(binary.ctimeNs),
-		]),
-	);
-	return hash.digest("hex");
+	for (const path of paths) await include(path);
+	if (check !== "biome") {
+		for (const path of [".env", ".env.local", ".env.test", ".env.test.local"]) await include(path);
+		for (const [key, value] of Object.entries(process.env).sort(([a], [b]) => a.localeCompare(b))) {
+			if (
+				!/^(?:(?:[A-Z0-9]+_)*TEST_[A-Z0-9_]+|CI|RUN_INTERACTIVE_TUI_TESTS|NODE_ENV|NODE_OPTIONS|BUN_OPTIONS|PATH)$/i.test(
+					key,
+				)
+			)
+				continue;
+			hash.update(JSON.stringify([key, value]));
+		}
+		// Only the launching environment can name a trusted executable outside the checkout.
+		for (const env of [process.env, ...(plan ?? []).map((pass) => pass.env ?? {})]) {
+			for (const [key, value] of Object.entries(env)) {
+				if (!value || !/(?:^|_)TEST_(?:BINARY|CLI(?:_BUNDLE|_PATH|_RUNTIME)?|EXECUTABLE)$/i.test(key)) continue;
+				const path = env === process.env && !/[\\/]/.test(value) ? (Bun.which(value, { cwd: root }) ?? value) : value;
+				if (!(await include(path, env === process.env))) reasons.add("unresolved-executable");
+				if (/_BUNDLE$/i.test(key)) reasons.add("bundle-assets");
+			}
+		}
+	}
+	const configs = ["tsconfig.json", "biome.json", "biome.jsonc", "bunfig.toml"];
+	const visited = new Set<string>();
+	for (const path of configs) {
+		signal?.throwIfAborted();
+		if (visited.has(path) || !existsSync(resolve(root, path))) continue;
+		visited.add(path);
+		try {
+			const text = await core.fs.readProjectFileText(path);
+			const parsed = path === "bunfig.toml" ? Bun.TOML.parse(text) : Bun.JSONC.parse(text);
+			if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid configuration.");
+			const config: Record<string, unknown> = { ...parsed };
+			const references: unknown[] = [config.extends];
+			if (path === "bunfig.toml") {
+				references.push(config.preload);
+				if (config.test !== undefined) {
+					if (!config.test || typeof config.test !== "object") throw new Error("Invalid test configuration.");
+					if ("preload" in config.test) references.push(config.test.preload);
+				}
+			} else if (config.references !== undefined) {
+				if (!Array.isArray(config.references)) throw new Error("Invalid project references.");
+				for (const ref of config.references) {
+					if (typeof ref?.path !== "string") throw new Error("Invalid project reference.");
+					references.push(ref.path);
+				}
+			}
+			for (const ref of references.flat()) {
+				if (ref === undefined) continue;
+				if (typeof ref !== "string" || !ref) {
+					reasons.add("unresolved-config");
+					continue;
+				}
+				let target = resolve(root, dirname(path), ref);
+				if (!isWithin(root, target)) {
+					reasons.add("outside-project");
+					continue;
+				}
+				if (!existsSync(target) && existsSync(target + ".json")) target += ".json";
+				if (existsSync(join(target, "tsconfig.json"))) target = join(target, "tsconfig.json");
+				if (!existsSync(target)) {
+					reasons.add("unresolved-config");
+					continue;
+				}
+				const physical = await include(target);
+				if (physical && /\.jsonc?$/.test(target)) configs.push(relative(root, physical));
+			}
+		} catch {
+			reasons.add("unresolved-config");
+		}
+	}
+	if (existsSync(join(root, "node_modules"))) reasons.add("installed-dependencies");
+	if (existsSync(join(root, "package.json"))) {
+		const manifest = JSON.parse(await core.fs.readProjectFileText("package.json"));
+		const packages = Object.keys({
+			...manifest.dependencies,
+			...manifest.devDependencies,
+			...manifest.optionalDependencies,
+			...manifest.peerDependencies,
+		}).sort();
+		if (packages.length) reasons.add("installed-dependencies");
+		for (const name of packages) {
+			signal?.throwIfAborted();
+			if (!/^(?:@[\w.-]+\/)?[\w-][\w.-]*$/.test(name)) continue;
+			const pkg = await include(join("node_modules", name, "package.json"));
+			if (!pkg) continue;
+			try {
+				const metadata = JSON.parse(await core.fs.readProjectFileText(pkg));
+				const binaries = typeof metadata.bin === "object" ? Object.values(metadata.bin ?? {}) : [metadata.bin];
+				for (const entry of [
+					metadata.main || "index.js",
+					metadata.module,
+					metadata.types || metadata.typings || "index.d.ts",
+					...binaries,
+				])
+					if (typeof entry === "string" && entry) await include(resolve(dirname(pkg), entry));
+			} catch {
+				reasons.add("unresolved-package");
+			}
+		}
+	}
+	if (check === "types") reasons.add("project-script");
+	return { fingerprint: hash.digest("hex"), limitations: [...reasons].sort() };
 }

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { $ } from "bun";
 import { assertActiveLocksHeld, withFileLock } from "../../../shared/file-lock.ts";
-import { gitSucceeded, localGit } from "../../../shared/git.ts";
+import { gitSucceeded, localGit, readOnlyGitEnvironment } from "../../../shared/git.ts";
 import type { DevKitConfig } from "../../features/settings/types/settings.ts";
 import { buildGitHubFileUrl } from "../../shared/github-file-url.ts";
 import { refreshOrigin } from "./refresh.ts";
@@ -1062,7 +1062,7 @@ export class GitOperations {
 		// Use Bun.spawn so we can explicitly control stdio behaviour on Windows. Running git with inherited stdin can deadlock.
 		const env = {
 			...process.env,
-			...(options?.readOnly ? { GIT_OPTIONAL_LOCKS: "0", GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "" } : {}),
+			...(options?.readOnly ? readOnlyGitEnvironment : {}),
 		} as Record<string, string>;
 		for (const [key, value] of Object.entries(options?.env ?? {})) {
 			// Replace only explicitly overridden names; preserve unrelated environment

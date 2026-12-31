@@ -37,7 +37,10 @@ it("shares profile discovery with CI and keeps DOM separate from parallel tests"
 		const [engine, core, dom] = quality;
 		assert.deepEqual(
 			engine.files.map((file) => file.slice(2)),
-			paths("engines/groma/tests/**/*.test.{ts,tsx}"),
+			[
+				...paths("engines/groma/tests/**/*.test.{ts,tsx}"),
+				"engines/groma/plugins/tests/scanner-upgrades.test.ts",
+			].sort(),
 		);
 		assert.deepEqual([...core.files, ...dom.files].sort(), paths("tests/**/*.test.{ts,tsx}"));
 		assert.ok(dom.files.includes("tests/web/react-dom-preload.test.ts"));
