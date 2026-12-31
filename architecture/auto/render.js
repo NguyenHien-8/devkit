@@ -146,6 +146,9 @@ function publishedDataSource(boot) {
       throw new Error("Tasks are unavailable in static DevKit Architecture");
     },
     subscribe(handlers) {
+      if (window.parent !== window && new URLSearchParams(window.location.search).get("embed") === "devkit") {
+        return { close() {} };
+      }
       let checking = false;
       let loadingSnapshot = false;
       const load = (name, done) => {
@@ -46215,7 +46218,13 @@ function normalizeAssetUrl(raw) {
   if (typeof raw !== "string")
     return;
   const match = raw.match(/^(?:\.\/|(?:\.\.\/)+)?assets\/([A-Za-z0-9._-]+\.(?:png|jpe?g|gif|webp|svg|avif|pdf))([?#].*)?$/i);
-  return match ? `assets/${match[1]}${match[2] ?? ""}` : undefined;
+  if (!match)
+    return;
+  const revision = globalThis.document?.body?.dataset.published;
+  const suffix = match[2] ?? "";
+  if (!revision)
+    return `assets/${match[1]}${suffix}`;
+  return `assets/${match[1]}?published=${revision}${suffix.replace(/^\?/, "&")}`;
 }
 function extractPlainCallout(element) {
   const pattern = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*\r?\n?/i;
