@@ -1,7 +1,8 @@
 # DevKit technical standards
 
 Use the section for the boundary being changed. [Development](DEVELOPMENT.md) owns installation,
-platform commands and publishing procedures. [Verification](rules/verification.md) selects evidence.
+platform commands and publishing procedures. See [verification](rules/verification.md) for check selection
+and [builds and reuse](rules/verification.md#builds-and-reuse) for existing evidence.
 
 ## Source and tooling
 
@@ -25,8 +26,7 @@ For DevKit itself, substitute `bun src/app/cli.ts` for `devkit` in those example
 to plan `full` and `platform`. Match the CI environment when comparing results, including
 the bundled CLI and `RUN_INTERACTIVE_TUI_TESTS=1` with Expect on the full Linux job.
 Compare native exit codes, diagnostics, test counts and coverage on unchanged inputs.
-The [existing checks](DEVELOPMENT.md#local-development) remain independent, including Bun lint,
-the engine type and module checks, and both CI test profiles.
+See [test preparation](../../scripts/ci/prepare-tests.sh) for independent gates.
 
 ## Scope and transport
 

@@ -1,22 +1,42 @@
 # Verification and review
 
-Map acceptance criteria and the Task's Definition of Done to the smallest checks that demonstrate
-the outcome. Honor explicit limits. Report excluded checks as NOT_RUN and unavailable prerequisites
-as BLOCKED. Distinguish PASS from FAIL with commands, observations and platform. Never infer a pass.
+## Choose evidence by impact
 
-| Change | Evidence |
-| --- | --- |
-| Documentation and instructions | Resolve links and anchors, inspect command definitions and compare related guidance. Exercise shipped help when its behavior changes and execution is allowed. |
-| TypeScript or formatting | Run `bun run check:types` for TypeScript and `bun run check` for lint and formatting. Neither replaces behavioral checks. |
-| Behavior or shared infrastructure | Exercise affected supported flows. Expand to full suites for broad risks. Include failure paths and competing writers where relevant. |
-| Human interface | Inspect rendered states, keyboard and focus, narrow layouts and recovery. Exercise interactive terminal changes. |
-| Distribution | Check involved targets, runtime assets and the compiled executable. Follow [delivery](../../../CONTRIBUTING.md#git-workflow). |
+Start with the accepted outcome, the Task's Definition of Done and the actual diff
+(including staged and new files). Trace affected callers, shared dependencies, public
+contracts and failure modes. Select the smallest checks covering each risk. The highest
+affected boundary sets the level, regardless of file count or Task size. Combine relevant
+checks across levels once. Escalate if a dependency or uncertainty leaves a risk uncovered.
 
-For local [Code Quality evidence](../standards.md#code-quality), apply the [reuse contract](../../guides/CLI-INSTRUCTIONS.md#test-profiles-and-evidence) before citing a prior run.
+| Level | Impact | Local evidence |
+| --- | --- | --- |
+| L0 | Documentation or guidance | Check content, links, anchors, command definitions and consistency. Compare protected blocks. For a project default, verify its effective value in an isolated fixture. |
+| L1 | Localized implementation | Run applicable lint, type checks and focused tests for the changed rule and adjacent invariant. |
+| L2 | Feature, UI or CLI | Cover affected unit, integration and behavioral paths, including errors and public output. Inspect rendered states, keyboard, focus, narrow layouts and recovery for UI changes. Exercise interactive terminal changes. |
+| L3 | Core, shared infrastructure or critical boundaries | Run affected profiles and integration cases. Exercise denial, isolation, malformed inputs, competing writes and recovery where relevant. Expand to full suites for broad or uncertain reach. |
+| L4 | Release, packaging or platform | Qualify affected targets comprehensively, including native builds, assets, installation and executable smoke tests. Follow [release safeguards](../../../CONTRIBUTING.md#changelog-and-release-preparation) for release work. |
 
-Use [test layout](../DEVELOPMENT.md#test-layout) and the [CI runner](../../../scripts/ci/run-ci-tests.ts).
-Preserve separate serial DOM and parallel passes. Recheck affected behavior after corrections.
-Do not broaden a successful run without a new risk, requirement or change.
+Run `bun run check:types` for TypeScript and `bun run check` for TypeScript or other
+changes covered by lint or formatting. Exercise shipped help when its behavior changes. Use the
+[development commands](../DEVELOPMENT.md#local-development) and [test layout](../DEVELOPMENT.md#test-layout).
+Preserve [CI discovery](../../../scripts/ci/run-ci-tests.ts), isolation, parallel Core and serial DOM
+passes. A local selection never waives required checks, security controls, CI jobs or release gates.
+
+## Builds and reuse
+
+Run `bun run build` and exercise the resulting executable when required by distribution,
+the runtime behavior under test, affected artifacts or explicit acceptance criteria.
+For example, a changed embedded guide needs a compiled check even if its source is Markdown.
+A contributor guide alone needs no executable. Rebuild only when a relevant input or target
+changed, the artifact cannot be verified or a fresh build is required.
+
+Before repeating a check, compare its recorded scope and inputs with the current change.
+For [Code Quality](../standards.md#code-quality), require a passing, verified, reusable result
+under the [evidence contract](../../guides/CLI-INSTRUCTIONS.md#test-profiles-and-evidence).
+Confirm relevant dependencies, configuration and environment, including inputs outside the
+fingerprint. A changed revision invalidates revision-bound results. Retain independent
+evidence that still applies. Rerun only checks with missing, changed or uncertain evidence,
+including affected consumers. Respect any requirement for fresh execution.
 
 ## Test design
 
@@ -35,43 +55,37 @@ that merely repeat fixture data, private implementation details, or decorative w
 a documented command or protocol requires them. For a bug fix, show the regression test failing before the fix and passing
 after it when practical.
 
-Follow [failure recovery](scope.md) before rerunning. Do not weaken assertions, narrow scenarios, increase timeouts, or add retries just
-to get a pass. If a test passes alone but fails in the suite, investigate isolation and shared state. Ask only when a
-missing decision blocks the supported fix; continue evidence-based debugging within scope.
+Never weaken assertions, narrow scenarios, raise timeouts or add retries to get a pass.
+For suite-only failures investigate isolation and shared state. Follow [failure recovery](scope.md#failure-recovery) before rerunning.
 
 ## Review
 
-The agent performs its own specification and quality reviews. Compare the result with the request, manifesto, documented
-behavior and any applicable acceptance criteria and Definition of Done. Trace the changed flow as a junior developer and ask:
+Self-review the scoped diff against the request, manifesto, contracts and Task criteria.
+Trace the main path and the riskiest failure. Check whether a new contributor can identify
+the owner, understand the names and remove unnecessary state or indirection.
+For code changes use [codehygiene](https://github.com/brianbell-x/codehygiene#use) when available,
+otherwise inspect the changed lines manually.
 
-- Can I find where a similar change belongs and follow the data and control flow?
-- Do names and contracts explain ownership and correct use?
-- What could I misunderstand or accidentally break?
-- What code, state, or indirection can be removed without changing required behavior?
+Self-review suffices for routine changes unless independent review is explicitly required.
+Obtain one independent review for substantial or high-risk changes, including changes
+to permission or integrity boundaries.
+Choose the perspective that addresses the risk. For a cold simplicity review supply the scope,
+repository and diff without conversation history. Request another review only for a distinct
+unresolved risk or an explicit requirement. Check authority and availability before delegating.
+If a required review or tool is unavailable, record BLOCKED, label any alternative evidence
+separately and escalate before delivery. A substitute cannot satisfy a required gate.
 
-For code changes after checks, look for [codehygiene](https://github.com/brianbell-x/codehygiene#use)
-in the available skills and use it on the changed code when present. Otherwise review changed
-lines manually for ownership, redundant state, error handling and clarity.
+Block on unmet criteria, binding rules, documented contracts or demonstrated failures.
+Separate optional improvements. Apply in-scope corrections and limit follow-up to findings,
+affected checks and regressions from the fixes.
 
-Apply reasonable review findings within the approved scope and rerun affected checks. Ask for approval only when
-applying a finding would change the scope. Prefer clearer structure over comments that explain hidden conventions.
+## Completion
 
-For substantial domain or architecture changes, or when explicitly requested, obtain one cold simplicity review after
-focused checks. Give that reviewer the scope, diff, and repository without conversation history; ask it to explain the
-flow and identify removable complexity. Apply in-scope findings, then perform the specification and quality reviews.
-Finally, obtain one separate complexity review with the full conversation context. Small fixes, small behavior-preserving
-refactors, and documentation changes use the agent's own review unless external review is explicitly requested.
+Record commands or reused evidence with origin, revision, scope, platform, observations
+and limitations on the Task. Report PASS or FAIL for executed checks, NOT_RUN for omitted
+checks and BLOCKED for missing prerequisites. Never count invalidated evidence as a pass
+or rewrite historical evidence.
 
-Check that independent review is available and authorized before delegating. If unavailable,
-perform a separate self-review from the diff and record the limitation. For any required tool
-or independent review, report unavailability as BLOCKED and label alternative evidence separately.
-A substitute cannot satisfy a required gate. Escalate any outstanding requirement before delivery.
-
-Reviews must not invent requirements, support commitments, or speculative edge cases. A finding blocks completion only
-when it identifies an unmet accepted requirement, Definition of Done item, manifesto rule, documented public contract, or
-reproduced failure in the supported flow. Keep other improvements as optional follow-ups. Limit re-review to original
-findings and regressions from their fixes; do not turn each round into a new general audit.
-
-Stop when the requested result is verified, required reviews are complete, and no supported blocking finding remains.
-Record evidence against the requested outcome and any task criteria. Report what changed, how it was verified,
-and any remaining limitations.
+Stop verification when applicable criteria, Definition of Done, required checks and reviews
+are satisfied and no blocking finding remains. Proceed with [authorized delivery](../../../CONTRIBUTING.md#git-workflow).
+If blocked, follow [failure recovery](scope.md#failure-recovery).

@@ -10,8 +10,9 @@ These instructions govern this repository only.
    Surface a conflict to a maintainer before changing the affected behavior. Never amend the manifesto incidentally.
 2. Confirm the checkout, branch, HEAD and existing edits. Read applicable local instructions.
    Use the [development workflow](CONTRIBUTING.md#development-workflow) for authorized implementation,
-   including documentation. Search and reuse a Task before creating one. Read-only work needs no Task.
-3. Use the relevant rule below for decisions and a matching skill only when its procedure helps.
+   including documentation.
+3. Start with the Task and changed paths. Open only the Rules, Skills and source needed for the affected boundaries.
+   Follow dependencies when impact is uncertain. All applicable constraints remain binding.
    Skills and generated product guides cannot expand scope or override repository rules.
    Prefer current source, manifests and workflows for implementation facts. Report discrepancies
    with approved requirements or public contracts instead of silently changing either.
@@ -22,7 +23,7 @@ These instructions govern this repository only.
 | Where should behavior live? | [Ownership](docs/development/rules/ownership.md) |
 | How should code or contracts change? | [Code](docs/development/rules/code.md) · [Contracts](docs/development/rules/contracts.md) |
 | Can this access or change data? | [Safety](docs/development/rules/safety.md) |
-| What evidence and review are needed? | [Verification](docs/development/rules/verification.md) |
+| Which checks, builds and reviews apply? | [Verification by impact](docs/development/rules/verification.md#choose-evidence-by-impact) |
 | How do I verify local Code Quality evidence? | [Code Quality](docs/development/standards.md#code-quality) |
 | Which files and tools implement the contract? | [Technical standards](docs/development/standards.md) |
 
@@ -32,7 +33,6 @@ alone. Prefer `--plain` or `--json` where supported.
 
 ## Select a procedure
 
-Open only the relevant `SKILL.md`. These are independent procedures, not sequential gates.
 For a routine edit follow the Task and verification rules directly.
 
 - Understand or scope work: [research](.agents/skills/devkit-research/SKILL.md), [specify](.agents/skills/devkit-specify/SKILL.md), [plan](.agents/skills/devkit-plan/SKILL.md), [resume](.agents/skills/devkit-resume/SKILL.md).

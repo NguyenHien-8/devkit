@@ -31,9 +31,9 @@ Honor standing authorization without asking twice. Work directly on `main` witho
 preserve unrelated edits and respect branch protections. Never force-push. Use `gh` for GitHub work
 when available. Keep external communication authorized and free of private context.
 
-Before delivery, [assess the changelog](#changelog-and-release-preparation), complete affected
-checks and review, and run `bun run build`. Respect explicit limits. If a required delivery step
-is blocked, excluded or unauthorized, keep the changes local and record why. Otherwise stage only the implementation
+Before delivery, [assess the changelog](#changelog-and-release-preparation) and satisfy the
+[applicable verification, build and review requirements](docs/development/rules/verification.md).
+Respect explicit limits. If a required delivery step is blocked, excluded or unauthorized, keep the changes local and record why. Otherwise stage only the implementation
 and its task, inspect the staged diff and commit with `DEV-<id> - <Task title>`. Check the final
 diff for unexpected hook changes before pushing to `origin/main`.
 

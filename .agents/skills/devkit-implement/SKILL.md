@@ -9,7 +9,7 @@ description: Use for authorized DevKit behavior changes spanning a domain operat
 
 1. Locate the closest supported flow and coverage. Identify the intended difference and an adjacent invariant.
 2. Change the owning operation first. Propagate necessary changes to adapters, UI, shipped guidance and packaging.
-3. Exercise the accepted example through its entry point and compare adjacent behavior. Review the diff against the task.
+3. Check the accepted example and adjacent behavior through the affected entry point. Reassess [impact](../../../docs/development/rules/verification.md#choose-evidence-by-impact) against the final diff.
 
 **Boundary** — Pause affected work if a new public contract or data transition falls outside authorization.
 

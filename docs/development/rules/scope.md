@@ -14,7 +14,6 @@ Keep both on the Task when needed. Do not require separate artifacts for a small
 - Approval to edit does not authorize publishing discussions, releasing packages or destructive
   recovery. When authorized to speak for someone, identify the agent where needed and use neutral language.
 
-
 ## Failure recovery
 
 Preserve the last good state. Check partial effects before retrying a write. Never discard another
@@ -23,8 +22,9 @@ for recurring failures or handoff. Append the command and failure signature, rel
 environment, attempted fixes and results, remaining hypotheses and next discriminating check.
 Redact secrets. For read-only investigation report this evidence without mutating records.
 
-Before retrying, compare prior attempts. State what changed or which observation would disprove
-the hypothesis. If the signature repeats without new evidence, stop the retry and isolate a
+Before repeating a check, suite or build, identify the earliest failing boundary and compare
+prior attempts. State what changed or which observation would disprove the hypothesis.
+If the signature repeats without new evidence, stop the retry and isolate a
 smaller boundary or compare a known good control. When no discriminating check remains, report the
 blocker, evidence and exact missing input. Escalate consequential decisions to a maintainer.
 Continue independent authorized work.

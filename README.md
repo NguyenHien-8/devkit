@@ -260,9 +260,8 @@ See [release history](CHANGELOG.md) for changes by major version.
 
 Submit external reports and proposals through [GitHub Issues](https://github.com/NguyenHien-8/devkit/issues).
 For work on DevKit itself, [Task-based Development](CONTRIBUTING.md#development-workflow) is required.
-Search and reuse [DevKit Tasks](devkit/tasks/) before creating a new record. Authorized developers
-build, verify and commit directly on `main`, then push. [Assess the changelog](CONTRIBUTING.md#changelog-and-release-preparation)
-before every development commit. Other projects choose their own workflow and task prefix.
+Follow the [verification rules](docs/development/rules/verification.md) and [delivery on main](CONTRIBUTING.md#git-workflow).
+Other projects choose their own workflow and task prefix.
 
 ## License
 
