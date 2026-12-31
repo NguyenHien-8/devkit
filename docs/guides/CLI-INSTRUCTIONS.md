@@ -76,8 +76,8 @@ No check installs tools or requests automatic fixes.
 ```sh
 devkit quality biome --allow-execution --json
 devkit quality types --allow-execution --json
-devkit quality test --allow-execution --file tests/unit/code-path.test.ts --coverage --json
-devkit quality test --allow-execution --profile platform --coverage --json
+devkit quality test --allow-execution --file tests/unit/quality-reports.test.ts --coverage --json
+devkit quality test --allow-execution --profile platform --json
 ```
 
 - **biome** uses the project's installed Biome and root `biome.json` or `biome.jsonc`
@@ -128,7 +128,7 @@ It fingerprints the selected tool, local configuration chains, lockfiles,
 direct dependency manifests and entrypoints, selected tests, profile plan and
 test executable inputs. Changes observed between passes invalidate the result.
 
-`verified` covers observed revision and report checks. Reuse requires
+`verified` covers observed revision and report checks. Portable reuse requires
 `reusable: true` and matching project, revision, scope, tool version, inputs and
 environment. Check `evidence.limitations` when reuse is refused. Ignored paths,
 opaque scripts, unresolved inputs, bundle assets and installed dependency trees

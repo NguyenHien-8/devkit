@@ -25,8 +25,33 @@ For DevKit itself, substitute `bun src/app/cli.ts` for `devkit` in those example
 [Repository profiles](../../package.json) use the [CI runner](../../scripts/ci/run-ci-tests.ts)
 to plan `full` and `platform`. Match the CI environment when comparing results, including
 the bundled CLI and `RUN_INTERACTIVE_TUI_TESTS=1` with Expect on the full Linux job.
-Compare native exit codes, diagnostics, test counts and coverage on unchanged inputs.
+Compare native exit codes, diagnostics and test counts on unchanged inputs. Request
+`--coverage` and compare LCOV only when required by the task or gate.
 See [test preparation](../../scripts/ci/prepare-tests.sh) for independent gates.
+
+### Inspect a quality report
+
+For an authorized check, capture the full JSON once in a private location outside the
+checkout and project data. Give the agent the filtered result first. Read only the
+relevant failed invocation or diagnostics when needed. Keep the report local and
+remove it when no longer needed. For example, in PowerShell 7.4+ with a private
+external temporary directory, run this as a script from the checkout root.
+
+```powershell
+$report = [IO.Path]::GetTempFileName()
+[Console]::Error.WriteLine("Private report at $report")
+bun src/app/cli.ts quality test --file tests/unit/quality-reports.test.ts --allow-execution --json > $report
+$code = $LASTEXITCODE
+$r = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json -ErrorAction Stop
+if (!$r.status) { throw "Missing quality report (exit $code)" }
+$r | Select-Object status,reason,check,tool,version,revision,scope,summary,evidence,
+    @{n='passes';e={ $_.invocations | Select-Object name,status,summary }},
+    @{n='errors';e={ $_.findings | Where-Object severity -in 'error','fatal' | Select-Object -First 5 }} |
+    ConvertTo-Json -Depth 6
+exit $code
+```
+
+Do not paste raw streams, JUnit or LCOV into Task Notes.
 
 ## Scope and transport
 

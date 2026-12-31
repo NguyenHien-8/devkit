@@ -9,7 +9,7 @@ description: Use to select or extend DevKit regression coverage for a named cont
 
 1. Trace the diff to affected consumers and [select the impact level](../../../docs/development/rules/verification.md#choose-evidence-by-impact).
 2. Compare existing fixtures and [usable evidence](../../../docs/development/rules/verification.md#builds-and-reuse) with the observable failure each criterion should catch.
-3. Run the missing checks in isolation where appropriate. For suite-only failures compare isolation and sequence. For [Code Quality](../../../docs/development/standards.md#code-quality) changes compare native and CLI results.
+3. Run the missing checks in isolation where appropriate. For suite-only failures compare isolation and sequence. For Code Quality changes compare native and CLI results using [filtered reports](../../../docs/development/standards.md#inspect-a-quality-report).
 
 For [scope and MCP changes](../../../docs/development/standards.md#scope-and-transport), exercise duplicate IDs under different owners and a grant invalidated while waiting to write.
 

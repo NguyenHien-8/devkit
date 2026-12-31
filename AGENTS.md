@@ -12,7 +12,9 @@ These instructions govern this repository only.
    Use the [development workflow](CONTRIBUTING.md#development-workflow) for authorized implementation,
    including documentation.
 3. Start with the Task and changed paths. Open only the Rules, Skills and source needed for the affected boundaries.
-   Follow dependencies when impact is uncertain. All applicable constraints remain binding.
+   Reuse Rules, Skills and guides already in context while their source and scope remain current.
+   Reload affected sections on changes or uncertainty. All applicable constraints remain binding.
+   Follow dependencies when impact is uncertain.
    Skills and generated product guides cannot expand scope or override repository rules.
    Prefer current source, manifests and workflows for implementation facts. Report discrepancies
    with approved requirements or public contracts instead of silently changing either.

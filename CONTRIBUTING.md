@@ -12,11 +12,14 @@ All authorized implementation work on DevKit follows Task-based Development. An 
 authorizes its stated scope. Questions, read-only investigation and review alone require no task
 and grant no implementation authority. Other projects can choose their own workflows and prefixes.
 
-1. Run `bun src/app/cli.ts search "keywords" --type task --plain` and `bun src/app/cli.ts task list --plain`. Inspect matches with
-   `bun src/app/cli.ts task view <id> --plain`. Reuse an appropriate task. If none fits, run `bun src/app/cli.ts task create "Title"`
-   with a description, acceptance criteria and any dependencies. Let DevKit allocate the ID.
-2. Use `bun src/app/cli.ts agent-instructions` for command guidance. Claim with
-   `bun src/app/cli.ts task edit <id> -a @your-name -s "In Progress"`. Plan non-trivial
+1. With a known ID, inspect `bun src/app/cli.ts task view <id> --plain` directly. Otherwise use
+   `bun src/app/cli.ts search "keywords" --type task --plain` and inspect relevant matches.
+   Use `bun src/app/cli.ts task list --plain` only if discovery needs a wider view. Reuse a matching task.
+   If the ID is unsuitable, search before creating work. When none fits, run
+   `bun src/app/cli.ts task create "Title"` with a description, acceptance criteria and any dependencies.
+   Let DevKit allocate the ID.
+2. Consult `bun src/app/cli.ts agent-instructions` when command guidance is needed. Claim with
+   `bun src/app/cli.ts task edit <id> -a '@your-name' -s "In Progress"`. Plan non-trivial
    work and record progress. Use native task commands throughout. Review unresolved consequential
    decisions, scope changes and explicitly required checkpoints. Do not repeat an existing approval.
 3. Follow the [verification and review rules](docs/development/rules/verification.md).
@@ -34,8 +37,8 @@ when available. Keep external communication authorized and free of private conte
 Before delivery, [assess the changelog](#changelog-and-release-preparation) and satisfy the
 [applicable verification, build and review requirements](docs/development/rules/verification.md).
 Respect explicit limits. If a required delivery step is blocked, excluded or unauthorized, keep the changes local and record why. Otherwise stage only the implementation
-and its task, inspect the staged diff and commit with `DEV-<id> - <Task title>`. Check the final
-diff for unexpected hook changes before pushing to `origin/main`.
+and its task, inspect the staged diff and commit with `DEV-<id> - <Task title>`.
+Apply the [hook verification rule](docs/development/rules/verification.md#commit-hooks) before pushing to `origin/main`.
 
 ## Changelog and release preparation
 

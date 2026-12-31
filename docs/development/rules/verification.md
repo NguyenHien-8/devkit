@@ -30,13 +30,37 @@ For example, a changed embedded guide needs a compiled check even if its source 
 A contributor guide alone needs no executable. Rebuild only when a relevant input or target
 changed, the artifact cannot be verified or a fresh build is required.
 
-Before repeating a check, compare its recorded scope and inputs with the current change.
-For [Code Quality](../standards.md#code-quality), require a passing, verified, reusable result
-under the [evidence contract](../../guides/CLI-INSTRUCTIONS.md#test-profiles-and-evidence).
-Confirm relevant dependencies, configuration and environment, including inputs outside the
-fingerprint. A changed revision invalidates revision-bound results. Retain independent
-evidence that still applies. Rerun only checks with missing, changed or uncertain evidence,
-including affected consumers. Respect any requirement for fresh execution.
+Before repeating a check, compare the accepted behavior and the inputs it exercised.
+For [Code Quality](../standards.md#code-quality), always require `status: passed`,
+`evidence.verified: true` and the same project, HEAD, check, scope and environment.
+Confirm relevant inputs, including tools, configuration, dependencies and inputs outside
+the [fingerprint](../../guides/CLI-INSTRUCTIONS.md#test-profiles-and-evidence).
+Keep the original report intact. Its flags alone cannot establish current validity.
+
+- **Same task and uninterrupted session.** You may retain the result of a check you observed
+  even with `reusable: false` only if you can account for every limitation and all relevant
+  inputs since the run. Compare the captured paths and hashes, including hidden and
+  ignored inputs. Verify the actual installation and commands behind a script. A lockfile
+  alone is insufficient. Record the basis in Task Notes. For example, a notes-only edit
+  may leave a focused parser test valid if it reads neither project records nor Git state.
+  The original report still describes only the tree it checked.
+- **Different task, new session or handoff.** Also require `evidence.reusable: true`
+  and independently match the full revision, input fingerprint, dependencies and environment. Never promote
+  a same-session decision to portable evidence.
+
+If any required comparison is missing, changed or uncertain, rerun the affected checks
+and consumers. Preserve independent results. Always honor fresh-run requirements.
+A new HEAD invalidates revision-bound evidence.
+
+### Commit hooks
+
+Finish formatting scoped files before verification. Confirm the staged content matches
+what was checked, including any partially staged files. Record `git write-tree` before
+commit and compare it with `git rev-parse "HEAD^{tree}"` afterwards. Inspect
+`git diff <saved-tree> HEAD` for differences and `git status --short` for residual edits.
+If a hook changes a relevant input, revalidate the affected checks and artifacts against
+the committed content before pushing. Block delivery on unexplained edits or failed checks.
+An identical tree establishes content equality only. It cannot transfer a revision-bound result.
 
 ## Test design
 

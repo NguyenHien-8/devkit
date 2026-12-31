@@ -7,7 +7,7 @@ description: Use after interrupted DevKit work or for a task handoff.
 
 **Inputs** — Task ID or search terms, intended repository and latest user direction.
 
-1. Inspect HEAD, staged and unstaged changes, untracked files and `bun src/app/cli.ts task view <id> --plain`.
+1. Inspect HEAD, staged and unstaged changes and untracked files. Follow [task lookup](../../../CONTRIBUTING.md#development-workflow) to confirm the task and revision.
 2. Compare the last failure signature and attempted fixes in Task Notes with current artifacts. Resume at the next discriminating check in the [recovery rule](../../../docs/development/rules/scope.md#failure-recovery). Identify who owns pending edits and [which checks remain valid](../../../docs/development/rules/verification.md#builds-and-reuse).
 3. Select the first unmet criterion. For handoff record the last verified state, pending change and next check.
 

@@ -101,7 +101,8 @@ bun run check
 
 This runs Bun's error-level lint on source, tests, shared code and scripts, then a full
 [Biome check](../../biome.json) including TS and TSX. CI calls the same script.
-The pre-commit hook uses that policy for staged files. Engine checks remain independent.
+The [pre-commit hook](../../.husky/pre-commit) runs [lint-staged](../../package.json) with Biome `--write` on matching staged files.
+Follow [commit hook verification](rules/verification.md#commit-hooks). Engine checks remain independent.
 The `--no-script` flag selects Bun's built-in commands because this project
 defines its own `check` and `lint` scripts. The project's `bun run lint` writes fixes.
 
