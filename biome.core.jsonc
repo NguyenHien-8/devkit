@@ -1,0 +1,5 @@
+{
+	"extends": ["./biome.json"],
+	// Keep the original full gate. The TSX pass uses biome.json directly.
+	"files": { "includes": ["...", "!!src/**/*.tsx", "!!tests/**/*.tsx"] }
+}

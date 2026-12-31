@@ -60,7 +60,8 @@
     "benchmark:task-loading": "bun scripts/benchmarks/benchmark-task-loading.ts",
     "format": "biome format --write .",
     "lint": "biome lint --write .",
-    "check": "bun lint --no-script --quiet src tests scripts && biome check .",
+    "check": "bun lint --no-script --quiet src tests scripts && biome check --config-path=biome.core.jsonc . && bun scripts/ci/check-tsx.ts",
+    "check:tsx": "bun scripts/ci/check-tsx.ts --report",
     "check:types": "bun --check && bun run --cwd engines/groma typecheck",
     "check:types:incremental": "bun check --no-script --incremental",
     "prepare": "husky",
@@ -78,7 +79,7 @@
     "*.json": [
       "biome check --write --files-ignore-unknown=true --no-errors-on-unmatched"
     ],
-    "{src,tests}/**/*.{ts,js}": [
+    "{src,tests}/**/*.{ts,tsx,js}": [
       "biome check --write --files-ignore-unknown=true"
     ]
   },

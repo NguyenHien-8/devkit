@@ -11,10 +11,20 @@ Keep both on the Task when needed. Do not require separate artifacts for a small
 - Record assumptions separately from facts. When evidence contradicts the proposed approach,
   explain the consequence and present a supported alternative. If you misread scope, stop that
   part, identify your edits and correct only your own changes once intent is clear.
-- During a failure preserve the diagnostic and last known good state. Check for partial effects
-  before retrying a mutation. Never discard another writer's work to unblock yourself.
-- Each new attempt must test a different hypothesis or follow a changed condition. If results
-  repeat, narrow the failing boundary or compare a known good case. With no discriminating
-  check left, report evidence, uncertainty and the specific missing input. Continue independent work.
 - Approval to edit does not authorize publishing discussions, releasing packages or destructive
   recovery. When authorized to speak for someone, identify the agent where needed and use neutral language.
+
+
+## Failure recovery
+
+Preserve the last good state. Check partial effects before retrying a write. Never discard another
+writer's changes. On active tasks use [Task Notes](../../../CONTRIBUTING.md#development-workflow)
+for recurring failures or handoff. Append the command and failure signature, relevant revision and
+environment, attempted fixes and results, remaining hypotheses and next discriminating check.
+Redact secrets. For read-only investigation report this evidence without mutating records.
+
+Before retrying, compare prior attempts. State what changed or which observation would disprove
+the hypothesis. If the signature repeats without new evidence, stop the retry and isolate a
+smaller boundary or compare a known good control. When no discriminating check remains, report the
+blocker, evidence and exact missing input. Escalate consequential decisions to a maintainer.
+Continue independent authorized work.

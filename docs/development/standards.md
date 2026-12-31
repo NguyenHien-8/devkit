@@ -39,10 +39,10 @@ platform commands and publishing procedures. [Verification](rules/verification.m
 
 | Contract | Authority |
 | --- | --- |
-| Product v1.1.0 | [Root package](../../package.json), checked against the [engine package](../../engines/groma/package.json) by [release tooling](../../scripts/release/product-version.cjs). |
-| DevKit data v2.2.0 | [DEVKIT_DATA_VERSION](../../src/shared/constants/index.ts), [configuration parser](../../src/infrastructure/storage/parse-config.ts) and [serializer](../../src/infrastructure/storage/config-serialization.ts). |
-| OKF 0.3 | [OKF profile](../../engines/groma/src/features/okf/okf-profile.ts). Preserve authored ownership and relationships separately from inferred evidence. |
-| Engine and scanners | [Work source](../../engines/groma/packages/work-source/src/index.ts), engine exports and scannerHost, [scanner packages](DEVELOPMENT.md#building-scanner-packages). Do not derive scanner API versions from the product version. |
+| Product version | [Root package](../../package.json), checked against the [engine package](../../engines/groma/package.json) by [release tooling](../../scripts/release/product-version.cjs). |
+| DevKit data schema | [DEVKIT_DATA_VERSION](../../src/shared/constants/index.ts), [configuration parser](../../src/infrastructure/storage/parse-config.ts) and [serializer](../../src/infrastructure/storage/config-serialization.ts). |
+| OKF version | [OKF profile](../../engines/groma/src/features/okf/okf-profile.ts). Preserve authored ownership and relationships separately from inferred evidence. |
+| Engine and scanners | [Work source](../../engines/groma/packages/work-source/src/index.ts), engine exports and `scannerHost` (including registry fixtures), [scanner packages](DEVELOPMENT.md#building-scanner-packages). Do not derive scanner API versions from the product version. |
 
 The [host adapter](../../src/features/architecture/api/groma-plugin.ts) distinguishes read, write,
 scan and plugin management. Preserve each check for linked roots and background operations.

@@ -25,15 +25,19 @@ These instructions govern this repository only.
 | What evidence and review are needed? | [Verification](docs/development/rules/verification.md) |
 | Which files and tools implement the contract? | [Technical standards](docs/development/standards.md) |
 
+Run commands at the repository root. In generated blocks below, substitute
+`bun src/app/cli.ts` for `devkit`. For map discovery run `bun src/app/cli.ts architecture view --plain`
+alone. Prefer `--plain` or `--json` where supported.
+
 ## Select a procedure
 
 Open only the relevant `SKILL.md`. These are independent procedures, not sequential gates.
 For a routine edit follow the Task and verification rules directly.
 
-- Understand or scope work: [research](.codex/skills/devkit-research/SKILL.md), [specify](.codex/skills/devkit-specify/SKILL.md), [plan](.codex/skills/devkit-plan/SKILL.md), [resume](.codex/skills/devkit-resume/SKILL.md).
-- Change behavior: [implement](.codex/skills/devkit-implement/SKILL.md), [evaluate or integrate an engine](.codex/skills/devkit-engine/SKILL.md), [refactor](.codex/skills/devkit-refactor/SKILL.md).
-- Establish evidence: [debug](.codex/skills/devkit-debug/SKILL.md), [review](.codex/skills/devkit-review/SKILL.md), [test](.codex/skills/devkit-test/SKILL.md), [measure performance](.codex/skills/devkit-performance/SKILL.md).
-- Prepare an authorized release: [release](.codex/skills/devkit-release/SKILL.md).
+- Understand or scope work: [research](.agents/skills/devkit-research/SKILL.md), [specify](.agents/skills/devkit-specify/SKILL.md), [plan](.agents/skills/devkit-plan/SKILL.md), [resume](.agents/skills/devkit-resume/SKILL.md).
+- Change behavior: [implement](.agents/skills/devkit-implement/SKILL.md), [evaluate or integrate an engine](.agents/skills/devkit-engine/SKILL.md), [refactor](.agents/skills/devkit-refactor/SKILL.md).
+- Establish evidence: [debug](.agents/skills/devkit-debug/SKILL.md), [review](.agents/skills/devkit-review/SKILL.md), [test](.agents/skills/devkit-test/SKILL.md), [measure performance](.agents/skills/devkit-performance/SKILL.md).
+- Prepare an authorized release: [release](.agents/skills/devkit-release/SKILL.md).
 
 ## Git workflow
 

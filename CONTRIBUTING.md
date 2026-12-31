@@ -12,27 +12,28 @@ All authorized implementation work on DevKit follows Task-based Development. An 
 authorizes its stated scope. Questions, read-only investigation and review alone require no task
 and grant no implementation authority. Other projects can choose their own workflows and prefixes.
 
-1. Run `devkit search "keywords" --type task` and `devkit task list`. Inspect matches with
-   `devkit task view <id>`. Reuse an appropriate task. If none fits, run `devkit task create "Title"`
+1. Run `bun src/app/cli.ts search "keywords" --type task --plain` and `bun src/app/cli.ts task list --plain`. Inspect matches with
+   `bun src/app/cli.ts task view <id> --plain`. Reuse an appropriate task. If none fits, run `bun src/app/cli.ts task create "Title"`
    with a description, acceptance criteria and any dependencies. Let DevKit allocate the ID.
-2. Use `devkit agent-instructions` for command guidance. Claim with
-   `devkit task edit <id> -a @your-name -s "In Progress"`. Plan non-trivial
+2. Use `bun src/app/cli.ts agent-instructions` for command guidance. Claim with
+   `bun src/app/cli.ts task edit <id> -a @your-name -s "In Progress"`. Plan non-trivial
    work and record progress. Use native task commands throughout. Review unresolved consequential
    decisions, scope changes and explicitly required checkpoints. Do not repeat an existing approval.
 3. Follow the [verification and review rules](docs/development/rules/verification.md).
-   Record progress with `devkit task edit <id> --append-notes "Evidence"`. Check only proven
+   Record progress with `bun src/app/cli.ts task edit <id> --append-notes "Evidence"`. Check only proven
    acceptance criteria and Definition of Done items. Write the final summary and mark verified
    work Done. Record blockers and unfinished criteria on the task.
 
 ## Git workflow
 
-Work directly on `main` without feature branches or required pull requests. Confirm the checkout,
+Confirm authority for commit and push before delivery. A task assignment or a successful build alone grants neither.
+Honor standing authorization without asking twice. Work directly on `main` without feature branches or required pull requests. Confirm the checkout,
 preserve unrelated edits and respect branch protections. Never force-push. Use `gh` for GitHub work
 when available. Keep external communication authorized and free of private context.
 
 Before delivery, [assess the changelog](#changelog-and-release-preparation), complete affected
 checks and review, and run `bun run build`. Respect explicit limits. If a required delivery step
-is blocked or excluded, keep the changes local and record why. Otherwise stage only the implementation
+is blocked, excluded or unauthorized, keep the changes local and record why. Otherwise stage only the implementation
 and its task, inspect the staged diff and commit with `DEV-<id> - <Task title>`. Check the final
 diff for unexpected hook changes before pushing to `origin/main`.
 

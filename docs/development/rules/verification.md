@@ -18,9 +18,10 @@ Do not broaden a successful run without a new risk, requirement or change.
 
 ## Test design
 
-Before adding a unit test for a single function, run `cccc --pretty <source-file>` and read that function's `cognitive`
-score. If the score is **5 or lower**, skip the unit test unless the behavior being tested depends on a regular
-expression. Tests of a supported flow may exercise functions of any score. [cccc documentation](https://github.com/moznion/cccc#usage)
+Select by observable risk, including simple functions that enforce a contract or prevent data loss.
+When assessing a single function, check whether [cccc](https://github.com/moznion/cccc#usage)
+is on PATH before using `cccc --pretty <source-file>`. Cognitive complexity can guide inspection,
+never exclude coverage. If unavailable, trace branches and error cases manually.
 
 Test domain rules, public contracts, and observable behavior. Before adding or extending a test, inspect existing coverage
 and identify the supported rule, the concrete wrong result it would catch, and the smallest missing check. Prefer
@@ -46,9 +47,9 @@ behavior and any applicable acceptance criteria and Definition of Done. Trace th
 - What could I misunderstand or accidentally break?
 - What code, state, or indirection can be removed without changing required behavior?
 
-For code changes, after required checks pass, use the `codehygiene` skill to review the changed code. Focus on
-findings in the lines you changed. Apply suggestions that make the code easier to follow and preserve its behavior.
-[Code Hygiene instructions](https://github.com/brianbell-x/codehygiene#use)
+For code changes after checks, look for [codehygiene](https://github.com/brianbell-x/codehygiene#use)
+in the available skills and use it on the changed code when present. Otherwise review changed
+lines manually for ownership, redundant state, error handling and clarity.
 
 Apply reasonable review findings within the approved scope and rerun affected checks. Ask for approval only when
 applying a finding would change the scope. Prefer clearer structure over comments that explain hidden conventions.
@@ -58,6 +59,11 @@ focused checks. Give that reviewer the scope, diff, and repository without conve
 flow and identify removable complexity. Apply in-scope findings, then perform the specification and quality reviews.
 Finally, obtain one separate complexity review with the full conversation context. Small fixes, small behavior-preserving
 refactors, and documentation changes use the agent's own review unless external review is explicitly requested.
+
+Check that independent review is available and authorized before delegating. If unavailable,
+perform a separate self-review from the diff and record the limitation. For any required tool
+or independent review, report unavailability as BLOCKED and label alternative evidence separately.
+A substitute cannot satisfy a required gate. Escalate any outstanding requirement before delivery.
 
 Reviews must not invent requirements, support commitments, or speculative edge cases. A finding blocks completion only
 when it identifies an unmet accepted requirement, Definition of Done item, manifesto rule, documented public contract, or

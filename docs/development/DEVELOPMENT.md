@@ -87,8 +87,8 @@ Type-check with Bun's built-in checker:
 bun run check:types
 ```
 
-The root script runs `bun --check` followed by the engine's TypeScript and module checks. For repeated local checks, use
-`bun run check:types:incremental`. Bun reuses results in
+The root script runs `bun --check` followed by the engine's TypeScript and module checks. For a root-only incremental check, use
+`bun run check:types:incremental`. It skips the separate engine checks. Bun reuses results in
 `tsconfig.bun-check.tsbuildinfo`, which Git ignores. TypeScript stays installed
 for editor support.
 
@@ -99,6 +99,15 @@ bun run check
 ```
 
 This runs Bun's error-level lint rules on `src`, `tests` and `scripts`, then Biome.
+[The full existing gate](../../biome.core.jsonc) inherits [the root policy](../../biome.json).
+[The TSX pass](../../scripts/ci/check-tsx.ts) checks entire new and changed files under
+`src` and `tests`, including staged and untracked files. Locally it compares with HEAD.
+Set `DEVKIT_TSX_BASE` to a local commit to include committed changes. The full CI job
+uses the pre-push commit or pull request base. A missing comparison object fails the check.
+The pre-commit hook also applies the root policy to staged TS and TSX.
+
+Run `bun run check:tsx` for a separate report on all TSX files. It returns a nonzero status
+for outstanding errors. Unchanged TSX debt does not block unrelated work.
 The `--no-script` flag selects Bun's built-in commands because this project
 defines its own `check` and `lint` scripts. The project's `bun run lint` writes fixes.
 
@@ -175,8 +184,8 @@ bun run --cwd engines/groma/plugins typecheck
 bun run --cwd engines/groma/plugins build php javascript
 ```
 
-From the target project run `devkit architecture plugin add /absolute/path/to/engines/groma/plugins/dist/php`,
-then `devkit architecture scanner check` and `devkit architecture scan`.
+From the target project, substitute the absolute checkout path in `bun <checkout>/src/app/cli.ts architecture plugin add /absolute/path/to/engines/groma/plugins/dist/php`,
+then run `bun <checkout>/src/app/cli.ts architecture scanner check` and `bun <checkout>/src/app/cli.ts architecture scan`.
 Keep local package directories available. Only install trusted code.
 See the [scanner inventory and limitations](../architecture/scanners/index.md).
 The [scanner qualification action](../../.github/actions/qualify-scanners/action.yml)
@@ -266,7 +275,7 @@ build and test it with Bun 1.5.0 on the target operating system and CPU
 architecture. The build uses bytecode and retains the JIT for scanner WebAssembly and the embedded Bun CLI for scanner installation. It includes the architecture workers, native bindings, browser renderer and agent guides.
 
 The build embeds the browser files and sets the `embedded-browser` flag.
-Only a source run of `devkit browser export` needs the browser builder.
+Only a source run of `bun src/app/cli.ts browser export` needs the browser builder.
 Run `bun scripts/build/tests/smoke-compiled-build.ts dist/devkit "$(bun -p 'require("./package.json").version')"`
 to check the packaged CLI, static export and live browser.
 On macOS this also opens both task pages in WebKit and checks that the edited
@@ -345,8 +354,8 @@ pinned AVX2-only Bun 1.3.13 archive before accepting the unified runtime.
 DevKit uses the CLI for agent integration. Follow the [agent setup instructions](../guides/CLI-INSTRUCTIONS.md#agent-setup-for-existing-projects).
 
 The agent guides live in `src/features/agent-instructions/guides/cli-instructions/`. To check the
-instructions your agent sees, run `devkit agent-instructions` in a test
-project, then open a guide such as `devkit agent-instructions task-creation`.
+instructions your agent sees, run `bun src/app/cli.ts agent-instructions` in the checkout or use the absolute path to that entry point in a test
+project. From the checkout, open a guide with `bun src/app/cli.ts agent-instructions task-creation`.
 
 ## Release
 

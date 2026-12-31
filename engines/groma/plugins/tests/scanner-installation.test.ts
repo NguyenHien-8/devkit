@@ -29,7 +29,7 @@ async function fixture(tls?: Bun.TLSOptions) {
     const pkg = path.join(directory, 'package')
     await mkdir(pkg, { recursive: true })
     const manifest = { name: `@groma/scanner-${id}`, version, groma: { scanner: { id, entry: './index.js', include: ['**/*.fixture'], discovery: {
-      technologies: [id], rules: [], compatibility: { groma: packageJson.version },
+      technologies: [id], rules: [], compatibility: { groma: packageJson.scannerHost },
     } } } }
     manifests[manifest.name] = manifest
     await writeFile(path.join(pkg, 'package.json'), JSON.stringify(manifest))

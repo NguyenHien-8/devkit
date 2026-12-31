@@ -94,6 +94,8 @@ jobs:
           console.log(`Prepared ${certificates.size} trusted CAs with eMudhra incident keys excluded`);
           NODE
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: ${{ matrix.test_profile == 'full' && '0' || '1' }}
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 26.13.1
@@ -111,6 +113,8 @@ jobs:
         run: bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
       - name: Prepare tests (${{ matrix.test_profile }})
         shell: bash
+        env:
+          DEVKIT_TSX_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: &prepare-tests bash scripts/ci/prepare-tests.sh "${{ matrix.test_profile }}"
       - name: Install Expect for interactive terminal tests
         if: matrix.test_profile == 'full'
