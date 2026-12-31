@@ -143,7 +143,7 @@ export async function discoverWithModules(
   const recommendations = recommendScanners(findings, inventory, catalog).map(candidate => {
     const scanner = installed.find(scanner => scanner.id === candidate.id)
     const required = scanner?.compatibility?.groma
-    return required && !Bun.semver.satisfies(engine.version, required)
+    return required && !Bun.semver.satisfies(engine.scannerHost, required)
       ? { ...candidate, status: 'incompatible' as const, reason: `Requires Groma scanner host ${required}. Update DevKit to use this scanner.` }
       : candidate
   })

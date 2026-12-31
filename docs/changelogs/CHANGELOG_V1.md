@@ -32,6 +32,8 @@
 
 ### Fixed
 
+- Architecture uses the DevKit product version and keeps scanner compatibility independent. The startup header shows the DevKit logo once, without the project name or version.
+
 - Task and draft revisions now detect intervening edits even when the original values are restored. Reordering the board alone keeps the same revision.
 
 - Task edits now stop and identify the invalid timestamp in `field_updated_at` or `workflow_history` before any history can be lost.

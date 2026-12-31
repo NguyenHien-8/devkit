@@ -141,7 +141,7 @@ export async function addScanner(
     const pkg = installed.package
     const official = officialScannerCatalog.find(item => item.package === name)
     const required = pkg.discovery?.compatibility?.groma
-    if (pkg.name !== name || pkg.id !== official?.id || (required && !Bun.semver.satisfies(engine.version, required))) {
+    if (pkg.name !== name || pkg.id !== official?.id || (required && !Bun.semver.satisfies(engine.scannerHost, required))) {
       throw new Error(`Invalid or incompatible DevKit scanner at ${source.packageRoot}. Rebuild the package for this host.`)
     }
   }

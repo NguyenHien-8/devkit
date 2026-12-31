@@ -4,15 +4,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import tailwind from "bun-plugin-tailwind";
 import { architectureAssets } from "../../engines/groma/scripts/build.ts";
+import { productVersion } from "../release/product-version.cjs";
 
-type PackageJson = {
-	version: string;
-};
-
-const packageJson = (await Bun.file("package.json").json()) as PackageJson;
+const version = productVersion();
+if (process.env.DEVKIT_BUILD_VERSION !== undefined && process.env.DEVKIT_BUILD_VERSION !== version) {
+	throw new Error(`DEVKIT_BUILD_VERSION must match DevKit ${version}`);
+}
 const outfile = process.env.DEVKIT_BUILD_OUTFILE ?? "dist/devkit";
 const outdir = process.env.DEVKIT_BUILD_OUTDIR;
-const version = process.env.DEVKIT_BUILD_VERSION ?? packageJson.version;
 const target = process.env.DEVKIT_BUILD_TARGET;
 const executablePath = process.env.DEVKIT_BUILD_EXECUTABLE_PATH;
 if (!outdir && target && !executablePath) {

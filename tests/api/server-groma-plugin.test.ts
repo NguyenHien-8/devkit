@@ -174,6 +174,9 @@ it("keeps the Browser request connected while an explicit scan outlasts the HTTP
 		const base = `http://127.0.0.1:${server.port}${host.basePath}/`;
 		const startup = await (await fetch(base)).text();
 		expect(startup).toContain('aria-busy="true"');
+		const header = startup.match(/<header>([\s\S]*?)<\/header>/)?.[1];
+		expect(header).toContain('aria-label="DevKit"');
+		expect(header).not.toMatch(/header-project|class="version"/);
 		const ready = await fetch(`${base}ready`, { keepalive: false });
 		expect(ready.status).toBe(204);
 		expect(await Bun.file(join(root, "called")).exists()).toBe(false);

@@ -1,5 +1,4 @@
 import { lockup } from '../atoms/brand.ts'
-import packageJson from '../../../../../package.json' with { type: 'json' }
 
 import type { ScannerDiscovery } from '../../../scanning/runtime/modules/discovery.ts'
 import { pluginSelection, pluginSelectionScript } from './plugins.ts'
@@ -51,17 +50,12 @@ const style = `
   }
   main[data-view="scanners"] { width: min(640px, 100%); }
   main[data-view="loading"] { width: min(560px, 100%); }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 32px; }
+  header { display: flex; align-items: center; margin-bottom: 32px; }
   header svg { display: block; width: 146px; height: auto; }
-  .brand { display: flex; align-items: center; gap: 20px; min-width: 0; }
-  .brand svg { flex-shrink: 0; }
   /* In a workspace the lockup and the word are one link back to the multi-project view. */
-  .brand .home { display: flex; align-items: center; gap: 14px; flex-shrink: 0; color: inherit; text-decoration: none; }
-  .brand .home span { color: var(--muted); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
-  .brand .home:hover span { color: var(--ink); }
-  .header-project { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); border-left: 1px solid var(--hairline); padding-left: 20px; }
-  main[data-view="setup"] .header-project { display: none; }
-  .version { color: var(--muted); font-size: 12px; flex-shrink: 0; }
+  header .home { display: flex; align-items: center; gap: 14px; flex-shrink: 0; color: inherit; text-decoration: none; }
+  header .home span { color: var(--muted); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
+  header .home:hover span { color: var(--ink); }
   .steps { display: flex; gap: 16px; color: var(--muted); font-size: 13px; margin-bottom: 28px; border-bottom: 1px solid var(--hairline); }
   .steps span { flex: 1; padding-bottom: 10px; white-space: nowrap; }
   .steps [aria-current] { color: var(--accent-text); box-shadow: 0 2px var(--accent); }
@@ -151,11 +145,8 @@ const style = `
   @media (max-width: 420px) {
     body { padding: 16px 12px; }
     main { padding: 24px 20px; }
-    header { gap: 10px; }
     header svg { width: 125px; }
-    .brand .home span { display: none; }
-    .brand { gap: 10px; }
-    .header-project { padding-left: 10px; font-size: 12px; }
+    header .home span { display: none; }
     .steps { gap: 10px; font-size: 12px; }
     .status-strip { gap: 14px; }
     .status-strip h1 { font-size: 16px; }
@@ -232,7 +223,6 @@ const script = `
     const form = event.currentTarget;
     const data = new FormData(form);
     form.querySelectorAll('button[type="submit"]').forEach(button => { button.disabled = true; });
-    if (data.has('projectName')) document.querySelector('.header-project').textContent = data.get('projectName');
     connectProgress();
     try {
       // A button without its own formaction reports the page address as formAction, so only an explicit one counts.
@@ -319,9 +309,8 @@ export function renderSetupPage(input: SetupPage): string {
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
     + `<title>${loading ? 'Opening DevKit Architecture' : 'DevKit Architecture setup'}</title><style>${setupThemesCss(input.themes)}${style}</style>`
     + `<script>${setupThemeScript(input.themes)}</script></head><body>`
-    + `<main data-view="${view}" data-first-run="${input.firstRun}"${loading ? ' aria-busy="true"' : ''}><header>`
-    + `<div class="brand">${brand}<span class="header-project" title="${escaped(input.projectName)}">${escaped(input.projectName)}</span></div>`
-    + `<span class="version">v${escaped(packageJson.version)}</span></header><p id="request-error" class="error" role="alert" hidden></p>`
+    + `<main data-view="${view}" data-first-run="${input.firstRun}"${loading ? ' aria-busy="true"' : ''}><header>${brand}</header>`
+    + `<p id="request-error" class="error" role="alert" hidden></p>`
     + `<section id="startup-content"${loading ? ' hidden' : ''}>${view === 'setup' || view === 'scanners' ? steps : ''}${setupContent(input)}</section>`
     + `<section id="startup-progress"${loading ? '' : ' hidden'}>${progressContent(input.progress ?? { phase: 'preparing-viewer' })}</section></main>`
     + `<span class="sr-only" role="status" aria-live="polite" data-announcement></span><script>${script}</script></body></html>`

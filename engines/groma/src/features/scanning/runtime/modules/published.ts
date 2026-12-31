@@ -38,7 +38,7 @@ async function* stableReleases(name: string, registry?: string, signal?: AbortSi
 export async function selectPublishedScanner(
   name: string,
   registry?: string,
-  host = { groma: engine.version, os: process.platform as string, cpu: process.arch as string },
+  host = { groma: engine.scannerHost, os: process.platform as string, cpu: process.arch as string },
   signal?: AbortSignal,
 ): Promise<PublishedScanner> {
   let published = false

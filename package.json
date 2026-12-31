@@ -65,6 +65,7 @@
     "check:types:incremental": "bun check --no-script --incremental",
     "prepare": "husky",
     "build": "bun scripts/build/build.ts",
+    "release:sync": "node scripts/release/product-version.cjs --sync && bun install --lockfile-only --ignore-scripts --linker=isolated",
     "cli": "bun src/app/cli.ts",
     "update-nix": "bun x bun2nix@2.1.2 -o bun.nix",
     "update-nix:ci": "node scripts/nix/update-nix.cjs",

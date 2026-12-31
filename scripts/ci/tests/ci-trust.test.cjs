@@ -139,6 +139,7 @@ it("reserves release write access for explicit publication after every build and
 	const checkout = version.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
 	assert.match(checkout.with.ref, /^\$\{\{ github\.sha \}\}$/);
 	const validation = version.steps.find((step) => step.id === "version");
+	assert.match(validation.run, /version=\$\(node scripts\/release\/product-version\.cjs\)/);
 	assert.match(validation.run, /node scripts\/release\/release-notes\.cjs "\$GITHUB_REF_NAME"/);
 	const publication = publish.steps.find((step) => step.env?.GH_TOKEN);
 	assert.match(publication.env.NOTES, /^\$\{\{ needs\.version\.outputs\.notes \}\}$/);

@@ -1,6 +1,6 @@
 const { readFileSync } = require("node:fs");
 
-const versionPattern = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+const { productVersion, versionPattern } = require("./product-version.cjs");
 
 // Only level-two headings outside fenced examples delimit releases.
 function changelogSections(markdown) {
@@ -48,8 +48,7 @@ function releaseNotes(tag, version, markdown) {
 }
 
 if (require.main === module) {
-	const { version } = JSON.parse(readFileSync("package.json", "utf8"));
-	if (typeof version !== "string" || !versionPattern.test(version)) throw new Error("Invalid package.json version");
+	const version = productVersion();
 	const file = `docs/changelogs/CHANGELOG_V${version.split(".")[0]}.md`;
 	process.stdout.write(releaseNotes(process.argv[2], version, readFileSync(file, "utf8")));
 }

@@ -196,8 +196,8 @@ by name and scans fresh fixtures with the compiled binary.
 ### Independent maintenance
 
 DevKit builds, tests and runs its own engine, scanner sources and work source adapter.
-The scanner host version comes from `engines/groma/package.json` and is independent of
-the DevKit CLI version. Preserve the `@groma/scanner` package names and `compatibility.groma`
+The `scannerHost` field in `engines/groma/package.json` defines the scanner host
+contract independently of the DevKit product version. Preserve the `@groma/scanner` package names and `compatibility.groma`
 contract when maintaining plugins. Git tracks sources, manifests, locks, licenses and
 fixtures. Generated packages, dependencies and compiler output stay out of Git.
 
@@ -385,7 +385,11 @@ gh secret set APPLE_NOTARY_ISSUER_ID -R "$repo" --env macos-signing
 
 ### Publishing steps
 
-1. Prepare the [major changelog](../../CONTRIBUTING.md#changelog-and-release-preparation)
+1. Set the approved DevKit version in the root `package.json`. Run `bun run release:sync`
+   to update `@devkit/architecture` and `bun.lock`. Review and commit these changes
+   together. Builds and release verification reject mismatched versions without
+   modifying the checkout.
+   Prepare the [major changelog](../../CONTRIBUTING.md#changelog-and-release-preparation)
    and check the notes against the reviewed package version. The workflow reads
    only the matching section at the tagged commit and checks the draft body
    before publication. Configure signing, run unsigned checks and protect the tags.

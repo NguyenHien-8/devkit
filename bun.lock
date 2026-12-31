@@ -48,7 +48,7 @@
     },
     "engines/groma": {
       "name": "@devkit/architecture",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "@clack/core": "1.6.0",
         "@clack/prompts": "1.9.0",
