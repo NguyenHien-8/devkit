@@ -503,6 +503,61 @@ describe("task watcher reconciliation", () => {
 		}
 	});
 
+	it("detects linked document membership changes even when directory timestamps stay identical", async () => {
+		const outside = join(testDir, "guides");
+		await mkdir(outside);
+		await symlink(outside, join(core.fs.docsDir, "guides"), "junction");
+		// Reproduce a Windows directory timestamp collision without depending on clock resolution.
+		const fixed = 1700000000;
+		nodeFs.utimesSync(outside, fixed, fixed);
+		const modified = () => nodeFs.statSync(outside, { bigint: true }).mtimeNs;
+		const baseline = modified();
+		const store = await openStoreWithoutExtraRead();
+		const first = join(outside, "doc-7.md");
+		nodeFs.writeFileSync(first, "---\nid: doc-7\ntitle: First\n---\n");
+		nodeFs.utimesSync(outside, fixed, fixed);
+		expect(modified()).toBe(baseline);
+		await waitUntil(
+			() => store.getDocuments()[0]?.title === "First",
+			"notice the new file without a directory timestamp change",
+			getPlatformTimeout(4000),
+		);
+
+		// A count alone would miss this replacement. No watcher event is delivered.
+		nodeFs.unlinkSync(first);
+		nodeFs.writeFileSync(join(outside, "doc-8.md"), "---\nid: doc-8\ntitle: Second\n---\n");
+		nodeFs.utimesSync(outside, fixed, fixed);
+		expect(modified()).toBe(baseline);
+		await waitUntil(
+			() => store.getDocuments().length === 1 && store.getDocuments()[0]?.title === "Second",
+			"replace the removed file with the new document",
+			getPlatformTimeout(4000),
+		);
+	});
+
+	it("polls linked folder names without reloading unchanged records", async () => {
+		const outside = join(testDir, "guides");
+		await mkdir(outside);
+		await symlink(outside, join(core.fs.docsDir, "guides"), "junction");
+		const file = join(outside, "doc-7.md");
+		await Bun.write(file, "---\nid: doc-7\ntitle: First\n---\n");
+		const store = await openStoreWithoutExtraRead();
+		expect(store.getDocuments()[0]?.title).toBe("First");
+		const reads = spyOn(core.fs, "listDocuments");
+		const stat = spyOn(nodeFsPromises, "stat");
+		try {
+			await waitUntil(
+				() => stat.mock.calls.filter(([path]) => path === file).length >= 2,
+				"check the linked file twice while idle",
+				getPlatformTimeout(4000),
+			);
+			expect(reads).not.toHaveBeenCalled();
+		} finally {
+			stat.mockRestore();
+			reads.mockRestore();
+		}
+	});
+
 	it("shows the first document of an empty linked folder", async () => {
 		const outside = join(testDir, "guides");
 		await mkdir(outside);

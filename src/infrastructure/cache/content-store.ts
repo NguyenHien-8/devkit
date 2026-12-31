@@ -7,6 +7,7 @@ import {
 	documentIdsEqual,
 	documentStoreKey,
 	isDocumentFileSelector,
+	isHiddenName,
 } from "../../features/documents/domain/document-id.ts";
 import type { Document } from "../../features/documents/types/documents.ts";
 import type { DevKitConfig } from "../../features/settings/types/settings.ts";
@@ -96,16 +97,16 @@ function watchedDocumentPath(docsDir: string, absolutePath: string, relativePath
 	}
 }
 
-/**
- * The paths in `directory` whose changes no watcher reports, because they lie somewhere else: links, and the Markdown
- * files of a folder below `docsDir` that is reached through a link.
- */
-async function linkedPaths(directory: string, docsDir?: string): Promise<string[]> {
+/** Collect links and, where needed, visible document entries without reading record contents. */
+async function linkedPaths(directory: string, includeDocuments: boolean): Promise<string[]> {
 	try {
-		const behindLink = docsDir !== undefined && !isWithin(await realpath(docsDir), directory);
 		const entries = await readdir(directory, { withFileTypes: true });
 		return entries
-			.filter((entry) => entry.isSymbolicLink() || (behindLink && isDocumentFileSelector(entry.name)))
+			.filter(
+				(entry) =>
+					entry.isSymbolicLink() ||
+					(includeDocuments && (entry.isDirectory() ? !isHiddenName(entry.name) : isDocumentFileSelector(entry.name))),
+			)
 			.map((entry) => join(directory, entry.name));
 	} catch {
 		// A folder such as `completed` need not exist.
@@ -819,14 +820,34 @@ export class ContentStore {
 		const follow = async (folders: () => Promise<string[]>, docsDir?: string) => {
 			let directories: string[] = [];
 			let links: string[] = [];
+			// A junction can gain its first file within the same filesystem clock tick.
+			// Only folders reached outside the watched tree need a name check on each poll.
+			const linkedFolders = new Map<string, Set<string>>();
+			const membershipChanged = async ([directory, previous]: [string, Set<string>]) => {
+				const current = await linkedPaths(directory, true);
+				return current.length !== previous.size || current.some((path) => !previous.has(path));
+			};
 			const scan = async () => {
 				directories = await folders();
-				links = (await Promise.all(directories.map((directory) => linkedPaths(directory, docsDir)))).flat();
+				const root = docsDir && (await realpath(docsDir).catch(() => docsDir));
+				linkedFolders.clear();
+				const collect = async (directory: string) => {
+					// Keep tracking Markdown at the root and beyond it. isWithin excludes the root itself.
+					const includeDocuments = root !== undefined && !isWithin(root, directory);
+					const paths = await linkedPaths(directory, includeDocuments);
+					if (includeDocuments && directory !== root) linkedFolders.set(directory, new Set(paths));
+					return paths;
+				};
+				const knownFolders = new Set(directories);
+				links = (await Promise.all(directories.map(collect))).flat().filter((path) => !knownFolders.has(path));
 				await anyTimeChanged([...directories, ...links]);
 			};
 			await scan();
 			return async () => {
-				if (!(await anyTimeChanged(directories))) return anyTimeChanged(links);
+				const rescan =
+					(await anyTimeChanged(directories)) ||
+					(linkedFolders.size > 0 && (await Promise.all(Array.from(linkedFolders, membershipChanged))).includes(true));
+				if (!rescan) return anyTimeChanged(links);
 				await scan();
 				return true;
 			};

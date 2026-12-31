@@ -38,6 +38,8 @@
 
 ### Fixed
 
+- Live views detect new and replaced documents behind folder links even when Windows reports an unchanged directory timestamp.
+
 - Architecture uses the DevKit product version and keeps scanner compatibility independent. The startup header shows the DevKit logo once, without the project name or version.
 
 - Task and draft revisions now detect intervening edits even when the original values are restored. Reordering the board alone keeps the same revision.
