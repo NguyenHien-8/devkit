@@ -1,19 +1,20 @@
 import type { ComponentType } from "react";
 import { Link, type LinkProps } from "react-router-dom";
-import type { TaskReference } from "../../domain/task-references.ts";
-import type { LinkedDocumentSummary } from "../../../records/types/records.ts";
-import { documentReferenceKey, parseRecordReference } from "../../../records/domain/record-reference";
+import { EditorFailureNotice, EditorIcon, useOpenInEditor } from "../../../../shared/web/components/OpenInEditor";
+import { ArchitectureIcon } from "../../../../shared/web/components/ui/icons";
 import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext.tsx";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { useOverviewTaskProject, useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
+import { withOccurrenceKeys } from "../../../../shared/web/lib/occurrence-keys.ts";
 import { architectureLink, flowLink } from "../../../architecture/web/lib/groma-links.ts";
-import { taskFileLinkTarget } from "../lib/task-links.ts";
-import { EditorFailureNotice, EditorIcon, useOpenInEditor } from "../../../../shared/web/components/OpenInEditor";
+import { documentReferenceKey, parseRecordReference } from "../../../records/domain/record-reference";
+import type { LinkedDocumentSummary } from "../../../records/types/records.ts";
 import { RecordLink } from "../../../records/web/components/RecordProjects";
+import { useOverviewTaskProject, useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
+import type { TaskReference } from "../../domain/task-references.ts";
+import { taskFileLinkTarget } from "../lib/task-links.ts";
 import { TaskSection } from "./TaskPageLayout";
 import { TaskEntryForm } from "./TaskSections";
-import { ArchitectureIcon } from "../../../../shared/web/components/ui/icons";
 
 interface TaskFileListProps {
 	/** The panel's caption: "References", "Modified files" or "Documentation". */
@@ -75,16 +76,18 @@ export default function TaskFileList({
 	return (
 		<TaskSection title={title} detail={items.length > 0 && <span className="section-caption">{items.length}</span>}>
 			{items.length > 0 ? (
-				<ul role="list" className={`-mx-1.5 flex flex-col gap-px ${scrolls ? "max-h-64 overflow-y-auto overscroll-contain" : ""}`}>
-					{items.map((entry, index) => {
+				<ul className={`-mx-1.5 flex flex-col gap-px ${scrolls ? "max-h-64 overflow-y-auto overscroll-contain" : ""}`}>
+					{withOccurrenceKeys(items, (entry) => `${entry.kind}:${entry.value}`).map(({ item: entry, key }, index) => {
 						const item = entry.value;
 						const record = entry.kind === "record" ? linkedRecord(item, documents) : undefined;
 						const file = fileViewer !== undefined && entry.kind === "path";
-						const onMap = (fileViewer !== undefined || Boolean(snapshot?.architectureMap && !onAdd && !onRemove)) && (entry.kind === "element" || entry.kind === "flow");
+						const onMap =
+							(fileViewer !== undefined || Boolean(snapshot?.architectureMap && !onAdd && !onRemove)) &&
+							(entry.kind === "element" || entry.kind === "flow");
 						const isViewed = file && fileViewer.viewedFile === item;
 						return (
 							<li
-								key={`${index}-${item}`}
+								key={key}
 								className={`group flex min-h-[30px] items-center gap-0.5 rounded-[7px] pr-0.5 pl-1.5 ${isViewed ? "bg-surface-2 ring-1 ring-line ring-inset" : "hover:bg-hover"}`}
 							>
 								{record && (record.base === "/documentation" ? sections.docs : sections.decisions) ? (
@@ -121,7 +124,13 @@ export default function TaskFileList({
 										className="inline-flex size-6 shrink-0 items-center justify-center rounded-[6px] text-ink-3 opacity-0 transition-opacity duration-150 group-hover:opacity-100 hover:bg-surface-2 hover:text-blocked focus-visible:opacity-100 focus-ring"
 									>
 										<svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-											<path d="m4.5 4.5 7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+											<path
+												d="m4.5 4.5 7 7M11.5 4.5l-7 7"
+												fill="none"
+												stroke="currentColor"
+												strokeWidth="1.5"
+												strokeLinecap="round"
+											/>
 										</svg>
 									</button>
 								)}
@@ -190,7 +199,12 @@ function EntryText({ entry }: { entry: TaskReference }) {
 				</span>
 			)}
 			{entry.kind === "url" ? (
-				<a href={entry.value} target="_blank" rel="noopener noreferrer" className="min-w-0 rounded-[4px] text-accent-text hover:underline focus-ring">
+				<a
+					href={entry.value}
+					target="_blank"
+					rel="noopener noreferrer"
+					className="min-w-0 rounded-[4px] text-accent-text hover:underline focus-ring"
+				>
 					{entry.value}
 				</a>
 			) : (
@@ -203,7 +217,13 @@ function EntryText({ entry }: { entry: TaskReference }) {
 export function FileIcon() {
 	return (
 		<svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-			<path d="M4 2.5h5l3 3v8H4z M9 2.5v3h3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+			<path
+				d="M4 2.5h5l3 3v8H4z M9 2.5v3h3"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="1.4"
+				strokeLinejoin="round"
+			/>
 		</svg>
 	);
 }

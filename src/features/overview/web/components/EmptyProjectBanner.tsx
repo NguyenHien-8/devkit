@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { Button, PlusIcon } from "../../../../shared/web/components/ui";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 
 interface EmptyProjectBannerProps {
 	onCreateTask?: () => void;
@@ -40,7 +40,14 @@ export default function EmptyProjectBanner({ onCreateTask }: EmptyProjectBannerP
 						variant="secondary"
 						onClick={() => void handleCopyPrompt()}
 						leadingIcon={
-							<svg viewBox="0 0 16 16" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+							<svg
+								viewBox="0 0 16 16"
+								className="size-3.5 shrink-0"
+								fill="none"
+								stroke="currentColor"
+								strokeWidth="1.5"
+								aria-hidden="true"
+							>
 								{copied ? (
 									<path d="m3.5 8.5 3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
 								) : (

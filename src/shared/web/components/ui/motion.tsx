@@ -3,18 +3,11 @@ import { type Ref, useCallback, useLayoutEffect, useRef, useState } from "react"
 export type PresenceState = "open" | "closed";
 
 export function prefersReducedMotion(): boolean {
-	return (
-		typeof window !== "undefined" &&
-		Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
-	);
+	return typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 }
 
 export function supportsCssAnimationExit(): boolean {
-	return (
-		typeof window !== "undefined" &&
-		typeof window.AnimationEvent === "function" &&
-		!prefersReducedMotion()
-	);
+	return typeof window !== "undefined" && typeof window.AnimationEvent === "function" && !prefersReducedMotion();
 }
 
 export function mergeRefs<T>(...refs: Array<Ref<T> | undefined>): (node: T | null) => void {
@@ -82,7 +75,7 @@ export function useLatestDefined<T>(value: T | null | undefined): T | null {
 	if (value !== null && value !== undefined) {
 		lastRef.current = value;
 	}
-	return (value ?? lastRef.current) ?? null;
+	return value ?? lastRef.current ?? null;
 }
 
 /** A cancelled entrance can arrive after the exit has started. Only finish the exit we observed. */

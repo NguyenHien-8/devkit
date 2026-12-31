@@ -1,15 +1,15 @@
 import { type ReactNode, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { subtreeProjectsOfScope } from "../../domain/subproject-tree";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { useWorkspace } from "../contexts/WorkspaceContext";
-import type { TranslationKey } from "../../../../shared/web/i18n";
-import { rememberedTaskFilters, workspaceScope } from "../../../../shared/web/lib/view-preferences.ts";
-import { projectPageBase } from "../lib/workspace";
-import type { WorkspaceProjectView } from "../lib/workspace-overview";
 import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
 import { MilestoneIcon } from "../../../../shared/web/components/ui/icons";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import type { TranslationKey } from "../../../../shared/web/i18n";
+import { rememberedTaskFilters, workspaceScope } from "../../../../shared/web/lib/view-preferences.ts";
+import { subtreeProjectsOfScope } from "../../domain/subproject-tree";
+import { useRequiredWorkspace } from "../contexts/WorkspaceContext";
+import { projectPageBase } from "../lib/workspace";
+import type { WorkspaceProjectView } from "../lib/workspace-overview";
 
 const recordPages: Array<{ labelKey: TranslationKey; path: string; icon: string }> = [
 	{ labelKey: "nav.allDocs", path: "/documentation", icon: "M4 2h5l3 3v9H4z M9 2v3h3 M6 8h4 M6 10h4" },
@@ -35,15 +35,15 @@ function WorkspaceRecordLink({
 	const { workspaceRecords, projectId } = useBrowserAccess();
 	if (!workspaceRecords || projectId !== scopeId) {
 		const base = scopeId ? projectPageBase(scopeId) : "/workspace";
-		return <a href={base + path} title={title} className={className}>{children}</a>;
+		return (
+			<a href={base + path} title={title} className={className}>
+				{children}
+			</a>
+		);
 	}
 
 	return (
-		<NavLink
-			to={path}
-			title={title}
-			className={({ isActive }) => className + (isActive ? activeClassName : "")}
-		>
+		<NavLink to={path} title={title} className={({ isActive }) => className + (isActive ? activeClassName : "")}>
 			{children}
 		</NavLink>
 	);
@@ -102,6 +102,7 @@ function SuperprojectHeaderRow({
 				<span className={collapsed ? "sr-only" : "truncate font-medium"}>{name}</span>
 				{!collapsed && (
 					<span
+						role="img"
 						className="ml-auto font-mono text-[11.5px] text-ink-3"
 						aria-label={t("nav.openTasksCount", { count: subtreeOpen })}
 					>
@@ -217,7 +218,7 @@ interface WorkspaceNavigationProps {
 }
 
 export default function WorkspaceNavigation({ collapsed, children }: WorkspaceNavigationProps) {
-	const workspace = useWorkspace()!;
+	const workspace = useRequiredWorkspace();
 	const { canWrite, workspaceRecords } = useBrowserAccess();
 	const { t } = useI18n();
 	const { pathname } = useLocation();
@@ -229,8 +230,7 @@ export default function WorkspaceNavigation({ collapsed, children }: WorkspaceNa
 		!workspace.selectedId && !workspace.scopeId && !workspaceRecords && pathname === "/milestones";
 	const inArchitecture =
 		!workspace.selectedId && !workspace.scopeId && !workspaceRecords && pathname === "/architecture";
-	const inStatistics =
-		!workspace.selectedId && !workspace.scopeId && !workspaceRecords && pathname === "/statistics";
+	const inStatistics = !workspace.selectedId && !workspace.scopeId && !workspaceRecords && pathname === "/statistics";
 
 	const row = `flex items-center gap-[9px] rounded-control px-2 text-sm text-ink-2 hover:bg-hover hover:text-ink focus-ring lg:text-[13px] ${collapsed ? "min-h-11 justify-center" : "min-h-11 lg:min-h-[30px]"}`;
 	const activeRow = " bg-surface font-medium text-ink ring-1 ring-inset ring-line";
@@ -303,7 +303,11 @@ export default function WorkspaceNavigation({ collapsed, children }: WorkspaceNa
 				<ProjectMark id={project.id} />
 				<span className={collapsed ? "sr-only" : "truncate"}>{name}</span>
 				{!collapsed && project.openTasks !== undefined && (
-					<span className="ml-auto font-mono text-[11.5px] text-ink-3" aria-label={t("nav.openTasksCount", { count: project.openTasks })}>
+					<span
+						role="img"
+						className="ml-auto font-mono text-[11.5px] text-ink-3"
+						aria-label={t("nav.openTasksCount", { count: project.openTasks })}
+					>
 						{project.openTasks}
 					</span>
 				)}
@@ -313,7 +317,10 @@ export default function WorkspaceNavigation({ collapsed, children }: WorkspaceNa
 		return (
 			<div key={project.id} className={depth > 0 && !collapsed ? "pl-0.5" : undefined}>
 				{project.error ? (
-					<span title={project.error} className="flex min-h-8 items-center gap-2 px-2 text-sm text-ink-3 lg:text-[13px]">
+					<span
+						title={project.error}
+						className="flex min-h-8 items-center gap-2 px-2 text-sm text-ink-3 lg:text-[13px]"
+					>
 						{contents}
 					</span>
 				) : (
@@ -343,7 +350,10 @@ export default function WorkspaceNavigation({ collapsed, children }: WorkspaceNa
 	}
 
 	return (
-		<nav aria-label={t("common.workspace")} className={`flex-1 overflow-y-auto ${collapsed ? "px-2" : "px-4 lg:pl-1.5 lg:pr-0.5"}`}>
+		<nav
+			aria-label={t("common.workspace")}
+			className={`flex-1 overflow-y-auto ${collapsed ? "px-2" : "px-4 lg:pl-1.5 lg:pr-0.5"}`}
+		>
 			<a
 				href="/"
 				aria-current={inTopOverview ? "page" : undefined}
@@ -398,7 +408,12 @@ export default function WorkspaceNavigation({ collapsed, children }: WorkspaceNa
 				const label = t(labelKey);
 				return (
 					<WorkspaceRecordLink key={path} path={path} title={label} className={row} activeClassName={activeRow}>
-						<svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 fill-none stroke-current" strokeWidth="1.4">
+						<svg
+							aria-hidden="true"
+							viewBox="0 0 16 16"
+							className="size-4 shrink-0 fill-none stroke-current"
+							strokeWidth="1.4"
+						>
 							<path d={icon} />
 						</svg>
 						<span className={collapsed ? "sr-only" : ""}>{label}</span>

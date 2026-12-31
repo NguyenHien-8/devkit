@@ -1,14 +1,19 @@
 import { type DragEvent, type ReactNode, useId, useMemo, useState } from "react";
-import {writeTaskFilters} from "../../../tasks/web/lib/task-filters";
-import { Link,useSearchParams } from "react-router-dom";
-import type { Milestone, MilestoneBucket } from "../../types/milestones.ts";
-import type { Task } from "../../../tasks/types/tasks.ts";
-import { useTaskTextSearch } from "../../../tasks/web/hooks/use-task-text-search.ts";
+import { Link, useSearchParams } from "react-router-dom";
+import { APP_PAGES, localizedAppPage } from "../../../../app/web/lib/app-pages";
 import { isTerminalStatus } from "../../../../shared/terminal-status.ts";
+import { PageHeader } from "../../../../shared/web/components/PageHeader";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { RecordIndexHeader } from "../../../records/web/components/RecordPage";
+import type { Task } from "../../../tasks/types/tasks.ts";
+import StatusMark from "../../../tasks/web/components/StatusMark";
+import { QUIET_CONTROL } from "../../../tasks/web/components/TaskPageLayout";
+import { TaskLayoutIcon } from "../../../tasks/web/components/TaskToolbar";
+import { useTaskTextSearch } from "../../../tasks/web/hooks/use-task-text-search.ts";
+import { writeTaskFilters } from "../../../tasks/web/lib/task-filters";
+import type { Milestone, MilestoneBucket } from "../../types/milestones.ts";
 import { useMilestoneActions } from "../hooks/useMilestoneActions";
-import { APP_PAGES, localizedAppPage } from "../../../../app/web/lib/app-pages";
 import {
 	buildMilestoneBuckets,
 	collectArchivedMilestoneKeys,
@@ -25,11 +30,6 @@ import {
 } from "./MilestoneGroups";
 import MilestoneProgress from "./MilestoneProgress";
 import MilestoneTaskRow, { MilestoneRowNote, type MilestoneTaskDrag } from "./MilestoneTaskRow";
-import { PageHeader } from "../../../../shared/web/components/PageHeader";
-import { RecordIndexHeader } from "../../../records/web/components/RecordPage";
-import StatusMark from "../../../tasks/web/components/StatusMark";
-import { QUIET_CONTROL } from "../../../tasks/web/components/TaskPageLayout";
-import { TaskLayoutIcon } from "../../../tasks/web/components/TaskToolbar";
 
 interface MilestonesPageProps {
 	refreshVersion?: number;
@@ -55,7 +55,8 @@ const COMPLETED_GROUP_KEY = "__completed";
 const ARCHIVED_GROUP_KEY = "__archived";
 
 // An action in the line under a group's rows, such as Show all.
-const NOTE_ACTION = "rounded-[4px] font-medium text-ink-2 transition-colors duration-200 hover:text-ink hover:underline focus-ring";
+const NOTE_ACTION =
+	"rounded-[4px] font-medium text-ink-2 transition-colors duration-200 hover:text-ink hover:underline focus-ring";
 
 /**
  * The Milestones page: the tasks of each milestone, and the tasks without one, in groups that look like the status
@@ -160,8 +161,12 @@ export default function MilestonesPage({
 		(noMilestoneBucket?.tasks ?? []).filter((task) => !isTerminalStatus(task.status, statuses)),
 	);
 	// A search lists only the groups with matches.
-	const listsNoMilestoneGroup = isSearchActive ? tasksWithoutMilestone.length > 0 : listsNoMilestoneBucket(noMilestoneBucket);
-	const listedActiveMilestones = isSearchActive ? activeMilestones.filter((bucket) => bucket.tasks.length > 0) : activeMilestones;
+	const listsNoMilestoneGroup = isSearchActive
+		? tasksWithoutMilestone.length > 0
+		: listsNoMilestoneBucket(noMilestoneBucket);
+	const listedActiveMilestones = isSearchActive
+		? activeMilestones.filter((bucket) => bucket.tasks.length > 0)
+		: activeMilestones;
 	const listedCompletedMilestones = isSearchActive
 		? completedMilestones.filter((bucket) => bucket.tasks.length > 0)
 		: completedMilestones;
@@ -201,7 +206,9 @@ export default function MilestonesPage({
 			actions.showError(null);
 			await onRefreshData?.();
 		} catch (err) {
-			actions.showError(`Could not move ${task.id} to ${bucket.label}: ${err instanceof Error ? err.message : String(err)}`);
+			actions.showError(
+				`Could not move ${task.id} to ${bucket.label}: ${err instanceof Error ? err.message : String(err)}`,
+			);
 		}
 	};
 
@@ -229,7 +236,9 @@ export default function MilestonesPage({
 			<MilestoneGroup
 				key={bucket.key}
 				name={bucket.label}
-				count={isSearchActive ? tPlural(bucket.tasks.length, "milestones.matchOne", "milestones.matchOther") : bucket.total}
+				count={
+					isSearchActive ? tPlural(bucket.tasks.length, "milestones.matchOne", "milestones.matchOther") : bucket.total
+				}
 				{...groupToggle(bucket.key, bucket.total <= OPEN_MILESTONE_TASK_LIMIT)}
 				summary={
 					bucket.total > 0 || dueDate ? (
@@ -250,17 +259,15 @@ export default function MilestonesPage({
 							<TaskLayoutIcon layout="flow" />
 							{t("tasks.flow")}
 						</Link>
-						<MilestoneActionsMenu
-							milestone={milestone}
-							actions={actions}
-							onEdit={() => actions.openEdit(milestone)}
-						/>
+						<MilestoneActionsMenu milestone={milestone} actions={actions} onEdit={() => actions.openEdit(milestone)} />
 					</>
 				}
 				onDrop={canWrite && !isDragSource ? () => void moveTask(bucket) : undefined}
 			>
 				{sortedTasks.length === 0 ? (
-					<MilestoneRowNote idWidth={idWidth}>{draggedTask ? t("milestones.dropHere") : t("milestones.noTasks")}</MilestoneRowNote>
+					<MilestoneRowNote idWidth={idWidth}>
+						{draggedTask ? t("milestones.dropHere") : t("milestones.noTasks")}
+					</MilestoneRowNote>
 				) : (
 					<>
 						{sortedTasks.slice(0, MILESTONE_ROW_LIMIT).map(renderRow)}
@@ -337,7 +344,7 @@ export default function MilestonesPage({
 
 				{!showTasks ? (
 					// An export without tasks lists each milestone with its due date.
-					<ul role="list">
+					<ul>
 						{activeMilestones.map((bucket) => (
 							<li
 								key={bucket.key}
@@ -377,7 +384,7 @@ export default function MilestonesPage({
 								count={archivedMilestones.length}
 								{...groupToggle(ARCHIVED_GROUP_KEY, false)}
 							>
-								<ul role="list">
+								<ul>
 									{archivedMilestones.map((milestone) => (
 										<ArchivedMilestoneRow
 											key={milestone.id}
@@ -440,11 +447,7 @@ function MilestoneGroup({ onDrop, children, ...bar }: MilestoneGroupProps) {
 			className={`border-t border-line-soft first:border-t-0 ${isDragOver ? "outline-2 -outline-offset-2 outline-dashed outline-accent-strong" : ""}`}
 		>
 			<GroupBar {...bar} controls={rowsId} />
-			{bar.isOpen && (
-				<ul id={rowsId} role="list">
-					{children}
-				</ul>
-			)}
+			{bar.isOpen && <ul id={rowsId}>{children}</ul>}
 		</div>
 	);
 }

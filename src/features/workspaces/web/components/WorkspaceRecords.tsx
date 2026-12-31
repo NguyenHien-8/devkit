@@ -1,22 +1,22 @@
-import { browserSession } from "../../../../shared/web/lib/browser-session";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
-import type { Task } from "../../../tasks/types/tasks.ts";
+import { APP_PAGES } from "../../../../app/web/lib/app-pages";
 import { collectAvailableLabels } from "../../../../shared/label-filter";
+import { PageHeader } from "../../../../shared/web/components/PageHeader";
+import { Button } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { TaskIdIndexProvider } from "../../../tasks/web/contexts/TaskIdIndexContext";
-import { useWorkspace } from "../contexts/WorkspaceContext";
 import { ApiClient, type WorkspaceRecordIndex } from "../../../../shared/web/lib/api";
-import type { ReportDependencyCleanup } from "../../../tasks/web/hooks/useDependencyCleanupNotice";
-import { APP_PAGES } from "../../../../app/web/lib/app-pages";
-import { projectPageBase } from "../lib/workspace";
+import { browserSession } from "../../../../shared/web/lib/browser-session";
 import DecisionDetail from "../../../decisions/web/components/DecisionDetail";
 import DecisionLog from "../../../decisions/web/components/DecisionLog";
 import DocumentationDetail from "../../../documents/web/components/DocumentationDetail";
 import DocumentationIndex from "../../../documents/web/components/DocumentationIndex";
-import { PageHeader } from "../../../../shared/web/components/PageHeader";
-import { Button } from "../../../../shared/web/components/ui";
+import type { Task } from "../../../tasks/types/tasks.ts";
+import { TaskIdIndexProvider } from "../../../tasks/web/contexts/TaskIdIndexContext";
+import type { ReportDependencyCleanup } from "../../../tasks/web/hooks/useDependencyCleanupNotice";
+import { useWorkspace } from "../contexts/WorkspaceContext";
+import { projectPageBase } from "../lib/workspace";
 
 const NO_TASKS: Task[] = [];
 
@@ -41,7 +41,9 @@ export default function WorkspaceRecords({ onDependencyCleanup }: { onDependency
 		try {
 			const [records, archivedRecords, ownerOverview] = await Promise.all([
 				apiClient.fetchWorkspaceRecordIndex({ scope: "all" }),
-				showingArchived ? apiClient.fetchWorkspaceRecordIndex({ scope: "all", archived: true }) : Promise.resolve(undefined),
+				showingArchived
+					? apiClient.fetchWorkspaceRecordIndex({ scope: "all", archived: true })
+					: Promise.resolve(undefined),
 				// The owner's tasks link its task IDs. The Overview's read creates no devkit folders; /api/tasks would.
 				ownerHasTasks ? new ApiClient({ projectId: owner }).fetchProjectOverview() : Promise.resolve(undefined),
 			]);
@@ -73,17 +75,12 @@ export default function WorkspaceRecords({ onDependencyCleanup }: { onDependency
 		[index?.docs],
 	);
 	const ownDecisions = useMemo(
-		() =>
-			(index?.decisions ?? []).filter(
-				(decision) => !decision.projectScope || decision.projectScope.id === ".",
-			),
+		() => (index?.decisions ?? []).filter((decision) => !decision.projectScope || decision.projectScope.id === "."),
 		[index?.decisions],
 	);
 	// Until the records arrive, the header of the page they belong to names it: this router serves only Docs and Decisions.
 	const waitingHeader = (
-		<PageHeader
-			title={t(pathname.startsWith(APP_PAGES.decisions.path) ? "nav.allDecisions" : "nav.allDocs")}
-		/>
+		<PageHeader title={t(pathname.startsWith(APP_PAGES.decisions.path) ? "nav.allDecisions" : "nav.allDocs")} />
 	);
 	if (error) {
 		return (
@@ -102,7 +99,9 @@ export default function WorkspaceRecords({ onDependencyCleanup }: { onDependency
 		return (
 			<>
 				{waitingHeader}
-				<p role="status" className="panel-gutter py-6 text-sm">{t("overview.loadingWorkspaceRecords")}</p>
+				<p role="status" className="panel-gutter py-6 text-sm">
+					{t("overview.loadingWorkspaceRecords")}
+				</p>
 			</>
 		);
 	}

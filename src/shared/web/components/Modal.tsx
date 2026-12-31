@@ -1,12 +1,15 @@
-import React, { useEffect, useRef } from "react";
+import type React from "react";
+import { useEffect, useRef } from "react";
 import { useI18n } from "../contexts/I18nContext";
 import { CloseIcon, IconButton, mergeRefs, usePresence } from "./ui";
 
 // The open list handles the first Escape before a dialog or edit session closes.
 export function isExpandedCombobox(target: EventTarget | null): boolean {
-	return Boolean((target as Element | null)?.closest?.(
-		'[role="combobox"][aria-expanded="true"], [role="listbox"], textarea[aria-autocomplete="list"][aria-controls]',
-	));
+	return Boolean(
+		(target as Element | null)?.closest?.(
+			'[role="combobox"][aria-expanded="true"], [role="listbox"], textarea[aria-autocomplete="list"][aria-controls]',
+		),
+	);
 }
 
 interface ModalProps {
@@ -150,7 +153,9 @@ const Modal: React.FC<ModalProps> = ({
 		<div
 			data-state={presence.state}
 			className={`ui-backdrop fixed inset-0 bg-black/40 dark:bg-black/60 flex ${PLACEMENT_CLASSES[placement].overlay} justify-center z-50 p-2 sm:p-4`}
-			onClick={disableEscapeClose || presence.state === "closed" ? undefined : onClose}
+			onClickCapture={(event) => {
+				if (event.target === event.currentTarget && !disableEscapeClose && presence.state !== "closed") onClose();
+			}}
 			role="presentation"
 		>
 			<div
@@ -158,29 +163,33 @@ const Modal: React.FC<ModalProps> = ({
 				data-state={presence.state}
 				inert={presence.state === "closed" || undefined}
 				className={`ui-dialog bg-surface text-ink rounded-panel border border-line shadow-2xl ${maxWidthClass} w-full max-h-[96dvh] ${footer ? "flex flex-col overflow-hidden" : "overflow-y-auto"} overscroll-contain outline-none ${PLACEMENT_CLASSES[placement].dialog} transition-colors duration-200`}
-				onClick={(event) => event.stopPropagation()}
 				role="dialog"
 				tabIndex={-1}
 				aria-modal="true"
 				aria-labelledby="modal-title"
 			>
-				<div className={`sticky top-0 z-10 flex flex-wrap gap-2 px-4 py-3 sm:gap-3 sm:px-6 sm:pt-4 border-b border-line-soft bg-surface ${footer ? "shrink-0 items-center" : "items-start"}`}>
-					<h2 id="modal-title" className={`min-w-0 flex-1 wrap-anywhere text-base font-semibold text-ink ${actions ? "basis-full sm:basis-auto" : ""}`}>
+				<div
+					className={`sticky top-0 z-10 flex flex-wrap gap-2 px-4 py-3 sm:gap-3 sm:px-6 sm:pt-4 border-b border-line-soft bg-surface ${footer ? "shrink-0 items-center" : "items-start"}`}
+				>
+					<h2
+						id="modal-title"
+						className={`min-w-0 flex-1 wrap-anywhere text-base font-semibold text-ink ${actions ? "basis-full sm:basis-auto" : ""}`}
+					>
 						{title}
 					</h2>
 					<div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
 						{actions}
-						<IconButton
-							label={t("common.closeModal")}
-							disabled={disableEscapeClose}
-							onClick={onClose}
-						>
+						<IconButton label={t("common.closeModal")} disabled={disableEscapeClose} onClick={onClose}>
 							<CloseIcon />
 						</IconButton>
 					</div>
 					{headerNotice && <div className="w-full">{headerNotice}</div>}
 				</div>
-				<div className={`px-4 pt-3 pb-4 sm:px-6 sm:pt-4 sm:pb-6 ${footer ? "min-h-0 overflow-y-auto overscroll-contain" : PLACEMENT_CLASSES[placement].body}`}>{children}</div>
+				<div
+					className={`px-4 pt-3 pb-4 sm:px-6 sm:pt-4 sm:pb-6 ${footer ? "min-h-0 overflow-y-auto overscroll-contain" : PLACEMENT_CLASSES[placement].body}`}
+				>
+					{children}
+				</div>
 				{footer && (
 					<div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line-soft px-4 py-3 sm:px-6">
 						{footer}

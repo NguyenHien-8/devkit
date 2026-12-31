@@ -1,15 +1,15 @@
-import { countWaiting } from "../../domain/overview.ts";
 import { type ReactNode, useState } from "react";
+import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { OpenQuestionsIcon } from "../../../tasks/web/components/OpenQuestionsMark";
 import {
 	countLeafReposInSubtree,
 	directChildrenOfScope,
 	subtreeProjectsOfScope,
 } from "../../../workspaces/domain/subproject-tree";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { projectPageBase } from "../../../workspaces/web/lib/workspace";
 import type { WorkspaceProjectView } from "../../../workspaces/web/lib/workspace-overview";
-import { OpenQuestionsIcon } from "../../../tasks/web/components/OpenQuestionsMark";
-import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
+import { countWaiting } from "../../domain/overview.ts";
 
 interface SubtreeRollupStats {
 	repoCount: number;
@@ -19,10 +19,7 @@ interface SubtreeRollupStats {
 	doneCount: number;
 }
 
-function computeSubtreeRollupStats(
-	allProjects: readonly WorkspaceProjectView[],
-	domainId: string,
-): SubtreeRollupStats {
+function computeSubtreeRollupStats(allProjects: readonly WorkspaceProjectView[], domainId: string): SubtreeRollupStats {
 	const subtree = subtreeProjectsOfScope(allProjects, domainId);
 	let waitingCount = 0;
 	let todoCount = 0;
@@ -32,8 +29,11 @@ function computeSubtreeRollupStats(
 	for (const project of subtree) {
 		const overview = project.overview;
 		if (!overview) continue;
-		waitingCount +=
-			countWaiting(overview.questionEntries.length, overview.proposed.length, overview.drafts?.count ?? 0);
+		waitingCount += countWaiting(
+			overview.questionEntries.length,
+			overview.proposed.length,
+			overview.drafts?.count ?? 0,
+		);
 
 		if (project.isSuperproject && !project.hasOwnRecords) continue;
 		const first = overview.workflow[0];
@@ -73,11 +73,7 @@ function RollupStatusCounts({ stats }: { stats: SubtreeRollupStats }) {
 					{segments
 						.filter((segment) => segment.count > 0)
 						.map((segment) => (
-							<i
-								key={segment.key}
-								className={segment.className}
-								style={{ flexGrow: segment.count, minWidth: 3 }}
-							/>
+							<i key={segment.key} className={segment.className} style={{ flexGrow: segment.count, minWidth: 3 }} />
 						))}
 				</span>
 			)}

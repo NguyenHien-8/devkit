@@ -1,20 +1,20 @@
-import type { fromMarkdown } from "mdast-util-from-markdown";
-import { type ComponentProps, type MouseEvent, useEffect, useMemo, useRef } from "react";
-import { Link, useHref } from "react-router-dom";
 import MarkdownPreview from "@uiw/react-markdown-preview";
+import type { fromMarkdown } from "mdast-util-from-markdown";
+import { type ComponentProps, createContext, type MouseEvent, useContext, useEffect, useMemo, useRef } from "react";
+import { Link, useHref } from "react-router-dom";
+import { pageLabelOf } from "../../../app/web/lib/app-pages";
+import { useRecordPanelLink } from "../../../features/records/web/components/RecordProjects";
+import type { PanelRecordKind } from "../../../features/records/web/lib/record-panel";
+import TaskLink from "../../../features/tasks/web/components/TaskLink";
+import { useRecordLinkIndices, useTaskIdIndex } from "../../../features/tasks/web/contexts/TaskIdIndexContext";
+import { taskPageHref } from "../../../features/tasks/web/lib/task-links";
+import { createTaskIdLinkPlugin, resolveTaskReference } from "../../../features/tasks/web/utils/task-id-links";
+import { useWorkspace } from "../../../features/workspaces/web/contexts/WorkspaceContext";
+import { projectPageBase, publishedBase } from "../../../features/workspaces/web/lib/workspace";
 import { repeatedDocumentTitle } from "../../../infrastructure/markdown/document-title.ts";
 import { useBrowserAccess } from "../contexts/BrowserAccessContext";
-import { useRecordLinkIndices, useTaskIdIndex } from "../../../features/tasks/web/contexts/TaskIdIndexContext";
-import { useWorkspace } from "../../../features/workspaces/web/contexts/WorkspaceContext";
-import { pageLabelOf } from "../../../app/web/lib/app-pages";
-import type { PanelRecordKind } from "../../../features/records/web/lib/record-panel";
-import { taskPageHref } from "../../../features/tasks/web/lib/task-links";
-import { publishedBase, projectPageBase } from "../../../features/workspaces/web/lib/workspace";
 import { renderMermaidIn } from "../utils/mermaid";
-import { createTaskIdLinkPlugin, resolveTaskReference } from "../../../features/tasks/web/utils/task-id-links";
 import { literalHtml, markReadingHeadings, withoutProseComments } from "../utils/reading-markdown";
-import { useRecordPanelLink } from "../../../features/records/web/components/RecordProjects";
-import TaskLink from "../../../features/tasks/web/components/TaskLink";
 
 interface Props {
 	source: string;
@@ -53,7 +53,9 @@ function markTaskListCheckboxIndices() {
 			if (node.tagName === "ul" || node.tagName === "ol") return "";
 			return node.value ?? node.children?.map(itemText).join("") ?? "";
 		}
-		function visit(node: HastNode, index?: unknown, label?: string) {
+		function visit(node: HastNode, inheritedIndex?: unknown, inheritedLabel?: string) {
+			let index = inheritedIndex;
+			let label = inheritedLabel;
 			if (node.tagName === "li") {
 				index = node.properties?.dataCheckboxIndex;
 				if (node.properties) delete node.properties.dataCheckboxIndex;
@@ -121,10 +123,10 @@ function publishedLinkUrl(url: string, key: string, projectId?: string, revision
 		if (!revision) return path;
 		return path.replace(/^([^?#]+)(\?)?/, (_, name, query) => `${name}?published=${revision}${query ? "&" : ""}`);
 	}
-	if (key==="href" && url.startsWith("/projects/")) return "#"+url;
-	if (key==="href" && url.startsWith("/workspace/")) return "#"+url.slice(10);
+	if (key === "href" && url.startsWith("/projects/")) return "#" + url;
+	if (key === "href" && url.startsWith("/workspace/")) return "#" + url.slice(10);
 	if (key === "href" && /^\/(?:tasks|board|documentation|decisions|milestones|statistics)(?:[/?#]|$)/.test(url)) {
-		return publishedBase(projectId)+url;
+		return publishedBase(projectId) + url;
 	}
 	return url;
 }
@@ -192,7 +194,11 @@ function MarkdownLink({
 	return <a {...props} />;
 }
 
-function MarkdownHeading({ node: _node, "data-record-title": repeatedTitle, ...props }: ComponentProps<"h1"> & {
+function MarkdownHeading({
+	node: _node,
+	"data-record-title": repeatedTitle,
+	...props
+}: ComponentProps<"h1"> & {
 	node?: unknown;
 	"data-record-title"?: string;
 }) {
@@ -200,7 +206,31 @@ function MarkdownHeading({ node: _node, "data-record-title": repeatedTitle, ...p
 	return <h1 {...props} />;
 }
 
+const CheckboxAction = createContext<Props["onToggleCheckbox"]>(undefined);
+function TaskListCheckbox({
+	node: _node,
+	"data-checkbox-index": rawIndex,
+	...props
+}: ComponentProps<"input"> & { node?: unknown; "data-checkbox-index"?: number | string }) {
+	const toggle = useContext(CheckboxAction);
+	if (props.type !== "checkbox" || rawIndex === undefined) return <input {...props} />;
+	const index = Number(rawIndex);
+	if (!Number.isInteger(index) || index < 0) return <input {...props} />;
+	return (
+		<input
+			{...props}
+			data-checkbox-index={index}
+			checked={Boolean(props.checked)}
+			disabled={false}
+			className={
+				props.className ? `${props.className} checkbox focus-ring cursor-pointer` : "checkbox focus-ring cursor-pointer"
+			}
+			onChange={(event) => toggle?.(index, event.target.checked)}
+		/>
+	);
+}
 const MARKDOWN_COMPONENTS = { a: MarkdownLink, h1: MarkdownHeading };
+const TOGGLE_COMPONENTS = { ...MARKDOWN_COMPONENTS, input: TaskListCheckbox };
 
 export default function MermaidMarkdown({
 	source,
@@ -214,8 +244,7 @@ export default function MermaidMarkdown({
 	const recordLinkIndices = useRecordLinkIndices();
 	// Combined sections already hid comments before measuring their heading offsets.
 	const preview = useMemo(() => (sectionHeadings ? source : withoutProseComments(source)), [source, sectionHeadings]);
-	const latest = useRef({ onToggleCheckbox });
-	latest.current = { onToggleCheckbox };
+
 	const canToggle = canWrite && onToggleCheckbox !== undefined;
 	const remarkPlugins = useMemo(() => {
 		const links = createTaskIdLinkPlugin(recordLinkIndices);
@@ -227,30 +256,8 @@ export default function MermaidMarkdown({
 			links,
 		];
 	}, [omitLeadingTitle, recordLinkIndices, sectionHeadings]);
-	const components = useMemo(() => {
-		if (!canToggle) return MARKDOWN_COMPONENTS;
-		function TaskListCheckbox({
-			node: _node,
-			"data-checkbox-index": rawIndex,
-			...props
-		}: ComponentProps<"input"> & { node?: unknown; "data-checkbox-index"?: number | string }) {
-			if (props.type !== "checkbox" || rawIndex === undefined) return <input {...props} />;
-			const index = Number(rawIndex);
-			if (!Number.isInteger(index) || index < 0) return <input {...props} />;
-			return (
-				<input
-					{...props}
-					data-checkbox-index={index}
-					checked={Boolean(props.checked)}
-					disabled={false}
-					className={props.className ? `${props.className} checkbox focus-ring cursor-pointer` : "checkbox focus-ring cursor-pointer"}
-					onChange={(event) => latest.current.onToggleCheckbox?.(index, event.target.checked)}
-				/>
-			);
-		}
-		return { ...MARKDOWN_COMPONENTS, input: TaskListCheckbox };
-	}, [canToggle]);
-
+	const components = canToggle ? TOGGLE_COMPONENTS : MARKDOWN_COMPONENTS;
+	const diagram = useMemo(() => ({ source, theme, omitLeadingTitle }), [source, theme, omitLeadingTitle]);
 	useEffect(() => {
 		if (!ref.current) return;
 
@@ -258,23 +265,29 @@ export default function MermaidMarkdown({
 		// Use requestAnimationFrame to ensure MDEditor has finished rendering
 		const frameId = requestAnimationFrame(() => {
 			if (ref.current) {
-				void renderMermaidIn(ref.current, theme);
+				void renderMermaidIn(ref.current, diagram.theme);
 			}
 		});
 
 		return () => cancelAnimationFrame(frameId);
-	}, [source, theme, omitLeadingTitle]);
+	}, [diagram]);
 
 	return (
-		<div key={theme} ref={ref} className="wmde-markdown" onClick={canWrite ? undefined : openPublishedHeading}>
-			<MarkdownPreview
-				key={source}
-				source={preview}
-				urlTransform={canWrite ? (url, key) => liveLinkUrl(url, key, projectId, workspaceRecords) : (url, key) => publishedLinkUrl(url, key, projectId, snapshot?.revision)}
-				remarkPlugins={remarkPlugins}
-				rehypePlugins={REHYPE_PLUGINS}
-				components={components}
-			/>
+		<div key={theme} ref={ref} className="wmde-markdown" onClickCapture={canWrite ? undefined : openPublishedHeading}>
+			<CheckboxAction.Provider value={onToggleCheckbox}>
+				<MarkdownPreview
+					key={source}
+					source={preview}
+					urlTransform={
+						canWrite
+							? (url, key) => liveLinkUrl(url, key, projectId, workspaceRecords)
+							: (url, key) => publishedLinkUrl(url, key, projectId, snapshot?.revision)
+					}
+					remarkPlugins={remarkPlugins}
+					rehypePlugins={REHYPE_PLUGINS}
+					components={components}
+				/>
+			</CheckboxAction.Provider>
 		</div>
 	);
 }

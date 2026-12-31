@@ -1,15 +1,29 @@
-import { readTaskRouteState } from "../../../tasks/web/lib/task-links";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { Decision } from "../../../decisions/types/decisions.ts";
-import type { Document } from "../../../documents/types/documents.ts";
-import { decisionIdKey } from "../../../decisions/domain/decision-id";
-import { documentIdKey } from "../../../documents/domain/document-id";
+import MermaidMarkdown from "../../../../shared/web/components/MermaidMarkdown";
+import { getEditorToolbarLabels } from "../../../../shared/web/components/markdown-editor/labels";
+import StoredDate from "../../../../shared/web/components/StoredDate";
+import {
+	Button,
+	ButtonLink,
+	CloseIcon,
+	Drawer,
+	ExpandIcon,
+	IconButton,
+	useLatestDefined,
+} from "../../../../shared/web/components/ui";
 import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { useRecordLinkIndices } from "../../../tasks/web/contexts/TaskIdIndexContext";
 import { useTheme } from "../../../../shared/web/contexts/ThemeContext";
+import { decisionIdKey } from "../../../decisions/domain/decision-id";
+import type { Decision } from "../../../decisions/types/decisions.ts";
+import { DecisionContent, useDecisionContent } from "../../../decisions/web/components/DecisionContent";
+import { DecisionStatusBadge } from "../../../decisions/web/components/DecisionStatus";
+import { documentIdKey } from "../../../documents/domain/document-id";
+import type { Document } from "../../../documents/types/documents.ts";
+import { useRecordLinkIndices } from "../../../tasks/web/contexts/TaskIdIndexContext";
+import { readTaskRouteState } from "../../../tasks/web/lib/task-links";
 import {
 	buildCloseOverlayPanelNavigation,
 	buildPopPanelNavigation,
@@ -17,12 +31,6 @@ import {
 	readPanelNavigationState,
 	resolveRecordFromIndices,
 } from "../lib/record-panel";
-import { DecisionContent, useDecisionContent } from "../../../decisions/web/components/DecisionContent";
-import { DecisionStatusBadge } from "../../../decisions/web/components/DecisionStatus";
-import StoredDate from "../../../../shared/web/components/StoredDate";
-import MermaidMarkdown from "../../../../shared/web/components/MermaidMarkdown";
-import { getEditorToolbarLabels } from "../../../../shared/web/components/markdown-editor/labels";
-import { Button, ButtonLink, CloseIcon, Drawer, ExpandIcon, IconButton, useLatestDefined } from "../../../../shared/web/components/ui";
 
 function DocumentPanelContent({ doc, theme }: { doc: Document; theme: "light" | "dark" }) {
 	const labels = doc.kind !== "file" ? (doc.labels ?? []) : [];
@@ -114,10 +122,7 @@ export interface RecordInspectPanelProps {
 	decisions?: readonly Decision[];
 }
 
-export default function RecordInspectPanel({
-	docs = [],
-	decisions = [],
-}: RecordInspectPanelProps) {
+export default function RecordInspectPanel({ docs = [], decisions = [] }: RecordInspectPanelProps) {
 	const addressBarLocation = useAddressBarLocation();
 	const navigate = useNavigate();
 	const { theme } = useTheme();
@@ -151,8 +156,10 @@ export default function RecordInspectPanel({
 		return decisions.find((item) => decisionIdKey(item.id) === key) ?? null;
 	}, [active, decisions]);
 
+	const activeKind = active?.kind;
+	const activeId = active?.id;
 	useEffect(() => {
-		if (!active || !active.overlay) return;
+		if (!isOverlay || !activeId) return;
 		let cancelled = false;
 		setError("");
 		setLoadedDoc(null);
@@ -164,16 +171,16 @@ export default function RecordInspectPanel({
 			}
 		};
 
-		if (active.kind === "doc") {
+		if (activeKind === "doc") {
 			void apiClient
-				.fetchDoc(active.id)
+				.fetchDoc(activeId)
 				.then((detail) => {
 					if (!cancelled) setLoadedDoc(detail);
 				})
 				.catch(onFailure(Boolean(fallbackDoc)));
-		} else if (active.kind === "decision") {
+		} else if (activeKind === "decision") {
 			void apiClient
-				.fetchDecision(active.id)
+				.fetchDecision(activeId)
 				.then((detail) => {
 					if (!cancelled) setLoadedDecision(detail);
 				})
@@ -183,24 +190,32 @@ export default function RecordInspectPanel({
 		return () => {
 			cancelled = true;
 		};
-	}, [active?.id, active?.kind, active?.overlay, apiClient, fallbackDecision, fallbackDoc]);
+	}, [activeId, activeKind, isOverlay, apiClient, fallbackDecision, fallbackDoc]);
 
 	useLayoutEffect(() => {
-		if (!isOverlay) return;
+		if (!isOverlay || !active?.id || !active.kind) return;
 		panelRef.current?.focus({ preventScroll: true });
 		if (bodyRef.current) {
 			bodyRef.current.scrollTop = panelNav.restorePanelScrollTop ?? 0;
 		}
-	}, [active?.id, active?.kind, isOverlay]);
+	}, [active?.id, active?.kind, isOverlay, panelNav.restorePanelScrollTop]);
 
-	const shown = useLatestDefined(activeOverlay && {
-		active: activeOverlay,
-		doc: activeOverlay.kind === "doc" && loadedDoc && documentIdKey(loadedDoc.id) === documentIdKey(activeOverlay.id)
-			? loadedDoc : fallbackDoc,
-		decision: activeOverlay.kind === "decision" && loadedDecision && decisionIdKey(loadedDecision.id) === decisionIdKey(activeOverlay.id)
-			? loadedDecision : fallbackDecision,
-		error,
-	});
+	const shown = useLatestDefined(
+		activeOverlay && {
+			active: activeOverlay,
+			doc:
+				activeOverlay.kind === "doc" && loadedDoc && documentIdKey(loadedDoc.id) === documentIdKey(activeOverlay.id)
+					? loadedDoc
+					: fallbackDoc,
+			decision:
+				activeOverlay.kind === "decision" &&
+				loadedDecision &&
+				decisionIdKey(loadedDecision.id) === decisionIdKey(activeOverlay.id)
+					? loadedDecision
+					: fallbackDecision,
+			error,
+		},
+	);
 	if (!shown) return null;
 	const { active: shownActive, doc: docRecord, decision: decisionRecord } = shown;
 

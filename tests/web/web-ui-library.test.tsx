@@ -4,10 +4,10 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import BrowserFrame from "../../src/app/web/components/BrowserFrame.tsx";
+import SideNavigation from "../../src/app/web/components/SideNavigation.tsx";
+import { RecordFilterTabs, RecordIndexHeader } from "../../src/features/records/web/components/RecordPage.tsx";
 import Modal from "../../src/shared/web/components/Modal.tsx";
 import { NewButton, PageHeader } from "../../src/shared/web/components/PageHeader.tsx";
-import { RecordFilterTabs, RecordIndexHeader } from "../../src/features/records/web/components/RecordPage.tsx";
-import SideNavigation from "../../src/app/web/components/SideNavigation.tsx";
 import {
 	ArchiveBoxIcon,
 	Button,
@@ -20,6 +20,7 @@ import {
 } from "../../src/shared/web/components/ui/index.ts";
 import { I18nProvider } from "../../src/shared/web/contexts/I18nContext.tsx";
 import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext.tsx";
+import { required } from "../support/required.ts";
 
 let activeRoot: Root | null = null;
 const originalWindow = globalThis.window;
@@ -72,7 +73,7 @@ function installDom(narrowScreen: boolean) {
 		this.open = false;
 	};
 
-	return dom.window.document.getElementById("root")!;
+	return required(dom.window.document.getElementById("root"));
 }
 
 it("keeps shell icon buttons on the 32px SVG IconButton scale and aligns header secondary actions with NewButton", async () => {
@@ -100,8 +101,10 @@ it("keeps shell icon buttons on the 32px SVG IconButton scale and aligns header 
 		);
 	});
 
-	const openMenuBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Open navigation"]')!;
-	const closeMenuBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Close navigation menu"]')!;
+	const openMenuBtn = required(container.querySelector<HTMLButtonElement>('button[aria-label="Open navigation"]'));
+	const closeMenuBtn = required(
+		container.querySelector<HTMLButtonElement>('button[aria-label="Close navigation menu"]'),
+	);
 	expect(openMenuBtn.className).toContain("size-8");
 	expect(openMenuBtn.className).not.toContain("size-11");
 	expect(openMenuBtn.querySelector("svg")).toBeTruthy();
@@ -128,42 +131,11 @@ it("drives RecordFilterTabs through SegmentedControl and renders Modal close via
 	const container = installDom(false);
 	activeRoot = createRoot(container);
 
-	function Harness() {
-		const [filter, setFilter] = useState("active");
-		const [open, setOpen] = useState(true);
-		return (
-			<MemoryRouter>
-				<I18nProvider>
-					<RecordIndexHeader
-						title="Docs"
-						count={4}
-						filter={
-							<RecordFilterTabs
-								label="Record state"
-								options={[
-									{ value: "active", label: "Active" },
-									{ value: "archived", label: "Archived" },
-								]}
-								value={filter}
-								onChange={setFilter}
-							/>
-						}
-						search={{ label: "Search docs", value: "", onChange: () => {} }}
-						create={{ label: "New doc", to: "/documentation/new" }}
-					/>
-					<Modal isOpen={open} onClose={() => setOpen(false)} title="Confirm">
-						<p>Body</p>
-					</Modal>
-				</I18nProvider>
-			</MemoryRouter>
-		);
-	}
-
 	await act(async () => {
 		activeRoot?.render(<Harness />);
 	});
 
-	const group = container.querySelector('[role="group"][aria-label="Record state"]')!;
+	const group = required(container.querySelector('[role="group"][aria-label="Record state"]'));
 	const [activeTab, archivedTab] = [...group.querySelectorAll<HTMLButtonElement>("button")];
 	expect(activeTab?.getAttribute("aria-pressed")).toBe("true");
 	expect(archivedTab?.getAttribute("aria-pressed")).toBe("false");
@@ -174,10 +146,10 @@ it("drives RecordFilterTabs through SegmentedControl and renders Modal close via
 	expect(activeTab?.getAttribute("aria-pressed")).toBe("false");
 	expect(archivedTab?.getAttribute("aria-pressed")).toBe("true");
 
-	const createLink = container.querySelector<HTMLAnchorElement>('a[href="/documentation/new"]')!;
+	const createLink = required(container.querySelector<HTMLAnchorElement>('a[href="/documentation/new"]'));
 	expect(createLink.className).toContain("h-8");
 
-	const closeModalBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Close modal"]')!;
+	const closeModalBtn = required(container.querySelector<HTMLButtonElement>('button[aria-label="Close modal"]'));
 	expect(closeModalBtn.className).toContain("size-8");
 	expect(closeModalBtn.querySelector("svg")).toBeTruthy();
 	await act(async () => {
@@ -229,20 +201,22 @@ it("renders animated loading spinners and prevents duplicate activation across B
 		);
 	});
 
-	const saveBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-		(btn.textContent ?? "").includes("Saving"),
-	)!;
+	const saveBtn = required(
+		[...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
+			(btn.textContent ?? "").includes("Saving"),
+		),
+	);
 	expect(saveBtn.disabled).toBe(true);
 	expect(saveBtn.getAttribute("aria-busy")).toBe("true");
 	expect(saveBtn.getAttribute("data-loading")).toBe("true");
 	expect(saveBtn.querySelector('svg[class~="motion-safe:animate-spin"]')).toBeTruthy();
 
-	const closeBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Close drawer"]')!;
+	const closeBtn = required(container.querySelector<HTMLButtonElement>('button[aria-label="Close drawer"]'));
 	expect(closeBtn.disabled).toBe(true);
 	expect(closeBtn.getAttribute("aria-busy")).toBe("true");
 	expect(closeBtn.querySelector('svg[class~="motion-safe:animate-spin"]')).toBeTruthy();
 
-	const selectTrigger = container.querySelector<HTMLButtonElement>('button[role="combobox"]')!;
+	const selectTrigger = required(container.querySelector<HTMLButtonElement>('button[role="combobox"]'));
 	expect(selectTrigger.getAttribute("aria-busy")).toBe("true");
 	expect(selectTrigger.getAttribute("aria-disabled")).toBe("true");
 	expect(selectTrigger.querySelector('svg[class~="motion-safe:animate-spin"]')).toBeTruthy();
@@ -296,33 +270,20 @@ it("keeps Drawer and Collapsible mounted during CSS exit animations and unmounts
 
 	activeRoot = createRoot(container);
 
-	function Harness({ open }: { open: boolean }) {
-		return (
-			<div>
-				<Drawer open={open} onClose={() => {}} label="Decision review">
-					<p>Drawer content</p>
-				</Drawer>
-				<Collapsible open={open}>
-					<p>Collapsible draft row</p>
-				</Collapsible>
-			</div>
-		);
-	}
-
 	await act(async () => {
-		activeRoot?.render(<Harness open />);
+		activeRoot?.render(<DrawerHarness open />);
 	});
 
-	const drawerEl = container.querySelector<HTMLElement>('aside[aria-label="Decision review"]')!;
+	const drawerEl = required(container.querySelector<HTMLElement>('aside[aria-label="Decision review"]'));
 	expect(drawerEl.getAttribute("data-state")).toBe("open");
 	expect((container.textContent ?? "").includes("Collapsible draft row")).toBe(true);
 
 	await act(async () => {
-		activeRoot?.render(<Harness open={false} />);
+		activeRoot?.render(<DrawerHarness open={false} />);
 	});
 
-	const exitingDrawer = container.querySelector<HTMLElement>('aside[aria-label="Decision review"]')!;
-	const exitingCollapsible = container.querySelector<HTMLElement>(".ui-collapsible")!;
+	const exitingDrawer = required(container.querySelector<HTMLElement>('aside[aria-label="Decision review"]'));
+	const exitingCollapsible = required(container.querySelector<HTMLElement>(".ui-collapsible"));
 	expect(exitingDrawer).toBeTruthy();
 	expect(exitingDrawer.getAttribute("data-state")).toBe("closed");
 	expect(exitingCollapsible.getAttribute("data-state")).toBe("closed");
@@ -343,12 +304,12 @@ it("keeps Drawer and Collapsible mounted during CSS exit animations and unmounts
 
 	reducedMotion = true;
 	await act(async () => {
-		activeRoot?.render(<Harness open />);
+		activeRoot?.render(<DrawerHarness open />);
 	});
 	expect(container.querySelector('aside[aria-label="Decision review"]')).toBeTruthy();
 
 	await act(async () => {
-		activeRoot?.render(<Harness open={false} />);
+		activeRoot?.render(<DrawerHarness open={false} />);
 	});
 	expect(container.querySelector('aside[aria-label="Decision review"]')).toBeNull();
 	expect(container.querySelector(".ui-collapsible")).toBeNull();
@@ -383,39 +344,24 @@ it("positions SegmentedControl thumb without animation on mount and enables glid
 
 	activeRoot = createRoot(container);
 
-	function SwitchHarness() {
-		const [mode, setMode] = useState<"board" | "list">("board");
-		return (
-			<SegmentedControl
-				label="View layout"
-				value={mode}
-				onChange={setMode}
-				options={[
-					{ value: "board", label: "Board" },
-					{ value: "list", label: "List" },
-				]}
-			/>
-		);
-	}
-
 	try {
 		await act(async () => {
 			activeRoot?.render(<SwitchHarness />);
 		});
 
-		const thumb = container.querySelector<HTMLElement>('[data-segmented-thumb="true"]')!;
+		const thumb = required(container.querySelector<HTMLElement>('[data-segmented-thumb="true"]'));
 		expect(thumb).toBeTruthy();
 		expect(thumb.getAttribute("data-animate")).toBe("false");
 		expect(thumb.style.transform).toContain("translate3d(2px, 2px");
 
-		const listBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
-			(btn) => btn.textContent === "List",
-		)!;
+		const listBtn = required(
+			[...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) => btn.textContent === "List"),
+		);
 		await act(async () => {
 			listBtn.click();
 		});
 
-		const movedThumb = container.querySelector<HTMLElement>('[data-segmented-thumb="true"]')!;
+		const movedThumb = required(container.querySelector<HTMLElement>('[data-segmented-thumb="true"]'));
 		expect(movedThumb.getAttribute("data-animate")).toBe("true");
 		expect(movedThumb.style.transform).toContain("translate3d(90px, 2px");
 	} finally {
@@ -426,3 +372,62 @@ it("positions SegmentedControl thumb without animation on mount and enables glid
 		Reflect.deleteProperty(window.HTMLElement.prototype, "offsetLeft");
 	}
 });
+
+function Harness() {
+	const [filter, setFilter] = useState("active");
+	const [open, setOpen] = useState(true);
+	return (
+		<MemoryRouter>
+			<I18nProvider>
+				<RecordIndexHeader
+					title="Docs"
+					count={4}
+					filter={
+						<RecordFilterTabs
+							label="Record state"
+							options={[
+								{ value: "active", label: "Active" },
+								{ value: "archived", label: "Archived" },
+							]}
+							value={filter}
+							onChange={setFilter}
+						/>
+					}
+					search={{ label: "Search docs", value: "", onChange: () => {} }}
+					create={{ label: "New doc", to: "/documentation/new" }}
+				/>
+				<Modal isOpen={open} onClose={() => setOpen(false)} title="Confirm">
+					<p>Body</p>
+				</Modal>
+			</I18nProvider>
+		</MemoryRouter>
+	);
+}
+
+function DrawerHarness({ open }: { open: boolean }) {
+	return (
+		<div>
+			<Drawer open={open} onClose={() => {}} label="Decision review">
+				<p>Drawer content</p>
+			</Drawer>
+			<Collapsible open={open}>
+				<p>Collapsible draft row</p>
+			</Collapsible>
+		</div>
+	);
+}
+
+function SwitchHarness() {
+	const [mode, setMode] = useState<"board" | "list">("board");
+	return (
+		<SegmentedControl
+			label="View layout"
+			value={mode}
+			onChange={setMode}
+			options={[
+				{ value: "board", label: "Board" },
+				{ value: "list", label: "List" },
+			]}
+		/>
+	);
+}

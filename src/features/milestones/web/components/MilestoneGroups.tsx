@@ -1,18 +1,18 @@
-import { ChevronDownIcon } from "../../../../shared/web/components/ui/icons.tsx";
 /**
  * What the Milestones page of a project (MilestonesPage) and the page All milestones of a workspace (WorkspaceMilestones)
  * show in the same way: the folded groups for completed and archived milestones, due dates, and the actions.
  */
 import { type ReactNode, useId } from "react";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import type { EditableMilestone, MilestoneActions } from "../hooks/useMilestoneActions";
-import type { MilestoneName } from "../../../workspaces/web/lib/workspace-milestones";
-import { resolveMilestoneCapabilities } from "../utils/milestones";
 import ActionsMenu from "../../../../shared/web/components/ActionsMenu";
 import { ProjectName } from "../../../../shared/web/components/ProjectMark";
 import StoredDate from "../../../../shared/web/components/StoredDate";
+import { ChevronDownIcon } from "../../../../shared/web/components/ui/icons.tsx";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { QUIET_CONTROL } from "../../../tasks/web/components/TaskPageLayout";
+import type { MilestoneName } from "../../../workspaces/web/lib/workspace-milestones";
+import type { EditableMilestone, MilestoneActions } from "../hooks/useMilestoneActions";
+import { resolveMilestoneCapabilities } from "../utils/milestones";
 
 export interface GroupBarProps {
 	/** A milestone's title, "No milestone", or "Completed milestones". */
@@ -61,7 +61,9 @@ export function GroupBar({ name, count, isOpen, onToggle, controls, summary, act
 }
 
 function Chevron({ isOpen }: { isOpen: boolean }) {
-	return <ChevronDownIcon className={`size-3.5 shrink-0 text-ink-3 transition-transform ${isOpen ? "" : "-rotate-90"}`} />;
+	return (
+		<ChevronDownIcon className={`size-3.5 shrink-0 text-ink-3 transition-transform ${isOpen ? "" : "-rotate-90"}`} />
+	);
 }
 
 interface FoldedGroupProps extends Omit<GroupBarProps, "controls" | "summary" | "actions"> {

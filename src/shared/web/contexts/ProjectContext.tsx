@@ -1,10 +1,10 @@
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import type { DevKitConfig } from "../../../features/settings/types/settings.ts";
-import { EntityType } from "../../types";
 import { getPrefixForType } from "../../../features/settings/domain/prefix-config";
-import { projectPageBase } from "../../../features/workspaces/web/lib/workspace";
-import { useBrowserAccess } from "./BrowserAccessContext";
+import type { DevKitConfig } from "../../../features/settings/types/settings.ts";
 import { useOverviewTaskProject, useWorkspace } from "../../../features/workspaces/web/contexts/WorkspaceContext";
+import { projectPageBase } from "../../../features/workspaces/web/lib/workspace";
+import { EntityType } from "../../types";
+import { useBrowserAccess } from "./BrowserAccessContext";
 
 /** The project a page belongs to, as the page's header names it. */
 export interface PageProject {

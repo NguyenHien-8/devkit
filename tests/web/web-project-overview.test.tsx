@@ -5,20 +5,21 @@ import { JSDOM } from "jsdom";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { Core } from "../../src/app/devkit.ts";
-import { firstSummaryLine } from "../../src/features/overview/domain/overview.ts";
 import { DevKitServer } from "../../src/app/api/index.ts";
-import type { Decision } from "../../src/features/decisions/types/decisions.ts";
-import type { Task } from "../../src/features/tasks/types/tasks.ts";
+import { Core } from "../../src/app/devkit.ts";
 import Layout from "../../src/app/web/components/Layout.tsx";
+import type { Decision } from "../../src/features/decisions/types/decisions.ts";
+import { firstSummaryLine } from "../../src/features/overview/domain/overview.ts";
 import ProjectOverview from "../../src/features/overview/web/components/ProjectOverview.tsx";
+import type { Task } from "../../src/features/tasks/types/tasks.ts";
+import { TaskIdIndexProvider } from "../../src/features/tasks/web/contexts/TaskIdIndexContext.tsx";
+import { taskRouteOf } from "../../src/features/tasks/web/lib/task-links.ts";
 import { AddressBarLocationProvider } from "../../src/shared/web/contexts/AddressBarLocationContext.tsx";
 import { BrowserAccessProvider } from "../../src/shared/web/contexts/BrowserAccessContext.tsx";
 import { I18nProvider } from "../../src/shared/web/contexts/I18nContext.tsx";
 import { ProjectProvider } from "../../src/shared/web/contexts/ProjectContext.tsx";
-import { TaskIdIndexProvider } from "../../src/features/tasks/web/contexts/TaskIdIndexContext.tsx";
 import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext.tsx";
-import { taskRouteOf } from "../../src/features/tasks/web/lib/task-links.ts";
+import { required } from "../support/required.ts";
 import { createTestDirOutsideRepository, safeCleanup } from "../support/test-utils.ts";
 
 let projectRoot = "";
@@ -72,7 +73,10 @@ async function waitFor(predicate: () => boolean, label: string) {
 async function setupOverviewServerFixture(): Promise<void> {
 	projectRoot = await createTestDirOutsideRepository("project-overview");
 	await mkdir(join(projectRoot, "devkit"), { recursive: true });
-	await writeFile(join(projectRoot, "devkit", "config.yml"), "devkit_data_version: v2.2.0\nproject_name: Overview QA\nfilesystem_only: true\n");
+	await writeFile(
+		join(projectRoot, "devkit", "config.yml"),
+		"devkit_data_version: v2.2.0\nproject_name: Overview QA\nfilesystem_only: true\n",
+	);
 	const core = new Core(projectRoot, { enableWatchers: false });
 
 	const active = await core.createTaskFromInput(
@@ -122,10 +126,7 @@ async function setupOverviewServerFixture(): Promise<void> {
 
 	await core.createTaskFromInput({ title: "Explore WebSocket batching", status: "Draft" }, false);
 	await core.createTaskFromInput({ title: "Sketch mobile shortcuts", status: "Draft" }, false);
-	await core.createDecisionFromInput(
-		{ title: "Unify document classification on labels", status: "Proposed" },
-		false,
-	);
+	await core.createDecisionFromInput({ title: "Unify document classification on labels", status: "Proposed" }, false);
 
 	server = new DevKitServer(projectRoot);
 	await server.start(0, false);
@@ -140,7 +141,8 @@ afterEach(async () => {
 	globalThis.WebSocket = originalWebSocket;
 	globalThis.window = originalWindow;
 	globalThis.document = originalDocument;
-	if (originalNavigator) Object.defineProperty(globalThis, "navigator", { value: originalNavigator, configurable: true });
+	if (originalNavigator)
+		Object.defineProperty(globalThis, "navigator", { value: originalNavigator, configurable: true });
 	if (originalLocalStorage) Object.defineProperty(globalThis, "localStorage", originalLocalStorage);
 	else Reflect.deleteProperty(globalThis, "localStorage");
 	globalThis.Event = originalEvent;
@@ -165,7 +167,7 @@ it("strips Markdown list, heading, and inline emphasis markers from firstSummary
 
 it("serves standalone /api/overview, navigates to Overview on BrandMark click, toggles waiting drafts, and reviews decisions inline", async () => {
 	await setupOverviewServerFixture();
-	const origin = `http://127.0.0.1:${server!.getPort()}`;
+	const origin = `http://127.0.0.1:${required(server).getPort()}`;
 
 	const overviewRes = await fetch(`${origin}/api/overview?records=true`);
 	expect(overviewRes.status).toBe(200);
@@ -223,7 +225,7 @@ it("serves standalone /api/overview, navigates to Overview on BrandMark click, t
 	const onRefreshData = async () => {
 		refreshCalls += 1;
 	};
-	const container = dom.window.document.getElementById("root")!;
+	const container = required(dom.window.document.getElementById("root"));
 	activeRoot = createRoot(container);
 
 	const layoutElement = (
@@ -265,9 +267,7 @@ it("serves standalone /api/overview, navigates to Overview on BrandMark click, t
 							<BrowserAccessProvider>
 								<ProjectProvider config={overviewJson.config}>
 									<TaskIdIndexProvider tasks={overviewJson.tasks} docs={[]} decisions={overviewJson.decisions}>
-										<AddressBarLocationProvider>
-											{routedShell}
-										</AddressBarLocationProvider>
+										<AddressBarLocationProvider>{routedShell}</AddressBarLocationProvider>
 									</TaskIdIndexProvider>
 								</ProjectProvider>
 							</BrowserAccessProvider>
@@ -278,10 +278,7 @@ it("serves standalone /api/overview, navigates to Overview on BrandMark click, t
 		);
 	});
 
-	await waitFor(
-		() => (container.textContent ?? "").includes("Board screen ready"),
-		"board route to render",
-	);
+	await waitFor(() => (container.textContent ?? "").includes("Board screen ready"), "board route to render");
 	expect(dom.window.location.pathname).toBe("/board");
 
 	// Clicking the DevKit logo navigates to single-project Overview at /.
@@ -291,12 +288,12 @@ it("serves standalone /api/overview, navigates to Overview on BrandMark click, t
 	const light = await Bun.file(join(import.meta.dir, "../../.github/assets/devkit-lockup-light.svg")).text();
 	expect(logo?.getAttribute("src")).toBe("data:image/svg+xml," + encodeURIComponent(light));
 	await act(async () => {
-		container.querySelector<HTMLButtonElement>('button[aria-label="Switch to dark mode"]')!.click();
+		required(container.querySelector<HTMLButtonElement>('button[aria-label="Switch to dark mode"]')).click();
 	});
 	const dark = await Bun.file(join(import.meta.dir, "../../.github/assets/devkit-lockup-dark.svg")).text();
 	expect(logo?.getAttribute("src")).toBe("data:image/svg+xml," + encodeURIComponent(dark));
 	await act(async () => {
-		brandLogo!.click();
+		required(brandLogo).click();
 	});
 
 	await waitFor(
@@ -321,7 +318,7 @@ it("serves standalone /api/overview, navigates to Overview on BrandMark click, t
 	expect((container.textContent ?? "").includes("Explore WebSocket batching")).toBe(true);
 
 	// Collapsing Drafts hides draft rows while keeping blocking items visible and persisting to localStorage.
-	const draftsToggle = container.querySelector<HTMLButtonElement>(".overview-drafts-toggle")!;
+	const draftsToggle = required(container.querySelector<HTMLButtonElement>(".overview-drafts-toggle"));
 	expect(draftsToggle.getAttribute("aria-expanded")).toBe("true");
 	await act(async () => {
 		draftsToggle.click();
@@ -347,18 +344,22 @@ it("serves standalone /api/overview, navigates to Overview on BrandMark click, t
 	expect(
 		[...container.querySelectorAll("button")].some((btn) => (btn.textContent ?? "").includes("Clean up old tasks")),
 	).toBe(true);
-	const newTaskButton = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-		(btn.textContent ?? "").includes("New task"),
-	)!;
+	const newTaskButton = required(
+		[...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
+			(btn.textContent ?? "").includes("New task"),
+		),
+	);
 	await act(async () => {
 		newTaskButton.click();
 	});
 	expect(newTaskClicks).toBe(1);
 
 	// Clicking Review on the proposed decision opens DecisionReviewDrawer inline and accepting resolves it.
-	const decisionRow = [...container.querySelectorAll<HTMLAnchorElement>(".overview-waiting")].find((link) =>
-		(link.textContent ?? "").includes("Unify document classification on labels"),
-	)!;
+	const decisionRow = required(
+		[...container.querySelectorAll<HTMLAnchorElement>(".overview-waiting")].find((link) =>
+			(link.textContent ?? "").includes("Unify document classification on labels"),
+		),
+	);
 	await act(async () => {
 		decisionRow.click();
 	});
@@ -368,27 +369,25 @@ it("serves standalone /api/overview, navigates to Overview on BrandMark click, t
 		);
 	await waitFor(() => Boolean(findAcceptButton()), "the drawer to load the project's review actions");
 	await act(async () => {
-		findAcceptButton()!.click();
+		required(findAcceptButton()).click();
 	});
 	await waitFor(
-		() =>
-			container.querySelector("aside") === null &&
-			waitingHeading?.querySelector("span")?.textContent === "3",
+		() => container.querySelector("aside") === null && waitingHeading?.querySelector("span")?.textContent === "3",
 		"accepted decision to leave Waiting for you",
 	);
 	expect(refreshCalls).toBe(1);
 	// Follow an individual draft both as a separate page and as an in-app panel over this Overview.
-	const draft = overviewJson.drafts[1]!;
+	const draft = required(overviewJson.drafts[1]);
 	const row = [...container.querySelectorAll<HTMLAnchorElement>("a.overview-waiting")].find((link) =>
 		link.textContent?.includes(draft.title),
 	);
 	expect(row).toBeDefined();
-	expect(taskRouteOf({ pathname: row!.pathname, search: row!.search })).toEqual({
+	expect(taskRouteOf({ pathname: required(row).pathname, search: required(row).search })).toEqual({
 		presentation: "page",
 		taskId: draft.id,
 	});
 	await act(async () => {
-		row!.click();
+		required(row).click();
 	});
 	expect(dom.window.location.pathname).toBe("/");
 	expect(new URLSearchParams(dom.window.location.search).get("task")).toBe(draft.id);

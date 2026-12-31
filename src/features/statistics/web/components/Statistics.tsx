@@ -1,10 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { formatDurationHoursOrDays, type StatisticsSnapshot } from "../../domain/statistics";
-import { isInitialStatus, isTerminalStatus } from "../../../../shared/terminal-status";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { APP_PAGES, localizedAppPage } from "../../../../app/web/lib/app-pages";
+import { isInitialStatus, isTerminalStatus } from "../../../../shared/terminal-status";
 import {
 	ActivityHeatmap,
 	Sparkline,
@@ -15,6 +12,12 @@ import {
 	type TrendComboPoint,
 } from "../../../../shared/web/components/charts";
 import { PageHeader } from "../../../../shared/web/components/PageHeader";
+import StoredDate from "../../../../shared/web/components/StoredDate";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import StatusMark from "../../../tasks/web/components/StatusMark";
+import TaskLastChange from "../../../tasks/web/components/TaskLastChange";
+import { formatDurationHoursOrDays, type StatisticsSnapshot } from "../../domain/statistics";
 import {
 	BottlenecksTabView,
 	buildPriorityMatrixRows,
@@ -33,9 +36,6 @@ import {
 	statisticsTasksHref,
 	WorkloadAndHotspotsTabView,
 } from "./StatisticsSections";
-import StatusMark from "../../../tasks/web/components/StatusMark";
-import StoredDate from "../../../../shared/web/components/StoredDate";
-import TaskLastChange from "../../../tasks/web/components/TaskLastChange";
 
 export interface StatisticsProps {
 	statuses: string[];
@@ -104,7 +104,9 @@ function StatisticsHeaderControls({
 							aria-selected={selected}
 							onClick={() => onSelectTab(tab.id)}
 							className={`inline-flex cursor-pointer items-center gap-1.5 rounded-control px-2.5 py-1 text-[13px] font-medium transition-colors focus-ring ${
-								selected ? "bg-surface text-ink ring-1 ring-inset ring-line" : "text-ink-2 hover:bg-hover hover:text-ink"
+								selected
+									? "bg-surface text-ink ring-1 ring-inset ring-line"
+									: "text-ink-2 hover:bg-hover hover:text-ink"
 							}`}
 						>
 							<span>{tab.label}</span>
@@ -197,7 +199,12 @@ export default function Statistics({
 		);
 	};
 
+	const statisticsRequest = useMemo(
+		() => ({ windowDays, scopeId, workspaceMode, request }),
+		[windowDays, scopeId, workspaceMode, request],
+	);
 	useEffect(() => {
+		const { windowDays, scopeId, workspaceMode } = statisticsRequest;
 		let isMounted = true;
 		setIsRefreshing(true);
 		const requestedDays = windowDays === "all" ? null : windowDays;
@@ -225,7 +232,7 @@ export default function Statistics({
 		return () => {
 			isMounted = false;
 		};
-	}, [apiClient, workspaceMode, scopeId, windowDays, request]);
+	}, [apiClient, statisticsRequest]);
 
 	const hasPortfolio = Boolean(workspaceMode && snapshot?.portfolio && snapshot.portfolio.nodes.length > 0);
 	const effectiveTab: StatsTabId = activeTab === "portfolio" && !hasPortfolio ? "pulse" : activeTab;
@@ -299,9 +306,7 @@ export default function Statistics({
 			<PageHeader
 				title={headerTitle ?? localizedAppPage(APP_PAGES.statistics, t).label}
 				count={headerCount}
-				progress={
-					snapshot ? { done: snapshot.summary.completedTasks, total: snapshot.summary.totalTasks } : undefined
-				}
+				progress={snapshot ? { done: snapshot.summary.completedTasks, total: snapshot.summary.totalTasks } : undefined}
 			>
 				<StatisticsHeaderControls
 					tabs={tabs}
@@ -460,9 +465,12 @@ function CollapsibleDraftsSection({
 				</Link>
 			</div>
 			{open && (
-				<ul role="list" className="divide-y divide-line-soft border-t border-line-soft px-3 py-1 text-xs">
+				<ul className="divide-y divide-line-soft border-t border-line-soft px-3 py-1 text-xs">
 					{waiting.drafts.slice(0, 8).map((draft) => (
-						<li key={`${draft.projectId ?? "."}:${draft.id}`} className="flex items-center justify-between gap-2 py-1.5">
+						<li
+							key={`${draft.projectId ?? "."}:${draft.id}`}
+							className="flex items-center justify-between gap-2 py-1.5"
+						>
 							<span className="min-w-0 truncate text-ink">{`${draft.id}  ${draft.title}`}</span>
 							<span className="shrink-0 font-mono text-ink-3">{t("stats.daysShort", { days: draft.ageDays })}</span>
 						</li>
@@ -548,7 +556,10 @@ function LiveActionCards({
 					].join(" · ")}
 					tone={riskTotal > 0 ? "blocked" : "default"}
 					link={{
-						to: statisticsTasksHref(activeStatuses.length > 0 ? { status: activeStatuses } : { type: "bug" }, routeScope),
+						to: statisticsTasksHref(
+							activeStatuses.length > 0 ? { status: activeStatuses } : { type: "bug" },
+							routeScope,
+						),
 					}}
 				/>
 				<LiveCard
@@ -606,11 +617,7 @@ function PulseTabView({
 		const count = distributions.statusCounts[status] ?? 0;
 		const isDone = isTerminalStatus(status, statuses);
 		const isTodo = isInitialStatus(status, statuses);
-		const color = isDone
-			? "var(--color-ink)"
-			: isTodo
-				? "var(--color-syntax-string)"
-				: "var(--color-accent-strong)";
+		const color = isDone ? "var(--color-ink)" : isTodo ? "var(--color-syntax-string)" : "var(--color-accent-strong)";
 		return {
 			key: `status:${status}`,
 			label: status,
@@ -618,7 +625,9 @@ function PulseTabView({
 			total: count,
 			onClick: () =>
 				navigate(
-					isDone ? statisticsTasksHref({ state: "completed" }, routeScope) : statisticsTasksHref({ status }, routeScope),
+					isDone
+						? statisticsTasksHref({ state: "completed" }, routeScope)
+						: statisticsTasksHref({ status }, routeScope),
 				),
 			segments: [{ key: "count", label: status, value: count, color }],
 		};
@@ -661,7 +670,7 @@ function PulseTabView({
 				workspaceMode={workspaceMode}
 				rightLabel={(item) => {
 					if (workspaceMode || crossFilter) {
-						return (dateMode === "created" ? item.createdDate : item.updatedDate ?? item.createdDate).slice(0, 10);
+						return (dateMode === "created" ? item.createdDate : (item.updatedDate ?? item.createdDate)).slice(0, 10);
 					}
 					return dateMode === "created" ? (
 						<>
@@ -669,7 +678,10 @@ function PulseTabView({
 							<StoredDate value={item.createdDate} dateFormat={dateFormat} compact />
 						</>
 					) : (
-						<TaskLastChange task={{ createdDate: item.createdDate, updatedDate: item.updatedDate ?? undefined }} dateFormat={dateFormat} />
+						<TaskLastChange
+							task={{ createdDate: item.createdDate, updatedDate: item.updatedDate ?? undefined }}
+							dateFormat={dateFormat}
+						/>
 					);
 				}}
 			/>
@@ -694,7 +706,11 @@ function PulseTabView({
 				</div>
 
 				<div className="flex flex-wrap items-start gap-x-8 gap-y-3">
-					<KpiMetric value={summary.totalTasks} label={t("stats.totalTasks")} href={statisticsTasksHref({}, routeScope)} />
+					<KpiMetric
+						value={summary.totalTasks}
+						label={t("stats.totalTasks")}
+						href={statisticsTasksHref({}, routeScope)}
+					/>
 					<KpiMetric
 						value={`${summary.completedTasks} (${summary.completionPercentage}%)`}
 						label={t("stats.completed")}
@@ -703,7 +719,10 @@ function PulseTabView({
 					<KpiMetric
 						value={summary.openTasks}
 						label={t("stats.remaining")}
-						href={statisticsTasksHref(terminalStatuses.length > 0 ? { excludeStatus: terminalStatuses } : {}, routeScope)}
+						href={statisticsTasksHref(
+							terminalStatuses.length > 0 ? { excludeStatus: terminalStatuses } : {},
+							routeScope,
+						)}
 					/>
 					<KpiMetric
 						value={summary.inProgressCount}
@@ -712,7 +731,10 @@ function PulseTabView({
 						href={statisticsTasksHref(activeStatuses.length > 0 ? { status: activeStatuses } : {}, routeScope)}
 					/>
 					<div className="flex items-center gap-2.5">
-						<KpiMetric value={t("stats.perWeek", { value: trends.avgCompletedPerWeek })} label={t("stats.weeklyVelocity")} />
+						<KpiMetric
+							value={t("stats.perWeek", { value: trends.avgCompletedPerWeek })}
+							label={t("stats.weeklyVelocity")}
+						/>
 						<Sparkline values={weeklyCompletedValues} width={68} height={22} />
 					</div>
 					<KpiMetric value={leadTimeDisplay} label={t("stats.medianLeadTime")} />
@@ -804,12 +826,8 @@ function PulseTabView({
 			</div>
 
 			<div className={SECTION_PAIR}>
-				<Section title={t("stats.recentlyCreated")}>
-					{renderRecentList(filteredCreatedRefs, "created")}
-				</Section>
-				<Section title={t("stats.recentlyUpdated")}>
-					{renderRecentList(filteredUpdatedRefs, "lastChange")}
-				</Section>
+				<Section title={t("stats.recentlyCreated")}>{renderRecentList(filteredCreatedRefs, "created")}</Section>
+				<Section title={t("stats.recentlyUpdated")}>{renderRecentList(filteredUpdatedRefs, "lastChange")}</Section>
 			</div>
 		</div>
 	);

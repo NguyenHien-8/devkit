@@ -3,8 +3,16 @@ import { JSDOM } from "jsdom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ThemeProvider, useTheme } from "../../src/shared/web/contexts/ThemeContext.tsx";
+import { required } from "../support/required.ts";
 
-const GLOBALS = ["window", "document", "localStorage", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"] as const;
+const GLOBALS = [
+	"window",
+	"document",
+	"localStorage",
+	"getComputedStyle",
+	"requestAnimationFrame",
+	"cancelAnimationFrame",
+] as const;
 
 let dom: JSDOM | undefined;
 let root: Root | undefined;
@@ -24,8 +32,16 @@ beforeEach(() => {
 	savedGlobals = GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
 	Object.defineProperty(globalThis, "window", { value: dom.window, configurable: true, writable: true });
 	Object.defineProperty(globalThis, "document", { value: dom.window.document, configurable: true, writable: true });
-	Object.defineProperty(globalThis, "localStorage", { value: dom.window.localStorage, configurable: true, writable: true });
-	Object.defineProperty(globalThis, "getComputedStyle", { value: dom.window.getComputedStyle.bind(dom.window), configurable: true, writable: true });
+	Object.defineProperty(globalThis, "localStorage", {
+		value: dom.window.localStorage,
+		configurable: true,
+		writable: true,
+	});
+	Object.defineProperty(globalThis, "getComputedStyle", {
+		value: dom.window.getComputedStyle.bind(dom.window),
+		configurable: true,
+		writable: true,
+	});
 	const raf = (cb: FrameRequestCallback) => setTimeout(() => cb(0), 0) as unknown as number;
 	const caf = (id: number) => clearTimeout(id);
 	Object.defineProperty(dom.window, "requestAnimationFrame", { value: raf, configurable: true, writable: true });
@@ -62,9 +78,9 @@ describe("ThemeProvider dark default and paper-wash transitions", () => {
 			}),
 		});
 
-		root = createRoot(document.getElementById("root")!);
+		root = createRoot(required(document.getElementById("root")));
 		await act(async () => {
-			root!.render(
+			required(root).render(
 				<ThemeProvider>
 					<Harness />
 				</ThemeProvider>,
@@ -84,7 +100,7 @@ describe("ThemeProvider dark default and paper-wash transitions", () => {
 		localStorage.setItem("devkit-map-theme", "blueprint");
 
 		await act(async () => {
-			document.querySelector("button")!.click();
+			required(document.querySelector("button")).click();
 		});
 		expect(localStorage.getItem("devkit-theme")).toBe("light");
 		expect(localStorage.getItem("devkit-map-theme")).toBeNull();
@@ -123,14 +139,14 @@ describe("ThemeProvider dark default and paper-wash transitions", () => {
 				},
 			};
 		};
-		Object.defineProperty(dom!.window.HTMLElement.prototype, "animate", {
+		Object.defineProperty(required(dom).window.HTMLElement.prototype, "animate", {
 			configurable: true,
 			value: mockAnimate,
 		});
 
-		root = createRoot(document.getElementById("root")!);
+		root = createRoot(required(document.getElementById("root")));
 		await act(async () => {
-			root!.render(
+			required(root).render(
 				<ThemeProvider>
 					<Harness />
 				</ThemeProvider>,
@@ -141,7 +157,7 @@ describe("ThemeProvider dark default and paper-wash transitions", () => {
 		localStorage.setItem("devkit-map-theme", "blueprint");
 		// First toggle starts wash-in toward dark.
 		await act(async () => {
-			document.querySelector("button")!.click();
+			required(document.querySelector("button")).click();
 		});
 		expect(document.getElementById("theme-fade")).toBeTruthy();
 		expect(localStorage.getItem("devkit-map-theme")).toBe("blueprint");
@@ -149,7 +165,7 @@ describe("ThemeProvider dark default and paper-wash transitions", () => {
 
 		// Rapid second click cancels first veil and toggles back to light.
 		await act(async () => {
-			document.querySelector("button")!.click();
+			required(document.querySelector("button")).click();
 		});
 		expect(pending[0]?.cancelled).toBe(true);
 		expect(localStorage.getItem("devkit-theme")).toBe("light");

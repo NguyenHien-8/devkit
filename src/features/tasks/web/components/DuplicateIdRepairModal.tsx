@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { DuplicateRepairPlan } from "../../services/duplicate-task-repair";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import Modal from "../../../../shared/web/components/Modal";
 import { Button } from "../../../../shared/web/components/ui";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import type { DuplicateRepairPlan } from "../../services/duplicate-task-repair";
 
 interface DuplicateIdRepairModalProps {
 	isOpen: boolean;
@@ -106,7 +106,9 @@ export function DuplicateIdRepairModal({ isOpen, plan, onClose, onRepaired }: Du
 						<ul className="mt-3 max-h-40 space-y-2 overflow-y-auto text-xs text-you">
 							{plan.references.map((reference) => (
 								<li key={`${reference.path}:${reference.line}`}>
-									<p className="font-mono">{reference.path}:{reference.line}</p>
+									<p className="font-mono">
+										{reference.path}:{reference.line}
+									</p>
 									{reference.text && <p className="truncate text-you">{reference.text}</p>}
 								</li>
 							))}
@@ -141,29 +143,16 @@ export function DuplicateIdRepairModal({ isOpen, plan, onClose, onRepaired }: Du
 				)}
 
 				<div className="flex flex-wrap justify-end gap-2">
-					<Button
-						ref={cancelButtonRef}
-						variant="secondary"
-						onClick={handleClose}
-						disabled={isRepairing}
-					>
+					<Button ref={cancelButtonRef} variant="secondary" onClick={handleClose} disabled={isRepairing}>
 						{t("common.cancel")}
 					</Button>
 					{plan.repairable && !showConfirmation && (
-						<Button
-							variant="primary"
-							onClick={() => setShowConfirmation(true)}
-						>
+						<Button variant="primary" onClick={() => setShowConfirmation(true)}>
 							{t("common.continue")}
 						</Button>
 					)}
 					{plan.repairable && showConfirmation && (
-						<Button
-							ref={repairButtonRef}
-							variant="primary"
-							loading={isRepairing}
-							onClick={handleRepair}
-						>
+						<Button ref={repairButtonRef} variant="primary" loading={isRepairing} onClick={handleRepair}>
 							{isRepairing
 								? t("duplicates.repairing")
 								: tPlural(plan.changes.length, "duplicates.repairFilesOne", "duplicates.repairFilesOther")}

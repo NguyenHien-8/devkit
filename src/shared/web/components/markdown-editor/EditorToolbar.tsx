@@ -60,7 +60,14 @@ const TABLE_CELLS = Array.from({ length: 25 }, (_, index) => ({
 
 function ChevronIcon() {
 	return (
-		<svg className="size-2.5 shrink-0 opacity-65" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+		<svg
+			className="size-2.5 shrink-0 opacity-65"
+			viewBox="0 0 12 12"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.5"
+			aria-hidden="true"
+		>
 			<path d="m3 4.5 3 3 3-3" />
 		</svg>
 	);
@@ -180,13 +187,7 @@ function LinkMenu({
 	);
 }
 
-function RecordPickerItem({
-	item,
-	onPick,
-}: {
-	item: ResolvedRecordLink;
-	onPick: (id: string) => void;
-}) {
+function RecordPickerItem({ item, onPick }: { item: ResolvedRecordLink; onPick: (id: string) => void }) {
 	const meta = item.status ? `${item.kind} · ${item.status}` : item.kind;
 	return (
 		<button
@@ -342,11 +343,43 @@ export default function EditorToolbar({
 			aria-label={labels.textStyle}
 			className="relative flex flex-wrap items-center gap-1 border-b border-line-soft bg-surface px-2.5 py-1.5"
 		>
-			<button type="button" onClick={() => runEditorUndo(viewRef.current)} title={`${labels.undo} (Cmd/Ctrl+Z)`} aria-label={labels.undo} className="jr-toolbar-btn">
-				<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 6h6a3.5 3.5 0 1 1 0 7H6" /><path d="M6.5 3.5 4 6l2.5 2.5" /></svg>
+			<button
+				type="button"
+				onClick={() => runEditorUndo(viewRef.current)}
+				title={`${labels.undo} (Cmd/Ctrl+Z)`}
+				aria-label={labels.undo}
+				className="jr-toolbar-btn"
+			>
+				<svg
+					className="size-3.5"
+					viewBox="0 0 16 16"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.5"
+					aria-hidden="true"
+				>
+					<path d="M4 6h6a3.5 3.5 0 1 1 0 7H6" />
+					<path d="M6.5 3.5 4 6l2.5 2.5" />
+				</svg>
 			</button>
-			<button type="button" onClick={() => runEditorRedo(viewRef.current)} title={`${labels.redo} (Cmd/Ctrl+Shift+Z)`} aria-label={labels.redo} className="jr-toolbar-btn">
-				<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M12 6H6a3.5 3.5 0 1 0 0 7h4" /><path d="M9.5 3.5 12 6 9.5 8.5" /></svg>
+			<button
+				type="button"
+				onClick={() => runEditorRedo(viewRef.current)}
+				title={`${labels.redo} (Cmd/Ctrl+Shift+Z)`}
+				aria-label={labels.redo}
+				className="jr-toolbar-btn"
+			>
+				<svg
+					className="size-3.5"
+					viewBox="0 0 16 16"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.5"
+					aria-hidden="true"
+				>
+					<path d="M12 6H6a3.5 3.5 0 1 0 0 7h4" />
+					<path d="M9.5 3.5 12 6 9.5 8.5" />
+				</svg>
 			</button>
 
 			<span className="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
@@ -361,7 +394,9 @@ export default function EditorToolbar({
 					style={{ width: "140px" }}
 					className="jr-toolbar-btn shrink-0 justify-between border border-line-soft px-2.5"
 				>
-					<span className="min-w-0 flex-1 truncate text-left text-xs font-medium text-ink">{labels.styles[activeStyle]}</span>
+					<span className="min-w-0 flex-1 truncate text-left text-xs font-medium text-ink">
+						{labels.styles[activeStyle]}
+					</span>
 					<ChevronIcon />
 				</button>
 				{openMenu === "style" && (
@@ -378,37 +413,181 @@ export default function EditorToolbar({
 
 			<span className="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
 
-			<button type="button" onClick={() => applyInlineFormat(viewRef.current, "bold")} title={`${labels.bold} (Cmd/Ctrl+B)`} aria-label={labels.bold} className="jr-toolbar-btn font-bold">B</button>
-			<button type="button" onClick={() => applyInlineFormat(viewRef.current, "italic")} title={`${labels.italic} (Cmd/Ctrl+I)`} aria-label={labels.italic} className="jr-toolbar-btn font-serif italic">I</button>
-			<button type="button" onClick={() => applyInlineFormat(viewRef.current, "strike")} title={`${labels.strikethrough} (Cmd/Ctrl+Shift+X)`} aria-label={labels.strikethrough} className="jr-toolbar-btn line-through">S</button>
-			<button type="button" onClick={() => applyInlineFormat(viewRef.current, "code")} title={`${labels.inlineCode} (Cmd/Ctrl+E)`} aria-label={labels.inlineCode} className="jr-toolbar-btn font-mono text-xs">&lt;/&gt;</button>
+			<button
+				type="button"
+				onClick={() => applyInlineFormat(viewRef.current, "bold")}
+				title={`${labels.bold} (Cmd/Ctrl+B)`}
+				aria-label={labels.bold}
+				className="jr-toolbar-btn font-bold"
+			>
+				B
+			</button>
+			<button
+				type="button"
+				onClick={() => applyInlineFormat(viewRef.current, "italic")}
+				title={`${labels.italic} (Cmd/Ctrl+I)`}
+				aria-label={labels.italic}
+				className="jr-toolbar-btn font-serif italic"
+			>
+				I
+			</button>
+			<button
+				type="button"
+				onClick={() => applyInlineFormat(viewRef.current, "strike")}
+				title={`${labels.strikethrough} (Cmd/Ctrl+Shift+X)`}
+				aria-label={labels.strikethrough}
+				className="jr-toolbar-btn line-through"
+			>
+				S
+			</button>
+			<button
+				type="button"
+				onClick={() => applyInlineFormat(viewRef.current, "code")}
+				title={`${labels.inlineCode} (Cmd/Ctrl+E)`}
+				aria-label={labels.inlineCode}
+				className="jr-toolbar-btn font-mono text-xs"
+			>
+				&lt;/&gt;
+			</button>
 
 			<span className="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
 
-			<button type="button" onClick={() => applyLinePrefix(viewRef.current, "ul")} title={labels.bulletList} aria-label={labels.bulletList} className="jr-toolbar-btn">
-				<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="3" cy="4.5" r="1" fill="currentColor" /><circle cx="3" cy="8" r="1" fill="currentColor" /><circle cx="3" cy="11.5" r="1" fill="currentColor" /><path d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5" /></svg>
+			<button
+				type="button"
+				onClick={() => applyLinePrefix(viewRef.current, "ul")}
+				title={labels.bulletList}
+				aria-label={labels.bulletList}
+				className="jr-toolbar-btn"
+			>
+				<svg
+					className="size-3.5"
+					viewBox="0 0 16 16"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.5"
+					aria-hidden="true"
+				>
+					<circle cx="3" cy="4.5" r="1" fill="currentColor" />
+					<circle cx="3" cy="8" r="1" fill="currentColor" />
+					<circle cx="3" cy="11.5" r="1" fill="currentColor" />
+					<path d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5" />
+				</svg>
 			</button>
-			<button type="button" onClick={() => applyLinePrefix(viewRef.current, "ol")} title={labels.numberedList} aria-label={labels.numberedList} className="jr-toolbar-btn">
-				<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><path d="M2.5 3.5h1v3M2 6.5h2M2.2 9.5h1.6l-1.6 2.5h1.8" /><path d="M6.5 4.5h7M6.5 8h7M6.5 11.5h7" /></svg>
+			<button
+				type="button"
+				onClick={() => applyLinePrefix(viewRef.current, "ol")}
+				title={labels.numberedList}
+				aria-label={labels.numberedList}
+				className="jr-toolbar-btn"
+			>
+				<svg
+					className="size-3.5"
+					viewBox="0 0 16 16"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.4"
+					aria-hidden="true"
+				>
+					<path d="M2.5 3.5h1v3M2 6.5h2M2.2 9.5h1.6l-1.6 2.5h1.8" />
+					<path d="M6.5 4.5h7M6.5 8h7M6.5 11.5h7" />
+				</svg>
 			</button>
-			<button type="button" onClick={() => applyLinePrefix(viewRef.current, "task")} title={labels.checklist} aria-label={labels.checklist} className="jr-toolbar-btn">
-				<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.2" /><path d="m5.2 8.2 2 2 3.8-4" /></svg>
+			<button
+				type="button"
+				onClick={() => applyLinePrefix(viewRef.current, "task")}
+				title={labels.checklist}
+				aria-label={labels.checklist}
+				className="jr-toolbar-btn"
+			>
+				<svg
+					className="size-3.5"
+					viewBox="0 0 16 16"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.5"
+					aria-hidden="true"
+				>
+					<rect x="2.5" y="2.5" width="11" height="11" rx="2.2" />
+					<path d="m5.2 8.2 2 2 3.8-4" />
+				</svg>
 			</button>
-			<button type="button" onClick={() => applyLinePrefix(viewRef.current, "quote")} title={labels.quote} aria-label={labels.quote} className="jr-toolbar-btn">
-				<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3.5 4v8M7 5.5h6M7 8h4.5M7 10.5h5.5" /></svg>
+			<button
+				type="button"
+				onClick={() => applyLinePrefix(viewRef.current, "quote")}
+				title={labels.quote}
+				aria-label={labels.quote}
+				className="jr-toolbar-btn"
+			>
+				<svg
+					className="size-3.5"
+					viewBox="0 0 16 16"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.5"
+					aria-hidden="true"
+				>
+					<path d="M3.5 4v8M7 5.5h6M7 8h4.5M7 10.5h5.5" />
+				</svg>
 			</button>
-			<button type="button" onClick={() => adjustLineIndent(viewRef.current, "out")} title={`${labels.outdent} (Shift+Tab)`} aria-label={labels.outdent} className="jr-toolbar-btn">
-				<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M13 4H7M13 8H7M13 12H7M4.5 6 2.5 8l2 2" /></svg>
+			<button
+				type="button"
+				onClick={() => adjustLineIndent(viewRef.current, "out")}
+				title={`${labels.outdent} (Shift+Tab)`}
+				aria-label={labels.outdent}
+				className="jr-toolbar-btn"
+			>
+				<svg
+					className="size-3.5"
+					viewBox="0 0 16 16"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.5"
+					aria-hidden="true"
+				>
+					<path d="M13 4H7M13 8H7M13 12H7M4.5 6 2.5 8l2 2" />
+				</svg>
 			</button>
-			<button type="button" onClick={() => adjustLineIndent(viewRef.current, "in")} title={`${labels.indent} (Tab)`} aria-label={labels.indent} className="jr-toolbar-btn">
-				<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M13 4H7M13 8H7M13 12H7M2.5 6l2 2-2 2" /></svg>
+			<button
+				type="button"
+				onClick={() => adjustLineIndent(viewRef.current, "in")}
+				title={`${labels.indent} (Tab)`}
+				aria-label={labels.indent}
+				className="jr-toolbar-btn"
+			>
+				<svg
+					className="size-3.5"
+					viewBox="0 0 16 16"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.5"
+					aria-hidden="true"
+				>
+					<path d="M13 4H7M13 8H7M13 12H7M2.5 6l2 2-2 2" />
+				</svg>
 			</button>
 
 			<span className="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
 
 			<div className="relative">
-				<button type="button" onClick={() => toggleMenu("link")} title={`${labels.insertLink} (Cmd/Ctrl+K)`} aria-label={labels.insertLink} aria-expanded={openMenu === "link"} className="jr-toolbar-btn">
-					<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M6.8 9.2a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5l-1.1 1.1" /><path d="M9.2 6.8a2.5 2.5 0 0 0-3.5 0l-2 2a2.5 2.5 0 0 0 3.5 3.5l1.1-1.1" /></svg>
+				<button
+					type="button"
+					onClick={() => toggleMenu("link")}
+					title={`${labels.insertLink} (Cmd/Ctrl+K)`}
+					aria-label={labels.insertLink}
+					aria-expanded={openMenu === "link"}
+					className="jr-toolbar-btn"
+				>
+					<svg
+						className="size-3.5"
+						viewBox="0 0 16 16"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.5"
+						aria-hidden="true"
+					>
+						<path d="M6.8 9.2a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5l-1.1 1.1" />
+						<path d="M9.2 6.8a2.5 2.5 0 0 0-3.5 0l-2 2a2.5 2.5 0 0 0 3.5 3.5l1.1-1.1" />
+					</svg>
 				</button>
 				{openMenu === "link" && (
 					<LinkMenu
@@ -423,7 +602,14 @@ export default function EditorToolbar({
 			</div>
 
 			<div className="relative">
-				<button type="button" onClick={() => toggleMenu("record")} title={labels.linkRecord} aria-label={labels.linkRecord} aria-expanded={openMenu === "record"} className="jr-toolbar-btn px-2 font-mono text-xs font-semibold text-accent-text">
+				<button
+					type="button"
+					onClick={() => toggleMenu("record")}
+					title={labels.linkRecord}
+					aria-label={labels.linkRecord}
+					aria-expanded={openMenu === "record"}
+					className="jr-toolbar-btn px-2 font-mono text-xs font-semibold text-accent-text"
+				>
 					@ID
 				</button>
 				{openMenu === "record" && (
@@ -438,13 +624,48 @@ export default function EditorToolbar({
 				)}
 			</div>
 
-			<button type="button" disabled={uploading} onClick={onTriggerAttach} title={attachLabel} aria-label={attachLabel} className="jr-toolbar-btn disabled:opacity-50">
-				<svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.5" /><circle cx="5.7" cy="6.2" r="1.1" /><path d="m3.2 11.6 3.3-3.1 2.4 2.2 1.8-1.6 2.1 2.5" /></svg>
+			<button
+				type="button"
+				disabled={uploading}
+				onClick={onTriggerAttach}
+				title={attachLabel}
+				aria-label={attachLabel}
+				className="jr-toolbar-btn disabled:opacity-50"
+			>
+				<svg
+					viewBox="0 0 16 16"
+					className="size-3.5"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.4"
+					aria-hidden="true"
+				>
+					<rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.5" />
+					<circle cx="5.7" cy="6.2" r="1.1" />
+					<path d="m3.2 11.6 3.3-3.1 2.4 2.2 1.8-1.6 2.1 2.5" />
+				</svg>
 			</button>
 
 			<div className="relative">
-				<button type="button" onClick={() => toggleMenu("table")} title={labels.insertTable} aria-label={labels.insertTable} aria-expanded={openMenu === "table"} className="jr-toolbar-btn">
-					<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M2 6.2h12M2 9.8h12M6.2 6.2v7.3M10.2 6.2v7.3" /></svg>
+				<button
+					type="button"
+					onClick={() => toggleMenu("table")}
+					title={labels.insertTable}
+					aria-label={labels.insertTable}
+					aria-expanded={openMenu === "table"}
+					className="jr-toolbar-btn"
+				>
+					<svg
+						className="size-3.5"
+						viewBox="0 0 16 16"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.4"
+						aria-hidden="true"
+					>
+						<rect x="2" y="2.5" width="12" height="11" rx="1.5" />
+						<path d="M2 6.2h12M2 9.8h12M6.2 6.2v7.3M10.2 6.2v7.3" />
+					</svg>
 				</button>
 				{openMenu === "table" && (
 					<TableGridMenu
@@ -458,14 +679,39 @@ export default function EditorToolbar({
 			</div>
 
 			<div className="relative">
-				<button type="button" onClick={() => toggleMenu("callout")} title={labels.insertCallout} aria-label={labels.insertCallout} aria-expanded={openMenu === "callout"} className="jr-toolbar-btn px-1.5">
-					<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.8" /><path d="M8 7.2v3.6M8 4.9h.01" /></svg>
+				<button
+					type="button"
+					onClick={() => toggleMenu("callout")}
+					title={labels.insertCallout}
+					aria-label={labels.insertCallout}
+					aria-expanded={openMenu === "callout"}
+					className="jr-toolbar-btn px-1.5"
+				>
+					<svg
+						className="size-3.5"
+						viewBox="0 0 16 16"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.5"
+						aria-hidden="true"
+					>
+						<circle cx="8" cy="8" r="5.8" />
+						<path d="M8 7.2v3.6M8 4.9h.01" />
+					</svg>
 					<ChevronIcon />
 				</button>
 				{openMenu === "callout" && (
 					<ToolbarMenu className="w-44 p-1">
 						{CALLOUT_OPTIONS.map((opt) => (
-							<button key={opt.kind} type="button" onClick={() => { insertBlockSnippet(viewRef.current, buildCalloutBlock(opt.kind)); setOpenMenu(null); }} className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs hover:bg-hover">
+							<button
+								key={opt.kind}
+								type="button"
+								onClick={() => {
+									insertBlockSnippet(viewRef.current, buildCalloutBlock(opt.kind));
+									setOpenMenu(null);
+								}}
+								className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs hover:bg-hover"
+							>
 								<span className={`size-2 rounded-circle ${opt.dotClass}`} />
 								<span className="font-medium text-ink">{opt.label}</span>
 							</button>
@@ -475,14 +721,29 @@ export default function EditorToolbar({
 			</div>
 
 			<div className="relative">
-				<button type="button" onClick={() => toggleMenu("code")} title={labels.insertCodeBlock} aria-label={labels.insertCodeBlock} aria-expanded={openMenu === "code"} className="jr-toolbar-btn px-1.5 font-mono text-xs">
+				<button
+					type="button"
+					onClick={() => toggleMenu("code")}
+					title={labels.insertCodeBlock}
+					aria-label={labels.insertCodeBlock}
+					aria-expanded={openMenu === "code"}
+					className="jr-toolbar-btn px-1.5 font-mono text-xs"
+				>
 					<span>{"{ }"}</span>
 					<ChevronIcon />
 				</button>
 				{openMenu === "code" && (
 					<ToolbarMenu className="w-44 p-1 text-xs">
 						{CODE_OPTIONS.map((opt) => (
-							<button key={opt.lang} type="button" onClick={() => { insertBlockSnippet(viewRef.current, buildCodeBlock(opt.lang)); setOpenMenu(null); }} className={`w-full rounded-[6px] px-2.5 py-1.5 text-left hover:bg-hover ${opt.accent ? "font-medium text-accent-text" : "text-ink"}`}>
+							<button
+								key={opt.lang}
+								type="button"
+								onClick={() => {
+									insertBlockSnippet(viewRef.current, buildCodeBlock(opt.lang));
+									setOpenMenu(null);
+								}}
+								className={`w-full rounded-[6px] px-2.5 py-1.5 text-left hover:bg-hover ${opt.accent ? "font-medium text-accent-text" : "text-ink"}`}
+							>
 								{opt.label}
 							</button>
 						))}
@@ -490,8 +751,23 @@ export default function EditorToolbar({
 				)}
 			</div>
 
-			<button type="button" onClick={() => insertBlockSnippet(viewRef.current, ["---", ""])} title={labels.divider} aria-label={labels.divider} className="jr-toolbar-btn">
-				<svg className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2.5 8h11" /></svg>
+			<button
+				type="button"
+				onClick={() => insertBlockSnippet(viewRef.current, ["---", ""])}
+				title={labels.divider}
+				aria-label={labels.divider}
+				className="jr-toolbar-btn"
+			>
+				<svg
+					className="size-3.5"
+					viewBox="0 0 16 16"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.5"
+					aria-hidden="true"
+				>
+					<path d="M2.5 8h11" />
+				</svg>
 			</button>
 		</div>
 	);

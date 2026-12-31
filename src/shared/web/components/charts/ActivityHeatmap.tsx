@@ -32,8 +32,8 @@ export function ActivityHeatmap({ days, lessLabel = "Less", moreLabel = "More" }
 
 	// Group consecutive days into Monday..Sunday columns
 	const columns: Array<Array<{ day: DailyActivityPoint; index: number } | null>> = [];
-	if (days.length > 0) {
-		const firstOffset = isoWeekdayMondayZero(days[0]!.date);
+	if (days[0]) {
+		const firstOffset = isoWeekdayMondayZero(days[0].date);
 		let currentCol: Array<{ day: DailyActivityPoint; index: number } | null> = Array.from(
 			{ length: firstOffset },
 			() => null,
@@ -124,7 +124,7 @@ export function ActivityHeatmap({ days, lessLabel = "Less", moreLabel = "More" }
 			<div className="overflow-x-auto pb-1">
 				<svg
 					viewBox={`0 0 ${Math.max(120, vbW)} ${vbH}`}
-					tabIndex={0}
+					tabIndex={days.length ? 0 : -1}
 					onFocus={() => {
 						if (activeIndex === null && days.length > 0) setActiveIndex(days.length - 1);
 					}}
@@ -153,7 +153,7 @@ export function ActivityHeatmap({ days, lessLabel = "Less", moreLabel = "More" }
 						const x = leftPad + cIdx * (cell + gap);
 						const mLabel = monthHeaders[cIdx];
 						return (
-							<g key={`col-${cIdx}`}>
+							<g key={col.find((entry) => entry)?.day.date}>
 								{mLabel && (
 									<text x={x} y={10} fill="var(--color-ink-3)" fontSize="9.5" fontFamily="var(--font-mono)">
 										M{mLabel}
@@ -178,8 +178,8 @@ export function ActivityHeatmap({ days, lessLabel = "Less", moreLabel = "More" }
 											stroke={isHovered ? "var(--color-ink)" : "transparent"}
 											strokeWidth="1.2"
 											className="cursor-pointer transition-opacity"
-											onMouseEnter={() => setActiveIndex(index)}
-											onMouseLeave={() => setActiveIndex(null)}
+											onPointerEnter={() => setActiveIndex(index)}
+											onPointerLeave={() => setActiveIndex(null)}
 										>
 											<title>{`${day.date}: ${day.total} (${day.completed} completed, ${day.created} created, ${day.updated} updated, ${day.decisions} decisions)`}</title>
 										</rect>

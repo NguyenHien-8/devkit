@@ -1,10 +1,15 @@
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import {
+	CopyPathButton,
+	EditorFailureNotice,
+	EditorIcon,
+	useOpenInEditor,
+} from "../../../../shared/web/components/OpenInEditor";
+import { Button } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { type CodeToken, codeLines, type TokenKind } from "../../../../shared/web/lib/code-tokens";
-import { CopyPathButton, EditorFailureNotice, EditorIcon, useOpenInEditor } from "../../../../shared/web/components/OpenInEditor";
+import { codeLines, type TokenKind } from "../../../../shared/web/lib/code-tokens";
 import { FileIcon } from "./TaskFileList";
-import { Button } from "../../../../shared/web/components/ui";
 
 interface TaskFileViewerProps {
 	/** The file, by its path from the project root, as the task lists it. */
@@ -14,7 +19,8 @@ interface TaskFileViewerProps {
 }
 
 /** The URL keeps the task's path. Git may have moved the file since the task was written. */
-type FileRead = { recordedPath: string; file: { path: string; content: string } } | { recordedPath: string; error: string };
+type FileRead =
+	{ recordedPath: string; file: { path: string; content: string } } | { recordedPath: string; error: string };
 
 const TOKEN_CLASS: Record<TokenKind, string> = {
 	keyword: "text-syntax-keyword",
@@ -59,7 +65,10 @@ export default function TaskFileViewer({ path, onBack }: TaskFileViewerProps) {
 	const lines = useMemo(() => (file ? tokenizedLines(file.content, file.path) : null), [file]);
 
 	return (
-		<section aria-label={t("taskDetails.fileViewer")} className="min-w-0 overflow-hidden rounded-[10px] border border-line">
+		<section
+			aria-label={t("taskDetails.fileViewer")}
+			className="min-w-0 overflow-hidden rounded-[10px] border border-line"
+		>
 			<div className="flex min-h-[46px] flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-line-soft px-2 py-1.5">
 				<Button
 					variant="secondary"
@@ -67,7 +76,14 @@ export default function TaskFileViewer({ path, onBack }: TaskFileViewerProps) {
 					onClick={onBack}
 					leadingIcon={
 						<svg viewBox="0 0 16 16" className="size-3.5 shrink-0" aria-hidden="true">
-							<path d="M13 8H3.5M7 4 3 8l4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+							<path
+								d="M13 8H3.5M7 4 3 8l4 4"
+								fill="none"
+								stroke="currentColor"
+								strokeWidth="1.5"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
 						</svg>
 					}
 				>
@@ -109,22 +125,25 @@ export default function TaskFileViewer({ path, onBack }: TaskFileViewerProps) {
 				<ol
 					aria-label={currentPath}
 					// The list scrolls sideways for long lines, so it takes keyboard focus to scroll with the arrow keys.
-					tabIndex={0}
+					tabIndex={lines.length ? 0 : -1}
 					// The line numbers' column fits the longest number.
 					style={{ "--line-number-width": `${String(lines.length).length + 2}ch`, tabSize: 4 } as CSSProperties}
 					className="overflow-x-auto pt-3 pb-4 font-mono text-[12.5px] leading-[1.72] focus-ring focus-visible:-outline-offset-2"
 				>
-					{lines.map((tokens, index) => (
+					{lines.map(({ tokens, line }) => (
 						// The lines of a file never move, so the line number is their identity.
-						<li key={index} className="grid min-w-max grid-cols-[var(--line-number-width)_minmax(0,1fr)] pr-[18px] pl-1.5 hover:bg-hover">
+						<li
+							key={line}
+							className="grid min-w-max grid-cols-[var(--line-number-width)_minmax(0,1fr)] pr-[18px] pl-1.5 hover:bg-hover"
+						>
 							{/* Line numbers are not read out and not copied with the code. */}
 							<span aria-hidden="true" className="pr-[1.5ch] text-right text-ink-3 select-none">
-								{index + 1}
+								{line}
 							</span>
 							<code className="whitespace-pre text-ink">
-								{tokens.map((token, tokenIndex) =>
+								{tokens.map((token) =>
 									token.kind ? (
-										<span key={tokenIndex} className={TOKEN_CLASS[token.kind]}>
+										<span key={token.offset} className={TOKEN_CLASS[token.kind]}>
 											{token.text}
 										</span>
 									) : (
@@ -148,8 +167,18 @@ export default function TaskFileViewer({ path, onBack }: TaskFileViewerProps) {
  * The lines of a file, each as its tokens: colored for the kinds of file the viewer colors, one plain token otherwise.
  * A final line break does not start another line, as editors count lines.
  */
-function tokenizedLines(content: string, path: string): CodeToken[][] {
+function tokenizedLines(content: string, path: string) {
 	const lines = content.replace(/\r\n/g, "\n").split("\n");
 	if (lines.at(-1) === "") lines.pop();
-	return codeLines(path, lines);
+	return codeLines(path, lines).map((tokens, index) => {
+		let offset = 0;
+		return {
+			line: index + 1,
+			tokens: tokens.map((token) => {
+				const start = offset;
+				offset += token.text.length;
+				return { ...token, offset: start };
+			}),
+		};
+	});
 }

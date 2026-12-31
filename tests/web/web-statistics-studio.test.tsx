@@ -3,8 +3,10 @@ import { JSDOM } from "jsdom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { computeProjectStatistics, computeWorkspaceStatistics } from "../../src/features/statistics/domain/statistics.ts";
-import type { Task } from "../../src/features/tasks/types/tasks.ts";
+import {
+	computeProjectStatistics,
+	computeWorkspaceStatistics,
+} from "../../src/features/statistics/domain/statistics.ts";
 import Statistics from "../../src/features/statistics/web/components/Statistics.tsx";
 import {
 	BottlenecksTabView,
@@ -12,8 +14,10 @@ import {
 	RefTaskList,
 	WorkloadAndHotspotsTabView,
 } from "../../src/features/statistics/web/components/StatisticsSections.tsx";
+import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import { I18nProvider } from "../../src/shared/web/contexts/I18nContext.tsx";
 import { apiClient } from "../../src/shared/web/lib/api.ts";
+import { required } from "../support/required.ts";
 
 let activeRoot: Root | null = null;
 let activeDom: JSDOM | null = null;
@@ -111,10 +115,17 @@ describe("Web Statistics Studio 2.0", () => {
 		const snapshot = computeProjectStatistics({
 			statuses,
 			referenceDate: new Date("2026-12-08T12:00:00Z"),
-			tasks: [{
-				...sampleTasks[0]!,
-				questions: [1, 2].map(index => ({ index, body: `Question ${index}`, createdDate: "2026-12-05", answers: [] })),
-			}],
+			tasks: [
+				{
+					...required(sampleTasks[0]),
+					questions: [1, 2].map((index) => ({
+						index,
+						body: `Question ${index}`,
+						createdDate: "2026-12-05",
+						answers: [],
+					})),
+				},
+			],
 		});
 		await act(async () => {
 			activeRoot?.render(
@@ -459,7 +470,9 @@ describe("Web Statistics Studio 2.0", () => {
 			expect(openDrafts?.getAttribute("href")).toBe("/");
 
 			const openTab = async (name: string) => {
-				const tab = [...document.querySelectorAll("button[role='tab']")].find((item) => item.textContent?.includes(name));
+				const tab = [...document.querySelectorAll("button[role='tab']")].find((item) =>
+					item.textContent?.includes(name),
+				);
 				await act(async () => tab?.dispatchEvent(new window.MouseEvent("click", { bubbles: true })));
 			};
 			await openTab("Bottlenecks");

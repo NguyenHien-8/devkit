@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { ResolvedTaskQuestion } from "../../domain/task-lifecycle";
-import type { Decision } from "../../../decisions/types/decisions.ts";
-import type { LinkedDecisionSummary } from "../../../records/types/records.ts";
-import type { TaskQuestion } from "../../types/tasks.ts";
-import { formatSourceQuestion, sameSourceQuestion } from "../../../decisions/domain/decision-source-question";
+import { Button, INPUT_FIELD } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { formatSourceQuestion, sameSourceQuestion } from "../../../decisions/domain/decision-source-question";
+import type { Decision } from "../../../decisions/types/decisions.ts";
 import { splitProjectReference } from "../../../records/domain/record-reference";
+import type { LinkedDecisionSummary } from "../../../records/types/records.ts";
 import { RecordLink } from "../../../records/web/components/RecordProjects";
-import { Button, INPUT_FIELD } from "../../../../shared/web/components/ui";
+import type { ResolvedTaskQuestion } from "../../domain/task-lifecycle";
+import type { TaskQuestion } from "../../types/tasks.ts";
 
 const TEXTAREA_FIELD =
 	"w-full rounded-control border border-line bg-surface px-2.5 py-2 text-[13px] text-ink placeholder:text-ink-3 transition-colors duration-200 focus-ring";
@@ -87,7 +87,8 @@ function QuestionDecisionLink({
 			suffix={`?${query}`}
 			className="rounded font-medium text-accent-text underline-offset-2 hover:underline focus-ring"
 		>
-			{answer && `A${answer} · `}{validTarget.id} · {validTarget.title}
+			{answer && `A${answer} · `}
+			{validTarget.id} · {validTarget.title}
 		</RecordLink>
 	);
 }
@@ -131,7 +132,7 @@ export function QuestionDecision({
 				key={decisionId}
 				id={decisionId}
 				index={question.index}
-				answer={question.answers.length > 1 ? question.decisionAnswer ?? selected.current : undefined}
+				answer={question.answers.length > 1 ? (question.decisionAnswer ?? selected.current) : undefined}
 				taskId={taskId}
 				created={created}
 				resolved={resolved}
@@ -152,11 +153,16 @@ export function QuestionDecision({
 							className="text-accent-text"
 							onClick={() => {
 								selected.current = number;
-								setEdit({ title: (question.body.split("\n", 1)[0] ?? "").trim(), decision: answer.body, answer: number });
+								setEdit({
+									title: (question.body.split("\n", 1)[0] ?? "").trim(),
+									decision: answer.body,
+									answer: number,
+								});
 								setError("");
 							}}
 						>
-							{question.answers.length > 1 && `A${number} · `}{t("taskDetails.promoteToDecision")}
+							{question.answers.length > 1 && `A${number} · `}
+							{t("taskDetails.promoteToDecision")}
 						</Button>
 					);
 				})}
@@ -202,7 +208,9 @@ export function QuestionDecision({
 					/>
 				</label>
 				<div className="space-y-1">
-					<label htmlFor={decisionInputId} className="block text-[13px] font-medium text-ink-2">{t("decisions.section.decision")}</label>
+					<label htmlFor={decisionInputId} className="block text-[13px] font-medium text-ink-2">
+						{t("decisions.section.decision")}
+					</label>
 					<textarea
 						id={decisionInputId}
 						className={TEXTAREA_FIELD}

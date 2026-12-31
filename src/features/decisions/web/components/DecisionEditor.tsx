@@ -1,17 +1,17 @@
-import { useDiscardGuard } from "../../../../shared/web/hooks/useLinkExitGuard";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import NewerVersionNotice from "../../../../app/web/components/NewerVersionNotice";
 import { DECISION_SECTION_KEYS } from "../../../../infrastructure/markdown/structured-sections";
-import type { Decision, DecisionUpdateInput } from "../../types/decisions.ts";
+import MarkdownEditor from "../../../../shared/web/components/MarkdownEditor";
+import { Button } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { useDiscardGuard } from "../../../../shared/web/hooks/useLinkExitGuard";
 import type { TranslationKey } from "../../../../shared/web/i18n";
 import { isRecordChangedError } from "../../../../shared/web/lib/api";
+import { RecordTitleField } from "../../../records/web/components/RecordPage";
+import type { Decision, DecisionUpdateInput } from "../../types/decisions.ts";
 import DecisionPageLayout from "./DecisionPageLayout";
 import { configuredDecisionStatus, DecisionStatusSelect, useDecisionStatuses } from "./DecisionStatus";
-import MarkdownEditor from "../../../../shared/web/components/MarkdownEditor";
-import NewerVersionNotice from "../../../../app/web/components/NewerVersionNotice";
-import { RecordTitleField } from "../../../records/web/components/RecordPage";
-import { Button } from "../../../../shared/web/components/ui";
 
 function decisionFields(record?: Decision) {
 	return {
@@ -38,7 +38,13 @@ interface DecisionEditorProps {
  * The decision page while a decision is edited or created: one edit session in the page's frame. DecisionReader is the
  * same page while it is read. Only the fields changed since opening the session belong in an update.
  */
-export default function DecisionEditor({ record, dateFormat, onCancel, onSaved, onRecordChanged }: DecisionEditorProps) {
+export default function DecisionEditor({
+	record,
+	dateFormat,
+	onCancel,
+	onSaved,
+	onRecordChanged,
+}: DecisionEditorProps) {
 	const { apiClient } = useBrowserAccess();
 	const { t } = useI18n();
 	const { statuses, error: statusListError } = useDecisionStatuses();
@@ -76,7 +82,7 @@ export default function DecisionEditor({ record, dateFormat, onCancel, onSaved, 
 	// During a save the live update can bring this page's own change before the answer arrives.
 	const outdated = !saving && record?.revision !== opened?.revision;
 	const canSave = Boolean(fields.title.trim()) && dirty && !saving && !outdated;
-	const mayDiscard = useDiscardGuard(dirty,t("taskDetails.discardUnsaved"));
+	const mayDiscard = useDiscardGuard(dirty, t("taskDetails.discardUnsaved"));
 	function cancel() {
 		if (mayDiscard()) onCancel();
 	}

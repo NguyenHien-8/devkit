@@ -53,12 +53,17 @@ function editorFailureOf(error: unknown): EditorFailure {
 export function EditorFailureNotice({ failure, onDismiss }: { failure: EditorFailure; onDismiss: () => void }) {
 	const { t } = useI18n();
 	return (
-		<div role="alert" className="flex flex-col gap-2 rounded-control bg-surface-2 px-3 py-2.5 text-[13px] leading-snug text-ink-2">
+		<div
+			role="alert"
+			className="flex flex-col gap-2 rounded-control bg-surface-2 px-3 py-2.5 text-[13px] leading-snug text-ink-2"
+		>
 			<p className="wrap-anywhere">{failure.message}</p>
 			<div className="flex items-center gap-1.5">
 				{failure.path && (
 					<>
-						<code className="min-w-0 flex-1 font-mono text-[11.5px] text-ink wrap-anywhere select-all">{failure.path}</code>
+						<code className="min-w-0 flex-1 font-mono text-[11.5px] text-ink wrap-anywhere select-all">
+							{failure.path}
+						</code>
 						<CopyPathButton path={failure.path} />
 					</>
 				)}
@@ -112,11 +117,23 @@ export function CopyPathButton({ path }: { path: string }) {
 			label={label}
 			size="sm"
 			// When the browser refuses the copy, the path stays on screen to copy by hand.
-			onClick={() => void navigator.clipboard.writeText(path).then(() => setCopied(true), () => undefined)}
+			onClick={() =>
+				void navigator.clipboard.writeText(path).then(
+					() => setCopied(true),
+					() => undefined,
+				)
+			}
 		>
 			<svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
 				{copied ? (
-					<path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+					<path
+						d="m3.5 8.5 3 3 6-7"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.5"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
 				) : (
 					<path
 						d="M5.5 5.5h8v8h-8zM10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"

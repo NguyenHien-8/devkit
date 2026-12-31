@@ -1,4 +1,6 @@
 import { type ComponentProps, Fragment, type ReactNode, useId } from "react";
+import { namedGroup } from "../../../../shared/web/lib/aria-group.ts";
+import { withOccurrenceKeys } from "../../../../shared/web/lib/occurrence-keys.ts";
 import StatusMark from "./StatusMark";
 
 /**
@@ -66,8 +68,7 @@ export function BoardColumnFrame({
 	return (
 		<div
 			data-motion-group={title}
-			role="group"
-			aria-labelledby={headingId}
+			{...namedGroup({ "aria-labelledby": headingId })}
 			className={`flex min-h-24 min-w-0 flex-col gap-2 rounded-panel border p-2 transition-colors duration-200 ${headerOnlyOnMobile ? "max-sm:min-h-0 max-sm:py-1" : ""} ${
 				isDropTarget ? "border-accent-strong bg-hover" : "border-line-soft bg-surface-2/70"
 			} ${isDimmed ? "opacity-40" : ""}`}
@@ -92,9 +93,13 @@ export function BoardColumnFrame({
 
 /** Lets a joined title such as Done/Completed wrap between its names. Browsers do not break a line at a slash. */
 function breakAfterSlashes(title: string): ReactNode {
-	return title.split("/").map((name, position) => (
-		<Fragment key={position}>
-			{position > 0 && <>/<wbr /></>}
+	return withOccurrenceKeys(title.split("/"), (name) => name).map(({ item: name, key }, position) => (
+		<Fragment key={key}>
+			{position > 0 && (
+				<>
+					/<wbr />
+				</>
+			)}
 			{name}
 		</Fragment>
 	));

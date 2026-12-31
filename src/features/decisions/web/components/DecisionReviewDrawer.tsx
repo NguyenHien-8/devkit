@@ -1,19 +1,27 @@
 import { useLayoutEffect, useRef } from "react";
-import type { Decision } from "../../types/decisions.ts";
+import { APP_PAGES } from "../../../../app/web/lib/app-pages";
+import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
+import StoredDate from "../../../../shared/web/components/StoredDate";
+import {
+	ButtonAnchor,
+	ButtonLink,
+	CloseIcon,
+	ExpandIcon,
+	IconButton,
+	useLatestDefined,
+	usePresence,
+} from "../../../../shared/web/components/ui";
+import { DrawerSurface } from "../../../../shared/web/components/ui/Drawer";
 import { BrowserAccessProvider, useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { usePageOwner } from "../../../../shared/web/contexts/ProjectContext";
-import { APP_PAGES } from "../../../../app/web/lib/app-pages";
+import { createRecordUrlPath } from "../../../../shared/web/utils/urlHelpers";
 import { projectPageBase } from "../../../workspaces/web/lib/workspace";
 import type { WorkspaceProjectView } from "../../../workspaces/web/lib/workspace-overview";
-import { createRecordUrlPath } from "../../../../shared/web/utils/urlHelpers";
+import type { Decision } from "../../types/decisions.ts";
 import { DecisionContent, useDecisionContent } from "./DecisionContent";
 import { DecisionReviewActions, useDecisionReview } from "./DecisionReview";
 import { DecisionStatusBadge } from "./DecisionStatus";
-import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
-import StoredDate from "../../../../shared/web/components/StoredDate";
-import { ButtonAnchor, ButtonLink, CloseIcon, ExpandIcon, IconButton, useLatestDefined, usePresence } from "../../../../shared/web/components/ui";
-import { DrawerSurface } from "../../../../shared/web/components/ui/Drawer";
 
 interface DecisionReviewDrawerProps {
 	decision: Decision | null;
@@ -40,7 +48,14 @@ export default function DecisionReviewDrawer(props: DecisionReviewDrawerProps) {
 	);
 }
 
-function ReviewPanel({ presence, decision, project, dateFormat, onClose, onResolved }: DecisionReviewDrawerProps & { presence: ReturnType<typeof usePresence>; decision: Decision }) {
+function ReviewPanel({
+	presence,
+	decision,
+	project,
+	dateFormat,
+	onClose,
+	onResolved,
+}: DecisionReviewDrawerProps & { presence: ReturnType<typeof usePresence>; decision: Decision }) {
 	const open = presence.state === "open";
 	const { projectId } = useBrowserAccess();
 	const { t } = useI18n();
@@ -50,7 +65,8 @@ function ReviewPanel({ presence, decision, project, dateFormat, onClose, onResol
 	const review = useDecisionReview(decision, onResolved);
 	const saving = Boolean(review.pending);
 	const error = review.failure?.message ?? review.loadError;
-	const name = project?.name ?? project?.projectName ?? project?.id ?? (typeof owner === "object" ? owner?.name : undefined);
+	const name =
+		project?.name ?? project?.projectName ?? project?.id ?? (typeof owner === "object" ? owner?.name : undefined);
 	const path = createRecordUrlPath(APP_PAGES.decisions.path, decision);
 	const base = project && (project.id === "." ? "/workspace" : projectPageBase(project.id));
 	const fullPage = base ? (
@@ -73,7 +89,13 @@ function ReviewPanel({ presence, decision, project, dateFormat, onClose, onResol
 	}, [open]);
 
 	return (
-		<DrawerSurface presence={presence} onClose={onClose} closeDisabled={saving} panelRef={panel} label={`${decision.id}: ${decision.title}`}>
+		<DrawerSurface
+			presence={presence}
+			onClose={onClose}
+			closeDisabled={saving}
+			panelRef={panel}
+			label={`${decision.id}: ${decision.title}`}
+		>
 			<header className="flex min-h-13 shrink-0 items-center gap-3 border-b border-line-soft px-4 py-2 sm:px-6">
 				<div className="flex min-w-0 items-center gap-2 text-xs text-ink-2">
 					{name && (
@@ -93,13 +115,26 @@ function ReviewPanel({ presence, decision, project, dateFormat, onClose, onResol
 				</div>
 			</header>
 			<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
-				<h1 className="mb-5 text-[21px] leading-snug font-semibold tracking-tight wrap-anywhere text-ink">{decision.title}</h1>
-				<div key={decision.id} className="ui-panel-swap"><DecisionContent content={content} /></div>
+				<h1 className="mb-5 text-[21px] leading-snug font-semibold tracking-tight wrap-anywhere text-ink">
+					{decision.title}
+				</h1>
+				<div key={decision.id} className="ui-panel-swap">
+					<DecisionContent content={content} />
+				</div>
 			</div>
 			<footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-soft px-4 py-3.5 sm:px-6">
-				{error && <p role="alert" className="basis-full text-sm text-blocked">{error}</p>}
+				{error && (
+					<p role="alert" className="basis-full text-sm text-blocked">
+						{error}
+					</p>
+				)}
 				<DecisionStatusBadge status={decision.status} />
-				<StoredDate className="text-xs text-ink-3" value={decision.date} dateFormat={dateFormat ?? project?.overview?.dateFormat} compact />
+				<StoredDate
+					className="text-xs text-ink-3"
+					value={decision.date}
+					dateFormat={dateFormat ?? project?.overview?.dateFormat}
+					compact
+				/>
 				<DecisionReviewActions review={review} />
 			</footer>
 		</DrawerSurface>

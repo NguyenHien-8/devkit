@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useMemo } from "react";
+import type React from "react";
+import { createContext, useContext, useMemo } from "react";
 import type { Decision } from "../../../decisions/types/decisions.ts";
 import type { Document } from "../../../documents/types/documents.ts";
 import type { Task } from "../../types/tasks.ts";

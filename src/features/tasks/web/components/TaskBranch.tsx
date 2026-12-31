@@ -1,5 +1,5 @@
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { BranchIcon } from "../../../../shared/web/components/ui/icons";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 
 interface TaskBranchProps {
 	branch: string;

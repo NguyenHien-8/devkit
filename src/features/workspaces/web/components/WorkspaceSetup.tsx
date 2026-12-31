@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button, CloseIcon, IconButton, INPUT_FIELD } from "../../../../shared/web/components/ui";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { useOnChange } from "../../../../shared/web/hooks/useOnChange.ts";
 import ProjectInitializationForm from "../../../settings/web/components/ProjectInitializationForm";
-import { type Management, type Operation, managementRequest, projectLabels } from "../lib/management";
+import { type Management, managementRequest, type Operation, projectLabels } from "../lib/management";
 
 function RepositoryPicker({ sources }: { sources: string }) {
 	const { locale, t } = useI18n();
@@ -10,7 +11,7 @@ function RepositoryPicker({ sources }: { sources: string }) {
 	const [repositories, setRepositories] = useState<string[]>();
 	const [error, setError] = useState("");
 	const [attempt, setAttempt] = useState(0);
-	useEffect(() => {
+	useOnChange(attempt, () => {
 		const abort = new AbortController();
 		setError("");
 		setRepositories(undefined);
@@ -21,7 +22,7 @@ function RepositoryPicker({ sources }: { sources: string }) {
 			},
 		);
 		return () => abort.abort();
-	}, [attempt]);
+	});
 	return (
 		<div className="space-y-2">
 			<label className="block">
@@ -119,7 +120,8 @@ export default function WorkspaceSetup({
 	const [error, setError] = useState("");
 	const pick = ["register", "import", "relocate", "checkout"].includes(kind);
 	useEffect(() => {
-		const element = dialog.current!;
+		const element = dialog.current;
+		if (!element) return;
 		element.showModal();
 		return () => element.close();
 	}, []);

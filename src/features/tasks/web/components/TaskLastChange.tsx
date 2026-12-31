@@ -1,6 +1,6 @@
-import type { Task } from "../../types/tasks.ts";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import StoredDate from "../../../../shared/web/components/StoredDate";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import type { Task } from "../../types/tasks.ts";
 
 interface TaskLastChangeProps {
 	task: Pick<Task, "createdDate" | "updatedDate">;

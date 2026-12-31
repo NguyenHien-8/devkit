@@ -1,10 +1,10 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useBrowserAccess } from '../../../../shared/web/contexts/BrowserAccessContext';
-import { useI18n } from '../../../../shared/web/contexts/I18nContext';
-import type { ReportDependencyCleanup } from '../../../tasks/web/hooks/useDependencyCleanupNotice';
-import { readMovedFailureState } from '../../../../shared/web/lib/api';
-import { Button, CloseIcon, IconButton } from '../../../../shared/web/components/ui';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Button, CloseIcon, IconButton } from "../../../../shared/web/components/ui";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { readMovedFailureState } from "../../../../shared/web/lib/api";
+import type { ReportDependencyCleanup } from "../../../tasks/web/hooks/useDependencyCleanupNotice";
 
 /**
  * The Archive button of the document page and the decision page, and what it does. It extends the
@@ -18,20 +18,20 @@ import { Button, CloseIcon, IconButton } from '../../../../shared/web/components
 /** What differs between the two pages: the noun, the list page, the CLI restore command and the route. */
 const ARCHIVABLE_PAGES = {
 	document: {
-		noun: 'document',
-		listPath: '/documentation',
-		restoreCommand: 'devkit doc restore',
-		archive: 'archiveDoc',
-		restore: 'restoreDoc',
-		delete: 'deleteDoc',
+		noun: "document",
+		listPath: "/documentation",
+		restoreCommand: "devkit doc restore",
+		archive: "archiveDoc",
+		restore: "restoreDoc",
+		delete: "deleteDoc",
 	},
 	decision: {
-		noun: 'decision',
-		listPath: '/decisions',
-		restoreCommand: 'devkit decision restore',
-		archive: 'archiveDecision',
-		restore: 'restoreDecision',
-		delete: 'deleteDecision',
+		noun: "decision",
+		listPath: "/decisions",
+		restoreCommand: "devkit decision restore",
+		archive: "archiveDecision",
+		restore: "restoreDecision",
+		delete: "deleteDecision",
 	},
 } as const;
 
@@ -72,11 +72,11 @@ export function useRecordArchive(
 		if (!record || !route.identity || currentRoute.current !== route || requestRunning.current) return;
 		const page = ARCHIVABLE_PAGES[kind];
 		const restore = workspaceRecords
-			? `devkit --project . ${kind === 'document' ? 'doc' : 'decision'} restore`
+			? `devkit --project . ${kind === "document" ? "doc" : "decision"} restore`
 			: page.restoreCommand;
 		const question = workspaceRecords
-			? t('recordArchive.confirmWorkspace', { title: record.title, restore, id: record.id })
-			: t('recordArchive.confirmProject', { title: record.title, restore, id: record.id });
+			? t("recordArchive.confirmWorkspace", { title: record.title, restore, id: record.id })
+			: t("recordArchive.confirmProject", { title: record.title, restore, id: record.id });
 		if (!window.confirm(question)) return;
 
 		requestRunning.current = true;
@@ -86,7 +86,7 @@ export function useRecordArchive(
 			try {
 				await apiClient[page.archive](record.id);
 			} catch (error) {
-				if (!readMovedFailureState(error, 'archiveState')) {
+				if (!readMovedFailureState(error, "archiveState")) {
 					// Refused: the record is where it was, and the server's message is the answer.
 					if (currentRoute.current === route) {
 						setRefusal({ route, message: error instanceof Error ? error.message : String(error) });
@@ -99,7 +99,7 @@ export function useRecordArchive(
 				try {
 					if (currentRoute.current === route) {
 						window.alert(
-							kind === 'document' ? t('recordArchive.commitFailedDoc') : t('recordArchive.commitFailedDecision'),
+							kind === "document" ? t("recordArchive.commitFailedDoc") : t("recordArchive.commitFailedDecision"),
 						);
 					}
 				} catch {
@@ -152,19 +152,19 @@ export function useArchivedRecordActions(
 	}, [route]);
 
 	const runLifecycle = useCallback(
-		async (operation: 'restore' | 'delete') => {
+		async (operation: "restore" | "delete") => {
 			if (!record || !route.identity || currentRoute.current !== route || requestRunning.current) return;
 			const page = ARCHIVABLE_PAGES[kind];
-			const promptKey = operation === 'restore' ? 'recordArchive.confirmRestore' : 'recordArchive.confirmDelete';
+			const promptKey = operation === "restore" ? "recordArchive.confirmRestore" : "recordArchive.confirmDelete";
 			if (!window.confirm(t(promptKey, { title: record.title }))) return;
 
 			requestRunning.current = true;
 			setIsMutating(true);
 			setRefusal(null);
-			const stateKey = operation === 'restore' ? 'restoreState' : 'deleteState';
+			const stateKey = operation === "restore" ? "restoreState" : "deleteState";
 			try {
 				try {
-					if (operation === 'delete') onDependencyCleanup(record.id, await apiClient[page.delete](record.id));
+					if (operation === "delete") onDependencyCleanup(record.id, await apiClient[page.delete](record.id));
 					else await apiClient[page.restore](record.id);
 				} catch (error) {
 					if (!readMovedFailureState(error, stateKey)) {
@@ -176,13 +176,13 @@ export function useArchivedRecordActions(
 					try {
 						if (currentRoute.current === route) {
 							const alertKey =
-								operation === 'restore'
-									? kind === 'document'
-										? 'recordArchive.commitFailedRestoreDoc'
-										: 'recordArchive.commitFailedRestoreDecision'
-									: kind === 'document'
-										? 'recordArchive.commitFailedDeleteDoc'
-										: 'recordArchive.commitFailedDeleteDecision';
+								operation === "restore"
+									? kind === "document"
+										? "recordArchive.commitFailedRestoreDoc"
+										: "recordArchive.commitFailedRestoreDecision"
+									: kind === "document"
+										? "recordArchive.commitFailedDeleteDoc"
+										: "recordArchive.commitFailedDeleteDecision";
 							window.alert(t(alertKey));
 						}
 					} catch {
@@ -191,7 +191,7 @@ export function useArchivedRecordActions(
 				}
 				await onRefreshData();
 				if (currentRoute.current === route) {
-					if (operation === 'restore') onRestored();
+					if (operation === "restore") onRestored();
 					else navigate(page.listPath);
 				}
 			} finally {
@@ -203,8 +203,8 @@ export function useArchivedRecordActions(
 	);
 
 	return {
-		restore: useCallback(() => runLifecycle('restore'), [runLifecycle]),
-		deleteRecord: useCallback(() => runLifecycle('delete'), [runLifecycle]),
+		restore: useCallback(() => runLifecycle("restore"), [runLifecycle]),
+		deleteRecord: useCallback(() => runLifecycle("delete"), [runLifecycle]),
 		isMutating,
 		lifecycleError: refusal?.route === route ? refusal.message : null,
 		dismissLifecycleError: () => setRefusal(null),
@@ -230,17 +230,12 @@ export function ArchivedRecordActions({
 		<>
 			{canRestore && (
 				<Button variant="secondary" disabled={disabled} onClick={onRestore}>
-					{t('common.restore')}
+					{t("common.restore")}
 				</Button>
 			)}
 			{canDelete && (
-				<Button
-					variant="secondary"
-					className="text-blocked hover:text-blocked"
-					disabled={disabled}
-					onClick={onDelete}
-				>
-					{t('common.delete')}
+				<Button variant="secondary" className="text-blocked hover:text-blocked" disabled={disabled} onClick={onDelete}>
+					{t("common.delete")}
 				</Button>
 			)}
 		</>
@@ -252,7 +247,7 @@ export function ArchivedLabel() {
 	const { t } = useI18n();
 	return (
 		<span className="inline-flex items-center rounded-chip border border-you-line bg-you-bg px-2 py-1 text-xs font-medium text-you">
-			{t('common.archived')}
+			{t("common.archived")}
 		</span>
 	);
 }
@@ -265,7 +260,7 @@ export function ArchiveRefusal({ message, onDismiss }: { message: string; onDism
 			<div className="flex items-start gap-3 rounded-control border border-blocked bg-blocked-bg px-4 py-3">
 				<span className="flex-1 text-sm text-blocked break-words">{message}</span>
 				<IconButton
-					label={t('common.dismiss')}
+					label={t("common.dismiss")}
 					size="sm"
 					onClick={onDismiss}
 					className="text-blocked hover:text-blocked"

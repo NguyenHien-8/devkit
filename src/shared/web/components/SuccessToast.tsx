@@ -1,5 +1,5 @@
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../contexts/I18nContext";
 import { CloseIcon, IconButton, onExitAnimation, supportsCssAnimationExit } from "./ui";
 
@@ -17,7 +17,10 @@ export function SuccessToast({ message, onDismiss, icon, duration }: SuccessToas
 	const onDismissRef = useRef(onDismiss);
 	onDismissRef.current = onDismiss;
 
+	const notification = useMemo(() => ({ message, duration }), [message, duration]);
 	useEffect(() => {
+		const { duration } = notification;
+
 		setClosing(false);
 		if (!duration) return;
 		const timer = setTimeout(() => {
@@ -25,7 +28,7 @@ export function SuccessToast({ message, onDismiss, icon, duration }: SuccessToas
 			else onDismissRef.current();
 		}, duration);
 		return () => clearTimeout(timer);
-	}, [message, duration]);
+	}, [notification]);
 
 	useEffect(() => {
 		if (!closing || !toast.current) return;

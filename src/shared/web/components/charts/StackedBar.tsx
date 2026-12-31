@@ -13,12 +13,7 @@ export interface StackedBarProps {
 	className?: string;
 }
 
-export function StackedBar({
-	segments,
-	heightClass = "h-2.5",
-	showLegend = false,
-	className = "",
-}: StackedBarProps) {
+export function StackedBar({ segments, heightClass = "h-2.5", showLegend = false, className = "" }: StackedBarProps) {
 	const total = segments.reduce((sum, s) => sum + (Number.isFinite(s.value) && s.value > 0 ? s.value : 0), 0);
 	const nonZero = segments.filter((s) => s.value > 0);
 

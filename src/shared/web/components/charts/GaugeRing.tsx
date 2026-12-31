@@ -29,20 +29,12 @@ export function GaugeRing({
 
 	return (
 		<div
-			role={ariaLabel ? "img" : undefined}
-			aria-label={ariaLabel}
+			{...(ariaLabel ? { role: "img", "aria-label": ariaLabel } : {})}
 			className={`relative inline-flex shrink-0 items-center justify-center ${className}`}
 			style={{ width: size, height: size }}
 		>
 			<svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" className="-rotate-90">
-				<circle
-					cx={size / 2}
-					cy={size / 2}
-					r={radius}
-					fill="none"
-					stroke={trackColor}
-					strokeWidth={strokeWidth}
-				/>
+				<circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={trackColor} strokeWidth={strokeWidth} />
 				{clamped > 0 && (
 					<circle
 						cx={size / 2}

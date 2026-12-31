@@ -1,14 +1,14 @@
 import { type ReactNode, useEffect, useState } from "react";
-import type { Milestone } from "../../types/milestones.ts";
-import type { ProjectField } from "../../domain/milestone-projects";
-import { formatVacatedIdCleanupMessage } from "../../../tasks/domain/task-links";
-import MilestoneDialog, { type MilestoneFields } from "../components/MilestoneDialog";
 import Modal from "../../../../shared/web/components/Modal";
 import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
 import { Button, CloseIcon, IconButton, SelectPopover } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import type { ApiClient } from "../../../../shared/web/lib/api";
+import { formatVacatedIdCleanupMessage } from "../../../tasks/domain/task-links";
+import type { ProjectField } from "../../domain/milestone-projects";
+import type { Milestone } from "../../types/milestones.ts";
+import MilestoneDialog, { type MilestoneFields } from "../components/MilestoneDialog";
 import { findMilestoneAliasConflict, milestoneKey } from "../utils/milestones";
 
 export type EditableMilestone = Pick<Milestone, "id" | "title" | "dueDate">;
@@ -273,7 +273,12 @@ function useRemoveMilestoneDialog({
 	};
 
 	const removeDialog = (
-		<Modal isOpen={canWrite && removing !== null} onClose={close} title={t("milestones.removeMilestone")} maxWidthClass="max-w-md">
+		<Modal
+			isOpen={canWrite && removing !== null}
+			onClose={close}
+			title={t("milestones.removeMilestone")}
+			maxWidthClass="max-w-md"
+		>
 			<div className="space-y-4">
 				<p className="text-sm text-ink-2">{t("milestones.removePrompt", { name: removing?.title ?? "" })}</p>
 				<div className="space-y-3">

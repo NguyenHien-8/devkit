@@ -1,25 +1,23 @@
-import { browserSession } from "../../../../shared/web/lib/browser-session";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { matchesPublishedMap } from "../../../export/web/lib/publication";
-import { browserSnapshot } from "../../../export/web/lib/browser-snapshot";
-import { publishedBase } from "../../../workspaces/web/lib/workspace";
-import { publishedArchitectureWork } from "../../services/architecture-snapshot";
-import type { GromaProjectLink, GromaStatusResponse } from "../../types/groma";
-import { subtreeProjectsOfScope } from "../../../workspaces/domain/subproject-tree";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "../../../../shared/web/components/ui/controls";
+import { ArchitectureIcon } from "../../../../shared/web/components/ui/icons";
 import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { useTheme } from "../../../../shared/web/contexts/ThemeContext";
-import { useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
 import { fetchGromaStatus } from "../../../../shared/web/lib/api";
-import { gromaMapSelection } from "../lib/groma-links";
-import { overviewTaskProject, pageBeneath, readTaskRouteState, taskRouteOf } from "../../../tasks/web/lib/task-links";
+import { browserSession } from "../../../../shared/web/lib/browser-session";
+import { browserSnapshot } from "../../../export/web/lib/browser-snapshot";
+import { matchesPublishedMap } from "../../../export/web/lib/publication";
 import { useCloseTaskRoute } from "../../../tasks/web/components/TaskLink";
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "../../../../shared/web/components/ui/controls";
-import { ArchitectureIcon } from "../../../../shared/web/components/ui/icons";
-
-
+import { overviewTaskProject, pageBeneath, readTaskRouteState, taskRouteOf } from "../../../tasks/web/lib/task-links";
+import { subtreeProjectsOfScope } from "../../../workspaces/domain/subproject-tree";
+import { useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
+import { publishedBase } from "../../../workspaces/web/lib/workspace";
+import { publishedArchitectureWork } from "../../services/architecture-snapshot";
+import type { GromaProjectLink, GromaStatusResponse } from "../../types/groma";
+import { gromaMapSelection } from "../lib/groma-links";
 
 function gromaThemeId(theme: "light" | "dark"): string {
 	return `devkit-${theme}`;
@@ -128,7 +126,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	const navigate = useNavigate();
 	const mapEntry = useRef<string | null>(null);
 	const iframeRef = useRef<HTMLIFrameElement>(null);
-	const [attempt,setAttempt]=useState(0);
+	const [attempt, setAttempt] = useState(0);
 	const [loadedFrame, setLoadedFrame] = useState<{ src: string; dock: HTMLElement | null }>();
 	const initialThemeRef = useRef(theme);
 
@@ -139,7 +137,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 	const [status, setStatus] = useState<GromaStatusResponse | null>(null);
 	const [loadingStatus, setLoadingStatus] = useState(!snapshot);
-	const [setupStarted, setSetupStarted] = useState(false);
+	const [setupTheme, setSetupTheme] = useState<typeof theme>();
 
 	const loadStatus = useCallback(async () => {
 		setLoadingStatus(true);
@@ -154,37 +152,53 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 	}, [projectId]);
 
 	useEffect(() => {
-		setSetupStarted(false);
+		setSetupTheme(undefined);
 		if (!snapshot) void loadStatus();
 	}, [loadStatus, snapshot]);
 
 	const handleStartSetup = () => {
 		initialThemeRef.current = theme;
-		setSetupStarted(true);
+		setSetupTheme(theme);
 	};
 
 	const mountKey = status?.mountKey;
 	const publication = browserSnapshot ?? snapshot;
-	const projectLinks = useMemo(()=>status?.projectLinks ?? publication?.workspace?.projects.filter(item=>item.snapshot.architectureMap).map(({id})=>({devkitId:id,gromaKey:id})),[status,publication]);
-	const mapSelection = gromaMapSelection(mapPage.search, projectLinks, snapshot?.revision ? projectId ?? "." : undefined);
+	const projectLinks = useMemo(
+		() =>
+			status?.projectLinks ??
+			publication?.workspace?.projects
+				.filter((item) => item.snapshot.architectureMap)
+				.map(({ id }) => ({ devkitId: id, gromaKey: id })),
+		[status, publication],
+	);
+	const mapSelection = gromaMapSelection(
+		mapPage.search,
+		projectLinks,
+		snapshot?.revision ? (projectId ?? ".") : undefined,
+	);
 	const loading = loadingStatus && status === null;
-	const missingProject = attempt > 1 || (!snapshot && workspace && projectId && projectId !== "." && !mountKey) || mapSelection === undefined;
-	const needsSetup = status && !status.architectureInitialized && !setupStarted;
+	const missingProject =
+		attempt > 1 ||
+		(!snapshot && workspace && projectId && projectId !== "." && !mountKey) ||
+		mapSelection === undefined;
+	const needsSetup = status && !status.architectureInitialized && setupTheme === undefined;
 	const shouldShowIframe = !loading && !missingProject && !needsSetup;
 
 	const iframeSrc = useMemo(() => {
-		const path = snapshot?.architectureMap?.replace(/\/?$/, "/") ?? (mountKey
-			? `${browserSession.map}/projects/${encodeURIComponent(mountKey)}/`
-			: `${browserSession.map}/`);
+		const path =
+			snapshot?.architectureMap?.replace(/\/?$/, "/") ??
+			(mountKey ? `${browserSession.map}/projects/${encodeURIComponent(mountKey)}/` : `${browserSession.map}/`);
 		const params = new URLSearchParams({
 			embed: "devkit",
-			...(snapshot?.revision && {published:snapshot.revision}),
-			...(attempt && {refresh:String(attempt)}),
+			...(snapshot?.revision && { published: snapshot.revision }),
+			...(attempt && { refresh: String(attempt) }),
 			...(canSearch && { search: "devkit" }),
-			[new URLSearchParams(mapSelection).has("theme") ? "hostTheme" : "theme"]: gromaThemeId(initialThemeRef.current),
+			[new URLSearchParams(mapSelection).has("theme") ? "hostTheme" : "theme"]: gromaThemeId(
+				setupTheme ?? initialThemeRef.current,
+			),
 		});
 		return `${path}?${params}${mapSelection ? `&${mapSelection}` : ""}`;
-	}, [snapshot, mountKey, setupStarted, mapSelection, canSearch, attempt]);
+	}, [snapshot, mountKey, setupTheme, mapSelection, canSearch, attempt]);
 
 	// Safari paints the iframe white before its styles arrive. Keep the themed panel visible and the map sized.
 	const frameReady = loadedFrame?.src === iframeSrc;
@@ -211,7 +225,13 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 	useEffect(() => {
 		const handleMessage = (event: MessageEvent<GromaOpenTaskMessage>) => {
-			if (event.origin !== window.location.origin || event.source !== iframeRef.current?.contentWindow || !event.data || typeof event.data !== "object") return;
+			if (
+				event.origin !== window.location.origin ||
+				event.source !== iframeRef.current?.contentWindow ||
+				!event.data ||
+				typeof event.data !== "object"
+			)
+				return;
 
 			if (event.data.gromaScheme === "light" || event.data.gromaScheme === "dark") {
 				selectTheme(event.data.gromaScheme);
@@ -219,14 +239,15 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 			}
 
 			if (event.data.gromaOpenTask) {
-				if(snapshot?.revision && !frameReady) return;
+				if (snapshot?.revision && !frameReady) return;
 				const { taskId, projectKey } = event.data.gromaOpenTask;
 				if (!taskId) return;
-				if(snapshot && projectKey) {
-					const owner=projectKey==="root"?".":projectLinks?.find(item=>item.gromaKey===projectKey)?.devkitId;
+				if (snapshot && projectKey) {
+					const owner =
+						projectKey === "root" ? "." : projectLinks?.find((item) => item.gromaKey === projectKey)?.devkitId;
 					if (!owner) return;
-					if (owner!==(projectId??".")) {
-						window.location.hash=publishedBase(owner)+"/architecture?task="+encodeURIComponent(taskId);
+					if (owner !== (projectId ?? ".")) {
+						window.location.hash = publishedBase(owner) + "/architecture?task=" + encodeURIComponent(taskId);
 						return;
 					}
 				}
@@ -267,7 +288,12 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 		return (
 			<div className="flex h-full flex-col items-center justify-center gap-3 bg-surface text-sm text-ink">
 				<p role="alert">{t("architecture.projectUnavailable")}</p>
-				<button type="button" onClick={() => snapshot ? setAttempt(0) : void loadStatus()} disabled={loadingStatus} className={SECONDARY_BUTTON}>
+				<button
+					type="button"
+					onClick={() => (snapshot ? setAttempt(0) : void loadStatus())}
+					disabled={loadingStatus}
+					className={SECONDARY_BUTTON}
+				>
 					{t("architecture.checkAgain")}
 				</button>
 			</div>
@@ -288,11 +314,11 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 			onLoad={async ({ currentTarget }) => {
 				if (snapshot?.revision) {
 					const doc = currentTarget.contentDocument;
-					const matches = await matchesPublishedMap(snapshot,doc?.getElementById("world")?.textContent);
-					if (currentTarget!==iframeRef.current || doc!==currentTarget.contentDocument) return;
+					const matches = await matchesPublishedMap(snapshot, doc?.getElementById("world")?.textContent);
+					if (currentTarget !== iframeRef.current || doc !== currentTarget.contentDocument) return;
 					if (!matches) {
 						setLoadedFrame(undefined);
-						setAttempt(attempt+1);
+						setAttempt(attempt + 1);
 						return;
 					}
 				}

@@ -1,6 +1,6 @@
-import type { Task } from "../../types/tasks.ts";
-import { openQuestionCount } from "../../domain/task-questions.ts";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { openQuestionCount } from "../../domain/task-questions.ts";
+import type { Task } from "../../types/tasks.ts";
 
 /** The wording of the mark wherever it appears: "1 open question", "2 open questions". */
 export function describeOpenQuestions(count: number): string {
@@ -14,7 +14,14 @@ export function describeOpenQuestions(count: number): string {
  */
 export function OpenQuestionsIcon({ className }: { className: string }) {
 	return (
-		<svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.33} aria-hidden="true">
+		<svg
+			viewBox="0 0 24 24"
+			className={className}
+			fill="none"
+			stroke="currentColor"
+			strokeWidth={1.33}
+			aria-hidden="true"
+		>
 			<path
 				vectorEffect="non-scaling-stroke"
 				strokeLinecap="round"

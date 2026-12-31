@@ -1,23 +1,16 @@
-import { type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { DEFAULT_DECISION_STATUSES } from "../../../../shared/constants";
-import { resolveDecisionCapabilities } from "../../domain/decision-lifecycle.ts";
-import type { Decision } from "../../types/decisions.ts";
-import { decisionIdKey, decisionIdsEqual } from "../../domain/decision-id";
-import { parseSourceQuestion, questionOwner, sameSourceQuestion } from "../../domain/decision-source-question";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
-import type { ReportDependencyCleanup } from "../../../tasks/web/hooks/useDependencyCleanupNotice";
-import { ApiError, type DecisionWithDetail, isAmbiguousIdConflict } from "../../../../shared/web/lib/api";
-import { projectPageBase } from "../../../workspaces/web/lib/workspace";
-import { createRecordUrlPath } from "../../../../shared/web/utils/urlHelpers";
 import type { MenuAction } from "../../../../shared/web/components/ActionsMenu";
-import AmbiguousIdNotice from "../../../tasks/web/components/AmbiguousIdNotice";
-import DecisionEditor from "./DecisionEditor";
-import DecisionReader from "./DecisionReader";
 import Modal from "../../../../shared/web/components/Modal";
 import { RecordEditorFailure, useOpenInEditor } from "../../../../shared/web/components/OpenInEditor";
+import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
+import { Button, SegmentedControl } from "../../../../shared/web/components/ui";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { useOnChange, useOnLayoutChange } from "../../../../shared/web/hooks/useOnChange.ts";
+import { ApiError, type DecisionWithDetail, isAmbiguousIdConflict } from "../../../../shared/web/lib/api";
+import { createRecordUrlPath } from "../../../../shared/web/utils/urlHelpers";
 import {
 	ArchivedRecordActions,
 	ArchiveRefusal,
@@ -26,8 +19,16 @@ import {
 } from "../../../records/web/components/RecordArchive";
 import { DemoteToProjectModal } from "../../../records/web/components/RecordPage";
 import RecordReadActions from "../../../records/web/components/RecordReadActions";
-import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
-import { Button, SegmentedControl } from "../../../../shared/web/components/ui";
+import AmbiguousIdNotice from "../../../tasks/web/components/AmbiguousIdNotice";
+import type { ReportDependencyCleanup } from "../../../tasks/web/hooks/useDependencyCleanupNotice";
+import { useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
+import { projectPageBase } from "../../../workspaces/web/lib/workspace";
+import { decisionIdKey, decisionIdsEqual } from "../../domain/decision-id";
+import { resolveDecisionCapabilities } from "../../domain/decision-lifecycle.ts";
+import { parseSourceQuestion, questionOwner, sameSourceQuestion } from "../../domain/decision-source-question";
+import type { Decision } from "../../types/decisions.ts";
+import DecisionEditor from "./DecisionEditor";
+import DecisionReader from "./DecisionReader";
 
 interface DecisionDetailProps {
 	decisions: DecisionWithDetail[];
@@ -48,7 +49,12 @@ function DecisionUnavailable({ message }: { message: string }) {
 	);
 }
 
-export default function DecisionDetail({ decisions, onRefreshData, onDependencyCleanup, dateFormat }: DecisionDetailProps) {
+export default function DecisionDetail({
+	decisions,
+	onRefreshData,
+	onDependencyCleanup,
+	dateFormat,
+}: DecisionDetailProps) {
 	const { id } = useParams();
 	const { canWrite } = useBrowserAccess();
 	const { t } = useI18n();
@@ -77,7 +83,14 @@ interface DecisionPageProps {
 	dateFormat?: string;
 }
 
-function DecisionPage({ id, decisions, listedDecision, onRefreshData, onDependencyCleanup, dateFormat }: DecisionPageProps) {
+function DecisionPage({
+	id,
+	decisions,
+	listedDecision,
+	onRefreshData,
+	onDependencyCleanup,
+	dateFormat,
+}: DecisionPageProps) {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const [search, setSearch] = useSearchParams();
@@ -89,7 +102,7 @@ function DecisionPage({ id, decisions, listedDecision, onRefreshData, onDependen
 	const [demoteOpen, setDemoteOpen] = useState(false);
 	const [supersedeOpen, setSupersedeOpen] = useState(false);
 	const activeMove = useRef<object | null>(null);
-	useLayoutEffect(() => {
+	useOnLayoutChange(id, () => {
 		setMoving(false);
 		setMoveError("");
 		setDemoteOpen(false);
@@ -97,7 +110,7 @@ function DecisionPage({ id, decisions, listedDecision, onRefreshData, onDependen
 		return () => {
 			activeMove.current = null;
 		};
-	}, [id]);
+	});
 	const [read, setRead] = useState<{ id: string; decision?: DecisionWithDetail; error?: Error } | null>(null);
 	const current = read?.id === id ? read : null;
 	const decision = current?.decision;
@@ -136,7 +149,9 @@ function DecisionPage({ id, decisions, listedDecision, onRefreshData, onDependen
 		[workspace?.projects],
 	);
 
+	const decisionRequest = useMemo(() => ({ id, listedDecision, readVersion }), [id, listedDecision, readVersion]);
 	useEffect(() => {
+		const { id } = decisionRequest;
 		if (!id) return;
 		let active = true;
 		apiClient.fetchDecision(id).then(
@@ -161,11 +176,11 @@ function DecisionPage({ id, decisions, listedDecision, onRefreshData, onDependen
 			active = false;
 		};
 		// A live change to this record in the project list also refreshes the reading page.
-	}, [apiClient, id, listedDecision, readVersion]);
+	}, [apiClient, decisionRequest]);
 
-	useEffect(() => {
+	useOnChange(id, () => {
 		setEditId(null);
-	}, [id]);
+	});
 	useEffect(() => {
 		if (search.get("edit") !== "true") return;
 		setEditId(canWrite ? id : null);
@@ -244,7 +259,11 @@ function DecisionPage({ id, decisions, listedDecision, onRefreshData, onDependen
 	const sourceParam = search.get("fromQuestion");
 	if (decision && sourceParam !== null) {
 		const source = parseSourceQuestion(sourceParam);
-		if (!source || questionOwner(decision) !== source.projectId || !sameSourceQuestion(decision.sourceQuestion, source)) {
+		if (
+			!source ||
+			questionOwner(decision) !== source.projectId ||
+			!sameSourceQuestion(decision.sourceQuestion, source)
+		) {
 			return <DecisionUnavailable message="The decision for this answer is no longer available in this project." />;
 		}
 	}
@@ -433,7 +452,11 @@ function SupersedeDecisionModal({
 				</>
 			}
 		>
-			<form id="supersede-decision-form" onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-3.5">
+			<form
+				id="supersede-decision-form"
+				onSubmit={(event) => void handleSubmit(event)}
+				className="flex flex-col gap-3.5"
+			>
 				{candidates.length > 0 && (
 					<SegmentedControl
 						size="sm"

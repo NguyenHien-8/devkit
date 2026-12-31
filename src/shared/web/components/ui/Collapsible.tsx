@@ -15,13 +15,7 @@ export interface CollapsibleProps {
  * Clips overflow only while opening or closing so nested dropdown popovers (such as filter menus)
  * can extend outside the container once open, and unmounts its children completely after collapse.
  */
-export function Collapsible({
-	id,
-	open,
-	className,
-	innerClassName,
-	children,
-}: CollapsibleProps) {
+export function Collapsible({ id, open, className, innerClassName, children }: CollapsibleProps) {
 	const { isPresent, state, ref } = usePresence<HTMLDivElement>(open, 200);
 	const [openSettled, setOpenSettled] = useState(() => open && !supportsCssAnimationExit());
 
@@ -56,11 +50,7 @@ export function Collapsible({
 			className={["ui-collapsible", className].filter(Boolean).join(" ")}
 		>
 			<div
-				className={[
-					"ui-collapsible-inner",
-					shouldClip ? "overflow-hidden" : "overflow-visible",
-					innerClassName,
-				]
+				className={["ui-collapsible-inner", shouldClip ? "overflow-hidden" : "overflow-visible", innerClassName]
 					.filter(Boolean)
 					.join(" ")}
 			>

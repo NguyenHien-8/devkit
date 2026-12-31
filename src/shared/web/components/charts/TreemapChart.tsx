@@ -28,17 +28,19 @@ export function TreemapChart({ items, label, emptyLabel }: TreemapChartProps) {
 	const rects = computeTreemapLayout(items, width, height, 0);
 
 	return (
-		<ul className="treemap" role="list" aria-label={label}>
+		<ul className="treemap" aria-label={label}>
 			{rects.map(({ item, x, y, width: tileWidth, height: tileHeight }) => (
 				<li
 					key={item.id}
-					style={{
-						"--tile-x": `${(x / width) * 100}%`,
-						"--tile-y": `${(y / height) * 100}%`,
-						"--tile-width": `${(tileWidth / width) * 100}%`,
-						"--tile-height": `${(tileHeight / height) * 100}%`,
-						"--tile-color": item.color,
-					} as CSSProperties}
+					style={
+						{
+							"--tile-x": `${(x / width) * 100}%`,
+							"--tile-y": `${(y / height) * 100}%`,
+							"--tile-width": `${(tileWidth / width) * 100}%`,
+							"--tile-height": `${(tileHeight / height) * 100}%`,
+							"--tile-color": item.color,
+						} as CSSProperties
+					}
 				>
 					<a
 						href={item.href}
@@ -54,7 +56,9 @@ export function TreemapChart({ items, label, emptyLabel }: TreemapChartProps) {
 							</span>
 						</span>
 						<span className="treemap-counts">
-							<span><strong>{item.value}</strong> {item.valueLabel}</span>
+							<span>
+								<strong>{item.value}</strong> {item.valueLabel}
+							</span>
 							<span>· {item.subtitle}</span>
 						</span>
 					</a>

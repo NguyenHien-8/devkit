@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { formatVacatedIdCleanupMessage, type VacatedIdCleanupReport } from "../../domain/task-links";
 import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
+import { formatVacatedIdCleanupMessage, type VacatedIdCleanupReport } from "../../domain/task-links";
 
 export type ReportDependencyCleanup = (taskId: string, report: VacatedIdCleanupReport) => void;
 

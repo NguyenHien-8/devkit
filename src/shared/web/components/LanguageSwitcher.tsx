@@ -1,17 +1,7 @@
 import { useMemo } from "react";
 import { useI18n } from "../contexts/I18nContext";
-import {
-	getLocaleNativeName,
-	getLocaleShortLabel,
-	isLocalePreference,
-	SUPPORTED_LOCALES,
-} from "../i18n";
-import {
-	buttonClass,
-	iconButtonClass,
-	SelectPopover,
-	type SelectChoice,
-} from "./ui";
+import { getLocaleNativeName, getLocaleShortLabel, isLocalePreference, SUPPORTED_LOCALES } from "../i18n";
+import { buttonClass, iconButtonClass, type SelectChoice, SelectPopover } from "./ui";
 
 interface LanguageSwitcherProps {
 	/**
@@ -26,7 +16,14 @@ interface LanguageSwitcherProps {
 
 function GlobeIcon({ className = "size-4 shrink-0" }: { className?: string }) {
 	return (
-		<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className={className} aria-hidden="true">
+		<svg
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.4"
+			className={className}
+			aria-hidden="true"
+		>
 			<circle cx="8" cy="8" r="5.75" />
 			<path d="M2.5 8h11M8 2.25c1.6 1.55 2.45 3.55 2.45 5.75S9.6 12.2 8 13.75C6.4 12.2 5.55 10.2 5.55 8S6.4 3.8 8 2.25Z" />
 		</svg>
@@ -61,9 +58,7 @@ export function LanguageSwitcher({ variant = "sidebar", collapsed = false, id }:
 	};
 
 	const activeDisplay =
-		preference === "auto"
-			? `${t("language.auto")} (${getLocaleNativeName(locale)})`
-			: getLocaleNativeName(locale);
+		preference === "auto" ? `${t("language.auto")} (${getLocaleNativeName(locale)})` : getLocaleNativeName(locale);
 
 	if (variant === "field") {
 		return (

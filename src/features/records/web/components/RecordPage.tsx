@@ -1,14 +1,7 @@
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import type { RecordBacklinks } from "../../types/records.ts";
-import { splitProjectReference } from "../../domain/record-reference";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { recordTaskHref } from "../../../tasks/web/lib/task-links";
-import { RecordLink } from "./RecordProjects";
 import Modal from "../../../../shared/web/components/Modal";
 import { Breadcrumb, PageHeader } from "../../../../shared/web/components/PageHeader";
-import TaskLink from "../../../tasks/web/components/TaskLink";
 import {
 	Button,
 	ButtonAnchor,
@@ -22,6 +15,15 @@ import {
 	SearchGlyphIcon,
 	SegmentedControl,
 } from "../../../../shared/web/components/ui";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { useOnChange } from "../../../../shared/web/hooks/useOnChange.ts";
+import { withOccurrenceKeys } from "../../../../shared/web/lib/occurrence-keys.ts";
+import TaskLink from "../../../tasks/web/components/TaskLink";
+import { recordTaskHref } from "../../../tasks/web/lib/task-links";
+import { splitProjectReference } from "../../domain/record-reference";
+import type { RecordBacklinks } from "../../types/records.ts";
+import { RecordLink } from "./RecordProjects";
 
 interface FilterOption {
 	value: string;
@@ -130,16 +132,16 @@ export function RecordReader({
 		globalThis.localStorage?.setItem("recordAsideCollapsed", String(!collapsed));
 	}
 
-	useEffect(() => {
+	useOnChange(id, () => {
 		const reader = page.current;
 		if (reader && !reader.contains(reader.ownerDocument.activeElement)) {
 			reader.focus({ preventScroll: true });
 		}
 		if (scrollBody.current) scrollBody.current.scrollTop = 0;
-	}, [id]);
+	});
 	useLayoutEffect(() => {
 		const body = content.current;
-		if (!body || outlineKey === undefined) {
+		if (!body || !id || outlineKey === undefined) {
 			setHeadings([]);
 			return;
 		}
@@ -190,18 +192,28 @@ export function RecordReader({
 			</header>
 			<div ref={scrollBody} className="min-h-0 flex-1 overflow-y-auto">
 				<div className="flex flex-col gap-8 px-4 pt-7 pb-12 @md:px-8 @3xl:flex-row @3xl:items-start @3xl:gap-10">
-					<div ref={content} className={`flex min-w-0 flex-col gap-3.5 @3xl:flex-1 ${hasDetails && !collapsed ? "@3xl:max-w-[720px]" : ""}`}>
+					<div
+						ref={content}
+						className={`flex min-w-0 flex-col gap-3.5 @3xl:flex-1 ${hasDetails && !collapsed ? "@3xl:max-w-[720px]" : ""}`}
+					>
 						{children}
 					</div>
 					{/* The sidebar keeps its width beside the text, so statuses such as the German "Vorgeschlagen" stay on one line. */}
 					{hasDetails && (
-						<aside id={detailsId} hidden={collapsed} className="flex min-w-0 flex-col gap-[18px] @3xl:sticky @3xl:top-7 @3xl:w-[280px] @3xl:shrink-0">
+						<aside
+							id={detailsId}
+							hidden={collapsed}
+							className="flex min-w-0 flex-col gap-[18px] @3xl:sticky @3xl:top-7 @3xl:w-[280px] @3xl:shrink-0"
+						>
 							{headings.length > 0 && (
 								<nav aria-label={t("common.onThisPage")} className="flex flex-col items-start gap-2.5">
 									<h3 className="section-caption">{t("common.onThisPage")}</h3>
-									{headings.map((heading, index) => (
+									{withOccurrenceKeys(
+										headings,
+										(heading) => heading.dataset.recordSection || heading.id || heading.textContent || "",
+									).map(({ item: heading, key }) => (
 										<button
-											key={index}
+											key={key}
 											type="button"
 											className="text-left text-[12.5px] leading-snug text-ink-2 hover:text-ink hover:underline focus-ring"
 											style={{ paddingInlineStart: 12 * (Number(heading.tagName.slice(1)) - firstLevel) }}
@@ -271,7 +283,7 @@ export function RecordBacklinksSection({ referencedBy }: { referencedBy?: Record
 			<ul className="flex flex-col gap-1.5 text-[12.5px]">
 				{tasks.map((task) => {
 					const { project, id } = splitProjectReference(task.id);
-					const owner = project ?? (workspaceRecords ? projectId ?? "." : undefined);
+					const owner = project ?? (workspaceRecords ? (projectId ?? ".") : undefined);
 					const label = <BacklinkLabel id={task.id} title={task.title} />;
 					return (
 						<li key={task.id} className="min-w-0">
@@ -280,8 +292,12 @@ export function RecordBacklinksSection({ referencedBy }: { referencedBy?: Record
 									{label}
 								</a>
 							) : sections.tasks && !project ? (
-								<TaskLink task={task} className={BACKLINK}>{label}</TaskLink>
-							) : <span className="flex items-baseline gap-1.5">{label}</span>}
+								<TaskLink task={task} className={BACKLINK}>
+									{label}
+								</TaskLink>
+							) : (
+								<span className="flex items-baseline gap-1.5">{label}</span>
+							)}
 						</li>
 					);
 				})}
@@ -322,7 +338,12 @@ export function RecordTitleField({
 			<span className="section-caption">{t("common.title")}</span>
 			<input
 				type="text"
-				autoFocus={autoFocus}
+				ref={useCallback(
+					(node: HTMLInputElement | null) => {
+						if (autoFocus) node?.focus();
+					},
+					[autoFocus],
+				)}
 				required
 				className="w-full rounded-control border border-line bg-surface px-2.5 py-1.5 text-ink placeholder:text-ink-3 focus-ring record-title"
 				placeholder={placeholder}

@@ -1,5 +1,5 @@
-import { useI18n } from "../../../shared/web/contexts/I18nContext";
 import { SpinnerIcon } from "../../../shared/web/components/ui";
+import { useI18n } from "../../../shared/web/contexts/I18nContext";
 
 interface NewerVersionNoticeProps {
 	message: string;

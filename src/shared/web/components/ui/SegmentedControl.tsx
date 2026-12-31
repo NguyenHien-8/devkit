@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link, type To } from "react-router-dom";
+import { namedGroup } from "../../lib/aria-group.ts";
 import type { ControlSize } from "./controls";
 
 export interface SegmentedOption<T extends string = string> {
@@ -99,10 +100,16 @@ function useSegmentedThumb(activeKey: string | undefined, persistSlot?: string) 
 
 		// Cross-route SegmentedNav handoff: paint one frame at the previous route's pill coordinates, then glide.
 		const remembered = !measuredOnceRef.current && persistSlot ? NAV_THUMB_MEMORY.get(persistSlot) : undefined;
-		if (remembered && activeKey !== undefined && remembered.key !== activeKey && typeof requestAnimationFrame === "function") {
+		if (
+			persistSlot &&
+			remembered &&
+			activeKey !== undefined &&
+			remembered.key !== activeKey &&
+			typeof requestAnimationFrame === "function"
+		) {
 			measuredOnceRef.current = true;
 			lastKeyRef.current = activeKey;
-			NAV_THUMB_MEMORY.set(persistSlot!, { key: activeKey, ...target });
+			NAV_THUMB_MEMORY.set(persistSlot, { key: activeKey, ...target });
 			setThumb({
 				x: remembered.x,
 				y: remembered.y,
@@ -192,8 +199,11 @@ export function SegmentedControl<T extends string = string>({
 			ref={(node) => {
 				trackRef.current = node;
 			}}
-			role={role}
-			aria-label={label}
+			{...(label === undefined
+				? { role }
+				: isTabList
+					? { role, "aria-label": label }
+					: namedGroup({ "aria-label": label }))}
 			className={[TRACK_CLASS[size], className].filter(Boolean).join(" ")}
 		>
 			<SegmentedThumb size={size} thumb={thumb} />
@@ -204,9 +214,7 @@ export function SegmentedControl<T extends string = string>({
 						key={option.value}
 						ref={(node) => registerItem(option.value, node)}
 						type="button"
-						role={isTabList ? "tab" : undefined}
-						aria-selected={isTabList ? selected : undefined}
-						aria-pressed={isTabList ? undefined : selected}
+						{...(isTabList ? { role: "tab", "aria-selected": selected } : { "aria-pressed": selected })}
 						disabled={option.disabled}
 						onClick={() => onChange(option.value)}
 						className={segmentedItemClass(size, selected, hasThumb, mono ? "font-mono" : undefined)}

@@ -1,19 +1,24 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import type { BrokenMilestoneLinkRow, MilestoneRow } from "../../../milestones/services/milestone-progress.ts";
+import { NewButton, PageHeader } from "../../../../shared/web/components/PageHeader";
+import { ProjectName } from "../../../../shared/web/components/ProjectMark";
+import { Button } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { useMilestoneActions } from "../../../milestones/web/hooks/useMilestoneActions";
 import { ApiClient } from "../../../../shared/web/lib/api";
+import type { BrokenMilestoneLinkRow, MilestoneRow } from "../../../milestones/services/milestone-progress.ts";
+import {
+	ArchivedMilestoneRow,
+	FoldedGroup,
+	MilestoneActionsMenu,
+	MilestoneDueDate,
+} from "../../../milestones/web/components/MilestoneGroups";
+import MilestoneProgress from "../../../milestones/web/components/MilestoneProgress";
+import { useMilestoneActions } from "../../../milestones/web/hooks/useMilestoneActions";
 import { useWorkspaceMilestones } from "../lib/use-workspace-milestones";
 import { workspacePageAddress } from "../lib/workspace";
 import { type MilestoneName, milestoneNamer, projectField } from "../lib/workspace-milestones";
 import type { WorkspaceProjectView } from "../lib/workspace-overview";
-import { ArchivedMilestoneRow, FoldedGroup, MilestoneActionsMenu, MilestoneDueDate } from "../../../milestones/web/components/MilestoneGroups";
-import MilestoneProgress from "../../../milestones/web/components/MilestoneProgress";
-import { NewButton, PageHeader } from "../../../../shared/web/components/PageHeader";
-import { ProjectName } from "../../../../shared/web/components/ProjectMark";
-import { Button } from "../../../../shared/web/components/ui";
 
 interface WorkspaceMilestonesProps {
 	/** The projects of the open workspace, and the workspace itself. */
@@ -29,7 +34,13 @@ interface WorkspaceMilestonesProps {
 export default function WorkspaceMilestones({ projects, scopeId }: WorkspaceMilestonesProps) {
 	const { canWrite } = useBrowserAccess();
 	const { t } = useI18n();
-	const { rows, archivedRows = [], projectPaths, error, reload } = useWorkspaceMilestones(projects, scopeId, { withArchived: true });
+	const {
+		rows,
+		archivedRows = [],
+		projectPaths,
+		error,
+		reload,
+	} = useWorkspaceMilestones(projects, scopeId, { withArchived: true });
 	const [isCompletedOpen, setIsCompletedOpen] = useState(false);
 	const [isArchivedOpen, setIsArchivedOpen] = useState(false);
 
@@ -68,7 +79,7 @@ export default function WorkspaceMilestones({ projects, scopeId }: WorkspaceMile
 				}
 			/>
 			{row.linkedMilestones.length > 0 && (
-				<ul role="list" className="border-t border-line-soft pl-[22px]">
+				<ul className="border-t border-line-soft pl-[22px]">
 					{row.linkedMilestones.map((link) =>
 						"error" in link ? <BrokenLinkLine key={rowKey(link)} link={link} /> : renderMilestone(link, true),
 					)}
@@ -102,7 +113,7 @@ export default function WorkspaceMilestones({ projects, scopeId }: WorkspaceMile
 		const completed = rows.filter((row) => row.isCompleted);
 		return (
 			<>
-				<ul role="list">{active.map((row) => renderMilestone(row, false))}</ul>
+				<ul>{active.map((row) => renderMilestone(row, false))}</ul>
 				{completed.length > 0 && (
 					<FoldedGroup
 						name={t("milestones.completedMilestones")}
@@ -110,7 +121,7 @@ export default function WorkspaceMilestones({ projects, scopeId }: WorkspaceMile
 						isOpen={isCompletedOpen}
 						onToggle={() => setIsCompletedOpen((isOpen) => !isOpen)}
 					>
-						<ul role="list">{completed.map((row) => renderMilestone(row, false))}</ul>
+						<ul>{completed.map((row) => renderMilestone(row, false))}</ul>
 					</FoldedGroup>
 				)}
 				{archivedRows.length > 0 && (
@@ -120,7 +131,7 @@ export default function WorkspaceMilestones({ projects, scopeId }: WorkspaceMile
 						isOpen={isArchivedOpen}
 						onToggle={() => setIsArchivedOpen((isOpen) => !isOpen)}
 					>
-						<ul role="list">
+						<ul>
 							{archivedRows.map((row) => (
 								<ArchivedMilestoneRow
 									key={rowKey(row)}

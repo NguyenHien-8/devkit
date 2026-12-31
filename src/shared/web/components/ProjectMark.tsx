@@ -15,7 +15,13 @@ export function ProjectMark({ id }: { id?: string }) {
 }
 
 /** A project's mark and name in a short line, on a record that stands between those of other projects. */
-export function ProjectName({ project, className = "" }: { project: { id: string; name: string }; className?: string }) {
+export function ProjectName({
+	project,
+	className = "",
+}: {
+	project: { id: string; name: string };
+	className?: string;
+}) {
 	return (
 		<span
 			title={project.name}

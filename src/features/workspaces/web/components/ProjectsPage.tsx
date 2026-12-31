@@ -4,9 +4,9 @@ import SideNavigation from "../../../../app/web/components/SideNavigation";
 import { Button, ButtonAnchor, INPUT_FIELD, PlusIcon } from "../../../../shared/web/components/ui";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { browserSession } from "../../../../shared/web/lib/browser-session";
-import { type Management, type Operation, type Project, managementRequest, projectLabels } from "../lib/management";
-import { useWorkspace } from "../contexts/WorkspaceContext";
 import { browserSnapshot, projectSnapshot } from "../../../export/web/lib/browser-snapshot";
+import { useWorkspace } from "../contexts/WorkspaceContext";
+import { type Management, managementRequest, type Operation, type Project, projectLabels } from "../lib/management";
 import { projectPageBase, publishedBase } from "../lib/workspace";
 import WorkspaceSetup from "./WorkspaceSetup";
 
@@ -121,7 +121,7 @@ function ProjectRow({
 				</p>
 				{project.error && <p className="mt-2 break-words text-blocked">{project.error}</p>}
 			</div>
-			<div role="group" aria-label={(project.name || project.id) + " " + project.id} className="flex flex-wrap gap-1.5">
+			<fieldset aria-label={(project.name || project.id) + " " + project.id} className="flex min-w-0 flex-wrap gap-1.5">
 				{detached ? (
 					!project.error && (
 						<Button size="sm" onClick={() => manage({ kind: "restore", project })}>
@@ -154,7 +154,7 @@ function ProjectRow({
 						)}
 					</>
 				)}
-			</div>
+			</fieldset>
 		</li>
 	);
 }
@@ -301,7 +301,11 @@ export function ProjectsPanel() {
 				<h1 className="text-2xl font-semibold tracking-tight">{t("nav.projects")}</h1>
 				{state && (
 					<div className="flex flex-wrap gap-2">
-						{state.last && <Button disabled={opening} onClick={openLast}>{t("init.openLast")} · {state.last.root}</Button>}
+						{state.last && (
+							<Button disabled={opening} onClick={openLast}>
+								{t("init.openLast")} · {state.last.root}
+							</Button>
+						)}
 						{state.canDiscover && <Button onClick={() => manage({ kind: "checkout" })}>{l.checkout}</Button>}
 						{state.canCreate && (
 							<Button

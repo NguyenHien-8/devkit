@@ -1,11 +1,12 @@
-import React, { useEffect, useRef, useState } from "react";
-import { CLEANUP_AGE_OPTIONS } from "../../domain/cleanup-age";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import type { TranslationKey } from "../../../../shared/web/i18n";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
 import Modal from "../../../../shared/web/components/Modal";
 import StoredDate from "../../../../shared/web/components/StoredDate";
 import { Button, SpinnerIcon } from "../../../../shared/web/components/ui";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import type { TranslationKey } from "../../../../shared/web/i18n";
+import { CLEANUP_AGE_OPTIONS } from "../../domain/cleanup-age";
 
 interface CleanupModalProps {
 	isOpen: boolean;
@@ -130,9 +131,7 @@ const CleanupModal: React.FC<CleanupModalProps> = ({ isOpen, onClose, onSuccess,
 			<div className="space-y-6">
 				{/* Age Selector */}
 				<div>
-					<label className="block text-sm font-medium text-ink-2 mb-3">
-						{t("cleanup.minAge")}
-					</label>
+					<p className="block text-sm font-medium text-ink-2 mb-3">{t("cleanup.minAge")}</p>
 					<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 						{CLEANUP_AGE_OPTIONS.map((option) => {
 							const ageKey = CLEANUP_AGE_KEYS[option.value];
@@ -174,9 +173,7 @@ const CleanupModal: React.FC<CleanupModalProps> = ({ isOpen, onClose, onSuccess,
 				{selection.phase === "preview" && (
 					<div>
 						{previewCount === 0 ? (
-							<div className="text-center py-8 text-ink-3">
-								{t("cleanup.noFinishedTasks")}
-							</div>
+							<div className="text-center py-8 text-ink-3">{t("cleanup.noFinishedTasks")}</div>
 						) : (
 							<>
 								<h3 className="text-sm font-medium text-ink-2 mb-3">
@@ -185,15 +182,10 @@ const CleanupModal: React.FC<CleanupModalProps> = ({ isOpen, onClose, onSuccess,
 								<div className="max-h-64 overflow-y-auto border border-line rounded-control">
 									<ul className="divide-y divide-line-soft">
 										{previewTasks.slice(0, 10).map((task) => (
-											<li
-												key={task.id}
-												className="px-4 py-3 hover:bg-hover transition-colors duration-200"
-											>
+											<li key={task.id} className="px-4 py-3 hover:bg-hover transition-colors duration-200">
 												<div className="flex justify-between items-start">
 													<div className="flex-1 min-w-0">
-														<p className="text-sm font-medium text-ink truncate">
-															{task.title}
-														</p>
+														<p className="text-sm font-medium text-ink truncate">{task.title}</p>
 														<p className="text-xs text-ink-3">
 															<span className="font-mono">{task.id}</span> •{" "}
 															<StoredDate value={task.updatedDate || task.createdDate} dateFormat={dateFormat} />
@@ -218,9 +210,7 @@ const CleanupModal: React.FC<CleanupModalProps> = ({ isOpen, onClose, onSuccess,
 				{showConfirmation && previewCount > 0 && (
 					<div className="rounded-control bg-you-bg border border-you p-4">
 						<h3 className="text-sm font-medium text-you mb-2">{t("cleanup.confirmTitle")}</h3>
-						<p className="text-sm text-you">
-							{tPlural(previewCount, "cleanup.confirmOne", "cleanup.confirmOther")}
-						</p>
+						<p className="text-sm text-you">{tPlural(previewCount, "cleanup.confirmOne", "cleanup.confirmOther")}</p>
 					</div>
 				)}
 
@@ -243,11 +233,7 @@ const CleanupModal: React.FC<CleanupModalProps> = ({ isOpen, onClose, onSuccess,
 									{t("common.continue")}
 								</Button>
 							) : (
-								<Button
-									variant="primary"
-									loading={isExecuting}
-									onClick={handleExecuteCleanup}
-								>
+								<Button variant="primary" loading={isExecuting} onClick={handleExecuteCleanup}>
 									{isExecuting
 										? t("cleanup.archiving")
 										: tPlural(previewCount, "cleanup.archiveOne", "cleanup.archiveOther")}

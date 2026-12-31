@@ -1,9 +1,9 @@
 import { useState } from "react";
-import type { DuplicateRepairPlan } from "../../services/duplicate-task-repair";
-import type { TaskListItem } from "../../domain/task-detail";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { DuplicateIdRepairModal } from "./DuplicateIdRepairModal";
 import { Button, CloseIcon, IconButton } from "../../../../shared/web/components/ui";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import type { TaskListItem } from "../../domain/task-detail";
+import type { DuplicateRepairPlan } from "../../services/duplicate-task-repair";
+import { DuplicateIdRepairModal } from "./DuplicateIdRepairModal";
 
 interface DuplicateIdWarningProps {
 	plan: DuplicateRepairPlan | null;
@@ -26,7 +26,10 @@ export function DuplicateIdWarning({ plan, tasks = [], onRepaired }: DuplicateId
 		const ids = tasks.filter((task) => task.flow?.ambiguous).map((task) => task.id);
 		if (!ids.length) return null;
 		return (
-			<section className="flex items-center gap-2 border-b border-you bg-you-bg px-3 py-2 text-sm text-you sm:px-6 lg:px-5" aria-live="polite">
+			<section
+				className="flex items-center gap-2 border-b border-you bg-you-bg px-3 py-2 text-sm text-you sm:px-6 lg:px-5"
+				aria-live="polite"
+			>
 				<strong>{t("flow.ambiguous")}</strong>
 				<span className="truncate">{ids.join(", ")}</span>
 				<code className="ml-auto shrink-0">devkit doctor</code>
@@ -49,10 +52,7 @@ export function DuplicateIdWarning({ plan, tasks = [], onRepaired }: DuplicateId
 
 	return (
 		<>
-			<section
-				className="border-b border-you bg-you-bg px-3 py-2 text-you sm:px-6 lg:px-5"
-				aria-live="polite"
-			>
+			<section className="border-b border-you bg-you-bg px-3 py-2 text-you sm:px-6 lg:px-5" aria-live="polite">
 				<div className="flex min-h-9 flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4">
 					<div className="flex min-w-0 items-center gap-3">
 						<svg className="h-5 w-5 shrink-0 text-you" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">

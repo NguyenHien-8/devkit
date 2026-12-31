@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useOutletContext, useSearchParams } from "react-router-dom";
 import { parseStoredUtcDate } from "../../../../shared/utc-timestamp";
+import StoredDate from "../../../../shared/web/components/StoredDate";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import type { DecisionWithDetail } from "../../../../shared/web/lib/api";
 import { createRecordUrlPath } from "../../../../shared/web/utils/urlHelpers";
+import { RecordFilterTabs, RecordIndexHeader } from "../../../records/web/components/RecordPage";
+import {
+	indexLinkTarget,
+	RecordIndexLink,
+	RecordProjectFilter,
+	RecordProjects,
+	useRecordProjects,
+} from "../../../records/web/components/RecordProjects";
 import {
 	DecisionStatusBadge,
 	DecisionStatusMark,
@@ -12,9 +21,6 @@ import {
 	isStandardDecisionStatus,
 	ReplacementDecisionLink,
 } from "./DecisionStatus";
-import { RecordFilterTabs, RecordIndexHeader } from "../../../records/web/components/RecordPage";
-import { indexLinkTarget, RecordIndexLink, RecordProjectFilter, RecordProjects, useRecordProjects } from "../../../records/web/components/RecordProjects";
-import StoredDate from "../../../../shared/web/components/StoredDate";
 
 interface DecisionLogProps {
 	decisions: readonly DecisionWithDetail[];
@@ -69,8 +75,8 @@ export default function DecisionLog({ decisions, archivedDecisions, statuses, da
 	const ordered = useMemo(
 		() =>
 			[...sourceDecisions].sort((a, b) => {
-				const aTime = parseStoredUtcDate(a.date)?.getTime() ?? -Infinity;
-				const bTime = parseStoredUtcDate(b.date)?.getTime() ?? -Infinity;
+				const aTime = parseStoredUtcDate(a.date)?.getTime() ?? Number.NEGATIVE_INFINITY;
+				const bTime = parseStoredUtcDate(b.date)?.getTime() ?? Number.NEGATIVE_INFINITY;
 				return bTime - aTime || b.id.localeCompare(a.id, undefined, { numeric: true });
 			}),
 		[sourceDecisions],
@@ -110,9 +116,11 @@ export default function DecisionLog({ decisions, archivedDecisions, statuses, da
 		<section aria-label={t("decisions.logLabel")} className="text-ink">
 			<RecordIndexHeader
 				title={title}
-				count={status || query || projectFilter
-					? t("common.countOfTotal", { visible: visible.length, total: sourceDecisions.length })
-					: sourceDecisions.length}
+				count={
+					status || query || projectFilter
+						? t("common.countOfTotal", { visible: visible.length, total: sourceDecisions.length })
+						: sourceDecisions.length
+				}
 				filter={
 					<div className="flex flex-wrap items-center gap-2">
 						<RecordFilterTabs
@@ -135,35 +143,48 @@ export default function DecisionLog({ decisions, archivedDecisions, statuses, da
 								onChange={(value) => changeFilter("archived", value)}
 							/>
 						)}
-						<RecordProjectFilter projects={projects} value={projectFilter} onChange={(value) => changeFilter("project", value)} />
+						<RecordProjectFilter
+							projects={projects}
+							value={projectFilter}
+							onChange={(value) => changeFilter("project", value)}
+						/>
 					</div>
 				}
 				search={{ label: t("decisions.searchDecisions"), value: search, onChange: (value) => changeFilter("q", value) }}
-				create={canWrite ? { label: t("decisions.newDecision"), ...indexLinkTarget(projectFilter, "/decisions/new") } : undefined}
+				create={
+					canWrite
+						? { label: t("decisions.newDecision"), ...indexLinkTarget(projectFilter, "/decisions/new") }
+						: undefined
+				}
 			/>
 			{visible.length === 0 || effectiveError ? (
 				<p role={effectiveError ? "alert" : "status"} className="panel-gutter py-6 text-sm text-ink-2">
 					{empty}
 				</p>
 			) : (
-				<div role="table" aria-label={title}>
-					<div role="row" className={`${columns} h-8 border-b border-line-soft section-caption`}>
-						<span role="columnheader" aria-label={t("decisions.decisionStatus")} />
-						<span role="columnheader" className="hidden sm:block">
-							{t("docs.id")}
-						</span>
-						<span role="columnheader">{t("common.title")}</span>
-						<span role="columnheader" className="hidden min-[73.8125rem]:block">
-							{t("common.status")}
-						</span>
-						<span role="columnheader">{t("common.date")}</span>
-					</div>
+				<table className="block w-full text-left" aria-label={title}>
+					<thead className="block">
+						<tr className={`${columns} h-8 border-b border-line-soft section-caption`}>
+							<th className="text-left font-[inherit]" aria-label={t("decisions.decisionStatus")} />
+							<th className="text-left font-[inherit] hidden sm:block">{t("docs.id")}</th>
+							<th className="text-left font-[inherit]">{t("common.title")}</th>
+							<th className="text-left font-[inherit] hidden min-[73.8125rem]:block">{t("common.status")}</th>
+							<th className="text-left font-[inherit]">{t("common.date")}</th>
+						</tr>
+					</thead>
 					<RecordProjects projects={projects} records={visible} table>
-						{(records) => records.map((item) => (
-							<DecisionLogRow key={item.path ?? item.id} item={item} indexSearch={location.search} dateFormat={dateFormat} />
-						))}
+						{(records) =>
+							records.map((item) => (
+								<DecisionLogRow
+									key={item.path ?? item.id}
+									item={item}
+									indexSearch={location.search}
+									dateFormat={dateFormat}
+								/>
+							))
+						}
 					</RecordProjects>
-				</div>
+				</table>
 			)}
 		</section>
 	);
@@ -186,24 +207,25 @@ function DecisionLogRow({
 	const statusCellVisible = Boolean(item.supersededBy || !isStandardDecisionStatus(item.status));
 
 	return (
-		<div
-			role="row"
+		<tr
 			className={`${columns} relative min-h-[42px] border-t border-line-soft py-1.5 text-[13px] hover:bg-hover focus-within:bg-hover`}
 		>
-			<span role="cell">
+			<td>
 				<DecisionStatusMark status={item.status} />
-			</span>
-			<span role="cell" className="hidden truncate font-mono text-xs text-ink-2 sm:block">
-				{item.id}
-			</span>
-			<div role="cell" className="flex min-w-0 flex-wrap items-center gap-2">
-				<RecordIndexLink project={item.projectScope} path={recordPath} indexSearch={indexSearch} className={linkClassName}>
+			</td>
+			<td className="hidden truncate font-mono text-xs text-ink-2 sm:block">{item.id}</td>
+			<td className="flex min-w-0 flex-wrap items-center gap-2">
+				<RecordIndexLink
+					project={item.projectScope}
+					path={recordPath}
+					indexSearch={indexSearch}
+					className={linkClassName}
+				>
 					{item.title}
 				</RecordIndexLink>
 				<span className="block basis-full font-mono text-xs text-ink-3 sm:hidden">{item.id}</span>
-			</div>
-			<div
-				role="cell"
+			</td>
+			<td
 				className={`col-start-2 row-start-2 flex-wrap items-center gap-1 sm:col-start-3 min-[73.8125rem]:col-start-4 min-[73.8125rem]:row-start-1 min-[73.8125rem]:flex ${statusCellVisible ? "flex" : "hidden"}`}
 			>
 				<DecisionStatusBadge status={item.status} />
@@ -213,13 +235,10 @@ function DecisionLogRow({
 						<ReplacementDecisionLink project={item.projectScope} id={item.supersededBy} indexSearch={indexSearch} />
 					</span>
 				)}
-			</div>
-			<span
-				role="cell"
-				className="col-start-3 row-start-1 text-xs text-ink-3 sm:col-start-4 min-[73.8125rem]:col-start-5"
-			>
+			</td>
+			<td className="col-start-3 row-start-1 text-xs text-ink-3 sm:col-start-4 min-[73.8125rem]:col-start-5">
 				<StoredDate value={item.date} dateFormat={dateFormat} compact />
-			</span>
-		</div>
+			</td>
+		</tr>
 	);
 }

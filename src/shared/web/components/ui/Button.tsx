@@ -39,11 +39,7 @@ export function Button({
 			className={buttonClass({ variant, size, active, className: mergedClassName })}
 			{...rest}
 		>
-			{loading ? (
-				<SpinnerIcon className={spinnerSize} />
-			) : (
-				leadingIcon
-			)}
+			{loading ? <SpinnerIcon className={spinnerSize} /> : leadingIcon}
 			{children}
 			{trailingIcon}
 		</button>
@@ -75,7 +71,13 @@ function styledLinkProps<T extends ButtonLinkProps | ButtonAnchorProps>({
 	return {
 		...rest,
 		className: buttonClass({ variant, size, active, className }),
-		children: <>{leadingIcon}{children}{trailingIcon}</>,
+		children: (
+			<>
+				{leadingIcon}
+				{children}
+				{trailingIcon}
+			</>
+		),
 	};
 }
 

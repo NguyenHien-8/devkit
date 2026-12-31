@@ -1,13 +1,13 @@
 import { type MouseEvent, type ReactNode, useCallback, useState } from "react";
 import { Link } from "react-router-dom";
-import { firstSummaryLine, type ProjectOverview } from "../../domain/overview";
-import type { WorkspaceOverviewTask } from "../../../workspaces/services/workspace";
+import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
+import StoredDate from "../../../../shared/web/components/StoredDate";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import AcceptanceCriteriaProgress from "../../../tasks/web/components/AcceptanceCriteriaProgress";
-import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
 import StatusMark from "../../../tasks/web/components/StatusMark";
-import StoredDate from "../../../../shared/web/components/StoredDate";
 import TaskLink from "../../../tasks/web/components/TaskLink";
+import type { WorkspaceOverviewTask } from "../../../workspaces/services/workspace";
+import { firstSummaryLine, type ProjectOverview } from "../../domain/overview";
 
 export const OVERVIEW_DRAFTS_COLLAPSED_KEY = "overviewDraftsCollapsed";
 
@@ -46,16 +46,8 @@ export function DraftsToggleBar({
 }) {
 	const { t, tPlural } = useI18n();
 	return (
-		<button
-			type="button"
-			aria-expanded={!collapsed}
-			onClick={onToggle}
-			className="overview-drafts-toggle focus-ring"
-		>
-			<span
-				aria-hidden="true"
-				className="size-3.5 shrink-0 rounded-circle border-[1.5px] border-dashed border-ink-3"
-			/>
+		<button type="button" aria-expanded={!collapsed} onClick={onToggle} className="overview-drafts-toggle focus-ring">
+			<span aria-hidden="true" className="size-3.5 shrink-0 rounded-circle border-[1.5px] border-dashed border-ink-3" />
 			<span className="font-mono text-xs font-medium text-ink-2">
 				{tPlural(count, "overview.draftOne", "overview.draftOther")}
 			</span>
@@ -168,12 +160,7 @@ export function OverviewTaskColumn({
 				)}
 			</div>
 			{tasks.map((task) => (
-				<TaskLink
-					task={task}
-					overviewProject={overviewProject}
-					key={task.id}
-					className="overview-task focus-ring"
-				>
+				<TaskLink task={task} overviewProject={overviewProject} key={task.id} className="overview-task focus-ring">
 					<StatusMark status={task.status} statuses={workflow} />
 					<span className="truncate font-mono text-xs font-medium text-ink-3">{task.id}</span>
 					<span className="truncate" title={task.title}>
@@ -281,7 +268,10 @@ export function CompletedTaskRow({
 			</span>
 			<span className="flex min-w-0 items-center gap-2.5">
 				{attribution && (
-					<span className="hidden min-w-0 max-w-36 items-center gap-1.5 text-xs text-ink-2 sm:inline-flex" title={attribution}>
+					<span
+						className="hidden min-w-0 max-w-36 items-center gap-1.5 text-xs text-ink-2 sm:inline-flex"
+						title={attribution}
+					>
 						{projectId !== "." && <ProjectMark id={projectId} />}
 						<span className="truncate">{attribution}</span>
 					</span>

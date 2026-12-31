@@ -1,11 +1,18 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { useAddressBarLocation } from "../../../shared/web/contexts/AddressBarLocationContext";
-import { useI18n } from "../../../shared/web/contexts/I18nContext";
 import { browserSnapshot } from "../../../features/export/web/lib/browser-snapshot.ts";
-import { browserView, rememberBrowserPage } from "../../../shared/web/lib/view-preferences.ts";
 import BrandMark from "../../../shared/web/components/BrandMark";
 import { SuccessToast } from "../../../shared/web/components/SuccessToast.tsx";
-import { IconButton, MenuIcon, onExitAnimation, type PresenceState, supportsCssAnimationExit } from "../../../shared/web/components/ui";
+import {
+	IconButton,
+	MenuIcon,
+	onExitAnimation,
+	type PresenceState,
+	supportsCssAnimationExit,
+} from "../../../shared/web/components/ui";
+import { useAddressBarLocation } from "../../../shared/web/contexts/AddressBarLocationContext";
+import { useI18n } from "../../../shared/web/contexts/I18nContext";
+import { useOnChange } from "../../../shared/web/hooks/useOnChange.ts";
+import { browserView, rememberBrowserPage } from "../../../shared/web/lib/view-preferences.ts";
 
 const DRAWER_MEDIA_QUERY = "(width < 64rem)";
 
@@ -68,10 +75,10 @@ export default function BrowserFrame({
 		return () => query.removeEventListener("change", update);
 	}, []);
 
-	useEffect(() => {
+	useOnChange(addressBarLocation.key, () => {
 		closeDrawer();
 		if (!browserSnapshot) rememberBrowserPage();
-	}, [addressBarLocation.key, closeDrawer]);
+	});
 
 	const sidebar = navigation(useDrawer ? { onCloseDrawer: closeDrawer } : {});
 	return (
@@ -103,7 +110,7 @@ export default function BrowserFrame({
 							}
 						}}
 						onClose={() => setDrawerState("closed")}
-						onClick={(event) => {
+						onClickCapture={(event) => {
 							if (event.target === event.currentTarget) closeDrawer();
 						}}
 					>

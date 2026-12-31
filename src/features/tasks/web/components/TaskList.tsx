@@ -1,11 +1,14 @@
 import { useId, useState } from "react";
-import type { Task, TaskRecordState } from "../../types/tasks.ts";
-import { sectionTasks, sortTasks, type TaskViewSort } from "../../domain/task-sorting.ts";
-import { newestOpenQuestion } from "../../domain/task-questions.ts";
-import { findTopLevelTasks } from "../../domain/task-subtasks.ts";
 import { getTerminalStatus } from "../../../../shared/terminal-status.ts";
+import StoredDate from "../../../../shared/web/components/StoredDate";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import type { TranslationKey } from "../../../../shared/web/i18n";
+import PriorityBars from "../../../overview/web/components/PriorityBars";
+import { newestOpenQuestion } from "../../domain/task-questions.ts";
+import { sectionTasks, sortTasks, type TaskViewSort } from "../../domain/task-sorting.ts";
+import { findTopLevelTasks } from "../../domain/task-subtasks.ts";
+import type { Task, TaskRecordState } from "../../types/tasks.ts";
+import { taskMotionKey } from "../lib/task-motion";
 import {
 	readSubtaskLevel,
 	type SubtaskLevels,
@@ -13,13 +16,10 @@ import {
 	type TaskNesting,
 	useSubtaskLevels,
 } from "../lib/task-nesting.ts";
-import { taskMotionKey } from "../lib/task-motion";
 import AcceptanceCriteriaProgress from "./AcceptanceCriteriaProgress";
 import CleanupButton from "./CleanupButton";
 import OpenQuestionsMark from "./OpenQuestionsMark";
-import PriorityBars from "../../../overview/web/components/PriorityBars";
 import StatusMark from "./StatusMark";
-import StoredDate from "../../../../shared/web/components/StoredDate";
 import { ParentTaskLink, SubtaskMarker, SubtaskRails } from "./SubtaskControls";
 import TaskBranch from "./TaskBranch";
 import TaskLastChange from "./TaskLastChange";
@@ -138,8 +138,19 @@ export default function TaskList({
 									onClick={() => setOpenByStatus((current) => ({ ...current, [name]: !isOpen }))}
 									className="flex h-full w-full min-w-0 items-center gap-2 rounded-[6px] text-left text-sm font-semibold text-ink focus-ring"
 								>
-									<svg viewBox="0 0 16 16" className={`size-3.5 shrink-0 text-ink-3 transition-transform ${isOpen ? "" : "-rotate-90"}`} aria-hidden="true">
-										<path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+									<svg
+										viewBox="0 0 16 16"
+										className={`size-3.5 shrink-0 text-ink-3 transition-transform ${isOpen ? "" : "-rotate-90"}`}
+										aria-hidden="true"
+									>
+										<path
+											d="m4 6 4 4 4-4"
+											fill="none"
+											stroke="currentColor"
+											strokeWidth="1.5"
+											strokeLinecap="round"
+											strokeLinejoin="round"
+										/>
 									</svg>
 									<StatusMark status={name} statuses={statuses} decorative />
 									<span className="truncate">{name}</span>
@@ -149,10 +160,10 @@ export default function TaskList({
 							</h3>
 							{isFinal && onCleanup && <CleanupButton onClick={onCleanup} />}
 						</div>
-						{/* role="list" here and on the subtask levels: Safari's VoiceOver drops the list semantics of a list
+						{/* here and on the subtask levels: Safari's VoiceOver drops the list semantics of a list
 						    without bullets, and the nesting levels tell a screen reader how deep a subtask sits. */}
 						{isOpen && (
-							<ul id={listId} role="list">
+							<ul id={listId}>
 								{topLevelTasks.map((task) => (
 									<TaskRow
 										key={task.id}
@@ -248,7 +259,9 @@ function TaskRow(props: TaskRowProps) {
 	const layout = isTopLevel ? ROW_LAYOUTS.topLevel : ROW_LAYOUTS.subtask;
 	const { t } = useI18n();
 	const visibleSubtasks = nesting.visible.subtasksOf(task);
-	const openLabel = task.title ? t("common.openItem", { id: task.id, title: task.title }) : t("common.openId", { id: task.id });
+	const openLabel = task.title
+		? t("common.openItem", { id: task.id, title: task.title })
+		: t("common.openId", { id: task.id });
 
 	// The title with the open-questions mark and the subtask marker after it, and in the Needs feedback view the
 	// question line under it. A subtask at the top of its group is listed apart from its parent, so its title starts
@@ -286,6 +299,7 @@ function TaskRow(props: TaskRowProps) {
 			    plain click anywhere else on the row is a shortcut for the mouse. The click is on the row, not the li, so a
 			    click on a subtask row below cannot reach it. */}
 			<div
+				role="none"
 				onClick={(event) => {
 					if (isTaskOpeningClick(event)) onOpenTask(task);
 				}}
@@ -326,7 +340,7 @@ function TaskRow(props: TaskRowProps) {
 			</div>
 			{isOpen &&
 				(visibleSubtasks.length > 0 ? (
-					<ul id={subtasksId} role="list">
+					<ul id={subtasksId}>
 						{visibleSubtasks.map((subtask) => (
 							<TaskRow key={subtask.id} {...props} task={subtask} path={subtaskPath(path, subtask)} depth={depth + 1} />
 						))}
@@ -364,8 +378,7 @@ function NewestOpenQuestion({ task }: { task: Task }) {
 			</span>
 			{more > 0 && (
 				<>
-					{/* The gap spaces the two parts on screen; the space keeps them apart in the text a screen reader reads. */}
-					{" "}
+					{/* The gap spaces the two parts on screen; the space keeps them apart in the text a screen reader reads. */}{" "}
 					<span className="shrink-0 text-ink-3">{t("overview.andMore", { count: more })}</span>
 				</>
 			)}
@@ -385,7 +398,9 @@ function TaskRowDetails({
 	const { t } = useI18n();
 	const [firstAssignee, ...otherAssignees] = task.assignee;
 	return (
-		<div className={`flex flex-wrap items-center gap-x-3 gap-y-1 @5xl:min-h-5 @5xl:flex-nowrap @5xl:justify-end ${placement}`}>
+		<div
+			className={`flex flex-wrap items-center gap-x-3 gap-y-1 @5xl:min-h-5 @5xl:flex-nowrap @5xl:justify-end ${placement}`}
+		>
 			<div className="flex min-w-0 flex-wrap items-center gap-1.5 @5xl:flex-nowrap @5xl:justify-end">
 				{task.branch && <TaskBranch branch={task.branch} />}
 				{task.dueDate && (

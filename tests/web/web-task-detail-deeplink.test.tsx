@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { JSDOM } from "jsdom";
-import { StrictMode, act } from "react";
+import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { DuplicateRepairPlan } from "../../src/features/tasks/services/duplicate-task-repair.ts";
+import App from "../../src/app/web/App.tsx";
 import type { SearchResult } from "../../src/features/search/types/search.ts";
-import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import { buildDependencyGraph } from "../../src/features/tasks/domain/dependency-graph.ts";
 import { isValidTaskId, resolveTaskById } from "../../src/features/tasks/domain/task-id.ts";
-import App from "../../src/app/web/App.tsx";
+import type { DuplicateRepairPlan } from "../../src/features/tasks/services/duplicate-task-repair.ts";
+import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import { findCombobox, readComboboxChoices, setNativeInputValue } from "../support/react-dom-input.ts";
+import { required } from "../support/required.ts";
 
 const tasks: Task[] = [
 	{
@@ -188,7 +189,7 @@ class FetchOperation {
 					call.readerDepth -= 1;
 					if (call.readerDepth === 0) this.markSettled(call);
 				}
-			}) as typeof response[typeof readerName];
+			}) as (typeof response)[typeof readerName];
 		}
 		return response;
 	}
@@ -272,7 +273,7 @@ const controlTimer = (delay: number) => {
 			callbacks.set(timerId, () => (handler as (...values: unknown[]) => void)(...args));
 			return timerId as unknown as ReturnType<typeof setTimeout>;
 		}
-		return originalSetTimeout(handler, timeout, ...args as never[]);
+		return originalSetTimeout(handler, timeout, ...(args as never[]));
 	}) as typeof setTimeout;
 	globalThis.clearTimeout = ((timerId) => {
 		if (typeof timerId === "number" && callbacks.delete(timerId)) return;
@@ -364,51 +365,49 @@ class FakeResizeObserver {
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 
 const resolveMockResponse = async (url: URL): Promise<Response> => {
-		if (url.pathname === "/api/status") {
-			return json({ initialized: true, projectPath: "/tmp/project" });
-		}
-		if (url.pathname === "/api/statuses") {
-			return json(["To Do", "In Progress", "Done"]);
-		}
-		if (url.pathname === "/api/config") {
-			return json(defaultConfig);
-		}
-		if (url.pathname === "/api/search") {
-			return json(
-				url.searchParams.has("query")
-					? searchResults.map((result) => ({ ...result, score: 0.1 }))
-					: searchResults,
-			);
-		}
-		if (url.pathname === "/api/milestones" || url.pathname === "/api/milestones/archived") {
-			return json([]);
-		}
-		if (url.pathname === "/api/tasks/duplicates") {
-			return json(emptyDuplicatePlan());
-		}
-		if (url.pathname === "/api/project-file" && url.searchParams.get("path") === "src/linked.ts") {
-			return json({ path: "src/current.ts", content: "linkedFileContent" });
-		}
-		if (url.pathname === "/api/version") {
-			return json({ version: "test" });
-		}
-		if (url.pathname.startsWith("/api/task/")) {
-			const routeId = decodeURIComponent(url.pathname.slice("/api/task/".length));
-			if (routeId === "BACK-1") {
-				return json({ error: "Active branch task identity collision" }, 409);
-			}
-			const resolution = resolveTaskById(tasks, routeId);
-			if (resolution.status === "found") {
-				return json(resolution.task);
-			}
-			if (resolution.status === "invalid") {
-				return json({ error: `Invalid task ID: ${routeId}` }, 400);
-			}
-			return json({ error: `Task ${routeId} not found` }, resolution.status === "ambiguous" ? 409 : 404);
-		}
-
+	if (url.pathname === "/api/status") {
+		return json({ initialized: true, projectPath: "/tmp/project" });
+	}
+	if (url.pathname === "/api/statuses") {
+		return json(["To Do", "In Progress", "Done"]);
+	}
+	if (url.pathname === "/api/config") {
+		return json(defaultConfig);
+	}
+	if (url.pathname === "/api/search") {
+		return json(
+			url.searchParams.has("query") ? searchResults.map((result) => ({ ...result, score: 0.1 })) : searchResults,
+		);
+	}
+	if (url.pathname === "/api/milestones" || url.pathname === "/api/milestones/archived") {
 		return json([]);
-	};
+	}
+	if (url.pathname === "/api/tasks/duplicates") {
+		return json(emptyDuplicatePlan());
+	}
+	if (url.pathname === "/api/project-file" && url.searchParams.get("path") === "src/linked.ts") {
+		return json({ path: "src/current.ts", content: "linkedFileContent" });
+	}
+	if (url.pathname === "/api/version") {
+		return json({ version: "test" });
+	}
+	if (url.pathname.startsWith("/api/task/")) {
+		const routeId = decodeURIComponent(url.pathname.slice("/api/task/".length));
+		if (routeId === "BACK-1") {
+			return json({ error: "Active branch task identity collision" }, 409);
+		}
+		const resolution = resolveTaskById(tasks, routeId);
+		if (resolution.status === "found") {
+			return json(resolution.task);
+		}
+		if (resolution.status === "invalid") {
+			return json({ error: `Invalid task ID: ${routeId}` }, 400);
+		}
+		return json({ error: `Task ${routeId} not found` }, resolution.status === "ambiguous" ? 409 : 404);
+	}
+
+	return json([]);
+};
 
 const installFetchMock = () => {
 	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -612,14 +611,18 @@ const travel = async (direction: "back" | "forward", expectations: FetchExpectat
 const taskPageOf = (container: HTMLElement) => container.querySelector<HTMLElement>("article");
 
 const expandTaskButton = (container: HTMLElement) =>
-	Array.from(taskPageOf(container)?.querySelectorAll("button") ?? []).find((button) => button.textContent?.trim() === "Expand");
+	Array.from(taskPageOf(container)?.querySelectorAll("button") ?? []).find(
+		(button) => button.textContent?.trim() === "Expand",
+	);
 
 const hasTaskPanelUrl = (pathname: string, id: string) =>
 	window.location.pathname === pathname && new URLSearchParams(window.location.search).get("task") === id;
 
 // The sidebar's Tasks entry, whose text is its label followed by the task count once the tasks have loaded.
 const sidebarTasksLink = (container: HTMLElement) =>
-	Array.from(container.querySelectorAll("nav a")).find((element) => /^Tasks\d*$/.test(element.textContent?.trim() ?? ""));
+	Array.from(container.querySelectorAll("nav a")).find((element) =>
+		/^Tasks\d*$/.test(element.textContent?.trim() ?? ""),
+	);
 
 // The sidebar's button that opens search, and the search dialog, which is rendered into the body, outside the app's root.
 const sidebarSearchButton = (container: HTMLElement) =>
@@ -925,9 +928,7 @@ describe("task detail routes", () => {
 			reconciliation.respond(
 				"newer search",
 				json([
-					...searchResults.filter(
-						(result) => result.type !== "task" || result.task.id !== externallyEditedTask.id,
-					),
+					...searchResults.filter((result) => result.type !== "task" || result.task.id !== externallyEditedTask.id),
 					{ type: "task", task: externallyEditedTask, score: 1 } satisfies SearchResult,
 				]),
 			);
@@ -986,41 +987,46 @@ describe("task detail routes", () => {
 		expect(visibleTaskTitles.slice(0, 2)).toEqual([siblingTask.title, sourceTask.title]);
 	});
 
-	it.each(["In Progress", "Done"])("refreshes readiness when moving a blocker to %s with a disconnected socket", async (status) => {
-		const container = await renderApp("/board?lane=none");
-		const dataSocket = getAppDataWebSocket();
-		const [sourceTask, siblingTask] = tasks;
-		if (!sourceTask || !siblingTask) throw new Error("Expected blocker and dependent tasks");
-		const moved = { ...sourceTask, status };
-		const finish = new FetchOperation("disconnected status change", [
-			expectFetch("move", "/api/tasks/reorder", { manual: true }),
-			expectFetch("read readiness", "/api/search", { manual: true }),
-		]);
-		await dropTaskIntoStatus(container, sourceTask.id, "To Do", status, finish.startedSignals.get("move")?.promise);
-		await act(async () => dataSocket.disconnect());
-		await act(async () => {
-			finish.respond("move", json({ success: true, task: moved, changedTasks: [moved] }));
-			await finish.settle("move");
-			await finish.startedSignals.get("read readiness")?.promise;
-			const results = searchResults.map((result) => {
-				if (result.type !== "task") return result;
-				if (result.task.id === moved.id) return { ...result, task: { ...moved, isReady: false } };
-				if (result.task.id === siblingTask.id) {
-					return { ...result, task: { ...siblingTask, dependencies: [sourceTask.id], isReady: status === "Done" } };
-				}
-				return result;
+	it.each(["In Progress", "Done"])(
+		"refreshes readiness when moving a blocker to %s with a disconnected socket",
+		async (status) => {
+			const container = await renderApp("/board?lane=none");
+			const dataSocket = getAppDataWebSocket();
+			const [sourceTask, siblingTask] = tasks;
+			if (!sourceTask || !siblingTask) throw new Error("Expected blocker and dependent tasks");
+			const moved = { ...sourceTask, status };
+			const finish = new FetchOperation("disconnected status change", [
+				expectFetch("move", "/api/tasks/reorder", { manual: true }),
+				expectFetch("read readiness", "/api/search", { manual: true }),
+			]);
+			await dropTaskIntoStatus(container, sourceTask.id, "To Do", status, finish.startedSignals.get("move")?.promise);
+			await act(async () => dataSocket.disconnect());
+			await act(async () => {
+				finish.respond("move", json({ success: true, task: moved, changedTasks: [moved] }));
+				await finish.settle("move");
+				await finish.startedSignals.get("read readiness")?.promise;
+				const results = searchResults.map((result) => {
+					if (result.type !== "task") return result;
+					if (result.task.id === moved.id) return { ...result, task: { ...moved, isReady: false } };
+					if (result.task.id === siblingTask.id) {
+						return { ...result, task: { ...siblingTask, dependencies: [sourceTask.id], isReady: status === "Done" } };
+					}
+					return result;
+				});
+				finish.respond("read readiness", json(results));
+				await finish.settle("read readiness");
 			});
-			finish.respond("read readiness", json(results));
-			await finish.settle("read readiness");
-		});
-		finish.finish();
+			finish.finish();
 
-		const ready = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Ready");
-		if (!ready) throw new Error("Ready control missing");
-		await click(ready);
-		expect(Boolean(container.querySelector(`[aria-label="Open ${siblingTask.id}: ${siblingTask.title}"]`))).toBe(status === "Done");
-		expect(container.querySelector(`[aria-label^="Open ${sourceTask.id}:"]`)).toBeNull();
-	});
+			const ready = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Ready");
+			if (!ready) throw new Error("Ready control missing");
+			await click(ready);
+			expect(Boolean(container.querySelector(`[aria-label="Open ${siblingTask.id}: ${siblingTask.title}"]`))).toBe(
+				status === "Done",
+			);
+			expect(container.querySelector(`[aria-label^="Open ${sourceTask.id}:"]`)).toBeNull();
+		},
+	);
 
 	it("opens the task panel on the board and closes it with browser Back", async () => {
 		const container = await renderApp("/board");
@@ -1030,15 +1036,15 @@ describe("task detail routes", () => {
 		expect(tasksLink?.getAttribute("href")).toBe("/board");
 		expect(tasksLink?.getAttribute("aria-current")).toBe("page");
 
-		const title = Array.from(container.querySelectorAll("h4")).find((element) => element.textContent === tasks[0]?.title);
+		const title = Array.from(container.querySelectorAll("h4")).find(
+			(element) => element.textContent === tasks[0]?.title,
+		);
 		const card = title?.closest("[draggable='true']");
 		expect(card).toBeTruthy();
 		await click(card as HTMLElement, [expectFetch("opened task", "/api/task/BACK-101")]);
 
 		assertState(
-			() =>
-				hasTaskPanelUrl("/board", "BACK-101") &&
-				Boolean(taskPageOf(container)),
+			() => hasTaskPanelUrl("/board", "BACK-101") && Boolean(taskPageOf(container)),
 			"board with its task panel open",
 		);
 
@@ -1084,12 +1090,10 @@ describe("task detail routes", () => {
 
 		try {
 			const container = await renderApp("/board/BACK-201");
-			const link = taskPageOf(container)!.querySelector('a[aria-label="Open BACK-202: Graph follower"]');
+			const link = required(taskPageOf(container)).querySelector('a[aria-label="Open BACK-202: Graph follower"]');
 			expect(link).toBeTruthy();
 
-			const operation = new FetchOperation("graph link navigation", [
-				expectFetch("linked task", "/api/task/BACK-202"),
-			]);
+			const operation = new FetchOperation("graph link navigation", [expectFetch("linked task", "/api/task/BACK-202")]);
 			await act(async () => {
 				(link as HTMLElement).dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
 				await Promise.resolve();
@@ -1105,18 +1109,32 @@ describe("task detail routes", () => {
 			const detailFetches = operation.calls.filter((call) => call.url.startsWith("/api/task/"));
 			expect(detailFetches.map((call) => call.url)).toEqual(["/api/task/BACK-202"]);
 			const linked = () => container.querySelector<HTMLElement>("article[aria-label^='BACK-202:']");
-			const edit = Array.from(linked()!.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Edit")!;
+			const edit = required(
+				Array.from(required(linked()).querySelectorAll("button")).find(
+					(button) => button.textContent?.trim() === "Edit",
+				),
+			);
 			await click(edit);
-			const title = linked()!.querySelector<HTMLInputElement>("input[aria-label='Title']")!;
+			const title = required(required(linked()).querySelector<HTMLInputElement>("input[aria-label='Title']"));
 			await setInputValue(title, "Unsaved graph edit");
-			await click(Array.from(linked()!.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Expand")!);
+			await click(
+				required(
+					Array.from(required(linked()).querySelectorAll("button")).find(
+						(button) => button.textContent?.trim() === "Expand",
+					),
+				),
+			);
 			expect(window.location.pathname).toStartWith("/board/BACK-202/");
-			expect(linked()!.contains(title)).toBe(true);
-			await click(linked()!.querySelector<HTMLButtonElement>("button[aria-label='Collapse']")!);
-			const back = Array.from(linked()!.querySelectorAll("button")).find((button) => button.textContent?.includes("Back to BACK-201"))!;
+			expect(required(linked()).contains(title)).toBe(true);
+			await click(required(required(linked()).querySelector<HTMLButtonElement>("button[aria-label='Collapse']")));
+			const back = required(
+				Array.from(required(linked()).querySelectorAll("button")).find((button) =>
+					button.textContent?.includes("Back to BACK-201"),
+				),
+			);
 			window.confirm = () => false;
 			await click(back);
-			expect(linked()!.contains(title)).toBe(true);
+			expect(required(linked()).contains(title)).toBe(true);
 			window.confirm = () => true;
 			const returned = nextHistoryChange("/board/BACK-201");
 			await click(back);
@@ -1132,8 +1150,8 @@ describe("task detail routes", () => {
 	});
 
 	it("opens the searched task after expanding a reference, regardless of earlier panel history", async () => {
-		const first = tasks[0]!;
-		const second = tasks[1]!;
+		const first = required(tasks[0]);
+		const second = required(tasks[1]);
 		const originalFirst = first.dependencies;
 		const originalSecond = second.dependencies;
 		first.dependencies = [second.id];
@@ -1141,19 +1159,23 @@ describe("task detail routes", () => {
 		try {
 			const container = await renderApp("/tasks?task=BACK-101");
 			const openReference = async (id: string) => {
-				const link = taskPageOf(container)!.querySelector<HTMLAnchorElement>(`a[aria-label^="Open ${id}:"]`);
-				await click(link!, [expectFetch("opened reference", "/api/task/" + id)]);
+				const link = required(taskPageOf(container)).querySelector<HTMLAnchorElement>(`a[aria-label^="Open ${id}:"]`);
+				await click(required(link), [expectFetch("opened reference", "/api/task/" + id)]);
 			};
 			await openReference(second.id);
-			await click(expandTaskButton(container)!);
+			await click(required(expandTaskButton(container)));
 			await openReference("BACK-7");
-			const panel = container.querySelector("article[aria-label^='BACK-7:']")!;
+			const panel = required(container.querySelector("article[aria-label^='BACK-7:']"));
 			expect(panel.textContent).toContain("Back to BACK-001.02");
-			await click(Array.from(panel.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Expand")!);
+			await click(
+				required(
+					Array.from(panel.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Expand"),
+				),
+			);
 
 			const results = await searchFromSidebar(container, "Jira");
 			const jira = results.find((link) => link.textContent?.includes("Jira task"));
-			await click(jira!, [expectFetch("selected search result", "/api/task/JIRA-007")]);
+			await click(required(jira), [expectFetch("selected search result", "/api/task/JIRA-007")]);
 			expect(window.location.pathname).toStartWith("/tasks/JIRA-007/");
 			expect(taskPageOf(container)?.getAttribute("aria-label")).toContain("JIRA-007");
 			expect(container.querySelector("article[aria-label^='BACK-7:']")).toBeNull();
@@ -1187,40 +1209,32 @@ describe("task detail routes", () => {
 		);
 		const filteredSearch = window.location.search;
 
-		const title = Array.from(container.querySelectorAll("h4")).find((element) => element.textContent === tasks[0]?.title);
+		const title = Array.from(container.querySelectorAll("h4")).find(
+			(element) => element.textContent === tasks[0]?.title,
+		);
 		const card = title?.closest("[draggable='true']");
 		expect(card).toBeTruthy();
 		await click(card as HTMLElement, [expectFetch("opened task", "/api/task/BACK-101")]);
 
 		assertState(
-			() =>
-				hasTaskPanelUrl("/board", "BACK-101") &&
-				Boolean(taskPageOf(container)),
+			() => hasTaskPanelUrl("/board", "BACK-101") && Boolean(taskPageOf(container)),
 			"filtered board task route",
 		);
 		expect(new URLSearchParams(window.location.search).get("type")).toBe("Bug");
 
 		await travel("back");
-		assertState(
-			() => window.location.pathname === "/board" && taskPageOf(container) === null,
-			"filtered board Back",
-		);
+		assertState(() => window.location.pathname === "/board" && taskPageOf(container) === null, "filtered board Back");
 		expect(window.location.search).toBe(filteredSearch);
 
 		await travel("forward", [expectFetch("reopened task", "/api/task/BACK-101")]);
 		assertState(
-			() =>
-				hasTaskPanelUrl("/board", "BACK-101") &&
-				Boolean(taskPageOf(container)),
+			() => hasTaskPanelUrl("/board", "BACK-101") && Boolean(taskPageOf(container)),
 			"filtered board Forward",
 		);
 		expect(new URLSearchParams(window.location.search).get("type")).toBe("Bug");
 
 		await clickWithHistory(container.querySelector("button[aria-label='Close task']") as HTMLButtonElement);
-		assertState(
-			() => window.location.pathname === "/board" && taskPageOf(container) === null,
-			"filtered board close",
-		);
+		assertState(() => window.location.pathname === "/board" && taskPageOf(container) === null, "filtered board close");
 		expect(window.location.search).toBe(filteredSearch);
 	});
 
@@ -1257,10 +1271,10 @@ describe("task detail routes", () => {
 		);
 		await click(edit as HTMLButtonElement);
 		const titleField = () => taskPageOf(container)?.querySelector<HTMLInputElement>("input[aria-label='Title']");
-		const title = titleField()!;
+		const title = required(titleField());
 		await setInputValue(title, "Unsaved panel edit");
 		title.setSelectionRange(2, 6);
-		const body = title.closest("article")!.querySelector<HTMLElement>("[data-panel-scroll-body]")!;
+		const body = required(required(title.closest("article")).querySelector<HTMLElement>("[data-panel-scroll-body]"));
 		body.scrollTop = 137;
 		body.dispatchEvent(new window.Event("scroll"));
 
@@ -1281,10 +1295,10 @@ describe("task detail routes", () => {
 		};
 		expectSameEditor();
 
-		await click(container.querySelector<HTMLButtonElement>("button[aria-label='Collapse']")!);
+		await click(required(container.querySelector<HTMLButtonElement>("button[aria-label='Collapse']")));
 		expect(hasTaskPanelUrl("/tasks", "BACK-101")).toBe(true);
 		expectSameEditor();
-		await click(expandTaskButton(container)!);
+		await click(required(expandTaskButton(container)));
 
 		await clickWithHistory(container.querySelector("button[aria-label='Close task']") as HTMLButtonElement);
 		expect(prompts).toHaveLength(1);
@@ -1394,9 +1408,7 @@ describe("task detail routes", () => {
 		await click(resultLink as HTMLAnchorElement, [expectFetch("opened search result", "/api/task/BACK-101")]);
 
 		assertState(
-			() =>
-				hasTaskPanelUrl("/board", "BACK-101") &&
-				Boolean(taskPageOf(container)),
+			() => hasTaskPanelUrl("/board", "BACK-101") && Boolean(taskPageOf(container)),
 			"search result over the filtered board",
 		);
 		expect(searchDialog()).toBeNull();
@@ -1442,33 +1454,50 @@ describe("task detail routes", () => {
 	});
 
 	it("cancels only the promote form on Escape and returns to the answer", async () => {
-		const task = tasks[0]!;
-		task.questions = [{ index: 1, body: "Which **date**?", createdDate: "2026-03-01", answers: [{ body: "Today", createdDate: "2026-03-02" }, { body: "Use `UTC` tomorrow", createdDate: "2026-03-03" }] }];
+		const task = required(tasks[0]);
+		task.questions = [
+			{
+				index: 1,
+				body: "Which **date**?",
+				createdDate: "2026-03-01",
+				answers: [
+					{ body: "Today", createdDate: "2026-03-02" },
+					{ body: "Use `UTC` tomorrow", createdDate: "2026-03-03" },
+				],
+			},
+		];
 		try {
 			const container = await renderApp("/tasks?task=BACK-101");
-			const promote = () => Array.from(container.querySelectorAll("button")).find(button => button.textContent === "A2 · Promote to project decision");
+			const promote = () =>
+				Array.from(container.querySelectorAll("button")).find(
+					(button) => button.textContent === "A2 · Promote to project decision",
+				);
 			expect(container.querySelector("#q1 strong")?.textContent).toBe("date");
 			expect(container.querySelector("#q1 code")?.textContent).toBe("UTC");
 			expect(container.querySelector("#q1 textarea[aria-label='Answer Q1']")).toBeTruthy();
-			await click(promote()!);
-			expect(container.querySelector<HTMLTextAreaElement>("form[aria-label='Promote to project decision'] textarea")?.value).toBe("Use `UTC` tomorrow");
-			const title = container.querySelector<HTMLInputElement>("form[aria-label='Promote to project decision'] input")!;
+			await click(required(promote()));
+			expect(
+				container.querySelector<HTMLTextAreaElement>("form[aria-label='Promote to project decision'] textarea")?.value,
+			).toBe("Use `UTC` tomorrow");
+			const title = required(
+				container.querySelector<HTMLInputElement>("form[aria-label='Promote to project decision'] input"),
+			);
 			expect(document.activeElement).toBe(title);
 			await press(title, "Escape");
 			expect(title.isConnected).toBe(false);
 			expect(taskPageOf(container)).toBeTruthy();
-			expect(document.activeElement).toBe(promote()!);
+			expect(document.activeElement).toBe(required(promote()));
 		} finally {
 			delete task.questions;
 		}
 	});
 
 	it("keeps a typed answer on Escape until the answer is empty", async () => {
-		const task = tasks[0]!;
+		const task = required(tasks[0]);
 		task.questions = [{ index: 1, body: "Which date?", createdDate: "2026-03-01", answers: [] }];
 		try {
 			const container = await renderApp("/tasks?task=BACK-101");
-			const answer = container.querySelector<HTMLTextAreaElement>("textarea[aria-label='Answer Q1']")!;
+			const answer = required(container.querySelector<HTMLTextAreaElement>("textarea[aria-label='Answer Q1']"));
 			await act(async () => setNativeInputValue(answer, "Today"));
 			await press(answer, "Escape");
 			expect(answer.isConnected).toBe(true);
@@ -1489,17 +1518,26 @@ describe("task detail routes", () => {
 		task.questions = [question];
 		try {
 			const container = await renderApp("/tasks?needsFeedback=true");
-			const opener = Array.from(container.querySelectorAll("a")).find(link => link.textContent === task.title);
+			const opener = Array.from(container.querySelectorAll("a")).find((link) => link.textContent === task.title);
 			if (!opener) throw new Error("Missing feedback task link");
 			const page = opener.closest("main");
 			opener.focus();
 			await click(opener, [expectFetch("opened task", "/api/task/BACK-101")]);
 			expect(document.activeElement?.id).toBe("q1");
 			// Beside its title the open task shows the open-questions mark as a button named in the wording of rows and cards.
-			const buttonNames = Array.from(taskPageOf(container)?.querySelectorAll("button") ?? [], (button) => button.textContent);
+			const buttonNames = Array.from(
+				taskPageOf(container)?.querySelectorAll("button") ?? [],
+				(button) => button.textContent,
+			);
 			expect(buttonNames).toContain("1 open question");
-			searchResults[0] = { type: "task", task: { ...task, questions: [{ ...question, answers: [{ body: "Today", createdDate: "2026-03-02" }] }] }, score: 1 };
-			await runOperation("refreshed feedback", [expectFetch("search", "/api/search")], () => getAppDataWebSocket().deliver("tasks-updated"));
+			searchResults[0] = {
+				type: "task",
+				task: { ...task, questions: [{ ...question, answers: [{ body: "Today", createdDate: "2026-03-02" }] }] },
+				score: 1,
+			};
+			await runOperation("refreshed feedback", [expectFetch("search", "/api/search")], () =>
+				getAppDataWebSocket().deliver("tasks-updated"),
+			);
 			expect(opener.isConnected).toBe(false);
 			await travel("back");
 			expect(window.location.search).toBe("?needsFeedback=true");
@@ -1552,9 +1590,7 @@ describe("task detail routes", () => {
 		await click(title as HTMLAnchorElement, [expectFetch("opened task", "/api/task/BACK-101")]);
 
 		assertState(
-			() =>
-				hasTaskPanelUrl("/tasks", "BACK-101") &&
-				taskPageOf(container) !== null,
+			() => hasTaskPanelUrl("/tasks", "BACK-101") && taskPageOf(container) !== null,
 			"stable task route and task page",
 		);
 		const taskPage = taskPageOf(container);
@@ -1583,9 +1619,7 @@ describe("task detail routes", () => {
 
 		await travel("forward", [expectFetch("reopened task", "/api/task/BACK-101")]);
 		assertState(
-			() =>
-				hasTaskPanelUrl("/tasks", "BACK-101") &&
-				taskPageOf(container) !== null,
+			() => hasTaskPanelUrl("/tasks", "BACK-101") && taskPageOf(container) !== null,
 			"Forward to reopen the task page",
 		);
 		expect(ownerDocument.activeElement).toBe(taskPageOf(container));
@@ -1623,10 +1657,7 @@ describe("task detail routes", () => {
 			expect(title).toBeTruthy();
 			(title as HTMLAnchorElement).focus();
 			await click(title as HTMLAnchorElement, [expectFetch("opened parent", "/api/task/BACK-301")]);
-			assertState(
-				() => hasTaskPanelUrl("/tasks", "BACK-301") && taskPageOf(container) !== null,
-				"parent task page",
-			);
+			assertState(() => hasTaskPanelUrl("/tasks", "BACK-301") && taskPageOf(container) !== null, "parent task page");
 
 			const page = taskPageOf(container) as HTMLElement;
 			const subtaskTitle = page.querySelector("a[aria-label='Open BACK-301.1: Tree child']");
@@ -1692,9 +1723,7 @@ describe("task detail routes", () => {
 
 			await travel("back", [expectFetch("restored routed task", "/api/task/BACK-101")]);
 			assertState(
-				() =>
-					window.location.pathname === "/tasks/BACK-101/original" &&
-					Boolean(taskPageOf(container)),
+				() => window.location.pathname === "/tasks/BACK-101/original" && Boolean(taskPageOf(container)),
 				"Back to the previous routed task page",
 			);
 			expect(taskPageOf(container)?.getAttribute("aria-label")).toContain(tasks[0]?.title ?? "");
@@ -1720,9 +1749,7 @@ describe("task detail routes", () => {
 		const container = await renderApp("/tasks");
 		assertState(() => container.textContent?.includes("Jira task") ?? false, "cross-prefix task list");
 
-		const title = Array.from(container.querySelectorAll("a")).find(
-			(element) => element.textContent === "Jira task",
-		);
+		const title = Array.from(container.querySelectorAll("a")).find((element) => element.textContent === "Jira task");
 		expect(title).toBeTruthy();
 		await click(title as HTMLAnchorElement, [expectFetch("opened Jira task", "/api/task/JIRA-007")]);
 
@@ -1794,7 +1821,9 @@ describe("task detail routes", () => {
 			);
 			expect(showAll).toBeTruthy();
 			await click(showAll as HTMLButtonElement);
-			const row = Array.from(container.querySelectorAll("a")).find((link) => link.textContent?.includes("Filler task 14"));
+			const row = Array.from(container.querySelectorAll("a")).find((link) =>
+				link.textContent?.includes("Filler task 14"),
+			);
 			expect(row).toBeTruthy();
 			(row as HTMLAnchorElement).focus();
 
@@ -1806,9 +1835,9 @@ describe("task detail routes", () => {
 			);
 			expect(search.isConnected).toBe(true);
 			expect(search.closest("[inert]")).toBeTruthy();
-			const breadcrumb = Array.from(container.querySelectorAll<HTMLAnchorElement>("nav[aria-label='Breadcrumb'] a")).find(
-				(link) => link.textContent === "Milestones",
-			);
+			const breadcrumb = Array.from(
+				container.querySelectorAll<HTMLAnchorElement>("nav[aria-label='Breadcrumb'] a"),
+			).find((link) => link.textContent === "Milestones");
 			expect(breadcrumb?.getAttribute("href")).toBe("/milestones?search=Filler");
 
 			const returnedToMilestones = nextHistoryChange("/milestones");
@@ -1848,12 +1877,7 @@ describe("task detail routes", () => {
 		);
 		expect(title).toBeTruthy();
 		await click(title as HTMLAnchorElement, [expectFetch("opened task", "/api/task/BACK-101")]);
-		assertState(
-			() =>
-				hasTaskPanelUrl("/tasks", "BACK-101") &&
-				Boolean(taskPageOf(container)),
-			"routed task page",
-		);
+		assertState(() => hasTaskPanelUrl("/tasks", "BACK-101") && Boolean(taskPageOf(container)), "routed task page");
 
 		await click(container.querySelector("button[aria-label='More actions']") as HTMLButtonElement);
 		const archiveItem = Array.from(container.querySelectorAll("[role='menuitem']")).find(
@@ -1864,10 +1888,7 @@ describe("task detail routes", () => {
 			expectFetch("archive response", "/api/tasks/BACK-101/archive", { settleOn: "response" }),
 			expectFetch("archive refresh", "/api/search"),
 		]);
-		assertState(
-			() => window.location.pathname === "/tasks" && taskPageOf(container) === null,
-			"single archive close",
-		);
+		assertState(() => window.location.pathname === "/tasks" && taskPageOf(container) === null, "single archive close");
 		expect(window.location.pathname).toBe("/tasks");
 	});
 
@@ -1882,10 +1903,12 @@ describe("task detail routes", () => {
 	});
 
 	it.each(["search", "dependency"])("keeps edits made through %s when an earlier archive finishes", async (entry) => {
-		const first = tasks[0]!;
+		const first = required(tasks[0]);
 		const formerDependencies = first.dependencies;
 		first.dependencies = ["BACK-001.02"];
-		const container = await renderApp("/tasks/BACK-101").finally(() => { first.dependencies = formerDependencies; });
+		const container = await renderApp("/tasks/BACK-101").finally(() => {
+			first.dependencies = formerDependencies;
+		});
 		await click(container.querySelector("button[aria-label='More actions']") as HTMLButtonElement);
 		const archiveItem = Array.from(container.querySelectorAll("[role='menuitem']")).find(
 			(element) => element.textContent === "Archive",
@@ -1896,13 +1919,16 @@ describe("task detail routes", () => {
 		await click(archiveItem as HTMLButtonElement);
 		archive.finish();
 
-		const result = entry === "dependency"
-			? taskPageOf(container)?.querySelector("a[aria-label^='Open BACK-001.02:']")
-			: (await searchFromSidebar(container, "Padded")).find((link) => link.textContent?.includes("Padded subtask"));
-		await click(result!, [expectFetch("second task", "/api/task/BACK-001.02")]);
+		const result =
+			entry === "dependency"
+				? taskPageOf(container)?.querySelector("a[aria-label^='Open BACK-001.02:']")
+				: (await searchFromSidebar(container, "Padded")).find((link) => link.textContent?.includes("Padded subtask"));
+		await click(required(result), [expectFetch("second task", "/api/task/BACK-001.02")]);
 		const secondPage = () => container.querySelector("article[aria-label^='BACK-001.02:']");
-		const edit = Array.from(secondPage()!.querySelectorAll("button")).find((button) => button.textContent === "Edit");
-		await click(edit!);
+		const edit = Array.from(required(secondPage()).querySelectorAll("button")).find(
+			(button) => button.textContent === "Edit",
+		);
+		await click(required(edit));
 		const titleField = () => secondPage()?.querySelector<HTMLInputElement>("input[placeholder='Enter task title']");
 		await setInputValue(titleField() as HTMLInputElement, "Unsaved title");
 
@@ -1950,10 +1976,7 @@ describe("task detail routes", () => {
 		// The newer route came from outside the app (no history state of its own), so closing its task leaves it for the
 		// Tasks page beneath rather than going back.
 		await click(container.querySelector("button[aria-label='Close task']") as HTMLButtonElement);
-		assertState(
-			() => window.location.pathname === "/tasks" && taskPageOf(container) === null,
-			"race winner close",
-		);
+		assertState(() => window.location.pathname === "/tasks" && taskPageOf(container) === null, "race winner close");
 	});
 
 	it("keeps the page on screen while a task linked from it loads", async () => {
@@ -1985,7 +2008,10 @@ describe("task detail routes", () => {
 	it("names the project first in the breadcrumb and leads back to the filtered Tasks page", async () => {
 		const container = await renderApp("/tasks/BACK-101/fix-labels-caf-docs?status=To%20Do");
 		const breadcrumb = container.querySelector("nav[aria-label='Breadcrumb']");
-		const entries = Array.from(breadcrumb?.querySelectorAll("li:not([aria-hidden])") ?? [], (entry) => entry.textContent);
+		const entries = Array.from(
+			breadcrumb?.querySelectorAll("li:not([aria-hidden])") ?? [],
+			(entry) => entry.textContent,
+		);
 		expect(entries).toEqual(["Route QA", "Tasks", "BACK-101"]);
 		const [project, tasksPage] = Array.from(breadcrumb?.querySelectorAll<HTMLAnchorElement>("a") ?? []);
 		// The project's name leads to its start page; the page beneath the task keeps its filters.
@@ -2060,10 +2086,7 @@ describe("task detail routes", () => {
 		const closeButton = container.querySelector("button[aria-label='Close task']");
 		expect(closeButton).toBeTruthy();
 		await click(closeButton as HTMLButtonElement);
-		assertState(
-			() => window.location.pathname === "/board" && taskPageOf(container) === null,
-			"direct route close",
-		);
+		assertState(() => window.location.pathname === "/board" && taskPageOf(container) === null, "direct route close");
 	});
 
 	it("returns a malformed legacy route to the list with a focused human-readable error", async () => {

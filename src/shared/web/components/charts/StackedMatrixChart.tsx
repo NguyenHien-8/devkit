@@ -32,11 +32,7 @@ export function StackedMatrixChart({ rows, legend, emptyLabel }: StackedMatrixCh
 				<div className="flex flex-wrap items-center gap-4">
 					{legend?.map((item) => (
 						<span key={item.key} className="inline-flex items-center gap-1.5">
-							<i
-								aria-hidden="true"
-								className="size-2.5 rounded-[2px]"
-								style={{ backgroundColor: item.color }}
-							/>
+							<i aria-hidden="true" className="size-2.5 rounded-[2px]" style={{ backgroundColor: item.color }} />
 							<span>{item.label}</span>
 						</span>
 					))}
@@ -51,7 +47,7 @@ export function StackedMatrixChart({ rows, legend, emptyLabel }: StackedMatrixCh
 				</button>
 			</div>
 
-			<ul role="list" className="divide-y divide-line-soft">
+			<ul className="divide-y divide-line-soft">
 				{rows.map((row) => {
 					const widthPct = row.total > 0 ? Number(((row.total / maxTotal) * 100).toFixed(2)) : 0;
 					const labelBody = (

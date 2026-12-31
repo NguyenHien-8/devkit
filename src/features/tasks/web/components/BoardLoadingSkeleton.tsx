@@ -18,8 +18,11 @@ export function BoardLoadingSkeleton({ columnCount }: BoardLoadingSkeletonProps)
 		<div className="relative" role="status" aria-label={t("tasks.loadingTasks")}>
 			<div className="overflow-x-auto pb-2" aria-hidden="true">
 				<div className="flex w-full flex-row flex-nowrap gap-3">
-					{Array.from({ length: columns }, (_, column) => (
-						<div key={column} className="min-w-[16rem] flex-1 rounded-panel border border-line-soft bg-surface-2/70 p-2.5">
+					{Array.from({ length: columns }, (_, slot) => slot).map((column) => (
+						<div
+							key={column}
+							className="min-w-[16rem] flex-1 rounded-panel border border-line-soft bg-surface-2/70 p-2.5"
+						>
 							{/* min-h-24 is the floor every real column has (BoardColumnFrame), so the board
 							    only ever grows from here - it never contracts, even on empty projects. */}
 							<div className="min-h-24 pt-1">

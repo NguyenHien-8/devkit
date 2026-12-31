@@ -9,6 +9,7 @@ import TaskDetails from "../../src/features/tasks/web/components/TaskDetails";
 import { TaskIdIndexProvider } from "../../src/features/tasks/web/contexts/TaskIdIndexContext.tsx";
 import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext";
 import { findCombobox, selectComboboxOption, setNativeInputValue } from "../support/react-dom-input.ts";
+import { required } from "../support/required.ts";
 
 let activeRoot: Root | null = null;
 let activeDom: JSDOM | null = null;
@@ -140,7 +141,8 @@ const mountCreatePanel = (onClose: () => void) => renderTask(undefined, { onClos
 
 const headerButtons = (container: HTMLElement) =>
 	Array.from(container.querySelectorAll<HTMLButtonElement>("article > header button"));
-const cancelButton = (container: HTMLElement) => headerButtons(container).find((button) => button.textContent === "Cancel")!;
+const cancelButton = (container: HTMLElement) =>
+	required(headerButtons(container).find((button) => button.textContent === "Cancel"));
 
 const click = async (element: Element): Promise<MouseEvent> => {
 	const event = new window.MouseEvent("click", { bubbles: true, cancelable: true });
@@ -228,17 +230,17 @@ afterEach(() => {
 
 it("queues rapid Markdown checks and sends the acknowledged revision for the next box", async () => {
 	const source = "- [ ] One\n- [ ] Two";
-	const container = await renderTask({...task,description:source},{revision:"first"});
+	const container = await renderTask({ ...task, description: source }, { revision: "first" });
 	const boxes = container.querySelectorAll<HTMLInputElement>("input[data-checkbox-index]");
 	expect(boxes).toHaveLength(2);
 	const originalFetch = globalThis.fetch;
-	const requests:unknown[]=[];
+	const requests: unknown[] = [];
 	const first = Promise.withResolvers<Response>();
 	globalThis.fetch = (async (url, options) => {
 		expect(String(url)).toContain("/tasks/BACK-1/toggle-checkbox");
 		requests.push(JSON.parse(String(options?.body)));
-		if(requests.length===1) return first.promise;
-		return Response.json({...task,description:"- [x] One\n- [x] Two",revision:"third"});
+		if (requests.length === 1) return first.promise;
+		return Response.json({ ...task, description: "- [x] One\n- [x] Two", revision: "third" });
 	}) as typeof fetch;
 	try {
 		await act(async () => {
@@ -247,16 +249,16 @@ it("queues rapid Markdown checks and sends the acknowledged revision for the nex
 		});
 		expect(requests).toHaveLength(1);
 		await act(async () => {
-			first.resolve(Response.json({...task,description:"- [x] One\n- [ ] Two",revision:"second"}));
+			first.resolve(Response.json({ ...task, description: "- [x] One\n- [ ] Two", revision: "second" }));
 			await Bun.sleep(0);
 		});
 		expect(requests).toEqual([
-			{field:"description",index:0,checked:true,expectedRevision:"first"},
-			{field:"description",index:1,checked:true,expectedRevision:"second"},
+			{ field: "description", index: 0, checked: true, expectedRevision: "first" },
+			{ field: "description", index: 1, checked: true, expectedRevision: "second" },
 		]);
 		expect(container.querySelectorAll("input[data-checkbox-index]:checked")).toHaveLength(2);
 	} finally {
-		globalThis.fetch=originalFetch;
+		globalThis.fetch = originalFetch;
 	}
 });
 
@@ -296,8 +298,8 @@ it("asks before creating a finished task with unchecked Definition of Done defau
 			created.push(input);
 		},
 	});
-	const title = container.querySelector<HTMLInputElement>("input[aria-label='Title']")!;
-	const create = headerButtons(container).find((button) => button.textContent === "Create")!;
+	const title = required(container.querySelector<HTMLInputElement>("input[aria-label='Title']"));
+	const create = required(headerButtons(container).find((button) => button.textContent === "Create"));
 	await typeInto(title, "Release");
 	await selectComboboxOption(findCombobox(container, "Task status"), "Done");
 
@@ -321,10 +323,7 @@ it("restores the current assignee when cancelled and confirms only the reviewed 
 		const request = JSON.parse(String(options?.body));
 		requests.push(request);
 		if (request.takeOver === "holder") return Response.json({ ...task, revision: "saved" });
-		return Response.json(
-			{ code: "TASK_ASSIGNED", revision: "holder", error: "Remove @alex?" },
-			{ status: 409 },
-		);
+		return Response.json({ code: "TASK_ASSIGNED", revision: "holder", error: "Remove @alex?" }, { status: 409 });
 	}) as typeof fetch;
 	try {
 		const prompts = declineOnConfirm();
@@ -374,7 +373,7 @@ describe("Task details navigation with unsaved edits", () => {
 
 	it("guards comment drafts in preview, on Cancel and on Escape", async () => {
 		const container = await mountPage();
-		const comment = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Comment"]')!;
+		const comment = required(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Comment"]'));
 		await typeInto(comment, "Keep this draft");
 		const prompts = declineOnConfirm();
 		expect((await click(findChipLink(container))).defaultPrevented).toBe(true);
@@ -388,15 +387,20 @@ describe("Task details navigation with unsaved edits", () => {
 	it("keeps a rejected comment beside its error and saves a correction once with the task", async () => {
 		const container = await mountPage();
 		await startEditingWithUnsavedChanges(container);
-		const comment = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Comment"]')!;
-		const author = container.querySelector<HTMLInputElement>('input[aria-label="Comment author"]')!;
-		const button = (name: string) => Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === name)!;
+		const comment = required(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Comment"]'));
+		const author = required(container.querySelector<HTMLInputElement>('input[aria-label="Comment author"]'));
+		const button = (name: string) =>
+			required(Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === name));
 		const originalFetch = globalThis.fetch;
 		const writes: unknown[] = [];
 		globalThis.fetch = (async (_input, options) => {
 			const update = JSON.parse(String(options?.body));
 			writes.push(update);
-			return Response.json({ ...task, title: update.title, comments: [{ index: 1, body: "Corrected", author: "Alex" }] });
+			return Response.json({
+				...task,
+				title: update.title,
+				comments: [{ index: 1, body: "Corrected", author: "Alex" }],
+			});
 		}) as typeof fetch;
 		try {
 			await typeInto(author, "Alex");
@@ -409,9 +413,13 @@ describe("Task details navigation with unsaved edits", () => {
 			}
 			await typeInto(comment, "Corrected");
 			await click(button("Save"));
-			expect(writes).toEqual([expect.objectContaining({
-				title: task.title + " with unsaved work", commentsAppend: ["Corrected"], author: "Alex",
-			})]);
+			expect(writes).toEqual([
+				expect.objectContaining({
+					title: task.title + " with unsaved work",
+					commentsAppend: ["Corrected"],
+					author: "Alex",
+				}),
+			]);
 			expect(comment.value).toBe("");
 			expect(container.querySelector("article")?.textContent).toContain("Corrected");
 		} finally {
@@ -452,7 +460,7 @@ describe("Task details navigation with unsaved edits", () => {
 		const editor = container.querySelector("[role='textbox'][aria-label='Description']");
 		const bold = container.querySelector("button[aria-label='Bold']");
 		expect(bold).toBeTruthy();
-		await click(bold!);
+		await click(required(bold));
 		expect(document.activeElement).toBe(editor);
 		expect(editor?.textContent).toMatch(/^\*\*.+\*\*$/);
 	});
@@ -461,16 +469,16 @@ describe("Task details navigation with unsaved edits", () => {
 		const pending = Promise.withResolvers<void>();
 		let closes = 0;
 		const container = await renderTask(undefined, { onClose: () => (closes += 1), onSubmit: () => pending.promise });
-		const title = container.querySelector<HTMLInputElement>("input[aria-label='Title']")!;
+		const title = required(container.querySelector<HTMLInputElement>("input[aria-label='Title']"));
 		const buttons = headerButtons(container);
-		const create = buttons.find((button) => button.textContent === "Create")!;
+		const create = required(buttons.find((button) => button.textContent === "Create"));
 		expect(create.disabled).toBe(true);
 		await typeInto(title, "Review keyboard focus");
 		await click(create);
-		expect(buttons.find((button) => button.textContent === "Expand")!.disabled).toBe(true);
+		expect(required(buttons.find((button) => button.textContent === "Expand")).disabled).toBe(true);
 		expect(cancelButton(container).disabled).toBe(true);
 		await pressKey(title, "Escape");
-		await click(container.querySelector("article")!.previousElementSibling!);
+		await click(required(required(container.querySelector("article")).previousElementSibling));
 		expect(closes).toBe(0);
 
 		await act(async () => pending.resolve());
@@ -483,9 +491,9 @@ describe("Task details navigation with unsaved edits", () => {
 		const status = findCombobox(container, "Task status");
 		await selectComboboxOption(status, "In Progress");
 		const prompts = declineOnConfirm();
-		container.querySelector<HTMLInputElement>("input[aria-label='Title']")!.focus();
+		required(container.querySelector<HTMLInputElement>("input[aria-label='Title']")).focus();
 		await click(status);
-		await pressKey(document.activeElement!, "Escape");
+		await pressKey(required(document.activeElement), "Escape");
 		expect(status.getAttribute("aria-expanded")).toBe("false");
 		expect(prompts).toHaveLength(0);
 		expect(closes).toBe(0);
@@ -501,7 +509,7 @@ describe("Task details navigation with unsaved edits", () => {
 	it("dismisses dependency suggestions before the create panel", async () => {
 		let closes = 0;
 		const container = await mountCreatePanel(() => (closes += 1));
-		const search = container.querySelector<HTMLTextAreaElement>("textarea[aria-label='Add a dependency']")!;
+		const search = required(container.querySelector<HTMLTextAreaElement>("textarea[aria-label='Add a dependency']"));
 		await typeInto(search, dependency.id);
 		expect(container.textContent).toContain(dependency.title);
 		await pressKey(search, "Escape");
@@ -514,7 +522,9 @@ describe("Task details navigation with unsaved edits", () => {
 	it("asks before discarding an unfinished checklist entry, until the user clears it", async () => {
 		let closes = 0;
 		const container = await mountCreatePanel(() => (closes += 1));
-		const entry = container.querySelector<HTMLTextAreaElement>("textarea[aria-label='New Acceptance Criteria item']")!;
+		const entry = required(
+			container.querySelector<HTMLTextAreaElement>("textarea[aria-label='New Acceptance Criteria item']"),
+		);
 		const cancel = cancelButton(container);
 		const prompts = declineOnConfirm();
 		await typeInto(entry, "Keyboard focus returns");
@@ -531,7 +541,9 @@ describe("Task details navigation with unsaved edits", () => {
 	it("adds a typed acceptance criterion on Enter and keeps the entry ready for the next one", async () => {
 		let closes = 0;
 		const container = await mountCreatePanel(() => (closes += 1));
-		const entry = container.querySelector<HTMLTextAreaElement>("textarea[aria-label='New Acceptance Criteria item']")!;
+		const entry = required(
+			container.querySelector<HTMLTextAreaElement>("textarea[aria-label='New Acceptance Criteria item']"),
+		);
 		const criteria = () =>
 			Array.from(container.querySelectorAll<HTMLTextAreaElement>("textarea[aria-label^='Acceptance Criteria item']"));
 		const prompts = declineOnConfirm();
@@ -556,11 +568,11 @@ describe("Task details navigation with unsaved edits", () => {
 
 	it.each(["Acceptance Criteria", "Definition of Done"])("rejects line breaks typed or pasted in %s", async (label) => {
 		const container = await mountCreatePanel(() => {});
-		const entry = container.querySelector<HTMLTextAreaElement>(`textarea[aria-label='New ${label} item']`)!;
+		const entry = required(container.querySelector<HTMLTextAreaElement>(`textarea[aria-label='New ${label} item']`));
 		const alert = () => container.querySelector("[role='alert']");
 		await typeInto(entry, "Keyboard focus returns");
 		await pressKey(entry, "Enter");
-		const criterion = container.querySelector<HTMLTextAreaElement>(`textarea[aria-label='${label} item 1']`)!;
+		const criterion = required(container.querySelector<HTMLTextAreaElement>(`textarea[aria-label='${label} item 1']`));
 
 		const enter = await pressKey(criterion, "Enter");
 		expect(enter.defaultPrevented).toBe(true);
@@ -594,7 +606,7 @@ describe("Task details navigation with unsaved edits", () => {
 		const cancel = cancelButton(container);
 		await click(cancel);
 		await pressKey(cancel, "Escape");
-		await click(container.querySelector("article")!.previousElementSibling!);
+		await click(required(required(container.querySelector("article")).previousElementSibling));
 		expect(prompts).toHaveLength(4);
 		expect(closes).toBe(0);
 		window.confirm = () => true;

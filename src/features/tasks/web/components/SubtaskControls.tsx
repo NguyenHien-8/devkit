@@ -1,8 +1,8 @@
-import { ChevronDownIcon } from "../../../../shared/web/components/ui/icons.tsx";
 import type { MouseEvent } from "react";
-import type { Task } from "../../types/tasks.ts";
-import type { SubtaskProgress } from "../../domain/task-subtasks.ts";
+import { ChevronDownIcon } from "../../../../shared/web/components/ui/icons.tsx";
 import { type TranslateFn, type TranslatePluralFn, useI18n } from "../../../../shared/web/contexts/I18nContext";
+import type { SubtaskProgress } from "../../domain/task-subtasks.ts";
+import type { Task } from "../../types/tasks.ts";
 import TaskLink from "./TaskLink";
 
 /**
@@ -167,7 +167,7 @@ export function SubtaskRails({ count }: { count: number }) {
 	if (count === 0) return null;
 	return (
 		<span aria-hidden="true" className="flex shrink-0">
-			{Array.from({ length: count }, (_, level) => (
+			{Array.from({ length: count }, (_, slot) => slot).map((level) => (
 				<span key={level} className="ml-1.5 w-2 border-l border-line" />
 			))}
 		</span>

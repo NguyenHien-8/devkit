@@ -9,12 +9,12 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { type BrowserSnapshot } from "../../../export/web/lib/browser-snapshot";
+import { useBrowserConnection } from "../../../../app/web/hooks/useBrowserConnection";
 import type { WorkspaceProject } from "../../../../infrastructure/storage/workspace";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import type { BrowserSnapshot } from "../../../export/web/lib/browser-snapshot";
 import { findProjectByLinkName } from "../../../records/domain/record-reference";
 import { fetchBrowserWorkspace } from "../lib/workspace";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { useBrowserConnection } from "../../../../app/web/hooks/useBrowserConnection";
 import {
 	labelWorkspaceProjects,
 	readWorkspaceProject,
@@ -37,6 +37,11 @@ interface WorkspaceState {
 }
 const WorkspaceContext = createContext<WorkspaceState | null>(null);
 export const useWorkspace = () => useContext(WorkspaceContext);
+export function useRequiredWorkspace() {
+	const workspace = useWorkspace();
+	if (!workspace) throw new Error("Workspace view requires a workspace provider");
+	return workspace;
+}
 
 /** The Overview router serves every checkout, so links in its task editor include the owning project explicitly.
  * A project page's router already supplies that prefix through its basename. */
@@ -114,7 +119,12 @@ function ProjectSubscription({
 			refresh();
 		},
 	});
+	const projectRequest = useMemo(
+		() => ({ project, mode, revision, externalRevision }),
+		[project, mode, revision, externalRevision],
+	);
 	useEffect(() => {
+		const { project, mode } = projectRequest;
 		let current = true;
 		readWorkspaceProject(project, mode).then(
 			(view) => {
@@ -127,7 +137,7 @@ function ProjectSubscription({
 		return () => {
 			current = false;
 		};
-	}, [project, mode, publish, revision, externalRevision]);
+	}, [publish, projectRequest]);
 	return null;
 }
 

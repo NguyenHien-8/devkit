@@ -1,36 +1,36 @@
-import { countWaiting } from "../../../overview/domain/overview.ts";
 import { type ReactNode, useState } from "react";
-import type { WorkspaceOverviewTask } from "../../services/workspace";
+import { APP_PAGES } from "../../../../app/web/lib/app-pages";
+import { ProjectMark, TaskPrefix } from "../../../../shared/web/components/ProjectMark";
+import { Collapsible } from "../../../../shared/web/components/ui";
+import { type TranslateFn, type TranslatePluralFn, useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { createRecordUrlPath } from "../../../../shared/web/utils/urlHelpers";
 import type { Decision } from "../../../decisions/types/decisions.ts";
+import DecisionReviewDrawer from "../../../decisions/web/components/DecisionReviewDrawer";
+import { countWaiting } from "../../../overview/domain/overview.ts";
+import DomainRollupCard from "../../../overview/web/components/DomainRollupCard";
+import {
+	BranchIndicator,
+	CompletedTaskRow,
+	DraftsToggleBar,
+	OverviewTaskColumn,
+	reviewOnClick,
+	StatusCounts,
+	useOverviewDraftsCollapsed,
+	WaitingCells,
+} from "../../../overview/web/components/OverviewPrimitives";
+import { OpenQuestionsIcon } from "../../../tasks/web/components/OpenQuestionsMark";
+import TaskLink from "../../../tasks/web/components/TaskLink";
+import { readRememberedTaskLayout, TASK_LAYOUT_PATHS } from "../../../tasks/web/lib/task-view";
 import {
 	countLeafReposInSubtree,
 	directChildrenOfScope,
 	isLeafOrRecordProject,
 	relativeLineageLabel,
 } from "../../domain/subproject-tree";
-import { type TranslateFn, type TranslatePluralFn, useI18n } from "../../../../shared/web/contexts/I18nContext";
+import type { WorkspaceOverviewTask } from "../../services/workspace";
 import { useWorkspace } from "../contexts/WorkspaceContext";
-import { APP_PAGES } from "../../../../app/web/lib/app-pages";
-import { readRememberedTaskLayout, TASK_LAYOUT_PATHS } from "../../../tasks/web/lib/task-view";
 import { projectPageBase } from "../lib/workspace";
 import type { WorkspaceProjectView } from "../lib/workspace-overview";
-import { createRecordUrlPath } from "../../../../shared/web/utils/urlHelpers";
-import DecisionReviewDrawer from "../../../decisions/web/components/DecisionReviewDrawer";
-import DomainRollupCard from "../../../overview/web/components/DomainRollupCard";
-import { OpenQuestionsIcon } from "../../../tasks/web/components/OpenQuestionsMark";
-import {
-	BranchIndicator,
-	CompletedTaskRow,
-	DraftsToggleBar,
-	OverviewTaskColumn,
-	StatusCounts,
-	useOverviewDraftsCollapsed,
-	WaitingCells,
-	reviewOnClick,
-} from "../../../overview/web/components/OverviewPrimitives";
-import { ProjectMark, TaskPrefix } from "../../../../shared/web/components/ProjectMark";
-import TaskLink from "../../../tasks/web/components/TaskLink";
-import { Collapsible } from "../../../../shared/web/components/ui";
 
 function ProjectCard({ project }: { project: WorkspaceProjectView }) {
 	const { t } = useI18n();
@@ -38,7 +38,9 @@ function ProjectCard({ project }: { project: WorkspaceProjectView }) {
 	const name = project.name ?? project.id;
 	const projectBase = projectPageBase(project.id);
 	const tasksHref = projectBase + TASK_LAYOUT_PATHS[readRememberedTaskLayout(projectBase)];
-	const displayPath = project.sourceRoot ? `${project.sourceRoot}${project.sourceUnavailable ? " (offline)" : ""}` : project.relativePath ?? project.path;
+	const displayPath = project.sourceRoot
+		? `${project.sourceRoot}${project.sourceUnavailable ? " (offline)" : ""}`
+		: (project.relativePath ?? project.path);
 	const title = (
 		<>
 			<ProjectMark id={project.id} />
@@ -52,10 +54,7 @@ function ProjectCard({ project }: { project: WorkspaceProjectView }) {
 					{project.error ? (
 						<span className="flex items-center gap-1.5">{title}</span>
 					) : (
-						<a
-							className="flex items-center gap-1.5 rounded-control hover:underline focus-ring"
-							href={projectBase}
-						>
+						<a className="flex items-center gap-1.5 rounded-control hover:underline focus-ring" href={projectBase}>
 							{title}
 						</a>
 					)}
@@ -145,7 +144,12 @@ function buildWaitingRowsForProject(
 	const decisions = overview.proposed.map((decision) => {
 		const href = base + createRecordUrlPath(APP_PAGES.decisions.path, decision);
 		return (
-			<a key={href} className="overview-waiting focus-ring" href={href} onClick={reviewOnClick(() => onReviewDecision(decision, project))}>
+			<a
+				key={href}
+				className="overview-waiting focus-ring"
+				href={href}
+				onClick={reviewOnClick(() => onReviewDecision(decision, project))}
+			>
 				<WaitingCells
 					mark={<span aria-label={t("overview.proposedDecision")} role="img" className="overview-decision" />}
 					id={decision.id}
@@ -206,10 +210,11 @@ function collectWorkspaceRecentlyCompleted(
 			const attribution = relativeLineageLabel(project, scopeId, byId);
 			return completed.map((task) => ({ task, project, attribution }));
 		})
-		.toSorted((a, b) =>
-			(b.task.updatedDate ?? b.task.createdDate).localeCompare(a.task.updatedDate ?? a.task.createdDate) ||
-			a.project.id.localeCompare(b.project.id) ||
-			b.task.id.localeCompare(a.task.id),
+		.toSorted(
+			(a, b) =>
+				(b.task.updatedDate ?? b.task.createdDate).localeCompare(a.task.updatedDate ?? a.task.createdDate) ||
+				a.project.id.localeCompare(b.project.id) ||
+				b.task.id.localeCompare(a.task.id),
 		)
 		.slice(0, 5);
 }
@@ -244,17 +249,15 @@ export default function WorkspaceOverview({
 	const decisions = categorized.flatMap((item) => item.decisions);
 	const blockerRows = [...questions, ...decisions];
 	const draftRows = categorized.flatMap((item) => item.drafts);
-	const totalDraftCount = allTriageSources.reduce(
-		(sum, source) => sum + (source.overview?.drafts?.count ?? 0),
-		0,
-	);
+	const totalDraftCount = allTriageSources.reduce((sum, source) => sum + (source.overview?.drafts?.count ?? 0), 0);
 	const waitingCount = countWaiting(questions.length, decisions.length, totalDraftCount);
 
 	const visibleProjects = projects.filter(isLeafOrRecordProject);
 	const directChildren = directChildrenOfScope(treeSource, scopeId);
 	const defaultExpanded = countLeafReposInSubtree(treeSource, scopeId) <= 6;
 	const showScopeOwnCard = Boolean(
-		scopeId && scopeEntry?.hasOwnRecords &&
+		scopeId &&
+			scopeEntry?.hasOwnRecords &&
 			scopeEntry.overview &&
 			(scopeEntry.overview.inProgress.length > 0 || scopeEntry.overview.upNext.length > 0),
 	);
@@ -272,11 +275,7 @@ export default function WorkspaceOverview({
 						{blockerRows}
 						{draftRows.length > 0 && (
 							<>
-								<DraftsToggleBar
-									count={totalDraftCount}
-									collapsed={draftsCollapsed}
-									onToggle={toggleDraftsCollapsed}
-								/>
+								<DraftsToggleBar count={totalDraftCount} collapsed={draftsCollapsed} onToggle={toggleDraftsCollapsed} />
 								<Collapsible open={!draftsCollapsed}>{draftRows}</Collapsible>
 							</>
 						)}

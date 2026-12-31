@@ -1,18 +1,24 @@
-import { useTaskTextSearch } from "../hooks/use-task-text-search.ts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { createLaneMilestoneResolver } from "../../../milestones/domain/milestone-lanes.ts";
-import type { Milestone } from "../../../milestones/types/milestones.ts";
-import type { Task } from "../../types/tasks.ts";
+import { APP_PAGES } from "../../../../app/web/lib/app-pages.ts";
 import { collectAvailableLabels } from "../../../../shared/label-filter.ts";
-import { applyTaskFilters } from "../../domain/task-search.ts";
-import { createTaskHierarchy } from "../../domain/task-subtasks.ts";
-import { needsFeedback } from "../../domain/task-questions.ts";
 import { createStatusResolver, isTerminalStatus } from "../../../../shared/terminal-status.ts";
+import { PageHeader } from "../../../../shared/web/components/PageHeader";
+import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
+import { Button, Collapsible, SelectPopover } from "../../../../shared/web/components/ui";
 import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext.tsx";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { APP_PAGES } from "../../../../app/web/lib/app-pages.ts";
+import { createLaneMilestoneResolver } from "../../../milestones/domain/milestone-lanes.ts";
+import type { Milestone } from "../../../milestones/types/milestones.ts";
+import { useLaneMode } from "../../../milestones/web/lib/use-lane-mode.ts";
+import EmptyProjectBanner from "../../../overview/web/components/EmptyProjectBanner";
+import { RecordFilterTabs } from "../../../records/web/components/RecordPage";
+import { needsFeedback } from "../../domain/task-questions.ts";
+import { applyTaskFilters } from "../../domain/task-search.ts";
+import { createTaskHierarchy } from "../../domain/task-subtasks.ts";
+import type { Task } from "../../types/tasks.ts";
+import { useTaskTextSearch } from "../hooks/use-task-text-search.ts";
 import {
 	countActiveFilters,
 	isFiltered,
@@ -23,23 +29,17 @@ import {
 	writeTaskFilters,
 } from "../lib/task-filters.ts";
 import { taskRouteOf } from "../lib/task-links.ts";
-import type { TaskNesting } from "../lib/task-nesting.ts";
 import { taskMotionKey } from "../lib/task-motion";
+import type { TaskNesting } from "../lib/task-nesting.ts";
 import { rememberTaskLayout, type TaskLayout } from "../lib/task-view.ts";
-import { useLaneMode } from "../../../milestones/web/lib/use-lane-mode.ts";
 import Board from "./Board";
 import CleanupModal from "./CleanupModal";
-import EmptyProjectBanner from "../../../overview/web/components/EmptyProjectBanner";
 import { OpenQuestionsIcon } from "./OpenQuestionsMark";
-import { PageHeader } from "../../../../shared/web/components/PageHeader";
-import { RecordFilterTabs } from "../../../records/web/components/RecordPage";
-import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
 import TaskFilterPanel, { MilestoneFilter } from "./TaskFilterPanel";
 import TaskFlowView from "./TaskFlowView";
 import TaskList from "./TaskList";
 import TaskMotion from "./TaskMotion";
 import TaskToolbar, { useTaskSort } from "./TaskToolbar.tsx";
-import { Button, Collapsible, SelectPopover } from "../../../../shared/web/components/ui";
 
 interface TasksPageProps {
 	refreshVersion?: number;
@@ -255,10 +255,7 @@ export default function TasksPage({
 		() => sourceTasks.filter((task) => isTerminalStatus(task.status, statuses)).length,
 		[sourceTasks, statuses],
 	);
-	const openQuestionsCount = useMemo(
-		() => sourceTasks.filter((task) => needsFeedback(task)).length,
-		[sourceTasks],
-	);
+	const openQuestionsCount = useMemo(() => sourceTasks.filter((task) => needsFeedback(task)).length, [sourceTasks]);
 	const priorityChoices = availablePriorities?.length ? availablePriorities : ["high", "medium", "low"];
 	const showStateTabs = layout === "list" && canWrite;
 	const showQuickChips = layout !== "flow" && !isFilterPanelOpen && !effectiveLoading && sourceTasks.length > 0;
@@ -358,21 +355,21 @@ export default function TasksPage({
 							{showQuickChips && (
 								<SelectPopover
 									label={t("tasks.quickPriorityFilter")}
-								value={filters.priority}
-								choices={[
-									{ value: "", label: t("tasks.addPriorityFilter"), dividerAfter: true },
-									...priorityChoices.map((value) => ({
-										value,
-										label: t("tasks.priorityChipValue", { value }),
-									})),
-								]}
-								onChange={(priority) => changeFilters({ priority })}
-								showCaret={Boolean(filters.priority)}
-								triggerClassName={`inline-flex h-6 items-center gap-1 rounded-chip border px-2 text-[11.5px] font-medium transition-colors duration-150 focus-ring ${
-									filters.priority
-										? "border-ink bg-ink text-on-ink"
-										: "border-line bg-surface text-ink-2 hover:bg-hover hover:text-ink"
-								}`}
+									value={filters.priority}
+									choices={[
+										{ value: "", label: t("tasks.addPriorityFilter"), dividerAfter: true },
+										...priorityChoices.map((value) => ({
+											value,
+											label: t("tasks.priorityChipValue", { value }),
+										})),
+									]}
+									onChange={(priority) => changeFilters({ priority })}
+									showCaret={Boolean(filters.priority)}
+									triggerClassName={`inline-flex h-6 items-center gap-1 rounded-chip border px-2 text-[11.5px] font-medium transition-colors duration-150 focus-ring ${
+										filters.priority
+											? "border-ink bg-ink text-on-ink"
+											: "border-line bg-surface text-ink-2 hover:bg-hover hover:text-ink"
+									}`}
 									menuClassName="min-w-40 max-w-64 max-h-56"
 								/>
 							)}
@@ -408,9 +405,7 @@ export default function TasksPage({
 											label: t("tasks.labelChipValue", { value: label }),
 										})),
 									]}
-									onChange={(selectedLabel) =>
-										changeFilters({ labels: selectedLabel ? [selectedLabel] : [] })
-									}
+									onChange={(selectedLabel) => changeFilters({ labels: selectedLabel ? [selectedLabel] : [] })}
 									showCaret={filters.labels.length > 0}
 									triggerClassName={`inline-flex h-6 items-center gap-1 rounded-chip border px-2 text-[11.5px] font-medium transition-colors duration-150 focus-ring ${
 										filters.labels.length > 0
@@ -465,14 +460,22 @@ export default function TasksPage({
 						{/* Hidden rather than removed while nothing matches, so groups and lanes keep their open state. */}
 						<div hidden={showsNoMatches} className="flex grow flex-col md:min-h-0">
 							{layout === "flow" ? (
-								!effectiveLoading && !showsEmptyOnboarding && (
+								!effectiveLoading &&
+								!showsEmptyOnboarding && (
 									<TaskFlowView
 										tasks={tasks}
 										visibleTasks={visibleTasks}
 										priorities={availablePriorities}
-										filter={!isFilterPanelOpen && (
-											<MilestoneFilter filters={filters} milestones={milestones} milestoneEntities={allMilestones} onChange={changeFilters} />
-										)}
+										filter={
+											!isFilterPanelOpen && (
+												<MilestoneFilter
+													filters={filters}
+													milestones={milestones}
+													milestoneEntities={allMilestones}
+													onChange={changeFilters}
+												/>
+											)
+										}
 									/>
 								)
 							) : layout === "list" ? (
@@ -494,7 +497,9 @@ export default function TasksPage({
 										onCleanup={openCleanup}
 									/>
 								</TaskMotion>
-							) : renderBoard()}
+							) : (
+								renderBoard()
+							)}
 						</div>
 					</>
 				)}
@@ -514,7 +519,12 @@ export default function TasksPage({
 					onDismiss={() => setCleanupMessage(null)}
 					icon={
 						<svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-							<path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+							<path
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								strokeWidth={2}
+								d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+							/>
 						</svg>
 					}
 				/>

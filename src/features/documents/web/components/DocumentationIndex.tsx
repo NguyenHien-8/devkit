@@ -1,18 +1,24 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { documentKey, documentSelector } from "../../domain/document-id";
-import { getDocumentSubPathFromRelativePath } from "../../domain/document-path";
 import { collectAvailableLabels, matchesLabelFilter } from "../../../../shared/label-filter";
 import { parseStoredUtcDate } from "../../../../shared/utc-timestamp";
+import StoredDate from "../../../../shared/web/components/StoredDate";
+import { Button, ChevronDownIcon } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import type { DocumentWithDetail } from "../../../../shared/web/lib/api";
 import { documentUrlPath } from "../../../../shared/web/utils/urlHelpers";
-import LabelFilterDropdown from "../../../tasks/web/components/LabelFilterDropdown";
 import { RecordFilterTabs, RecordIndexHeader } from "../../../records/web/components/RecordPage";
-import { indexLinkTarget, RecordIndexLink, RecordProjectFilter, RecordProjects, useRecordProjects } from "../../../records/web/components/RecordProjects";
-import StoredDate from "../../../../shared/web/components/StoredDate";
-import { Button, ChevronDownIcon } from "../../../../shared/web/components/ui";
+import {
+	indexLinkTarget,
+	RecordIndexLink,
+	RecordProjectFilter,
+	RecordProjects,
+	useRecordProjects,
+} from "../../../records/web/components/RecordProjects";
+import LabelFilterDropdown from "../../../tasks/web/components/LabelFilterDropdown";
+import { documentKey, documentSelector } from "../../domain/document-id";
+import { getDocumentSubPathFromRelativePath } from "../../domain/document-path";
 
 const desktopColumns = "@4xl:grid-cols-[minmax(0,1fr)_96px_220px_84px]";
 const chip =
@@ -167,7 +173,14 @@ function DocumentFolder({
 					>
 						<ChevronDownIcon className={`size-3.5 shrink-0 text-ink-3 ${open ? "" : "-rotate-90"}`} />
 						{folder && (
-							<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className="size-3.5 shrink-0 text-ink-3" aria-hidden="true">
+							<svg
+								viewBox="0 0 16 16"
+								fill="none"
+								stroke="currentColor"
+								strokeWidth="1.4"
+								className="size-3.5 shrink-0 text-ink-3"
+								aria-hidden="true"
+							>
 								<path d="M2.5 4.5a1 1 0 0 1 1-1h2.6l1.4 1.5h5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" />
 							</svg>
 						)}
@@ -215,7 +228,9 @@ export default function DocumentationIndex({
 	const [archivedError, setArchivedError] = useState<Error | null>(null);
 	const [archivedReload, setArchivedReload] = useState(0);
 
+	const archiveRequest = useMemo(() => ({ showingArchived, archivedReload }), [showingArchived, archivedReload]);
 	useEffect(() => {
+		const { showingArchived } = archiveRequest;
 		if (!showingArchived || archivedDocs !== undefined) return;
 		let current = true;
 		setArchivedLoading(true);
@@ -235,7 +250,7 @@ export default function DocumentationIndex({
 		return () => {
 			current = false;
 		};
-	}, [apiClient, archivedDocs, archivedReload, showingArchived]);
+	}, [apiClient, archivedDocs, archiveRequest]);
 
 	const sourceDocs = showingArchived ? (archivedDocs ?? fetchedArchived) : docs;
 	const effectiveLoading = showingArchived && archivedDocs === undefined ? archivedLoading : isLoading;
@@ -320,7 +335,11 @@ export default function DocumentationIndex({
 						className="min-w-[160px]"
 					/>
 				)}
-				<RecordProjectFilter projects={projects} value={projectFilter} onChange={(value) => changeFilter("project", value)} />
+				<RecordProjectFilter
+					projects={projects}
+					value={projectFilter}
+					onChange={(value) => changeFilter("project", value)}
+				/>
 			</div>
 		) : undefined;
 
@@ -361,7 +380,9 @@ export default function DocumentationIndex({
 				}
 				filter={filterControls}
 				search={{ label: t("docs.searchDocs"), value: search, onChange: (value) => changeFilter("search", value) }}
-				create={canWrite ? { label: t("docs.newDoc"), ...indexLinkTarget(projectFilter, "/documentation/new") } : undefined}
+				create={
+					canWrite ? { label: t("docs.newDoc"), ...indexLinkTarget(projectFilter, "/documentation/new") } : undefined
+				}
 			/>
 			<div className="@container min-h-0 flex-1 overflow-auto">
 				{effectiveError ? (
@@ -386,7 +407,11 @@ export default function DocumentationIndex({
 					</p>
 				) : visible.length === 0 ? (
 					<p className="panel-gutter py-10 text-center text-sm text-ink-2">
-						{sourceDocs.length ? t("docs.noDocsMatch") : showingArchived ? t("docs.noArchivedDocs") : t("docs.noDocsYet")}
+						{sourceDocs.length
+							? t("docs.noDocsMatch")
+							: showingArchived
+								? t("docs.noArchivedDocs")
+								: t("docs.noDocsYet")}
 					</p>
 				) : (
 					rows

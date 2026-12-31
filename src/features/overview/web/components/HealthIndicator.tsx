@@ -1,5 +1,5 @@
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { Button } from "../../../../shared/web/components/ui";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 
 export function HealthIndicator({ onRetry }: { onRetry: () => void }) {
 	const { t } = useI18n();

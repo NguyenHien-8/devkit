@@ -1,13 +1,13 @@
 import { type DragEvent, type ReactNode, useState } from "react";
-import { isReadOnlyTask, type Task } from "../../../tasks/types/tasks.ts";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { taskLinkLabel } from "../../../tasks/web/lib/task-links.ts";
-import OpenQuestionsMark from "../../../tasks/web/components/OpenQuestionsMark";
 import PriorityBars from "../../../overview/web/components/PriorityBars";
+import { isReadOnlyTask, type Task } from "../../../tasks/types/tasks.ts";
+import OpenQuestionsMark from "../../../tasks/web/components/OpenQuestionsMark";
 import StatusMark from "../../../tasks/web/components/StatusMark";
 import TaskBranch from "../../../tasks/web/components/TaskBranch";
 import TaskLink, { isTaskOpeningClick, useOpenTask } from "../../../tasks/web/components/TaskLink";
 import { TASK_ROW_TITLE_LINK } from "../../../tasks/web/components/TaskList";
+import { taskLinkLabel } from "../../../tasks/web/lib/task-links.ts";
 
 /** What the Milestones page does when a row starts and stops being dragged to another milestone. */
 export interface MilestoneTaskDrag {
@@ -83,6 +83,7 @@ export default function MilestoneTaskRow({ task, statuses, priorities, idWidth, 
 			    click anywhere else on the row is a shortcut for the mouse, as on a Tasks list row. Where the task can move,
 			    the whole row drags it, as a Board card does, and shows the grab cursor. */}
 			<div
+				role="none"
 				draggable={canDrag}
 				onDragStart={canDrag ? startDrag : undefined}
 				onDragEnd={canDrag ? endDrag : undefined}
@@ -110,7 +111,9 @@ export default function MilestoneTaskRow({ task, statuses, priorities, idWidth, 
 /** A line under the rows of a group, such as "No tasks" or "Show all 14 tasks", starting where the titles start. */
 export function MilestoneRowNote({ idWidth, children }: { idWidth: string; children: ReactNode }) {
 	return (
-		<li className={`grid items-center gap-x-2.5 border-t border-line-soft panel-gutter py-2 text-xs leading-5 text-ink-3 ${COLUMNS}`}>
+		<li
+			className={`grid items-center gap-x-2.5 border-t border-line-soft panel-gutter py-2 text-xs leading-5 text-ink-3 ${COLUMNS}`}
+		>
 			<span />
 			{/* In the IDs' mono face, so the width in ch is the width of the IDs above. */}
 			<span className="font-mono" style={{ width: idWidth }} />

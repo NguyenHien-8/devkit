@@ -1,26 +1,26 @@
-import { useDiscardGuard } from "../../../../shared/web/hooks/useLinkExitGuard";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { resolveDocumentCapabilities } from "../../domain/document-lifecycle.ts";
-import type { Document, DocumentSelectorKind, DocumentUpdateInput } from "../../types/documents.ts";
-import { documentIdKey, documentKey, documentNotFoundMessage, isDocumentFileSelector } from "../../domain/document-id";
-import { getDocumentSubPathFromRelativePath } from "../../domain/document-path";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { useTheme } from "../../../../shared/web/contexts/ThemeContext";
-import { useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
-import type { ReportDependencyCleanup } from "../../../tasks/web/hooks/useDependencyCleanupNotice";
-import { ApiError, type DocumentWithDetail, isAmbiguousIdConflict, isRecordChangedError } from "../../../../shared/web/lib/api";
+import NewerVersionNotice from "../../../../app/web/components/NewerVersionNotice";
 import { APP_PAGES, localizedAppPage } from "../../../../app/web/lib/app-pages";
-import { projectPageBase } from "../../../workspaces/web/lib/workspace";
-import { documentUrlPath } from "../../../../shared/web/utils/urlHelpers";
 import type { MenuAction } from "../../../../shared/web/components/ActionsMenu";
-import AmbiguousIdNotice from "../../../tasks/web/components/AmbiguousIdNotice";
 import ChipInput from "../../../../shared/web/components/ChipInput";
 import MarkdownEditor from "../../../../shared/web/components/MarkdownEditor";
 import MermaidMarkdown from "../../../../shared/web/components/MermaidMarkdown";
-import NewerVersionNotice from "../../../../app/web/components/NewerVersionNotice";
 import { EditorFailureNotice, useOpenInEditor } from "../../../../shared/web/components/OpenInEditor";
+import StoredDate from "../../../../shared/web/components/StoredDate";
+import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
+import { Button } from "../../../../shared/web/components/ui";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { useTheme } from "../../../../shared/web/contexts/ThemeContext";
+import { useDiscardGuard } from "../../../../shared/web/hooks/useLinkExitGuard";
+import {
+	ApiError,
+	type DocumentWithDetail,
+	isAmbiguousIdConflict,
+	isRecordChangedError,
+} from "../../../../shared/web/lib/api";
+import { documentUrlPath } from "../../../../shared/web/utils/urlHelpers";
 import {
 	ArchivedLabel,
 	ArchivedRecordActions,
@@ -36,10 +36,15 @@ import {
 	RecordTitleField,
 } from "../../../records/web/components/RecordPage";
 import RecordReadActions from "../../../records/web/components/RecordReadActions";
-import StoredDate from "../../../../shared/web/components/StoredDate";
-import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
+import AmbiguousIdNotice from "../../../tasks/web/components/AmbiguousIdNotice";
 import { SECONDARY_BUTTON } from "../../../tasks/web/components/TaskPageLayout";
-import { Button } from "../../../../shared/web/components/ui";
+import type { ReportDependencyCleanup } from "../../../tasks/web/hooks/useDependencyCleanupNotice";
+import { useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
+import { projectPageBase } from "../../../workspaces/web/lib/workspace";
+import { documentIdKey, documentKey, documentNotFoundMessage, isDocumentFileSelector } from "../../domain/document-id";
+import { resolveDocumentCapabilities } from "../../domain/document-lifecycle.ts";
+import { getDocumentSubPathFromRelativePath } from "../../domain/document-path";
+import type { Document, DocumentSelectorKind, DocumentUpdateInput } from "../../types/documents.ts";
 
 interface DocumentationDetailProps {
 	refreshVersion: number;
@@ -190,7 +195,12 @@ function DocumentSession({
 		setParams(next, { replace: true, state: location.state });
 	}, [location.state, params, setParams]);
 
+	const documentRequest = useMemo(
+		() => ({ identity, kind, refreshVersion, reloadCounter, retry }),
+		[identity, kind, refreshVersion, reloadCounter, retry],
+	);
 	useEffect(() => {
+		const { identity, kind } = documentRequest;
 		if (creating || !identity) return;
 		const read = ++latestRead.current;
 		let active = true;
@@ -214,7 +224,7 @@ function DocumentSession({
 		return () => {
 			active = false;
 		};
-	}, [apiClient, identity, kind, creating, refreshVersion, reloadCounter, retry, onLoaded]);
+	}, [apiClient, creating, onLoaded, documentRequest]);
 
 	useEffect(() => {
 		if (!savedTitle) return;
@@ -238,7 +248,7 @@ function DocumentSession({
 	}
 	if (changes?.path !== undefined && editingPath.trim() !== folder) input.path = editingPath.trim();
 	const dirty = editing && (Object.keys(input).length > 0 || (creating && newLabels.length > 0));
-	const mayDiscard = useDiscardGuard(dirty,t("taskDetails.discardUnsaved"));
+	const mayDiscard = useDiscardGuard(dirty, t("taskDetails.discardUnsaved"));
 	// During a save the live update can bring this page's own change before the answer arrives.
 	const outdated = !busy && changes?.expectedRevision !== undefined && changes.expectedRevision !== record?.revision;
 
@@ -314,17 +324,20 @@ function DocumentSession({
 			return updated.revision;
 		});
 		checkboxQueue.current = next;
-		void next.then(async () => {
-			if (mounted.current && checkboxQueue.current === next) await onRefreshData();
-		}).catch(error => {
-			if (!mounted.current || checkboxQueue.current !== next) return;
-			if (isRecordChangedError(error)) setRetry((count) => count + 1);
-			setSaveError(error instanceof Error ? error.message : String(error));
-		}).finally(() => {
-			if (checkboxQueue.current !== next) return;
-			checkboxQueue.current = null;
-			if (mounted.current) setBusy(false);
-		});
+		void next
+			.then(async () => {
+				if (mounted.current && checkboxQueue.current === next) await onRefreshData();
+			})
+			.catch((error) => {
+				if (!mounted.current || checkboxQueue.current !== next) return;
+				if (isRecordChangedError(error)) setRetry((count) => count + 1);
+				setSaveError(error instanceof Error ? error.message : String(error));
+			})
+			.finally(() => {
+				if (checkboxQueue.current !== next) return;
+				checkboxQueue.current = null;
+				if (mounted.current) setBusy(false);
+			});
 	}
 
 	function saveText() {
@@ -356,7 +369,7 @@ function DocumentSession({
 	}
 
 	async function adoptCurrentFile() {
-		if (!record || record.kind !== "file" || writing.current) return;
+		if (record?.kind !== "file" || writing.current) return;
 		if (!window.confirm(t("docs.confirmAdopt", { title: record.title }))) return;
 		return runDocumentAction(async () => {
 			const adopted = await apiClient.adoptDocumentFile(record.path);
@@ -580,58 +593,63 @@ function DocumentSession({
 						{saveError}
 					</p>
 				)}
-			{editing ? (
-				<RecordTitleField
-					autoFocus={creating}
-					value={title}
-					placeholder={t("docs.titlePlaceholder")}
-					onChange={(value) => changeFields({ title: value })}
-				/>
-			) : (
-				<h1 className="record-title">{title}</h1>
-			)}
-			{record && (
-				<div className="record-meta">
-					<span className="wrap-anywhere">{record.kind === "file" ? record.path?.split("/").pop() : record.id}</span>
-					{record.archived && <ArchivedLabel />}
-					{(record.updatedDate || record.createdDate) && (
-						<span>
-							{t("common.updated")} <StoredDate value={record.updatedDate || record.createdDate} dateFormat={dateFormat} />
-						</span>
-					)}
-					{record.createdDate && (
-						<span>
-							{t("common.created")} <StoredDate value={record.createdDate} dateFormat={dateFormat} />
-						</span>
-					)}
-				</div>
-			)}
-			{editing ? (
-				<MarkdownEditor
-					value={content}
-					onChange={(value) => changeFields({ content: value })}
-					dirty={dirty}
-					height="65vh"
-					label={t("docs.bodyLabel")}
-					placeholder={t("docs.bodyPlaceholder")}
-				/>
-			) : (
-				<div className="record-markdown task-markdown" data-color-mode={theme} data-record-prose>
-					{content.trim() ? (
-						<MermaidMarkdown
-							source={content}
-							theme={theme}
-							omitLeadingTitle={title}
-							onToggleCheckbox={writable && record?.revision && !editing && !record.archived && !archive.isArchiving ? toggleCheckbox : undefined}
-						/>
-					) : (
-						<p className="text-ink-3">{t("docs.noContentYet")}</p>
-					)}
-				</div>
-			)}
-			{savedTitle && (
-				<SuccessToast message={t("docs.savedSuccess", { title: savedTitle })} onDismiss={() => setSavedTitle("")} />
-			)}
+				{editing ? (
+					<RecordTitleField
+						autoFocus={creating}
+						value={title}
+						placeholder={t("docs.titlePlaceholder")}
+						onChange={(value) => changeFields({ title: value })}
+					/>
+				) : (
+					<h1 className="record-title">{title}</h1>
+				)}
+				{record && (
+					<div className="record-meta">
+						<span className="wrap-anywhere">{record.kind === "file" ? record.path?.split("/").pop() : record.id}</span>
+						{record.archived && <ArchivedLabel />}
+						{(record.updatedDate || record.createdDate) && (
+							<span>
+								{t("common.updated")}{" "}
+								<StoredDate value={record.updatedDate || record.createdDate} dateFormat={dateFormat} />
+							</span>
+						)}
+						{record.createdDate && (
+							<span>
+								{t("common.created")} <StoredDate value={record.createdDate} dateFormat={dateFormat} />
+							</span>
+						)}
+					</div>
+				)}
+				{editing ? (
+					<MarkdownEditor
+						value={content}
+						onChange={(value) => changeFields({ content: value })}
+						dirty={dirty}
+						height="65vh"
+						label={t("docs.bodyLabel")}
+						placeholder={t("docs.bodyPlaceholder")}
+					/>
+				) : (
+					<div className="record-markdown task-markdown" data-color-mode={theme} data-record-prose>
+						{content.trim() ? (
+							<MermaidMarkdown
+								source={content}
+								theme={theme}
+								omitLeadingTitle={title}
+								onToggleCheckbox={
+									writable && record?.revision && !editing && !record.archived && !archive.isArchiving
+										? toggleCheckbox
+										: undefined
+								}
+							/>
+						) : (
+							<p className="text-ink-3">{t("docs.noContentYet")}</p>
+						)}
+					</div>
+				)}
+				{savedTitle && (
+					<SuccessToast message={t("docs.savedSuccess", { title: savedTitle })} onDismiss={() => setSavedTitle("")} />
+				)}
 			</RecordReader>
 			{record && record.kind !== "file" && (
 				<DemoteToProjectModal

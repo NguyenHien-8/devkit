@@ -76,7 +76,7 @@ export function HistogramChart({
 							<div className="flex w-full flex-1 items-end border-b border-line-soft">
 								{bucket.count > 0 && (
 									<div
-										tabIndex={0}
+										tabIndex={bucket.count ? 0 : -1}
 										role="img"
 										aria-label={`${bucket.label}: ${bucket.count}`}
 										title={`${bucket.label}: ${bucket.count}`}

@@ -1,14 +1,5 @@
+import { type KeyboardEvent, type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useOutsideDismiss } from "../../hooks/useOutsideDismiss";
-import {
-	type KeyboardEvent,
-	type ReactNode,
-	type Ref,
-	useEffect,
-	useId,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
 import { POPOVER_ITEM, POPOVER_MENU, SELECT_TRIGGER } from "./controls";
 import { SpinnerIcon } from "./icons";
 import { usePresence } from "./motion";
@@ -127,7 +118,7 @@ export default function SelectPopover({
 	const visibleChoices = useMemo(() => choices.filter((choice) => !choice.hidden), [choices]);
 	const selectedIndex = useMemo(() => {
 		const index = visibleChoices.findIndex((choice) => choice.value === value);
-		return index >= 0 ? index : 0;
+		return Math.max(index, 0);
 	}, [visibleChoices, value]);
 	const selectedChoice = choices.find((choice) => choice.value === value);
 
@@ -153,7 +144,7 @@ export default function SelectPopover({
 		}
 	};
 
-	useOutsideDismiss(wrapperRef,isOpen,setIsOpen);
+	useOutsideDismiss(wrapperRef, isOpen, setIsOpen);
 
 	useEffect(() => {
 		if (!isOpen) return;
@@ -270,11 +261,7 @@ export default function SelectPopover({
 				onKeyDown={handleKeyDown}
 				className={triggerClassName}
 			>
-				{children !== undefined ? (
-					children
-				) : (
-					<span className="min-w-0 truncate">{selectedChoice?.label ?? value}</span>
-				)}
+				{children !== undefined ? children : <span className="min-w-0 truncate">{selectedChoice?.label ?? value}</span>}
 				{saving ? (
 					<SpinnerIcon className="ml-auto size-3 shrink-0 text-ink-3" />
 				) : (
@@ -309,7 +296,7 @@ export default function SelectPopover({
 						const isSelected = choice.value === value;
 						const isActive = index === activeIndex;
 						return (
-							<div key={`${index}-${choice.value}`}>
+							<div key={choice.value}>
 								{/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard selection is handled on the combobox trigger via aria-activedescendant. */}
 								<div
 									ref={(node) => {
@@ -317,6 +304,7 @@ export default function SelectPopover({
 									}}
 									id={`${listboxId}-opt-${index}`}
 									role="option"
+									tabIndex={-1}
 									data-value={choice.value}
 									data-label={choice.label}
 									aria-selected={isSelected}
@@ -325,9 +313,21 @@ export default function SelectPopover({
 									onClick={() => commitChoice(choice)}
 									className={`${POPOVER_ITEM} ${isActive ? "bg-hover" : ""} ${isSelected ? "font-medium" : ""}`}
 								>
-									<span className="flex size-3.5 shrink-0 items-center justify-center text-accent-text" aria-hidden="true">
+									<span
+										className="flex size-3.5 shrink-0 items-center justify-center text-accent-text"
+										aria-hidden="true"
+									>
 										{isSelected && (
-											<svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+											<svg
+												aria-hidden="true"
+												viewBox="0 0 16 16"
+												className="size-3.5"
+												fill="none"
+												stroke="currentColor"
+												strokeWidth="1.75"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											>
 												<path d="m3.5 8.5 3 3 6-7" />
 											</svg>
 										)}
@@ -335,10 +335,12 @@ export default function SelectPopover({
 									{choice.icon && <span className="flex shrink-0 items-center">{choice.icon}</span>}
 									<span className="min-w-0 flex-1 truncate">{choice.label}</span>
 									{choice.badge && (
-										<span className="max-w-1/2 shrink-0 truncate font-mono text-[11px] font-normal text-ink-3">{choice.badge}</span>
+										<span className="max-w-1/2 shrink-0 truncate font-mono text-[11px] font-normal text-ink-3">
+											{choice.badge}
+										</span>
 									)}
 								</div>
-								{choice.dividerAfter && <div className="my-1 border-t border-line-soft" role="separator" />}
+								{choice.dividerAfter && <hr className="my-1 border-t border-line-soft" />}
 							</div>
 						);
 					})}

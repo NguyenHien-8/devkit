@@ -1,18 +1,19 @@
-import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useState } from "react";
-import { isValidPortNumber, isValidProjectName } from "../../domain/config-schema";
-import type { DevKitConfig } from "../../types/settings.ts";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { type TranslateFn, useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { SUPPORTED_LOCALES } from "../../../../shared/web/i18n";
+import { type InputHTMLAttributes, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { APP_PAGES } from "../../../../app/web/lib/app-pages";
 import LanguageSwitcher from "../../../../shared/web/components/LanguageSwitcher";
 import { PageHeader } from "../../../../shared/web/components/PageHeader";
 import { TaskPrefix } from "../../../../shared/web/components/ProjectMark";
 import PropertySelect from "../../../../shared/web/components/PropertySelect";
-import StatusMark from "../../../tasks/web/components/StatusMark";
 import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
-import { SECONDARY_BUTTON } from "../../../tasks/web/components/TaskPageLayout";
 import { Button } from "../../../../shared/web/components/ui";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { type TranslateFn, useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { SUPPORTED_LOCALES } from "../../../../shared/web/i18n";
+import { withOccurrenceKeys } from "../../../../shared/web/lib/occurrence-keys.ts";
+import StatusMark from "../../../tasks/web/components/StatusMark";
+import { SECONDARY_BUTTON } from "../../../tasks/web/components/TaskPageLayout";
+import { isValidPortNumber, isValidProjectName } from "../../domain/config-schema";
+import type { DevKitConfig } from "../../types/settings.ts";
 
 const DATE_FORMATS = ["yyyy-mm-dd", "dd/mm/yyyy", "mm/dd/yyyy"];
 
@@ -32,9 +33,7 @@ const ITEM_FIELD =
  * because an empty list tells the server to clear the saved items.
  */
 function configToSave(config: DevKitConfig): DevKitConfig {
-	const definitionOfDone = (config.definitionOfDone ?? [])
-		.map((item) => item.trim())
-		.filter((item) => item.length > 0);
+	const definitionOfDone = (config.definitionOfDone ?? []).map((item) => item.trim()).filter((item) => item.length > 0);
 	return { ...config, definitionOfDone };
 }
 
@@ -79,36 +78,42 @@ const Settings = () => {
 	const [statuses, setStatuses] = useState<string[]>([]);
 	const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 	// The Definition of Done item that Add item appended: its field takes keyboard focus as it appears.
-	const [addedItemIndex, setAddedItemIndex] = useState<number | null>(null);
+	const [itemKeys, setItemKeys] = useState<number[]>([]);
+	const nextItemKey = useRef(0);
+	const [addedKey, setAddedKey] = useState<number>();
+	const focusAdded = useCallback((node: HTMLInputElement | null) => node?.focus(), []);
+	const resetKeys = useCallback((data: DevKitConfig | null) => {
+		setItemKeys((data?.definitionOfDone ?? []).map(() => nextItemKey.current++));
+	}, []);
 
 	useEffect(() => {
-		loadConfig();
-		loadStatuses();
-	}, [apiClient]);
+		// A config that cannot be read stays null, and the page says it could not load.
+		const loadConfig = async () => {
+			try {
+				setLoading(true);
+				const data = await apiClient.fetchConfig();
+				resetKeys(data);
+				setConfig(data);
+				setOriginalConfig(data);
+			} catch (err) {
+				console.error("Failed to load configuration:", err);
+			} finally {
+				setLoading(false);
+			}
+		};
 
-	// A config that cannot be read stays null, and the page says it could not load.
-	const loadConfig = async () => {
-		try {
-			setLoading(true);
-			const data = await apiClient.fetchConfig();
-			setConfig(data);
-			setOriginalConfig(data);
-		} catch (err) {
-			console.error("Failed to load configuration:", err);
-		} finally {
-			setLoading(false);
-		}
-	};
-
-	// A published site answers from its snapshot, so the status marks show there too.
-	const loadStatuses = async () => {
-		try {
-			const data = await apiClient.fetchStatuses();
-			setStatuses(data);
-		} catch (err) {
-			console.error("Failed to load statuses:", err);
-		}
-	};
+		// A published site answers from its snapshot, so the status marks show there too.
+		const loadStatuses = async () => {
+			try {
+				const data = await apiClient.fetchStatuses();
+				setStatuses(data);
+			} catch (err) {
+				console.error("Failed to load statuses:", err);
+			}
+		};
+		void loadConfig();
+		void loadStatuses();
+	}, [apiClient, resetKeys]);
 
 	const handleInputChange = <Field extends keyof DevKitConfig>(field: Field, value: DevKitConfig[Field]) => {
 		if (!config) return;
@@ -142,6 +147,7 @@ const Settings = () => {
 			setSaving(true);
 			// The server decides which of these fields a browser may change and returns what it saved.
 			const savedConfig = await apiClient.updateConfig(configToSave(config));
+			resetKeys(savedConfig);
 			setConfig(savedConfig);
 			setOriginalConfig(savedConfig);
 			setShowSuccess(true);
@@ -156,6 +162,7 @@ const Settings = () => {
 
 	// Back to what is stored: the changes, their validation messages and the message of a failed save all go.
 	const handleCancel = () => {
+		resetKeys(originalConfig);
 		setConfig(originalConfig);
 		setValidationErrors({});
 		setSaveError(null);
@@ -281,7 +288,7 @@ const Settings = () => {
 					{definitionOfDone.length > 0 && (
 						<ul className="flex flex-col gap-2">
 							{definitionOfDone.map((item, index) => (
-								<li key={`definition-of-done-${index}`} className="flex items-center gap-2">
+								<li key={itemKeys[index]} className="flex items-center gap-2">
 									<input
 										type="text"
 										value={item}
@@ -291,18 +298,19 @@ const Settings = () => {
 											handleInputChange("definitionOfDone", next);
 										}}
 										aria-label={t("settings.dodItemLabel", { index: index + 1 })}
-										autoFocus={index === addedItemIndex}
+										ref={itemKeys[index] === addedKey ? focusAdded : undefined}
 										placeholder={t("settings.checklistItemPlaceholder")}
 										className={ITEM_FIELD}
 									/>
 									<button
 										type="button"
-										onClick={() =>
+										onClick={() => {
+											setItemKeys(itemKeys.filter((_, idx) => idx !== index));
 											handleInputChange(
 												"definitionOfDone",
 												definitionOfDone.filter((_, idx) => idx !== index),
-											)
-										}
+											);
+										}}
 										aria-label={t("settings.removeDodItemLabel", { index: index + 1 })}
 										className="inline-flex compact-control shrink-0 items-center px-2 text-xs font-medium text-ink-2 transition-colors duration-200 hover:bg-hover hover:text-blocked focus-ring"
 									>
@@ -315,7 +323,9 @@ const Settings = () => {
 					<button
 						type="button"
 						onClick={() => {
-							setAddedItemIndex(definitionOfDone.length);
+							setAddedKey(nextItemKey.current);
+							setItemKeys([...itemKeys, nextItemKey.current++]);
+
 							handleInputChange("definitionOfDone", [...definitionOfDone, ""]);
 						}}
 						className={`${SECONDARY_BUTTON} self-start`}
@@ -338,7 +348,7 @@ const Settings = () => {
 								min="1"
 								max="65535"
 								value={config.defaultPort || 6420}
-								onChange={(e) => handleInputChange("defaultPort", parseInt(e.target.value) || 6420)}
+								onChange={(e) => handleInputChange("defaultPort", Number.parseInt(e.target.value) || 6420)}
 								aria-invalid={validationErrors.defaultPort ? true : undefined}
 								aria-describedby={validationErrors.defaultPort ? "defaultPort-error" : undefined}
 							/>
@@ -367,7 +377,7 @@ const Settings = () => {
 								min="20"
 								max="200"
 								value={config.maxColumnWidth}
-								onChange={(e) => handleInputChange("maxColumnWidth", parseInt(e.target.value) || 80)}
+								onChange={(e) => handleInputChange("maxColumnWidth", Number.parseInt(e.target.value) || 80)}
 							/>
 						</SettingRow>
 						<SettingRow label={t("settings.zeroPaddedIds")} labelFor="zeroPaddedIds">
@@ -376,23 +386,19 @@ const Settings = () => {
 								min="0"
 								max="10"
 								value={config.zeroPaddedIds || 0}
-								onChange={(e) => handleInputChange("zeroPaddedIds", parseInt(e.target.value) || 0)}
+								onChange={(e) => handleInputChange("zeroPaddedIds", Number.parseInt(e.target.value) || 0)}
 							/>
 							<span className="text-xs text-ink-3">{t("settings.digits")}</span>
 						</SettingRow>
 						<SettingRow label={t("settings.taskPrefix")}>
 							<TaskPrefix prefix={taskPrefixOf(config)} />
-							<p className="basis-full text-xs text-balance text-ink-3">
-								{t("settings.taskPrefixWarning")}
-							</p>
+							<p className="basis-full text-xs text-balance text-ink-3">{t("settings.taskPrefixWarning")}</p>
 						</SettingRow>
 					</SettingRows>
 				</SettingsSection>
 			</SettingsPage>
 
-			{showSuccess && (
-				<SuccessToast message={t("settings.savedSuccess")} onDismiss={() => setShowSuccess(false)} />
-			)}
+			{showSuccess && <SuccessToast message={t("settings.savedSuccess")} onDismiss={() => setShowSuccess(false)} />}
 		</>
 	);
 };
@@ -432,8 +438,8 @@ function PublishedSettings({ config, statuses }: { config: DevKitConfig; statuse
 			<SettingsSection title={t("settings.dodDefaultsSection")}>
 				{definitionOfDone.length > 0 ? (
 					<ul className="flex flex-col gap-1.5 text-sm text-ink">
-						{definitionOfDone.map((item, index) => (
-							<li key={`definition-of-done-${index}`} className="wrap-anywhere">
+						{withOccurrenceKeys(definitionOfDone, (item) => item).map(({ item, key }, index) => (
+							<li key={key} className="wrap-anywhere">
 								{/* Numbered as a task's checklist is, so long items do not run together. */}
 								<span className="mr-1.5 font-mono text-xs font-medium text-ink-3">#{index + 1}</span>
 								{item}
@@ -540,7 +546,12 @@ function CheckboxSetting({
 	label,
 	checked,
 	onChange,
-}: { id: string; label: string; checked: boolean | undefined; onChange: (checked: boolean) => void }) {
+}: {
+	id: string;
+	label: string;
+	checked: boolean | undefined;
+	onChange: (checked: boolean) => void;
+}) {
 	return (
 		<SettingRow label={label} labelFor={id}>
 			<input
@@ -593,8 +604,11 @@ function DefaultStatus({ status, statuses }: { status?: string; statuses: string
  */
 function SettingValue({ value, mono = false }: { value?: string | number; mono?: boolean }) {
 	const { t } = useI18n();
-	if (value === undefined || value === "") return <span className="font-mono text-xs text-ink-3">{t("common.none")}</span>;
-	return <span className={`min-w-0 wrap-anywhere ${mono ? "font-mono text-xs text-ink-2" : "font-medium"}`}>{value}</span>;
+	if (value === undefined || value === "")
+		return <span className="font-mono text-xs text-ink-3">{t("common.none")}</span>;
+	return (
+		<span className={`min-w-0 wrap-anywhere ${mono ? "font-mono text-xs text-ink-2" : "font-medium"}`}>{value}</span>
+	);
 }
 
 export default Settings;

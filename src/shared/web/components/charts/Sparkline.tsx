@@ -63,14 +63,7 @@ export function Sparkline({
 			)}
 			{fillArea && areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
 			{linePath && (
-				<path
-					d={linePath}
-					fill="none"
-					stroke={color}
-					strokeWidth="1.6"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-				/>
+				<path d={linePath} fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
 			)}
 			{showEndDot && lastPt && <circle cx={lastPt.x} cy={lastPt.y} r="2.2" fill={color} />}
 		</svg>

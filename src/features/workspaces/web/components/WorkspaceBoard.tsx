@@ -1,23 +1,27 @@
 import { type DragEvent, useMemo, useState } from "react";
-import { needsCompletionOverride } from "../../../tasks/domain/task-completion";
-import { groupAdjacentProjects, mergeWorkspaceBoardColumns, sortWorkspaceRows } from "../../domain/workspace-board.ts";
-import { buildWorkspaceMilestoneLanes, groupByMilestoneLane, workspaceTaskKey } from "../../domain/workspace-milestone-lanes.ts";
-import type { Task } from "../../../tasks/types/tasks.ts";
-import type { TaskViewSort } from "../../../tasks/domain/task-sorting.ts";
-import { createTaskHierarchy } from "../../../tasks/domain/task-subtasks";
 import { BrowserAccessProvider, useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { useWorkspace } from "../contexts/WorkspaceContext";
 import { type ApiClient, ApiError } from "../../../../shared/web/lib/api";
-import { DEFAULT_LANE_KEY, type LaneMode, sortTasksForStatus } from "../../../milestones/web/lib/lanes";
-import { type SubtaskLevels, type TaskNesting, useSubtaskLevelsByProject } from "../../../tasks/web/lib/task-nesting";
-import { useMilestoneLanes } from "../../../milestones/web/lib/use-milestone-lanes";
-import type { WorkspaceMilestone } from "../lib/workspace-milestones";
-import type { WorkspaceProjectView, WorkspaceTaskRow } from "../lib/workspace-overview";
-import { BoardColumnFrame, BoardColumnGrid, EmptyColumnText } from "../../../tasks/web/components/BoardColumn";
 import MilestoneLanes from "../../../milestones/web/components/MilestoneLanes";
+import { DEFAULT_LANE_KEY, type LaneMode, sortTasksForStatus } from "../../../milestones/web/lib/lanes";
+import { useMilestoneLanes } from "../../../milestones/web/lib/use-milestone-lanes";
+import { needsCompletionOverride } from "../../../tasks/domain/task-completion";
+import type { TaskViewSort } from "../../../tasks/domain/task-sorting.ts";
+import { createTaskHierarchy } from "../../../tasks/domain/task-subtasks";
+import type { Task } from "../../../tasks/types/tasks.ts";
+import { BoardColumnFrame, BoardColumnGrid, EmptyColumnText } from "../../../tasks/web/components/BoardColumn";
 import TaskCard from "../../../tasks/web/components/TaskCard";
 import { useOpenTask } from "../../../tasks/web/components/TaskLink";
+import { type SubtaskLevels, type TaskNesting, useSubtaskLevelsByProject } from "../../../tasks/web/lib/task-nesting";
+import { groupAdjacentProjects, mergeWorkspaceBoardColumns, sortWorkspaceRows } from "../../domain/workspace-board.ts";
+import {
+	buildWorkspaceMilestoneLanes,
+	groupByMilestoneLane,
+	workspaceTaskKey,
+} from "../../domain/workspace-milestone-lanes.ts";
+import { useWorkspace } from "../contexts/WorkspaceContext";
+import type { WorkspaceMilestone } from "../lib/workspace-milestones";
+import type { WorkspaceProjectView, WorkspaceTaskRow } from "../lib/workspace-overview";
 
 interface WorkspaceBoardProps {
 	sort: TaskViewSort;
@@ -70,7 +74,9 @@ export default function WorkspaceBoard({
 	const subtaskLevelsOf = useSubtaskLevelsByProject();
 
 	const workspace = useWorkspace();
-	const [dragged, setDragged] = useState<{ project: BoardProject; task: Task; lane: string; client: ApiClient } | null>(null);
+	const [dragged, setDragged] = useState<{ project: BoardProject; task: Task; lane: string; client: ApiClient } | null>(
+		null,
+	);
 	const [dragOverColumn, setDragOverColumn] = useState<number | null>(null);
 	const [moveError, setMoveError] = useState<string | null>(null);
 
@@ -109,7 +115,9 @@ export default function WorkspaceBoard({
 	/** The visible tasks of each lane by project. */
 	const visibleTasksByLane = useMemo(() => {
 		const rowsByLane =
-			laneMode === "milestone" ? groupByMilestoneLane(visibleRows, milestones) : new Map([[DEFAULT_LANE_KEY, visibleRows]]);
+			laneMode === "milestone"
+				? groupByMilestoneLane(visibleRows, milestones)
+				: new Map([[DEFAULT_LANE_KEY, visibleRows]]);
 		return new Map([...rowsByLane].map(([laneKey, laneRows]) => [laneKey, groupByProject(laneRows)]));
 	}, [laneMode, visibleRows, milestones]);
 	const shownLanes = useMilestoneLanes(lanes, visibleTasksByLane, filterKey, focusMilestone);
@@ -187,12 +195,22 @@ export default function WorkspaceBoard({
 						headerOnlyOnMobile={headerOnlyOnMobile}
 						dropEvents={dropEventsOf(laneKey, column)}
 						isDropTarget={dragged?.lane === laneKey && dragOverColumn === column}
-						isDimmed={dragged !== null && (dragged.lane !== laneKey || columns.statusIn(column, dragged.project.statuses) === null)}
+						isDimmed={
+							dragged !== null &&
+							(dragged.lane !== laneKey || columns.statusIn(column, dragged.project.statuses) === null)
+						}
 					>
-						<div data-motion-list={laneMode === "none" || undefined} className={`space-y-2 ${headerOnlyOnMobile ? "max-sm:hidden" : ""}`}>
+						<div
+							{...(count ? { role: "tree", "aria-label": title } : {})}
+							data-motion-list={laneMode === "none" || undefined}
+							className={`space-y-2 ${headerOnlyOnMobile ? "max-sm:hidden" : ""}`}
+						>
 							{cardGroups.map(({ project, cards }) => (
 								// Two projects can use the same task ID. The links of the cards take their project from this provider.
-								<BrowserAccessProvider key={sort === "default" ? project.id : workspaceTaskKey(cards[0])} projectId={project.id}>
+								<BrowserAccessProvider
+									key={sort === "default" ? project.id : workspaceTaskKey(cards[0])}
+									projectId={project.id}
+								>
 									<ProjectCards
 										project={project}
 										tasks={cards.map(({ task }) => task)}
@@ -212,8 +230,14 @@ export default function WorkspaceBoard({
 
 	return (
 		<>
-			{moveError && <div role="alert" className="mb-4 rounded-control bg-blocked-bg px-4 py-3 text-sm text-blocked">{moveError}</div>}
-			{laneMode === "none" ? renderColumns(DEFAULT_LANE_KEY) : (
+			{moveError && (
+				<div role="alert" className="mb-4 rounded-control bg-blocked-bg px-4 py-3 text-sm text-blocked">
+					{moveError}
+				</div>
+			)}
+			{laneMode === "none" ? (
+				renderColumns(DEFAULT_LANE_KEY)
+			) : (
 				<MilestoneLanes
 					lanes={shownLanes}
 					isFiltering={filterKey !== ""}

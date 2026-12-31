@@ -17,8 +17,7 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, count, progress, children }: PageHeaderProps) {
 	const { t } = useI18n();
-	const percent =
-		progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : null;
+	const percent = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : null;
 	return (
 		<header className="flex shrink-0 flex-col gap-2.5 border-b border-line-soft panel-gutter pt-3.5 pb-3">
 			<OwnerLine />
@@ -29,14 +28,12 @@ export function PageHeader({ title, count, progress, children }: PageHeaderProps
 				</div>
 				{progress && progress.total > 0 && percent !== null && (
 					<div
+						role="img"
 						className="ml-auto flex items-center gap-2 font-mono text-xs text-ink-2"
 						aria-label={t("common.percentCompleted", { percent, done: progress.done, total: progress.total })}
 					>
 						<span className="flex h-1.5 w-24 overflow-hidden rounded-[3px] bg-line">
-							<i
-								className="bg-accent-strong transition-all duration-300"
-								style={{ width: `${percent}%` }}
-							/>
+							<i className="bg-accent-strong transition-all duration-300" style={{ width: `${percent}%` }} />
 						</span>
 						<span className="font-medium text-ink">{percent}%</span>
 						<span className="text-ink-3">
@@ -197,7 +194,7 @@ function OwnerCrumb({ owner }: { owner: PageProject | "workspace" }) {
 function CrumbSeparator() {
 	return (
 		<li aria-hidden="true" className="flex shrink-0 text-ink-3">
-			<svg viewBox="0 0 16 16" className="size-3.5">
+			<svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5">
 				<path
 					d="m6 4 4 4-4 4"
 					fill="none"

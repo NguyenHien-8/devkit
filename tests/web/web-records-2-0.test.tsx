@@ -5,30 +5,30 @@ import { act, type ReactNode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { toTaskDetail } from "../../src/features/tasks/domain/task-detail.ts";
 import type { Decision } from "../../src/features/decisions/types/decisions.ts";
-import type { Document } from "../../src/features/documents/types/documents.ts";
-import type { Task } from "../../src/features/tasks/types/tasks.ts";
-import DecisionEditor from "../../src/features/decisions/web/components/DecisionEditor.tsx";
-import DecisionPageLayout from "../../src/features/decisions/web/components/DecisionPageLayout.tsx";
 import DecisionDetail from "../../src/features/decisions/web/components/DecisionDetail.tsx";
-import DecisionReviewDrawer from "../../src/features/decisions/web/components/DecisionReviewDrawer.tsx";
+import DecisionEditor from "../../src/features/decisions/web/components/DecisionEditor.tsx";
 import DecisionLog from "../../src/features/decisions/web/components/DecisionLog.tsx";
+import DecisionPageLayout from "../../src/features/decisions/web/components/DecisionPageLayout.tsx";
+import DecisionReviewDrawer from "../../src/features/decisions/web/components/DecisionReviewDrawer.tsx";
+import type { Document } from "../../src/features/documents/types/documents.ts";
 import DocumentationDetail from "../../src/features/documents/web/components/DocumentationDetail.tsx";
 import DocumentationIndex from "../../src/features/documents/web/components/DocumentationIndex.tsx";
-import MarkdownEditor from "../../src/shared/web/components/MarkdownEditor.tsx";
-import MermaidMarkdown from "../../src/shared/web/components/MermaidMarkdown.tsx";
-import { RecordBacklinksSection } from "../../src/features/records/web/components/RecordPage.tsx";
+import { RecordBacklinksSection, RecordReader } from "../../src/features/records/web/components/RecordPage.tsx";
+import { toTaskDetail } from "../../src/features/tasks/domain/task-detail.ts";
+import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import TaskDetails from "../../src/features/tasks/web/components/TaskDetails.tsx";
+import { TaskIdIndexProvider } from "../../src/features/tasks/web/contexts/TaskIdIndexContext.tsx";
 import WorkspaceNavigation from "../../src/features/workspaces/web/components/WorkspaceNavigation.tsx";
 import WorkspaceRecords from "../../src/features/workspaces/web/components/WorkspaceRecords.tsx";
-import { RecordReader } from "../../src/features/records/web/components/RecordPage.tsx";
-import { BrowserAccessProvider } from "../../src/shared/web/contexts/BrowserAccessContext.tsx";
-import { TaskIdIndexProvider } from "../../src/features/tasks/web/contexts/TaskIdIndexContext.tsx";
-import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext.tsx";
 import { WorkspaceProvider } from "../../src/features/workspaces/web/contexts/WorkspaceContext.tsx";
+import MarkdownEditor from "../../src/shared/web/components/MarkdownEditor.tsx";
+import MermaidMarkdown from "../../src/shared/web/components/MermaidMarkdown.tsx";
+import { BrowserAccessProvider } from "../../src/shared/web/contexts/BrowserAccessContext.tsx";
+import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext.tsx";
 import type { BrowserTaskDetail, DecisionWithDetail, DocumentWithDetail } from "../../src/shared/web/lib/api.ts";
 import { setNativeInputValue } from "../support/react-dom-input.ts";
+import { required } from "../support/required.ts";
 
 const originalFetch = globalThis.fetch;
 const globals = [
@@ -81,8 +81,12 @@ beforeEach(() => {
 		Event: window.Event,
 		CustomEvent: window.CustomEvent,
 		// Live updates stay closed: each test supplies its data through fetch.
-		EventSource: class { close() {} },
-		WebSocket: class { close() {} },
+		EventSource: class {
+			close() {}
+		},
+		WebSocket: class {
+			close() {}
+		},
 		requestAnimationFrame: (cb: FrameRequestCallback) => window.setTimeout(cb, 0),
 		cancelAnimationFrame: (id: number) => window.clearTimeout(id),
 		IS_REACT_ACT_ENVIRONMENT: true,
@@ -91,7 +95,7 @@ beforeEach(() => {
 		savedGlobals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
 		Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: bindings[key] });
 	}
-	container = window.document.getElementById("root")!;
+	container = required(window.document.getElementById("root"));
 	root = createRoot(container);
 });
 
@@ -121,15 +125,20 @@ async function mount(node: ReactNode, initialEntry = "/") {
 }
 
 function findButton(label: string): HTMLButtonElement | undefined {
-	return Array.from(container.querySelectorAll("button")).find(
-		(btn) => btn.textContent?.trim() === label,
-	) as HTMLButtonElement | undefined;
+	return Array.from(container.querySelectorAll("button")).find((btn) => btn.textContent?.trim() === label) as
+		| HTMLButtonElement
+		| undefined;
 }
 
 it("reviews a proposal with the owner’s allowed actions and keeps it open on failure", async () => {
 	const decision: Decision = {
-		id: "decision-1", title: "Use trace headers", date: "2026-04-04", status: "proposed",
-		context: "Correlation", decision: "Use W3C", consequences: "Linked traces",
+		id: "decision-1",
+		title: "Use trace headers",
+		date: "2026-04-04",
+		status: "proposed",
+		context: "Correlation",
+		decision: "Use W3C",
+		consequences: "Linked traces",
 		rawContent: "## Context\n\nCorrelation\n\n## Evidence\n\nTraces.",
 	};
 	const requests: string[] = [];
@@ -145,12 +154,25 @@ it("reviews a proposal with the owner’s allowed actions and keeps it open on f
 	}) as typeof fetch;
 	let resolved = 0;
 	let closed = 0;
-	await mount(<DecisionReviewDrawer decision={decision} project={{ id: ".", path: "/workspace", name: "Team" }}
-		onResolved={() => { resolved++; }} onClose={() => { closed++; }} />);
+	await mount(
+		<DecisionReviewDrawer
+			decision={decision}
+			project={{ id: ".", path: "/workspace", name: "Team" }}
+			onResolved={() => {
+				resolved++;
+			}}
+			onClose={() => {
+				closed++;
+			}}
+		/>,
+	);
 	expect(findButton("Reject")).toBeUndefined();
 	expect(container.querySelector("aside a")?.getAttribute("href")).toBe("/workspace/decisions/1/use-trace-headers");
-	const accept = findButton("Accept")!;
-	await act(async () => { accept.click(); accept.click(); });
+	const accept = required(findButton("Accept"));
+	await act(async () => {
+		accept.click();
+		accept.click();
+	});
 	expect(requests).toEqual(["/workspace/api/decisions/decision-1 Accepted"]);
 	expect(resolved).toBe(0);
 	expect(container.querySelector('[role="alert"]')?.textContent).toContain("Review changed");
@@ -166,7 +188,7 @@ describe("Task architecture references", () => {
 		expect(field).toBeTruthy();
 		await act(async () => {
 			setNativeInputValue(field, value);
-			field.form!.requestSubmit();
+			required(field.form).requestSubmit();
 		});
 	}
 
@@ -180,7 +202,7 @@ describe("Task architecture references", () => {
 				}}
 			/>,
 		);
-		const title = container.querySelector<HTMLInputElement>('input[aria-label="Title"]')!;
+		const title = required(container.querySelector<HTMLInputElement>('input[aria-label="Title"]'));
 		await act(async () => setNativeInputValue(title, "Build cart"));
 		await addReference("cart");
 		expect(created).toHaveLength(0);
@@ -216,15 +238,24 @@ describe("Task architecture references", () => {
 describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 	it("lets readers hide details, remembers that choice and restores the outline", async () => {
 		const reader = (id: string) => (
-			<RecordReader key={id} id={id} index={{ label: "Docs", path: "/documentation" }}
-				closeLabel="Close" properties={<div>Owner</div>} outlineKey={id}>
-				<div data-record-prose><h2>Results</h2></div>
+			<RecordReader
+				key={id}
+				id={id}
+				index={{ label: "Docs", path: "/documentation" }}
+				closeLabel="Close"
+				properties={<div>Owner</div>}
+				outlineKey={id}
+			>
+				<div data-record-prose>
+					<h2>Results</h2>
+				</div>
 			</RecordReader>
 		);
 		await mount(reader("doc-1"));
-		const toggle = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+		const toggle = (label: string) =>
+			required(container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`));
 		const collapse = toggle("Collapse details");
-		expect(collapse.getAttribute("aria-controls")).toBe(container.querySelector("aside")!.id);
+		expect(collapse.getAttribute("aria-controls")).toBe(required(container.querySelector("aside")).id);
 		await act(async () => collapse.click());
 		expect(container.querySelector("aside")?.hidden).toBe(true);
 		await mount(reader("doc-2"));
@@ -273,10 +304,7 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 		);
 		const parsed = new JSDOM(html).window.document;
 		const hrefs = Array.from(parsed.querySelectorAll("a"), (a) => a.getAttribute("href"));
-		expect(hrefs).toEqual([
-			"/workspace/documentation/1/architecture-guide",
-			"/workspace/decisions/4/use-postgres",
-		]);
+		expect(hrefs).toEqual(["/workspace/documentation/1/architecture-guide", "/workspace/decisions/4/use-postgres"]);
 		expect(parsed.querySelector("img")?.getAttribute("src")).toBe("/workspace/assets/arch.png");
 
 		const standaloneHtml = renderToString(
@@ -298,13 +326,21 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 			}) as typeof fetch;
 			await mount(
 				<Routes>
-					<Route path="/documentation/:id" element={<DocumentationDetail refreshVersion={0} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />} />
-					<Route path="/decisions/:id" element={<DecisionDetail decisions={[]} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />} />
+					<Route
+						path="/documentation/:id"
+						element={
+							<DocumentationDetail refreshVersion={0} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />
+						}
+					/>
+					<Route
+						path="/decisions/:id"
+						element={<DecisionDetail decisions={[]} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />}
+					/>
 				</Routes>,
 				`/${section}/new`,
 			);
-			const title = container.querySelector<HTMLInputElement>("input[required]")!;
-			const create = findButton("Create")!;
+			const title = required(container.querySelector<HTMLInputElement>("input[required]"));
+			const create = required(findButton("Create"));
 			expect(create.disabled).toBe(true);
 			expect(document.activeElement).toBe(title);
 			await act(async () => setNativeInputValue(title, "   "));
@@ -317,22 +353,47 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 	it("keeps a decision title on declined navigation, Cancel and Escape and lets a reverted edit close", async () => {
 		let cancels = 0;
 		let prompts = 0;
-		window.confirm = () => { prompts++; return false; };
+		window.confirm = () => {
+			prompts++;
+			return false;
+		};
 		globalThis.fetch = (async () => Response.json(["Proposed", "Accepted"])) as unknown as typeof fetch;
-		const record: Decision = { id: "decision-1", title: "Use traces", date: "2026-01-01", status: "Proposed", context: "", decision: "", consequences: "", rawContent: "" };
-		await mount(<><a href="/tasks">Tasks</a><DecisionEditor record={record} onCancel={() => { cancels++; }} onSaved={() => {}} onRecordChanged={() => {}} /></>, "/decisions/1");
-		const title = container.querySelector<HTMLInputElement>("input[required]")!;
+		const record: Decision = {
+			id: "decision-1",
+			title: "Use traces",
+			date: "2026-01-01",
+			status: "Proposed",
+			context: "",
+			decision: "",
+			consequences: "",
+			rawContent: "",
+		};
+		await mount(
+			<>
+				<a href="/tasks">Tasks</a>
+				<DecisionEditor
+					record={record}
+					onCancel={() => {
+						cancels++;
+					}}
+					onSaved={() => {}}
+					onRecordChanged={() => {}}
+				/>
+			</>,
+			"/decisions/1",
+		);
+		const title = required(container.querySelector<HTMLInputElement>("input[required]"));
 		await act(async () => setNativeInputValue(title, "Keep this title"));
 		await act(async () => {
-			container.querySelector<HTMLAnchorElement>('a[href="/tasks"]')!.click();
-			findButton("Cancel")!.click();
+			required(container.querySelector<HTMLAnchorElement>('a[href="/tasks"]')).click();
+			required(findButton("Cancel")).click();
 			title.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 		});
 		expect(prompts).toBe(3);
 		expect(cancels).toBe(0);
 		expect(title.value).toBe("Keep this title");
 		await act(async () => setNativeInputValue(title, record.title));
-		await act(async () => findButton("Cancel")!.click());
+		await act(async () => required(findButton("Cancel")).click());
 		expect(prompts).toBe(3);
 		expect(cancels).toBe(1);
 	});
@@ -346,26 +407,39 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 							<BrowserAccessProvider workspaceRecords>
 								<WorkspaceNavigation collapsed={false}>{null}</WorkspaceNavigation>
 								<Routes>
-									<Route path="documentation/:id" element={<DocumentationDetail refreshVersion={0} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />} />
-									<Route path="documentation" element={<DocumentationIndex docs={[]} isLoading={false} onRetry={() => {}} />} />
+									<Route
+										path="documentation/:id"
+										element={
+											<DocumentationDetail
+												refreshVersion={0}
+												onRefreshData={async () => {}}
+												onDependencyCleanup={() => {}}
+											/>
+										}
+									/>
+									<Route
+										path="documentation"
+										element={<DocumentationIndex docs={[]} isLoading={false} onRetry={() => {}} />}
+									/>
 									<Route path="decisions" element={<DecisionLog decisions={[]} statuses={[]} />} />
 								</Routes>
 							</BrowserAccessProvider>
 						</WorkspaceProvider>
-					</MemoryRouter>,
-				</ThemeProvider>
+					</MemoryRouter>
+					,
+				</ThemeProvider>,
 			);
 		});
-		const docs = container.querySelector<HTMLAnchorElement>('nav a[href="/workspace/documentation"]')!;
-		const decisions = container.querySelector<HTMLAnchorElement>('nav a[href="/workspace/decisions"]')!;
-		const body = container.querySelector<HTMLElement>('[role="textbox"][aria-label="Document text"]')!;
+		const docs = required(container.querySelector<HTMLAnchorElement>('nav a[href="/workspace/documentation"]'));
+		const decisions = required(container.querySelector<HTMLAnchorElement>('nav a[href="/workspace/decisions"]'));
+		const body = required(container.querySelector<HTMLElement>('[role="textbox"][aria-label="Document text"]'));
 		await act(async () => {
 			const paste = new window.Event("paste", { bubbles: true, cancelable: true });
 			Object.defineProperty(paste, "clipboardData", {
 				value: {
 					files: [],
 					items: [],
-					getData: (type: string) => type === "text/html" ? "<p>Keep this text</p>" : "Keep this text",
+					getData: (type: string) => (type === "text/html" ? "<p>Keep this text</p>" : "Keep this text"),
 				},
 			});
 			body.dispatchEvent(paste);
@@ -410,15 +484,10 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 			return Response.json({}, { status: 404 });
 		}) as typeof fetch;
 
-		function Harness() {
-			const [value, setValue] = useState("Intro");
-			return <MarkdownEditor value={value} onChange={setValue} height={240} label="Body" />;
-		}
-
 		await mount(<Harness />);
 		const inputs = container.querySelectorAll<HTMLElement>('[aria-label="Body"]');
 		expect(inputs).toHaveLength(1);
-		const editor = inputs[0]!;
+		const editor = required(inputs[0]);
 		expect(editor.textContent).toBe("Intro");
 
 		const file = new File([new Uint8Array([1, 2, 3, 4])], "sketch.png", { type: "image/png" });
@@ -526,7 +595,9 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 			<Routes>
 				<Route
 					path="/documentation/:id/:title?"
-					element={<DocumentationDetail refreshVersion={0} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />}
+					element={
+						<DocumentationDetail refreshVersion={0} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />
+					}
 				/>
 			</Routes>,
 			"/documentation/file?path=notes.md",
@@ -544,7 +615,14 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 			<Routes key="archived-session">
 				<Route
 					path="/documentation/:id/:title?"
-					element={<DocumentationDetail key="archived-doc" refreshVersion={1} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />}
+					element={
+						<DocumentationDetail
+							key="archived-doc"
+							refreshVersion={1}
+							onRefreshData={async () => {}}
+							onDependencyCleanup={() => {}}
+						/>
+					}
 				/>
 			</Routes>,
 			"/documentation/7/notes",
@@ -588,9 +666,17 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 		await mount(
 			<Routes>
 				<Route path="/documentation" element={<DocumentationIndex docs={[]} isLoading={false} onRetry={() => {}} />} />
-				<Route path="/documentation/:id" element={<DocumentationDetail refreshVersion={0} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />} />
+				<Route
+					path="/documentation/:id"
+					element={
+						<DocumentationDetail refreshVersion={0} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />
+					}
+				/>
 				<Route path="/decisions" element={<DecisionLog decisions={[]} statuses={[]} />} />
-				<Route path="/decisions/:id" element={<DecisionDetail decisions={[]} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />} />
+				<Route
+					path="/decisions/:id"
+					element={<DecisionDetail decisions={[]} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />}
+				/>
 			</Routes>,
 			url,
 		);
@@ -620,16 +706,36 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 		});
 
 		const documentVersion = (revision: string, rawContent: string): DocumentWithDetail => ({
-			id: "doc-1", title: "Guide", path: "guide.md", createdDate: "2026-01-01", labels: ["ops"], rawContent, revision,
+			id: "doc-1",
+			title: "Guide",
+			path: "guide.md",
+			createdDate: "2026-01-01",
+			labels: ["ops"],
+			rawContent,
+			revision,
 		});
 		const decisionVersion = (revision: string, context: string): DecisionWithDetail => ({
-			id: "decision-1", title: "Use UTC", date: "2026-01-01", status: "proposed",
-			context, decision: "", consequences: "", rawContent: "", revision,
+			id: "decision-1",
+			title: "Use UTC",
+			date: "2026-01-01",
+			status: "proposed",
+			context,
+			decision: "",
+			consequences: "",
+			rawContent: "",
+			revision,
 		});
 
 		const taskVersion = (revision: string, description: string): BrowserTaskDetail => {
 			const task: Task = {
-				id: "TASK-1", title: "Export", status: "To Do", createdDate: "2026-01-01", assignee: [], labels: [], dependencies: [], description,
+				id: "TASK-1",
+				title: "Export",
+				status: "To Do",
+				createdDate: "2026-01-01",
+				assignee: [],
+				labels: [],
+				dependencies: [],
+				description,
 			};
 			return { ...toTaskDetail(task, { tasks: [task], archivedTasks: [], statuses: undefined }), revision };
 		};
@@ -643,88 +749,110 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 					<Route
 						path="/documentation/:id/:title?"
 						element={
-							<DocumentationDetail refreshVersion={refreshVersion} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />
+							<DocumentationDetail
+								refreshVersion={refreshVersion}
+								onRefreshData={async () => {}}
+								onDependencyCleanup={() => {}}
+							/>
 						}
 					/>
 					<Route
 						path="/decisions/:id/:title?"
 						element={
-							<DecisionDetail decisions={[{ ...(stored as Decision) }]} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />
+							<DecisionDetail
+								decisions={[{ ...(stored as Decision) }]}
+								onRefreshData={async () => {}}
+								onDependencyCleanup={() => {}}
+							/>
 						}
 					/>
 				</Routes>,
 				url,
 			);
 		}
-		it.each([true,false])("chains document checkbox revisions and stops on a conflict (conflict=%s)",async(conflict)=>{
-			const body="- [ ] A\n- [ ] B";
-			stored=documentVersion("first",body);
-			globalThis.fetch=(async (input,init)=>{
-				if(init?.method!=="POST") return Response.json(stored);
-				expect(String(input)).toContain("/api/docs/doc-1/toggle-checkbox");
-				saves.push(JSON.parse(String(init.body)));
-				if(conflict){
-					stored=documentVersion("outside","- [ ] Replacement");
-					return Response.json({error:"New version",code:"RECORD_CHANGED"},{status:409});
-				}
-				stored=documentVersion(saves.length===1?"second":"third",saves.length===1?"- [x] A\n- [ ] B":"- [x] A\n- [x] B");
-				return Response.json(stored);
-			}) as typeof fetch;
-			await show("/documentation/1");
-			const inputs=container.querySelectorAll<HTMLInputElement>("input[data-checkbox-index]");
-			expect(inputs).toHaveLength(2);
-			await act(async()=>{
-				inputs[0]?.click();
-				inputs[1]?.click();
-			});
-			const first={index:0,checked:true,expectedRevision:"first"};
-			expect(saves).toEqual(conflict?[first]:[first,{index:1,checked:true,expectedRevision:"second"}]);
-			if(conflict) expect(container.textContent).toContain("Replacement");
-			else expect(container.querySelectorAll("input[data-checkbox-index]:checked")).toHaveLength(2);
-		});
+		it.each([true, false])(
+			"chains document checkbox revisions and stops on a conflict (conflict=%s)",
+			async (conflict) => {
+				const body = "- [ ] A\n- [ ] B";
+				stored = documentVersion("first", body);
+				globalThis.fetch = (async (input, init) => {
+					if (init?.method !== "POST") return Response.json(stored);
+					expect(String(input)).toContain("/api/docs/doc-1/toggle-checkbox");
+					saves.push(JSON.parse(String(init.body)));
+					if (conflict) {
+						stored = documentVersion("outside", "- [ ] Replacement");
+						return Response.json({ error: "New version", code: "RECORD_CHANGED" }, { status: 409 });
+					}
+					stored = documentVersion(
+						saves.length === 1 ? "second" : "third",
+						saves.length === 1 ? "- [x] A\n- [ ] B" : "- [x] A\n- [x] B",
+					);
+					return Response.json(stored);
+				}) as typeof fetch;
+				await show("/documentation/1");
+				const inputs = container.querySelectorAll<HTMLInputElement>("input[data-checkbox-index]");
+				expect(inputs).toHaveLength(2);
+				await act(async () => {
+					inputs[0]?.click();
+					inputs[1]?.click();
+				});
+				const first = { index: 0, checked: true, expectedRevision: "first" };
+				expect(saves).toEqual(conflict ? [first] : [first, { index: 1, checked: true, expectedRevision: "second" }]);
+				if (conflict) expect(container.textContent).toContain("Replacement");
+				else expect(container.querySelectorAll("input[data-checkbox-index]:checked")).toHaveLength(2);
+			},
+		);
 
-		const click = (label: string) => act(async () => findButton(label)!.click());
+		const click = (label: string) => act(async () => required(findButton(label)).click());
 		const editorOf = (label: string) =>
-			EditorView.findFromDOM(container.querySelector<HTMLElement>(`[role="textbox"][aria-label="${label}"]`)!)!;
+			required(
+				EditorView.findFromDOM(
+					required(container.querySelector<HTMLElement>(`[role="textbox"][aria-label="${label}"]`)),
+				),
+			);
 		const textOf = (label: string) => editorOf(label).state.doc.toString();
 		const typeAtStart = (label: string, text: string) =>
 			act(async () => editorOf(label).dispatch({ changes: { from: 0, insert: text } }));
 		const warnsOnReload = () => !window.dispatchEvent(new window.Event("beforeunload", { cancelable: true }));
-		const hasNotice = () => container.querySelector('[role="alert"]')?.textContent?.includes("A newer version of this") ?? false;
+		const hasNotice = () =>
+			container.querySelector('[role="alert"]')?.textContent?.includes("A newer version of this") ?? false;
 
 		for (const { kind, url, label, field, version } of [
 			{ kind: "task", url: "/tasks/TASK-1", label: "Description", field: "description", version: taskVersion },
 			{ kind: "document", url: "/documentation/1", label: "Document text", field: "content", version: documentVersion },
 			{ kind: "decision", url: "/decisions/1", label: "Context", field: "context", version: decisionVersion },
 		]) {
-			it.each(["live update", "refused save"])(`keeps typed ${kind} text after a %s and asks to refresh`, async (cause) => {
-				stored = version("v1", "First line.");
-				await show(url);
-				await click("Edit");
-				await typeAtStart(label, "Typed. ");
+			it.each(["live update", "refused save"])(
+				`keeps typed ${kind} text after a %s and asks to refresh`,
+				async (cause) => {
+					stored = version("v1", "First line.");
+					await show(url);
+					await click("Edit");
+					await typeAtStart(label, "Typed. ");
 
-				stored = version("v2", "First line. Added outside.");
-				if (cause === "live update") await show(url);
-				else await click("Save");
-				expect(hasNotice()).toBe(true);
-				expect(textOf(label)).toBe("Typed. First line.");
-				expect(findButton("Save")!.disabled).toBe(true);
-				expect(warnsOnReload()).toBe(true);
+					stored = version("v2", "First line. Added outside.");
+					if (cause === "live update") await show(url);
+					else await click("Save");
+					expect(hasNotice()).toBe(true);
+					expect(textOf(label)).toBe("Typed. First line.");
+					expect(required(findButton("Save")).disabled).toBe(true);
+					expect(warnsOnReload()).toBe(true);
 
-				await click("Refresh and discard edits");
-				// The Markdown editors of the task form compare with the text they opened with, so they still warn here.
-				if (kind !== "task") expect(warnsOnReload()).toBe(false);
-				await typeAtStart(label, "Second. ");
-				await click("Save");
-				await click("Edit");
-				await typeAtStart(label, "Third. ");
-				await click("Save");
-				expect(hasNotice()).toBe(false);
-				expect(saves).toMatchObject([
-					{ [field]: "Second. First line. Added outside." },
-					{ [field]: "Third. Second. First line. Added outside." },
-				]);
-			});
+					await click("Refresh and discard edits");
+					// The Markdown editors of the task form compare with the text they opened with, so they still warn here.
+					if (kind !== "task") expect(warnsOnReload()).toBe(false);
+					await typeAtStart(label, "Second. ");
+					await click("Save");
+					await click("Edit");
+					await typeAtStart(label, "Third. ");
+					await click("Save");
+					expect(hasNotice()).toBe(false);
+					expect(saves).toMatchObject([
+						{ [field]: "Second. First line. Added outside." },
+						{ [field]: "Third. Second. First line. Added outside." },
+					]);
+				},
+			);
 		}
 
 		it("shows no notice after a label change while document text is typed", async () => {
@@ -732,7 +860,9 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 			await show("/documentation/1");
 			await click("Edit");
 			await typeAtStart("Document text", "Typed. ");
-			await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Remove ops"]')!.click());
+			await act(async () =>
+				required(container.querySelector<HTMLButtonElement>('button[aria-label="Remove ops"]')).click(),
+			);
 			await show("/documentation/1");
 			expect(hasNotice()).toBe(false);
 			await click("Save");
@@ -780,16 +910,29 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 
 	it.each(["api", "store"])("checks the answer owner in an old link when %s uses the same IDs", async (owner) => {
 		const decision: Decision = {
-			id: "decision-1", title: "Use UTC", date: "2026-01-01", status: "accepted",
-			context: "", decision: "", consequences: "", rawContent: "",
-			sourceQuestion: { taskId: "TASK-1", index: 1 }, sourceProject: owner,
+			id: "decision-1",
+			title: "Use UTC",
+			date: "2026-01-01",
+			status: "accepted",
+			context: "",
+			decision: "",
+			consequences: "",
+			rawContent: "",
+			sourceQuestion: { taskId: "TASK-1", index: 1 },
+			sourceProject: owner,
 		};
 		globalThis.fetch = (async (input) =>
-			Response.json(String(input).endsWith("/api/decision-statuses") ? ["proposed", "accepted"] : decision)) as typeof fetch;
+			Response.json(
+				String(input).endsWith("/api/decision-statuses") ? ["proposed", "accepted"] : decision,
+			)) as typeof fetch;
 		await mount(
 			<Routes>
-				<Route path="/decisions/:id/:title?"
-					element={<DecisionDetail decisions={[decision]} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />} />
+				<Route
+					path="/decisions/:id/:title?"
+					element={
+						<DecisionDetail decisions={[decision]} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />
+					}
+				/>
 			</Routes>,
 			"/decisions/1/use-utc?fromQuestion=api%3A%3ATASK-1%23q1",
 		);
@@ -862,7 +1005,9 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 			<Routes>
 				<Route
 					path="/decisions/:id/:title?"
-					element={<DecisionDetail decisions={[oldDecision]} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />}
+					element={
+						<DecisionDetail decisions={[oldDecision]} onRefreshData={async () => {}} onDependencyCleanup={() => {}} />
+					}
 				/>
 			</Routes>,
 			"/decisions/1/use-sqlite",
@@ -872,15 +1017,19 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 		expect(container.textContent).toContain("decision-0");
 		expect(container.querySelector('section[aria-label="Referenced by"]')?.textContent).toContain("Storage Spec");
 
-		const moreActions = container.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!;
+		const moreActions = required(container.querySelector<HTMLButtonElement>('button[aria-label="More actions"]'));
 		await act(async () => moreActions.click());
 		await act(async () => findButton("Supersede")?.click());
 
-		const modalInput = container.querySelector<HTMLInputElement>('form#supersede-decision-form input[type="text"]')!;
+		const modalInput = required(
+			container.querySelector<HTMLInputElement>('form#supersede-decision-form input[type="text"]'),
+		);
 		await act(async () => setNativeInputValue(modalInput, "Use Postgres"));
-		const submitBtn = Array.from(container.querySelectorAll("button")).find(
-			(btn) => btn.getAttribute("form") === "supersede-decision-form",
-		)!;
+		const submitBtn = required(
+			Array.from(container.querySelectorAll("button")).find(
+				(btn) => btn.getAttribute("form") === "supersede-decision-form",
+			),
+		);
 		await act(async () => submitBtn.click());
 
 		expect(supersedePayload).toEqual({ title: "Use Postgres" });
@@ -891,15 +1040,49 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 		const own = { id: ".", treePath: ".", projectName: "Commerce" };
 		const api = { id: "api", treePath: "api", projectName: "API Service" };
 		const docs: DocumentWithDetail[] = [
-			{ id: "doc-1", title: "API Guide", path: "ops/guide.md", createdDate: "2026-03-01", rawContent: "", projectScope: api },
-			{ id: "doc-1", title: "Team Charter", path: "ops/charter.md", createdDate: "2026-01-01", rawContent: "", projectScope: own },
-			{ id: "doc-2", title: "Handbook", path: "handbook.md", createdDate: "2026-02-01", rawContent: "", projectScope: own },
+			{
+				id: "doc-1",
+				title: "API Guide",
+				path: "ops/guide.md",
+				createdDate: "2026-03-01",
+				rawContent: "",
+				projectScope: api,
+			},
+			{
+				id: "doc-1",
+				title: "Team Charter",
+				path: "ops/charter.md",
+				createdDate: "2026-01-01",
+				rawContent: "",
+				projectScope: own,
+			},
+			{
+				id: "doc-2",
+				title: "Handbook",
+				path: "handbook.md",
+				createdDate: "2026-02-01",
+				rawContent: "",
+				projectScope: own,
+			},
 		];
 		const decision = {
-			id: "decision-1", status: "accepted", date: "2026-01-01", context: "", decision: "", consequences: "", rawContent: "",
+			id: "decision-1",
+			status: "accepted",
+			date: "2026-01-01",
+			context: "",
+			decision: "",
+			consequences: "",
+			rawContent: "",
 		};
 		const decisions = [
-			{ ...decision, title: "API Policy", date: "2026-02-01", projectScope: api, supersededBy: "decision-2", status: "superseded" },
+			{
+				...decision,
+				title: "API Policy",
+				date: "2026-02-01",
+				projectScope: api,
+				supersededBy: "decision-2",
+				status: "superseded",
+			},
 			{ ...decision, title: "Return Policy", projectScope: own },
 		];
 		const renderIndex = async (route: string, node: ReactNode) => {
@@ -919,7 +1102,7 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 		const findRecord = (title: string) =>
 			[...container.querySelectorAll("a")].find((item) => item.textContent?.includes(title));
 		const chooseProject = async (value: string) => {
-			const filter = container.querySelector<HTMLSelectElement>('select[aria-label="Project scope"]')!;
+			const filter = required(container.querySelector<HTMLSelectElement>('select[aria-label="Project scope"]'));
 			await act(async () => {
 				filter.value = value;
 				filter.dispatchEvent(new window.Event("change", { bubbles: true }));
@@ -936,7 +1119,7 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 			item.textContent?.includes("ops"),
 		);
 		expect(folders).toHaveLength(2);
-		await act(async () => folders[0]!.click());
+		await act(async () => required(folders[0]).click());
 		expect(findRecord("Team Charter")?.closest("[hidden]")).toBeTruthy();
 		expect(findRecord("API Guide")?.closest("[hidden]")).toBeNull();
 		expect(container.querySelector('select[aria-label="Project scope"]')).toBeTruthy();
@@ -963,14 +1146,23 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 
 	it("links the owner's task IDs in its own documents to the task's page, from the text and from the editor", async () => {
 		const task = (id: string, title: string) => ({
-			id, title, status: "To Do", assignee: [], labels: [], dependencies: [], createdDate: "2026-12-01",
+			id,
+			title,
+			status: "To Do",
+			assignee: [],
+			labels: [],
+			dependencies: [],
+			createdDate: "2026-12-01",
 		});
 		const tasksByOverview: Record<string, ReturnType<typeof task>[]> = {
 			"/projects/@root/api/overview": [task("ORB-1", "Roll out the cluster")],
 			"/projects/commerce/api/overview": [task("COM-1", "Open the storefront")],
 		};
 		const doc: DocumentWithDetail = {
-			id: "doc-1", title: "Orbit overview", path: "doc-1 - Orbit-overview.md", createdDate: "2026-12-01",
+			id: "doc-1",
+			title: "Orbit overview",
+			path: "doc-1 - Orbit-overview.md",
+			createdDate: "2026-12-01",
 			rawContent: "Related rollout task: [[ORB-1]], also ORB-1. Storefront: COM-1.",
 		};
 		const requests: string[] = [];
@@ -985,7 +1177,11 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 			return Response.json({}, { status: 404 });
 		}) as typeof fetch;
 		let pageLoads = 0;
-		const openDocument = async ({ projectId, query = "", rootHasDevKit = true }: {
+		const openDocument = async ({
+			projectId,
+			query = "",
+			rootHasDevKit = true,
+		}: {
 			projectId?: string;
 			query?: string;
 			rootHasDevKit?: boolean;
@@ -1023,11 +1219,15 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 		expect(taskHrefs("COM-1")).toEqual([]);
 		// The records router has no task routes, so a plain click is left to the browser, which loads the task's page.
 		let followed: boolean | undefined;
-		document.addEventListener("click", (event) => {
-			followed = !event.defaultPrevented;
-			event.preventDefault();
-		}, { once: true });
-		await act(async () => taskLinks("ORB-1")[0]!.click());
+		document.addEventListener(
+			"click",
+			(event) => {
+				followed = !event.defaultPrevented;
+				event.preventDefault();
+			},
+			{ once: true },
+		);
+		await act(async () => required(taskLinks("ORB-1")[0]).click());
 		expect(followed).toBe(true);
 
 		// A parent project's records link its own tasks only.
@@ -1043,7 +1243,7 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 		expect(requests.filter((request) => request.startsWith("/projects/@root/api/overview"))).toEqual([]);
 
 		await openDocument({ query: "?edit=true" });
-		const mark = container.querySelector<HTMLElement>('.cm-record-link[data-record-id="ORB-1"]')!;
+		const mark = required(container.querySelector<HTMLElement>('.cm-record-link[data-record-id="ORB-1"]'));
 		// Cmd or Ctrl click in the editor opens this address in a new tab.
 		expect(mark.dataset.recordHref).toBe(rootTaskPage);
 		await act(async () => mark.dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
@@ -1060,26 +1260,49 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 	it("opens return links and the source question in a parent project using its remembered layout", async () => {
 		localStorage.setItem("devkit.tasks.layout", "flow");
 		const record: Decision = {
-			id: "decision-1", title: "Stock", status: "Accepted", date: "2026-01-01",
-			context: "", decision: "", consequences: "", rawContent: "",
+			id: "decision-1",
+			title: "Stock",
+			status: "Accepted",
+			date: "2026-01-01",
+			context: "",
+			decision: "",
+			consequences: "",
+			rawContent: "",
 			sourceQuestion: { taskId: "COM-1", index: 2 },
 		};
 		await mount(
 			<BrowserAccessProvider workspaceRecords projectId="commerce">
-				<DecisionPageLayout outlineKey="decision-1" record={{...record, referencedBy: {
-					tasks: [{ id: "COM-1", title: "Check orders", status: "Done", relation: "explicit" }],
-					documents: [], decisions: [],
-				}}} title={record.title} status={record.status}>{record.context}</DecisionPageLayout>
-			</BrowserAccessProvider>, "/decisions/1",
+				<DecisionPageLayout
+					outlineKey="decision-1"
+					record={{
+						...record,
+						referencedBy: {
+							tasks: [{ id: "COM-1", title: "Check orders", status: "Done", relation: "explicit" }],
+							documents: [],
+							decisions: [],
+						},
+					}}
+					title={record.title}
+					status={record.status}
+				>
+					{record.context}
+				</DecisionPageLayout>
+			</BrowserAccessProvider>,
+			"/decisions/1",
 		);
 		expect(container.querySelector('a[href="/projects/commerce/flow/COM-1/check-orders"]')).toBeTruthy();
-		expect(container.querySelector('a[href="/projects/commerce/flow/COM-1#q2"]')?.textContent).toBe("commerce::COM-1#q2");
+		expect(container.querySelector('a[href="/projects/commerce/flow/COM-1#q2"]')?.textContent).toBe(
+			"commerce::COM-1#q2",
+		);
 	});
 
 	it("opens the owning record from a task, Markdown and the return links after a workspace move", async () => {
 		// The data of the projects does not load. Links to them still open.
 		globalThis.fetch = (async () => Response.json({}, { status: 404 })) as unknown as typeof fetch;
-		const projects = [{ id: "api", path: "./api" }, { id: "ops", path: "./ops" }];
+		const projects = [
+			{ id: "api", path: "./api" },
+			{ id: "ops", path: "./ops" },
+		];
 		const task: Task = {
 			id: "TASK-12",
 			title: "Migrate storage layer",
@@ -1100,26 +1323,32 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 		};
 		await mount(
 			<WorkspaceProvider projects={projects} selectedId="api">
-				<BrowserAccessProvider projectId="api"><TaskDetails task={detail} onClose={() => {}} /></BrowserAccessProvider>
+				<BrowserAccessProvider projectId="api">
+					<TaskDetails task={detail} onClose={() => {}} />
+				</BrowserAccessProvider>
 			</WorkspaceProvider>,
 			"/tasks/TASK-12",
 		);
 		const destinations = () => [...container.querySelectorAll("a")].map((link) => link.getAttribute("href"));
-		expect(destinations()).toEqual(expect.arrayContaining([
-			"/workspace/decisions/1/use-sqlite",
-			"/workspace/documentation/2/storage-guide#export",
-			"/projects/ops/documentation/2",
-			"/workspace/documentation/2",
-			"/projects/ops/decisions/1",
-		]));
+		expect(destinations()).toEqual(
+			expect.arrayContaining([
+				"/workspace/decisions/1/use-sqlite",
+				"/workspace/documentation/2/storage-guide#export",
+				"/projects/ops/documentation/2",
+				"/workspace/documentation/2",
+				"/projects/ops/decisions/1",
+			]),
+		);
 		await mount(
 			<WorkspaceProvider projects={projects}>
 				<BrowserAccessProvider workspaceRecords>
-					<RecordBacklinksSection referencedBy={{
-						tasks: [{ id: "api::TASK-12", title: task.title, status: task.status, relation: "explicit" }],
-						documents: [{id:"api::doc-1",selector:"api::doc-1",title:"Notes"}],
-						decisions: [{id:"ops::decision-1",title:"Replicas",status:"accepted"}],
-					}} />
+					<RecordBacklinksSection
+						referencedBy={{
+							tasks: [{ id: "api::TASK-12", title: task.title, status: task.status, relation: "explicit" }],
+							documents: [{ id: "api::doc-1", selector: "api::doc-1", title: "Notes" }],
+							decisions: [{ id: "ops::decision-1", title: "Replicas", status: "accepted" }],
+						}}
+					/>
 				</BrowserAccessProvider>
 			</WorkspaceProvider>,
 			"/documentation/2",
@@ -1157,11 +1386,13 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 			>
 				<BrowserAccessProvider projectId="api">
 					<TaskDetails task={detail} onClose={() => {}} />
-					<RecordBacklinksSection referencedBy={{
-						tasks: [],
-						documents: [{ id: "ops::doc-1", selector: "ops::doc-1", title: "Notes" }],
-						decisions: [{ id: "ops::decision-2", title: "Rules", status: "accepted" }],
-					}} />
+					<RecordBacklinksSection
+						referencedBy={{
+							tasks: [],
+							documents: [{ id: "ops::doc-1", selector: "ops::doc-1", title: "Notes" }],
+							decisions: [{ id: "ops::decision-2", title: "Rules", status: "accepted" }],
+						}}
+					/>
 				</BrowserAccessProvider>
 			</WorkspaceProvider>,
 			"/tasks/TASK-12",
@@ -1214,3 +1445,8 @@ describe("DevKit 2.0 Web UI docs, decisions, assets, and governance", () => {
 		expect(container.textContent).toContain("Use SQLite");
 	});
 });
+
+function Harness() {
+	const [value, setValue] = useState("Intro");
+	return <MarkdownEditor value={value} onChange={setValue} height={240} label="Body" />;
+}

@@ -2,19 +2,29 @@ import { afterEach, expect, it } from "bun:test";
 import { JSDOM } from "jsdom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import type { MilestoneRow } from "../../src/features/milestones/services/milestone-progress.ts";
 import { withReadiness } from "../../src/features/tasks/domain/task-detail.ts";
 import type { Task, TaskQuestion } from "../../src/features/tasks/types/tasks.ts";
+import { overviewTaskProject } from "../../src/features/tasks/web/lib/task-links";
 import SuperprojectTasksView from "../../src/features/workspaces/web/components/SuperprojectTasksView";
 import WorkspaceOverview from "../../src/features/workspaces/web/components/WorkspaceOverview";
 import WorkspacePage from "../../src/features/workspaces/web/components/WorkspacePage";
 import { WorkspaceProvider } from "../../src/features/workspaces/web/contexts/WorkspaceContext";
-import { overviewTaskProject } from "../../src/features/tasks/web/lib/task-links";
 import { projectIdFromPath } from "../../src/features/workspaces/web/lib/workspace";
-import { labelWorkspaceProjects, readWorkspaceProject, type WorkspaceProjectView } from "../../src/features/workspaces/web/lib/workspace-overview";
-import { findCombobox, readComboboxChoices, selectComboboxOption, setNativeInputValue } from "../support/react-dom-input.ts";
+import {
+	labelWorkspaceProjects,
+	readWorkspaceProject,
+	type WorkspaceProjectView,
+} from "../../src/features/workspaces/web/lib/workspace-overview";
+import {
+	findCombobox,
+	readComboboxChoices,
+	selectComboboxOption,
+	setNativeInputValue,
+} from "../support/react-dom-input.ts";
+import { required } from "../support/required.ts";
 import { waitUntil } from "../support/test-utils.ts";
 
 const originalFetch = globalThis.fetch;
@@ -65,7 +75,7 @@ function openWorkspacePage(address = "/tasks") {
 			close() {}
 		},
 	});
-	const mount = document.getElementById("app")!;
+	const mount = required(document.getElementById("app"));
 	const root = createRoot(mount);
 	return {
 		mount,
@@ -97,10 +107,22 @@ it("shows working-copy counts and keeps tasks, open questions, proposed decision
 		"TASK-1": [
 			{ index: 1, body: "Which storage?", createdDate: localDaysAgo(10), answers: [] },
 			{ index: 3, body: "Which region?", createdDate: localDaysAgo(3), answers: [] },
-			{ index: 2, body: "Which format?", createdDate: localDaysAgo(9), answers: [{ body: "Markdown", createdDate: localDaysAgo(8) }] },
+			{
+				index: 2,
+				body: "Which format?",
+				createdDate: localDaysAgo(9),
+				answers: [{ body: "Markdown", createdDate: localDaysAgo(8) }],
+			},
 		],
 		// Every question has its answer, so nothing waits.
-		"TASK-3": [{ index: 1, body: "Who owns it?", createdDate: localDaysAgo(5), answers: [{ body: "We do", createdDate: localDaysAgo(4) }] }],
+		"TASK-3": [
+			{
+				index: 1,
+				body: "Who owns it?",
+				createdDate: localDaysAgo(5),
+				answers: [{ body: "We do", createdDate: localDaysAgo(4) }],
+			},
+		],
 	};
 	// Older than a week, so its row shows the date itself, in the configured dd/mm/yyyy.
 	const oldestDraftDate = localDaysAgo(40);
@@ -153,7 +175,10 @@ it("shows working-copy counts and keeps tasks, open questions, proposed decision
 	expect(views.map((view) => view.openTasks)).toEqual([3, 4]);
 	const html = renderToStaticMarkup(
 		<MemoryRouter>
-			<WorkspaceOverview scopeEntry={{ ...views[0]!, id: "." }} projects={[...views, { id: "missing", path: "/missing", error: "Directory missing" }]} />
+			<WorkspaceOverview
+				scopeEntry={{ ...required(views[0]), id: "." }}
+				projects={[...views, { id: "missing", path: "/missing", error: "Directory missing" }]}
+			/>
 		</MemoryRouter>,
 	);
 	const dom = new JSDOM(html).window.document;
@@ -161,7 +186,7 @@ it("shows working-copy counts and keeps tasks, open questions, proposed decision
 	expect(dom.querySelector("section h2 span")?.textContent).toBe("12");
 	expect(dom.querySelector('.overview-waiting[href="/projects/@root/drafts"]')).not.toBeNull();
 	for (const name of names) {
-		const card = dom.querySelector(`article[aria-label="${name}"]`)!;
+		const card = required(dom.querySelector(`article[aria-label="${name}"]`));
 		expect(card.querySelector("h3 a")?.getAttribute("href")).toBe(`/projects/${name}`);
 		expect(card.textContent?.includes("Blocked")).toBe(name === "First");
 		const tasks = [...card.querySelectorAll("a[href*='/TASK-']")].map((link) => link.getAttribute("href"));
@@ -188,9 +213,7 @@ it("shows working-copy counts and keeps tasks, open questions, proposed decision
 		]);
 		expect(waiting.map((link) => link.querySelector(".overview-attribution")?.textContent)).toEqual([name, name, name]);
 	}
-	expect(
-		[...dom.querySelectorAll(".overview-completed")].map((link) => link.getAttribute("href")),
-	).toEqual([
+	expect([...dom.querySelectorAll(".overview-completed")].map((link) => link.getAttribute("href"))).toEqual([
 		"/projects/@root/board/TASK-4/first-task-4",
 		"/projects/First/board/TASK-4/first-task-4",
 		"/projects/Second/board/TASK-4/second-task-4",
@@ -210,19 +233,26 @@ it("keeps root and child links distinct in All Tasks, including independent rows
 		const statuses = ["To Do", "Done"];
 		const tasks = [
 			{
-				id: "TASK-1", title: name + " launch", dependencies: [],
+				id: "TASK-1",
+				title: name + " launch",
+				dependencies: [],
 				acceptanceCriteriaItems: [{ index: 1, text: "Approved", checked: name === "Child" }],
 			},
-			...(name === "Child" ? [
-				{ id: "TASK-2", title: "Build", dependencies: [] },
-				{ id: "TASK-3", title: "Ship", dependencies: ["TASK-2"] },
-				{ id: "TASK-4", title: "Investigate", dependencies: ["TASK-99"] },
-			] : []),
+			...(name === "Child"
+				? [
+						{ id: "TASK-2", title: "Build", dependencies: [] },
+						{ id: "TASK-3", title: "Ship", dependencies: ["TASK-2"] },
+						{ id: "TASK-4", title: "Investigate", dependencies: ["TASK-99"] },
+					]
+				: []),
 		].map((task) => ({ ...task, status: "To Do", labels: [], assignee: [], createdDate: "2026-12-01" }));
 		return Response.json({
 			config: { projectName: name, statuses },
 			openTasks: tasks.length,
-			statusCounts: [["To Do", tasks.length], ["Done", 0]],
+			statusCounts: [
+				["To Do", tasks.length],
+				["Done", 0],
+			],
 			tasks: withReadiness(tasks, { tasks, statuses, archivedTasks: [] }),
 			decisions: [],
 			drafts: [],
@@ -240,14 +270,18 @@ it("keeps root and child links distinct in All Tasks, including independent rows
 		const checkOwners = () => {
 			const links = [...mount.querySelectorAll<HTMLAnchorElement>('main a[href*="/TASK-1/"]')];
 			expect(links).toHaveLength(2);
-			for (const [title, owner] of [["Platform launch", "."], ["Child launch", "root"]] as const) {
-				const link = links.find((item) => item.textContent?.includes(title))!;
+			for (const [title, owner] of [
+				["Platform launch", "."],
+				["Child launch", "root"],
+			] as const) {
+				const link = required(links.find((item) => item.textContent?.includes(title)));
 				expect(overviewTaskProject(new URL(link.href))).toBe(owner);
 			}
 		};
 		checkOwners();
 		const buttons = () => [...mount.querySelectorAll<HTMLButtonElement>("main button")];
-		const click = (name: string) => act(() => buttons().find((button) => button.textContent?.includes(name))!.click());
+		const click = (name: string) =>
+			act(() => required(buttons().find((button) => button.textContent?.includes(name))).click());
 		await click("Flow");
 		checkOwners();
 		for (const link of mount.querySelectorAll<HTMLAnchorElement>('main a[href*="/TASK-1/"]')) {
@@ -266,7 +300,11 @@ it("keeps root and child links distinct in All Tasks, including independent rows
 		checkOwners();
 		expect(mount.querySelector("main")?.textContent).not.toContain("Ship");
 		await click("List");
-		expect(buttons().find((button) => button.textContent === "Ready")?.getAttribute("aria-pressed")).toBe("true");
+		expect(
+			buttons()
+				.find((button) => button.textContent === "Ready")
+				?.getAttribute("aria-pressed"),
+		).toBe("true");
 		projects = [];
 		await act(async () => {
 			window.dispatchEvent(new Event("focus"));
@@ -292,8 +330,18 @@ it("moves a card on the shared board only to the columns of its own project", as
 	const children = Object.keys(workflows).map((id) => ({ id, path: `./${id}` }));
 	const task = { id: "TASK-1", createdDate: localDaysAgo(1), labels: [], assignee: [], dependencies: [] };
 	const records: Record<string, Task[]> = {
-		Web: [{ ...task, title: "Web card", status: "To Do" }, { ...task, id: "TASK-2", title: "Branch card", status: "To Do", branch: "other" }],
-		Api: [{ ...task, title: "Api card", status: "Inbox", acceptanceCriteriaItems: [{ index: 1, text: "Works", checked: false }] }],
+		Web: [
+			{ ...task, title: "Web card", status: "To Do" },
+			{ ...task, id: "TASK-2", title: "Branch card", status: "To Do", branch: "other" },
+		],
+		Api: [
+			{
+				...task,
+				title: "Api card",
+				status: "Inbox",
+				acceptanceCriteriaItems: [{ index: 1, text: "Works", checked: false }],
+			},
+		],
 	};
 	const requests: Array<[string, unknown?]> = [];
 	let failure: string | undefined;
@@ -310,15 +358,18 @@ it("moves a card on the shared board only to the columns of its own project", as
 			requests.push([pathname, body]);
 			if (failure) return Response.json({ error: failure }, { status: 404 });
 			if (needsHook && body.workspaceMove?.confirmedHook !== "current") {
-				return Response.json({ code: "STATUS_COMMAND", error: "Run the status command?", revision: "current" }, { status: 409 });
+				return Response.json(
+					{ code: "STATUS_COMMAND", error: "Run the status command?", revision: "current" },
+					{ status: 409 },
+				);
 			}
-			const task = records[projectIdFromPath(pathname)!]![0]!;
+			const task = required(required(records[required(projectIdFromPath(pathname))])[0]);
 			task.status = body.status;
 			return Response.json(task);
 		}
-		const name = projectIdFromPath(pathname)!;
-		const statuses = workflows[name]!;
-		const tasks = records[name]!;
+		const name = required(projectIdFromPath(pathname));
+		const statuses = required(workflows[name]);
+		const tasks = required(records[name]);
 		return Response.json({
 			config: { projectName: name, statuses },
 			openTasks: tasks.length,
@@ -329,23 +380,32 @@ it("moves a card on the shared board only to the columns of its own project", as
 		});
 	}) as typeof fetch;
 
-	const columns = () => [...mount.querySelectorAll<HTMLElement>('main [role="group"]')].filter((column) => column.querySelector("h3"));
-	const titleOf = (column: HTMLElement) => column.querySelector("h3")!.textContent!;
-	const columnOf = (title: string) => titleOf(columns().find((column) => column.contains(cardOf(title)))!);
+	const columns = () =>
+		[...mount.querySelectorAll<HTMLElement>('main [role="group"]')].filter((column) => column.querySelector("h3"));
+	const titleOf = (column: HTMLElement) => required(required(column.querySelector("h3")).textContent);
+	const columnOf = (title: string) => titleOf(required(columns().find((column) => column.contains(cardOf(title)))));
 	const cardOf = (title: string) =>
-		[...mount.querySelectorAll<HTMLElement>("main div:has(> div > h4)")].find((card) => card.textContent?.includes(title))!;
+		required(
+			[...mount.querySelectorAll<HTMLElement>("main div:has(> div > h4)")].find((card) =>
+				card.textContent?.includes(title),
+			),
+		);
 	const fire = async (target: HTMLElement, type: string) => {
 		const event = new window.Event(type, { bubbles: true, cancelable: true });
 		Object.assign(event, { dataTransfer: { setData() {} } });
-		await act(async () => { target.dispatchEvent(event); });
+		await act(async () => {
+			target.dispatchEvent(event);
+		});
 		return event.defaultPrevented;
 	};
 	/** Drags a card over a column and drops it if the column takes it, as a browser does. */
 	const drag = async (title: string, columnTitle: string) => {
 		requests.length = 0;
 		await fire(cardOf(title), "dragstart");
-		const dimmed = columns().filter((column) => column.classList.contains("opacity-40")).map(titleOf);
-		const target = columns().find((column) => titleOf(column) === columnTitle)!;
+		const dimmed = columns()
+			.filter((column) => column.classList.contains("opacity-40"))
+			.map(titleOf);
+		const target = required(columns().find((column) => titleOf(column) === columnTitle));
 		const accepted = await fire(target, "dragover");
 		if (accepted) await fire(target, "drop");
 		await fire(cardOf(title), "dragend");
@@ -357,9 +417,17 @@ it("moves a card on the shared board only to the columns of its own project", as
 
 	try {
 		await act(async () => {
-			root.render(<WorkspaceProvider projects={children}><WorkspacePage /></WorkspaceProvider>);
+			root.render(
+				<WorkspaceProvider projects={children}>
+					<WorkspacePage />
+				</WorkspaceProvider>,
+			);
 		});
-		await act(async () => [...mount.querySelectorAll<HTMLButtonElement>("main button")].find((b) => b.textContent === "Board")!.click());
+		await act(async () =>
+			required(
+				[...mount.querySelectorAll<HTMLButtonElement>("main button")].find((b) => b.textContent === "Board"),
+			).click(),
+		);
 		expect(columns().map(titleOf)).toEqual(["To Do/Inbox", "Review", "Building", "Done/Completed"]);
 
 		// Both projects have a TASK-1. The joined column gives the task the status of its own project.
@@ -416,7 +484,10 @@ it("shows the tasks of all projects on one board with merged columns", async () 
 	const launch = { id: "TASK-1", title: "Launch", createdDate: localDaysAgo(9) };
 	const step = { id: "TASK-1.1", title: "Step", parentTaskId: "TASK-1", createdDate: localDaysAgo(8) };
 	const records: Record<string, Array<typeof launch & { status: string; dueDate?: string }>> = {
-		Platform: [{ ...launch, status: "Review" }, { ...step, status: "To Do" }],
+		Platform: [
+			{ ...launch, status: "Review" },
+			{ ...step, status: "To Do" },
+		],
 		Api: [
 			{ ...launch, status: "Review" },
 			{ ...step, status: "Building" },
@@ -435,8 +506,8 @@ it("shows the tasks of all projects on one board with merged columns", async () 
 		if (!url.pathname.endsWith("/api/overview")) return new Promise<Response>(() => {});
 		const id = projectIdFromPath(url.pathname);
 		const name = !id || id === "." ? "Platform" : id;
-		const tasks = records[name]!.map((task) => ({ ...task, labels: [], assignee: [], dependencies: [] }));
-		const statuses = workflows[name]!;
+		const tasks = required(records[name]).map((task) => ({ ...task, labels: [], assignee: [], dependencies: [] }));
+		const statuses = required(workflows[name]);
 		return Response.json({
 			config: { projectName: name, statuses },
 			openTasks: tasks.length,
@@ -450,7 +521,11 @@ it("shows the tasks of all projects on one board with merged columns", async () 
 	/** The cards in a part of the page. The only h4 of a card is its title. */
 	const cardsIn = (scope: ParentNode) => [...scope.querySelectorAll<HTMLElement>("div:has(> div > h4)")];
 	const projectOf = (card: HTMLElement) => card.querySelector('[title="Platform"], [title="Api"]')?.textContent;
-	const idOf = (card: HTMLElement) => card.querySelector("h4 a")?.getAttribute("href")?.match(/TASK-[\d.]+/)?.[0];
+	const idOf = (card: HTMLElement) =>
+		card
+			.querySelector("h4 a")
+			?.getAttribute("href")
+			?.match(/TASK-[\d.]+/)?.[0];
 	/** Every column as its title and cards, each card as the project it names and its task ID. */
 	const readBoard = () =>
 		[...mount.querySelectorAll('main [role="group"]')].flatMap((column) => {
@@ -468,7 +543,9 @@ it("shows the tasks of all projects on one board with merged columns", async () 
 				</WorkspaceProvider>,
 			);
 		});
-		await click([...mount.querySelectorAll<HTMLButtonElement>("main button")].find((b) => b.textContent === "Board")!);
+		await click(
+			required([...mount.querySelectorAll<HTMLButtonElement>("main button")].find((b) => b.textContent === "Board")),
+		);
 		// Review is a middle status of Platform and the last one of Api. Its finished tasks show the newest first.
 		expect(readBoard()).toEqual([
 			["To Do/Inbox", "Platform TASK-1.1", "Api TASK-3"],
@@ -483,8 +560,8 @@ it("shows the tasks of all projects on one board with merged columns", async () 
 
 		// Opening the subtasks of TASK-1 in one project leaves TASK-1 of the other project closed.
 		const launchCard = (project: string) =>
-			cardsIn(mount).find((card) => projectOf(card) === project && idOf(card) === "TASK-1")!;
-		await click(launchCard("Api").querySelector<HTMLButtonElement>("button[aria-expanded]")!);
+			required(cardsIn(mount).find((card) => projectOf(card) === project && idOf(card) === "TASK-1"));
+		await click(required(launchCard("Api").querySelector<HTMLButtonElement>("button[aria-expanded]")));
 		expect(launchCard("Api").querySelector('li a[href*="/TASK-1.1/"]')).not.toBeNull();
 		expect(launchCard("Platform").querySelector("li")).toBeNull();
 		// The title, the parent link and the subtasks of a card all open the project that the card names.
@@ -494,7 +571,7 @@ it("shows the tasks of all projects on one board with merged columns", async () 
 			}
 		}
 
-		const search = mount.querySelector<HTMLInputElement>('main input[type="search"]')!;
+		const search = required(mount.querySelector<HTMLInputElement>('main input[type="search"]'));
 		await act(async () => setNativeInputValue(search, "later"));
 		expect(readBoard()).toEqual([["To Do/Inbox"], ["Review"], ["Building"], ["REVIEW/Done", "Api TASK-2"]]);
 		await act(async () => setNativeInputValue(search, ""));
@@ -527,11 +604,18 @@ it("filters All tasks by milestone and groups the board in milestone lanes", asy
 	const payments = milestoneRow("shop/pay", "m-3", "Payments", { tasks: [{ treePath: "shop/pay", ids: ["TASK-1"] }] });
 	let rows = [
 		milestoneRow(".", "m-0", "Release 1.0", {
-			tasks: [{ treePath: ".", ids: ["TASK-1"] }, { treePath: "shop/pay", ids: ["TASK-1"] }],
+			tasks: [
+				{ treePath: ".", ids: ["TASK-1"] },
+				{ treePath: "shop/pay", ids: ["TASK-1"] },
+			],
 			linkedMilestones: [payments],
 			progress: 50,
 		}),
-		milestoneRow("web", "m-0", "Old site", { tasks: [{ treePath: "web", ids: ["TASK-2"] }], progress: 100, isCompleted: true }),
+		milestoneRow("web", "m-0", "Old site", {
+			tasks: [{ treePath: "web", ids: ["TASK-2"] }],
+			progress: 100,
+			isCompleted: true,
+		}),
 		milestoneRow("shop", "m-0", "Release 1.0", { tasks: [{ treePath: "shop", ids: ["TASK-1"] }] }),
 	];
 	let milestoneRequests = 0;
@@ -547,8 +631,12 @@ it("filters All tasks by milestone and groups the board in milestone lanes", asy
 		if (!url.pathname.endsWith("/api/overview")) return new Promise<Response>(() => {});
 		const id = projectIdFromPath(url.pathname) ?? ".";
 		const statuses = ["To Do", "Done"];
-		const tasks = records[id]!.map((record) => ({
-			...record, labels: [], assignee: [], dependencies: [], createdDate: localDaysAgo(1),
+		const tasks = required(records[id]).map((record) => ({
+			...record,
+			labels: [],
+			assignee: [],
+			dependencies: [],
+			createdDate: localDaysAgo(1),
 		}));
 		return Response.json({
 			config: { projectName: id === "." ? "Platform" : id, statuses },
@@ -569,7 +657,11 @@ it("filters All tasks by milestone and groups the board in milestone lanes", asy
 	const listed = () => tasksIn(mount, "main .overview-card a").sort();
 	const filter = () => findCombobox(mount, "Filter by milestone");
 	const buttonNamed = (text: string) =>
-		[...mount.querySelectorAll<HTMLButtonElement>("main button")].find((button) => button.textContent?.startsWith(text))!;
+		required(
+			[...mount.querySelectorAll<HTMLButtonElement>("main button")].find((button) =>
+				button.textContent?.startsWith(text),
+			),
+		);
 	const click = (element: HTMLElement) => act(async () => element.click());
 	/** The page asks for the milestones after it has loaded the projects, so they appear a moment later. */
 	const waitFor = (isShown: () => boolean) => act(() => waitUntil(isShown, "the milestones to appear", 2000));
@@ -578,7 +670,7 @@ it("filters All tasks by milestone and groups the board in milestone lanes", asy
 		[...mount.querySelectorAll<HTMLElement>('main [role="group"]:has(> :is(h2, h3) > button[aria-expanded])')].map(
 			(lane) => [
 				lane.getAttribute("aria-label"),
-				lane.querySelector("button")!.getAttribute("aria-expanded"),
+				required(lane.querySelector("button")).getAttribute("aria-expanded"),
 				...tasksIn(lane, "h4 a").sort(),
 			],
 		);
@@ -607,7 +699,10 @@ it("filters All tasks by milestone and groups the board in milestone lanes", asy
 		expect(window.location.search).toBe("?milestone=m-0");
 		expect(listed()).toEqual([". TASK-1", "pay TASK-1"]);
 		// In the project of a task, m-0 is another milestone, so the link to the task's own page leaves it out.
-		expect([...mount.querySelectorAll<HTMLAnchorElement>("main .overview-card a")].map((link) => link.search)).toEqual(["", ""]);
+		expect([...mount.querySelectorAll<HTMLAnchorElement>("main .overview-card a")].map((link) => link.search)).toEqual([
+			"",
+			"",
+		]);
 		await selectComboboxOption(filter(), "__none");
 		expect(listed()).toEqual([". TASK-2", "pay TASK-2", "web TASK-1"]);
 		await selectComboboxOption(filter(), "");
@@ -630,9 +725,11 @@ it("filters All tasks by milestone and groups the board in milestone lanes", asy
 		await act(async () => window.dispatchEvent(new Event("focus")));
 		expect(milestoneRequests).toBe(1);
 		// A task that moves to another milestone moves on the open page too.
-		rows = [milestoneRow("web", "m-0", "Old site", { tasks: [{ treePath: "web", ids: ["TASK-1", "TASK-2"] }], progress: 50 })];
+		rows = [
+			milestoneRow("web", "m-0", "Old site", { tasks: [{ treePath: "web", ids: ["TASK-1", "TASK-2"] }], progress: 50 }),
+		];
 		await act(async () => announceTasksOf("web"));
-		await waitFor(() => lanes()[0]!.includes("web TASK-1"));
+		await waitFor(() => required(lanes()[0]).includes("web TASK-1"));
 		expect(milestoneRequests).toBe(2);
 		expect(lanes()).toEqual([["Old site, web", "true", "web TASK-1", "web TASK-2"]]);
 	} finally {
@@ -682,21 +779,23 @@ it("lists all milestones of a workspace, and creates and edits one with its proj
 		return Response.json({ config: { projectName, statuses: ["To Do", "Done"] }, ...records });
 	}) as typeof fetch;
 
-	const main = () => mount.querySelector("main")!;
+	const main = () => required(mount.querySelector("main"));
 	const dialog = () => mount.ownerDocument.querySelector<HTMLElement>('[role="dialog"]');
 	const waitFor = (isShown: () => boolean) => act(() => waitUntil(isShown, "the page to change", 2000));
 	const click = (scope: ParentNode, name: string) => {
 		const buttons = [...scope.querySelectorAll<HTMLButtonElement>("button")];
-		const button = buttons.find((item) => (item.getAttribute("aria-label") ?? item.textContent)?.startsWith(name))!;
+		const button = required(
+			buttons.find((item) => (item.getAttribute("aria-label") ?? item.textContent)?.startsWith(name)),
+		);
 		return act(async () => button.click());
 	};
 	const all = (selector: string) => [...main().querySelectorAll(selector)];
 	/** Each milestone as the text of its line, without the lines below it. */
 	const lines = () => all("li").map((item) => (item.querySelector("div") ?? item).textContent);
 	const projectBoxes = () =>
-		[...dialog()!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((box) => ({
+		[...required(dialog()).querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((box) => ({
 			box,
-			label: `${box.checked ? "x" : "-"} ${box.closest("label")!.textContent}`,
+			label: `${box.checked ? "x" : "-"} ${required(box.closest("label")).textContent}`,
 		}));
 
 	try {
@@ -719,7 +818,7 @@ it("lists all milestones of a workspace, and creates and edits one with its proj
 			"m-3labThe folder is missing.",
 			"RedesignWeb app0/10%",
 		]);
-		expect(all("li a").map((link) => decodeURIComponent(link.getAttribute("href")!))).toEqual([
+		expect(all("li a").map((link) => decodeURIComponent(required(link.getAttribute("href"))))).toEqual([
 			"/tasks?milestone=m-0",
 			"/tasks?milestone=web::m-0",
 			"/tasks?milestone=web::m-1",
@@ -737,23 +836,23 @@ it("lists all milestones of a workspace, and creates and edits one with its proj
 
 		await click(main(), "New milestone");
 		expect(projectBoxes().map(({ label }) => label)).toEqual(["- Web app"]);
-		await act(async () => setNativeInputValue(dialog()!.querySelector("input")!, "Release 2.0"));
-		await act(async () => projectBoxes()[0]!.box.click());
-		await click(dialog()!, "Create");
+		await act(async () => setNativeInputValue(required(required(dialog()).querySelector("input")), "Release 2.0"));
+		await act(async () => required(projectBoxes()[0]).box.click());
+		await click(required(dialog()), "Create");
 		expect(dialog()).toBeNull();
 
 		await click(main(), "More actions");
 		await click(main(), "Edit");
 		// The link to the project that cannot be read can be removed.
 		expect(projectBoxes().map(({ label }) => label)).toEqual(["x Web app", "x lab"]);
-		await click(dialog()!, "Save");
+		await click(required(dialog()), "Save");
 		expect(dialog()).toBeNull();
 		expect(saved).toHaveLength(1);
 
 		await click(main(), "More actions");
 		await click(main(), "Edit");
-		await act(async () => projectBoxes()[1]!.box.click());
-		await click(dialog()!, "Save");
+		await act(async () => required(projectBoxes()[1]).box.click());
+		await click(required(dialog()), "Save");
 		expect(saved).toEqual([
 			{
 				request: "POST /projects/@root/api/milestones",
@@ -879,15 +978,16 @@ it("renders 3-level nested Domain Roll-Up Cards, scoped downward attribution, an
 		</MemoryRouter>,
 	);
 	const rootDom = new JSDOM(rootHtml).window.document;
-	const commerceCard = rootDom.querySelector('article[aria-label="Commerce"]')!;
+	const commerceCard = required(rootDom.querySelector('article[aria-label="Commerce"]'));
 	expect(commerceCard).toBeTruthy();
 	expect(commerceCard.querySelector('a[href="/projects/commerce"]')?.textContent).toBe("Commerce");
 	expect(commerceCard.querySelector('article[aria-label="Checkout"] a[href="/projects/checkout"]')?.textContent).toBe(
 		"Checkout",
 	);
-	expect(
-		[...rootDom.querySelectorAll(".overview-attribution")].map((node) => node.textContent),
-	).toEqual(["Commerce / Checkout / Shop Storefront", "Identity / Auth API"]);
+	expect([...rootDom.querySelectorAll(".overview-attribution")].map((node) => node.textContent)).toEqual([
+		"Commerce / Checkout / Shop Storefront",
+		"Identity / Auth API",
+	]);
 
 	// Inside Commerce, attribution is relative to Commerce and Identity is outside the scope.
 	const commerceDescendants = tree.filter((item) => item.id === "checkout" || item.id === "shop-fe");
@@ -897,9 +997,9 @@ it("renders 3-level nested Domain Roll-Up Cards, scoped downward attribution, an
 		</MemoryRouter>,
 	);
 	const scopedDom = new JSDOM(scopedHtml).window.document;
-	expect(
-		[...scopedDom.querySelectorAll(".overview-attribution")].map((node) => node.textContent),
-	).toEqual(["Checkout / Shop Storefront"]);
+	expect([...scopedDom.querySelectorAll(".overview-attribution")].map((node) => node.textContent)).toEqual([
+		"Checkout / Shop Storefront",
+	]);
 	expect(scopedDom.querySelector('article[aria-label="Identity"]')).toBeNull();
 
 	const interactiveDom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", {
@@ -910,7 +1010,7 @@ it("renders 3-level nested Domain Roll-Up Cards, scoped downward attribution, an
 	const prevDoc = globalThis.document;
 	globalThis.window = interactiveDom.window as unknown as Window & typeof globalThis;
 	globalThis.document = interactiveDom.window.document as unknown as Document;
-	const mountNode = interactiveDom.window.document.getElementById("root")!;
+	const mountNode = required(interactiveDom.window.document.getElementById("root"));
 	const root = createRoot(mountNode);
 	try {
 		await act(async () => {
@@ -980,7 +1080,7 @@ it("collapses and expands draft rows inside Waiting for you and persists the tog
 		})) as unknown as typeof fetch;
 
 	const project = await readWorkspaceProject({ id: "alpha", path: "/alpha" }, "overview");
-	const mountNode = domEnv.window.document.getElementById("root")!;
+	const mountNode = required(domEnv.window.document.getElementById("root"));
 	const root = createRoot(mountNode);
 	try {
 		await act(async () => {
@@ -991,7 +1091,7 @@ it("collapses and expands draft rows inside Waiting for you and persists the tog
 			);
 		});
 		expect(mountNode.querySelector('a[href="/projects/alpha/drafts"]')).toBeTruthy();
-		const toggle = mountNode.querySelector<HTMLButtonElement>(".overview-drafts-toggle")!;
+		const toggle = required(mountNode.querySelector<HTMLButtonElement>(".overview-drafts-toggle"));
 		expect(toggle.getAttribute("aria-expanded")).toBe("true");
 
 		await act(async () => {

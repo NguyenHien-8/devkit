@@ -1,7 +1,7 @@
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { PlusIcon, SpinnerIcon } from "../../../../shared/web/components/ui";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 
 interface ColumnQuickAddProps {
 	status: string;

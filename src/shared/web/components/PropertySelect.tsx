@@ -51,7 +51,11 @@ export default function PropertySelect({
 			showCaret={framed}
 			wrapperClassName={`relative inline-flex min-w-0 ${framed ? "w-full" : ""}`}
 			align={framed ? "end" : "start"}
-			triggerClassName={framed ? undefined : "inline-flex property-field min-w-0 items-center gap-[7px] text-left hover:bg-hover focus-ring disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:opacity-60"}
+			triggerClassName={
+				framed
+					? undefined
+					: "inline-flex property-field min-w-0 items-center gap-[7px] text-left hover:bg-hover focus-ring disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:opacity-60"
+			}
 		>
 			<span className={`flex min-w-0 items-center gap-[7px] ${framed ? "flex-1" : ""}`}>{children}</span>
 		</SelectPopover>

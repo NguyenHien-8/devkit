@@ -6,8 +6,8 @@ import { MemoryRouter } from "react-router-dom";
 import type { Milestone } from "../../src/features/milestones/types/milestones.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import Board from "../../src/features/tasks/web/components/Board.tsx";
-import { apiClient, type MoveTasksPayload } from "../../src/shared/web/lib/api.ts";
 import { createUnfilteredNesting } from "../../src/features/tasks/web/lib/task-nesting.ts";
+import { apiClient, type MoveTasksPayload } from "../../src/shared/web/lib/api.ts";
 import { selectComboboxOption, setNativeInputValue } from "../support/react-dom-input.ts";
 
 const STATUSES = ["To Do", "In Progress", "Done"];
@@ -625,10 +625,7 @@ describe("Web board batch move", () => {
 
 	it("feeds a completed batch move through the board store rather than reloading the board", async () => {
 		const originalMoveTasks = apiClient.moveTasks.bind(apiClient);
-		const moved: Task[] = [
-			{ ...TASKS[0], status: "Done" } as Task,
-			{ ...TASKS[1], status: "Done" } as Task,
-		];
+		const moved: Task[] = [{ ...TASKS[0], status: "Done" } as Task, { ...TASKS[1], status: "Done" } as Task];
 		apiClient.moveTasks = async () => ({ success: true, tasks: moved, changedTasks: moved, failures: [] });
 		const updates: Array<{ tasks: Task[]; requestTask: Task }> = [];
 		let refreshes = 0;
@@ -686,8 +683,8 @@ describe("Web board batch move", () => {
 			{ ...buildTask("TASK-2", 2), status: "Done", milestone: MILESTONE.id },
 		]);
 		const toggle = (label: string) => {
-			const header = Array.from(container.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")).find(
-				(button) => button.textContent?.startsWith(label),
+			const header = Array.from(container.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")).find((button) =>
+				button.textContent?.startsWith(label),
 			);
 			if (!header) throw new Error(`Missing toggle: ${label}`);
 			act(() => header.click());
@@ -789,7 +786,7 @@ describe("Web board batch move", () => {
 		const dragImages = await dispatchDragStart(getCard(container, "TASK-3"), { metaKey: true });
 
 		expect(dragImages).toHaveLength(1);
-		expect((dragImages[0]?.element as HTMLElement).lastElementChild?.textContent).toBe("3");
+		expect((dragImages[0]?.element as HTMLElement | undefined)?.lastElementChild?.textContent).toBe("3");
 		expect(selectedCardIds(container).sort()).toEqual(["TASK-1", "TASK-2", "TASK-3"]);
 	});
 
@@ -855,7 +852,9 @@ describe("Web board batch move", () => {
 describe("Web board quick add", () => {
 	const openWithTitle = async (container: HTMLElement, status: string, title: string) => {
 		const column = getColumn(container, status);
-		await act(async () => column.querySelector<HTMLButtonElement>(`button[aria-label='Add task to ${status}']`)?.click());
+		await act(async () =>
+			column.querySelector<HTMLButtonElement>(`button[aria-label='Add task to ${status}']`)?.click(),
+		);
 		const field = column.querySelector("textarea") as HTMLTextAreaElement;
 		await act(async () => setNativeInputValue(field, title));
 		return field;

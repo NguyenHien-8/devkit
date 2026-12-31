@@ -1,6 +1,6 @@
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { getAcceptanceCriteriaProgressCounts } from "../../domain/task-detail.ts";
 import type { Task } from "../../types/tasks.ts";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 
 interface AcceptanceCriteriaProgressProps {
 	task: Pick<Task, "acceptanceCriteriaItems" | "rowSummary">;
@@ -34,7 +34,11 @@ export function ProgressRing({ done, total, label, title, density }: ProgressRin
 			aria-valuetext={title}
 			title={title}
 		>
-			<svg className={`-rotate-90 shrink-0 ${density === "card" ? "h-3 w-3" : "h-3.5 w-3.5"}`} viewBox="0 0 12 12" aria-hidden="true">
+			<svg
+				className={`-rotate-90 shrink-0 ${density === "card" ? "h-3 w-3" : "h-3.5 w-3.5"}`}
+				viewBox="0 0 12 12"
+				aria-hidden="true"
+			>
 				<circle cx="6" cy="6" r={RING_RADIUS} fill="none" strokeWidth="2" className="stroke-line" />
 				{done > 0 && (
 					<circle

@@ -1,4 +1,3 @@
-import { flushSync } from "react-dom";
 import {
 	type ComponentProps,
 	Fragment,
@@ -7,29 +6,34 @@ import {
 	type ReactNode,
 	type Ref,
 	useEffect,
+	useEffectEvent,
 	useId,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
-import type { SearchResult, SearchResultType } from "../../types/search.ts";
-import { documentSelector } from "../../../documents/domain/document-id";
-import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
-import { type ProjectAnswer, useProjectSearches } from "../hooks/useProjectSearches";
-import type { TranslationKey } from "../../../../shared/web/i18n";
 import { APP_PAGES } from "../../../../app/web/lib/app-pages";
-import { projectHref } from "../../../workspaces/web/lib/workspace";
-import type { WorkspaceProjectView } from "../../../workspaces/web/lib/workspace-overview";
-import { parseSearchCommandQuery } from "../utils/search-command-query";
-import { createRecordUrlPath, createUrlPath, documentUrlPath } from "../../../../shared/web/utils/urlHelpers";
-import { DecisionStatusMark } from "../../../decisions/web/components/DecisionStatus";
-import { DocumentMark } from "../../../documents/web/components/DocumentationIndex";
 import Modal from "../../../../shared/web/components/Modal";
 import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
+import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { useOnChange } from "../../../../shared/web/hooks/useOnChange.ts";
+import type { TranslationKey } from "../../../../shared/web/i18n";
+import { namedGroup } from "../../../../shared/web/lib/aria-group.ts";
+import { createRecordUrlPath, createUrlPath, documentUrlPath } from "../../../../shared/web/utils/urlHelpers";
+import { DecisionStatusMark } from "../../../decisions/web/components/DecisionStatus";
+import { documentSelector } from "../../../documents/domain/document-id";
+import { DocumentMark } from "../../../documents/web/components/DocumentationIndex";
 import StatusMark from "../../../tasks/web/components/StatusMark";
 import TaskLink from "../../../tasks/web/components/TaskLink";
+import { useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
+import { projectHref } from "../../../workspaces/web/lib/workspace";
+import type { WorkspaceProjectView } from "../../../workspaces/web/lib/workspace-overview";
+import type { SearchResult, SearchResultType } from "../../types/search.ts";
+import { type ProjectAnswer, useProjectSearches } from "../hooks/useProjectSearches";
+import { parseSearchCommandQuery } from "../utils/search-command-query";
 
 /**
  * The search asks for its 15 best matches, and the dialog lists all of them. In a workspace each project's search asks
@@ -184,9 +188,10 @@ export default function SearchDialog({
 	} | null>(null);
 
 	// The dialog opens on the last search with its text selected, so typing starts a new search.
+	const openingQuery = useEffectEvent(() => query.trim());
 	useEffect(() => {
 		if (!isOpen) return;
-		openingText.current = query.trim();
+		openingText.current = openingQuery();
 		fieldRef.current?.select();
 	}, [isOpen]);
 
@@ -254,9 +259,10 @@ export default function SearchDialog({
 	const projectChosen = chosenPosition < list.projects.length;
 
 	// The chosen result stays in view while the arrow keys move through a long list.
-	useEffect(() => {
+	const selection = useMemo(() => ({ chosenPosition, lastSearch }), [chosenPosition, lastSearch]);
+	useOnChange(selection, () => {
 		chosenRef.current?.scrollIntoView?.({ block: "nearest" });
-	}, [chosenPosition, lastSearch]);
+	});
 
 	const handleFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (event.nativeEvent.isComposing) return;
@@ -331,9 +337,7 @@ export default function SearchDialog({
 							onOpen={closeWhenOpeningHere}
 						/>
 					)}
-					{notSearched.length > 0 && (
-						<NotSearchedList entries={notSearched} captionId={`${listboxId}-not-searched`} />
-					)}
+					{notSearched.length > 0 && <NotSearchedList entries={notSearched} captionId={`${listboxId}-not-searched`} />}
 				</div>
 			)}
 		</Modal>
@@ -532,7 +536,7 @@ function SearchResultList({
 	return (
 		<div id={listboxId} role="listbox" aria-label={t("search.results")}>
 			{list.projects.length > 0 && (
-				<div role="group" aria-labelledby={projectsCaptionId}>
+				<div {...namedGroup({ "aria-labelledby": projectsCaptionId })}>
 					<div role="presentation" id={projectsCaptionId} className="section-caption px-2.5 pt-2 pb-1.5">
 						{t("search.projects")}
 					</div>
@@ -558,7 +562,7 @@ function SearchResultList({
 								? { "aria-label": `${owner.name} ${captionText}` }
 								: { "aria-labelledby": captionId };
 							return (
-								<div key={type} role="group" {...groupName}>
+								<div key={type} {...namedGroup(groupName)}>
 									{!owner && (
 										<div role="presentation" id={captionId} className="section-caption px-2.5 pt-2 pb-1.5">
 											{captionText}

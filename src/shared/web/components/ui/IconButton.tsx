@@ -46,11 +46,7 @@ export function IconButton({
 			className={iconButtonClass({ variant, size, active, touchTarget, className: mergedClassName })}
 			{...rest}
 		>
-			{loading ? (
-				<SpinnerIcon className={spinnerSize} />
-			) : (
-				children
-			)}
+			{loading ? <SpinnerIcon className={spinnerSize} /> : children}
 		</button>
 	);
 }

@@ -1,7 +1,7 @@
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import ActionsMenu, { type MenuAction } from "../../../../shared/web/components/ActionsMenu";
 import { RecordEditorButton } from "../../../../shared/web/components/OpenInEditor";
 import { Button, EditPencilIcon } from "../../../../shared/web/components/ui";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 
 interface RecordReadActionsProps {
 	onEdit?: () => void;

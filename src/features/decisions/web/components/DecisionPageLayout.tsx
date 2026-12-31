@@ -1,17 +1,17 @@
 import { type ReactNode, useMemo } from "react";
 import { useLocation } from "react-router-dom";
 import { DECISION_SECTION_KEYS } from "../../../../infrastructure/markdown/structured-sections";
-import { formatSourceQuestion, questionOwner } from "../../domain/decision-source-question";
+import StoredDate from "../../../../shared/web/components/StoredDate";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import type { TranslationKey } from "../../../../shared/web/i18n";
 import type { DecisionWithDetail } from "../../../../shared/web/lib/api";
-import { recordTaskHref } from "../../../tasks/web/lib/task-links";
-import { ReplacementDecisionLink } from "./DecisionStatus";
 import { ArchivedLabel } from "../../../records/web/components/RecordArchive";
 import { RecordBacklinksSection, RecordProperties, RecordReader } from "../../../records/web/components/RecordPage";
+import { recordTaskHref } from "../../../tasks/web/lib/task-links";
+import { formatSourceQuestion, questionOwner } from "../../domain/decision-source-question";
+import { ReplacementDecisionLink } from "./DecisionStatus";
 import SourceQuestionProperty from "./SourceQuestionProperty";
-import StoredDate from "../../../../shared/web/components/StoredDate";
 
 interface DecisionPageLayoutProps {
 	/** The decision, or none while a new one is created. */
@@ -98,7 +98,7 @@ function DecisionProperties({
 	if (!record) return <RecordProperties>{statusProperty}</RecordProperties>;
 
 	const source = record.sourceQuestion;
-	const origin = questionOwner(record) ?? (workspaceRecords ? projectId ?? "." : undefined);
+	const origin = questionOwner(record) ?? (workspaceRecords ? (projectId ?? ".") : undefined);
 	return (
 		<RecordProperties>
 			{statusProperty}
@@ -107,7 +107,9 @@ function DecisionProperties({
 				<StoredDate value={record.date} dateFormat={dateFormat} />
 			</dd>
 			<dt>{t("common.updated")}</dt>
-			<dd>{record.updatedDate ? <StoredDate value={record.updatedDate} dateFormat={dateFormat} /> : t("common.never")}</dd>
+			<dd>
+				{record.updatedDate ? <StoredDate value={record.updatedDate} dateFormat={dateFormat} /> : t("common.never")}
+			</dd>
 			{source && !origin && sections.tasks && (
 				<SourceQuestionProperty
 					key={`${record.id}/${formatSourceQuestion(source)}`}
@@ -120,7 +122,7 @@ function DecisionProperties({
 					<dt>{t("decisions.sourceQuestion")}</dt>
 					<dd>
 						<a
-							href={`${recordTaskHref({id: source.taskId, title: ""}, origin, projectId)}#q${source.index}`}
+							href={`${recordTaskHref({ id: source.taskId, title: "" }, origin, projectId)}#q${source.index}`}
 							className="rounded text-accent-text underline-offset-2 hover:underline focus-ring"
 						>
 							{formatSourceQuestion({ ...source, projectId: origin })}

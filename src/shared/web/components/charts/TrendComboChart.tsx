@@ -229,8 +229,8 @@ export function TrendComboChart({
 					height={openBaseY - flowTopY + padB}
 					fill="transparent"
 					className="cursor-pointer"
-					onMouseEnter={() => setActiveIndex(idx)}
-					onMouseLeave={() => setActiveIndex(null)}
+					onPointerEnter={() => setActiveIndex(idx)}
+					onPointerLeave={() => setActiveIndex(null)}
 				/>
 			</g>
 		);
@@ -273,7 +273,7 @@ export function TrendComboChart({
 
 			<svg
 				viewBox={`0 0 ${vbW} ${vbH}`}
-				tabIndex={0}
+				tabIndex={points.length ? 0 : -1}
 				onFocus={() => {
 					if (activeIndex === null) setActiveIndex(points.length - 1);
 				}}

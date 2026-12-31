@@ -1,7 +1,7 @@
-import React from 'react';
-import { useI18n } from '../contexts/I18nContext';
-import { useOptionalTheme } from '../contexts/ThemeContext';
-import { IconButton } from './ui';
+import type React from "react";
+import { useI18n } from "../contexts/I18nContext";
+import { useOptionalTheme } from "../contexts/ThemeContext";
+import { IconButton } from "./ui";
 
 /**
  * The theme switch at the foot of the sidebar: an outline icon at the size of the sidebar's other icons, sharing the
@@ -12,7 +12,7 @@ const ThemeToggle: React.FC = () => {
 	const { t } = useI18n();
 	if (!themeContext) return null;
 	const { theme, toggleTheme } = themeContext;
-	const label = theme === 'light' ? t('theme.switchToDark') : t('theme.switchToLight');
+	const label = theme === "light" ? t("theme.switchToDark") : t("theme.switchToLight");
 
 	return (
 		<IconButton label={label} touchTarget onClick={toggleTheme}>
@@ -26,7 +26,7 @@ const ThemeToggle: React.FC = () => {
 				strokeLinejoin="round"
 				aria-hidden="true"
 			>
-				{theme === 'light' ? (
+				{theme === "light" ? (
 					<path d="M13 9.5A5.5 5.5 0 0 1 6.5 3 5.5 5.5 0 1 0 13 9.5z" />
 				) : (
 					<>

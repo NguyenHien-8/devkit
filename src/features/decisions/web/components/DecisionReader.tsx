@@ -1,11 +1,16 @@
 import { type ReactNode, useId, useRef } from "react";
-import { decisionIdsEqual } from "../../domain/decision-id";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import type { DecisionWithDetail } from "../../../../shared/web/lib/api";
+import { decisionIdsEqual } from "../../domain/decision-id";
 import { DecisionContent, useDecisionContent } from "./DecisionContent";
 import DecisionPageLayout from "./DecisionPageLayout";
 import { DecisionReviewActions, useDecisionReview } from "./DecisionReview";
-import { DecisionStatusBadge, DecisionStatusMark, DecisionStatusSelect, ReplacementDecisionLink } from "./DecisionStatus";
+import {
+	DecisionStatusBadge,
+	DecisionStatusMark,
+	DecisionStatusSelect,
+	ReplacementDecisionLink,
+} from "./DecisionStatus";
 
 interface DecisionReaderProps {
 	record: DecisionWithDetail;
@@ -27,10 +32,11 @@ export default function DecisionReader({ record, actions, notice, dateFormat, on
 	const propertyFailureId = useId();
 	const review = useDecisionReview(
 		record,
-		onStatusSaved && (() => {
-			statusControl.current?.focus({ preventScroll: true });
-			onStatusSaved();
-		}),
+		onStatusSaved &&
+			(() => {
+				statusControl.current?.focus({ preventScroll: true });
+				onStatusSaved();
+			}),
 	);
 	const propertyFailure = review.failure?.place === "property" ? review.failure.message : "";
 	const statusProperty = review.capabilities.canEdit ? (
@@ -84,7 +90,11 @@ export default function DecisionReader({ record, actions, notice, dateFormat, on
 						)}
 				</div>
 			)}
-			{review.failure?.place === "review" && <p role="alert" className="text-sm text-blocked">{review.failure.message}</p>}
+			{review.failure?.place === "review" && (
+				<p role="alert" className="text-sm text-blocked">
+					{review.failure.message}
+				</p>
+			)}
 			<DecisionContent content={content} />
 		</DecisionPageLayout>
 	);

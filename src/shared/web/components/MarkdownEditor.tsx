@@ -1,25 +1,26 @@
 import { EditorState } from "@codemirror/state";
-import { EditorView, placeholder as cmPlaceholder } from "@codemirror/view";
+import { placeholder as cmPlaceholder, EditorView } from "@codemirror/view";
 import {
 	type ClipboardEvent,
 	type DragEvent,
 	useEffect,
+	useEffectEvent,
 	useId,
 	useMemo,
 	useRef,
 	useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAddressBarLocation } from "../contexts/AddressBarLocationContext";
-import { useBrowserAccess } from "../contexts/BrowserAccessContext";
-import { useI18n } from "../contexts/I18nContext";
-import { useRecordLinkIndices } from "../../../features/tasks/web/contexts/TaskIdIndexContext";
-import { useTheme } from "../contexts/ThemeContext";
 import {
 	buildOpenPanelNavigation,
 	listAllLinkableRecords,
 	type ResolvedRecordLink,
 } from "../../../features/records/web/lib/record-panel";
+import { useRecordLinkIndices } from "../../../features/tasks/web/contexts/TaskIdIndexContext";
+import { useAddressBarLocation } from "../contexts/AddressBarLocationContext";
+import { useBrowserAccess } from "../contexts/BrowserAccessContext";
+import { useI18n } from "../contexts/I18nContext";
+import { useTheme } from "../contexts/ThemeContext";
 import MermaidMarkdown from "./MermaidMarkdown";
 import {
 	createEditorCompartments,
@@ -116,6 +117,7 @@ function RecordHoverCard({
 }) {
 	return (
 		<div
+			role="none"
 			onMouseEnter={onMouseEnter}
 			onMouseLeave={onMouseLeave}
 			style={{ top: `${top}px`, left: `${left}px` }}
@@ -126,9 +128,7 @@ function RecordHoverCard({
 					{record.id} · {record.kind}
 				</span>
 				{record.status && (
-					<span className="rounded-[4px] bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-ink-2">
-						{record.status}
-					</span>
+					<span className="rounded-[4px] bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-ink-2">{record.status}</span>
 				)}
 			</div>
 			<div className="mb-2 line-clamp-2 font-medium text-ink">{record.title}</div>
@@ -186,9 +186,7 @@ export default function MarkdownEditor({
 	const navigate = useNavigate();
 	const toolbarLabels = useMemo(() => getEditorToolbarLabels(locale), [locale]);
 
-	const [mode, setMode] = useState<MarkdownEditorViewMode>(() =>
-		defaultMode ?? readPersistedEditorMode("write"),
-	);
+	const [mode, setMode] = useState<MarkdownEditorViewMode>(() => defaultMode ?? readPersistedEditorMode("write"));
 	const [activeStyle, setActiveStyle] = useState<BlockStyleKey>("p");
 	const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
 	const [linkMenuToken, setLinkMenuToken] = useState(0);
@@ -329,14 +327,7 @@ export default function MarkdownEditor({
 	useEffect(() => {
 		if (!showWritePane || !cmHostRef.current) return;
 		ensureDomRangeRects(cmHostRef.current);
-		const state = createMarkdownEditorState({
-			initialDoc: latestValueRef.current,
-			canWrite,
-			label,
-			placeholder,
-			compartments: compartmentsRef.current,
-			callbacksRef,
-		});
+		const state = createInitialState();
 		const view = new EditorView({ state, parent: cmHostRef.current });
 		cmViewRef.current = view;
 		return () => {
@@ -344,6 +335,16 @@ export default function MarkdownEditor({
 			cmViewRef.current = null;
 		};
 	}, [showWritePane]);
+	const createInitialState = useEffectEvent(() =>
+		createMarkdownEditorState({
+			initialDoc: latestValueRef.current,
+			canWrite,
+			label,
+			placeholder,
+			compartments: compartmentsRef.current,
+			callbacksRef,
+		}),
+	);
 
 	// Sync external value updates into CodeMirror without disturbing in-flight edits
 	useEffect(() => {
@@ -431,9 +432,20 @@ export default function MarkdownEditor({
 			onClick={() => fileInputRef.current?.click()}
 			title={t("editor.attachFile")}
 			aria-label={compact ? t("editor.attachFile") : undefined}
-			className={compact ? "jr-toolbar-btn focus-ring disabled:opacity-50" : "inline-flex items-center gap-1.5 text-left text-ink-2 hover:text-ink hover:underline focus-ring disabled:opacity-50"}
+			className={
+				compact
+					? "jr-toolbar-btn focus-ring disabled:opacity-50"
+					: "inline-flex items-center gap-1.5 text-left text-ink-2 hover:text-ink hover:underline focus-ring disabled:opacity-50"
+			}
 		>
-			<svg className="size-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+			<svg
+				className="size-3.5 shrink-0"
+				viewBox="0 0 16 16"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="1.4"
+				aria-hidden="true"
+			>
 				<path d="M13.5 7.5 7.8 13.2a3.2 3.2 0 0 1-4.5-4.5l5.7-5.7a2.1 2.1 0 0 1 3 3L6.3 11.7a1 1 0 0 1-1.4-1.4L10 5.2" />
 			</svg>
 			{!compact && <span>{toolbarLabels.footerAttachHint}</span>}
@@ -451,6 +463,7 @@ export default function MarkdownEditor({
 
 	return (
 		<div
+			role="none"
 			ref={containerRef}
 			onPaste={handleContainerPaste}
 			onDragEnter={handleDragEnter}
@@ -521,7 +534,10 @@ export default function MarkdownEditor({
 			)}
 
 			{uploadError && (
-				<div role="alert" className="flex items-center justify-between gap-2 border-b border-blocked/40 bg-blocked-bg px-3 py-1.5 text-xs text-blocked">
+				<div
+					role="alert"
+					className="flex items-center justify-between gap-2 border-b border-blocked/40 bg-blocked-bg px-3 py-1.5 text-xs text-blocked"
+				>
 					<span className="min-w-0 break-words">{uploadError}</span>
 					<IconButton
 						label={t("common.dismiss")}
@@ -583,14 +599,22 @@ export default function MarkdownEditor({
 					}}
 					onMouseLeave={() => setHoverCard(null)}
 					// The workspace's document and decision pages have no task panel.
-					onOpenPanel={hoverCard.record.kind === "task" && workspaceRecords ? undefined : () => {
-						const nav = buildOpenPanelNavigation(location, {
-							kind: hoverCard.record.kind,
-							id: hoverCard.record.id,
-						}, containerRef.current?.closest<HTMLElement>("[data-panel-scroll-body]")?.scrollTop);
-						setHoverCard(null);
-						navigate(nav.to, { state: nav.state, replace: nav.replace });
-					}}
+					onOpenPanel={
+						hoverCard.record.kind === "task" && workspaceRecords
+							? undefined
+							: () => {
+									const nav = buildOpenPanelNavigation(
+										location,
+										{
+											kind: hoverCard.record.kind,
+											id: hoverCard.record.id,
+										},
+										containerRef.current?.closest<HTMLElement>("[data-panel-scroll-body]")?.scrollTop,
+									);
+									setHoverCard(null);
+									navigate(nav.to, { state: nav.state, replace: nav.replace });
+								}
+					}
 				/>
 			)}
 

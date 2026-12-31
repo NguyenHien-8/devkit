@@ -1,32 +1,41 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { AppContent } from "../../../../app/web/App";
+import BrowserFrame from "../../../../app/web/components/BrowserFrame";
+import { TaskPageLayer } from "../../../../app/web/components/Layout";
+import SideNavigation from "../../../../app/web/components/SideNavigation";
+import { PageHeader } from "../../../../shared/web/components/PageHeader";
+import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
+import { AddressBarLocationProvider } from "../../../../shared/web/contexts/AddressBarLocationContext";
+import { BrowserAccessProvider, useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
+import { I18nProvider, useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { ThemeProvider } from "../../../../shared/web/contexts/ThemeContext";
+import ArchitecturePage from "../../../architecture/web/components/ArchitecturePage";
+import RecordInspectPanel from "../../../records/web/components/RecordInspectPanel";
+import { readActivePanelRecord } from "../../../records/web/lib/record-panel";
+import Statistics from "../../../statistics/web/components/Statistics";
+import { useCloseTaskRoute } from "../../../tasks/web/components/TaskLink";
+import TaskPageLayout from "../../../tasks/web/components/TaskPageLayout";
+import TaskRouteNotice from "../../../tasks/web/components/TaskRouteNotice";
+import {
+	type ReportDependencyCleanup,
+	useDependencyCleanupNotice,
+} from "../../../tasks/web/hooks/useDependencyCleanupNotice";
+import {
+	overviewTaskProject,
+	pageBeneath,
+	readTaskRouteState,
+	type TaskPresentation,
+	taskRouteOf,
+} from "../../../tasks/web/lib/task-links";
 import {
 	countLeafReposInSubtree,
 	descendantProjectsOfScope,
 	sessionScopeBreadcrumbs,
 	subtreeProjectsOfScope,
 } from "../../domain/subproject-tree";
-import { AppContent } from "../../../../app/web/App";
-import { AddressBarLocationProvider } from "../../../../shared/web/contexts/AddressBarLocationContext";
-import { BrowserAccessProvider, useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
-import { I18nProvider, useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { ThemeProvider } from "../../../../shared/web/contexts/ThemeContext";
-import { type ReportDependencyCleanup, useDependencyCleanupNotice } from "../../../tasks/web/hooks/useDependencyCleanupNotice";
-import { useWorkspace } from "../contexts/WorkspaceContext";
-import { overviewTaskProject, pageBeneath, readTaskRouteState, type TaskPresentation, taskRouteOf } from "../../../tasks/web/lib/task-links";
-import { readActivePanelRecord } from "../../../records/web/lib/record-panel";
+import { useRequiredWorkspace } from "../contexts/WorkspaceContext";
 import { projectPageBase } from "../lib/workspace";
-import { TaskPageLayer } from "../../../../app/web/components/Layout";
-import RecordInspectPanel from "../../../records/web/components/RecordInspectPanel";
-import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
-import { useCloseTaskRoute } from "../../../tasks/web/components/TaskLink";
-import TaskPageLayout from "../../../tasks/web/components/TaskPageLayout";
-import TaskRouteNotice from "../../../tasks/web/components/TaskRouteNotice";
-import BrowserFrame from "../../../../app/web/components/BrowserFrame";
-import ArchitecturePage from "../../../architecture/web/components/ArchitecturePage";
-import { PageHeader } from "../../../../shared/web/components/PageHeader";
-import SideNavigation from "../../../../app/web/components/SideNavigation";
-import Statistics from "../../../statistics/web/components/Statistics";
 import SuperprojectTasksView from "./SuperprojectTasksView";
 import WorkspaceMilestones from "./WorkspaceMilestones";
 import WorkspaceOverview from "./WorkspaceOverview";
@@ -38,7 +47,7 @@ const TAB_PATHS = ["/tasks", "/milestones", "/architecture", "/statistics"] as c
 /** The parent workspaces of a nested one. Each link opens the same tab there. */
 function ScopeBreadcrumbBar({ scopeId, tab = "" }: { scopeId?: string; tab?: (typeof TAB_PATHS)[number] | "" }) {
 	const { t } = useI18n();
-	const { projects, rootName } = useWorkspace()!;
+	const { projects, rootName } = useRequiredWorkspace();
 	const trail = sessionScopeBreadcrumbs(projects, rootName ?? t("nav.overview"), scopeId);
 	if (trail.length <= 1) return null;
 
@@ -52,7 +61,11 @@ function ScopeBreadcrumbBar({ scopeId, tab = "" }: { scopeId?: string; tab?: (ty
 				const targetHref = crumb.href === "/" ? tab || "/" : `${crumb.href}${tab}`;
 				return (
 					<span key={crumb.id ?? "root"} className="inline-flex min-w-0 items-center gap-1.5">
-						{index > 0 && <span aria-hidden="true" className="text-ink-3">/</span>}
+						{index > 0 && (
+							<span aria-hidden="true" className="text-ink-3">
+								/
+							</span>
+						)}
 						{isCurrent ? (
 							<span aria-current="page" className="inline-flex min-w-0 items-center gap-1.5 font-medium text-ink">
 								{crumb.id && <ProjectMark id={crumb.id} />}
@@ -82,10 +95,7 @@ export default function WorkspacePage({
 		<BrowserRouter basename={routerBase} useTransitions={false}>
 			<I18nProvider>
 				<ThemeProvider>
-					<BrowserAccessProvider
-						workspaceRecords={workspaceRecords}
-						projectId={workspaceRecords ? scopeId : undefined}
-					>
+					<BrowserAccessProvider workspaceRecords={workspaceRecords} projectId={workspaceRecords ? scopeId : undefined}>
 						<AddressBarLocationProvider>
 							<OverviewScreen scopeId={scopeId} />
 						</AddressBarLocationProvider>
@@ -97,7 +107,12 @@ export default function WorkspacePage({
 }
 
 /** Preparing a checkout is an explicit open, separate from the Overview's read-only subscriptions. */
-function OverviewTask({ id, presentation, onClose, onDependencyCleanup }: {
+function OverviewTask({
+	id,
+	presentation,
+	onClose,
+	onDependencyCleanup,
+}: {
 	id: string;
 	presentation: TaskPresentation;
 	onClose: () => void;
@@ -111,10 +126,16 @@ function OverviewTask({ id, presentation, onClose, onDependencyCleanup }: {
 		let mounted = true;
 		opening.current ??= apiClient.openProject();
 		opening.current.then(
-			() => { if (mounted) setReady(true); },
-			(reason) => { if (mounted) setError(reason instanceof Error ? reason.message : String(reason)); },
+			() => {
+				if (mounted) setReady(true);
+			},
+			(reason) => {
+				if (mounted) setError(reason instanceof Error ? reason.message : String(reason));
+			},
 		);
-		return () => { mounted = false; };
+		return () => {
+			mounted = false;
+		};
 	}, [apiClient]);
 	if (error) return <TaskRouteNotice message={error} onDismiss={onClose} />;
 	if (!ready) return <TaskPageLayout taskId={id} presentation={presentation} onClose={onClose} />;
@@ -124,7 +145,7 @@ function OverviewTask({ id, presentation, onClose, onDependencyCleanup }: {
 function OverviewScreen({ scopeId }: { scopeId?: string }) {
 	const { onDependencyCleanup, toast } = useDependencyCleanupNotice();
 	const { t, tPlural } = useI18n();
-	const { projects, projectsWithRoot, rootName } = useWorkspace()!;
+	const { projects, projectsWithRoot, rootName } = useRequiredWorkspace();
 	const location = useLocation();
 	const navigate = useNavigate();
 	const { workspaceRecords } = useBrowserAccess();
@@ -133,9 +154,12 @@ function OverviewScreen({ scopeId }: { scopeId?: string }) {
 	const route = workspaceRecords ? null : taskRouteOf(location);
 	const selectedId = route ? overviewTaskProject(location) : undefined;
 	const hasValidOwner = projectsWithRoot.some((entry) => entry.id === selectedId);
-	const error = route && !hasValidOwner
-		? (selectedId ? t("overview.projectNotFound", { id: selectedId }) : t("overview.taskLinkNeedsProject"))
-		: readTaskRouteState(location.state).taskRouteError;
+	const error =
+		route && !hasValidOwner
+			? selectedId
+				? t("overview.projectNotFound", { id: selectedId })
+				: t("overview.taskLinkNeedsProject")
+			: readTaskRouteState(location.state).taskRouteError;
 	const closeSelection = useCloseTaskRoute(selectedId);
 	const dismissNotice = () => {
 		if (route) closeSelection();
@@ -180,11 +204,7 @@ function OverviewScreen({ scopeId }: { scopeId?: string }) {
 								headerCount={tPlural(leafCount, "overview.projectOne", "overview.projectOther")}
 							/>
 						) : (
-							<WorkspaceOverview
-								projects={scopedDescendants}
-								scopeEntry={scopeEntry}
-								scopeId={scopeId}
-							/>
+							<WorkspaceOverview projects={scopedDescendants} scopeEntry={scopeEntry} scopeId={scopeId} />
 						)}
 					</div>
 				</div>
@@ -194,10 +214,7 @@ function OverviewScreen({ scopeId }: { scopeId?: string }) {
 					inert={hasOverlayPanel}
 				>
 					{hasValidOwner && route && (
-						<BrowserAccessProvider
-							key={selectedId}
-							projectId={selectedId}
-						>
+						<BrowserAccessProvider key={selectedId} projectId={selectedId}>
 							<OverviewTask
 								id={route.taskId}
 								presentation={route.presentation}

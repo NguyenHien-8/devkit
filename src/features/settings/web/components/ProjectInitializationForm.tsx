@@ -1,15 +1,15 @@
-import { relativeProjectDirectory as normalizeRelativeDevKitDirectory } from "../../../../../shared/text.ts";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { relativeProjectDirectory as normalizeRelativeDevKitDirectory } from "../../../../../shared/text.ts";
 import { DEFAULT_INIT_CONFIG } from "../../../../shared/constants/index.ts";
+import { Button, INPUT_FIELD } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import InitializationAdvancedSettings, {
 	type AdvancedInitConfig,
-	type DevKitDirectoryChoice,
 	type ConfigLocationChoice,
+	type DevKitDirectoryChoice,
 } from "./InitializationAdvancedSettings";
-import { Button, INPUT_FIELD } from "../../../../shared/web/components/ui";
 
 interface ProjectInitializationFormProps {
 	onInitialized: () => void;
@@ -45,6 +45,7 @@ const ProjectInitializationForm: React.FC<ProjectInitializationFormProps> = ({ o
 	const [isInitializing, setIsInitializing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
+	const loadFailure = useEffectEvent(() => setError(t("init.failedToInitialize")));
 	useEffect(() => {
 		let active = true;
 		const loadDefaults = async () => {
@@ -59,7 +60,7 @@ const ProjectInitializationForm: React.FC<ProjectInitializationFormProps> = ({ o
 				setDevKitDirectory(suggestedDirectory);
 				setConfigLocation(status.configLocation ?? (suggestedSource === "custom" ? "root" : "folder"));
 			} catch {
-				if (active) setError(t("init.failedToInitialize"));
+				if (active) loadFailure();
 			}
 		};
 		void loadDefaults();
@@ -140,7 +141,7 @@ const ProjectInitializationForm: React.FC<ProjectInitializationFormProps> = ({ o
 					onChange={handleProjectNameChange}
 					placeholder={t("init.projectNamePlaceholder")}
 					className={INPUT_FIELD}
-					autoFocus
+					ref={focusProjectName}
 				/>
 			</div>
 			<div className="space-y-1">
@@ -209,3 +210,7 @@ const ProjectInitializationForm: React.FC<ProjectInitializationFormProps> = ({ o
 };
 
 export default ProjectInitializationForm;
+
+function focusProjectName(node: HTMLInputElement | null) {
+	node?.focus();
+}

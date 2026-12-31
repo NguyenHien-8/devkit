@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it, type Mock, mock, spyOn } from "bun:test";
-import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { JSDOM } from "jsdom";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useLocation } from "react-router-dom";
+import SideNavigation from "../../src/app/web/components/SideNavigation";
 import type { Decision } from "../../src/features/decisions/types/decisions.ts";
 import type { Document } from "../../src/features/documents/types/documents.ts";
 import type { SearchResult } from "../../src/features/search/types/search.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import ProjectsPage from "../../src/features/workspaces/web/components/ProjectsPage";
-import { browserSession } from "../../src/shared/web/lib/browser-session";
-import SideNavigation from "../../src/app/web/components/SideNavigation";
+import { WorkspaceProvider } from "../../src/features/workspaces/web/contexts/WorkspaceContext";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { BrowserAccessProvider } from "../../src/shared/web/contexts/BrowserAccessContext";
 import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext";
-import { WorkspaceProvider } from "../../src/features/workspaces/web/contexts/WorkspaceContext";
 import { apiClient } from "../../src/shared/web/lib/api";
+import { browserSession } from "../../src/shared/web/lib/browser-session";
 import { setNativeInputValue } from "../support/react-dom-input.ts";
 
 const STATUSES = ["To Do", "In Progress", "Done"];
@@ -206,7 +206,8 @@ describe("search dialog", () => {
 		await typeQuery("login");
 
 		const groups = Array.from(dialog()?.querySelectorAll("[role='listbox'] > [role='group']") ?? []);
-		const captionOf = (group: Element) => document.getElementById(group.getAttribute("aria-labelledby") ?? "")?.textContent;
+		const captionOf = (group: Element) =>
+			document.getElementById(group.getAttribute("aria-labelledby") ?? "")?.textContent;
 		expect(groups.map(captionOf)).toEqual(["Tasks", "Docs", "Decisions"]);
 		expect(groups.map((group) => Array.from(group.querySelectorAll("[role='option']"), resultIdOf))).toEqual([
 			["BACK-2", "BACK-5"],
@@ -215,7 +216,8 @@ describe("search dialog", () => {
 		]);
 		const [bug, copy, doc, decision] = options();
 		// A task and a decision show their status; the IDs and titles follow the marks.
-		const statusOf = (option?: Element) => option?.querySelector("[role='img']")?.getAttribute("aria-label")?.toLowerCase();
+		const statusOf = (option?: Element) =>
+			option?.querySelector("[role='img']")?.getAttribute("aria-label")?.toLowerCase();
 		expect(statusOf(bug)).toBe("in progress");
 		expect(statusOf(copy)).toBe("to do");
 		expect(statusOf(decision)).toContain(oauth.status);
@@ -368,7 +370,13 @@ describe("search dialog", () => {
 			<BrowserAccessProvider
 				snapshot={{
 					version: "1.0.0",
-					config: { dataVersion: DEVKIT_DATA_VERSION, projectName: "Export", statuses: STATUSES, labels: [], dateFormat: "yyyy-mm-dd" },
+					config: {
+						dataVersion: DEVKIT_DATA_VERSION,
+						projectName: "Export",
+						statuses: STATUSES,
+						labels: [],
+						dateFormat: "yyyy-mm-dd",
+					},
 					tasks: [loginBug, loginCopy],
 					docs: [guide],
 					decisions: [oauth],
@@ -509,9 +517,10 @@ describe("search dialog in a workspace", () => {
 				</WorkspaceProvider>,
 				{
 					path: "/projects",
-					answer: (url) => url.pathname === "/api/management"
-						? Response.json({ name: "Team", workspace: true, workspaces: [], members: PROJECTS, detached: [] })
-						: answerProjects(url),
+					answer: (url) =>
+						url.pathname === "/api/management"
+							? Response.json({ name: "Team", workspace: true, workspaces: [], members: PROJECTS, detached: [] })
+							: answerProjects(url),
 				},
 			);
 			expect(sidebarSearch()).toBeTruthy();
@@ -538,17 +547,24 @@ describe("search dialog in a workspace", () => {
 			<WorkspaceProvider projects={PROJECTS} rootName="Orbit">
 				<SideNavigation statuses={STATUSES} />
 			</WorkspaceProvider>,
-			{ path: "/", answer: url => {
-				if (url.pathname === "/projects/@root/api/search") return Response.json(results);
-				if (url.pathname === "/projects/@root/api/statuses") return Response.json(STATUSES);
-				return answerProjects(url);
-			}},
+			{
+				path: "/",
+				answer: (url) => {
+					if (url.pathname === "/projects/@root/api/search") return Response.json(results);
+					if (url.pathname === "/projects/@root/api/statuses") return Response.json(STATUSES);
+					return answerProjects(url);
+				},
+			},
 		);
 		const pageLoads = recordPageLoads();
 		await openSearch();
 		await typeQuery("ORB-1");
 		expect(chosen()?.textContent).toContain("ORB-1");
-		expect(options().slice(1, 3).map(link => link.getAttribute("href"))).toEqual([
+		expect(
+			options()
+				.slice(1, 3)
+				.map((link) => link.getAttribute("href")),
+		).toEqual([
 			"/workspace/documentation/2/invoice-numbering-rules",
 			"/workspace/decisions/1/show-invoices-in-the-account",
 		]);
@@ -662,7 +678,9 @@ describe("search dialog in a workspace", () => {
 		// A decision of another project is a page of that project.
 		await openSearch();
 		await waitForSearch();
-		expect(optionWithId("decision-1")?.getAttribute("href")).toBe("/projects/pear/decisions/1/show-invoices-in-the-account");
+		expect(optionWithId("decision-1")?.getAttribute("href")).toBe(
+			"/projects/pear/decisions/1/show-invoices-in-the-account",
+		);
 	});
 
 	it("names each project that was not searched after the results, with its reason cut to a line that opens whole", async () => {
@@ -730,7 +748,13 @@ describe("search dialog in a workspace", () => {
 		expect(chosen()?.getAttribute("href")).toBe("/projects/orchard/board");
 		// No project is open: after the matching projects come the projects in the order of the workspace file, and each
 		// result loads its page.
-		expect(groupNames()).toEqual(["Projects", "Orchard Tasks", "Orchard Docs", "Pear Store Tasks", "Pear Store Decisions"]);
+		expect(groupNames()).toEqual([
+			"Projects",
+			"Orchard Tasks",
+			"Orchard Docs",
+			"Pear Store Tasks",
+			"Pear Store Decisions",
+		]);
 		expect(optionWithId("ORCH-1")?.getAttribute("href")).toBe("/projects/orchard/board/ORCH-1/export-invoices-as-csv");
 	});
 });

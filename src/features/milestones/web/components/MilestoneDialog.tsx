@@ -1,10 +1,10 @@
 import { type FormEvent, useRef, useState } from "react";
-import type { Milestone } from "../../types/milestones.ts";
-import type { ProjectField } from "../../domain/milestone-projects";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import Modal from "../../../../shared/web/components/Modal";
 import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
 import { Button } from "../../../../shared/web/components/ui";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import type { ProjectField } from "../../domain/milestone-projects";
+import type { Milestone } from "../../types/milestones.ts";
 
 const DIALOG_FIELD = "w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink focus-ring";
 

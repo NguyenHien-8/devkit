@@ -1,24 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getTaskCapabilities, type TaskCapabilities } from "../../../tasks/domain/task-lifecycle";
-import type { Task } from "../../../tasks/types/tasks.ts";
-import { sortTasks } from "../../../tasks/domain/task-sorting.ts";
+import { APP_PAGES, localizedAppPage } from "../../../../app/web/lib/app-pages";
+import { NewButton, PageHeader } from "../../../../shared/web/components/PageHeader";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import type { ReportDependencyCleanup } from "../../../tasks/web/hooks/useDependencyCleanupNotice";
 import { readMovedFailureState } from "../../../../shared/web/lib/api";
-import { APP_PAGES, localizedAppPage } from "../../../../app/web/lib/app-pages";
-import { saveWithCompletionPrompt } from "../../../tasks/web/lib/completion-prompt";
-import { taskLinkLabel } from "../../../tasks/web/lib/task-links.ts";
-import { NewButton, PageHeader } from "../../../../shared/web/components/PageHeader";
 import PriorityBars from "../../../overview/web/components/PriorityBars";
 import { RecordFilterTabs } from "../../../records/web/components/RecordPage";
+import { getTaskCapabilities, type TaskCapabilities } from "../../../tasks/domain/task-lifecycle";
+import { sortTasks } from "../../../tasks/domain/task-sorting.ts";
+import type { Task } from "../../../tasks/types/tasks.ts";
 import StatusMark from "../../../tasks/web/components/StatusMark";
 import TaskLastChange from "../../../tasks/web/components/TaskLastChange";
 import TaskLink, { isTaskOpeningClick, useOpenTask } from "../../../tasks/web/components/TaskLink";
 import { ROW_LAYOUTS, ROW_PADDING } from "../../../tasks/web/components/TaskList";
 import { SECONDARY_BUTTON } from "../../../tasks/web/components/TaskPageLayout";
 import TaskTags from "../../../tasks/web/components/TaskTags";
+import type { ReportDependencyCleanup } from "../../../tasks/web/hooks/useDependencyCleanupNotice";
+import { saveWithCompletionPrompt } from "../../../tasks/web/lib/completion-prompt";
+import { taskLinkLabel } from "../../../tasks/web/lib/task-links.ts";
 
 interface DraftsListProps {
 	/** Opens the dialog that creates a draft. */
@@ -113,7 +113,12 @@ export default function DraftsList({
 	const changeArchivedDraft = async (draft: Task, action: "restore" | "delete") => {
 		const restore = action === "restore";
 		if (mutationInFlight.current) return;
-		if (!window.confirm(t(restore ? "recordArchive.confirmRestore" : "recordArchive.confirmDelete", { title: draft.title }))) return;
+		if (
+			!window.confirm(
+				t(restore ? "recordArchive.confirmRestore" : "recordArchive.confirmDelete", { title: draft.title }),
+			)
+		)
+			return;
 		mutationInFlight.current = true;
 		setIsMutating(true);
 		setMutationError(null);
@@ -205,7 +210,7 @@ export default function DraftsList({
 							{stateFilter === "archived" ? t("drafts.noArchivedDrafts") : t("drafts.emptyList")}
 						</p>
 					) : (
-						<ul role="list" className="relative @container">
+						<ul className="relative @container">
 							{orderedDrafts.map((draft) => (
 								<DraftRow
 									key={draft.id}
@@ -266,6 +271,7 @@ function DraftRow({
 	return (
 		<li className="border-t border-line-soft first:border-t-0">
 			<div
+				role="none"
 				onClick={(event) => {
 					if (isTaskOpeningClick(event)) onOpen(draft);
 				}}
@@ -323,14 +329,7 @@ function DraftRowDetails({
 	onDelete,
 }: Pick<
 	DraftRowProps,
-	| "draft"
-	| "capabilities"
-	| "dateFormat"
-	| "isMutating"
-	| "primaryButtonRef"
-	| "onPromote"
-	| "onRestore"
-	| "onDelete"
+	"draft" | "capabilities" | "dateFormat" | "isMutating" | "primaryButtonRef" | "onPromote" | "onRestore" | "onDelete"
 >) {
 	const { t } = useI18n();
 	const [firstAssignee, ...otherAssignees] = draft.assignee;

@@ -1,17 +1,27 @@
 import { type Ref, useEffect, useState } from "react";
+import SelectPopover from "../../../../shared/web/components/ui/SelectPopover";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { type TranslateFn, useI18n } from "../../../../shared/web/contexts/I18nContext";
 import type { TranslationKey } from "../../../../shared/web/i18n";
 import type { ProjectRecordScope } from "../../../../shared/web/lib/api";
 import { createRecordUrlPath } from "../../../../shared/web/utils/urlHelpers";
 import { RecordIndexLink, RecordLink } from "../../../records/web/components/RecordProjects";
-import SelectPopover from "../../../../shared/web/components/ui/SelectPopover";
 
 const standardStatuses = new Map<string, { label: string; labelKey: TranslationKey; badge: string }>([
 	["proposed", { label: "Proposed", labelKey: "decisions.statusProposed", badge: "border-you/30 bg-you-bg text-you" }],
 	["accepted", { label: "Accepted", labelKey: "decisions.statusAccepted", badge: "border-line bg-surface-2 text-ink" }],
-	["rejected", { label: "Rejected", labelKey: "decisions.statusRejected", badge: "border-transparent bg-blocked-bg text-blocked" }],
-	["superseded", { label: "Superseded", labelKey: "decisions.statusSuperseded", badge: "border-dashed border-line bg-surface text-ink-3" }],
+	[
+		"rejected",
+		{ label: "Rejected", labelKey: "decisions.statusRejected", badge: "border-transparent bg-blocked-bg text-blocked" },
+	],
+	[
+		"superseded",
+		{
+			label: "Superseded",
+			labelKey: "decisions.statusSuperseded",
+			badge: "border-dashed border-line bg-surface text-ink-3",
+		},
+	],
 ]);
 
 export function isStandardDecisionStatus(status: string): boolean {

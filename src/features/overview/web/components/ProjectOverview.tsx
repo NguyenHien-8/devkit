@@ -1,30 +1,34 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { computeProjectOverview, countWaiting, type ProjectOverview as ProjectOverviewModel } from "../../domain/overview";
-import type { Decision } from "../../../decisions/types/decisions.ts";
+import { APP_PAGES, localizedAppPage } from "../../../../app/web/lib/app-pages";
+import { NewButton, PageHeader } from "../../../../shared/web/components/PageHeader";
+import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
+import { ArchiveBoxIcon, Button, Collapsible } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { APP_PAGES, localizedAppPage } from "../../../../app/web/lib/app-pages";
-import { readRememberedTaskLayout, TASK_LAYOUT_PATHS } from "../../../tasks/web/lib/task-view";
 import { createRecordUrlPath } from "../../../../shared/web/utils/urlHelpers";
-import CleanupModal from "../../../tasks/web/components/CleanupModal";
+import type { Decision } from "../../../decisions/types/decisions.ts";
 import DecisionReviewDrawer from "../../../decisions/web/components/DecisionReviewDrawer";
-import EmptyProjectBanner from "./EmptyProjectBanner";
+import CleanupModal from "../../../tasks/web/components/CleanupModal";
 import { OpenQuestionsIcon } from "../../../tasks/web/components/OpenQuestionsMark";
+import TaskLink from "../../../tasks/web/components/TaskLink";
+import { readRememberedTaskLayout, TASK_LAYOUT_PATHS } from "../../../tasks/web/lib/task-view";
+import {
+	computeProjectOverview,
+	countWaiting,
+	type ProjectOverview as ProjectOverviewModel,
+} from "../../domain/overview";
+import EmptyProjectBanner from "./EmptyProjectBanner";
 import {
 	BranchIndicator,
 	CompletedTaskRow,
 	DraftsToggleBar,
 	OverviewTaskColumn,
+	reviewOnClick,
 	StatusCounts,
 	useOverviewDraftsCollapsed,
 	WaitingCells,
-	reviewOnClick,
 } from "./OverviewPrimitives";
-import { NewButton, PageHeader } from "../../../../shared/web/components/PageHeader";
-import { SuccessToast } from "../../../../shared/web/components/SuccessToast";
-import TaskLink from "../../../tasks/web/components/TaskLink";
-import { ArchiveBoxIcon, Button, Collapsible } from "../../../../shared/web/components/ui";
 
 const OVERVIEW_UP_NEXT_LIMIT = 5;
 const OVERVIEW_COMPLETED_LIMIT = 5;
@@ -52,12 +56,7 @@ function ProjectWaitingSection({
 	const [draftsCollapsed, toggleDraftsCollapsed] = useOverviewDraftsCollapsed();
 
 	const questionRows = (overview?.questionEntries ?? []).map(({ task, question, more }) => (
-		<TaskLink
-			key={task.id}
-			task={task}
-			questionIndex={question.index}
-			className="overview-waiting focus-ring"
-		>
+		<TaskLink key={task.id} task={task} questionIndex={question.index} className="overview-waiting focus-ring">
 			<WaitingCells
 				mark={
 					<span aria-label={t("overview.openQuestion")} role="img" className="flex text-you">
@@ -105,11 +104,7 @@ function ProjectWaitingSection({
 	const createdLabel = t("common.created").toLowerCase();
 
 	const draftRows = visibleDrafts.map((draft, index) => (
-		<TaskLink
-			key={draft.id}
-			task={draft}
-			className="overview-waiting overview-waiting--single focus-ring"
-		>
+		<TaskLink key={draft.id} task={draft} className="overview-waiting overview-waiting--single focus-ring">
 			<WaitingCells
 				mark={
 					<span
@@ -142,11 +137,7 @@ function ProjectWaitingSection({
 					{decisionRows}
 					{draftCount > 0 && (
 						<>
-							<DraftsToggleBar
-								count={draftCount}
-								collapsed={draftsCollapsed}
-								onToggle={toggleDraftsCollapsed}
-							/>
+							<DraftsToggleBar count={draftCount} collapsed={draftsCollapsed} onToggle={toggleDraftsCollapsed} />
 							<Collapsible open={!draftsCollapsed}>{draftRows}</Collapsible>
 						</>
 					)}
@@ -171,8 +162,7 @@ function ProjectRecentlyCompletedSection({
 	const terminalStatus = overview.workflow.at(-1);
 	const recentlyCompleted = overview.recentlyCompleted ?? [];
 	const boardDoneCount = overview.boardDoneCount ?? 0;
-	const extraCompleted =
-		boardDoneCount > recentlyCompleted.length ? boardDoneCount - recentlyCompleted.length : 0;
+	const extraCompleted = boardDoneCount > recentlyCompleted.length ? boardDoneCount - recentlyCompleted.length : 0;
 
 	return (
 		<section className="flex flex-col gap-2">
@@ -190,12 +180,7 @@ function ProjectRecentlyCompletedSection({
 			{recentlyCompleted.length > 0 ? (
 				<div className="overview-card py-1.5">
 					{recentlyCompleted.map((task) => (
-						<CompletedTaskRow
-							key={task.id}
-							task={task}
-							workflow={overview.workflow}
-							dateFormat={dateFormat}
-						/>
+						<CompletedTaskRow key={task.id} task={task} workflow={overview.workflow} dateFormat={dateFormat} />
 					))}
 				</div>
 			) : (

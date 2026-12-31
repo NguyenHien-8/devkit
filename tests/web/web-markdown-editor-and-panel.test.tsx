@@ -1,22 +1,27 @@
-import { EditorView } from "@codemirror/view";
-import { applyBlockStyle, applyLinePrefix, adjustLineIndent } from "../../src/shared/web/components/markdown-editor/commands";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { EditorView } from "@codemirror/view";
 import { JSDOM } from "jsdom";
 import { act, type ReactNode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import type { Decision } from "../../src/features/decisions/types/decisions.ts";
-import type { Document } from "../../src/features/documents/types/documents.ts";
-import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import DecisionEditor from "../../src/features/decisions/web/components/DecisionEditor";
-import MarkdownEditor from "../../src/shared/web/components/MarkdownEditor.tsx";
-import { RecordLink } from "../../src/features/records/web/components/RecordProjects";
+import type { Document } from "../../src/features/documents/types/documents.ts";
 import RecordInspectPanel from "../../src/features/records/web/components/RecordInspectPanel.tsx";
+import { RecordLink } from "../../src/features/records/web/components/RecordProjects";
+import type { Task } from "../../src/features/tasks/types/tasks.ts";
+import { TaskIdIndexProvider } from "../../src/features/tasks/web/contexts/TaskIdIndexContext.tsx";
+import MarkdownEditor from "../../src/shared/web/components/MarkdownEditor.tsx";
+import {
+	adjustLineIndent,
+	applyBlockStyle,
+	applyLinePrefix,
+} from "../../src/shared/web/components/markdown-editor/commands";
 import { AddressBarLocationProvider } from "../../src/shared/web/contexts/AddressBarLocationContext.tsx";
 import { BrowserAccessProvider } from "../../src/shared/web/contexts/BrowserAccessContext.tsx";
 import { I18nProvider } from "../../src/shared/web/contexts/I18nContext.tsx";
-import { TaskIdIndexProvider } from "../../src/features/tasks/web/contexts/TaskIdIndexContext.tsx";
 import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext.tsx";
+import { required } from "../support/required.ts";
 
 const DOM_GLOBALS = [
 	"window",
@@ -86,7 +91,7 @@ beforeEach(() => {
 		savedGlobals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
 		Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: bindings[key] });
 	}
-	container = win.document.getElementById("root")!;
+	container = required(win.document.getElementById("root"));
 	root = createRoot(container);
 });
 
@@ -167,9 +172,9 @@ function buttonByAriaLabel(label: string): HTMLButtonElement {
 }
 
 function buttonByText(label: string): HTMLButtonElement {
-	const btn = Array.from(container.querySelectorAll("button")).find(
-		(el) => el.textContent?.trim() === label,
-	) as HTMLButtonElement | undefined;
+	const btn = Array.from(container.querySelectorAll("button")).find((el) => el.textContent?.trim() === label) as
+		| HTMLButtonElement
+		| undefined;
 	if (!btn) throw new Error(`Missing button "${label}"`);
 	return btn;
 }
@@ -200,23 +205,16 @@ describe("CodeMirror 6 MarkdownEditor and right-panel Back stack", () => {
 
 	it("applies Jira/GitHub toolbar formatting with a fixed 140px text-style dropdown and persists Write/Split/Preview mode", async () => {
 		let latest = "Overview line";
-		function Harness({ id }: { id: string }) {
-			const [val, setVal] = useState(latest);
-			return (
-				<MarkdownEditor
-					key={id}
-					value={val}
-					onChange={(next) => {
-						latest = next;
-						setVal(next);
-					}}
-					height={260}
-					label="Spec"
-				/>
-			);
-		}
 
-		await mountApp(<Harness id="first" />);
+		await mountApp(
+			<EditorHarness
+				initial={latest}
+				changed={(value) => {
+					latest = value;
+				}}
+				id="first"
+			/>,
+		);
 
 		// Default mode is Write
 		expect(buttonByText("Write").getAttribute("aria-pressed")).toBe("true");
@@ -249,7 +247,15 @@ describe("CodeMirror 6 MarkdownEditor and right-panel Back stack", () => {
 		await act(async () => buttonByText("Split").click());
 		expect(window.localStorage.getItem("devkit.markdownEditorMode")).toBe("split");
 
-		await mountApp(<Harness id="second" />);
+		await mountApp(
+			<EditorHarness
+				initial={latest}
+				changed={(value) => {
+					latest = value;
+				}}
+				id="second"
+			/>,
+		);
 		expect(buttonByText("Split").getAttribute("aria-pressed")).toBe("true");
 	});
 
@@ -257,28 +263,20 @@ describe("CodeMirror 6 MarkdownEditor and right-panel Back stack", () => {
 		const untouched = "Keep rounded-b-[9px] and <AcceptanceCriteriaProgress /> exact.\n\n";
 		let latest = untouched;
 
-		function Harness() {
-			const [val, setVal] = useState(untouched);
-			return (
-				<MarkdownEditor
-					value={val}
-					onChange={(next) => {
-						latest = next;
-						setVal(next);
-					}}
-					height={240}
-					label="Body"
-				/>
-			);
-		}
-
-		await mountApp(<Harness />);
+		await mountApp(
+			<EditorHarness
+				initial={latest}
+				changed={(value) => {
+					latest = value;
+				}}
+			/>,
+		);
 		const cmContent = container.querySelector<HTMLElement>(".cm-content");
 		expect(cmContent).toBeTruthy();
 
 		const richHtml =
-			"<h3>Pasted Spec</h3><p>Check <strong>bold</strong> and <a href=\"https://devkit\">guide</a>.</p><table><tr><th>Name</th><th>State</th></tr><tr><td>Editor</td><td>Ready</td></tr><tr><td>a\\|b</td><td>Kept</td></tr></table>" +
-			"<p>Scripts <a href=\"JavaScript:alert(1)\">one</a> <a href=\"data:text/html,x\">two</a> <a href=\"vbscript:x\">three</a>.</p>";
+			'<h3>Pasted Spec</h3><p>Check <strong>bold</strong> and <a href="https://devkit">guide</a>.</p><table><tr><th>Name</th><th>State</th></tr><tr><td>Editor</td><td>Ready</td></tr><tr><td>a\\|b</td><td>Kept</td></tr></table>' +
+			'<p>Scripts <a href="JavaScript:alert(1)">one</a> <a href="data:text/html,x">two</a> <a href="vbscript:x">three</a>.</p>';
 
 		await act(async () => {
 			const paste = new window.Event("paste", { bubbles: true, cancelable: true });
@@ -307,28 +305,45 @@ describe("CodeMirror 6 MarkdownEditor and right-panel Back stack", () => {
 		globalThis.fetch = (async () => Response.json({}, { status: 404 })) as unknown as typeof fetch;
 		await mountApp(
 			<RecordInspectPanel docs={FIXTURE_DOCS} decisions={FIXTURE_DECISIONS} />,
-			"/tasks?doc=doc-1", base, base.startsWith("/projects/") ? "shop" : undefined,
+			"/tasks?doc=doc-1",
+			base,
+			base.startsWith("/projects/") ? "shop" : undefined,
 		);
 		const expand = () => container.querySelector("article header a")?.getAttribute("href");
 		expect(expand()).toBe(base + "/documentation/1/editor-architecture");
-		const link = Array.from(container.querySelectorAll("article a")).find(a => a.textContent === "decision-2")!;
-		await act(async () => { link.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true })); });
+		const link = required(
+			Array.from(container.querySelectorAll("article a")).find((a) => a.textContent === "decision-2"),
+		);
+		await act(async () => {
+			link.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+		});
 		expect(expand()).toBe(base + "/decisions/2/use-codemirror-6-for-markdown-editing");
 	});
 
-	it.each([undefined, FIXTURE_DECISIONS[0]])("offers formatting and attachments on all compact decision sections", async (record) => {
-		globalThis.fetch = (async () => Response.json(["proposed", "accepted"])) as unknown as typeof fetch;
-		await mountApp(<DecisionEditor record={record} onSaved={() => {}} onCancel={() => {}} onRecordChanged={() => {}} />, "/decisions/new");
-		expect(container.querySelectorAll('button[aria-label^="Aa ·"]')).toHaveLength(4);
-		expect(container.querySelectorAll('button[aria-label="Attach image or PDF"]')).toHaveLength(4);
-	});
+	it.each([undefined, FIXTURE_DECISIONS[0]])(
+		"offers formatting and attachments on all compact decision sections",
+		async (record) => {
+			globalThis.fetch = (async () => Response.json(["proposed", "accepted"])) as unknown as typeof fetch;
+			await mountApp(
+				<DecisionEditor record={record} onSaved={() => {}} onCancel={() => {}} onRecordChanged={() => {}} />,
+				"/decisions/new",
+			);
+			expect(container.querySelectorAll('button[aria-label^="Aa ·"]')).toHaveLength(4);
+			expect(container.querySelectorAll('button[aria-label="Attach image or PDF"]')).toHaveLength(4);
+		},
+	);
 
 	it("stacks a task property link while preserving its full source-question address", async () => {
 		globalThis.fetch = (async () => Response.json({}, { status: 404 })) as unknown as typeof fetch;
 		await mountApp(
 			<>
 				<div data-panel-scroll-body="true">
-					<RecordLink base="/decisions" record={FIXTURE_DECISIONS[0]!} suffix="?fromQuestion=BACK-42%23q1" className="property">
+					<RecordLink
+						base="/decisions"
+						record={required(FIXTURE_DECISIONS[0])}
+						suffix="?fromQuestion=BACK-42%23q1"
+						className="property"
+					>
 						Decision
 					</RecordLink>
 				</div>
@@ -336,9 +351,13 @@ describe("CodeMirror 6 MarkdownEditor and right-panel Back stack", () => {
 			</>,
 			"/tasks?task=BACK-42",
 		);
-		const link = container.querySelector("a.property")!;
-		expect(link.getAttribute("href")).toBe("/decisions/2/use-codemirror-6-for-markdown-editing?fromQuestion=BACK-42%23q1");
-		await act(async () => { link.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true })); });
+		const link = required(container.querySelector("a.property"));
+		expect(link.getAttribute("href")).toBe(
+			"/decisions/2/use-codemirror-6-for-markdown-editing?fromQuestion=BACK-42%23q1",
+		);
+		await act(async () => {
+			link.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+		});
 		expect(container.querySelector("article[aria-label='decision-2']")).toBeTruthy();
 		expect(container.textContent).toContain("Back to BACK-42");
 	});
@@ -355,20 +374,10 @@ describe("CodeMirror 6 MarkdownEditor and right-panel Back stack", () => {
 	it("opens auto-linked doc and decision references in the right panel over an active editor with a Back stack and scroll restoration", async () => {
 		globalThis.fetch = (async () => Response.json({}, { status: 404 })) as unknown as typeof fetch;
 
-		function WorkspaceWithPanel() {
-			const [draft, setDraft] = useState("Unsaved draft referencing doc-1 in Split mode.");
-			return (
-				<div className="relative">
-					<MarkdownEditor value={draft} onChange={setDraft} height={240} label="Draft" defaultMode="split" />
-					<RecordInspectPanel docs={FIXTURE_DOCS} decisions={FIXTURE_DECISIONS} />
-				</div>
-			);
-		}
-
 		await mountApp(<WorkspaceWithPanel />);
 
 		// Link inside Split preview carries real href for Cmd/Ctrl+Click new tab
-		const docLink = Array.from(container.querySelectorAll("a")).find((a) => a.textContent === "doc-1")!;
+		const docLink = required(Array.from(container.querySelectorAll("a")).find((a) => a.textContent === "doc-1"));
 		expect(docLink.getAttribute("href")).toBe("/documentation/1/editor-architecture");
 
 		// Plain left-click opens doc-1 in the right slide-over panel without unmounting the editor
@@ -384,9 +393,11 @@ describe("CodeMirror 6 MarkdownEditor and right-panel Back stack", () => {
 		);
 
 		// Scroll inside doc-1 panel, then click decision-2 to push doc-1 onto Back stack
-		const scrollBody = panel!.querySelector<HTMLElement>("[data-panel-scroll-body]")!;
+		const scrollBody = required(required(panel).querySelector<HTMLElement>("[data-panel-scroll-body]"));
 		scrollBody.scrollTop = 175;
-		const decisionLink = Array.from(panel!.querySelectorAll("a")).find((a) => a.textContent === "decision-2")!;
+		const decisionLink = required(
+			Array.from(required(panel).querySelectorAll("a")).find((a) => a.textContent === "decision-2"),
+		);
 		expect(decisionLink.getAttribute("href")).toBe("/decisions/2/use-codemirror-6-for-markdown-editing");
 
 		await act(async () => {
@@ -398,18 +409,20 @@ describe("CodeMirror 6 MarkdownEditor and right-panel Back stack", () => {
 		expect(decisionPanel?.textContent).toContain("Use CodeMirror 6 for Markdown editing");
 
 		// Click "Back to doc-1" and verify doc-1 returns with restored scrollTop
-		const backBtn = Array.from(decisionPanel!.querySelectorAll("button")).find((b) =>
-			b.textContent?.includes("Back to doc-1"),
-		)!;
+		const backBtn = required(
+			Array.from(required(decisionPanel).querySelectorAll("button")).find((b) =>
+				b.textContent?.includes("Back to doc-1"),
+			),
+		);
 		expect(backBtn).toBeTruthy();
 		await act(async () => backBtn.click());
 
-		const restoredDocPanel = container.querySelector("article[aria-label='doc-1']")!;
+		const restoredDocPanel = required(container.querySelector("article[aria-label='doc-1']"));
 		expect(restoredDocPanel).toBeTruthy();
 		expect(restoredDocPanel.querySelector<HTMLElement>("[data-panel-scroll-body]")?.scrollTop).toBe(175);
 
 		// Close panel and confirm editor draft is still intact
-		const closeBtn = restoredDocPanel.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+		const closeBtn = required(restoredDocPanel.querySelector<HTMLButtonElement>('button[aria-label="Close"]'));
 		await act(async () => closeBtn.click());
 		expect(container.querySelector("article[aria-label='doc-1']")).toBeNull();
 		expect(container.querySelector('[role="textbox"][aria-label="Draft"]')?.textContent).toContain(
@@ -417,3 +430,29 @@ describe("CodeMirror 6 MarkdownEditor and right-panel Back stack", () => {
 		);
 	});
 });
+
+function EditorHarness({ initial, id, changed }: { initial: string; id?: string; changed: (value: string) => void }) {
+	const [val, setVal] = useState(initial);
+	return (
+		<MarkdownEditor
+			key={id}
+			value={val}
+			onChange={(next) => {
+				changed(next);
+				setVal(next);
+			}}
+			height={id ? 260 : 240}
+			label={id ? "Spec" : "Body"}
+		/>
+	);
+}
+
+function WorkspaceWithPanel() {
+	const [draft, setDraft] = useState("Unsaved draft referencing doc-1 in Split mode.");
+	return (
+		<div className="relative">
+			<MarkdownEditor value={draft} onChange={setDraft} height={240} label="Draft" defaultMode="split" />
+			<RecordInspectPanel docs={FIXTURE_DOCS} decisions={FIXTURE_DECISIONS} />
+		</div>
+	);
+}

@@ -1,200 +1,219 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import Layout, { TaskPageLayer } from './components/Layout';
-import ProjectOverview from '../../features/overview/web/components/ProjectOverview';
-import ArchitecturePage from '../../features/architecture/web/components/ArchitecturePage';
-import TasksPage from '../../features/tasks/web/components/TasksPage';
-import DocumentationDetail from '../../features/documents/web/components/DocumentationDetail';
-import DocumentationIndex from '../../features/documents/web/components/DocumentationIndex';
-import DecisionDetail from '../../features/decisions/web/components/DecisionDetail';
-import DecisionLog from '../../features/decisions/web/components/DecisionLog';
-import { getDecisionStatusValues } from '../../features/decisions/domain/decision-status';
-import DraftsList from '../../features/drafts/web/components/DraftsList';
-import Settings from '../../features/settings/web/components/Settings';
-import Statistics from '../../features/statistics/web/components/Statistics';
-import MilestonesPage from '../../features/milestones/web/components/MilestonesPage';
-import TaskDetails from '../../features/tasks/web/components/TaskDetails';
-import TaskPageLayout from '../../features/tasks/web/components/TaskPageLayout';
-import { useCloseTaskRoute, useOpenTask } from '../../features/tasks/web/components/TaskLink';
-
-import ProjectsPage, { ProjectsPanel, PublishedProjects } from '../../features/workspaces/web/components/ProjectsPage';
-import LoadingSpinner from '../../shared/web/components/LoadingSpinner';
-import { HealthIndicator } from '../../features/overview/web/components/HealthIndicator';
-import { SuccessToast } from '../../shared/web/components/SuccessToast';
-import { BrowserAccessProvider, useBrowserAccess } from '../../shared/web/contexts/BrowserAccessContext';
-import { browserSnapshot, projectSnapshot } from '../../features/export/web/lib/browser-snapshot';
-import TaskRouteNotice from '../../features/tasks/web/components/TaskRouteNotice';
-import { I18nProvider, useI18n } from '../../shared/web/contexts/I18nContext';
-import { ThemeProvider } from '../../shared/web/contexts/ThemeContext';
-import { ProjectProvider } from '../../shared/web/contexts/ProjectContext';
-import { TaskIdIndexProvider } from '../../features/tasks/web/contexts/TaskIdIndexContext';
-import { AddressBarLocationProvider } from '../../shared/web/contexts/AddressBarLocationContext';
-import { type Decision } from "../../features/decisions/types/decisions.ts";
-import { type DecisionSearchResult, type DocumentSearchResult, type SearchResult, type TaskSearchResult } from "../../features/search/types/search.ts";
-import { type Document } from "../../features/documents/types/documents.ts";
-import { type DevKitConfig } from "../../features/settings/types/settings.ts";
-import { type Milestone } from "../../features/milestones/types/milestones.ts";
-import { type Task } from "../../features/tasks/types/tasks.ts";
-import { type ReportDependencyCleanup, useDependencyCleanupNotice } from '../../features/tasks/web/hooks/useDependencyCleanupNotice';
-import TaskSession from '../../features/tasks/web/components/TaskSession';
-import { projectIdFromPath, projectPageBase } from '../../features/workspaces/web/lib/workspace';
-import type { DuplicateRepairPlan } from '../../features/tasks/services/duplicate-task-repair';
-import { collectAvailableLabels } from '../../shared/label-filter';
-import { useBrowserConnection } from './hooks/useBrowserConnection';
-import { getWebVersion } from '../../shared/web/utils/version';
-import { collectArchivedMilestoneKeys, collectMilestoneIds, milestoneKey } from '../../features/milestones/web/utils/milestones';
-import { getTaskTypeValues } from '../../features/tasks/domain/task-type-config';
-import { readRememberedTaskLayout, TASK_LAYOUT_PATHS, type TaskLayout } from '../../features/tasks/web/lib/task-view';
-import { pageBeneath, readTaskRouteState, type TaskPresentation, type TaskRouteState, taskRouteOf } from '../../features/tasks/web/lib/task-links';
-import { readActivePanelRecord } from '../../features/records/web/lib/record-panel';
-import { documentStoreKey } from '../../features/documents/domain/document-id';
-import { reconcileById } from '../../shared/web/utils/reconcile';
-import { parseBrowserLoadingState } from '../../shared/browser-loading-state';
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import ArchitecturePage from "../../features/architecture/web/components/ArchitecturePage";
+import { getDecisionStatusValues } from "../../features/decisions/domain/decision-status";
+import type { Decision } from "../../features/decisions/types/decisions.ts";
+import DecisionDetail from "../../features/decisions/web/components/DecisionDetail";
+import DecisionLog from "../../features/decisions/web/components/DecisionLog";
+import { documentStoreKey } from "../../features/documents/domain/document-id";
+import type { Document } from "../../features/documents/types/documents.ts";
+import DocumentationDetail from "../../features/documents/web/components/DocumentationDetail";
+import DocumentationIndex from "../../features/documents/web/components/DocumentationIndex";
+import DraftsList from "../../features/drafts/web/components/DraftsList";
+import { browserSnapshot, projectSnapshot } from "../../features/export/web/lib/browser-snapshot";
+import type { Milestone } from "../../features/milestones/types/milestones.ts";
+import MilestonesPage from "../../features/milestones/web/components/MilestonesPage";
+import {
+	collectArchivedMilestoneKeys,
+	collectMilestoneIds,
+	milestoneKey,
+} from "../../features/milestones/web/utils/milestones";
+import { HealthIndicator } from "../../features/overview/web/components/HealthIndicator";
+import ProjectOverview from "../../features/overview/web/components/ProjectOverview";
+import { readActivePanelRecord } from "../../features/records/web/lib/record-panel";
+import type {
+	DecisionSearchResult,
+	DocumentSearchResult,
+	SearchResult,
+	TaskSearchResult,
+} from "../../features/search/types/search.ts";
+import type { DevKitConfig } from "../../features/settings/types/settings.ts";
+import Settings from "../../features/settings/web/components/Settings";
+import Statistics from "../../features/statistics/web/components/Statistics";
+import { getTaskTypeValues } from "../../features/tasks/domain/task-type-config";
+import type { DuplicateRepairPlan } from "../../features/tasks/services/duplicate-task-repair";
+import type { Task } from "../../features/tasks/types/tasks.ts";
+import TaskDetails from "../../features/tasks/web/components/TaskDetails";
+import { useCloseTaskRoute, useOpenTask } from "../../features/tasks/web/components/TaskLink";
+import TaskPageLayout from "../../features/tasks/web/components/TaskPageLayout";
+import TaskRouteNotice from "../../features/tasks/web/components/TaskRouteNotice";
+import TaskSession from "../../features/tasks/web/components/TaskSession";
+import TasksPage from "../../features/tasks/web/components/TasksPage";
+import { TaskIdIndexProvider } from "../../features/tasks/web/contexts/TaskIdIndexContext";
+import {
+	type ReportDependencyCleanup,
+	useDependencyCleanupNotice,
+} from "../../features/tasks/web/hooks/useDependencyCleanupNotice";
+import {
+	pageBeneath,
+	readTaskRouteState,
+	type TaskPresentation,
+	type TaskRouteState,
+	taskRouteOf,
+} from "../../features/tasks/web/lib/task-links";
+import { readRememberedTaskLayout, TASK_LAYOUT_PATHS, type TaskLayout } from "../../features/tasks/web/lib/task-view";
+import ProjectsPage, { ProjectsPanel, PublishedProjects } from "../../features/workspaces/web/components/ProjectsPage";
+import { projectIdFromPath, projectPageBase } from "../../features/workspaces/web/lib/workspace";
+import { parseBrowserLoadingState } from "../../shared/browser-loading-state";
+import { collectAvailableLabels } from "../../shared/label-filter";
+import LoadingSpinner from "../../shared/web/components/LoadingSpinner";
+import { SuccessToast } from "../../shared/web/components/SuccessToast";
+import { AddressBarLocationProvider } from "../../shared/web/contexts/AddressBarLocationContext";
+import { BrowserAccessProvider, useBrowserAccess } from "../../shared/web/contexts/BrowserAccessContext";
+import { I18nProvider, useI18n } from "../../shared/web/contexts/I18nContext";
+import { ProjectProvider } from "../../shared/web/contexts/ProjectContext";
+import { ThemeProvider } from "../../shared/web/contexts/ThemeContext";
+import { useOnChange } from "../../shared/web/hooks/useOnChange.ts";
+import { reconcileById } from "../../shared/web/utils/reconcile";
+import { getWebVersion } from "../../shared/web/utils/version";
+import Layout, { TaskPageLayer } from "./components/Layout";
+import { useBrowserConnection } from "./hooks/useBrowserConnection";
 
 export function AppContent({
-  overviewTask = false,
-  hasArchitecture = false,
-  onDependencyCleanup,
+	overviewTask = false,
+	hasArchitecture = false,
+	onDependencyCleanup,
 }: {
-  overviewTask?: boolean;
-  hasArchitecture?: boolean;
-  onDependencyCleanup: ReportDependencyCleanup;
+	overviewTask?: boolean;
+	hasArchitecture?: boolean;
+	onDependencyCleanup: ReportDependencyCleanup;
 }) {
-  const { apiClient, canWrite, canBrowseProjects, canManageProjects, projectId, sections, snapshot } = useBrowserAccess();
-  const { t } = useI18n();
-  const overviewProject = overviewTask ? projectId : undefined;
-  const landingPath = (sections.tasks && TASK_LAYOUT_PATHS[readRememberedTaskLayout()])
-    || (sections.drafts && '/drafts')
-    || (sections.docs && '/documentation')
-    || (sections.decisions && '/decisions')
-    || '/milestones';
-  const [creation, setCreation] = useState<{ isDraft: boolean; presentation: TaskPresentation } | null>(null);
-  const [dataVersion, setDataVersion] = useState(0);
-  const [statuses, setStatuses] = useState<string[]>([]);
-  const [availableLabels, setAvailableLabels] = useState<string[]>([]);
-  const [config, setConfig] = useState<DevKitConfig | null>(null);
-  const availableTypes = React.useMemo(() => getTaskTypeValues(config), [config]);
-  const [milestoneEntities, setMilestoneEntities] = useState<Milestone[]>([]);
-  const [archivedMilestones, setArchivedMilestones] = useState<Milestone[]>([]);
-  const [showReconnectToast, setShowReconnectToast] = useState(false);
-  const [taskConfirmation, setTaskConfirmation] = useState<{task: Task, isDraft: boolean} | null>(null);
-  
-  // Initialization state
-  const [isInitialized, setIsInitialized] = useState<boolean | null>(canWrite ? null : true);
-  
-  // Centralized data state
-  const [tasks, setTasks] = useState<Task[]>([]);
-  // Archived tasks stay off the Tasks page; they remain reachable through their task detail.
-  const tasksPageTasks = React.useMemo(() => tasks.filter((task) => task.source !== 'archived'), [tasks]);
-  // The picker offers active milestones. Saved filters still match each task's stored assignment.
-  const milestoneFilterOptions = React.useMemo(() => {
-    const archivedKeys = new Set(collectArchivedMilestoneKeys(archivedMilestones, milestoneEntities));
-    return collectMilestoneIds(tasks, milestoneEntities, archivedMilestones).filter(
-      (id) => !archivedKeys.has(milestoneKey(id)),
-    );
-  }, [tasks, milestoneEntities, archivedMilestones]);
-  const [docs, setDocs] = useState<Document[]>([]);
-  const [decisions, setDecisions] = useState<Decision[]>([]);
-  // Mirrors of the store lists, so refreshes can reconcile in place without
-  // resubscribing the WebSocket effect to every state change.
-  const tasksRef = useRef<Task[]>([]);
-  const docsRef = useRef<Document[]>([]);
-  const decisionsRef = useRef<Decision[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<Error | null>(null);
-  const [duplicateRepairPlan, setDuplicateRepairPlan] = useState<DuplicateRepairPlan | null>(null);
-  
-  const hasBeenRunningRef = useRef(false);
-  const loadAllDataRequestRef = useRef(0);
-  const hasLoadedDataRef = useRef(false);
-  const pendingDataRequestRef = useRef<number | null>(null);
-  // Scope of the in-flight data request (only meaningful while
-  // pendingDataRequestRef is set): 0 tasks, 1 with milestones, 2 full load. A
-  // newer, narrower refresh supersedes the in-flight request through the shared
-  // counter, so it must adopt at least this scope or the wider data is lost.
-  const pendingScopeRankRef = useRef(0);
-  const loadErrorRef = useRef<Error | null>(null);
-  const duplicateRepairPlanRef = useRef<DuplicateRepairPlan | null>(null);
-  const protocolOnlyLoadingRef = useRef(false);
-  const location = useLocation();
-  const navigate = useNavigate();
-  // The task the address names, if one is open.
-  const taskRoute = taskRouteOf(location);
-  const routeState = readTaskRouteState(location.state);
-  // The page on screen. While a task is open it is the page beneath the task, which stays mounted and keeps its state;
-  // the task is shown over it.
-  const pageLocation = taskRoute ? pageBeneath(location, overviewProject) : location;
-  const taskRouteError = routeState.taskRouteError;
+	const { apiClient, canWrite, canBrowseProjects, canManageProjects, projectId, sections, snapshot } =
+		useBrowserAccess();
+	const { t } = useI18n();
+	const overviewProject = overviewTask ? projectId : undefined;
+	const landingPath =
+		(sections.tasks && TASK_LAYOUT_PATHS[readRememberedTaskLayout()]) ||
+		(sections.drafts && "/drafts") ||
+		(sections.docs && "/documentation") ||
+		(sections.decisions && "/decisions") ||
+		"/milestones";
+	const [creation, setCreation] = useState<{ isDraft: boolean; presentation: TaskPresentation } | null>(null);
+	const [dataVersion, setDataVersion] = useState(0);
+	const [statuses, setStatuses] = useState<string[]>([]);
+	const [availableLabels, setAvailableLabels] = useState<string[]>([]);
+	const [config, setConfig] = useState<DevKitConfig | null>(null);
+	const availableTypes = React.useMemo(() => getTaskTypeValues(config), [config]);
+	const [milestoneEntities, setMilestoneEntities] = useState<Milestone[]>([]);
+	const [archivedMilestones, setArchivedMilestones] = useState<Milestone[]>([]);
+	const [showReconnectToast, setShowReconnectToast] = useState(false);
+	const [taskConfirmation, setTaskConfirmation] = useState<{ task: Task; isDraft: boolean } | null>(null);
 
-  // Set version data attribute on body
-  React.useEffect(() => {
-    getWebVersion().then(version => {
-      if (version) {
-        document.body.setAttribute('data-version', `DevKit - v${version}`);
-      }
-    });
-  }, []);
+	// Initialization state
+	const [isInitialized, setIsInitialized] = useState<boolean | null>(canWrite ? null : true);
 
-  // Check initialization status on mount
-  React.useEffect(() => {
-    if (!canWrite) return;
-    const checkInitStatus = async () => {
-      try {
-        const status = await apiClient.checkStatus();
-        setIsInitialized(status.initialized);
-      } catch (error) {
-        // Projects distinguishes invalid configuration from a new checkout.
-        console.error('Failed to check initialization status:', error);
-        setIsInitialized(false);
-      }
-    };
-    checkInitStatus();
-  }, [canWrite]);
+	// Centralized data state
+	const [tasks, setTasks] = useState<Task[]>([]);
+	// Archived tasks stay off the Tasks page; they remain reachable through their task detail.
+	const tasksPageTasks = React.useMemo(() => tasks.filter((task) => task.source !== "archived"), [tasks]);
+	// The picker offers active milestones. Saved filters still match each task's stored assignment.
+	const milestoneFilterOptions = React.useMemo(() => {
+		const archivedKeys = new Set(collectArchivedMilestoneKeys(archivedMilestones, milestoneEntities));
+		return collectMilestoneIds(tasks, milestoneEntities, archivedMilestones).filter(
+			(id) => !archivedKeys.has(milestoneKey(id)),
+		);
+	}, [tasks, milestoneEntities, archivedMilestones]);
+	const [docs, setDocs] = useState<Document[]>([]);
+	const [decisions, setDecisions] = useState<Decision[]>([]);
+	// Mirrors of the store lists, so refreshes can reconcile in place without
+	// resubscribing the WebSocket effect to every state change.
+	const tasksRef = useRef<Task[]>([]);
+	const docsRef = useRef<Document[]>([]);
+	const decisionsRef = useRef<Decision[]>([]);
+	const [isLoading, setIsLoading] = useState(true);
+	const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
+	const [loadError, setLoadError] = useState<Error | null>(null);
+	const [duplicateRepairPlan, setDuplicateRepairPlan] = useState<DuplicateRepairPlan | null>(null);
 
+	const hasBeenRunningRef = useRef(false);
+	const loadAllDataRequestRef = useRef(0);
+	const hasLoadedDataRef = useRef(false);
+	const pendingDataRequestRef = useRef<number | null>(null);
+	// Scope of the in-flight data request (only meaningful while
+	// pendingDataRequestRef is set): 0 tasks, 1 with milestones, 2 full load. A
+	// newer, narrower refresh supersedes the in-flight request through the shared
+	// counter, so it must adopt at least this scope or the wider data is lost.
+	const pendingScopeRankRef = useRef(0);
+	const loadErrorRef = useRef<Error | null>(null);
+	const duplicateRepairPlanRef = useRef<DuplicateRepairPlan | null>(null);
+	const protocolOnlyLoadingRef = useRef(false);
+	const location = useLocation();
+	const navigate = useNavigate();
+	// The task the address names, if one is open.
+	const taskRoute = taskRouteOf(location);
+	const routeState = readTaskRouteState(location.state);
+	// The page on screen. While a task is open it is the page beneath the task, which stays mounted and keeps its state;
+	// the task is shown over it.
+	const pageLocation = taskRoute ? pageBeneath(location, overviewProject) : location;
+	const taskRouteError = routeState.taskRouteError;
 
-  const applySearchResults = useCallback((results: SearchResult[]) => {
-    const taskResults = results.filter((result): result is TaskSearchResult => result.type === 'task');
-    const documentResults = results.filter((result): result is DocumentSearchResult => result.type === 'document');
-    const decisionResults = results.filter((result): result is DecisionSearchResult => result.type === 'decision');
+	// Set version data attribute on body
+	React.useEffect(() => {
+		getWebVersion().then((version) => {
+			if (version) {
+				document.body.setAttribute("data-version", `DevKit - v${version}`);
+			}
+		});
+	}, []);
 
-    const tasksList = taskResults.map((result) => result.task);
-    const docsList = documentResults.map((result) => result.document);
-    const decisionsList = decisionResults.map((result) => result.decision);
+	// Check initialization status on mount
+	React.useEffect(() => {
+		if (!canWrite) return;
+		const checkInitStatus = async () => {
+			try {
+				const status = await apiClient.checkStatus();
+				setIsInitialized(status.initialized);
+			} catch (error) {
+				// Projects distinguishes invalid configuration from a new checkout.
+				console.error("Failed to check initialization status:", error);
+				setIsInitialized(false);
+			}
+		};
+		checkInitStatus();
+	}, [apiClient, canWrite]);
 
-    // Reconcile instead of replacing: unchanged records keep their identity, so
-    // views re-render only for real changes and a refresh that merely echoes an
-    // already-applied update (e.g. after a surgical drag update) is a no-op.
-    const nextTasks = reconcileById(tasksRef.current, tasksList);
-    tasksRef.current = nextTasks;
-    setTasks(nextTasks);
-    const nextDocs = reconcileById(docsRef.current, docsList, documentStoreKey);
-    docsRef.current = nextDocs;
-    setDocs(nextDocs);
-    const nextDecisions = reconcileById(decisionsRef.current, decisionsList);
-    decisionsRef.current = nextDecisions;
-    setDecisions(nextDecisions);
-    // Reconciling can be a no-op for every visible record and still follow a change the browser
-    // never receives, so the refresh itself is what an open task detail reacts to.
-    setDataVersion(version => version + 1);
+	const applySearchResults = useCallback((results: SearchResult[]) => {
+		const taskResults = results.filter((result): result is TaskSearchResult => result.type === "task");
+		const documentResults = results.filter((result): result is DocumentSearchResult => result.type === "document");
+		const decisionResults = results.filter((result): result is DecisionSearchResult => result.type === "decision");
 
-    return nextTasks;
-  }, []);
+		const tasksList = taskResults.map((result) => result.task);
+		const docsList = documentResults.map((result) => result.document);
+		const decisionsList = decisionResults.map((result) => result.decision);
 
-  const applyLoadError = useCallback((error: Error | null) => {
-    loadErrorRef.current = error;
-    setLoadError(error);
-  }, []);
+		// Reconcile instead of replacing: unchanged records keep their identity, so
+		// views re-render only for real changes and a refresh that merely echoes an
+		// already-applied update (e.g. after a surgical drag update) is a no-op.
+		const nextTasks = reconcileById(tasksRef.current, tasksList);
+		tasksRef.current = nextTasks;
+		setTasks(nextTasks);
+		const nextDocs = reconcileById(docsRef.current, docsList, documentStoreKey);
+		docsRef.current = nextDocs;
+		setDocs(nextDocs);
+		const nextDecisions = reconcileById(decisionsRef.current, decisionsList);
+		decisionsRef.current = nextDecisions;
+		setDecisions(nextDecisions);
+		// Reconciling can be a no-op for every visible record and still follow a change the browser
+		// never receives, so the refresh itself is what an open task detail reacts to.
+		setDataVersion((version) => version + 1);
 
-  const applyDuplicateRepairPlan = useCallback((plan: DuplicateRepairPlan | null) => {
-    duplicateRepairPlanRef.current = plan;
-    setDuplicateRepairPlan(plan);
-  }, []);
+		return nextTasks;
+	}, []);
 
-  const loadAllData = useCallback(async () => {
-    const requestId = loadAllDataRequestRef.current + 1;
-    loadAllDataRequestRef.current = requestId;
-	protocolOnlyLoadingRef.current = false;
+	const applyLoadError = useCallback((error: Error | null) => {
+		loadErrorRef.current = error;
+		setLoadError(error);
+	}, []);
+
+	const applyDuplicateRepairPlan = useCallback((plan: DuplicateRepairPlan | null) => {
+		duplicateRepairPlanRef.current = plan;
+		setDuplicateRepairPlan(plan);
+	}, []);
+
+	const loadAllData = useCallback(async () => {
+		const requestId = loadAllDataRequestRef.current + 1;
+		loadAllDataRequestRef.current = requestId;
+		protocolOnlyLoadingRef.current = false;
 		pendingDataRequestRef.current = requestId;
 		pendingScopeRankRef.current = 2;
 		try {
@@ -202,535 +221,646 @@ export function AppContent({
 			// refreshes keep the current content on screen and update it in place.
 			if (!hasLoadedDataRef.current) setIsLoading(true);
 			applyLoadError(null);
-      const shellDataPromise = Promise.all([
-        apiClient.fetchStatuses(),
-        apiClient.fetchConfig(),
-        apiClient.fetchMilestones(),
-        apiClient.fetchArchivedMilestones(),
-      ]);
-      const searchResultsPromise = apiClient.search({ includeReadiness: true });
-      void searchResultsPromise.catch(() => {});
+			const shellDataPromise = Promise.all([
+				apiClient.fetchStatuses(),
+				apiClient.fetchConfig(),
+				apiClient.fetchMilestones(),
+				apiClient.fetchArchivedMilestones(),
+			]);
+			const searchResultsPromise = apiClient.search({ includeReadiness: true });
+			void searchResultsPromise.catch(() => {});
 
-      const [statusesData, configData, milestonesData, archivedMilestonesData] = await shellDataPromise;
+			const [statusesData, configData, milestonesData, archivedMilestonesData] = await shellDataPromise;
 
-      if (loadAllDataRequestRef.current !== requestId) {
-        return;
-      }
+			if (loadAllDataRequestRef.current !== requestId) {
+				return;
+			}
 
-      setStatuses(statusesData);
-      setAvailableLabels(collectAvailableLabels([], configData.labels || []));
-      setConfig(configData);
-      setMilestoneEntities(milestonesData);
-      setArchivedMilestones(archivedMilestonesData);
+			setStatuses(statusesData);
+			setAvailableLabels(collectAvailableLabels([], configData.labels || []));
+			setConfig(configData);
+			setMilestoneEntities(milestonesData);
+			setArchivedMilestones(archivedMilestonesData);
 
-      const searchResults = await searchResultsPromise;
+			const searchResults = await searchResultsPromise;
 
-      if (loadAllDataRequestRef.current !== requestId) {
-        return;
-      }
+			if (loadAllDataRequestRef.current !== requestId) {
+				return;
+			}
 
-      applySearchResults(searchResults);
-      hasLoadedDataRef.current = true;
+			applySearchResults(searchResults);
+			hasLoadedDataRef.current = true;
 
-      if (canWrite) {
-        void apiClient.fetchDuplicateTaskRepairPlan().then((duplicatePlan) => {
-          if (loadAllDataRequestRef.current === requestId) applyDuplicateRepairPlan(duplicatePlan);
-        }).catch(() => {
-          if (loadAllDataRequestRef.current === requestId) applyDuplicateRepairPlan(null);
-        });
-      }
-    } catch (error) {
-      if (loadAllDataRequestRef.current === requestId) {
-        console.error('Failed to load data:', error);
-        applyLoadError(error instanceof Error ? error : new Error('Failed to load data'));
-      }
-    } finally {
-      if (loadAllDataRequestRef.current === requestId) {
+			if (canWrite) {
+				void apiClient
+					.fetchDuplicateTaskRepairPlan()
+					.then((duplicatePlan) => {
+						if (loadAllDataRequestRef.current === requestId) applyDuplicateRepairPlan(duplicatePlan);
+					})
+					.catch(() => {
+						if (loadAllDataRequestRef.current === requestId) applyDuplicateRepairPlan(null);
+					});
+			}
+		} catch (error) {
+			if (loadAllDataRequestRef.current === requestId) {
+				console.error("Failed to load data:", error);
+				applyLoadError(error instanceof Error ? error : new Error("Failed to load data"));
+			}
+		} finally {
+			if (loadAllDataRequestRef.current === requestId) {
 				pendingDataRequestRef.current = null;
-        setIsLoading(false);
-        setLoadingMessage(null);
-      }
-    }
-  }, [applySearchResults, applyLoadError, applyDuplicateRepairPlan, canWrite]);
+				setIsLoading(false);
+				setLoadingMessage(null);
+			}
+		}
+	}, [apiClient, applySearchResults, applyLoadError, applyDuplicateRepairPlan, canWrite]);
 
-  React.useEffect(() => {
-    // Only load data when initialized
-    if (isInitialized === true) {
-      loadAllData();
-    }
-  }, [loadAllData, isInitialized]);
+	React.useEffect(() => {
+		// Only load data when initialized
+		if (isInitialized === true) {
+			loadAllData();
+		}
+	}, [loadAllData, isInitialized]);
 
-  // Update document title when project name or language changes
-  const projectName = config?.projectName;
-  React.useEffect(() => {
-    const titleName = projectName || (isInitialized === false ? "DevKit" : "");
-    if (!titleName) return;
-    const previousTitle = document.title;
-    document.title = t("app.pageTitle", { projectName: titleName });
-    return () => { document.title = previousTitle; };
-  }, [projectName, isInitialized, t]);
+	// Update document title when project name or language changes
+	const projectName = config?.projectName;
+	React.useEffect(() => {
+		const titleName = projectName || (isInitialized === false ? "DevKit" : "");
+		if (!titleName) return;
+		const previousTitle = document.title;
+		document.title = t("app.pageTitle", { projectName: titleName });
+		return () => {
+			document.title = previousTitle;
+		};
+	}, [projectName, isInitialized, t]);
 
-  // Mark that we've been running after initial load
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      hasBeenRunningRef.current = true;
-    }, 2000); // Wait 2 seconds after page load
-    return () => clearTimeout(timer);
-  }, []);
+	// Mark that we've been running after initial load
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			hasBeenRunningRef.current = true;
+		}, 2000); // Wait 2 seconds after page load
+		return () => clearTimeout(timer);
+	}, []);
 
-  useEffect(() => {
-    if (!showReconnectToast) return;
-    const timer = setTimeout(() => setShowReconnectToast(false), 4000);
-    return () => clearTimeout(timer);
-  }, [showReconnectToast]);
+	useEffect(() => {
+		if (!showReconnectToast) return;
+		const timer = setTimeout(() => setShowReconnectToast(false), 4000);
+		return () => clearTimeout(timer);
+	}, [showReconnectToast]);
 
-  const handleNewTask = () => setCreation({ isDraft: false, presentation: 'panel' });
-  const handleNewDraft = () => setCreation({ isDraft: true, presentation: 'panel' });
-  const handleOpenTask = useOpenTask();
-  const closeTaskPage = useCloseTaskRoute(overviewProject);
+	const handleNewTask = () => setCreation({ isDraft: false, presentation: "panel" });
+	const handleNewDraft = () => setCreation({ isDraft: true, presentation: "panel" });
+	const handleOpenTask = useOpenTask();
+	const closeTaskPage = useCloseTaskRoute(overviewProject);
 
-  // The new task has no address yet. Following a link leaves the form after its discard check.
-  useEffect(() => setCreation(null), [location.pathname, location.search]);
+	// The new task has no address yet. Following a link leaves the form after its discard check.
+	useOnChange(location.pathname + location.search, () => setCreation(null));
 
-  // Incremental refresh: the single-card reorder path's surgical store update,
-  // generalized. Refetches only the search corpus (plus milestone entities when
-  // the change was milestone-scoped) and reconciles it into the store in place;
-  // statuses and config have their own "config-updated" broadcast, and the
-  // duplicate repair plan (a filesystem rescan) refreshes in the background only
-  // when it could have changed. Anything that cannot be applied incrementally
-  // falls back to the full load.
-  const refreshTasksData = useCallback(async (includeMilestones: boolean) => {
-    // A never-completed or failed load leaves state an incremental refresh
-    // cannot patch (the failed resources would never be requested again), so
-    // both cases go through the full loader.
-    if (!hasLoadedDataRef.current || loadErrorRef.current) {
-      await loadAllData();
-      return;
-    }
-    // Superseding an in-flight request discards its responses through the
-    // shared counter, so this refresh must adopt at least that request's scope
-    // or a concurrent config/milestone reload would be lost.
-    const supersededRank = pendingDataRequestRef.current !== null ? pendingScopeRankRef.current : -1;
-    if (supersededRank >= 2) {
-      await loadAllData();
-      return;
-    }
-    const withMilestones = includeMilestones || supersededRank >= 1;
-    const requestId = loadAllDataRequestRef.current + 1;
-    loadAllDataRequestRef.current = requestId;
-    protocolOnlyLoadingRef.current = false;
-    pendingDataRequestRef.current = requestId;
-    pendingScopeRankRef.current = withMilestones ? 1 : 0;
-    try {
-      const [searchResults, milestoneLists] = await Promise.all([
-        apiClient.search({ includeReadiness: true }),
-        withMilestones ? Promise.all([apiClient.fetchMilestones(), apiClient.fetchArchivedMilestones()]) : null,
-      ]);
-      if (loadAllDataRequestRef.current !== requestId) {
-        return;
-      }
-      if (milestoneLists) {
-        const [active, archived] = milestoneLists;
-        setMilestoneEntities(active);
-        setArchivedMilestones(archived);
-      }
-      const idSignature = (list: Task[]) =>
-        list
-          .map((task) => task.id)
-          .sort()
-          .join("\n");
-      const previousIdSignature = idSignature(tasksRef.current);
-      const tasksList = applySearchResults(searchResults);
-      // In the healthy steady state (an empty plan on record), duplicate IDs can
-      // only appear when the set of task IDs changes, so edits and reorders skip
-      // the plan's filesystem rescan. While duplicates exist their plan
-      // fingerprint also covers content and references, and a still-null plan
-      // means the initial read has not landed (or was superseded), so both keep
-      // refreshing until the corpus is clean again.
-      const plan = duplicateRepairPlanRef.current;
-      const planUnsettled = plan === null || plan.groups.length > 0 || plan.crossBranchFindings.length > 0;
-      if (canWrite && (planUnsettled || idSignature(tasksList) !== previousIdSignature)) {
-        void apiClient.fetchDuplicateTaskRepairPlan().then((duplicatePlan) => {
-          if (loadAllDataRequestRef.current === requestId) applyDuplicateRepairPlan(duplicatePlan);
-        }).catch(() => {});
-      }
-    } catch {
-      if (loadAllDataRequestRef.current !== requestId) {
-        return;
-      }
-      await loadAllData();
-    } finally {
-      if (loadAllDataRequestRef.current === requestId) {
-        pendingDataRequestRef.current = null;
-      }
-    }
-  }, [applySearchResults, applyDuplicateRepairPlan, canWrite, loadAllData]);
+	// Incremental refresh: the single-card reorder path's surgical store update,
+	// generalized. Refetches only the search corpus (plus milestone entities when
+	// the change was milestone-scoped) and reconciles it into the store in place;
+	// statuses and config have their own "config-updated" broadcast, and the
+	// duplicate repair plan (a filesystem rescan) refreshes in the background only
+	// when it could have changed. Anything that cannot be applied incrementally
+	// falls back to the full load.
+	const refreshTasksData = useCallback(
+		async (includeMilestones: boolean) => {
+			// A never-completed or failed load leaves state an incremental refresh
+			// cannot patch (the failed resources would never be requested again), so
+			// both cases go through the full loader.
+			if (!hasLoadedDataRef.current || loadErrorRef.current) {
+				await loadAllData();
+				return;
+			}
+			// Superseding an in-flight request discards its responses through the
+			// shared counter, so this refresh must adopt at least that request's scope
+			// or a concurrent config/milestone reload would be lost.
+			const supersededRank = pendingDataRequestRef.current !== null ? pendingScopeRankRef.current : -1;
+			if (supersededRank >= 2) {
+				await loadAllData();
+				return;
+			}
+			const withMilestones = includeMilestones || supersededRank >= 1;
+			const requestId = loadAllDataRequestRef.current + 1;
+			loadAllDataRequestRef.current = requestId;
+			protocolOnlyLoadingRef.current = false;
+			pendingDataRequestRef.current = requestId;
+			pendingScopeRankRef.current = withMilestones ? 1 : 0;
+			try {
+				const [searchResults, milestoneLists] = await Promise.all([
+					apiClient.search({ includeReadiness: true }),
+					withMilestones ? Promise.all([apiClient.fetchMilestones(), apiClient.fetchArchivedMilestones()]) : null,
+				]);
+				if (loadAllDataRequestRef.current !== requestId) {
+					return;
+				}
+				if (milestoneLists) {
+					const [active, archived] = milestoneLists;
+					setMilestoneEntities(active);
+					setArchivedMilestones(archived);
+				}
+				const idSignature = (list: Task[]) =>
+					list
+						.map((task) => task.id)
+						.sort()
+						.join("\n");
+				const previousIdSignature = idSignature(tasksRef.current);
+				const tasksList = applySearchResults(searchResults);
+				// In the healthy steady state (an empty plan on record), duplicate IDs can
+				// only appear when the set of task IDs changes, so edits and reorders skip
+				// the plan's filesystem rescan. While duplicates exist their plan
+				// fingerprint also covers content and references, and a still-null plan
+				// means the initial read has not landed (or was superseded), so both keep
+				// refreshing until the corpus is clean again.
+				const plan = duplicateRepairPlanRef.current;
+				const planUnsettled = plan === null || plan.groups.length > 0 || plan.crossBranchFindings.length > 0;
+				if (canWrite && (planUnsettled || idSignature(tasksList) !== previousIdSignature)) {
+					void apiClient
+						.fetchDuplicateTaskRepairPlan()
+						.then((duplicatePlan) => {
+							if (loadAllDataRequestRef.current === requestId) applyDuplicateRepairPlan(duplicatePlan);
+						})
+						.catch(() => {});
+				}
+			} catch {
+				if (loadAllDataRequestRef.current !== requestId) {
+					return;
+				}
+				await loadAllData();
+			} finally {
+				if (loadAllDataRequestRef.current === requestId) {
+					pendingDataRequestRef.current = null;
+				}
+			}
+		},
+		[apiClient, applySearchResults, applyDuplicateRepairPlan, canWrite, loadAllData],
+	);
 
-  const refreshData = useCallback(async () => {
-    await refreshTasksData(false);
-    // Drafts are loaded by the drafts page, not by this refresh, and creating, editing, promoting or
-    // demoting a task can change them, so tell that page to reload whenever the rest of the data does.
-    window.dispatchEvent(new Event('drafts-updated'));
-  }, [refreshTasksData]);
+	const refreshData = useCallback(async () => {
+		await refreshTasksData(false);
+		// Drafts are loaded by the drafts page, not by this refresh, and creating, editing, promoting or
+		// demoting a task can change them, so tell that page to reload whenever the rest of the data does.
+		window.dispatchEvent(new Event("drafts-updated"));
+	}, [refreshTasksData]);
 
-  // Share one search across a burst of file notifications. If a change arrives during the read,
-  // fetch the latest snapshot once that read finishes.
-  const refreshingBoard = useRef(false);
-  const boardChanged = useRef(false);
-  const refreshFromBroadcast = async () => {
-    if (refreshingBoard.current) {
-      boardChanged.current = true;
-      return;
-    }
-    refreshingBoard.current = true;
-    try {
-      do {
-        boardChanged.current = false;
-        await refreshData();
-      } while (boardChanged.current);
-    } finally {
-      refreshingBoard.current = false;
-    }
-  };
+	// Share one search across a burst of file notifications. If a change arrives during the read,
+	// fetch the latest snapshot once that read finishes.
+	const refreshingBoard = useRef(false);
+	const boardChanged = useRef(false);
+	const refreshFromBroadcast = async () => {
+		if (refreshingBoard.current) {
+			boardChanged.current = true;
+			return;
+		}
+		refreshingBoard.current = true;
+		try {
+			do {
+				boardChanged.current = false;
+				await refreshData();
+			} while (boardChanged.current);
+		} finally {
+			refreshingBoard.current = false;
+		}
+	};
 
-  const refreshMilestoneData = useCallback(async () => {
-    await refreshTasksData(true);
-    window.dispatchEvent(new Event('drafts-updated'));
-  }, [refreshTasksData]);
+	const refreshMilestoneData = useCallback(async () => {
+		await refreshTasksData(true);
+		window.dispatchEvent(new Event("drafts-updated"));
+	}, [refreshTasksData]);
 
-  const fullRefreshData = useCallback(async () => {
-    await loadAllData();
-    window.dispatchEvent(new Event('drafts-updated'));
-  }, [loadAllData]);
+	const fullRefreshData = useCallback(async () => {
+		await loadAllData();
+		window.dispatchEvent(new Event("drafts-updated"));
+	}, [loadAllData]);
 
-  const applyReorderedTasks = useCallback((updatedTasks: Task[], requestTask: Task) => {
-    const current = tasksRef.current;
-    if (current.find((task) => task.id === requestTask.id) !== requestTask) return;
-    const updatesById = new Map(updatedTasks.map((task) => [task.id, task]));
-    let statusChanged = false;
-    const next = current.map((task) => {
-      const update = updatesById.get(task.id);
-      if (!update) return task;
-      if (update.status !== task.status) {
-        statusChanged = true;
-        return update;
-      }
-      // Reordering a task in the same column preserves its Core verdict.
-      return { ...task, ...update };
-    });
-    tasksRef.current = next;
-    setTasks(next);
-    // Starting a task changes its readiness; completing or reopening one can also affect its dependents.
-    if (statusChanged) void refreshTasksData(false);
-  }, [refreshTasksData]);
+	const applyReorderedTasks = useCallback(
+		(updatedTasks: Task[], requestTask: Task) => {
+			const current = tasksRef.current;
+			if (current.find((task) => task.id === requestTask.id) !== requestTask) return;
+			const updatesById = new Map(updatedTasks.map((task) => [task.id, task]));
+			let statusChanged = false;
+			const next = current.map((task) => {
+				const update = updatesById.get(task.id);
+				if (!update) return task;
+				if (update.status !== task.status) {
+					statusChanged = true;
+					return update;
+				}
+				// Reordering a task in the same column preserves its Core verdict.
+				return { ...task, ...update };
+			});
+			tasksRef.current = next;
+			setTasks(next);
+			// Starting a task changes its readiness; completing or reopening one can also affect its dependents.
+			if (statusChanged) void refreshTasksData(false);
+		},
+		[refreshTasksData],
+	);
 
-  const { isOnline, retry } = useBrowserConnection({
-    enabled: canWrite && isInitialized === true,
-    projectId,
-    onMessage(data) {
-      const loadingState = parseBrowserLoadingState(data);
-      if (loadingState?.type === 'loading') {
-        if (pendingDataRequestRef.current === null) protocolOnlyLoadingRef.current = true;
-        // Keep existing content interactive while indexing and clear any previous error.
-        if (!hasLoadedDataRef.current) setIsLoading(true);
-        applyLoadError(null);
-        setLoadingMessage(loadingState.message);
-      } else if (loadingState?.type === 'loaded') {
-        const shouldRefresh = protocolOnlyLoadingRef.current && pendingDataRequestRef.current === null;
-        protocolOnlyLoadingRef.current = false;
-        setLoadingMessage(null);
-        // Indexing can surface cross-branch data, including duplicate findings.
-        if (shouldRefresh) void fullRefreshData();
-      } else if (loadingState?.type === 'error') {
-        protocolOnlyLoadingRef.current = false;
-        setIsLoading(false);
-        setLoadingMessage(null);
-        applyLoadError(new Error(loadingState.message));
-      } else if (data === "tasks-updated") {
-        void refreshFromBroadcast();
-      } else if (data === "milestones-updated") {
-        void refreshMilestoneData();
-      } else if (data === "config-updated") {
-        void loadAllData();
-      }
-    },
-    onDisconnect() {
-      setShowReconnectToast(false);
-      if (!protocolOnlyLoadingRef.current || pendingDataRequestRef.current !== null) return;
-      protocolOnlyLoadingRef.current = false;
-      void fullRefreshData();
-    },
-    onReconnect() {
-      void fullRefreshData();
-      if (hasBeenRunningRef.current) setShowReconnectToast(true);
-    },
-  });
+	const { isOnline, retry } = useBrowserConnection({
+		enabled: canWrite && isInitialized === true,
+		projectId,
+		onMessage(data) {
+			const loadingState = parseBrowserLoadingState(data);
+			if (loadingState?.type === "loading") {
+				if (pendingDataRequestRef.current === null) protocolOnlyLoadingRef.current = true;
+				// Keep existing content interactive while indexing and clear any previous error.
+				if (!hasLoadedDataRef.current) setIsLoading(true);
+				applyLoadError(null);
+				setLoadingMessage(loadingState.message);
+			} else if (loadingState?.type === "loaded") {
+				const shouldRefresh = protocolOnlyLoadingRef.current && pendingDataRequestRef.current === null;
+				protocolOnlyLoadingRef.current = false;
+				setLoadingMessage(null);
+				// Indexing can surface cross-branch data, including duplicate findings.
+				if (shouldRefresh) void fullRefreshData();
+			} else if (loadingState?.type === "error") {
+				protocolOnlyLoadingRef.current = false;
+				setIsLoading(false);
+				setLoadingMessage(null);
+				applyLoadError(new Error(loadingState.message));
+			} else if (data === "tasks-updated") {
+				void refreshFromBroadcast();
+			} else if (data === "milestones-updated") {
+				void refreshMilestoneData();
+			} else if (data === "config-updated") {
+				void loadAllData();
+			}
+		},
+		onDisconnect() {
+			setShowReconnectToast(false);
+			if (!protocolOnlyLoadingRef.current || pendingDataRequestRef.current !== null) return;
+			protocolOnlyLoadingRef.current = false;
+			void fullRefreshData();
+		},
+		onReconnect() {
+			void fullRefreshData();
+			if (hasBeenRunningRef.current) setShowReconnectToast(true);
+		},
+	});
 
-  const handleCreateTask = async (taskData: Partial<Task>) => {
-    const isCreatingDraft = Boolean(creation?.isDraft);
-    const finalTaskData = isCreatingDraft ? { ...taskData, status: 'Draft' } : taskData;
-    const createdTask = await apiClient.createTask(finalTaskData as Omit<Task, "id" | "createdDate">);
-    setTaskConfirmation({ task: createdTask, isDraft: isCreatingDraft });
-    setTimeout(() => setTaskConfirmation(null), 4000);
-    await refreshData();
-  };
+	const handleCreateTask = async (taskData: Partial<Task>) => {
+		const isCreatingDraft = Boolean(creation?.isDraft);
+		const finalTaskData = isCreatingDraft ? { ...taskData, status: "Draft" } : taskData;
+		const createdTask = await apiClient.createTask(finalTaskData as Omit<Task, "id" | "createdDate">);
+		setTaskConfirmation({ task: createdTask, isDraft: isCreatingDraft });
+		setTimeout(() => setTaskConfirmation(null), 4000);
+		await refreshData();
+	};
 
-  // Show loading state while checking initialization
-  if (isInitialized === null) {
-    if (overviewTask && taskRoute) {
-      return <TaskPageLayout taskId={taskRoute.taskId} presentation={taskRoute.presentation} onClose={closeTaskPage} />;
-    }
-    return (
-      <div className="min-h-screen flex items-center justify-center" role="status">
-        <LoadingSpinner size="md" text="" />
-        <span className="sr-only">Loading</span>
-      </div>
-    );
-  }
+	// Show loading state while checking initialization
+	if (isInitialized === null) {
+		if (overviewTask && taskRoute) {
+			return <TaskPageLayout taskId={taskRoute.taskId} presentation={taskRoute.presentation} onClose={closeTaskPage} />;
+		}
+		return (
+			<div className="min-h-screen flex items-center justify-center" role="status">
+				<LoadingSpinner size="md" text="" />
+				<span className="sr-only">Loading</span>
+			</div>
+		);
+	}
 
-  // A folder without records still opens in the Projects frame.
-  if (isInitialized === false) {
-    return <ProjectsPage />;
-  }
+	// A folder without records still opens in the Projects frame.
+	if (isInitialized === false) {
+		return <ProjectsPage />;
+	}
 
-  const tasksPage = (layout: TaskLayout) => (
-    <TasksPage
-      refreshVersion={dataVersion}
-      layout={layout}
-      tasks={tasksPageTasks}
-      statuses={statuses}
-      availableLabels={availableLabels}
-      milestones={milestoneFilterOptions}
-      milestoneEntities={milestoneEntities}
-      archivedMilestones={archivedMilestones}
-      availablePriorities={config?.priorities}
-      availableTypes={availableTypes}
-      isLoading={isLoading}
-      loadError={loadError}
-      hideEmptyColumns={config?.hideEmptyColumns ?? false}
-      dateFormat={config?.dateFormat}
-      onOpenTask={handleOpenTask}
-      onNewTask={handleNewTask}
-      onRefreshData={refreshData}
-      onTasksUpdated={applyReorderedTasks}
-    />
-  );
+	const tasksPage = (layout: TaskLayout) => (
+		<TasksPage
+			refreshVersion={dataVersion}
+			layout={layout}
+			tasks={tasksPageTasks}
+			statuses={statuses}
+			availableLabels={availableLabels}
+			milestones={milestoneFilterOptions}
+			milestoneEntities={milestoneEntities}
+			archivedMilestones={archivedMilestones}
+			availablePriorities={config?.priorities}
+			availableTypes={availableTypes}
+			isLoading={isLoading}
+			loadError={loadError}
+			hideEmptyColumns={config?.hideEmptyColumns ?? false}
+			dateFormat={config?.dateFormat}
+			onOpenTask={handleOpenTask}
+			onNewTask={handleNewTask}
+			onRefreshData={refreshData}
+			onTasksUpdated={applyReorderedTasks}
+		/>
+	);
 
-  // A task route (/board/:id/:title, /tasks/:id/:title) has no page of its own: the routes render the page beneath the
-  // open task (pageLocation), and the task is shown over it. A deeper path under a layout is not a task link.
-  const invalidTaskLink = (
-    <Navigate
-      to={pageBeneath(location, overviewProject)}
-      replace
-      state={{ taskRouteError: t("app.invalidTaskLink") } satisfies TaskRouteState}
-    />
-  );
-  const taskRoutes = sections.tasks && (
-    <>
-      <Route path="board" element={tasksPage('board')} />
-      <Route path="board/*" element={invalidTaskLink} />
-      <Route path="flow" element={tasksPage('flow')} />
-      <Route path="flow/*" element={invalidTaskLink} />
-      <Route path="tasks" element={tasksPage('list')} />
-      <Route path="tasks/*" element={invalidTaskLink} />
-      {(canWrite || snapshot?.architectureMap) && <Route path="architecture" element={<ArchitecturePage projectId={projectId} />} />}
-      <Route path="statistics" element={<Statistics statuses={statuses} priorities={config?.priorities} isLoading={isLoading} dateFormat={config?.dateFormat} />} />
-    </>
-  );
+	// A task route (/board/:id/:title, /tasks/:id/:title) has no page of its own: the routes render the page beneath the
+	// open task (pageLocation), and the task is shown over it. A deeper path under a layout is not a task link.
+	const invalidTaskLink = (
+		<Navigate
+			to={pageBeneath(location, overviewProject)}
+			replace
+			state={{ taskRouteError: t("app.invalidTaskLink") } satisfies TaskRouteState}
+		/>
+	);
+	const taskRoutes = sections.tasks && (
+		<>
+			<Route path="board" element={tasksPage("board")} />
+			<Route path="board/*" element={invalidTaskLink} />
+			<Route path="flow" element={tasksPage("flow")} />
+			<Route path="flow/*" element={invalidTaskLink} />
+			<Route path="tasks" element={tasksPage("list")} />
+			<Route path="tasks/*" element={invalidTaskLink} />
+			{(canWrite || snapshot?.architectureMap) && (
+				<Route path="architecture" element={<ArchitecturePage projectId={projectId} />} />
+			)}
+			<Route
+				path="statistics"
+				element={
+					<Statistics
+						statuses={statuses}
+						priorities={config?.priorities}
+						isLoading={isLoading}
+						dateFormat={config?.dateFormat}
+					/>
+				}
+			/>
+		</>
+	);
 
-  const projectRecordRoutes = (
-    <>
-      {sections.milestones && (
-        <Route
-          path="milestones"
-          element={
-            <MilestonesPage
-              refreshVersion={dataVersion}
-              tasks={tasks}
-              statuses={statuses}
-              priorities={config?.priorities}
-              milestoneEntities={milestoneEntities}
-              archivedMilestones={archivedMilestones}
-              onRefreshData={refreshMilestoneData}
-              dateFormat={config?.dateFormat}
-            />
-          }
-        />
-      )}
-      {sections.docs && (
-        <>
-          <Route path="documentation" element={<DocumentationIndex docs={docs} isLoading={isLoading} error={loadError} onRetry={refreshData} dateFormat={config?.dateFormat} />} />
-          <Route path="documentation/:id/:title?" element={<DocumentationDetail refreshVersion={dataVersion} onRefreshData={refreshData} onDependencyCleanup={onDependencyCleanup} dateFormat={config?.dateFormat} availableLabels={collectAvailableLabels(docs, availableLabels)} />} />
-        </>
-      )}
-      {sections.decisions && (
-        <>
-          <Route path="decisions" element={<DecisionLog decisions={decisions} statuses={getDecisionStatusValues(config)} dateFormat={config?.dateFormat} />} />
-          <Route path="decisions/:id/:title?" element={<DecisionDetail decisions={decisions} onRefreshData={refreshData} onDependencyCleanup={onDependencyCleanup} dateFormat={config?.dateFormat} />} />
-        </>
-      )}
-    </>
-  );
+	const projectRecordRoutes = (
+		<>
+			{sections.milestones && (
+				<Route
+					path="milestones"
+					element={
+						<MilestonesPage
+							refreshVersion={dataVersion}
+							tasks={tasks}
+							statuses={statuses}
+							priorities={config?.priorities}
+							milestoneEntities={milestoneEntities}
+							archivedMilestones={archivedMilestones}
+							onRefreshData={refreshMilestoneData}
+							dateFormat={config?.dateFormat}
+						/>
+					}
+				/>
+			)}
+			{sections.docs && (
+				<>
+					<Route
+						path="documentation"
+						element={
+							<DocumentationIndex
+								docs={docs}
+								isLoading={isLoading}
+								error={loadError}
+								onRetry={refreshData}
+								dateFormat={config?.dateFormat}
+							/>
+						}
+					/>
+					<Route
+						path="documentation/:id/:title?"
+						element={
+							<DocumentationDetail
+								refreshVersion={dataVersion}
+								onRefreshData={refreshData}
+								onDependencyCleanup={onDependencyCleanup}
+								dateFormat={config?.dateFormat}
+								availableLabels={collectAvailableLabels(docs, availableLabels)}
+							/>
+						}
+					/>
+				</>
+			)}
+			{sections.decisions && (
+				<>
+					<Route
+						path="decisions"
+						element={
+							<DecisionLog
+								decisions={decisions}
+								statuses={getDecisionStatusValues(config)}
+								dateFormat={config?.dateFormat}
+							/>
+						}
+					/>
+					<Route
+						path="decisions/:id/:title?"
+						element={
+							<DecisionDetail
+								decisions={decisions}
+								onRefreshData={refreshData}
+								onDependencyCleanup={onDependencyCleanup}
+								dateFormat={config?.dateFormat}
+							/>
+						}
+					/>
+				</>
+			)}
+		</>
+	);
 
-  // Every task view uses the selected project's data and write permissions.
-  const taskDetailsProps = {
-    onSaved: refreshData,
-    availableStatuses: statuses,
-    onDependencyCleanup,
-    availableLabels,
-    availableTasks: tasks,
-    availablePriorities: config?.priorities,
-    availableTypes,
-    milestoneEntities,
-    archivedMilestoneEntities: archivedMilestones,
-    definitionOfDoneDefaults: config?.definitionOfDone ?? [],
-    defaultAssignee: config?.defaultAssignee,
-    dateFormat: config?.dateFormat,
-  };
+	// Every task view uses the selected project's data and write permissions.
+	const taskDetailsProps = {
+		onSaved: refreshData,
+		availableStatuses: statuses,
+		onDependencyCleanup,
+		availableLabels,
+		availableTasks: tasks,
+		availablePriorities: config?.priorities,
+		availableTypes,
+		milestoneEntities,
+		archivedMilestoneEntities: archivedMilestones,
+		definitionOfDoneDefaults: config?.definitionOfDone ?? [],
+		defaultAssignee: config?.defaultAssignee,
+		dateFormat: config?.dateFormat,
+	};
 
-  // A task opened from a dedicated page has its own session. Keep the source page mounted
-  // under it, including while the linked panel is expanded to its own shareable address.
-  const panel = readActivePanelRecord(location);
-  const expandedFrom = routeState.panelAddress && taskRouteOf(routeState.panelAddress);
-  const source = expandedFrom ?? taskRoute;
-  const panelTaskId = panel?.kind === 'task' && panel.overlay ? panel.id : undefined;
-  const linkedId = expandedFrom ? taskRoute?.taskId : panelTaskId;
-  const linkedPresentation = expandedFrom ? 'page' : 'panel';
-  const sessionProps = {
-    ...taskDetailsProps,
-    dataVersion,
-    onUpdated: () => setDataVersion(version => version + 1),
-  };
-  const taskPage = (sections.tasks || sections.drafts) && source ? (
-    <>
-      <div className="contents" inert={Boolean(linkedId)}>
-        <TaskSession
-          key={source.taskId}
-          taskId={source.taskId}
-          presentation={source.presentation}
-          active={!linkedId && !panel?.overlay}
-          {...sessionProps}
-        />
-      </div>
-      <TaskPageLayer open={Boolean(linkedId)} presentation={linkedPresentation}>
-        {linkedId && (
-          <TaskSession key={linkedId} taskId={linkedId} presentation={linkedPresentation} sourceTaskId={source.taskId} {...sessionProps} />
-        )}
-      </TaskPageLayer>
-    </>
-  ) : canWrite && creation ? (
-    <TaskDetails
-      {...taskDetailsProps}
-      presentation={creation.presentation}
-      onTogglePresentation={() => setCreation({
-        ...creation,
-        presentation: creation.presentation === 'panel' ? 'page' : 'panel',
-      })}
-      onClose={() => setCreation(null)}
-      onSubmit={handleCreateTask}
-      isDraftMode={creation.isDraft}
-    />
-  ) : undefined;
+	// A task opened from a dedicated page has its own session. Keep the source page mounted
+	// under it, including while the linked panel is expanded to its own shareable address.
+	const panel = readActivePanelRecord(location);
+	const expandedFrom = routeState.panelAddress && taskRouteOf(routeState.panelAddress);
+	const source = expandedFrom ?? taskRoute;
+	const panelTaskId = panel?.kind === "task" && panel.overlay ? panel.id : undefined;
+	const linkedId = expandedFrom ? taskRoute?.taskId : panelTaskId;
+	const linkedPresentation = expandedFrom ? "page" : "panel";
+	const sessionProps = {
+		...taskDetailsProps,
+		dataVersion,
+		onUpdated: () => setDataVersion((version) => version + 1),
+	};
+	const taskPage =
+		(sections.tasks || sections.drafts) && source ? (
+			<>
+				<div className="contents" inert={Boolean(linkedId)}>
+					<TaskSession
+						key={source.taskId}
+						taskId={source.taskId}
+						presentation={source.presentation}
+						active={!linkedId && !panel?.overlay}
+						{...sessionProps}
+					/>
+				</div>
+				<TaskPageLayer open={Boolean(linkedId)} presentation={linkedPresentation}>
+					{linkedId && (
+						<TaskSession
+							key={linkedId}
+							taskId={linkedId}
+							presentation={linkedPresentation}
+							sourceTaskId={source.taskId}
+							{...sessionProps}
+						/>
+					)}
+				</TaskPageLayer>
+			</>
+		) : canWrite && creation ? (
+			<TaskDetails
+				{...taskDetailsProps}
+				presentation={creation.presentation}
+				onTogglePresentation={() =>
+					setCreation({
+						...creation,
+						presentation: creation.presentation === "panel" ? "page" : "panel",
+					})
+				}
+				onClose={() => setCreation(null)}
+				onSubmit={handleCreateTask}
+				isDraftMode={creation.isDraft}
+			/>
+		) : undefined;
 
-  const indexRouteElement = sections.tasks ? (
-    <ProjectOverview
-      refreshVersion={dataVersion}
-      dateFormat={config?.dateFormat}
-      onNewTask={handleNewTask}
-      onRefreshData={refreshData}
-    />
-  ) : (
-    <Navigate to={{ pathname: landingPath, search: location.search }} replace state={location.state} />
-  );
+	const indexRouteElement = sections.tasks ? (
+		<ProjectOverview
+			refreshVersion={dataVersion}
+			dateFormat={config?.dateFormat}
+			onNewTask={handleNewTask}
+			onRefreshData={refreshData}
+		/>
+	) : (
+		<Navigate to={{ pathname: landingPath, search: location.search }} replace state={location.state} />
+	);
 
-  return (
-    <ProjectProvider config={config}>
-      <TaskIdIndexProvider tasks={tasks} docs={docs} decisions={decisions}>
-        {overviewTask ? taskPage : <Routes location={pageLocation}>
-          <Route
-            path="/"
-            element={
-              <Layout
-                pagePath={pageLocation.pathname}
-                tasks={tasks}
-                milestoneCount={milestoneEntities.length}
-                docs={docs}
-                decisions={decisions}
-                statuses={statuses}
-                isLoading={isLoading}
-                loadingMessage={loadingMessage}
-                error={loadError}
-                onRefreshData={refreshData}
-                duplicateRepairPlan={duplicateRepairPlan}
-                hasArchitecture={hasArchitecture}
-                taskPage={taskPage}
-                taskPresentation={taskRoute?.presentation ?? creation?.presentation}
-              />
-            }
-          >
-            <Route index element={indexRouteElement} />
-            {taskRoutes}
-            {sections.drafts && (
-              <Route path="drafts" element={<DraftsList onNewDraft={handleNewDraft} statuses={statuses} priorities={config?.priorities} dateFormat={config?.dateFormat} onDependencyCleanup={onDependencyCleanup} />} />
-            )}
-            {projectRecordRoutes}
-            {snapshot && canBrowseProjects && <Route path="projects" element={<PublishedProjects />} />}
-            {canManageProjects && !projectId && <Route path="projects" element={<ProjectsPanel />} />}
-            <Route path="settings" element={<Settings />} />
-            {/* A hash change can reach the root router just before the scoped router mounts. */}
-            {snapshot && !projectId && <Route path="projects/*" element={null} />}
-            {!canWrite && <Route path="*" element={<Navigate to={landingPath} replace />} />}
-          </Route>
-        </Routes>}
+	return (
+		<ProjectProvider config={config}>
+			<TaskIdIndexProvider tasks={tasks} docs={docs} decisions={decisions}>
+				{overviewTask ? (
+					taskPage
+				) : (
+					<Routes location={pageLocation}>
+						<Route
+							path="/"
+							element={
+								<Layout
+									pagePath={pageLocation.pathname}
+									tasks={tasks}
+									milestoneCount={milestoneEntities.length}
+									docs={docs}
+									decisions={decisions}
+									statuses={statuses}
+									isLoading={isLoading}
+									loadingMessage={loadingMessage}
+									error={loadError}
+									onRefreshData={refreshData}
+									duplicateRepairPlan={duplicateRepairPlan}
+									hasArchitecture={hasArchitecture}
+									taskPage={taskPage}
+									taskPresentation={taskRoute?.presentation ?? creation?.presentation}
+								/>
+							}
+						>
+							<Route index element={indexRouteElement} />
+							{taskRoutes}
+							{sections.drafts && (
+								<Route
+									path="drafts"
+									element={
+										<DraftsList
+											onNewDraft={handleNewDraft}
+											statuses={statuses}
+											priorities={config?.priorities}
+											dateFormat={config?.dateFormat}
+											onDependencyCleanup={onDependencyCleanup}
+										/>
+									}
+								/>
+							)}
+							{projectRecordRoutes}
+							{snapshot && canBrowseProjects && <Route path="projects" element={<PublishedProjects />} />}
+							{canManageProjects && !projectId && <Route path="projects" element={<ProjectsPanel />} />}
+							<Route path="settings" element={<Settings />} />
+							{/* A hash change can reach the root router just before the scoped router mounts. */}
+							{snapshot && !projectId && <Route path="projects/*" element={null} />}
+							{!canWrite && <Route path="*" element={<Navigate to={landingPath} replace />} />}
+						</Route>
+					</Routes>
+				)}
 
-      {taskRouteError && (
-        <TaskRouteNotice message={taskRouteError} onDismiss={() => navigate(location, { replace: true, state: null })} />
-      )}
+				{taskRouteError && (
+					<TaskRouteNotice
+						message={taskRouteError}
+						onDismiss={() => navigate(location, { replace: true, state: null })}
+					/>
+				)}
 
-      {!isOnline && <HealthIndicator onRetry={retry} />}
-      {showReconnectToast && (
-        <SuccessToast message={t("app.connectionRestored")} onDismiss={() => setShowReconnectToast(false)} />
-      )}
+				{!isOnline && <HealthIndicator onRetry={retry} />}
+				{showReconnectToast && (
+					<SuccessToast message={t("app.connectionRestored")} onDismiss={() => setShowReconnectToast(false)} />
+				)}
 
-      {/* Task Creation Confirmation Toast */}
-      {taskConfirmation && (
-        <SuccessToast
-          message={t(taskConfirmation.isDraft ? "app.draftCreated" : "app.taskCreated", {
-            title: taskConfirmation.task.title,
-            id: taskConfirmation.task.id.replace('task-', ''),
-          })}
-          onDismiss={() => setTaskConfirmation(null)}
-          icon={
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          }
-        />
-      )}
-      </TaskIdIndexProvider>
-    </ProjectProvider>
-  );
+				{/* Task Creation Confirmation Toast */}
+				{taskConfirmation && (
+					<SuccessToast
+						message={t(taskConfirmation.isDraft ? "app.draftCreated" : "app.taskCreated", {
+							title: taskConfirmation.task.title,
+							id: taskConfirmation.task.id.replace("task-", ""),
+						})}
+						onDismiss={() => setTaskConfirmation(null)}
+						icon={
+							<svg aria-hidden="true" className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<path
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									strokeWidth={2}
+									d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+								/>
+							</svg>
+						}
+					/>
+				)}
+			</TaskIdIndexProvider>
+		</ProjectProvider>
+	);
 }
 
-function App({ hasArchitecture = false, projectsPage = false, publishedProjectId }: { publishedProjectId?:string; hasArchitecture?: boolean; projectsPage?: boolean } = {}) {
-  const { onDependencyCleanup, toast } = useDependencyCleanupNotice();
-  const projectId = browserSnapshot ? publishedProjectId : projectIdFromPath(window.location.pathname);
-  const Router = browserSnapshot ? HashRouter : BrowserRouter;
-  return (
-    <BrowserAccessProvider key={projectId} snapshot={projectSnapshot(browserSnapshot,projectId)} projectId={projectId}>
-      {/* No transitions: the Tasks search field shows the URL, so a URL that renders late loses the keys typed meanwhile. */}
-      <Router basename={projectId ? projectPageBase(projectId) : undefined} useTransitions={false}>
-        <AddressBarLocationProvider>
-          <I18nProvider>
-            <ThemeProvider>
-              {projectsPage ? <ProjectsPage /> : <AppContent hasArchitecture={hasArchitecture} onDependencyCleanup={onDependencyCleanup} />}
-              {toast}
-            </ThemeProvider>
-          </I18nProvider>
-        </AddressBarLocationProvider>
-      </Router>
-    </BrowserAccessProvider>
-  );
+function App({
+	hasArchitecture = false,
+	projectsPage = false,
+	publishedProjectId,
+}: {
+	publishedProjectId?: string;
+	hasArchitecture?: boolean;
+	projectsPage?: boolean;
+} = {}) {
+	const { onDependencyCleanup, toast } = useDependencyCleanupNotice();
+	const projectId = browserSnapshot ? publishedProjectId : projectIdFromPath(window.location.pathname);
+	const Router = browserSnapshot ? HashRouter : BrowserRouter;
+	return (
+		<BrowserAccessProvider key={projectId} snapshot={projectSnapshot(browserSnapshot, projectId)} projectId={projectId}>
+			{/* No transitions: the Tasks search field shows the URL, so a URL that renders late loses the keys typed meanwhile. */}
+			<Router basename={projectId ? projectPageBase(projectId) : undefined} useTransitions={false}>
+				<AddressBarLocationProvider>
+					<I18nProvider>
+						<ThemeProvider>
+							{projectsPage ? (
+								<ProjectsPage />
+							) : (
+								<AppContent hasArchitecture={hasArchitecture} onDependencyCleanup={onDependencyCleanup} />
+							)}
+							{toast}
+						</ThemeProvider>
+					</I18nProvider>
+				</AddressBarLocationProvider>
+			</Router>
+		</BrowserAccessProvider>
+	);
 }
 
 export default App;

@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type React from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
 	isLocalePreference,
 	LOCALSTORAGE_LOCALE_KEY,
@@ -64,7 +65,9 @@ export function I18nProvider({
 	children: React.ReactNode;
 	initialPreference?: LocalePreference;
 }) {
-	const [preference, setPreferenceState] = useState<LocalePreference>(() => initialPreference ?? readStoredPreference());
+	const [preference, setPreferenceState] = useState<LocalePreference>(
+		() => initialPreference ?? readStoredPreference(),
+	);
 	const [browserTick, setBrowserTick] = useState(0);
 
 	const locale = useMemo(() => {

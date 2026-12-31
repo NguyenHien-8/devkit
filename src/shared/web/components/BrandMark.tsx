@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import darkLogo from "../../../../.github/assets/devkit-lockup-dark.svg" with { type: "text" };
 import lightLogo from "../../../../.github/assets/devkit-lockup-light.svg" with { type: "text" };
-import { useOptionalTheme } from "../contexts/ThemeContext";
 import { useWorkspace } from "../../../features/workspaces/web/contexts/WorkspaceContext";
+import { useOptionalTheme } from "../contexts/ThemeContext";
 import { iconButtonClass } from "./ui";
 
 interface BrandMarkProps {

@@ -1,6 +1,28 @@
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
+	DonutChart,
+	type DonutSliceItem,
+	GaugeRing,
+	HistogramChart,
+	Sparkline,
+	StackedBar,
+	StackedMatrixChart,
+	type StackedMatrixRow,
+	TreemapChart,
+	type TreemapTileItem,
+} from "../../../../shared/web/components/charts";
+import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
+import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import PriorityBars from "../../../overview/web/components/PriorityBars";
+import { formatPriorityLabel } from "../../../settings/domain/priority-config";
+import OpenQuestionsMark from "../../../tasks/web/components/OpenQuestionsMark";
+import StatusMark from "../../../tasks/web/components/StatusMark";
+import TaskLink, { isTaskOpeningClick } from "../../../tasks/web/components/TaskLink";
+import { taskLinkLabel, taskLinkTarget } from "../../../tasks/web/lib/task-links";
+import { projectPageBase, WORKSPACE_PAGE_ROUTERS, workspacePageAddress } from "../../../workspaces/web/lib/workspace";
+import {
 	formatDurationHoursOrDays,
 	type MilestoneStatisticsRow,
 	type PortfolioOwnOpenTasks,
@@ -14,32 +36,10 @@ import {
 import {
 	filterAndSortPortfolioNodes,
 	type PortfolioFilterKey,
+	type PortfolioSortKey,
 	portfolioFilters,
 	portfolioOpenTaskTiles,
-	type PortfolioSortKey,
 } from "../../domain/statistics-portfolio";
-import { formatPriorityLabel } from "../../../settings/domain/priority-config";
-import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { taskLinkLabel, taskLinkTarget } from "../../../tasks/web/lib/task-links";
-import { projectPageBase, WORKSPACE_PAGE_ROUTERS, workspacePageAddress } from "../../../workspaces/web/lib/workspace";
-import {
-	DonutChart,
-	type DonutSliceItem,
-	GaugeRing,
-	HistogramChart,
-	Sparkline,
-	StackedBar,
-	StackedMatrixChart,
-	type StackedMatrixRow,
-	TreemapChart,
-	type TreemapTileItem,
-} from "../../../../shared/web/components/charts";
-import OpenQuestionsMark from "../../../tasks/web/components/OpenQuestionsMark";
-import PriorityBars from "../../../overview/web/components/PriorityBars";
-import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
-import StatusMark from "../../../tasks/web/components/StatusMark";
-import TaskLink, { isTaskOpeningClick } from "../../../tasks/web/components/TaskLink";
 
 export const SECTION_PAIR = "grid @4xl:grid-cols-2 @4xl:divide-x @4xl:divide-line-soft";
 
@@ -135,10 +135,7 @@ function RecordCountChips({ counts, sortByCount = false }: { counts: Record<stri
 	return (
 		<div className="mt-1.5 flex flex-wrap gap-1.5">
 			{entries.map(([key, count]) => (
-				<span
-					key={key}
-					className="rounded-chip border border-line bg-surface px-2 py-0.5 font-mono text-xs text-ink-2"
-				>
+				<span key={key} className="rounded-chip border border-line bg-surface px-2 py-0.5 font-mono text-xs text-ink-2">
 					{key}: <strong className="text-ink">{count}</strong>
 				</span>
 			))}
@@ -146,15 +143,7 @@ function RecordCountChips({ counts, sortByCount = false }: { counts: Record<stri
 	);
 }
 
-export function Section({
-	title,
-	badge,
-	children,
-}: {
-	title: string;
-	badge?: ReactNode;
-	children: ReactNode;
-}) {
+export function Section({ title, badge, children }: { title: string; badge?: ReactNode; children: ReactNode }) {
 	return (
 		<section className="min-w-0 border-t border-line-soft pt-5 pb-4">
 			<div className="flex flex-wrap items-center justify-between gap-2 panel-gutter pb-3">
@@ -207,6 +196,7 @@ export function RefTaskList({
 		return (
 			<li key={`${item.projectId ?? "."}:${item.id}`}>
 				<div
+					role="none"
 					onClick={(event) => {
 						if (!isTaskOpeningClick(event)) return;
 						const target = taskLinkTarget(item, addressLocation, overviewProject);
@@ -220,7 +210,7 @@ export function RefTaskList({
 					</span>
 					<StatusMark status={item.status} statuses={statuses} />
 					<span className="flex min-w-0 items-center gap-2">
-						{showProjectChip && <ProjectChip id={item.projectId!} name={item.projectName} />}
+						{showProjectChip && item.projectId && <ProjectChip id={item.projectId} name={item.projectName} />}
 						<TaskLink
 							task={item}
 							overviewProject={overviewProject}
@@ -241,7 +231,7 @@ export function RefTaskList({
 	};
 
 	return (
-		<ul role="list" aria-labelledby={labelledBy} className="divide-y divide-line-soft border-t border-line-soft">
+		<ul aria-labelledby={labelledBy} className="divide-y divide-line-soft border-t border-line-soft">
 			{items.map(renderRow)}
 		</ul>
 	);
@@ -466,7 +456,9 @@ export function PortfolioTabView({ snapshot }: { snapshot: StatisticsSnapshot })
 									aria-pressed={sortKey === opt.key}
 									onClick={() => setSortKey(opt.key)}
 									className={`cursor-pointer rounded-chip px-1.5 py-0.5 font-mono text-[10.5px] transition-colors focus-ring ${
-										sortKey === opt.key ? "bg-surface text-ink ring-1 ring-inset ring-line" : "text-ink-3 hover:text-ink"
+										sortKey === opt.key
+											? "bg-surface text-ink ring-1 ring-inset ring-line"
+											: "text-ink-3 hover:text-ink"
 									}`}
 								>
 									{opt.label}
@@ -476,7 +468,7 @@ export function PortfolioTabView({ snapshot }: { snapshot: StatisticsSnapshot })
 					</div>
 				}
 			>
-				<ul role="list" className="divide-y divide-line-soft border-t border-line-soft">
+				<ul className="divide-y divide-line-soft border-t border-line-soft">
 					{visibleNodes.map((node) => (
 						<PortfolioRow key={node.id} node={node} sortKey={sortKey} />
 					))}
@@ -606,7 +598,7 @@ export function BottlenecksTabView({
 					{unblockers.length === 0 ? (
 						<EmptyLine text={t("stats.noBlockers")} />
 					) : (
-						<ul role="list" className="divide-y divide-line-soft border-t border-line-soft">
+						<ul className="divide-y divide-line-soft border-t border-line-soft">
 							{unblockers.map((u) => (
 								<UnblockerRow
 									key={`${u.projectId ?? "."}:${u.id}`}
@@ -651,7 +643,7 @@ export function BottlenecksTabView({
 						</div>
 
 						{waiting.questions.length > 0 && (
-							<ul role="list" className="divide-y divide-line-soft border-t border-line-soft pt-1">
+							<ul className="divide-y divide-line-soft border-t border-line-soft pt-1">
 								{waiting.questions.slice(0, 6).map((q) => {
 									const overviewProject = workspaceMode ? (q.task.projectId ?? ".") : undefined;
 									return (
@@ -725,9 +717,7 @@ export function BottlenecksTabView({
 								type="button"
 								onClick={() => setHealthSlice(key)}
 								className={`cursor-pointer rounded-chip px-2 py-0.5 font-mono text-[11px] transition-colors focus-ring ${
-									healthSlice === key
-										? "bg-ink text-on-ink"
-										: "bg-surface-2 text-ink-2 hover:bg-hover hover:text-ink"
+									healthSlice === key ? "bg-ink text-on-ink" : "bg-surface-2 text-ink-2 hover:bg-hover hover:text-ink"
 								}`}
 							>
 								{`${label} (${count})`}
@@ -774,7 +764,7 @@ const TYPE_PALETTE = [
 	"var(--color-you)",
 	"var(--color-syntax-string)",
 	"var(--color-ink-2)",
-];
+] as const;
 
 function MilestoneProgressItem({ row, routeScope }: { row: MilestoneStatisticsRow; routeScope: StatisticsRouteScope }) {
 	const { t } = useI18n();
@@ -863,7 +853,10 @@ export function DeliveryAndRigorTabView({
 		key: row.type,
 		label: row.type,
 		value: row.total,
-		color: row.type.toLowerCase() === "bug" ? "var(--color-blocked)" : TYPE_PALETTE[idx % TYPE_PALETTE.length]!,
+		color:
+			row.type.toLowerCase() === "bug"
+				? "var(--color-blocked)"
+				: (TYPE_PALETTE[idx % TYPE_PALETTE.length] ?? TYPE_PALETTE[0]),
 		onClick: row.type !== "untyped" ? () => navigate(statisticsTasksHref({ type: row.type }, routeScope)) : undefined,
 	}));
 
@@ -881,7 +874,7 @@ export function DeliveryAndRigorTabView({
 						<EmptyLine text={t("milestones.noMilestones")} />
 					) : (
 						<>
-							<ul role="list" className="divide-y divide-line-soft border-t border-line-soft">
+							<ul className="divide-y divide-line-soft border-t border-line-soft">
 								{populatedMilestones.map((m) => (
 									<MilestoneProgressItem key={`${m.projectId ?? "."}:${m.id}`} row={m} routeScope={routeScope} />
 								))}
@@ -997,7 +990,7 @@ export function DeliveryAndRigorTabView({
 						{delivery.epics.length > 0 && (
 							<div className="border-t border-line-soft pt-3">
 								<p className="mb-2 text-xs font-medium text-ink-2">{t("stats.epicsProgress")}</p>
-								<ul role="list" className="space-y-2">
+								<ul className="space-y-2">
 									{delivery.epics.slice(0, 5).map((epic) => (
 										<li key={`${epic.projectId ?? "."}:${epic.id}`} className="text-xs">
 											<div className="mb-1 flex items-center justify-between gap-2">
@@ -1180,7 +1173,7 @@ export function WorkloadAndHotspotsTabView({
 				{rigor.codeHotspots.length === 0 ? (
 					<EmptyLine text={t("stats.noTasks")} />
 				) : (
-					<ul role="list" className="divide-y divide-line-soft border-t border-line-soft">
+					<ul className="divide-y divide-line-soft border-t border-line-soft">
 						{rigor.codeHotspots.slice(0, 12).map((h) => {
 							const pct = Number(((h.taskCount / maxHotspot) * 100).toFixed(2));
 							return (

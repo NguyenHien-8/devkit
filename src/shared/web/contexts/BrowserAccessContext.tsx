@@ -1,11 +1,11 @@
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import { browserSession } from "../lib/browser-session";
-import { ApiClient, apiClient } from "../lib/api.ts";
 import {
 	type BrowserSnapshot,
 	browserSnapshot,
 	projectSnapshot,
 } from "../../../features/export/web/lib/browser-snapshot.ts";
+import { ApiClient, apiClient } from "../lib/api.ts";
+import { browserSession } from "../lib/browser-session";
 
 const fullSections = { drafts: true, tasks: true, docs: true, decisions: true, milestones: true };
 const BrowserAccessContext = createContext({

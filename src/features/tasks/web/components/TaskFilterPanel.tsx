@@ -1,11 +1,11 @@
+import SelectPopover from "../../../../shared/web/components/ui/SelectPopover";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import type { Milestone } from "../../../milestones/types/milestones.ts";
+import { getMilestoneLabel } from "../../../milestones/web/utils/milestones";
 import { getPriorityOptions } from "../../../settings/domain/priority-config.ts";
 import { NO_MILESTONE, type TaskPageFilters, UNASSIGNED } from "../lib/task-filters.ts";
-import { getMilestoneLabel } from "../../../milestones/web/utils/milestones";
 import LabelFilterDropdown from "./LabelFilterDropdown";
 import { ReadyFilter } from "./TaskToolbar";
-import SelectPopover from "../../../../shared/web/components/ui/SelectPopover";
 
 interface TaskFilterPanelProps {
 	id: string;
@@ -65,8 +65,12 @@ function FilterSelect({ name, label, value, options, onChange }: FilterSelectPro
 	);
 }
 
-export function MilestoneFilter({ filters, milestones, milestoneEntities, onChange }:
-	Pick<TaskFilterPanelProps, "filters" | "milestones" | "milestoneEntities" | "onChange">) {
+export function MilestoneFilter({
+	filters,
+	milestones,
+	milestoneEntities,
+	onChange,
+}: Pick<TaskFilterPanelProps, "filters" | "milestones" | "milestoneEntities" | "onChange">) {
 	const { t } = useI18n();
 	return (
 		<FilterSelect
@@ -75,7 +79,10 @@ export function MilestoneFilter({ filters, milestones, milestoneEntities, onChan
 			value={filters.milestone}
 			options={[
 				{ value: NO_MILESTONE, label: t("tasks.noMilestone") },
-				...milestones.map((milestone) => ({ value: milestone, label: getMilestoneLabel(milestone, milestoneEntities) })),
+				...milestones.map((milestone) => ({
+					value: milestone,
+					label: getMilestoneLabel(milestone, milestoneEntities),
+				})),
 			]}
 			onChange={(milestone) => onChange({ milestone })}
 		/>
@@ -155,7 +162,12 @@ export default function TaskFilterPanel({
 				options={getPriorityOptions(priorities)}
 				onChange={(priority) => onChange({ priority })}
 			/>
-			<MilestoneFilter filters={filters} milestones={milestones} milestoneEntities={milestoneEntities} onChange={onChange} />
+			<MilestoneFilter
+				filters={filters}
+				milestones={milestones}
+				milestoneEntities={milestoneEntities}
+				onChange={onChange}
+			/>
 		</div>
 	);
 }

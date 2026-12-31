@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import { resolveDecisionCapabilities } from "../../domain/decision-lifecycle.ts";
+import { Button } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import type { DecisionWithDetail } from "../../../../shared/web/lib/api";
+import { resolveDecisionCapabilities } from "../../domain/decision-lifecycle.ts";
 import { configuredDecisionStatus, useDecisionStatuses } from "./DecisionStatus";
-import { Button } from "../../../../shared/web/components/ui";
 
 type StatusPlace = "review" | "property";
 
@@ -19,7 +19,8 @@ export function useDecisionReview(record: DecisionWithDetail, onSaved?: () => vo
 	const capabilities = resolveDecisionCapabilities(record, statuses, !editable);
 
 	async function save(status: string, place: StatusPlace) {
-		if (!editable || !onSaved || inFlight.current || status === configuredDecisionStatus(record.status, statuses)) return;
+		if (!editable || !onSaved || inFlight.current || status === configuredDecisionStatus(record.status, statuses))
+			return;
 		inFlight.current = true;
 		setPending(status);
 		setFailure(undefined);
@@ -47,12 +48,21 @@ export function DecisionReviewActions({ review }: { review: ReturnType<typeof us
 	return (
 		<div className="ml-auto flex items-center gap-2">
 			{reject && (
-				<Button aria-disabled={Boolean(pending)} aria-busy={pending === reject} onClick={() => void save(reject, "review")}>
+				<Button
+					aria-disabled={Boolean(pending)}
+					aria-busy={pending === reject}
+					onClick={() => void save(reject, "review")}
+				>
 					{pending === reject ? t("common.saving") : t("decisions.reject")}
 				</Button>
 			)}
 			{accept && (
-				<Button variant="primary" aria-disabled={Boolean(pending)} aria-busy={pending === accept} onClick={() => void save(accept, "review")}>
+				<Button
+					variant="primary"
+					aria-disabled={Boolean(pending)}
+					aria-busy={pending === accept}
+					onClick={() => void save(accept, "review")}
+				>
 					{pending === accept ? t("common.saving") : t("decisions.accept")}
 				</Button>
 			)}

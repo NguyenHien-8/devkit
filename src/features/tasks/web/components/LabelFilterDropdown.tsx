@@ -1,7 +1,13 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { ChevronDownIcon, mergeRefs, POPOVER_ITEM, POPOVER_MENU, usePresence } from "../../../../shared/web/components/ui";
+import {
+	ChevronDownIcon,
+	mergeRefs,
+	POPOVER_ITEM,
+	POPOVER_MENU,
+	usePresence,
+} from "../../../../shared/web/components/ui";
 import { SELECT_TRIGGER } from "../../../../shared/web/components/ui/controls";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 
 interface LabelFilterDropdownProps {
 	availableLabels: string[];
@@ -70,7 +76,7 @@ export default function LabelFilterDropdown({
 	};
 
 	return (
-		<div className="relative" onKeyDown={closeOnEscape}>
+		<div role="none" className="relative" onKeyDown={closeOnEscape}>
 			<button
 				type="button"
 				ref={buttonRef}
@@ -87,7 +93,9 @@ export default function LabelFilterDropdown({
 							? selectedLabels[0]
 							: t("tasks.selectedCount", { count: selectedLabels.length })}
 				</span>
-				<ChevronDownIcon className={`size-3.5 shrink-0 text-ink-3 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`} />
+				<ChevronDownIcon
+					className={`size-3.5 shrink-0 text-ink-3 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
+				/>
 			</button>
 			{menuPresence.isPresent && (
 				<div
@@ -102,10 +110,7 @@ export default function LabelFilterDropdown({
 						availableLabels.map((optionLabel) => {
 							const isSelected = selectedLabels.includes(optionLabel);
 							return (
-								<label
-									key={optionLabel}
-									className={POPOVER_ITEM}
-								>
+								<label key={optionLabel} className={POPOVER_ITEM}>
 									<input
 										type="checkbox"
 										checked={isSelected}

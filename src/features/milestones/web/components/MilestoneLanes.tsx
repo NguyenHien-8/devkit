@@ -1,10 +1,11 @@
 import { type ReactNode, type Ref, useId, useLayoutEffect, useRef } from "react";
-import { COMPLETED_GROUP_KEY, type ShownLane } from "../../domain/milestone-lanes";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import type { useMilestoneLanes } from "../lib/use-milestone-lanes";
-import MilestoneProgress from "./MilestoneProgress";
 import { ProjectName } from "../../../../shared/web/components/ProjectMark";
 import { ChevronRightIcon } from "../../../../shared/web/components/ui/icons";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { namedGroup } from "../../../../shared/web/lib/aria-group.ts";
+import { COMPLETED_GROUP_KEY, type ShownLane } from "../../domain/milestone-lanes";
+import type { useMilestoneLanes } from "../lib/use-milestone-lanes";
+import MilestoneProgress from "./MilestoneProgress";
 
 interface MilestoneLanesProps {
 	lanes: ReturnType<typeof useMilestoneLanes>;
@@ -44,7 +45,9 @@ export default function MilestoneLanes({ lanes, isFiltering, projectOf, renderCo
 			headerRef={laneHeaderRef(lane.key)}
 			label={lane.milestone?.title ?? t("board.noMilestoneLane")}
 			project={projectOf?.(lane)}
-			count={isFiltering ? tPlural(lane.visibleCount, "milestones.matchOne", "milestones.matchOther") : lane.visibleCount}
+			count={
+				isFiltering ? tPlural(lane.visibleCount, "milestones.matchOne", "milestones.matchOther") : lane.visibleCount
+			}
 			progress={lane.progress}
 			nested={isInCompletedGroup}
 			isOpen={lane.isOpen}
@@ -97,10 +100,16 @@ function LaneSection({
 }: LaneSectionProps) {
 	const contentId = useId();
 	const Heading = nested ? "h3" : "h2";
-	const sectionStyle = nested ? "border-b border-line last:border-b-0" : "overflow-hidden rounded-panel border border-line";
+	const sectionStyle = nested
+		? "border-b border-line last:border-b-0"
+		: "overflow-hidden rounded-panel border border-line";
 	const headerStyle = nested ? "pl-7 font-medium" : "bg-surface-2 pl-3 font-semibold";
 	return (
-		<div data-motion-slide role="group" aria-label={project ? `${label}, ${project.name}` : label} className={sectionStyle}>
+		<div
+			data-motion-slide
+			{...namedGroup({ "aria-label": project ? `${label}, ${project.name}` : label })}
+			className={sectionStyle}
+		>
 			<Heading>
 				<button
 					ref={headerRef}
@@ -112,7 +121,9 @@ function LaneSection({
 						transition-colors duration-200 hover:bg-hover focus-ring focus-visible:-outline-offset-2
 						${headerStyle} ${isOpen ? "border-b border-line" : ""}`}
 				>
-					<ChevronRightIcon className={`size-3.5 shrink-0 text-ink-3 transition-transform ${isOpen ? "rotate-90" : ""}`} />
+					<ChevronRightIcon
+						className={`size-3.5 shrink-0 text-ink-3 transition-transform ${isOpen ? "rotate-90" : ""}`}
+					/>
 					<span className="flex min-w-0 flex-wrap items-center gap-x-2">
 						<span className="min-w-0 wrap-anywhere">{label}</span>
 						{project && <ProjectName project={project} />}
@@ -121,7 +132,9 @@ function LaneSection({
 					{progress !== undefined && <MilestoneProgress progress={progress} />}
 				</button>
 			</Heading>
-			<div id={contentId} hidden={!isOpen}>{children}</div>
+			<div id={contentId} hidden={!isOpen}>
+				{children}
+			</div>
 		</div>
 	);
 }

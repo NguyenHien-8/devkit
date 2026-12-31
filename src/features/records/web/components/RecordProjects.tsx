@@ -1,15 +1,15 @@
 import { type MouseEvent, type ReactNode, type Ref, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { splitProjectReference } from "../../domain/record-reference";
+import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
 import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { useOverviewTaskProject, useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
 import type { ProjectRecordScope } from "../../../../shared/web/lib/api";
-import { buildOpenPanelNavigation, type PanelRecordKind } from "../lib/record-panel";
-import { projectHref } from "../../../workspaces/web/lib/workspace";
 import { createRecordUrlPath, type RecordListPath } from "../../../../shared/web/utils/urlHelpers";
-import { ProjectMark } from "../../../../shared/web/components/ProjectMark";
+import { useOverviewTaskProject, useWorkspace } from "../../../workspaces/web/contexts/WorkspaceContext";
+import { projectHref } from "../../../workspaces/web/lib/workspace";
+import { splitProjectReference } from "../../domain/record-reference";
+import { buildOpenPanelNavigation, type PanelRecordKind } from "../lib/record-panel";
 
 type ScopedRecord = { projectScope?: ProjectRecordScope };
 
@@ -57,7 +57,9 @@ export function RecordProjectFilter({
 		>
 			<option value="">{t("workspace.allProjects")}</option>
 			{projects.map((project) => (
-				<option key={project.id} value={project.id}>{projectName(project)}</option>
+				<option key={project.id} value={project.id}>
+					{projectName(project)}
+				</option>
 			))}
 		</select>
 	);
@@ -76,7 +78,7 @@ export function RecordProjects<T extends ScopedRecord>({
 	children: (records: T[], project?: ProjectRecordScope) => ReactNode;
 }) {
 	const { projectId } = useBrowserAccess();
-	if (!projects.length) return children(records);
+	if (!projects.length) return table ? <tbody className="block">{children(records)}</tbody> : children(records);
 	const groups = new Map<string, T[]>();
 	for (const record of records) {
 		const id = record.projectScope?.id ?? ".";
@@ -89,15 +91,27 @@ export function RecordProjects<T extends ScopedRecord>({
 		if (!group) return null;
 		const id = project.id === "." ? projectId : project.id;
 		const heading = (
-			<h2 className="flex min-h-9 items-center gap-2 border-t border-line-soft bg-surface-2 panel-gutter py-1.5 text-[13px] font-semibold">
+			<h2
+				key={project.id}
+				className="flex min-h-9 items-center gap-2 border-t border-line-soft bg-surface-2 panel-gutter py-1.5 text-[13px] font-semibold"
+			>
 				{id && <ProjectMark id={id} />}
 				<span className="min-w-0 wrap-anywhere">{projectName(project)}</span>
 				<span className="font-mono text-[11.5px] font-medium text-ink-3">{group.length}</span>
 			</h2>
 		);
-		return (
-			<div key={project.id} role={table ? "rowgroup" : undefined}>
-				{table ? <div role="row"><div role="rowheader">{heading}</div></div> : heading}
+		return table ? (
+			<tbody key={project.id} className="block">
+				<tr className="block">
+					<th colSpan={5} className="block text-left">
+						{heading}
+					</th>
+				</tr>
+				{children(group, project)}
+			</tbody>
+		) : (
+			<div key={project.id}>
+				{heading}
 				{children(group, project)}
 			</div>
 		);
@@ -109,7 +123,7 @@ export function RecordProjects<T extends ScopedRecord>({
  * the current router (`to`). A child project has its own router, so its page must be opened by its full path (`href`).
  */
 export function indexLinkTarget(projectId: string | undefined, path: string): { to: string } | { href: string } {
-	return projectId && projectId !== "." ? { href: projectHref(projectId,path) } : { to: path };
+	return projectId && projectId !== "." ? { href: projectHref(projectId, path) } : { to: path };
 }
 
 export function RecordIndexLink({
@@ -159,7 +173,7 @@ export function RecordLink({
 		? createRecordUrlPath(base, { id, title: record.title })
 		: `/documentation/file?${new URLSearchParams({ path: id })}`;
 	const owner = project ?? overviewProject;
-	if (owner) return <a href={projectHref(owner,path+suffix,true)} {...props} />;
+	if (owner) return <a href={projectHref(owner, path + suffix, true)} {...props} />;
 	return (
 		<Link
 			to={path + suffix}

@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, it, jest } from "bun:test";
-import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { JSDOM } from "jsdom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
 import Settings from "../../src/features/settings/web/components/Settings.tsx";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { BrowserAccessProvider } from "../../src/shared/web/contexts/BrowserAccessContext.tsx";
 import { comboboxValue, findCombobox, selectComboboxOption, setNativeInputValue } from "../support/react-dom-input.ts";
+import { required } from "../support/required.ts";
 
 const originalFetch = globalThis.fetch;
 const globals = ["window", "document", "navigator", "Element", "HTMLElement", "Event", "IS_REACT_ACT_ENVIRONMENT"];
@@ -72,7 +73,7 @@ function serveConfig({ refuseSaves = false } = {}): Record<string, unknown>[] {
 
 /** Renders the Settings page, as a published site shows it when `readOnly` is set. */
 async function renderSettings({ readOnly = false } = {}) {
-	const container = document.getElementById("root")!;
+	const container = required(document.getElementById("root"));
 	root = createRoot(container);
 	const page = readOnly ? (
 		<BrowserAccessProvider snapshot={{ version: "1.0.0", config }}>

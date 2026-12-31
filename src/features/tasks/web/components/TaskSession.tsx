@@ -1,19 +1,19 @@
 import { type ComponentProps, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { isValidTaskId } from "../../domain/task-id";
 import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { useOverviewTaskProject } from "../../../workspaces/web/contexts/WorkspaceContext";
 import { ApiError, type BrowserTaskDetail, readMovedFailureState } from "../../../../shared/web/lib/api";
 import { buildCloseOverlayPanelNavigation } from "../../../records/web/lib/record-panel";
+import { useOverviewTaskProject } from "../../../workspaces/web/contexts/WorkspaceContext";
+import { isValidTaskId } from "../../domain/task-id";
 import {
 	isQuestionFragment,
 	pageBeneath,
 	readTaskRouteState,
+	type TaskPresentation,
 	taskLinkTarget,
 	taskPanelAddress,
-	type TaskPresentation,
 	viewedFileOf,
 } from "../lib/task-links";
 import TaskDetails from "./TaskDetails";
@@ -28,7 +28,15 @@ type Props = Omit<ComponentProps<typeof TaskDetails>, "onClose" | "task" | "onTa
 };
 
 /** Keyed by the requested task ID. A new task gets a new reader, changing layout keeps the same editor. */
-export default function TaskSession({ taskId, presentation, sourceTaskId, active = true, dataVersion, onUpdated, ...props }: Props) {
+export default function TaskSession({
+	taskId,
+	presentation,
+	sourceTaskId,
+	active = true,
+	dataVersion,
+	onUpdated,
+	...props
+}: Props) {
 	const { apiClient, canWrite } = useBrowserAccess();
 	const { t } = useI18n();
 	const location = useAddressBarLocation();
@@ -42,7 +50,9 @@ export default function TaskSession({ taskId, presentation, sourceTaskId, active
 	const isActive = useRef(active);
 	useLayoutEffect(() => {
 		isActive.current = active;
-		return () => { isActive.current = false; };
+		return () => {
+			isActive.current = false;
+		};
 	}, [active]);
 
 	function close() {
@@ -57,10 +67,14 @@ export default function TaskSession({ taskId, presentation, sourceTaskId, active
 	const reportFailure = useEffectEvent((error?: unknown) => {
 		if (task) return;
 		const status = error instanceof ApiError ? error.status : undefined;
-		const message = !isValidTaskId(taskId) || status === 400 ? t("app.invalidTaskId", { taskId })
-			: status === 409 ? t("app.ambiguousTaskId", { taskId })
-			: status === 404 ? t("app.taskNotFound", { taskId })
-			: t("app.taskOpenFailed", { taskId });
+		const message =
+			!isValidTaskId(taskId) || status === 400
+				? t("app.invalidTaskId", { taskId })
+				: status === 409
+					? t("app.ambiguousTaskId", { taskId })
+					: status === 404
+						? t("app.taskNotFound", { taskId })
+						: t("app.taskOpenFailed", { taskId });
 		const target = sourceTaskId
 			? buildCloseOverlayPanelNavigation(state.panelAddress ?? location).to
 			: pageBeneath(location, overviewProject);
@@ -79,10 +93,16 @@ export default function TaskSession({ taskId, presentation, sourceTaskId, active
 		const request = read.current;
 		let current = true;
 		void request.promise.then(
-			(detail) => { if (current && read.current === request) setTask(detail); },
-			(error) => { if (current && read.current === request) reportFailure(error); },
+			(detail) => {
+				if (current && read.current === request) setTask(detail);
+			},
+			(error) => {
+				if (current && read.current === request) reportFailure(error);
+			},
 		);
-		return () => { current = false; };
+		return () => {
+			current = false;
+		};
 	}, [apiClient, taskId, dataVersion]);
 
 	/** `updated` is the save response, the same task detail that `fetchTask` reads. */
@@ -122,10 +142,13 @@ export default function TaskSession({ taskId, presentation, sourceTaskId, active
 			});
 		} else {
 			const panel = state.panelAddress ?? taskPanelAddress(background, taskId, overviewProject);
-			navigate({ ...panel, hash: fragment || panel.hash || "" }, {
-				replace: true,
-				state: { ...state, panelAddress: undefined },
-			});
+			navigate(
+				{ ...panel, hash: fragment || panel.hash || "" },
+				{
+					replace: true,
+					state: { ...state, panelAddress: undefined },
+				},
+			);
 		}
 	}
 

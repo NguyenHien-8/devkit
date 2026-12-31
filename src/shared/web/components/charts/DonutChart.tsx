@@ -18,13 +18,7 @@ export interface DonutChartProps {
 	size?: number;
 }
 
-export function DonutChart({
-	slices,
-	centerValue,
-	centerLabel,
-	emptyLabel,
-	size = 152,
-}: DonutChartProps) {
+export function DonutChart({ slices, centerValue, centerLabel, emptyLabel, size = 152 }: DonutChartProps) {
 	const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 	const total = slices.reduce((sum, s) => sum + (Number.isFinite(s.value) && s.value > 0 ? s.value : 0), 0);
 	const nonZero = slices.filter((s) => s.value > 0);
@@ -58,9 +52,7 @@ export function DonutChart({
 		: centerValue !== undefined
 			? String(centerValue)
 			: formatChartNumber(total);
-	const shownCenterLbl = activeSlice
-		? `${Math.round((activeSlice.value / total) * 100)}%`
-		: centerLabel;
+	const shownCenterLbl = activeSlice ? `${Math.round((activeSlice.value / total) * 100)}%` : centerLabel;
 
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:items-center">
@@ -77,25 +69,29 @@ export function DonutChart({
 							key={slice.key}
 							d={path}
 							fill={slice.color}
-							tabIndex={slice.onClick ? 0 : undefined}
-							role={slice.onClick ? "button" : undefined}
+							{...(slice.onClick
+								? {
+										role: "button",
+										tabIndex: 0,
+										onClick: slice.onClick,
+										onFocus: () => setHoveredKey(slice.key),
+										onBlur: () => setHoveredKey(null),
+										onKeyDown: (event: React.KeyboardEvent<SVGPathElement>) => {
+											if (event.key === "Enter" || event.key === " ") {
+												event.preventDefault();
+												slice.onClick?.();
+											}
+										},
+									}
+								: { role: "img" })}
 							aria-label={`${slice.label}: ${slice.value}`}
 							className={
 								slice.onClick
 									? "cursor-pointer transition-all duration-150 focus:outline-none"
 									: "transition-all duration-150"
 							}
-							onMouseEnter={() => setHoveredKey(slice.key)}
-							onMouseLeave={() => setHoveredKey(null)}
-							onFocus={() => setHoveredKey(slice.key)}
-							onBlur={() => setHoveredKey(null)}
-							onClick={slice.onClick}
-							onKeyDown={(event) => {
-								if (slice.onClick && (event.key === "Enter" || event.key === " ")) {
-									event.preventDefault();
-									slice.onClick();
-								}
-							}}
+							onPointerEnter={() => setHoveredKey(slice.key)}
+							onPointerLeave={() => setHoveredKey(null)}
 						>
 							<title>{`${slice.label}: ${slice.value} (${Math.round((slice.value / total) * 100)}%)`}</title>
 						</path>
@@ -103,13 +99,11 @@ export function DonutChart({
 				</svg>
 				<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
 					<span className="font-mono text-lg font-semibold leading-tight text-ink">{shownCenterVal}</span>
-					{shownCenterLbl && (
-						<span className="max-w-[78px] truncate text-[11px] text-ink-3">{shownCenterLbl}</span>
-					)}
+					{shownCenterLbl && <span className="max-w-[78px] truncate text-[11px] text-ink-3">{shownCenterLbl}</span>}
 				</div>
 			</div>
 
-			<ul role="list" className="min-w-0 flex-1 divide-y divide-line-soft">
+			<ul className="min-w-0 flex-1 divide-y divide-line-soft">
 				{nonZero.map((slice) => {
 					const pct = Math.round((slice.value / total) * 100);
 					const isHovered = hoveredKey === slice.key;

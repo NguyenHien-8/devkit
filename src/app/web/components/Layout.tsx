@@ -1,22 +1,23 @@
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Outlet } from "react-router-dom";
+import type { Decision } from "../../../features/decisions/types/decisions.ts";
+import type { Document } from "../../../features/documents/types/documents.ts";
 import { countWaiting } from "../../../features/overview/domain/overview.ts";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Outlet } from 'react-router-dom';
-import SideNavigation from './SideNavigation';
-import { BranchIndexingIndicator } from '../../../features/tasks/web/components/BranchIndexingIndicator';
-import { DuplicateIdWarning } from '../../../features/tasks/web/components/DuplicateIdWarning';
-import type { DuplicateRepairPlan } from '../../../features/tasks/services/duplicate-task-repair';
-import { type Task } from "../../../features/tasks/types/tasks.ts";
-import { type Document } from "../../../features/documents/types/documents.ts";
-import { type Decision } from "../../../features/decisions/types/decisions.ts";
-import type { TaskPresentation } from '../../../features/tasks/web/lib/task-links';
-import { readActivePanelRecord } from '../../../features/records/web/lib/record-panel';
-import { useAddressBarLocation } from '../../../shared/web/contexts/AddressBarLocationContext';
-import BrowserFrame from './BrowserFrame';
-import RecordInspectPanel from '../../../features/records/web/components/RecordInspectPanel';
-import { useLatestDefined, usePresence } from '../../../shared/web/components/ui';
+import RecordInspectPanel from "../../../features/records/web/components/RecordInspectPanel";
+import { readActivePanelRecord } from "../../../features/records/web/lib/record-panel";
+import { needsFeedback } from "../../../features/tasks/domain/task-questions";
+import type { DuplicateRepairPlan } from "../../../features/tasks/services/duplicate-task-repair";
+import type { Task } from "../../../features/tasks/types/tasks.ts";
+import { BranchIndexingIndicator } from "../../../features/tasks/web/components/BranchIndexingIndicator";
+import { DuplicateIdWarning } from "../../../features/tasks/web/components/DuplicateIdWarning";
+import type { TaskPresentation } from "../../../features/tasks/web/lib/task-links";
 import { useWorkspace } from "../../../features/workspaces/web/contexts/WorkspaceContext";
+import { useLatestDefined, usePresence } from "../../../shared/web/components/ui";
+import { useAddressBarLocation } from "../../../shared/web/contexts/AddressBarLocationContext";
 import { useBrowserAccess } from "../../../shared/web/contexts/BrowserAccessContext";
-import { needsFeedback } from '../../../features/tasks/domain/task-questions';
+import { useOnLayoutChange } from "../../../shared/web/hooks/useOnChange.ts";
+import BrowserFrame from "./BrowserFrame";
+import SideNavigation from "./SideNavigation";
 
 interface LayoutProps {
 	pagePath: string;
@@ -56,9 +57,9 @@ export function TaskPageLayer({
 	const wasOpenRef = useRef(false);
 
 	// Capture the control that opened the task before the underlying page becomes inert.
-	if (open && !wasOpenRef.current && typeof document !== 'undefined') {
+	if (open && !wasOpenRef.current && typeof document !== "undefined") {
 		const opener = document.activeElement as HTMLElement | null;
-		returnFocusRef.current = { opener, page: opener?.closest<HTMLElement>('main') ?? null };
+		returnFocusRef.current = { opener, page: opener?.closest<HTMLElement>("main") ?? null };
 	}
 	wasOpenRef.current = open;
 
@@ -85,7 +86,7 @@ export function TaskPageLayer({
 
 	const shownChildren = useLatestDefined(open ? children : null);
 	const shownPresentation = useLatestDefined(open ? presentation : null) ?? presentation;
-	const isPanel = shownPresentation === 'panel';
+	const isPanel = shownPresentation === "panel";
 	const { isPresent, state, ref } = usePresence<HTMLDivElement>(open, 250);
 
 	if (!isPresent || !shownChildren) return null;
@@ -94,9 +95,9 @@ export function TaskPageLayer({
 		<div
 			data-task-layer={shownPresentation}
 			data-state={state}
-			inert={inert || state === 'closed' || undefined}
+			inert={inert || state === "closed" || undefined}
 			className={`absolute inset-0 z-20 isolate overflow-hidden ${
-				isPanel ? 'ui-backdrop bg-black/[0.04] dark:bg-black/35' : 'ui-view-enter bg-surface'
+				isPanel ? "ui-backdrop bg-black/[0.04] dark:bg-black/35" : "ui-view-enter bg-surface"
 			}`}
 		>
 			<div
@@ -104,8 +105,8 @@ export function TaskPageLayer({
 				data-state={state}
 				className={
 					isPanel
-						? 'ui-sheet-right ml-auto flex h-full w-full flex-col sm:w-[clamp(32rem,56%,44rem)] sm:max-w-full'
-						: 'flex h-full w-full flex-col'
+						? "ui-sheet-right ml-auto flex h-full w-full flex-col sm:w-[clamp(32rem,56%,44rem)] sm:max-w-full"
+						: "flex h-full w-full flex-col"
 				}
 			>
 				{shownChildren}
@@ -128,7 +129,7 @@ export default function Layout({
 	duplicateRepairPlan = null,
 	hasArchitecture = false,
 	taskPage,
-	taskPresentation = 'page',
+	taskPresentation = "page",
 }: LayoutProps) {
 	const pageScroll = useRef<HTMLDivElement>(null);
 	const addressBarLocation = useAddressBarLocation();
@@ -136,9 +137,9 @@ export default function Layout({
 	const hasOverlayPanel = panel?.kind === "doc" || panel?.kind === "decision";
 	// While a task is open, pagePath is that of the page beneath it, so opening and closing a task keep the reading
 	// position of that page.
-	useLayoutEffect(() => {
+	useOnLayoutChange(pagePath, () => {
 		if (pageScroll.current) pageScroll.current.scrollTop = 0;
-	}, [pagePath]);
+	});
 
 	const workspace = useWorkspace();
 	const { apiClient, canWrite } = useBrowserAccess();
@@ -149,9 +150,12 @@ export default function Layout({
 		let request = 0;
 		const refresh = () => {
 			const current = ++request;
-			void apiClient.fetchProjectCounts(true).then(counts => {
-				if (current === request) setStandaloneDrafts(counts.draftCount ?? 0);
-			}).catch(error => console.error("Could not read the draft count", error));
+			void apiClient
+				.fetchProjectCounts(true)
+				.then((counts) => {
+					if (current === request) setStandaloneDrafts(counts.draftCount ?? 0);
+				})
+				.catch((error) => console.error("Could not read the draft count", error));
 		};
 		refresh();
 		window.addEventListener("drafts-updated", refresh);
@@ -161,42 +165,48 @@ export default function Layout({
 		};
 	}, [apiClient, canWrite, inWorkspace]);
 	const draftCount = workspace
-		? workspace.projects.find(project => project.id === workspace.selectedId)?.draftCount ?? 0
+		? (workspace.projects.find((project) => project.id === workspace.selectedId)?.draftCount ?? 0)
 		: standaloneDrafts;
-	const waitingTasks = tasks.filter(
-		(task) => !task.branch && task.source !== "archived" && needsFeedback(task),
-	).length;
+	const waitingTasks = tasks.filter((task) => !task.branch && task.source !== "archived" && needsFeedback(task)).length;
 	const waitingDecisions = decisions.filter(
 		(decision) => !decision.archived && decision.status.trim().toLowerCase() === "proposed",
 	).length;
 
 	return (
-		<BrowserFrame navigation={drawer => <SideNavigation
-			taskCount={tasks.length}
-			waitingCount={countWaiting(waitingTasks, waitingDecisions, draftCount)}
-			milestoneCount={milestoneCount}
-			hasArchitecture={hasArchitecture}
-			docs={docs}
-			decisions={decisions}
-			statuses={statuses}
-			isLoading={isLoading}
-			error={error}
-			onRetry={onRefreshData}
-			{...drawer}
-		/>}>
-				<DuplicateIdWarning plan={duplicateRepairPlan} tasks={tasks} onRepaired={onRefreshData} />
-				<main tabIndex={-1} className="relative flex min-h-0 min-w-0 flex-1 flex-col focus-ring">
-					<div ref={pageScroll} inert={Boolean(taskPage || hasOverlayPanel)} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-						<div key={pagePath} className="ui-view-enter min-h-full md:h-full">
-							<Outlet context={{ tasks, docs, decisions, isLoading, error, onRefreshData }} />
-						</div>
+		<BrowserFrame
+			navigation={(drawer) => (
+				<SideNavigation
+					taskCount={tasks.length}
+					waitingCount={countWaiting(waitingTasks, waitingDecisions, draftCount)}
+					milestoneCount={milestoneCount}
+					hasArchitecture={hasArchitecture}
+					docs={docs}
+					decisions={decisions}
+					statuses={statuses}
+					isLoading={isLoading}
+					error={error}
+					onRetry={onRefreshData}
+					{...drawer}
+				/>
+			)}
+		>
+			<DuplicateIdWarning plan={duplicateRepairPlan} tasks={tasks} onRepaired={onRefreshData} />
+			<main tabIndex={-1} className="relative flex min-h-0 min-w-0 flex-1 flex-col focus-ring">
+				<div
+					ref={pageScroll}
+					inert={Boolean(taskPage || hasOverlayPanel)}
+					className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+				>
+					<div key={pagePath} className="ui-view-enter min-h-full md:h-full">
+						<Outlet context={{ tasks, docs, decisions, isLoading, error, onRefreshData }} />
 					</div>
-					<TaskPageLayer open={Boolean(taskPage)} presentation={taskPresentation} inert={hasOverlayPanel}>
-						{taskPage}
-					</TaskPageLayer>
-					<RecordInspectPanel docs={docs} decisions={decisions} />
-					<BranchIndexingIndicator message={loadingMessage} />
-				</main>
+				</div>
+				<TaskPageLayer open={Boolean(taskPage)} presentation={taskPresentation} inert={hasOverlayPanel}>
+					{taskPage}
+				</TaskPageLayer>
+				<RecordInspectPanel docs={docs} decisions={decisions} />
+				<BranchIndexingIndicator message={loadingMessage} />
+			</main>
 		</BrowserFrame>
 	);
 }

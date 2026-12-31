@@ -1,7 +1,7 @@
 import type React from "react";
 import { DEFAULT_FILES } from "../../../../shared/constants/index.ts";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 import { Collapsible, choiceCardClass, INPUT_FIELD } from "../../../../shared/web/components/ui";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
 
 export type DevKitDirectoryChoice = "devkit" | ".devkit" | "custom";
 export type ConfigLocationChoice = "folder" | "root";
@@ -110,10 +110,18 @@ function FolderLocationSection({
 	const folderChoices = [
 		{ id: "devkit" as const, label: "devkit/", description: t("init.storeInDevKit") },
 		{ id: ".devkit" as const, label: ".devkit/", description: t("init.storeInDotDevKit") },
-		{ id: "custom" as const, label: t("init.customPath"), description: t("init.useRootPointer", { file: DEFAULT_FILES.ROOT_CONFIG }) },
+		{
+			id: "custom" as const,
+			label: t("init.customPath"),
+			description: t("init.useRootPointer", { file: DEFAULT_FILES.ROOT_CONFIG }),
+		},
 	];
 	const configChoices = [
-		{ id: "folder" as const, label: `${devkitDirectory}/${DEFAULT_FILES.CONFIG}`, description: t("init.storeConfigInFolder") },
+		{
+			id: "folder" as const,
+			label: `${devkitDirectory}/${DEFAULT_FILES.CONFIG}`,
+			description: t("init.storeConfigInFolder"),
+		},
 		{ id: "root" as const, label: DEFAULT_FILES.ROOT_CONFIG, description: t("init.storeConfigInRoot") },
 	];
 
@@ -179,8 +187,7 @@ function WorkflowAndIdSections({
 	onAdvancedConfigChange: React.Dispatch<React.SetStateAction<AdvancedInitConfig>>;
 }) {
 	const { t } = useI18n();
-	const update = (patch: Partial<AdvancedInitConfig>) =>
-		onAdvancedConfigChange((prev) => ({ ...prev, ...patch }));
+	const update = (patch: Partial<AdvancedInitConfig>) => onAdvancedConfigChange((prev) => ({ ...prev, ...patch }));
 
 	return (
 		<>
@@ -351,10 +358,7 @@ export default function InitializationAdvancedSettings({
 						configLocation={configLocation}
 						onConfigLocationChange={onConfigLocationChange}
 					/>
-					<WorkflowAndIdSections
-						advancedConfig={advancedConfig}
-						onAdvancedConfigChange={onAdvancedConfigChange}
-					/>
+					<WorkflowAndIdSections advancedConfig={advancedConfig} onAdvancedConfigChange={onAdvancedConfigChange} />
 				</div>
 			</Collapsible>
 		</div>

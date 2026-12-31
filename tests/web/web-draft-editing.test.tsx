@@ -3,16 +3,16 @@ import { JSDOM } from "jsdom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { toTaskDetail } from "../../src/features/tasks/domain/task-detail.ts";
-import type { Task } from "../../src/features/tasks/types/tasks.ts";
-import type { VacatedIdCleanupReport } from "../../src/features/tasks/domain/task-links.ts";
 import DraftsList from "../../src/features/drafts/web/components/DraftsList.tsx";
+import { toTaskDetail } from "../../src/features/tasks/domain/task-detail.ts";
+import type { VacatedIdCleanupReport } from "../../src/features/tasks/domain/task-links.ts";
+import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import TaskDetails from "../../src/features/tasks/web/components/TaskDetails.tsx";
 import { TaskIdIndexProvider } from "../../src/features/tasks/web/contexts/TaskIdIndexContext.tsx";
-import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext.tsx";
 import type { ReportDependencyCleanup } from "../../src/features/tasks/web/hooks/useDependencyCleanupNotice.tsx";
-import type { BrowserTaskDetail } from "../../src/shared/web/lib/api.ts";
 import { taskRouteOf } from "../../src/features/tasks/web/lib/task-links.ts";
+import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext.tsx";
+import type { BrowserTaskDetail } from "../../src/shared/web/lib/api.ts";
 import { comboboxValue, findCombobox, readComboboxChoices } from "../support/react-dom-input.ts";
 
 let activeRoot: Root | null = null;
@@ -86,7 +86,10 @@ function LocationProbe() {
 async function renderDrafts({
 	onNewDraft = () => {},
 	onDependencyCleanup = () => {},
-}: { onNewDraft?: () => void; onDependencyCleanup?: ReportDependencyCleanup } = {}): Promise<HTMLElement> {
+}: {
+	onNewDraft?: () => void;
+	onDependencyCleanup?: ReportDependencyCleanup;
+} = {}): Promise<HTMLElement> {
 	const container = setupDom();
 	activeRoot = createRoot(container);
 	await act(async () => {
@@ -209,7 +212,9 @@ describe("Web drafts list", () => {
 
 		expect(container.textContent).not.toContain("Second draft");
 		expect(container.textContent).toContain("First draft");
-		expect(cleanups).toEqual([{ id: "DRAFT-2", report: expect.objectContaining({ newId: "TASK-3", cleanedRecordIds: ["TASK-1"] }) }]);
+		expect(cleanups).toEqual([
+			{ id: "DRAFT-2", report: expect.objectContaining({ newId: "TASK-3", cleanedRecordIds: ["TASK-1"] }) },
+		]);
 		// The promoted row was the last, so keyboard focus moves to the row before it.
 		expect(document.activeElement).toBe(buttonNamed(draftRow(container, "DRAFT-1"), "Promote to task DRAFT-1") ?? null);
 	});
@@ -377,40 +382,43 @@ describe("Task view status field", () => {
 		expect(disabled).toBe(false);
 	});
 
-	it.each(["completed", "archived"] as const)("uses the %s state for the notice, warning and delete request", async (recordState) => {
-		const requests: string[] = [];
-		globalThis.fetch = (async (input: RequestInfo | URL) => {
-			if (String(input).includes("/delete")) requests.push(String(input));
-			return Response.json({ success: true, cleanedRecordIds: [], notCleaned: [] });
-		}) as unknown as typeof globalThis.fetch;
+	it.each(["completed", "archived"] as const)(
+		"uses the %s state for the notice, warning and delete request",
+		async (recordState) => {
+			const requests: string[] = [];
+			globalThis.fetch = (async (input: RequestInfo | URL) => {
+				if (String(input).includes("/delete")) requests.push(String(input));
+				return Response.json({ success: true, cleanedRecordIds: [], notCleaned: [] });
+			}) as unknown as typeof globalThis.fetch;
 
-		const completed = recordState === "completed";
-		const task: Task = {
-			...draft("TASK-6", "Return receipts"),
-			status: "Done",
-			source: "archived",
-			// A checkout may itself live under a directory called completed.
-			filePath: `/work/completed/library/devkit/${completed ? "completed" : "archive/tasks"}/task-6.md`,
-		};
-		const detail = { ...toTaskDetail(task, { tasks: [], archivedTasks: [task], statuses: STATUSES }), recordState };
-		const page = await renderPage(detail);
-		const remove = buttonNamed(page, "Delete");
-		expect(page.textContent?.toLowerCase()).toContain(recordState);
-		expect(buttonNamed(page, "Restore")).toBeDefined();
-		let prompt = "";
-		window.confirm = (message) => {
-			prompt = String(message);
-			return false;
-		};
-		await click(remove);
-		expect(prompt.toLowerCase()).toContain(recordState);
-		expect(prompt).toContain(task.title);
-		expect(requests).toEqual([]);
+			const completed = recordState === "completed";
+			const task: Task = {
+				...draft("TASK-6", "Return receipts"),
+				status: "Done",
+				source: "archived",
+				// A checkout may itself live under a directory called completed.
+				filePath: `/work/completed/library/devkit/${completed ? "completed" : "archive/tasks"}/task-6.md`,
+			};
+			const detail = { ...toTaskDetail(task, { tasks: [], archivedTasks: [task], statuses: STATUSES }), recordState };
+			const page = await renderPage(detail);
+			const remove = buttonNamed(page, "Delete");
+			expect(page.textContent?.toLowerCase()).toContain(recordState);
+			expect(buttonNamed(page, "Restore")).toBeDefined();
+			let prompt = "";
+			window.confirm = (message) => {
+				prompt = String(message);
+				return false;
+			};
+			await click(remove);
+			expect(prompt.toLowerCase()).toContain(recordState);
+			expect(prompt).toContain(task.title);
+			expect(requests).toEqual([]);
 
-		window.confirm = () => true;
-		await click(remove);
-		expect(requests).toEqual([`/api/tasks/TASK-6/delete${completed ? "?force=true" : ""}`]);
-	});
+			window.confirm = () => true;
+			await click(remove);
+			expect(requests).toEqual([`/api/tasks/TASK-6/delete${completed ? "?force=true" : ""}`]);
+		},
+	);
 
 	it("renders Restore and Delete for archived tasks and renders resolvedQuestions without N+1 decision fetches", async () => {
 		const decisionFetches: string[] = [];

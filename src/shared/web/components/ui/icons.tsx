@@ -12,7 +12,10 @@ interface IconProps {
 	className?: string;
 }
 
-export function ArchitectureIcon({ className = "size-3.5 shrink-0", strokeWidth = 1.4 }: IconProps & { strokeWidth?: number } = {}) {
+export function ArchitectureIcon({
+	className = "size-3.5 shrink-0",
+	strokeWidth = 1.4,
+}: IconProps & { strokeWidth?: number } = {}) {
 	return (
 		<svg
 			aria-hidden="true"
@@ -180,7 +183,10 @@ export function ChevronRightIcon({ className = "size-4 shrink-0" }: IconProps = 
 	);
 }
 
-export function ChevronDownIcon({ className = "size-3.5 shrink-0", expanded = true }: IconProps & { expanded?: boolean } = {}) {
+export function ChevronDownIcon({
+	className = "size-3.5 shrink-0",
+	expanded = true,
+}: IconProps & { expanded?: boolean } = {}) {
 	return (
 		<StrokeIcon className={className} strokeLinecap="round" strokeLinejoin="round">
 			<path d={expanded ? "m4 6 4 4 4-4" : "m6 4 4 4-4 4"} />
@@ -231,18 +237,11 @@ export function MoreHorizontalIcon({ className = "size-4 shrink-0" }: IconProps 
 	);
 }
 
-export function SpinnerIcon({
-	className = "size-3.5 shrink-0",
-}: IconProps = {}) {
+export function SpinnerIcon({ className = "size-3.5 shrink-0" }: IconProps = {}) {
 	return (
 		<svg viewBox="0 0 16 16" className={`${className} motion-safe:animate-spin`} fill="none" aria-hidden="true">
 			<circle cx="8" cy="8" r="5.75" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.75" />
-			<path
-				d="M13.75 8a5.75 5.75 0 0 0-5.75-5.75"
-				stroke="currentColor"
-				strokeWidth="1.75"
-				strokeLinecap="round"
-			/>
+			<path d="M13.75 8a5.75 5.75 0 0 0-5.75-5.75" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
 		</svg>
 	);
 }

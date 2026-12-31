@@ -1,5 +1,5 @@
-import { formatPriorityLabel, getPriorityRank, getPriorityValues } from "../../../settings/domain/priority-config.ts";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import { formatPriorityLabel, getPriorityRank, getPriorityValues } from "../../../settings/domain/priority-config.ts";
 
 interface PriorityBarsProps {
 	priority?: string;

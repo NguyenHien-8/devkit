@@ -3,10 +3,10 @@ import { JSDOM } from "jsdom";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
+import { TaskIdIndexProvider } from "../../src/features/tasks/web/contexts/TaskIdIndexContext.tsx";
 import { findMarkdownCheckboxes } from "../../src/infrastructure/markdown/task-list.ts";
 import MermaidMarkdown from "../../src/shared/web/components/MermaidMarkdown.tsx";
 import { BrowserAccessProvider } from "../../src/shared/web/contexts/BrowserAccessContext.tsx";
-import { TaskIdIndexProvider } from "../../src/features/tasks/web/contexts/TaskIdIndexContext.tsx";
 
 afterEach(() => {
 	delete (globalThis as { window?: Window & typeof globalThis }).window;
@@ -25,7 +25,15 @@ const taskFixtures = (...ids: string[]): Task[] =>
 		dependencies: [],
 	}));
 
-const knownTasks = taskFixtures("TASK-358.8", "BACK-123", "TASK-100", "TASK-200", "TASK-123", "BACK-1", "TASK-PREFIXED");
+const knownTasks = taskFixtures(
+	"TASK-358.8",
+	"BACK-123",
+	"TASK-100",
+	"TASK-200",
+	"TASK-123",
+	"BACK-1",
+	"TASK-PREFIXED",
+);
 
 // Rendered on the List, so an auto-linked task ID is a task link to the List's task route.
 function renderMarkdown(source: string, tasks: Task[] = knownTasks): string {
@@ -55,9 +63,14 @@ function textOf(rendered: Document, selector: string): string[] {
 describe("MermaidMarkdown", () => {
 	it("keeps Markdown anchor IDs when the leading heading repeats the visible record title", () => {
 		const source = "# Service **guide**\n\n[Back to title](#service-guide)\n\n# Service guide";
-		const preview = (title: string) => new JSDOM(renderToString(
-			<MemoryRouter><MermaidMarkdown source={source} omitLeadingTitle={title} /></MemoryRouter>,
-		)).window.document;
+		const preview = (title: string) =>
+			new JSDOM(
+				renderToString(
+					<MemoryRouter>
+						<MermaidMarkdown source={source} omitLeadingTitle={title} />
+					</MemoryRouter>,
+				),
+			).window.document;
 		const duplicateTitle = preview("Service guide");
 		expect(duplicateTitle.querySelectorAll("h1")).toHaveLength(1);
 		expect(duplicateTitle.getElementById("service-guide")?.tagName).toBe("SPAN");
@@ -76,48 +89,62 @@ describe("MermaidMarkdown", () => {
 		);
 		const page = new JSDOM(html).window.document;
 		expect(page.querySelector("img")?.getAttribute("src")).toBe("/projects/docs/assets/image.png");
-		expect(Array.from(page.querySelectorAll("p a"), link => link.getAttribute("href"))).toEqual([
+		expect(Array.from(page.querySelectorAll("p a"), (link) => link.getAttribute("href"))).toEqual([
 			"/projects/docs/assets/report.pdf",
 			"/projects/docs/documentation/doc-1",
 		]);
 	});
 
 	it("renders angle-bracket type strings without throwing", () => {
-		const source =
-			"Implemented contracts: getDishesByMenu(String menuId) -> Result<List<MenuItem>>";
+		const source = "Implemented contracts: getDishesByMenu(String menuId) -> Result<List<MenuItem>>";
 
-		expect(() => renderToString(<MemoryRouter><MermaidMarkdown source={source} /></MemoryRouter>)).not.toThrow();
+		expect(() =>
+			renderToString(
+				<MemoryRouter>
+					<MermaidMarkdown source={source} />
+				</MemoryRouter>,
+			),
+		).not.toThrow();
 
-		const html = renderToString(<MemoryRouter><MermaidMarkdown source={source} /></MemoryRouter>);
+		const html = renderToString(
+			<MemoryRouter>
+				<MermaidMarkdown source={source} />
+			</MemoryRouter>,
+		);
 		expect(html).toContain("Result&lt;List&lt;MenuItem&gt;&gt;");
 	});
 
 	it("keeps markdown rendering functional for normal content", () => {
 		const source = "## Heading\n\nRegular **markdown** content.";
-		const html = renderToString(<MemoryRouter><MermaidMarkdown source={source} /></MemoryRouter>);
+		const html = renderToString(
+			<MemoryRouter>
+				<MermaidMarkdown source={source} />
+			</MemoryRouter>,
+		);
 
 		expect(html).toContain("Heading");
 		expect(html).toContain("<strong>markdown</strong>");
 	});
 
 	it("hides prose comments before rendering Markdown and linking tasks", () => {
-		const page = renderDocument([
-			"Before",
-			"<!-- Review **this** for TASK-100\n\n[Details](/draft) -->",
-			"See <!-- TASK-200 -->BACK-123.<!-- remove me --!>",
-		].join("\n\n"));
+		const page = renderDocument(
+			[
+				"Before",
+				"<!-- Review **this** for TASK-100\n\n[Details](/draft) -->",
+				"See <!-- TASK-200 -->BACK-123.<!-- remove me --!>",
+			].join("\n\n"),
+		);
 
 		expect(textOf(page, "p")).toEqual(["Before", "See BACK-123."]);
 		expect(textOf(page, "a")).toEqual(["BACK-123"]);
 	});
 
 	it("keeps comment examples in code and shows an unfinished comment as text", () => {
-		const page = renderDocument([
-			"<!-- still editing",
-			"Inline `<!-- example -->`",
-			"```md\n<!-- fenced -->\n```",
-			"    <!-- indented -->",
-		].join("\n\n"));
+		const page = renderDocument(
+			["<!-- still editing", "Inline `<!-- example -->`", "```md\n<!-- fenced -->\n```", "    <!-- indented -->"].join(
+				"\n\n",
+			),
+		);
 
 		expect(textOf(page, "code")).toEqual(["<!-- example -->", "<!-- fenced -->\n", "<!-- indented -->\n"]);
 		expect(textOf(page, "p")).toEqual(["<!-- still editing", "Inline <!-- example -->"]);
@@ -160,7 +187,9 @@ describe("MermaidMarkdown", () => {
 		];
 		const rendered = renderDocument(unsafeHtml.join("\n\n"));
 		const elements = Array.from(rendered.body.querySelectorAll("*"));
-		const eventHandlers = elements.flatMap((element) => element.getAttributeNames()).filter((name) => name.startsWith("on"));
+		const eventHandlers = elements
+			.flatMap((element) => element.getAttributeNames())
+			.filter((name) => name.startsWith("on"));
 
 		// Each snippet is one paragraph of text, and nothing but the preview's wrappers and paragraphs exists.
 		expect(textOf(rendered, "p")).toEqual(unsafeHtml);
@@ -177,16 +206,17 @@ describe("MermaidMarkdown", () => {
 		globalThis.navigator = dom.window.navigator as Navigator;
 
 		const source = "# First Heading\n\n[First](#first-heading) [Second](#second-heading)\n\n## Second Heading";
-		const html = renderToString(<MemoryRouter><MermaidMarkdown source={source} /></MemoryRouter>);
+		const html = renderToString(
+			<MemoryRouter>
+				<MermaidMarkdown source={source} />
+			</MemoryRouter>,
+		);
 		const renderedDocument = new JSDOM(html).window.document;
 		const links = Array.from(renderedDocument.querySelectorAll("p a")).map((link) => link.getAttribute("href"));
 
 		expect(renderedDocument.querySelector("#first-heading")).toBeTruthy();
 		expect(renderedDocument.querySelector("#second-heading")).toBeTruthy();
-		expect(links).toEqual([
-			"/tasks/BACK-426?view=detail#first-heading",
-			"/tasks/BACK-426?view=detail#second-heading",
-		]);
+		expect(links).toEqual(["/tasks/BACK-426?view=detail#first-heading", "/tasks/BACK-426?view=detail#second-heading"]);
 	});
 
 	it("automatically links task IDs to their task route", () => {
@@ -199,8 +229,14 @@ describe("MermaidMarkdown", () => {
 		const source = "See [[AUTH-1]] and [[AUTH-2]]. Keep [[AUTH-3]], [AUTH-1], `[[AUTH-2]]` and [example](/docs).";
 		const html = renderMarkdown(source, taskFixtures("AUTH-1", "AUTH-2"));
 		const page = new JSDOM(html).window.document;
-		expect(page.querySelector("p")?.textContent).toBe("See AUTH-1 and AUTH-2. Keep [[AUTH-3]], [AUTH-1], [[AUTH-2]] and example.");
-		expect(taskLinks(html)).toEqual(["/tasks/AUTH-1/task-auth-1", "/tasks/AUTH-2/task-auth-2", "/tasks/AUTH-1/task-auth-1"]);
+		expect(page.querySelector("p")?.textContent).toBe(
+			"See AUTH-1 and AUTH-2. Keep [[AUTH-3]], [AUTH-1], [[AUTH-2]] and example.",
+		);
+		expect(taskLinks(html)).toEqual([
+			"/tasks/AUTH-1/task-auth-1",
+			"/tasks/AUTH-2/task-auth-2",
+			"/tasks/AUTH-1/task-auth-1",
+		]);
 	});
 
 	it("links task IDs written in lower case to their canonical task", () => {
@@ -318,11 +354,15 @@ describe("MermaidMarkdown", () => {
 		expect(inputs.map((input) => input.getAttribute("data-checkbox-index"))).toEqual(["0", "1"]);
 	});
 
-	it("keeps the source index when GFM hides an unused footnote or renders a table",()=>{
-		const source="[^unused]:\n    - [ ] Hidden\n\n- [ ] A | B\n  --- | ---\n\n- [ ] Visible";
+	it("keeps the source index when GFM hides an unused footnote or renders a table", () => {
+		const source = "[^unused]:\n    - [ ] Hidden\n\n- [ ] A | B\n  --- | ---\n\n- [ ] Visible";
 		expect(findMarkdownCheckboxes(source)).toHaveLength(2);
-		const html=renderToString(<MemoryRouter><MermaidMarkdown source={source} onToggleCheckbox={()=>{}} /></MemoryRouter>);
-		const inputs=new JSDOM(html).window.document.querySelectorAll('input[type="checkbox"]');
-		expect(Array.from(inputs,box=>box.getAttribute("data-checkbox-index"))).toEqual(["1"]);
+		const html = renderToString(
+			<MemoryRouter>
+				<MermaidMarkdown source={source} onToggleCheckbox={() => {}} />
+			</MemoryRouter>,
+		);
+		const inputs = new JSDOM(html).window.document.querySelectorAll('input[type="checkbox"]');
+		expect(Array.from(inputs, (box) => box.getAttribute("data-checkbox-index"))).toEqual(["1"]);
 	});
 });

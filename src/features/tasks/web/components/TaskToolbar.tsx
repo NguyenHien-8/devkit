@@ -1,13 +1,13 @@
 import { type Ref, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { TASK_VIEW_SORTS, type TaskViewSort, taskViewSort } from "../../domain/task-sorting.ts";
-import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import type { TranslationKey } from "../../../../shared/web/i18n";
-import type { LaneMode } from "../../../milestones/web/lib/lanes.ts";
-import { TASK_LAYOUT_PATHS, type TaskLayout } from "../lib/task-view.ts";
-import { readView, rememberView } from "../../../../shared/web/lib/view-preferences.ts";
 import { NewButton } from "../../../../shared/web/components/PageHeader";
 import { Button, buttonClass, SegmentedNav, SelectPopover } from "../../../../shared/web/components/ui";
+import { useI18n } from "../../../../shared/web/contexts/I18nContext";
+import type { TranslationKey } from "../../../../shared/web/i18n";
+import { readView, rememberView } from "../../../../shared/web/lib/view-preferences.ts";
+import type { LaneMode } from "../../../milestones/web/lib/lanes.ts";
+import { TASK_VIEW_SORTS, type TaskViewSort, taskViewSort } from "../../domain/task-sorting.ts";
+import { TASK_LAYOUT_PATHS, type TaskLayout } from "../lib/task-view.ts";
 
 interface TaskToolbarProps extends MilestoneLanesToggleProps, TaskSortProps {
 	layout: TaskLayout;
@@ -43,7 +43,8 @@ const LAYOUT_LINKS: Array<{ layout: TaskLayout; labelKey: TranslationKey }> = [
 const LAYOUT_ICON_PATHS: Record<TaskLayout, string> = {
 	flow: "M1.5 6h4v4h-4zM10.5 1.5h4v4h-4zM10.5 10.5h4v4h-4zM5.5 8H8V3.5h2.5M8 8v4.5h2.5",
 	list: "M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01",
-	board: "M2.5 3.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1zM9.5 3.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z",
+	board:
+		"M2.5 3.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1zM9.5 3.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z",
 };
 
 function ToolbarIcon({ path }: { path: string }) {
@@ -121,7 +122,13 @@ export function ReadyFilter({ ready, onToggle }: { ready: boolean; onToggle: () 
 	);
 }
 
-export function FilterButton({ ref, panelId, open, count, onToggle }: {
+export function FilterButton({
+	ref,
+	panelId,
+	open,
+	count,
+	onToggle,
+}: {
 	ref?: Ref<HTMLButtonElement>;
 	panelId: string;
 	open: boolean;
@@ -151,7 +158,11 @@ export function FilterButton({ ref, panelId, open, count, onToggle }: {
 }
 
 /** The switch between a board with and without milestone lanes. */
-export function MilestoneLanesToggle({ laneMode, onLaneModeChange, hasTasksWithMilestones }: MilestoneLanesToggleProps) {
+export function MilestoneLanesToggle({
+	laneMode,
+	onLaneModeChange,
+	hasTasksWithMilestones,
+}: MilestoneLanesToggleProps) {
 	const { t } = useI18n();
 	// Lanes that are on can always be turned off, even after the last task with a milestone lost it.
 	const canToggleLanes = hasTasksWithMilestones || laneMode === "milestone";
@@ -247,8 +258,13 @@ export default function TaskToolbar({
 						className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
 					/>
 				</label>
-				<FilterButton ref={filterButtonRef} panelId={filterPanelId} open={isFilterPanelOpen}
-					count={activeFilterCount} onToggle={onToggleFilterPanel} />
+				<FilterButton
+					ref={filterButtonRef}
+					panelId={filterPanelId}
+					open={isFilterPanelOpen}
+					count={activeFilterCount}
+					onToggle={onToggleFilterPanel}
+				/>
 				{onNewTask && <NewButton label={t("tasks.newTask")} onClick={onNewTask} />}
 			</div>
 		</div>

@@ -1,21 +1,21 @@
-import {browserView,openBrowserView,workspaceScope} from "../../shared/web/lib/view-preferences";
-import { browserSession } from "../../shared/web/lib/browser-session";
 import { StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import type { WorkspaceProject } from "../../infrastructure/storage/workspace";
-import App from "./App";
-import WorkspacePage from "../../features/workspaces/web/components/WorkspacePage";
-import { WorkspaceProvider, PublishedWorkspace } from "../../features/workspaces/web/contexts/WorkspaceContext";
-import { ApiClient } from "../../shared/web/lib/api";
-import { browserSnapshot, type BrowserSnapshot } from "../../features/export/web/lib/browser-snapshot";
+import { type BrowserSnapshot, browserSnapshot } from "../../features/export/web/lib/browser-snapshot";
 import { watchPublication } from "../../features/export/web/lib/publication";
 import { readTaskRouteState } from "../../features/tasks/web/lib/task-links";
+import WorkspacePage from "../../features/workspaces/web/components/WorkspacePage";
+import { PublishedWorkspace, WorkspaceProvider } from "../../features/workspaces/web/contexts/WorkspaceContext";
 import {
 	fetchBrowserWorkspace,
 	projectIdFromPath,
 	projectPageBase,
 	workspaceRouterOf,
 } from "../../features/workspaces/web/lib/workspace";
+import type { WorkspaceProject } from "../../infrastructure/storage/workspace";
+import { ApiClient } from "../../shared/web/lib/api";
+import { browserSession } from "../../shared/web/lib/browser-session";
+import { browserView, openBrowserView, workspaceScope } from "../../shared/web/lib/view-preferences";
+import App from "./App";
 
 interface WorkspaceRouteSelection {
 	overview: boolean;
@@ -89,7 +89,10 @@ async function openPage() {
 	if (browserSnapshot) {
 		const { revision, workspace } = browserSnapshot;
 		if (revision) {
-			if (!/^[a-f0-9]{40}$/.test(revision) || !workspace?.projects.every(project => project.snapshot.revision === revision))
+			if (
+				!/^[a-f0-9]{40}$/.test(revision) ||
+				!workspace?.projects.every((project) => project.snapshot.revision === revision)
+			)
 				throw new Error("Inconsistent workspace revision");
 			watchPublication(revision);
 		}

@@ -1,9 +1,9 @@
 import { type ComponentProps, type MouseEvent, useCallback } from "react";
 import { useHref, useLinkClickHandler, useNavigate } from "react-router-dom";
-import type { Task } from "../../types/tasks.ts";
 import { useAddressBarLocation } from "../../../../shared/web/contexts/AddressBarLocationContext.tsx";
-import { useOverviewTaskProject } from "../../../workspaces/web/contexts/WorkspaceContext";
 import { buildOpenPanelNavigation } from "../../../records/web/lib/record-panel";
+import { useOverviewTaskProject } from "../../../workspaces/web/contexts/WorkspaceContext";
+import type { Task } from "../../types/tasks.ts";
 import { pageBeneath, readTaskRouteState, taskLinkTarget } from "../lib/task-links.ts";
 
 type TaskLinkProps = Omit<ComponentProps<"a">, "href"> & {
@@ -16,9 +16,21 @@ type TaskLinkProps = Omit<ComponentProps<"a">, "href"> & {
  * A link to a task, built by taskLinkTarget. It is a real link: a plain click opens the task in the app, and
  * Ctrl/Cmd-click, middle-click and the context menu open it in a new tab.
  */
-export default function TaskLink({ task, overviewProject, questionIndex, onClick, target, ...linkProps }: TaskLinkProps) {
+export default function TaskLink({
+	task,
+	overviewProject,
+	questionIndex,
+	onClick,
+	target,
+	...linkProps
+}: TaskLinkProps) {
 	const editorProject = useOverviewTaskProject();
-	const { href, to, state, replace } = taskLinkTarget(task, useAddressBarLocation(), overviewProject ?? editorProject, questionIndex);
+	const { href, to, state, replace } = taskLinkTarget(
+		task,
+		useAddressBarLocation(),
+		overviewProject ?? editorProject,
+		questionIndex,
+	);
 	const openTask = useOpenTask();
 	const openInApp = useLinkClickHandler(to, { state, replace, target });
 	return (
@@ -30,8 +42,15 @@ export default function TaskLink({ task, overviewProject, questionIndex, onClick
 				onClick?.(event);
 				if (event.defaultPrevented) return;
 				const body = event.currentTarget.closest<HTMLElement>("[data-panel-scroll-body]");
-				if (body && (!target || target === "_self") && event.button === 0 &&
-					!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+				if (
+					body &&
+					(!target || target === "_self") &&
+					event.button === 0 &&
+					!event.metaKey &&
+					!event.ctrlKey &&
+					!event.shiftKey &&
+					!event.altKey
+				) {
 					event.preventDefault();
 					openTask(task, body.scrollTop);
 					return;
@@ -63,9 +82,10 @@ export function useOpenTask() {
 	const navigate = useNavigate();
 	return useCallback(
 		(task: Pick<Task, "id" | "title">, panelScrollTop?: number) => {
-			const target = panelScrollTop === undefined
-				? taskLinkTarget(task, location, overviewProject)
-				: buildOpenPanelNavigation(location, { kind: "task", id: task.id }, panelScrollTop);
+			const target =
+				panelScrollTop === undefined
+					? taskLinkTarget(task, location, overviewProject)
+					: buildOpenPanelNavigation(location, { kind: "task", id: task.id }, panelScrollTop);
 			navigate(target.to, { state: target.state, replace: target.replace });
 		},
 		[location, navigate, overviewProject],

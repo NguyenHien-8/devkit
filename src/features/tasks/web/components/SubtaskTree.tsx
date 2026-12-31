@@ -1,9 +1,9 @@
 import { type MouseEvent, useId } from "react";
-import type { Task } from "../../types/tasks.ts";
 import { isTerminalStatus } from "../../../../shared/terminal-status.ts";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { readSubtaskLevel, type SubtaskLevels, subtaskPath, type TaskNesting } from "../lib/task-nesting.ts";
+import type { Task } from "../../types/tasks.ts";
 import { taskLinkLabel } from "../lib/task-links.ts";
+import { readSubtaskLevel, type SubtaskLevels, subtaskPath, type TaskNesting } from "../lib/task-nesting.ts";
 import AcceptanceCriteriaProgress from "./AcceptanceCriteriaProgress";
 import StatusMark from "./StatusMark";
 import { SubtaskMarker, SubtaskRails } from "./SubtaskControls";
@@ -76,10 +76,10 @@ export default function SubtaskTree({ parent, path, id, rails = 0, ...level }: S
 			</p>
 		);
 	}
-	// role="list": Safari's VoiceOver drops the list semantics of a list without bullets, and the nesting levels
+	//: Safari's VoiceOver drops the list semantics of a list without bullets, and the nesting levels
 	// are what tells a screen reader how deep a subtask sits. On the page the whole tree sits in one bordered box.
 	return (
-		<ul id={id} role="list" className={listStyle || undefined}>
+		<ul id={id} className={listStyle || undefined}>
 			{subtasks.map((subtask) => (
 				<SubtaskTreeRow key={subtask.id} task={subtask} path={subtaskPath(path, subtask)} rails={rails} {...level} />
 			))}
@@ -112,6 +112,7 @@ function SubtaskTreeRow({ task, path, rails, ...level }: SubtaskTreeRowProps) {
 			{/* The title link is the keyboard and screen reader path to the subtask; a click anywhere else on the row
 			    is a shortcut for the mouse. */}
 			<div
+				role="none"
 				onClick={openTask}
 				className={`flex cursor-pointer items-stretch transition-colors duration-200 hover:bg-hover ${styles.row}`}
 			>
@@ -122,7 +123,9 @@ function SubtaskTreeRow({ task, path, rails, ...level }: SubtaskTreeRowProps) {
 					<span className="flex h-5 shrink-0 items-center">
 						<StatusMark status={task.status} statuses={statuses} />
 					</span>
-					<span className={`min-w-0 font-mono leading-5 font-medium text-ink-3 wrap-anywhere ${styles.id}`}>{task.id}</span>
+					<span className={`min-w-0 font-mono leading-5 font-medium text-ink-3 wrap-anywhere ${styles.id}`}>
+						{task.id}
+					</span>
 					{/* The title keeps 7rem for itself: with less room left beside the ID, the title moves under it, and with
 					    less room beside the title, the marker and the ring wrap under the title. It grows only to its own
 					    width, so the marker stays right after it. */}
