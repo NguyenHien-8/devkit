@@ -23,6 +23,7 @@ const PLATFORM_CONTRACT_FILES = [
 	// Shipped CLI, executable resolution, and child-process boundaries.
 	"tests/integration/agent-instructions.test.ts",
 	"tests/cli/cli-quality.test.ts",
+	"tests/cli/cli-continuity.test.ts",
 	"tests/unit/quality-reports.test.ts",
 	"tests/cli/cli-browser-port.test.ts",
 	"tests/cli/cli-doctor.test.ts",

@@ -1,0 +1,280 @@
+import { afterEach, beforeEach, expect, it } from "bun:test";
+import { link, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { $ } from "bun";
+import { Core } from "../../src/app/devkit.ts";
+import { context } from "../../src/features/continuity/services/context.ts";
+import { continuity, type Options } from "../../src/features/continuity/services/continuity.ts";
+import { changeRegistration, createExternal } from "../../src/features/workspaces/services/external.ts";
+import { getTestCliPath } from "../support/test-cli.ts";
+import { createTestDirOutsideRepository, initializeFilesystemTestProject, safeCleanup } from "../support/test-utils.ts";
+
+let base: string;
+let root: string;
+let store: string;
+let task: string;
+let core: Core;
+const initial = {
+	scope: "Only the parser",
+	objective: "Validate input",
+	completed: "Inspect fixtures",
+	next: "Test an empty file",
+};
+const options = () => ({ agent: "codex", store });
+const call = (action: Parameters<typeof continuity>[1], o: Partial<Options> = {}) =>
+	continuity(core, action, task, { ...options(), ...o });
+async function save(o: Partial<Options> = {}) {
+	const result = await call("save", { ...initial, ...o });
+	if (!("id" in result) || typeof result.id !== "string") throw new Error("No ID");
+	return result.id;
+}
+const cli = (...args: string[]) =>
+	$`bun ${getTestCliPath()} continuity ${args} --agent codex --store ${store} --json`.cwd(root).quiet().nothrow();
+beforeEach(async () => {
+	base = await createTestDirOutsideRepository("continuity");
+	root = join(base, "repo");
+	store = join(base, "checkpoints");
+	await mkdir(root);
+	core = new Core(root, { enableWatchers: false });
+	await initializeFilesystemTestProject(core, "Sample");
+	task = (
+		await core.createTaskFromInput({ title: "Private title", acceptanceCriteria: [{ text: "Check empty" }] }, false)
+	).task.id;
+});
+afterEach(() => safeCleanup(base));
+
+it("hands off through CLI bootstrap across processes without copying records or writing on resume", async () => {
+	const result = await cli(
+		"save",
+		task,
+		"--scope",
+		initial.scope,
+		"--objective",
+		initial.objective,
+		"--next",
+		initial.next,
+	);
+	expect(result.exitCode).toBe(0);
+	const id = result.json().id;
+	expect((await cli("bind", task, "--session", "work", "--expected", id)).exitCode).toBe(0);
+	const before = await readdir(store, { recursive: true });
+	const fresh = await cli("bootstrap", "--session", "work");
+	expect(fresh.json()).toMatchObject({ id, task, progress: { next: initial.next }, unchecked: { ac: [1] } });
+	expect(fresh.stdout.toString()).not.toContain("Private title");
+	expect(await readdir(store, { recursive: true })).toEqual(before);
+	expect((await cli("export", task, "--expected", id)).exitCode).toBe(1);
+	const exported = await cli("export", task, "--expected", id, "--confirm-export");
+	expect(exported.json().handoff.progress.next).toBe(initial.next);
+	expect(await call("resume", { handoff: exported.json().sha256 })).toMatchObject({ id });
+	await expect(call("resume", { handoff: "a".repeat(64) })).rejects.toThrow("Handoff");
+	expect(exported.stdout.toString()).not.toContain("Private title");
+	expect(exported.stdout.toString()).not.toContain("repo");
+});
+
+it("serializes competing writers and recovers an immutable previous checkpoint only on request", async () => {
+	const first = await save();
+	const { disk } = await context(core, "codex", store);
+	const oldPath = join(disk.folder, first + ".json");
+	const original = await readFile(oldPath);
+	const results = await Promise.allSettled(["writer one", "writer two"].map((next) => save({ expected: first, next })));
+	expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+	const latest = disk.load(task);
+	if (!latest) throw new Error("Missing snapshot");
+	expect(latest.id).not.toBe(first);
+	expect(await readFile(oldPath)).toEqual(original);
+	await writeFile(join(disk.folder, latest.id + ".json"), "{}");
+	await expect(call("resume")).rejects.toThrow("integrity");
+	expect(await call("resume", { recoverPrevious: true })).toMatchObject({ id: first, ready: false, previous: true });
+	const recovered = await save({ expected: first, recoverPrevious: true, next: "Review damaged publication" });
+	expect(await call("resume")).toMatchObject({ id: recovered, progress: { next: "Review damaged publication" } });
+	await expect(save({ expected: first })).rejects.toThrow("expected");
+});
+it("rejects traversal, linked storage, hardlinked snapshots, credentials and cross-family reads", async () => {
+	await expect(save({ store: join(root, "checkpoints") })).rejects.toThrow();
+	await expect(save({ agent: "../a" })).rejects.toThrow();
+	await expect(save({ next: "Password=hunter2" })).rejects.toThrow();
+	await expect(save({ input: ["../test"] })).rejects.toThrow();
+	await symlink(root, store, "junction");
+	await expect(save()).rejects.toThrow();
+	await rm(store, { recursive: true });
+	const id = await save();
+	await expect(call("resume", { agent: "another" })).rejects.toThrow("No checkpoint");
+	const { disk } = await context(core, "codex", store);
+	await link(join(disk.folder, id + ".json"), join(base, "alias"));
+	await expect(call("resume")).rejects.toThrow("integrity");
+});
+it("keeps equal Task IDs private to active external owners and rejects detach", async () => {
+	const workspace = join(base, "external");
+	const choices = ["left", "right"].map((id) => ({ id, source: join(base, id) }));
+	for (const item of choices) await $`git init -q ${item.source}`.quiet();
+	await createExternal(workspace, "Office", choices);
+	const owner = (id: string) =>
+		new Core(join(workspace, "projects", id), { workspaceRoot: workspace, enableWatchers: false });
+	const left = owner("left");
+	const right = owner("right");
+	const add = async (c: Core) => (await c.createTaskFromInput({ title: "Private" }, false)).task.id;
+	const id = await add(left);
+	expect(await add(right)).toBe(id);
+	await continuity(left, "save", id, { ...options(), ...initial });
+	await expect(continuity(right, "resume", id, options())).rejects.toThrow("No checkpoint");
+	await changeRegistration(workspace, "left", "detach");
+	await expect(continuity(left, "resume", id, options())).rejects.toThrow();
+});
+
+it("refuses stale Tasks, incomplete acceptance and missing required checks", async () => {
+	const first = await save({ require: ["unit"] });
+	await expect(call("review", { expected: first, review: "Reviewed" })).rejects.toThrow("required");
+	await core.updateTaskFromInput(task, { title: "Changed" }, false);
+	expect(await call("resume")).toMatchObject({ drift: ["task"], unresolved: ["unit"] });
+	await expect(save({ expected: first })).rejects.toThrow("drift");
+	const second = await save({ expected: first, acceptDrift: true });
+	await expect(call("close", { expected: second, confirmAcceptance: true })).rejects.toThrow();
+});
+it("records an explicit review and seals only a completed Task without changing its bytes", async () => {
+	const initialId = await save();
+	await expect(call("close", { expected: initialId, confirmAcceptance: true })).rejects.toThrow();
+	const done = await core.updateTaskFromInput(task, { status: "Done", checkAcceptanceCriteria: [1] }, false);
+	const saved = await save({ expected: initialId, acceptDrift: true });
+	const reviewed = await call("review", { expected: saved, review: "Checked manually" });
+	if (!("id" in reviewed) || typeof reviewed.id !== "string" || !done.filePath)
+		throw new Error("Missing review or task");
+	const before = await readFile(done.filePath);
+	await expect(call("close", { expected: reviewed.id })).rejects.toThrow();
+	expect(await call("close", { expected: reviewed.id, confirmAcceptance: true })).toMatchObject({ closed: true });
+	expect(await readFile(done.filePath)).toEqual(before);
+	expect(await call("resume")).toMatchObject({ closed: true, ready: false });
+});
+it("detects an interrupted operation without executing it or accepting stale success", async () => {
+	const id = await save();
+	const { disk } = await context(core, "codex", store);
+	const saved = disk.load(task);
+	if (!saved) throw new Error("No state");
+	const pending = await disk.publish(
+		{
+			...saved.state,
+			parent: id,
+			checks: [{ name: "unit", check: "test", status: "running", verified: false, portable: false }],
+		},
+		id,
+	);
+	expect(await call("resume")).toMatchObject({ operation: "interrupted", ready: false });
+	await expect(save({ expected: pending })).rejects.toThrow("confirm-stopped");
+	await save({ expected: pending, confirmStopped: true });
+	expect(await call("resume")).toMatchObject({ results: [{ status: "interrupted" }], verified: false });
+});
+it("checks explicit execution, before and after state, Git drift and stale inputs", async () => {
+	const file = "unit.test.ts";
+	await writeFile(join(root, file), 'import {test,expect} from "bun:test";test("empty",()=>expect(1).toBe(1));');
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c user.name=Test -c user.email=test@example.org commit -qm fixture`.cwd(root).quiet();
+	const id = await save({ input: [file], require: ["unit"] });
+	const request = { expected: id, name: "unit", check: "test", file } as const;
+	await expect(call("run", request)).rejects.toThrow("allow-execution");
+	const result = await call("run", { ...request, allowExecution: true });
+	expect(result).toMatchObject({ result: { status: "passed", verified: true } });
+	expect(await call("resume", { recoverPrevious: true })).toMatchObject({ operation: "historical" });
+	expect(await call("resume")).toMatchObject({ ready: true, drift: [] });
+	await writeFile(join(root, file), "throw Error()");
+	expect(await call("verify")).toMatchObject({
+		drift: ["git", "references"],
+		verified: false,
+		results: [{ status: "stale" }],
+	});
+	expect((await $`git diff --cached --name-only`.cwd(root).quiet()).text()).toBe("");
+});
+
+it("rejects ambiguous task aliases, unsafe handoff fields and stale session changes", async () => {
+	const id = await save();
+	expect(await call("verify")).toMatchObject({ verified: false });
+	for (const value of ["path=/.config/secret", "see (/home/worker/notes)", "ghp_" + "a".repeat(24)])
+		await expect(save({ expected: id, next: value })).rejects.toThrow();
+	await expect(call("run", { expected: id, check: "test", name: "biome", allowExecution: true })).rejects.toThrow(
+		"Reserved",
+	);
+	await call("bind", { session: "build", expected: id });
+	const other = (await core.createTaskFromInput({ title: "Other" }, false)).task;
+	const second = await continuity(core, "save", other.id, { ...options(), ...initial });
+	if (!("id" in second) || typeof second.id !== "string") throw new Error("No checkpoint");
+	await expect(call("bootstrap")).rejects.toThrow("unique");
+	expect(await call("bootstrap", { session: "build" })).toMatchObject({ task, id });
+	await expect(
+		continuity(core, "bind", other.id, { ...options(), expected: second.id, session: "build" }),
+	).rejects.toThrow("binding");
+	const { disk } = await context(core, "codex", store);
+	const next = await save({ expected: id });
+	await expect(disk.bind("new", task, id)).rejects.toThrow("changed");
+	expect(await call("bootstrap", { session: "build" })).toMatchObject({ task, id: next });
+	const record = (await core.loadWorkingCopyTasks()).find((row) => row.id === task);
+	if (!record?.filePath) throw new Error("No Task");
+	const alias = task.replace("-", "-0");
+	await writeFile(
+		join(core.fs.tasksDir, alias.toLowerCase() + " - conflicting.md"),
+		(await readFile(record.filePath, "utf8")).replace(task, alias),
+	);
+	expect((await core.fs.listTasks()).map((t) => t.id)).toContain(alias);
+	await expect(call("resume")).rejects.toThrow();
+});
+it("blocks review of unverified or failed checks and persists cancellation without output", async () => {
+	const file = "simple.test.ts";
+	await writeFile(join(root, file), 'import {test,expect} from "bun:test";test("secret",()=>expect(true).toBe(true));');
+	const id = await save();
+	const args = { ...options(), check: "test", allowExecution: true, file } as const;
+	const run = await continuity(core, "run", task, { ...args, expected: id });
+	if (!("id" in run) || typeof run.id !== "string") throw new Error("No result");
+	expect(await call("resume")).toMatchObject({ verified: false, ready: false, results: [{ status: "unverified" }] });
+	await expect(call("review", { expected: run.id, review: "Cannot promote this" })).rejects.toThrow("required");
+	const control = new AbortController();
+	control.abort();
+	const cancelled = await continuity(core, "run", task, { ...args, expected: run.id }, control.signal);
+	expect(cancelled).toMatchObject({ outcome: "cancelled" });
+	expect(await call("resume")).toMatchObject({ ready: false, results: [{ status: "cancelled" }] });
+});
+
+it("brackets a live build, refuses takeover and never reruns it on resume", async () => {
+	const marker = join(root, "started");
+	await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { build: "bun probe.ts" } }));
+	await writeFile(join(root, "probe.ts"), 'await Bun.write("started","one"); await Bun.sleep(30000);');
+	const expected = await save();
+	const control = new AbortController();
+	const operation = continuity(
+		core,
+		"run",
+		task,
+		{ ...options(), expected, allowExecution: true, check: "build" },
+		control.signal,
+	);
+	try {
+		const deadline = Date.now() + 4500;
+		while (!(await Bun.file(marker).exists())) {
+			if (Date.now() > deadline) throw new Error("Managed build did not start");
+			await Bun.sleep(20);
+		}
+		const pending = await call("resume");
+		expect(pending).toMatchObject({ operation: "running", ready: false });
+		if (!("id" in pending) || typeof pending.id !== "string") throw new Error("Missing live ID");
+		await expect(save({ expected: pending.id, confirmStopped: true })).rejects.toThrow("stopped");
+	} finally {
+		control.abort();
+	}
+	expect(await operation).toMatchObject({ outcome: "cancelled" });
+	await writeFile(marker, "stopped");
+	expect(await call("resume")).toMatchObject({ results: [{ status: "cancelled" }] });
+	expect(await readFile(marker, "utf8")).toBe("stopped");
+});
+it("checks linked repository state only with current explicit access", async () => {
+	const workspace = join(base, "external");
+	const other = join(base, "other");
+	await mkdir(other);
+	await $`git init -q`.cwd(other).quiet();
+	await $`git -c user.name=Test -c user.email=test@example.org commit --allow-empty -qm initial`.cwd(other).quiet();
+	await createExternal(workspace, "Office", [{ id: "other", source: other }]);
+	const owner = new Core(workspace, { enableWatchers: false });
+	const id = (await owner.createTaskFromInput({ title: "Workspace plan" }, false)).task.id;
+	const access = { ...options(), related: ["other"] };
+	await continuity(owner, "save", id, { ...access, ...initial });
+	expect(await continuity(owner, "resume", id, options())).toMatchObject({ drift: ["related-authorization"] });
+	expect(await continuity(owner, "resume", id, access)).toMatchObject({ drift: [] });
+	await writeFile(join(other, "changed"), "modified");
+	expect(await continuity(owner, "resume", id, access)).toMatchObject({ drift: ["related"] });
+});

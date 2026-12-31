@@ -2,7 +2,7 @@ project_name: "DevKit"
 default_status: "To Do"
 statuses: ["To Do", "In Progress", "Done"]
 labels: []
-definition_of_done: ["Verify acceptance criteria and applicable gates under docs/development/rules/verification.md", "Record evidence, limitations and required review outcomes on the Task", "Assess the changelog and inspect the scoped diff"]
+definition_of_done: ["Verify acceptance criteria and applicable gates under docs/development/rules/verification.md", "Record evidence, limitations and required review outcomes on the Task and reconcile any active checkpoint", "Assess the changelog and inspect the scoped diff"]
 date_format: yyyy-mm-dd hh:mm
 max_column_width: 20
 default_editor: 'rider'

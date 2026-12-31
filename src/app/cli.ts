@@ -5,6 +5,7 @@ import { refreshAgentInstructions } from "../features/agent-instructions/agent-i
 import { registerInstructionsCommand } from "../features/agent-instructions/cli/instructions.ts";
 import { registerArchitectureCommands } from "../features/architecture/cli/architecture.ts";
 import { registerQualityCommand } from "../features/code-quality/cli/quality.ts";
+import { registerContinuity } from "../features/continuity/cli/continuity.ts";
 import { registerDraftCommands } from "../features/drafts/cli/draft.ts";
 import { registerBrowserCommands } from "../features/export/cli/browser.ts";
 import { registerMilestoneCommands } from "../features/milestones/cli/milestone.ts";
@@ -277,7 +278,8 @@ program.hook("preAction", async (root, command) => {
 	)
 		return;
 	const context = await findDevKitContext(await requireRuntimeCwd());
-	if (context && top.name() !== "doctor" && top.name() !== "quality") refreshInstructionsOnOpen(context.root);
+	if (context && top.name() !== "doctor" && top.name() !== "quality" && top.name() !== "continuity")
+		refreshInstructionsOnOpen(context.root);
 	const projectSelected = root.opts().project !== undefined;
 	if (handlesWorkspace(top, command, projectSelected)) return;
 	if (projectSelected) {
@@ -290,6 +292,7 @@ program.hook("preAction", async (root, command) => {
 });
 
 registerQualityCommand(program);
+registerContinuity(program);
 registerMcp(program, version);
 registerInitCommands(program);
 const taskCmd = registerTaskCommands(program);

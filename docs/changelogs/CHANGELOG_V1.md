@@ -6,6 +6,8 @@
 
 ### Added
 
+- Save private [Task Continuity checkpoints](../guides/TASK-CONTINUITY.md) and resume work across sessions. Inspect drift, interrupted checks and remaining actions without changing Task records or Git.
+
 - Run [local Code Quality checks](../guides/CLI-INSTRUCTIONS.md#code-quality) with explicit permission. Inspect Biome, project type checks and Bun tests as revision-scoped JSON, with optional LCOV. Run repository-defined test profiles with per-pass coverage, JUnit validation, a shared deadline and an output limit. GitHub Actions metadata is accepted in Bun reports. Invalid reports retain execution diagnostics. Hidden Git changes, unverified submodules and incomplete input evidence block reuse.
 
 - Group, rename and move external scopes in the Dashboard. Group external repositories into [Projects and Organizations](../guides/EXTERNAL-STORAGE.md#project-scopes), resolve a checkout from its working directory and inspect dependency evidence alongside the saved map. [Local MCP](../guides/EXTERNAL-STORAGE.md#local-mcp) now requires the 2026-07-28 stdio protocol and supports paginated queries, exact owner-qualified reads and separately authorized Task management. Dashboard changes require a current workspace revision. MCP hides invalidated grants and counts cancelled requests against the concurrency limit until their handlers finish.

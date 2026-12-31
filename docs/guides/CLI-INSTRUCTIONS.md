@@ -64,6 +64,10 @@ For repository-local workspaces, list child project paths under `projects` in `d
 
 Run `devkit init` in the workspace folder to install or refresh the startup instruction in `AGENTS.md` (and `CLAUDE.md` when present). The instruction runs `devkit agent-instructions` in the current folder. A person or agent starting inside a child project uses the usual project commands and sees only its own records.
 
+## Task continuity
+
+Use [Task Continuity](TASK-CONTINUITY.md) to checkpoint progress, inspect changes and resume from the last safe action across sessions. Start with `devkit continuity --help`.
+
 ## Code Quality
 
 Use one trusted checkout at a time. From a workspace select a repository with

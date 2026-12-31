@@ -14,6 +14,21 @@ Keep both on the Task when needed. Do not require separate artifacts for a small
 - Approval to edit does not authorize publishing discussions, releasing packages or destructive
   recovery. When authorized to speak for someone, identify the agent where needed and use neutral language.
 
+## Task continuity
+
+For implementation spanning sessions or at risk of interruption, use
+[Task Continuity](../../guides/TASK-CONTINUITY.md) with `bun src/app/cli.ts continuity`.
+Save at meaningful boundaries and before handoff. Keep scope, progress and evidence on the
+Task. The private checkpoint carries a brief next action and references. A single routine
+edit needs no separate checkpoint unless a handoff becomes necessary.
+
+On return, bootstrap or resume read-only first. Check the current Task, authorization,
+owner, drift and partial effects before acting. Use managed checks when applicable.
+Apply [evidence reuse](verification.md#builds-and-reuse) to every result. A summary,
+review or binding never grants permission or promotes an unverified check. At completion
+reconcile the final Task, review acceptance and close any active checkpoint. If closure
+is blocked, record the unresolved action and retain the last valid snapshot.
+
 ## Failure recovery
 
 Preserve the last good state. Check partial effects before retrying a write. Never discard another

@@ -21,7 +21,7 @@ type Request = {
 };
 type Status = "passed" | "failed" | "unavailable" | "invalid-report" | "error" | "cancelled" | "stale";
 
-async function resolveTool(core: Core, root: string, request: Request) {
+export async function resolveTool(core: Core, root: string, request: Pick<Request, "check" | "file" | "profile">) {
 	const { check, file } = request;
 	if (check === "biome") {
 		const bin = join(root, "node_modules/.bin", process.platform === "win32" ? "biome.exe" : "biome");

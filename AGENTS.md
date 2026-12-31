@@ -21,6 +21,7 @@ These instructions govern this repository only.
 
 | Question | Read |
 | --- | --- |
+| How do I recover or hand off a Task? | [Task continuity](docs/development/rules/scope.md#task-continuity) |
 | What is authorized, uncertain or blocked? | [Scope and recovery](docs/development/rules/scope.md) |
 | Where should behavior live? | [Ownership](docs/development/rules/ownership.md) |
 | How should code or contracts change? | [Code](docs/development/rules/code.md) · [Contracts](docs/development/rules/contracts.md) |
