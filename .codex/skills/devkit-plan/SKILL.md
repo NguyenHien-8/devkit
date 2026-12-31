@@ -1,0 +1,18 @@
+---
+name: devkit-plan
+description: Use to order non-trivial DevKit work with dependencies, multiple consumers or consequential transitions.
+---
+
+# DevKit · Plan
+
+**Inputs** — Task, accepted criteria, owners and execution limits.
+
+1. Read the task and its current revision. Inspect `devkit task flow --json` for blockers. Separate independent work from prerequisites.
+2. Order changes by invariant and consumer. Name the files, expected result and decisive check for each step.
+3. Identify irreversible points and recovery evidence. Save the approach with `devkit task edit <id> --revision <revision> --plan "..."` on active work, retaining relevant prior context. On conflict re-read and reconcile.
+
+**Boundary** — A plan cannot broaden the task. Avoid splitting work solely to mirror implementation steps.
+
+**Verify and return** — Return an ordered plan covering each criterion, dependencies, checkpoints and next action. Re-read saved plans.
+
+[Relevant guidance](../../../CONTRIBUTING.md#development-workflow)

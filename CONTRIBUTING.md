@@ -15,19 +15,26 @@ and grant no implementation authority. Other projects can choose their own workf
 1. Run `devkit search "keywords" --type task` and `devkit task list`. Inspect matches with
    `devkit task view <id>`. Reuse an appropriate task. If none fits, run `devkit task create "Title"`
    with a description, acceptance criteria and any dependencies. Let DevKit allocate the ID.
-2. Follow `devkit agent-instructions` to claim the task, move it to In Progress, plan non-trivial
+2. Use `devkit agent-instructions` for command guidance. Claim with
+   `devkit task edit <id> -a @your-name -s "In Progress"`. Plan non-trivial
    work and record progress. Use native task commands throughout. Review unresolved consequential
    decisions, scope changes and explicitly required checkpoints. Do not repeat an existing approval.
-3. Apply the engineering, security and review standards in [AGENTS.md](AGENTS.md). Run affected tests
-   and checks and `bun run build`. Record verification evidence and limitations, check proven criteria
-   and Definition of Done items, write a final summary and mark verified work Done.
+3. Follow the [verification and review rules](docs/development/rules/verification.md).
+   Record progress with `devkit task edit <id> --append-notes "Evidence"`. Check only proven
+   acceptance criteria and Definition of Done items. Write the final summary and mark verified
+   work Done. Record blockers and unfinished criteria on the task.
 
 ## Git workflow
 
-Authorized developers work directly on `main` without feature branches or required pull requests.
-After successful verification and review, commit the implementation and task together using
-`DEV-<id> - <Task title>` and push to `origin/main`. Follow the [Git safeguards](AGENTS.md#git-workflow),
-respect branch protections and never force-push. Report any blocker on the task.
+Work directly on `main` without feature branches or required pull requests. Confirm the checkout,
+preserve unrelated edits and respect branch protections. Never force-push. Use `gh` for GitHub work
+when available. Keep external communication authorized and free of private context.
+
+Before delivery, [assess the changelog](#changelog-and-release-preparation), complete affected
+checks and review, and run `bun run build`. Respect explicit limits. If a required delivery step
+is blocked or excluded, keep the changes local and record why. Otherwise stage only the implementation
+and its task, inspect the staged diff and commit with `DEV-<id> - <Task title>`. Check the final
+diff for unexpected hook changes before pushing to `origin/main`.
 
 ## Changelog and release preparation
 
@@ -50,6 +57,7 @@ date in UTC. Leave Unreleased at the top. Use absolute URLs in published notes
 so links work on GitHub Releases. For a new major, create
 `docs/changelogs/CHANGELOG_V<MAJOR>.md` and link it in [the index](CHANGELOG.md).
 
+Never move an existing tag or change the root version outside approved release preparation.
 The tag must match the reviewed package version. Preview the body from the
 checkout with `node scripts/release/release-notes.cjs v1.1.0` using the intended tag.
 Follow the [release procedure](docs/development/DEVELOPMENT.md#publishing-steps)

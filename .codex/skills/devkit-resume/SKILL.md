@@ -1,0 +1,18 @@
+---
+name: devkit-resume
+description: Use after interrupted DevKit work or for a task handoff.
+---
+
+# DevKit · Resume
+
+**Inputs** — Task ID or search terms, intended repository and latest user direction.
+
+1. Inspect HEAD, staged and unstaged changes, untracked files and `devkit task view <id> --plain`.
+2. Compare notes with artifacts. Determine which checks still apply and who owns pending edits.
+3. Select the first unmet criterion. For handoff record the last verified state, pending change and next check.
+
+**Boundary** — Do not take over another assignment or replay a possibly completed write based on a summary.
+
+**Verify and return** — Return task ID, revision, verified progress, uncertainties and next safe step. Confirm the task still matches the request.
+
+[Relevant guidance](../../../CONTRIBUTING.md#development-workflow)

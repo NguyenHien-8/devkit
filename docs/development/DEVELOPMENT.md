@@ -61,7 +61,7 @@ NTFS volume and Developer Mode for a regular terminal, or run only
 `bun run test:archive-links` in an elevated terminal. A permission failure fails
 the tests. Hard links and directory junctions cannot test relative file targets.
 
-#See the [reference coverage and attribution](REFERENCE-COVERAGE.md) for the embedded engine and Core adaptations.
+See the [reference coverage and attribution](REFERENCE-COVERAGE.md) for the embedded engine and Core adaptations.
 
 ## Repository scripts
 
@@ -87,7 +87,7 @@ Type-check with Bun's built-in checker:
 bun run check:types
 ```
 
-CI runs this full check with `bun --check`. For repeated local checks, use
+The root script runs `bun --check` followed by the engine's TypeScript and module checks. For repeated local checks, use
 `bun run check:types:incremental`. Bun reuses results in
 `tsconfig.bun-check.tsbuildinfo`, which Git ignores. TypeScript stays installed
 for editor support.
@@ -147,7 +147,7 @@ Keep configuration resolution, stable reads, record locks and atomic writes in
 Use the existing write operations so path and revision checks run under the
 appropriate lock. The content store subscribes to local record writes and
 watches directories for external changes. It releases subscriptions on disposal.
-The location selection is local only. No new configuration or migration is needed.
+For external bindings and group ownership, see [scope and transport](standards.md#scope-and-transport).
 
 ## Architecture engine
 

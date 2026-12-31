@@ -1,0 +1,60 @@
+# DevKit technical standards
+
+Use the section for the boundary being changed. [Development](DEVELOPMENT.md) owns installation,
+platform commands and publishing procedures. [Verification](rules/verification.md) selects evidence.
+
+## Source and tooling
+
+| Concern | Standard and reference |
+| --- | --- |
+| Placement | Follow the [feature map](DEVELOPMENT.md#finding-the-owner-of-a-change). For example, trace [edit](../../src/features/tasks/cli/edit.ts) through [Core](../../src/app/devkit.ts) to [task update](../../src/features/tasks/services/task-update.ts). Mirror existing feature subdivisions only when needed. |
+| Naming | Match neighboring modules. Use descriptive kebab-case services, PascalCase component files and `use…` hooks. Keep tests in the corresponding [test category](DEVELOPMENT.md#test-layout) with the suite's discovery suffix. |
+| TypeScript | Follow [strict bundler settings](../../tsconfig.json), including unchecked indexed access. Guard missing entries, import types with `import type`, use explicit local extensions and preserve module boundaries. Engine packages have their own checks. |
+| Bun | Use the pinned [toolchain](DEVELOPMENT.md#local-development) and [scripts](../../package.json). Keep runtime imports compatible with standalone compilation. Check [Biome overrides](../../biome.json) before formatting. Source defaults are tabs and double quotes. |
+| React | Follow the [shell](../../src/app/web/App.tsx) and [connection hook](../../src/app/web/hooks/useBrowserConnection.ts). Derive views from scoped state. Tie effects and disposal to the active selection. Keep keyboard access, visible focus and theme preferences through reloads. |
+
+## Scope and transport
+
+- [Scope tree](../../src/infrastructure/storage/scope-tree.ts) and [external workspaces](../guides/EXTERNAL-STORAGE.md#project-scopes):
+  the Organization groups Projects, the Project groups Repositories, and a Repository identifies
+  a source binding. Each can own records. A Repository or Project may stand alone. Membership
+  comes from the marker, active bindings from configuration. Resolve by key, never by display
+  name or directory position. Aggregate by owner and ID. Relocation must preserve identity.
+- [Project storage](../../src/app/project-storage.ts): use the [root definitions](DEVELOPMENT.md#local-storage).
+  External data persists across source branch changes. Use the checkout for source revision
+  evidence without committing external records there. Inspect [locks](../../src/infrastructure/storage/record-locks.ts)
+  and [replacement](../../src/infrastructure/storage/replace-record.ts) for concurrent writes.
+- [Browser API](../../src/app/api/index.ts): preserve authority and origin checks, the
+  `X-DevKit-Session` lifecycle and original request mount through asynchronous changes.
+  Keep read, mutation and project management distinct. Published snapshots are read-only.
+- [MCP server](../../src/app/mcp/server.ts) and [tools](../../src/app/mcp/tools.ts):
+  follow the [launch and write contract](../guides/EXTERNAL-STORAGE.md#local-mcp).
+  Read-only by default. Exact write grants do not descend. Preserve confirmation, scope revision
+  and edit revision checks. Reserve stdout for protocol frames. Keep diagnostics on stderr.
+- Translate expected failures at the owning adapter. Keep structured output parseable and
+  existing errors distinguishable. Explain what failed and a safe next action. After cancellation
+  during a write, verify the stored outcome before reporting or retrying.
+
+## Versions and engine
+
+| Contract | Authority |
+| --- | --- |
+| Product v1.1.0 | [Root package](../../package.json), checked against the [engine package](../../engines/groma/package.json) by [release tooling](../../scripts/release/product-version.cjs). |
+| DevKit data v2.2.0 | [DEVKIT_DATA_VERSION](../../src/shared/constants/index.ts), [configuration parser](../../src/infrastructure/storage/parse-config.ts) and [serializer](../../src/infrastructure/storage/config-serialization.ts). |
+| OKF 0.3 | [OKF profile](../../engines/groma/src/features/okf/okf-profile.ts). Preserve authored ownership and relationships separately from inferred evidence. |
+| Engine and scanners | [Work source](../../engines/groma/packages/work-source/src/index.ts), engine exports and scannerHost, [scanner packages](DEVELOPMENT.md#building-scanner-packages). Do not derive scanner API versions from the product version. |
+
+The [host adapter](../../src/features/architecture/api/groma-plugin.ts) distinguishes read, write,
+scan and plugin management. Preserve each check for linked roots and background operations.
+Use each scanner's manifest and native build configuration. Keep discovery lazy, classifications
+intact and platform libraries available to workers. Verify source and [compiled entrypoints](../../scripts/build/build.ts)
+when changing runtime assets. See [reference coverage](REFERENCE-COVERAGE.md) for attribution.
+
+## Performance evidence
+
+For task loading use [the benchmark](../../scripts/benchmarks/benchmark-task-loading.ts) via
+`bun run benchmark:task-loading`. Record revision, platform, runtime, dataset, surface and caching
+conditions. Compare equivalent repeated measurements, reporting distribution and units separately
+for cold and warm runs. Check ID sets, counts and sentinels before interpreting timing.
+For other workloads use their actual entry point and identify the measured resource. Report noise
+and tradeoffs. A faster incorrect result is a regression.
