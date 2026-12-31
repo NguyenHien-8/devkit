@@ -1,3 +1,4 @@
+import type { Readable, Writable } from "node:stream";
 import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import type { Command } from "commander";
 import { directory } from "../../../shared/external-storage.ts";
@@ -9,18 +10,30 @@ const protocolVersion = "2026-07-28";
 const resource = { uri: "devkit://workspace/scopes", name: "Authorized scopes", mimeType: "application/json" };
 const responseLimit = 4 * 1024 * 1024;
 
-async function serve(service: Awaited<ReturnType<typeof openTools>>, version: string) {
-	const { McpServer, ProtocolError, isJSONRPCRequest, isJSONRPCNotification, PROTOCOL_VERSION_META_KEY } = await import(
+export async function serveMcp(
+	service: Awaited<ReturnType<typeof openTools>>,
+	version: string,
+	stdin: Readable = process.stdin,
+	stdout: Writable = process.stdout,
+) {
+	const { McpServer, ProtocolError, isJSONRPCRequest, PROTOCOL_VERSION_META_KEY } = await import(
 		"@modelcontextprotocol/server"
 	);
 	const { serveStdio, StdioServerTransport } = await import("@modelcontextprotocol/server/stdio");
 	// serveStdio selects the protocol on opening. A later request must not change
 	// revision or replace the SDK's in-flight cancellation handle for another ID.
 	class DevKitStdio extends StdioServerTransport {
-		private readonly pending = new Set<string | number>();
+		readonly pending = new Map<string | number, () => void>();
+		private closing = false;
+		override async close() {
+			this.closing = true;
+			await super.close();
+			this.pending.clear();
+		}
 		override async start() {
 			const dispatch = this.onmessage;
 			this.onmessage = (message) => {
+				if (this.closing) return;
 				if (isJSONRPCRequest(message)) {
 					const { id, params } = message;
 					const meta = params?._meta;
@@ -40,18 +53,18 @@ async function serve(service: Awaited<ReturnType<typeof openTools>>, version: st
 							data: { requested, supported: [protocolVersion] },
 						});
 					if (this.pending.size >= 64) return reject({ code: -32000, message: "Too many active requests." });
-					this.pending.add(id);
-				} else if (isJSONRPCNotification(message) && message.method === "notifications/cancelled") {
-					const id = message.params?.requestId;
-					if (typeof id === "string" || typeof id === "number") this.pending.delete(id);
+					const release = () => {
+						if (this.pending.get(id) === release) this.pending.delete(id);
+					};
+					this.pending.set(id, release);
 				}
 				dispatch?.(message);
 			};
 			await super.start();
 		}
 		override send(message: JSONRPCMessage) {
-			if ("id" in message && message.id !== undefined && message.id !== null) {
-				this.pending.delete(message.id);
+			if (!("method" in message) && "id" in message && message.id !== undefined && message.id !== null) {
+				this.pending.get(message.id)?.();
 				if (Buffer.byteLength(JSON.stringify(message)) > responseLimit)
 					return super.send({
 						jsonrpc: "2.0",
@@ -78,7 +91,35 @@ async function serve(service: Awaited<ReturnType<typeof openTools>>, version: st
 		const app = new McpServer({ name: "devkit", version }, { capabilities: { tools: {}, resources: {} } });
 		// Use the domain's grant-specific JSON schemas and live resource cursor.
 		const { server } = app;
-		server.setRequestHandler("tools/list", () => ({ tools: service.tools }));
+		// The SDK suppresses a cancelled response. Keep the slot through actual
+		// settlement, including validation failures and cancellation during dispatch.
+		for (const method of [
+			"server/discover",
+			"initialize",
+			"ping",
+			"tools/list",
+			"tools/call",
+			"resources/list",
+			"resources/templates/list",
+			"resources/read",
+		]) {
+			server.use(method, async (request, context, next) => {
+				const release = transport.pending.get(request.id);
+				const { signal } = context.mcpReq;
+				try {
+					signal.throwIfAborted();
+					return await next(request, context);
+				} finally {
+					if (release) {
+						if (signal.aborted) release();
+						else signal.addEventListener("abort", release, { once: true });
+					}
+				}
+			});
+		}
+		server.setRequestHandler("tools/list", (_request, { mcpReq: { signal } }) =>
+			guarded(signal, async () => ({ tools: await service.listTools() })),
+		);
 		server.setRequestHandler("resources/templates/list", () => ({ resourceTemplates: [] }));
 		server.setRequestHandler("resources/list", ({ params }, { mcpReq: { signal } }) =>
 			guarded(signal, async () => {
@@ -97,13 +138,9 @@ async function serve(service: Awaited<ReturnType<typeof openTools>>, version: st
 		);
 		server.setRequestHandler("resources/read", ({ params: { uri } }, { mcpReq: { signal } }) =>
 			guarded(signal, async () => {
-				const item = uri === resource.uri ? resource : (await service.resources()).find((entry) => entry.uri === uri);
-				if (!item) throw new ProtocolError(-32002, "Unknown resource.");
 				const data =
-					"scope" in item
-						? await service.call("records", { scope: item.scope }, signal)
-						: await service.call("scopes", {}, signal);
-				return { contents: [{ uri, mimeType: item.mimeType, text: JSON.stringify(data) }] };
+					uri === resource.uri ? await service.call("scopes", {}, signal) : await service.readResource(uri, signal);
+				return { contents: [{ uri, mimeType: resource.mimeType, text: JSON.stringify(data) }] };
 			}),
 		);
 		server.setRequestHandler("tools/call", ({ params }, { mcpReq: { signal } }) =>
@@ -127,12 +164,8 @@ async function serve(service: Awaited<ReturnType<typeof openTools>>, version: st
 		);
 		return app;
 	}
-	const transport = new DevKitStdio(process.stdin, process.stdout, { maxBufferSize: 1024 * 1024 });
-	const handle = serveStdio(createServer, { transport, legacy: "reject", maxSubscriptions: 0 });
-	const stop = () => {
-		void handle.close();
-	};
-	for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, stop);
+	const transport = new DevKitStdio(stdin, stdout, { maxBufferSize: 1024 * 1024 });
+	return serveStdio(createServer, { transport, legacy: "reject", maxSubscriptions: 0 });
 }
 
 export function registerMcp(program: Command, version: string) {
@@ -149,6 +182,13 @@ export function registerMcp(program: Command, version: string) {
 			if (globalRoot !== undefined && options.workspace !== undefined) throw new Error("Choose one workspace root.");
 			const root = directory(options.workspace ?? globalRoot ?? (await resolveWorkspaceTarget()));
 			const { openTools } = await import("./tools.ts");
-			await serve(await openTools(root, options.scope, options.allowWrite ?? [], options.allowTaskManagement), version);
+			const handle = await serveMcp(
+				await openTools(root, options.scope, options.allowWrite ?? [], options.allowTaskManagement),
+				version,
+			);
+			const stop = () => {
+				void handle.close();
+			};
+			for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, stop);
 		});
 }

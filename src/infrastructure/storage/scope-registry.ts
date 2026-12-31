@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import {
 	directoryIdentity,
@@ -11,6 +11,15 @@ import { assertActiveLocksHeld, ownsFileLock, withFileLock, withOrderedLocks } f
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
 import { parseConfig } from "./parse-config.ts";
 import { decodeUtf8 } from "./utf8.ts";
+/** A container can survive a replacement of its actual records directory. */
+export function scopeIdentity(root: string) {
+	const { devkitPath } = resolveDevKitDirectory(root);
+	return [
+		directoryIdentity(root),
+		devkitPath,
+		devkitPath && existsSync(devkitPath) ? directoryIdentity(devkitPath) : null,
+	];
+}
 export interface Group {
 	id: string;
 	kind: "organization" | "project";

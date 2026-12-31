@@ -1,15 +1,9 @@
 import { basename, dirname, join, relative } from "node:path";
-import {
-	directory,
-	directoryIdentity,
-	externalWorkspace,
-	scopeWorkspace,
-	sourceBinding,
-} from "../../../../shared/external-storage.ts";
+import { directory, externalWorkspace, scopeWorkspace, sourceBinding } from "../../../../shared/external-storage.ts";
 import { resolveDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
 import { assertActiveDataRoot } from "../../../infrastructure/storage/find-devkit-root.ts";
 import { FileSystem } from "../../../infrastructure/storage/operations.ts";
-import { registry } from "../../../infrastructure/storage/scope-registry.ts";
+import { registry, scopeIdentity } from "../../../infrastructure/storage/scope-registry.ts";
 import { exists } from "../../../infrastructure/storage/storage-transfer.ts";
 import { resolveSubprojectTree, type WorkspaceProject } from "../../../infrastructure/storage/workspace.ts";
 import { getRevision } from "../../../shared/revision.ts";
@@ -67,7 +61,7 @@ export async function scopes(workspace: string, confined = false): Promise<Scope
 				entry.ancestors?.map((a) => [a.id, data?.groups.find((g) => g.id === a.id)?.generation]),
 				data?.groups.find((g) => g.id === entry.id)?.generation,
 				entry.name,
-				directoryIdentity(entry.path),
+				scopeIdentity(entry.path),
 				binding,
 				entry.sourceUnavailable,
 			]),

@@ -36,7 +36,9 @@ must retain a member. Detach keeps membership reserved and restore reactivates i
 Use the repository key for relocation, detach, restore and local copies.
 In **Projects**, select **New project** for unassigned Repositories or **New organization**
 for unassigned Projects. **Rename** leaves keys and records intact. **Move** changes membership
-without moving files. Refresh and reselect after a conflicting edit. A disconnected checkout
+without moving files. Every Dashboard change to an existing workspace needs the revision
+returned when you loaded it. A missing or stale revision blocks the change. Refresh and
+reselect after a conflict. A disconnected checkout
 retains its records. Available repository counts exclude disconnected, detached and invalid
 bindings and can be zero even when a group owns records. For a detached checkout that has
 moved, run `workspace relocate` before restoring it. A detached key remains reserved.
@@ -67,7 +69,9 @@ over stdio. Each request includes `params._meta` with `io.modelcontextprotocol/p
 `io.modelcontextprotocol/clientInfo` and `io.modelcontextprotocol/clientCapabilities`.
 Use `server/discover` to inspect capabilities. Older `initialize` sessions and JSON-RPC
 batches are unsupported. Send one message per line and keep stdin open until you receive
-the responses. Close stdin to stop the server.
+the responses. Use distinct request IDs. The server admits up to 64 active requests.
+Cancellation signals the handler to stop. Its ID and slot remain reserved until it finishes.
+Close stdin to stop the server.
 
 Launch the installed executable as a local stdio server. Replace both paths
 and the scope key in this example with trusted values.
@@ -111,7 +115,9 @@ grant never includes its children. Confirm the operation with the user before
 sending `confirm: true`. Pass `scope`, `scopeRevision` from `resolve_scope` and
 `title` to `create_task`. For `edit_task` also pass `id` and the task `revision`
 from `records`. Re-read stale records before retrying. The server checks each
-request against its launch grant. Restart it to authorize new or rebound scopes.
+request against its launch grant. Invalidated owners disappear from the hierarchy and
+record resources. Write tools disappear when no valid write grant remains. Restart
+the server with the intended grants to authorize new or rebound scopes.
 Add `--allow-task-management` alongside the exact write grants to enable `manage_task`.
 Supply `scope`, `scopeRevision`, `id`, `revision`, `confirm: true` and at least one change.
 Supported fields are `status`, `priority`, `description`, `implementationPlan`, `appendNotes`,

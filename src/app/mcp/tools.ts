@@ -1,4 +1,4 @@
-import { ProtocolError } from "@modelcontextprotocol/server";
+import { ProtocolError, ResourceNotFoundError } from "@modelcontextprotocol/server";
 import { externalWorkspace, inside, scopeWorkspace } from "../../../shared/external-storage.ts";
 import { scopeMap } from "../../features/architecture/services/scope-map.ts";
 import { documentSelector } from "../../features/documents/domain/document-id.ts";
@@ -244,6 +244,7 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 	const initial = await readableScopes();
 	const key = grant === "." ? (initial[0]?.id ?? ".") : grant;
 	const authorized = subtree(initial, requireScope(initial, key));
+	const writeKeys = new Set(allowWrite);
 	const pins = new Map(authorized.map((item) => [item.id, item.revision]));
 	if (authorized.some((item) => !inside(root, item.path) && !scopeWorkspace(root)))
 		throw new Error("Launch MCP from the selected project or use external storage.");
@@ -253,26 +254,42 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 	const tools = allowWrite.length ? [...readTools, ...writes, ...(manageTasks ? [manage] : [])] : readTools;
 	async function current() {
 		const entries = await readableScopes();
-		const selected = subtree(entries, requireScope(entries, key));
+		const target = entries.find((item) => item.id === key);
+		if (!target) return [];
+		const selected = subtree(entries, target);
 		const valid = new Set(selected.filter((item) => pins.get(item.id) === item.revision).map((item) => item.id));
-		return selected.filter(
+		if (!valid.has(key)) return [];
+		const visible = selected.filter(
 			(item) =>
 				valid.has(item.id) && !item.ancestors?.some((ancestor) => pins.has(ancestor.id) && !valid.has(ancestor.id)),
 		);
+		const ids = new Set(visible.map((item) => item.id));
+		return visible.map(
+			(item): Scope => ({
+				...item,
+				children: item.children?.filter((id) => ids.has(id)),
+				parentId: ids.has(item.parentId ?? "") ? item.parentId : undefined,
+				treePath: item.treePath
+					?.split("/")
+					.filter((id) => ids.has(id))
+					.join("/"),
+				ancestors: item.ancestors?.filter((parent) => ids.has(parent.id)),
+			}),
+		);
+	}
+	function writable(item: Scope) {
+		return writeKeys.has(item.id) && !item.sourceUnavailable;
+	}
+	async function listTools() {
+		return (await current()).some(writable) ? tools : readTools;
 	}
 	function describe(item: Scope) {
 		return {
 			...describeScope(item),
-			children: item.children?.filter((id) => pins.has(id)),
-			parentId: pins.has(item.parentId ?? "") ? item.parentId : undefined,
-			treePath: item.treePath
-				?.split("/")
-				.filter((id) => pins.has(id))
-				.join("/"),
 			capabilities: {
 				read: true,
-				write: allowWrite.includes(item.id) && !item.sourceUnavailable,
-				manageTasks: manageTasks && allowWrite.includes(item.id) && !item.sourceUnavailable,
+				write: writable(item),
+				manageTasks: manageTasks && writable(item),
 			},
 		};
 	}
@@ -292,12 +309,13 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 		const scope = requireScope(entries, input.scope ?? "");
 		if (name === "resolve_scope") return describe(scope);
 		if (!descriptor?.annotations.readOnlyHint) {
-			if (!describe(scope).capabilities.write) throw new ProtocolError(-32003, "Write access denied.");
+			if (!writable(scope)) throw new ProtocolError(-32003, "Write access denied.");
 			return withScopeLocks(
 				root,
 				[scope.id],
 				async () => {
 					const target = requireScope(await current(), scope.id);
+					if (!writable(target)) throw new ProtocolError(-32003, "Write access denied.");
 					assertRevision("Scope", target.revision, input.scopeRevision);
 					signal.throwIfAborted();
 					const core = open(target);
@@ -318,6 +336,15 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 				signal,
 			);
 		}
+		return read(entries, scope, name, input, signal);
+	}
+	async function read(
+		entries: Scope[],
+		scope: Scope,
+		name: unknown,
+		input: Record<string, string>,
+		signal: AbortSignal,
+	) {
 		const all =
 			name === "get_record" || (name === "records" ? input.aggregate !== "true" : input.aggregate === "false")
 				? [scope]
@@ -368,11 +395,21 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 	}
 	async function resources() {
 		return (await current()).map((item) => ({
-			uri: "devkit://records/scope/" + (item.id === "." ? "@" : item.id),
+			uri: resourceUri(item),
 			name: item.name ?? item.id,
 			mimeType: "application/json",
 			scope: item.id,
 		}));
 	}
-	return { tools, call, resources };
+	function resourceUri(item: Scope) {
+		return "devkit://records/scope/" + (item.id === "." ? "@" : item.id);
+	}
+	async function readResource(uri: string, signal: AbortSignal) {
+		signal.throwIfAborted();
+		const entries = await current();
+		const scope = entries.find((item) => resourceUri(item) === uri);
+		if (!scope) throw new ResourceNotFoundError(uri, "Unknown resource.");
+		return read(entries, scope, "records", { scope: scope.id }, signal);
+	}
+	return { listTools, call, resources, readResource };
 }

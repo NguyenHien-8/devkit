@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import { link, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
+import { isFileLockHeld } from "../../shared/file-lock.ts";
 import { Core } from "../../src/app/devkit.ts";
+import { serveMcp } from "../../src/app/mcp/server.ts";
 import { openTools } from "../../src/app/mcp/tools.ts";
 import { scopeMap } from "../../src/features/architecture/services/scope-map.ts";
 import { taskRevision } from "../../src/features/tasks/domain/task-fields.ts";
@@ -13,6 +16,7 @@ import {
 	createGroup,
 	discoverAndRegister,
 	moveMember,
+	registerProject,
 	renameScope,
 	withScopeLocks,
 } from "../../src/features/workspaces/services/external.ts";
@@ -23,6 +27,7 @@ import {
 	type SetupInput,
 } from "../../src/features/workspaces/services/setup.ts";
 import { findDevKitContext } from "../../src/infrastructure/storage/find-devkit-root.ts";
+import { mapWorkspaceProjects } from "../../src/infrastructure/storage/workspace.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 
 let base: string;
@@ -160,6 +165,9 @@ it("pins grants and record revisions across agents, cancellation, detach and res
 	expect((await human.loadWorkingCopyTasks()).map((t) => t.title)).toEqual(["Human"]);
 	await changeRegistration(root, "a", "detach");
 	const detached = await scopes(root);
+	expect(await restricted.resources()).toEqual([]);
+	expect(await restricted.call("scopes", {}, signal)).toMatchObject({ scopes: [] });
+	await expect(restricted.call("records", { scope: "a" }, signal)).rejects.toThrow("unavailable");
 	await expect(findDevKitContext(human.fs.rootDir)).rejects.toThrow("Detached");
 	expect(() => resolveScope(detached, undefined, human.fs.rootDir)).toThrow();
 	await changeRegistration(root, "a", "restore");
@@ -219,8 +227,9 @@ it("discovers MCP over stdio and returns scoped resources, search and structured
 			request(5, "tools/call", { name: "records", arguments: { scope: "../outside" } }),
 			request(6, "tools/call", { name: "records", arguments: { scope: "front", path: a } }),
 			request(7, "resources/read", { uri: "devkit://records/scope/front" }),
+			request(8, "resources/read", { uri: "devkit://records/scope/missing" }),
 		],
-		7,
+		8,
 	);
 	expect(replies[0].result.supportedVersions).toEqual(["2026-07-28"]);
 	expect(replies[0].result.capabilities).toMatchObject({ tools: {}, resources: {} });
@@ -232,6 +241,7 @@ it("discovers MCP over stdio and returns scoped resources, search and structured
 	expect(replies[4].error.code).toBe(-32602);
 	expect(replies[5].error.code).toBe(-32602);
 	expect(JSON.parse(replies[6].result.contents[0].text).result[0].owner).toBe("front");
+	expect(replies[7].error).toMatchObject({ code: -32602, data: { uri: "devkit://records/scope/missing" } });
 });
 
 it("resolves a nested source directory for CLI writes while MCP reads a different scope", async () => {
@@ -528,4 +538,266 @@ it("refuses nested external roots and hard-linked cross-owner data", async () =>
 	await link(created.filePath, join(root, "projects/b/devkit/tasks/task-1 - Shared.md"));
 	const service = await openTools(root, ".", []);
 	await expect(service.call("records", { scope: "b" }, new AbortController().signal)).rejects.toThrow("unavailable");
+});
+
+it("keeps cancelled handlers admitted until settlement and shuts down through the SDK", async () => {
+	await createExternal(root, "Team", []);
+	const service = await openTools(root, ".", []);
+	const stdin = new PassThrough();
+	const stdout = new PassThrough();
+	const frames: { id: number; error?: { code: number } }[] = [];
+	stdout.on("data", (chunk) => frames.push(JSON.parse(chunk.toString())));
+	const send = (message: unknown) => stdin.write(JSON.stringify(message) + "\n");
+	const drain = () => new Promise<void>((resolve) => setImmediate(resolve));
+	const signals: AbortSignal[] = [];
+	const gate = Promise.withResolvers<void>();
+	service.call = async (_name, _args, signal) => {
+		signals.push(signal);
+		await gate.promise;
+		throw new Error("late failure");
+	};
+	const handle = await serveMcp(service, "1.1.0", stdin, stdout);
+	try {
+		for (let id = 1; id <= 64; id++) send(request(id, "tools/call", { name: "scopes", arguments: {} }));
+		await drain();
+		expect(signals).toHaveLength(64);
+		for (let id = 1; id <= 64; id++)
+			send({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: id } });
+		await drain();
+		expect(signals.every((signal) => signal.aborted)).toBe(true);
+		send(request(1, "tools/call", { name: "scopes" }));
+		send(request(65, "tools/call", { name: "scopes" }));
+		await drain();
+		expect(signals).toHaveLength(64);
+		expect(frames.map((f) => [f.id, f.error?.code])).toEqual([
+			[1, -32600],
+			[65, -32000],
+		]);
+		gate.resolve();
+		await drain();
+		expect(frames).toHaveLength(2);
+		send(request(1, "resources/list", { cursor: "-1" }));
+		await drain();
+		expect(frames.at(-1)?.error?.code).toBe(-32602);
+		send(request(1, "resources/templates/list"));
+		await drain();
+		expect(frames.at(-1)).toMatchObject({ id: 1, result: { resourceTemplates: [] } });
+		const last = Promise.withResolvers<void>();
+		service.call = async (_name, _args, signal) => {
+			signals.push(signal);
+			await last.promise;
+			return { scopes: [], nextOffset: undefined };
+		};
+		send(request(1, "tools/call", { name: "scopes" }));
+		await drain();
+		expect(signals).toHaveLength(65);
+		await handle.close();
+		expect(signals.at(-1)?.aborted).toBe(true);
+		last.resolve();
+		await drain();
+		expect(frames).toHaveLength(4);
+	} finally {
+		gate.resolve();
+		await handle.close();
+		stdin.destroy();
+		stdout.destroy();
+	}
+});
+
+it("projects live MCP grants into hierarchy, resources and capabilities after a child is invalidated", async () => {
+	await createExternal(
+		root,
+		"Office",
+		[
+			{ id: "a", source: a },
+			{ id: "b", source: b },
+		],
+		"Group",
+	);
+	const group = (await scopes(root)).find((s) => s.kind === "project");
+	if (!group) throw new Error("Missing group");
+	const service = await openTools(root, group.id, ["a"], true);
+	const signal = new AbortController().signal;
+	expect((await service.listTools()).some((tool) => tool.name === "manage_task")).toBe(true);
+	const original = await service.call("resolve_scope", { scope: "a" }, signal);
+	expect(original).toMatchObject({ capabilities: { write: true, manageTasks: true } });
+	await renameScope(root, "a", "Rebound");
+	expect((await service.listTools()).every((tool) => tool.annotations.readOnlyHint)).toBe(true);
+	const view = await service.call("scopes", {}, signal);
+	expect(view).toMatchObject({
+		scopes: [
+			{ id: group.id, children: ["b"] },
+			{ id: "b", parentId: group.id, capabilities: { write: false, manageTasks: false } },
+		],
+	});
+	expect(await service.call("resolve_scope", { scope: group.id }, signal)).toMatchObject({ children: ["b"] });
+	expect((await service.resources()).map((r) => r.scope)).toEqual([group.id, "b"]);
+	await expect(service.readResource("devkit://records/scope/a", signal)).rejects.toThrow("Unknown resource");
+	expect(await service.readResource("devkit://records/scope/b", signal)).toMatchObject({
+		scope: "b",
+		result: [{ owner: "b" }],
+	});
+	await expect(service.call("resolve_scope", { scope: "a" }, signal)).rejects.toThrow("unavailable");
+	await expect(
+		service.call(
+			"create_task",
+			{ scope: "a", scopeRevision: resolveScope(await scopes(root), "a").revision, title: "Denied", confirm: true },
+			signal,
+		),
+	).rejects.toThrow();
+	expect(await new Core(join(root, "projects/a")).loadWorkingCopyTasks()).toHaveLength(0);
+});
+
+it("requires explicit Dashboard revisions before every existing workspace change", async () => {
+	await createExternal(root, "Office", [{ id: "a", source: a }]);
+	const access = { storage: base, sources: base };
+	const { revision } = await managementOptions(access, root);
+	const before = async () =>
+		Promise.all(
+			[".devkit-workspace.json", "devkit/config.yml", "projects/a/devkit/config.yml"].map((file) =>
+				readFile(join(root, file), "utf8"),
+			),
+		);
+	const saved = await before();
+	const actions: SetupInput["action"][] = [
+		"register",
+		"import",
+		"relocate",
+		"detach",
+		"restore",
+		"project",
+		"organization",
+		"rename",
+		"move",
+	];
+	for (const action of actions) {
+		const input: SetupInput = {
+			mode: "open",
+			folder: "store",
+			name: "Changed",
+			action,
+			projects: [{ source: b }],
+			consent: true,
+			key: "a",
+			members: ["a"],
+			parent: ".",
+		};
+		for (const value of [undefined, " ", "invalid", "000000000000"]) {
+			await expect(configureWorkspace(access, { ...input, revision: value })).rejects.toThrow(
+				value?.length === 12 ? "changed" : "revision",
+			);
+		}
+	}
+	expect(await before()).toEqual(saved);
+	expect((await managementOptions(access, root)).revision).toBe(revision);
+	expect(await readdir(join(root, "projects"))).toEqual(["a"]);
+});
+
+it("rechecks the displayed workspace after an owner edit while detach waits", async () => {
+	await createExternal(root, "Office", [{ id: "a", source: a }]);
+	const access = { storage: base, sources: base };
+	const { revision } = await managementOptions(access, root);
+	const ready = Promise.withResolvers<void>();
+	const edit = Promise.withResolvers<void>();
+	const held = withScopeLocks(root, ["a"], async () => {
+		ready.resolve();
+		await edit.promise;
+		const core = new Core(join(root, "projects/a"));
+		const config = await core.fs.loadConfig();
+		if (!config) throw new Error("Missing config");
+		await core.fs.saveConfig({ ...config, projectName: "Concurrent" });
+	});
+	await ready.promise;
+	const file = join(root, "devkit/config.yml");
+	const original = await readFile(file, "utf8");
+	const operation = configureWorkspace(access, {
+		mode: "open",
+		folder: "store",
+		name: "",
+		projects: [],
+		action: "detach",
+		key: "a",
+		consent: true,
+		revision,
+	});
+	try {
+		// Wait until detach holds the root lock and must wait for owner a.
+		const deadline = performance.now() + 3000;
+		while (!(await isFileLockHeld(join(root, ".scope-..lock")))) {
+			if (performance.now() > deadline) throw new Error("Detach did not acquire the root lock.");
+			await new Promise<void>((resolve) => setImmediate(resolve));
+		}
+	} finally {
+		edit.resolve();
+		await held;
+	}
+	await expect(operation).rejects.toThrow("changed");
+	expect(await readFile(file, "utf8")).toBe(original);
+	expect((await managementOptions(access, root)).members[0]?.name).toBe("Concurrent");
+});
+
+it("does not authorize replacement record directories under unchanged owner names", async () => {
+	await createExternal(root, "Team", [
+		{ id: "a", name: "Same", source: a },
+		{ id: "b", name: "Same", source: b },
+	]);
+	const access = { storage: base, sources: base };
+	const { revision } = await managementOptions(access, root);
+	const service = await openTools(root, ".", ["a"]);
+	const signal = new AbortController().signal;
+	const first = join(root, "projects/a/devkit");
+	const second = join(root, "projects/b/devkit");
+	await rename(first, join(base, "swap"));
+	await rename(second, first);
+	await rename(join(base, "swap"), second);
+	const before = await readFile(join(first, "config.yml"), "utf8");
+	await expect(service.call("records", { scope: "a" }, signal)).rejects.toThrow("unavailable");
+	await expect(
+		configureWorkspace(access, {
+			mode: "open",
+			folder: "store",
+			name: "Changed",
+			action: "rename",
+			key: "a",
+			revision,
+			consent: true,
+			projects: [],
+		}),
+	).rejects.toThrow("changed");
+	expect(await readFile(join(first, "config.yml"), "utf8")).toBe(before);
+});
+
+it("refuses a checkout replaced during registration before publishing the binding", async () => {
+	await createExternal(root, "Team", []);
+	const before = await readFile(join(root, "devkit/config.yml"), "utf8");
+	await expect(
+		registerProject(root, { id: "a", source: a }, async () => {
+			await rename(a, join(base, "prior"));
+			await rename(b, a);
+		}),
+	).rejects.toThrow("changed");
+	expect(await readdir(join(root, "projects"))).toEqual([]);
+	expect(await readFile(join(root, "devkit/config.yml"), "utf8")).toBe(before);
+});
+
+it("keeps failed aggregate reads pending until the started owners settle", async () => {
+	const release = Promise.withResolvers<void>();
+	const ready = Promise.withResolvers<void>();
+	let settled = false;
+	const result = mapWorkspaceProjects([0, 1], async (id) => {
+		if (id === 0) throw new Error("owner failed");
+		ready.resolve();
+		await release.promise;
+	}).catch((error: Error) => {
+		settled = true;
+		return error.message;
+	});
+	await ready.promise;
+	await new Promise<void>((resolve) => setImmediate(resolve));
+	try {
+		expect(settled).toBe(false);
+	} finally {
+		release.resolve();
+	}
+	expect(await result).toBe("owner failed");
 });

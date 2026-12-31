@@ -286,7 +286,12 @@ export function mapWorkspaceProjects<T, R>(projects: readonly T[], read: (projec
 	return withRepositoryReads(async () => {
 		const results: R[] = [];
 		for (let first = 0; first < projects.length; first += 4) {
-			results.push(...(await Promise.all(projects.slice(first, first + 4).map((project) => read(project)))));
+			// A failed owner must not release the caller's admission slot while siblings still read.
+			const batch = await Promise.allSettled(projects.slice(first, first + 4).map(async (project) => read(project)));
+			for (const result of batch) {
+				if (result.status === "rejected") throw result.reason;
+				results.push(result.value);
+			}
 		}
 		return results;
 	});

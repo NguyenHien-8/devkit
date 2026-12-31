@@ -63,7 +63,9 @@ Do not paste raw streams, JUnit or LCOV into Task Notes.
 - [Registry operations](../../src/features/workspaces/services/external.ts) acquire the workspace marker lock before
   [ordered owner locks](../../src/infrastructure/storage/scope-registry.ts). Record edits start with the owner
   locks and revalidate the pinned binding before the record operation. Never acquire the registry lock
-  inside an owner lock. The [Dashboard](../../src/features/workspaces/services/setup.ts) rechecks the displayed revision under the marker lock.
+  inside an owner lock. The [Dashboard](../../src/features/workspaces/services/setup.ts) takes all owners covered by the
+  displayed revision in that order, including detached owners. Recheck access, physical identity and the
+  client revision inside those locks before mutation.
 - [Project storage](../../src/app/project-storage.ts): use the [root definitions](DEVELOPMENT.md#local-storage).
   External data persists across source branch changes. Use the checkout for source revision
   evidence without committing external records there. Inspect [locks](../../src/infrastructure/storage/record-locks.ts)
@@ -74,6 +76,8 @@ Do not paste raw streams, JUnit or LCOV into Task Notes.
 - [MCP server](../../src/app/mcp/server.ts) and [tools](../../src/app/mcp/tools.ts):
   use the official server SDK for stdio and discovery. Follow the [launch and write contract](../guides/EXTERNAL-STORAGE.md#local-mcp).
   Exercise the [grant and protocol fixtures](../../tests/integration/project-core.test.ts) for changes here.
+  Hold each request ID and admission slot through handler settlement, including started sibling reads.
+  Derive hierarchy, resources and write capabilities from the same live subset of launch grants.
   Reserve stdout for protocol frames. Keep diagnostics on stderr.
 - Translate expected failures at the owning adapter. Keep structured output parseable and
   existing errors distinguishable. Explain what failed and a safe next action. After cancellation

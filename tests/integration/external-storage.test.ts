@@ -16,7 +16,7 @@ import {
 	restoreLocal,
 	setupProject,
 } from "../../src/features/workspaces/services/external.ts";
-import { configureWorkspace } from "../../src/features/workspaces/services/setup.ts";
+import { configureWorkspace, managementOptions } from "../../src/features/workspaces/services/setup.ts";
 import { selectWorkspaceProject } from "../../src/features/workspaces/services/workspace.ts";
 import { loadWorkspaceOverviewViewModel } from "../../src/features/workspaces/tui/superproject-overview-model.ts";
 import { copyVerified } from "../../src/infrastructure/storage/storage-transfer.ts";
@@ -338,9 +338,18 @@ it("manages an existing workspace with selected checkouts and explicit detach co
 	await createExternal(root, "Team", [{ source: a, id: "one" }]);
 	const input = { mode: "open", folder: "vault", name: "", projects: [{ source: b }], consent: false } as const;
 	const open = { ...input, projects: [...input.projects] };
-	await configureWorkspace(access, { ...open, action: "register" });
+	await configureWorkspace(access, {
+		...open,
+		action: "register",
+		revision: (await managementOptions(access, root)).revision,
+	});
 	expect(await readWorkspaceProjects(root)).toHaveLength(2);
-	const detach = { ...open, action: "detach" as const, key: "one" };
+	const detach = {
+		...open,
+		revision: (await managementOptions(access, root)).revision,
+		action: "detach" as const,
+		key: "one",
+	};
 	await expect(configureWorkspace(access, detach)).rejects.toThrow("Confirm");
 	await configureWorkspace(access, { ...detach, consent: true });
 	expect(await readWorkspaceProjects(root)).toHaveLength(1);
@@ -363,17 +372,20 @@ it("manages empty workspaces, imports and switches the live browser without reus
 	try {
 		const origin = "http://127.0.0.1:" + server.getPort();
 		const headers = { "X-DevKit-Setup": "1", "Content-Type": "application/json", origin, "X-DevKit-Session": "" };
+		let revision: string | undefined;
 		const state = async () => {
 			const response = await fetch(origin + "/api/management", { headers: { "X-DevKit-Setup": "1" } });
 			expect(response.status).toBe(200);
 			headers["X-DevKit-Session"] = response.headers.get("X-DevKit-Session") ?? "";
-			return response.json();
+			const result = await response.json();
+			revision = result.revision;
+			return result;
 		};
 		const post = (data: object) =>
 			fetch(origin + "/api/management", {
 				headers,
 				method: "POST",
-				body: JSON.stringify({ mode: "open", folder: "vault", projects: [], ...data }),
+				body: JSON.stringify({ mode: "open", folder: "vault", projects: [], revision, ...data }),
 			});
 		expect((await fetch(origin + "/api/management")).status).toBe(403);
 		expect((await state()).repositories).toBeUndefined();
@@ -381,6 +393,10 @@ it("manages empty workspaces, imports and switches the live browser without reus
 		const create = { mode: "create", name: "Team" };
 		const responses = await Promise.all([post(create), post(create)]);
 		expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+		expect((await state()).members).toEqual([]);
+		expect(
+			(await post({ action: "import", consent: true, revision: undefined, projects: [{ source: a }] })).status,
+		).toBe(400);
 		expect((await state()).members).toEqual([]);
 		expect((await post({ action: "import", projects: [{ source: a }] })).status).toBe(400);
 		expect((await post({ action: "import", consent: true, projects: [{ source: a }] })).status).toBe(200);

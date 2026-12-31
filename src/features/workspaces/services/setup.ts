@@ -3,7 +3,6 @@ import { basename, dirname, join, resolve } from "node:path";
 import {
 	assertOutsideGit,
 	directory,
-	directoryIdentity,
 	externalWorkspace,
 	inside,
 	sourceBinding,
@@ -11,7 +10,7 @@ import {
 } from "../../../../shared/external-storage.ts";
 import { resolveDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
 import { FileSystem } from "../../../infrastructure/storage/operations.ts";
-import { registry } from "../../../infrastructure/storage/scope-registry.ts";
+import { registry, scopeIdentity } from "../../../infrastructure/storage/scope-registry.ts";
 import { exists } from "../../../infrastructure/storage/storage-transfer.ts";
 import { readWorkspaceProjects, type WorkspaceProject } from "../../../infrastructure/storage/workspace.ts";
 import { assertRevision, getRevision } from "../../../shared/revision.ts";
@@ -101,10 +100,11 @@ async function detachedProjects(root: string, members: WorkspaceProject[]) {
 	return detached;
 }
 
-function managementRevision(root: string, members: WorkspaceProject[], detached: WorkspaceProject[]) {
+function managementRevision(root: string, name: string, members: WorkspaceProject[], detached: WorkspaceProject[]) {
 	return getRevision(
 		JSON.stringify([
-			directoryIdentity(root),
+			scopeIdentity(root),
+			name,
 			registry(root),
 			...[...members, ...detached].map((m) => [
 				m.id,
@@ -112,7 +112,7 @@ function managementRevision(root: string, members: WorkspaceProject[], detached:
 				m.error,
 				m.sourceUnavailable,
 				members.includes(m),
-				m.error ? null : directoryIdentity(m.path),
+				m.error ? null : scopeIdentity(m.path),
 				m.kind === "repository" && !m.error ? sourceBinding(m.path) : null,
 			]),
 		]),
@@ -159,9 +159,9 @@ export async function managementOptions(access: SetupAccess, root?: string) {
 			name = config?.projectName;
 			workspace = external || !!config?.projects?.length;
 			if (workspace) members = await authorizedProjects(access, root);
-			if (external) {
+			if (external && config) {
 				detached = await detachedProjects(root, members);
-				revision = managementRevision(root, members, detached);
+				revision = managementRevision(root, config.projectName, members, detached);
 			}
 		}
 	} catch (error) {
@@ -214,17 +214,26 @@ export async function configureWorkspace(access: SetupAccess, input: SetupInput)
 		throw new Error("Choose a storage mode.");
 	if (input.mode === "open") {
 		const root = workspacePath(storage, input.folder);
-		const members = await authorizedProjects(access, root);
-		if (input.action) {
-			if (input.revision !== undefined && (typeof input.revision !== "string" || !input.revision))
-				throw new Error("Invalid workspace revision.");
-			const expected = input.revision ?? managementRevision(root, members, await detachedProjects(root, members));
-			const guard = async () => {
-				const current = await authorizedProjects(access, root);
-				assertRevision("Workspace", managementRevision(root, current, await detachedProjects(root, current)), expected);
-			};
-			await manageProject(root, input, access, members, guard);
+		if (!input.action) {
+			await authorizedProjects(access, root);
+			return root;
 		}
+		const expected = input.revision;
+		if (typeof expected !== "string" || !/^[a-f0-9]{12}$/.test(expected))
+			throw new Error("Invalid workspace revision. Refresh the workspace.");
+		const members = await authorizedProjects(access, root);
+		const guard = async () => {
+			if (workspacePath(directory(access.storage), input.folder) !== root) throw new Error("Workspace changed.");
+			const config = await new FileSystem(root).loadConfig({ useCache: false });
+			if (!config) throw new Error("Missing workspace configuration.");
+			const current = await authorizedProjects(access, root);
+			assertRevision(
+				"Workspace",
+				managementRevision(root, config.projectName, current, await detachedProjects(root, current)),
+				expected,
+			);
+		};
+		await manageProject(root, input, access, members, guard);
 		return root;
 	}
 	if (!Array.isArray(input.projects)) throw new Error("Select a repository.");
@@ -289,8 +298,7 @@ async function manageProject(
 	const { action, key } = input;
 	const selected = entries.find((m) => m.id === key);
 	if (action === "project" || action === "organization" || action === "rename" || action === "move") {
-		if (input.consent !== true || typeof input.revision !== "string" || !input.revision)
-			throw new Error("Confirm the current workspace revision.");
+		if (input.consent !== true) throw new Error("Confirm the current workspace revision.");
 		if (action === "project" || action === "organization") {
 			if (!Array.isArray(input.members) || typeof input.name !== "string")
 				throw new Error("Select members and enter a name.");
@@ -316,9 +324,13 @@ async function manageProject(
 	const choice = input.projects?.[0];
 	if (!choice || input.projects.length !== 1) throw new Error("Choose one checkout.");
 	const project = selectedProject(access, choice);
-	if (action === "register") return registerProject(root, project, guard);
+	const verifySource = async () => {
+		await guard();
+		checkSource(access, project.source);
+	};
+	if (action === "register") return registerProject(root, project, verifySource);
 	if (action === "import" && input.consent === true)
-		return registerProject(root, { source: project.source, importLocal: true }, guard);
-	if (action === "relocate" && key) return changeRegistration(root, key, action, project.source, guard);
+		return registerProject(root, { source: project.source, importLocal: true }, verifySource);
+	if (action === "relocate" && key) return changeRegistration(root, key, action, project.source, verifySource);
 	throw new Error("Confirm the selected project change.");
 }

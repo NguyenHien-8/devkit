@@ -100,23 +100,42 @@ export async function setupProject(data: string, selection: Selection, filesyste
 	}
 }
 
-async function prepare(root: string, selection: Selection) {
+function checkoutPin(path: string) {
+	const source = directory(path);
+	return { source, identity: directoryIdentity(source), gitIdentity: checkoutIdentity(source) };
+}
+function assertCheckout(pin: { source: string; identity: string; gitIdentity?: string }) {
+	if (
+		directoryIdentity(pin.source) !== pin.identity ||
+		(pin.gitIdentity && checkoutIdentity(pin.source) !== pin.gitIdentity)
+	)
+		throw new Error("Selected checkout changed.");
+}
+
+async function prepare(root: string, selection: Selection, approved?: ReturnType<typeof checkoutPin>) {
 	const source = await repository(selection.source);
+	if (approved) {
+		if (source !== approved.source) throw new Error("Selected checkout changed.");
+		assertCheckout(approved);
+	}
 	if (inside(root, source) || inside(source, root)) throw new Error("Keep storage and checkouts separate.");
 	const id = selection.id ?? "p-" + randomUUID();
 	if (!/^[a-z][a-z0-9-]{0,62}$/.test(id) || ["root", "con", "prn", "aux", "nul", "workspace"].includes(id))
 		throw new Error("Use a unique lowercase project key starting with a letter.");
 	return {
 		id,
-		source,
-		identity: directoryIdentity(source),
-		gitIdentity: checkoutIdentity(source),
+		...(approved ?? checkoutPin(source)),
 		generation: randomUUID(),
 		version: 1,
 	};
 }
 
-async function register(root: string, choices: Selection[], discovery = false) {
+async function register(
+	root: string,
+	choices: Selection[],
+	discovery = false,
+	approved?: ReturnType<typeof checkoutPin>,
+) {
 	const parent = directory(join(root, "projects"));
 	const fs = new FileSystem(root);
 	const config = await fs.loadConfig();
@@ -136,7 +155,7 @@ async function register(root: string, choices: Selection[], discovery = false) {
 	const pending = [];
 	const ids: string[] = [];
 	for (const choice of choices) {
-		const binding = await prepare(root, choice);
+		const binding = await prepare(root, choice, approved);
 		const { id, identity, source } = binding;
 		const data = join(parent, id);
 		const known = sources.get(source);
@@ -172,6 +191,7 @@ async function register(root: string, choices: Selection[], discovery = false) {
 		if (choice.importLocal) {
 			if (choice.name || choice.prefix || choice.architecture)
 				throw new Error("Import retains existing settings. Omit name, prefix and architecture overrides.");
+			assertCheckout(binding);
 			await copyVerified(source, stage);
 			const migrated = new FileSystem(stage);
 			const previous = await migrated.loadConfig();
@@ -188,12 +208,8 @@ async function register(root: string, choices: Selection[], discovery = false) {
 	try {
 		for (const item of pending) {
 			const { stage, data, binding } = item;
-			if (
-				directoryIdentity(binding.source) !== binding.identity ||
-				checkoutIdentity(binding.source) !== binding.gitIdentity ||
-				exists(data)
-			)
-				throw new Error("Checkout or destination changed.");
+			assertCheckout(binding);
+			if (exists(data)) throw new Error("Checkout or destination changed.");
 			assertActiveLocksHeld();
 			await rename(stage, data);
 			published.push(item);
@@ -250,14 +266,24 @@ export async function editWorkspace<T>(root: string, action: () => Promise<T>, g
 	const marker = join(root, workspaceMarker);
 	return withFileLock(`${marker}.lock`, { requireTarget: marker, retries: 100 }, async () => {
 		if (directoryIdentity(root) !== identity || !externalWorkspace(root)) throw new Error("Workspace changed.");
-		await readWorkspaceProjects(root);
-		await guard?.();
-		return action();
+		const entries = await readWorkspaceProjects(root);
+		if (!guard) return action();
+		// The Dashboard revision covers all displayed owners, including detached
+		// repositories. Take the complete ordered set before rechecking it.
+		const stored = (await readdir(directory(join(root, "projects")))).filter((id) => /^[a-z][a-z0-9-]*$/.test(id));
+		return withScopeLocks(root, [".", ...entries.map((entry) => entry.id), ...stored], async () => {
+			assertActiveLocksHeld();
+			if (directoryIdentity(root) !== identity || !externalWorkspace(root)) throw new Error("Workspace changed.");
+			await guard();
+			assertActiveLocksHeld();
+			return action();
+		});
 	});
 }
 
 export function registerProject(root: string, selection: Selection, guard?: Guard) {
-	return editWorkspace(root, () => register(root, [selection]), guard);
+	const approved = guard ? checkoutPin(selection.source) : undefined;
+	return editWorkspace(root, () => register(root, [selection], false, approved), guard);
 }
 
 export function changeRegistration(
@@ -267,6 +293,7 @@ export function changeRegistration(
 	path?: string,
 	guard?: Guard,
 ) {
+	const approved = guard && action === "relocate" && path ? checkoutPin(path) : undefined;
 	return editWorkspace(
 		root,
 		() =>
@@ -284,7 +311,7 @@ export function changeRegistration(
 				const key = "./projects/" + id;
 				if (action === "relocate") {
 					if (!path) throw new Error("Choose the new checkout path.");
-					const next = await prepare(root, { id, source: path });
+					const next = await prepare(root, { id, source: path }, approved);
 					if (
 						next.source === binding.source &&
 						next.identity === binding.identity &&
@@ -297,6 +324,7 @@ export function changeRegistration(
 						if (saved?.identity === next.identity || saved?.source === next.source)
 							throw new Error("Checkout already registered.");
 					}
+					assertCheckout(next);
 					await atomicFile(join(data, sourceMarker), JSON.stringify(next, null, 2));
 					return;
 				}
@@ -317,6 +345,7 @@ export function changeRegistration(
 						)
 							throw new Error("Checkout already registered.");
 					}
+					assertCheckout(binding);
 					await atomicFile(
 						join(data, sourceMarker),
 						JSON.stringify(
