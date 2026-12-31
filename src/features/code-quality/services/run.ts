@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import type { Core } from "../../../app/devkit.ts";
 import { coverageReport, type LineMap, mergeLines } from "../domain/coverage.ts";
+import { validateJUnit } from "../domain/junit.ts";
 import { type Check, normalize, type Output } from "../domain/reports.ts";
 import { defaultOutputBytes, execute, type OutputBudget } from "./execute.ts";
 import { type Invocation, testPlan } from "./profiles.ts";
@@ -85,6 +86,81 @@ async function readReport(path: string, budget: OutputBudget) {
 	}
 }
 
+// Keep each stage independent: a bad artifact cannot erase native output or terminal totals.
+export async function collectResult(
+	check: Check,
+	raw: Output,
+	root: string,
+	files: string[],
+	folder: string | undefined,
+	coverage: boolean,
+	budget: OutputBudget,
+) {
+	const lines: LineMap = new Map();
+	const errors: string[] = [];
+	let terminal: ReturnType<typeof normalize> = { findings: [], summary: {} };
+	try {
+		terminal = normalize(check, raw);
+	} catch {
+		errors.push("Invalid or incomplete tool output.");
+	}
+	async function read(name: string) {
+		if (!folder || budget.exceeded) {
+			errors.push("Missing " + name + ".");
+			return;
+		}
+		try {
+			const text = await readReport(join(folder, name), budget);
+			if (text !== undefined) return text;
+		} catch {
+			// Keep I/O and decoding failures local to this artifact.
+		}
+		errors.push(budget.exceeded ? name + " exceeds output limit." : "Cannot read " + name + " as UTF-8.");
+	}
+	let lcov: string | undefined;
+	let evidence: ReturnType<typeof coverageReport> | undefined;
+	if (check === "test") {
+		raw.junit = await read("junit.xml");
+		if (raw.junit !== undefined && terminal.fileCount !== undefined) {
+			try {
+				validateJUnit(raw.junit, root, files, terminal.summary, terminal.fileCount);
+			} catch {
+				errors.push("Invalid or inconsistent JUnit report.");
+			}
+		}
+		if (coverage) {
+			lcov = await read("lcov.info");
+			if (lcov !== undefined) {
+				try {
+					evidence = coverageReport(lcov, root, lines);
+				} catch {
+					errors.push("Invalid LCOV report.");
+				}
+			}
+		}
+	}
+	if (budget.exceeded) {
+		raw.incomplete = true;
+		raw.limitExceeded = true;
+	}
+	const { findings, summary } = terminal;
+	const failed = Boolean(raw.exitCode || summary.errors || summary.failed);
+	const status: "invalid-report" | "failed" | "passed" =
+		errors.length || raw.incomplete ? "invalid-report" : failed ? "failed" : "passed";
+	if (errors.length) raw.reportErrors = errors;
+	return {
+		lines,
+		result: {
+			raw,
+			findings,
+			summary,
+			status,
+			coverage: evidence,
+			invalidLcov: evidence ? undefined : lcov,
+		},
+	};
+}
+
 async function invoke(
 	root: string,
 	bin: string,
@@ -103,44 +179,17 @@ async function invoke(
 			if (coverage) args.push("--coverage-reporter=lcov", "--coverage-dir=" + folder);
 		}
 		const raw = await execute(root, args, signal, pass.env, budget);
-		const output = { name: pass.name, raw, durationMs: Math.round(performance.now() - started) };
-		let lcov: string | undefined;
-		if (folder && !signal.aborted && !budget.exceeded) {
-			raw.junit = await readReport(join(folder, "junit.xml"), budget);
-			if (coverage && !budget.exceeded) lcov = await readReport(join(folder, "lcov.info"), budget);
-			if (budget.exceeded) {
-				raw.incomplete = true;
-				raw.limitExceeded = true;
-			}
-		}
-		const lines: LineMap = new Map();
-		let report: ReturnType<typeof normalize> = { findings: [], summary: {} };
-		try {
-			report = normalize(check, raw, { root, files: pass.args.filter((arg) => arg.startsWith("./")) });
-			const evidence = coverage ? coverageReport(lcov ?? "", root, lines) : undefined;
-			const failed = Boolean(raw.exitCode || report.summary.errors || report.summary.failed);
-			return {
-				lines,
-				result: {
-					...output,
-					...report,
-					coverage: evidence,
-					invalidLcov: undefined,
-					status: failed ? ("failed" as const) : ("passed" as const),
-				},
-			};
-		} catch {
-			return {
-				lines,
-				result: {
-					...output,
-					status: "invalid-report" as const,
-					coverage: undefined,
-					invalidLcov: lcov,
-					...report,
-				},
-			};
-		}
+		const durationMs = Math.round(performance.now() - started);
+		const { lines, result } = await collectResult(
+			check,
+			raw,
+			root,
+			pass.args.filter((arg) => arg.startsWith("./")),
+			signal.aborted ? undefined : folder,
+			coverage,
+			budget,
+		);
+		return { lines, result: { name: pass.name, durationMs, ...result } };
 	} finally {
 		if (folder) await rm(folder, { recursive: true, force: true });
 	}
@@ -200,10 +249,12 @@ async function checkProject(
 		let issue: string | undefined;
 		if (status !== "passed") issue = status;
 		else if (!before?.head) issue = "unversioned";
+		else if (before.submodules) issue = "unverified-submodules";
 		else if (runs.some((r) => r.result.coverage?.excluded.length)) issue = "unresolved-source";
 		const aggregate = profile && coverage && !issue ? mergeLines(runs.map((r) => r.lines)) : undefined;
 		if (profile && coverage && !issue && !aggregate) issue = "incompatible-coverage";
 		const limitations = [...(observed?.limitations ?? [])];
+		if (before?.submodules) limitations.push("unverified-submodules");
 		if (before?.ignored) limitations.push("ignored-paths");
 		const evidence = {
 			verified: !issue,

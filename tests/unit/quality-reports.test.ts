@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import { coverageReport, mergeLines } from "../../src/features/code-quality/domain/coverage.ts";
+import { validateJUnit } from "../../src/features/code-quality/domain/junit.ts";
 import { normalize } from "../../src/features/code-quality/domain/reports.ts";
 
 it("rejects malformed, truncated and inconsistent reports", () => {
@@ -54,7 +55,7 @@ it("keeps test output separate from Bun totals and failures", () => {
 		stderr: "(fail) logged\n 1 pass\n 1 skip\n 2 todo\n 0 fail\nRan 4 tests across 1 file. [1s]\n",
 		exitCode: 0,
 	});
-	expect(report).toEqual({ findings: [], summary: { passed: 1, skipped: 1, todo: 2, failed: 0 } });
+	expect(report).toEqual({ findings: [], summary: { passed: 1, skipped: 1, todo: 2, failed: 0 }, fileCount: 1 });
 });
 
 it("rejects invalid diagnostic paths, ranges and positions", () => {
@@ -123,24 +124,18 @@ it("binds Bun JUnit to the selected files, testcase outcomes and terminal totals
 	const junit = `<testsuites ${counts}><testsuite file="case.test.ts" ${counts}>
  <testcase file="case.test.ts" name="ok"/><testcase file="case.test.ts" name="platform"><skipped/></testcase>
  </testsuite></testsuites>`;
-	const report = (xml: string) =>
-		normalize(
-			"test",
-			{ exitCode: 0, stdout: "", stderr, junit: xml },
-			{ root: process.cwd(), files: ["./case.test.ts"] },
-		);
+	const report = (xml: string, files = ["./case.test.ts"]) => {
+		const { summary, fileCount } = normalize("test", {
+			stdout: "",
+			stderr: stderr.replace("1 file.", files.length + " file."),
+			exitCode: 0,
+		});
+		validateJUnit(xml, process.cwd(), files, summary, fileCount ?? 0);
+		return { summary };
+	};
 	const emptyFile = '<testsuite file="empty.test.ts" tests="0" failures="0" skipped="0"/>';
 	expect(() =>
-		normalize(
-			"test",
-			{
-				exitCode: 0,
-				stdout: "",
-				stderr: stderr.replace("1 file.", "2 files."),
-				junit: junit.replace("</testsuites>", emptyFile + "</testsuites>"),
-			},
-			{ root: process.cwd(), files: ["case.test.ts", "empty.test.ts"] },
-		),
+		report(junit.replace("</testsuites>", emptyFile + "</testsuites>"), ["case.test.ts", "empty.test.ts"]),
 	).toThrow();
 	expect(report(junit).summary).toEqual({ passed: 1, skipped: 1, todo: 0, failed: 0 });
 	for (const malformed of [
@@ -154,4 +149,44 @@ it("binds Bun JUnit to the selected files, testcase outcomes and terminal totals
 	]) {
 		expect(() => report(malformed)).toThrow();
 	}
+});
+
+it("accepts native GitHub Actions metadata only at the file suite boundary", async () => {
+	// One file suite from CI run 52966206639, with the root counters reduced to match.
+	const xml = await Bun.file(new URL("../fixtures/bun-github-actions.xml", import.meta.url)).text();
+	const file = "engines/groma/plugins/tests/scanner-upgrades.test.ts";
+	const parse = (junit: string) =>
+		validateJUnit(junit, process.cwd(), [file], { passed: 1, failed: 0, skipped: 0, todo: 0 }, 1);
+	expect(() => parse(xml)).not.toThrow();
+	const block = xml.match(/<properties>[\s\S]*?<\/properties>/)?.[0] ?? "";
+	expect(block).toContain('name="commit"');
+	for (const invalid of [
+		xml.replace(block, block + block),
+		xml.replace(block, `<testsuite file="${file}" tests="0" failures="0" skipped="0"/>${block}`),
+		xml.replace(block, "").replace("<testsuite ", block + "<testsuite "),
+		xml.replace(block, "").replace("</testsuite>", block + "</testsuite>"),
+		xml.replace('name="commit"', 'name="ci"'),
+		xml.replace('name="ci"', 'name="unknown"'),
+		xml.replace("value=", "other="),
+		xml.replace("<properties>", "<properties><testcase/>"),
+		xml.replace("/>", ">payload</property>"),
+		xml.replace('failures="0"', 'failures="1"'),
+		xml.replaceAll(file, "other.test.ts"),
+	])
+		expect(() => parse(invalid)).toThrow();
+});
+
+it("rejects conflicting GitHub Actions metadata across files", () => {
+	const suite = (file: string, commit: string) =>
+		`<testsuite file="${file}" tests="1" failures="0" skipped="0"><properties><property name="commit" value="${commit}"/></properties><testcase file="${file}" name="test"/></testsuite>`;
+	const check = (commit: string) =>
+		validateJUnit(
+			`<testsuites tests="2" failures="0" skipped="0">${suite("a.ts", "first")}${suite("b.ts", commit)}</testsuites>`,
+			process.cwd(),
+			["a.ts", "b.ts"],
+			{ passed: 2, failed: 0, skipped: 0, todo: 0 },
+			2,
+		);
+	expect(() => check("first")).not.toThrow();
+	expect(() => check("second")).toThrow();
 });

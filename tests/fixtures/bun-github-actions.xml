@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="1" assertions="11" failures="0" skipped="0" time="64.637929197">
+  <testsuite name="engines/groma/plugins/tests/scanner-upgrades.test.ts" file="engines/groma/plugins/tests/scanner-upgrades.test.ts" tests="1" assertions="11" failures="0" skipped="0" time="1.496250081" hostname="runnervmtxfie" timestamp="2026-12-31T12:40:15.688Z">
+    <properties>
+      <property name="ci" value="https://github.com/NguyenHien-8/devkit/actions/runs/52966206639" />
+      <property name="commit" value="dc7b7b7e6976563a9ba824654ef5e634e6333711" />
+    </properties>
+    <testcase name="upgrade checks preserve scan health and offer only a newer compatible version for the checked source" classname="" time="1.47092" file="engines/groma/plugins/tests/scanner-upgrades.test.ts" line="7" assertions="11" />
+  </testsuite>
+</testsuites>

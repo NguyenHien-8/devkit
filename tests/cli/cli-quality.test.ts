@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
 import { execute } from "../../src/features/code-quality/services/execute.ts";
-import { runQuality } from "../../src/features/code-quality/services/run.ts";
+import { collectResult, runQuality } from "../../src/features/code-quality/services/run.ts";
 import { inputs, revision } from "../../src/features/code-quality/services/scope.ts";
 import { windowsJob } from "../../src/features/code-quality/services/windows-job.ts";
 import { createExternal } from "../../src/features/workspaces/services/external.ts";
@@ -392,4 +392,87 @@ it("keeps passing execution distinct from reusable evidence with an opaque insta
 		evidence: { reusable: false, reason: "unverified-inputs" },
 	});
 	expect(report.evidence.limitations).toContain("installed-dependencies");
+});
+
+it("denies reuse and detects changes hidden by submodule ignore=all", async () => {
+	const child = join(root, "vendor lib");
+	await mkdir(child);
+	await $`git init -q`.cwd(child).quiet();
+	await Bun.write(join(child, "lib.ts"), "export const n = 1;");
+	await $`git add lib.ts`.cwd(child).quiet();
+	await $`git -c commit.gpgsign=false commit -qm lib`.cwd(child).quiet();
+	await $`git init -q`.cwd(root).quiet();
+	await $`git submodule add --name dep ./source ${"vendor lib"}`.cwd(root).quiet();
+	await $`git config submodule.dep.ignore all`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	const clean = (await run("--file", testFile)).json();
+	expect(clean).toMatchObject({
+		status: "passed",
+		revision: { dirty: false },
+		evidence: { verified: false, reusable: false, reason: "unverified-submodules" },
+	});
+	expect(clean.evidence.limitations).toContain("unverified-submodules");
+	await Bun.write(join(child, "lib.ts"), "export const n = 2;");
+	expect((await $`git status --porcelain`.cwd(root).quiet()).text()).toBe("");
+	const edited = (await run("--file", testFile)).json();
+	expect(edited).toMatchObject({
+		status: "passed",
+		revision: { dirty: true },
+		evidence: { verified: false, reusable: false, reason: "unverified-submodules" },
+	});
+	expect(edited.revision.changes).not.toBe(clean.revision.changes);
+	expect(edited.evidence.limitations).toContain("unverified-submodules");
+});
+
+it("keeps terminal failures and native streams when either artifact is malformed or missing", async () => {
+	const junit =
+		'<testsuites tests="1" failures="1" skipped="0"><testsuite file="math.test.ts" tests="1" failures="1" skipped="0"><testcase name="sum" file="math.test.ts"><failure/></testcase></testsuite></testsuites>';
+	const lcov = "SF:math.ts\nDA:1,1\nLF:1\nLH:1\nend_of_record\n";
+	const badBytes = new Uint8Array([0xc3, 0x28]);
+	const output = {
+		exitCode: 1,
+		stdout: "from test",
+		stderr: "(fail) sum\n0 pass\n1 fail\nRan 1 test across 1 file. [1s]",
+	};
+	const collect = async () =>
+		(await collectResult("test", { ...output }, root, [testFile], base, true, { remaining: 4096 })).result;
+	const invalid = async () => {
+		const result = await collect();
+		expect(result).toMatchObject({
+			status: "invalid-report",
+			raw: output,
+			summary: { failed: 1 },
+			findings: [{ severity: "error", message: "sum" }],
+		});
+		expect(result.raw.reportErrors?.length).toBeGreaterThan(0);
+		return result;
+	};
+	await Bun.write(join(base, "lcov.info"), lcov);
+	expect((await invalid()).coverage?.lcov).toBe(lcov);
+	const zeroExit = await collectResult(
+		"test",
+		{ exitCode: 0, stdout: "ok", stderr: "1 pass\n0 fail\nRan 1 test across 1 file. [1s]" },
+		root,
+		[testFile],
+		base,
+		false,
+		{ remaining: 4096 },
+	);
+	expect(zeroExit.result).toMatchObject({
+		status: "invalid-report",
+		summary: { passed: 1 },
+		raw: { stdout: "ok", exitCode: 0 },
+	});
+	await Bun.write(join(base, "junit.xml"), badBytes);
+	expect((await invalid()).coverage?.lcov).toBe(lcov);
+	await Bun.write(join(base, "junit.xml"), "<truncated>");
+	expect((await invalid()).raw.junit).toBe("<truncated>");
+	await Bun.write(join(base, "junit.xml"), junit);
+	await Bun.write(join(base, "lcov.info"), badBytes);
+	expect((await invalid()).raw.junit).toBe(junit);
+	await Bun.write(join(base, "lcov.info"), "malformed");
+	expect((await invalid()).invalidLcov).toBe("malformed");
+	await Bun.write(join(base, "lcov.info"), lcov);
+	expect((await collect()).status).toBe("failed");
 });

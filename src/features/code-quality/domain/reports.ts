@@ -1,4 +1,3 @@
-import { validateJUnit } from "./junit.ts";
 export type Check = "biome" | "types" | "test";
 export type Output = {
 	stdout: string;
@@ -6,6 +5,7 @@ export type Output = {
 	exitCode: number;
 	incomplete?: boolean;
 	junit?: string;
+	reportErrors?: string[];
 	limitExceeded?: boolean;
 };
 export type Finding = {
@@ -82,8 +82,7 @@ function biomeReport(text: string) {
 export function normalize(
 	check: Check,
 	output: Output,
-	selection?: { root: string; files: string[] },
-): { findings: Finding[]; summary: Record<string, number> } {
+): { findings: Finding[]; summary: Record<string, number>; fileCount?: number } {
 	if (output.incomplete) throw new Error("Output stream did not close.");
 	if (check === "biome") return biomeReport(output.stdout);
 	const text = Bun.stripANSI(check === "test" ? output.stderr : [output.stdout, output.stderr].join("\n"));
@@ -126,6 +125,5 @@ export function normalize(
 		todo: count(Number(result[3] ?? 0)),
 		failed,
 	};
-	if (selection) validateJUnit(output.junit ?? "", selection.root, selection.files, summary, count(Number(total[2])));
-	return { findings, summary };
+	return { findings, summary, fileCount: count(Number(total[2])) };
 }

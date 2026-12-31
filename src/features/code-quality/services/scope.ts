@@ -51,13 +51,31 @@ export async function revision(root: string, signal: AbortSignal = new AbortCont
 		throw new Error("Unexpected Git checkout.");
 	const head = (await git("rev-parse", "--revs-only", "HEAD")).trim();
 	if (head && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head)) throw new Error("Invalid Git HEAD.");
-	const status = await git("status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", ".");
+	const status = await git(
+		"status",
+		"--porcelain=v1",
+		"-z",
+		"--no-renames",
+		"--untracked-files=all",
+		"--ignore-submodules=none",
+		"--",
+		".",
+	);
 	// -v lowercases assume-unchanged entries, -f lowercases fsmonitor-valid
 	// entries, and S marks skip-worktree. Read their bytes without mutating the index.
 	const hidden = new Set<string>();
+	const gitlinks = new Map<string, string>();
 	for (const option of ["-v", "-f"]) {
-		const entries = await git("ls-files", option, "--full-name", "-z", "--", ".");
-		for (const entry of entries.split("\0")) if (/^[a-zS] /.test(entry)) hidden.add(entry.slice(2));
+		const entries = await git("ls-files", option, "--stage", "--full-name", "-z", "--", ".");
+		for (const entry of entries.split("\0")) {
+			if (!entry) continue;
+			// The first tab separates the index header from a literal path (which can contain tabs).
+			const delimiter = entry.indexOf("\t");
+			if (delimiter < 0) throw new Error("Invalid Git index entry.");
+			const path = entry.slice(delimiter + 1);
+			if (/^[a-zS] /.test(entry)) hidden.add(path);
+			if (entry.startsWith("160000 ", 2)) gitlinks.set(path, entry.slice(2, delimiter));
+		}
 	}
 	const ignored = await git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z", "--", ".");
 	const hash = createHash("sha256")
@@ -65,7 +83,18 @@ export async function revision(root: string, signal: AbortSignal = new AbortCont
 		.update(JSON.stringify([...hidden]));
 	if (status)
 		hash.update(
-			await git("diff", "--cached", "--no-ext-diff", "--raw", "--no-abbrev", "--no-renames", "-z", "--", "."),
+			await git(
+				"diff",
+				"--cached",
+				"--ignore-submodules=none",
+				"--no-ext-diff",
+				"--raw",
+				"--no-abbrev",
+				"--no-renames",
+				"-z",
+				"--",
+				".",
+			),
 		);
 	for (const path of new Set([
 		...hidden,
@@ -85,7 +114,7 @@ export async function revision(root: string, signal: AbortSignal = new AbortCont
 		if (folder !== root && !isWithin(root, folder)) throw new Error("Unsafe Git status path.");
 		if (info.isSymbolicLink()) hash.update(await readlink(file));
 		else if (info.isFile()) hash.update(await digest(file, signal));
-		else throw new Error("Cannot verify a nested checkout.");
+		else if (!info.isDirectory() || !gitlinks.has(path)) throw new Error("Cannot verify a nested checkout.");
 	}
 	const dirty = Boolean(status) || hidden.size > 0;
 	return {
@@ -93,6 +122,12 @@ export async function revision(root: string, signal: AbortSignal = new AbortCont
 		dirty,
 		changes: dirty ? hash.digest("hex") : null,
 		hidden: hidden.size || undefined,
+		// The parent index pins commits but cannot certify the nested worktrees.
+		submodules: gitlinks.size
+			? createHash("sha256")
+					.update(JSON.stringify([...gitlinks]))
+					.digest("hex")
+			: undefined,
 		ignored: ignored ? createHash("sha256").update(ignored).digest("hex") : undefined,
 	};
 }

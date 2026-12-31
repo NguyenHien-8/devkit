@@ -25,6 +25,16 @@ export function validateJUnit(
 	let todo = 0;
 	const stack: { name: string; file?: string; attrs: Record<string, string>; start: typeof totals }[] = [];
 	let outcome: string | undefined;
+	// Bun emits CI metadata once, before the children of a file suite.
+	const metadata = new Map<string, string>();
+	const properties = new Set<string>();
+	let allowProperties = false;
+	const metadataText = (text: string) => {
+		const parent = stack.at(-1)?.name;
+		if ((parent === "properties" || parent === "property") && text.trim()) invalid();
+	};
+	parser.on("text", metadataText);
+	parser.on("cdata", metadataText);
 	parser.on("doctype", invalid);
 	parser.on("opentag", ({ name, attributes: attrs }) => {
 		const parent = stack.at(-1);
@@ -35,10 +45,28 @@ export function validateJUnit(
 			if (!attrs.file) return invalid();
 			const path = identity(attrs.file);
 			if (file ? file !== path : seen.has(path) || (expected.size && !expected.has(path))) invalid();
+			allowProperties = !file;
 			seen.add(path);
 			file = path;
+		} else if (name === "properties" && parent.name === "testsuite" && stack.length === 2) {
+			if (!allowProperties || Object.keys(attrs).length) invalid();
+			allowProperties = false;
+			properties.clear();
+		} else if (name === "property" && parent.name === "properties") {
+			const key = attrs.name;
+			if (
+				(key !== "ci" && key !== "commit") ||
+				!attrs.value?.trim() ||
+				Object.keys(attrs).length !== 2 ||
+				properties.has(key) ||
+				(metadata.has(key) && metadata.get(key) !== attrs.value)
+			)
+				return invalid();
+			metadata.set(key, attrs.value);
+			properties.add(key);
 		} else if (name === "testcase" && parent.name === "testsuite") {
 			if (!attrs.file || identity(attrs.file) !== file || attrs.name === undefined) invalid();
+			allowProperties = false;
 			outcome = undefined;
 			totals.tests++;
 		} else if (parent.name === "testcase" && (name === "failure" || name === "skipped") && !outcome) {
@@ -53,6 +81,7 @@ export function validateJUnit(
 	});
 	parser.on("closetag", () => {
 		const node = stack.pop();
+		if (node?.name === "properties" && !properties.size) invalid();
 		if (node?.name === "testsuite" || node?.name === "testsuites") {
 			if (totals.tests === node.start.tests && node.name === "testsuite" && stack.length === 1) invalid();
 			for (const key of ["tests", "failures", "skipped"] as const)

@@ -113,7 +113,10 @@ private JUnit report (`raw.junit`). DevKit checks its file set against explicit
 selections and its suite and testcase counts against the terminal summary. A pass
 requires a completed test. Platform skips and TODOs are allowed alongside executed
 tests. Missing, contradictory or all-skipped results cannot certify a run, even
-when Bun exits zero.
+when Bun exits zero. Bun's per-file GitHub Actions properties are metadata only.
+A missing, unreadable or inconsistent report invalidates evidence. Inspect
+`raw.reportErrors` alongside the original exit code, streams and any parsed terminal
+totals. Those totals describe execution even if validation failed.
 
 `--timeout-ms` sets one deadline for the check (default 3,600,000 ms), independent
 of Bun's individual test timeout. `--max-output-bytes` limits combined stdout,
@@ -124,6 +127,9 @@ Both accept positive integers up to 2,147,483,647. Exceeding a limit returns
 A non-Git or unborn checkout has no verified revision. Git evidence binds HEAD,
 the index and working changes. DevKit hashes files marked assume-unchanged,
 skip-worktree or fsmonitor-valid and treats these states as dirty for reuse.
+Git status includes submodule changes even with `ignore=all`. The parent index records
+gitlink commits but cannot certify nested worktrees. A check with indexed submodules
+can pass with `unverified-submodules` and both evidence flags false.
 It fingerprints the selected tool, local configuration chains, lockfiles,
 direct dependency manifests and entrypoints, selected tests, profile plan and
 test executable inputs. Changes observed between passes invalidate the result.
