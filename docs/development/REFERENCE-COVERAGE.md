@@ -41,29 +41,3 @@ The following rows map the excluded reference suites to behavior in DevKit. Run 
 | web-startup | [Port selection](../../tests/cli/cli-browser-port.test.ts) and [map startup](../../tests/api/server-groma-plugin.test.ts) cover binding, on-demand scanning and session themes. |
 | welcome-model | [Root entry](../../tests/cli/cli-root-entry.test.ts) and [storage setup](../../tests/integration/external-storage.test.ts) use DevKit Projects. |
 | npm-launcher | [DevKit launcher](../../tests/cli/cli-launcher.test.ts) resolves the platform executable. |
-
-## Notice for adapted Core code and tests
-
-```text
-MIT License
-
-Copyright (c) 2025 Backlog.md
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
