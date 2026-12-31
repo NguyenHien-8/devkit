@@ -61835,9 +61835,11 @@ var preferences = {
 };
 var preferred = () => savedTheme(preferences, boot.themes, embedded);
 var saved = preferred();
-var opened = readView(initialUrl, world, work.items, boot.revisions, saved ?? defaultTheme(boot.themes).id, boot.comparison, readSavedMapControls(preferences), boot.themes);
-if (embedded)
-  opened.theme = saved ?? opened.theme;
+var hostTheme = embedded ? new URLSearchParams(location.search).get("hostTheme") : null;
+var fallback = boot.themes.find((theme) => theme.id === hostTheme) ?? defaultTheme(boot.themes);
+var opened = readView(initialUrl, world, work.items, boot.revisions, saved ?? fallback.id, boot.comparison, readSavedMapControls(preferences), boot.themes);
+if (embedded && hostTheme === null && saved)
+  opened.theme = saved;
 saveMapControls(opened, preferences);
 var changes = createComparisonControl(document.body, select, () => {
   repaintScene(false);
