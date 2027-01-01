@@ -1,5 +1,5 @@
 import { copyFile, mkdir, realpath, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import policy from "../../devkit/quality.json";
 import { compatibleLines, type LineMap, outsideCheckout } from "../../src/features/code-quality/domain/coverage.ts";
 import { coverageInventory, productionFiles } from "../../src/features/code-quality/domain/inventory.ts";
@@ -7,14 +7,13 @@ import { test as bunTest } from "../../src/features/code-quality/providers/javas
 import { sha256 as digest } from "../../src/features/code-quality/services/artifact.ts";
 import { collectResult } from "../../src/features/code-quality/services/collect.ts";
 import { revision, sourcePaths } from "../../src/features/code-quality/services/scope.ts";
-import { isWithin } from "../../src/shared/path-within.ts";
-import { ciContext } from "./coverage-context.ts";
+import { campaignDirectory, ciContext } from "./coverage-context.ts";
 import type { TestPass } from "./run-ci-tests.ts";
 import { testCommand } from "./test-suites.ts";
 
 // Run each existing CI pass once. Preserve the terminal stream even when
 // validation fails, and keep each native artifact apart from the derived one.
-async function measure(pass: TestPass, folder: string) {
+async function measure(root: string, pass: TestPass, folder: string) {
 	await mkdir(folder);
 	const args = pass.args.filter((arg) => !arg.startsWith("--reporter"));
 	const { files, env } = testCommand(pass);
@@ -45,15 +44,12 @@ async function measure(pass: TestPass, folder: string) {
 		tail = (tail + decoder.decode(bytes, { stream: true })).slice(-65536);
 	}
 	const raw = { stdout: "", stderr: tail + decoder.decode(), exitCode: await child.exited };
-	return collectResult(bunTest, raw, process.cwd(), files, folder, true, { remaining: 64 * 1024 * 1024 });
+	return collectResult(bunTest, raw, root, files, folder, true, { remaining: 64 * 1024 * 1024 });
 }
 
 export async function runCoveredTests(profile: string, plan: TestPass[], directory: string) {
 	const root = await realpath(process.cwd());
-	const out = resolve(directory);
-	const parent = await realpath(dirname(out));
-	if (parent === root || isWithin(root, parent))
-		throw new Error("Select a fresh coverage directory outside the checkout.");
+	const out = await campaignDirectory(root, directory);
 	if (
 		!plan.length ||
 		new Set(plan.map((p) => p.name)).size !== plan.length ||
@@ -73,7 +69,7 @@ export async function runCoveredTests(profile: string, plan: TestPass[], directo
 	const copies = [];
 	for (const pass of plan) {
 		const folder = join(out, pass.name);
-		const { result, tested, lines: records } = await measure(pass, folder);
+		const { result, tested, lines: records } = await measure(root, pass, folder);
 		const target = pass.args.find((arg) => arg.startsWith("--reporter-outfile="))?.slice("--reporter-outfile=".length);
 		if (target && result.raw.junit !== undefined) copies.push([join(folder, "junit.xml"), target] as const);
 		const after = await revision(root, signal);
@@ -87,12 +83,20 @@ export async function runCoveredTests(profile: string, plan: TestPass[], directo
 			summary: result.summary,
 			exitCode: result.raw.exitCode,
 			errors: result.raw.reportErrors,
+			diagnostics: result.raw.reportDiagnostics,
 			changed,
 			excluded,
 			lcov: result.coverage && digest(result.coverage.lcov),
 		});
 		if (result.status !== "passed" || changed || excluded.some((path) => !outsideCheckout(root, path))) {
-			console.error("Unverified coverage pass", pass.name, result.status, result.raw.reportErrors, changed, excluded);
+			console.error(
+				"Unverified coverage pass",
+				pass.name,
+				result.status,
+				result.raw.reportErrors,
+				changed,
+				excluded.length,
+			);
 			status ||= result.raw.exitCode || 1;
 		}
 		lines.push(records);

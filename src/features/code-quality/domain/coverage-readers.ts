@@ -89,7 +89,7 @@ function lcov(text: string, add: (file: Units) => void) {
 			put(functions, id, number(value.slice(0, comma)));
 		} else {
 			if (!["TN", "SF", "FNF", "FNH", "BRF", "BRH", "LF", "LH"].includes(key))
-				throw new Error("Unsupported LCOV field " + key.slice(0, 30));
+				throw new Error("Unsupported LCOV field.");
 			put(fields, key, value);
 		}
 	}
@@ -207,7 +207,7 @@ export function readCoverage(format: ReportFormat, text: string) {
 export function validateLocations(file: Units, code: string) {
 	const length = code.split(/\r\n|\r|\n/).length;
 	const check = (line: number) => {
-		if (line > length) throw new Error("Coverage location exceeds source length: " + file.path);
+		if (line > length) throw new Error("Coverage location exceeds source length.");
 	};
 	for (const line of file.lines.keys()) check(line);
 	for (const id of file.branches?.keys() ?? []) check(Number(id.split(",", 1)[0]));

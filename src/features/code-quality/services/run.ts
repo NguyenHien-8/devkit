@@ -32,7 +32,10 @@ export async function runQuality(
 		if (!Number.isSafeInteger(value) || value < 1 || value > 2147483647)
 			throw new Error("Quality limits must be positive integers up to 2147483647.");
 	const deadline = new AbortController();
-	const timer = setTimeout(() => deadline.abort(), timeout);
+	const timer = setTimeout(
+		() => deadline.abort(new DOMException("Quality deadline exceeded.", "TimeoutError")),
+		timeout,
+	);
 	try {
 		return await checkProject(
 			core,

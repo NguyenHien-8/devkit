@@ -131,7 +131,7 @@ Function totals without names cannot be merged across passes. Branch and
 function totals identify how many files supplied the metric. Inspect raw
 reports for details. Measured percentages do not describe unmeasured files.
 
-## Codecov on GitHub Actions
+## Native coverage on GitHub Actions
 
 The [CI workflow](../../.github/workflows/ci.yml) waits for the test and
 build matrices. The read-only [validator](../../scripts/ci/validate-coverage.ts)
@@ -140,18 +140,16 @@ the tested Git SHA, selection, digests and inventory, then includes the
 tooling and selected scanner measurements. It retains `coverage-verified-<sha>`
 with the combined summary, normalized units and one authoritative line report.
 An empty required scope, stale artifact or incompatible production overlap blocks
-publication. A selected subset does not imply full scanner qualification.
+verification. A selected subset does not imply full scanner qualification.
 
-Eligible pushes and same-repository pull requests send only that verified
-`lcov.info` to [Codecov](https://app.codecov.io/gh/NguyenHien-8/devkit).
-[Components](../../codecov.yml) group paths without duplicate uploads.
-Hosted patch denominators and path filters may differ from the local executable
-line intersection. Compare the same tested revision. No tests run for upload.
+The Actions job summary shows measured lines and file classifications by
+module. Download `summary.json`, `units.json` and `lcov.info` from the verified
+artifact for the same commit. Treat the individual producer artifacts as
+diagnostics until the campaign passes validation. No separate reporting
+service or test rerun is required.
 
-Enable the repository in the Codecov GitHub App for status checks and PR comments.
-Only the upload job requests GitHub OIDC. No repository upload secret is needed.
-Fork and Dependabot pull requests retain local artifacts without this job.
-[Project and patch statuses](../../codecov.yml) are informational. Invalid
-artifacts fail validation. A service upload error produces a warning and leaves
-the artifact available for diagnosis. Compare the job summary and Codecov for
-the same revision before interpreting a change in measured lines.
+The shared [artifact reader](../../src/features/code-quality/services/artifact.ts)
+checks file identity and size before and after reading. Native invocations
+resolve the system temporary base before creating a private report directory.
+For rejected reports inspect `raw.reportDiagnostics` for the operation and
+reason. Terminal output and test counts remain available independently.

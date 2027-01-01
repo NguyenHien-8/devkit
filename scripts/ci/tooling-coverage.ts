@@ -1,12 +1,11 @@
 import { deepStrictEqual, ok } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import manifest from "../../package.json";
 import { readCoverage } from "../../src/features/code-quality/domain/coverage-readers.ts";
 import { artifact, sha256 } from "../../src/features/code-quality/services/artifact.ts";
-import { isWithin } from "../../src/shared/path-within.ts";
-import { ciContext } from "./coverage-context.ts";
+import { campaignDirectory, ciContext } from "./coverage-context.ts";
 
 export function toolingSelection() {
 	const glob = /^node --test "([^"]+)"$/.exec(manifest.scripts["test:tooling"])?.[1];
@@ -30,10 +29,8 @@ export function validateToolingEvents(text: string, expected: string[]) {
 	ok(passed > 0);
 }
 if (import.meta.main) {
-	const directory = resolve(process.argv[2] ?? ".");
 	const root = await realpath(".");
-	const parent = await realpath(dirname(directory));
-	ok(root !== parent && !isWithin(root, parent));
+	const directory = await campaignDirectory(root, process.argv[2] ?? ".");
 	const before = ciContext();
 	const selection = toolingSelection();
 	await mkdir(directory);

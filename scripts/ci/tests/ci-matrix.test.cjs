@@ -1,8 +1,5 @@
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
-const { createHash } = require("node:crypto");
-const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
-const { tmpdir } = require("node:os");
+const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
 const path = require("node:path");
 const { it } = require("node:test");
@@ -74,10 +71,9 @@ it("exports full coverage and JUnit from the same required invocation", () => {
 	assert.equal(upload.with["if-no-files-found"], "error");
 });
 
-it("limits Codecov to the verified full artifact for the tested SHA", (t) => {
+it("requires read-only native verification and retention for the tested SHA", () => {
 	const ci = workflow("ci.yml");
-	const job = ci.jobs.codecov;
-	assert.equal(job.needs, "coverage");
+	const job = ci.jobs.coverage;
 	assert.deepEqual(ci.jobs.coverage.needs, ["test", "build-test"]);
 	assert.deepEqual(ci.jobs.coverage.permissions, { contents: "read" });
 	const downloads = ci.jobs.coverage.steps.filter((s) => s.uses?.startsWith("actions/download-artifact@"));
@@ -86,85 +82,16 @@ it("limits Codecov to the verified full artifact for the tested SHA", (t) => {
 		["coverage-full", "coverage-tooling", "scanner-coverage-raw"].map((name) => `${name}-\${{ github.sha }}`),
 	);
 	assert.ok(ci.jobs.coverage.steps.some((s) => s.run?.includes("validate-coverage.ts") && !s["continue-on-error"]));
-	assert.match(job.if, /head.repo.full_name == github.repository/);
-	assert.match(job.if, /pull_request.user.login != 'dependabot\[bot\]'/);
-	assert.deepEqual(job.permissions, { contents: "read", "id-token": "write" });
 	assert.equal(ci.permissions["id-token"], undefined);
 	assert.equal(ci.jobs.test.permissions?.["id-token"], undefined);
-	const [, checkout, download, verify, upload] = job.steps;
-	assert.equal(checkout.with["persist-credentials"], false);
-	assert.match(download.with.name, /^coverage-verified-\$\{\{ github\.sha \}\}$/);
-	assert.equal(download.with.path, verify["working-directory"]);
-	assert.match(upload.uses, /^codecov\/codecov-action@[a-f0-9]{40}$/);
-	assert.equal(upload.with.files, `${download.with.path}/lcov.info`);
-	assert.match(upload.with.override_commit, /^\$\{\{ github\.sha \}\}$/);
-	for (const key of ["disable_search", "disable_file_fixes", "use_oidc"]) assert.equal(upload.with[key], true);
-	assert.equal(upload.with.plugins, "noop");
-	assert.equal(upload.with.token, undefined);
-	assert.ok(!verify["continue-on-error"] && !upload.if);
-
-	const cwd = mkdtempSync(path.join(tmpdir(), "devkit-upload-"));
-	t.after(() => rmSync(cwd, { recursive: true, force: true }));
-	const script = /^node <<'NODE'\n([\s\S]+)\nNODE\n?$/.exec(verify.run)[1];
-	const head = "a".repeat(40);
-	const summary = path.join(cwd, "step.md");
-	const lcov = "TN:\nSF:src/sample.ts\nDA:1,1\nLF:1\nLH:1\nend_of_record\n";
-	const valid = {
-		profile: "full",
-		status: "complete",
-		incompatible: [],
-		missing: [],
-		campaign: {
-			repository: "example/test",
-			revision: head,
-			campaign: "123-1",
-			expected: ["architecture", "core", "dom", "tooling"],
-		},
-		provenance: ["architecture", "core", "dom", "tooling"].map((scope) => ({ scope })),
-		revision: { head, dirty: false },
-		passes: ["architecture", "core", "dom"].map((name) => ({ name, status: "passed", exitCode: 0, changed: false })),
-		lcov: createHash("sha256").update(lcov).digest("hex"),
-		totals: { lines: 1, covered: 1, measured: 1, uncovered: 0, unmeasured: 2, unsupported: 3 },
-	};
-	function check(report) {
-		writeFileSync(path.join(cwd, "summary.json"), JSON.stringify(report));
-		execFileSync(process.execPath, ["-e", script], {
-			cwd,
-			stdio: "pipe",
-			env: {
-				...process.env,
-				GITHUB_SHA: head,
-				GITHUB_REPOSITORY: "example/test",
-				GITHUB_RUN_ID: "123",
-				GITHUB_RUN_ATTEMPT: "1",
-				GITHUB_STEP_SUMMARY: summary,
-			},
-		});
-	}
-	assert.throws(() => check(valid));
-	writeFileSync(path.join(cwd, "lcov.info"), lcov);
-	check(valid);
-	assert.match(readFileSync(summary, "utf8"), /Unmeasured: 2. Unsupported: 3/);
-	for (const change of [
-		{ status: "partial" },
-		{ incompatible: ["a.ts"] },
-		{ missing: ["dom"] },
-		{ provenance: [] },
-		{ campaign: { ...valid.campaign, campaign: "122-1" } },
-		{ profile: "platform" },
-		{ revision: { head, dirty: true } },
-		{ revision: { head: "b".repeat(40), dirty: false } },
-		{ passes: valid.passes.slice(1) },
-		{ lcov: "corrupt" },
-		{ totals: { ...valid.totals, covered: 2 } },
-		{ totals: { ...valid.totals, unsupported: "3" } },
-	])
-		assert.throws(() => check({ ...valid, ...change }));
-	for (const change of [{ status: "failed" }, { changed: true }, { exitCode: 1 }]) {
-		const report = structuredClone(valid);
-		Object.assign(report.passes[1], change);
-		assert.throws(() => check(report));
-	}
+	assert.equal(job.if, undefined);
+	assert.equal(job.steps.find((s) => s.uses?.startsWith("actions/checkout@")).with["persist-credentials"], false);
+	const upload = job.steps.at(-1);
+	assert.match(upload.uses, /^actions\/upload-artifact@/);
+	assert.match(upload.with.name, /^coverage-verified-\$\{\{ github\.sha \}\}$/);
+	assert.match(upload.with.path, /^\$\{\{ runner\.temp \}\}\/verified\/$/);
+	assert.equal(upload.with["if-no-files-found"], "error");
+	assert.ok(!upload.if && !upload["continue-on-error"]);
 });
 
 it("shares scanner upgrades with a mandatory full test job in CI only", () => {

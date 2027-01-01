@@ -1,8 +1,7 @@
 import { mkdir, realpath, writeFile } from "node:fs/promises";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, join, relative } from "node:path";
 import { artifact, sha256 } from "../../src/features/code-quality/services/artifact.ts";
-import { isWithin } from "../../src/shared/path-within.ts";
-import { ciContext } from "../ci/coverage-context.ts";
+import { campaignDirectory, ciContext } from "../ci/coverage-context.ts";
 import { bunSuites, requireSuites, upgradeSuite } from "../ci/test-suites.ts";
 import pin from "./upstream.json";
 
@@ -70,10 +69,7 @@ export async function runScannerTests(
 		}
 		const { revision, digest } = await import("../../src/features/code-quality/services/scope.ts");
 		const checkout = await realpath(process.cwd());
-		const out = resolve(directory);
-		const parent = await realpath(dirname(out));
-		if (parent === checkout || isWithin(checkout, parent))
-			throw new Error("Scanner reports must be outside the checkout.");
+		const out = await campaignDirectory(checkout, directory);
 		const context = ids ? ciContext() : undefined;
 		const before = await revision(checkout);
 		if (!before?.head) throw new Error("Expected a versioned scanner checkout.");

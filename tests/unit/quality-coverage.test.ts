@@ -1,9 +1,14 @@
 import { expect, it } from "bun:test";
+import { link, mkdtemp, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { aggregateCoverage, type Campaign, type Origin } from "../../src/features/code-quality/domain/campaign.ts";
 import { coverageReport } from "../../src/features/code-quality/domain/coverage.ts";
 import { readCoverage } from "../../src/features/code-quality/domain/coverage-readers.ts";
 import { productionFiles } from "../../src/features/code-quality/domain/inventory.ts";
 import { evaluate, sourceKey, validateProfiles } from "../../src/features/code-quality/domain/policy.ts";
+import { artifact, artifactChunks } from "../../src/features/code-quality/services/artifact.ts";
+import { createReportFolder } from "../../src/features/code-quality/services/collect.ts";
 
 const native =
 	"TN:\r\nSF:scripts\\release\\product-version.cjs\r\nFN:6,productVersion\nFNDA:0,productVersion\nFNF:1\nFNH:0\nBRDA:1,0,0,1\nBRDA:20,1,0,0\nBRF:2\nBRH:1\nDA:1,1\nDA:2,0\nLH:1\nLF:2\nend_of_record\n";
@@ -154,4 +159,53 @@ it("never promotes a reported but empty execution or nonexistent locations", () 
 	expect(aggregateCoverage(campaign, inventory, [one, empty])).toMatchObject({ status: "partial", missing: ["two"] });
 	expect(() => coverageReport("SF:package.json\nDA:99999,1\nLF:1\nLH:1\nend_of_record\n")).toThrow();
 	expect(() => readCoverage("lcov", " ".repeat(64 * 1024 * 1024 + 1))).toThrow(/oversized/);
+});
+
+it("canonicalizes the temporary base before creation, without accepting aliases inside reports", async () => {
+	const dir = await realpath(await mkdtemp(join(tmpdir(), "quality-base-")));
+	try {
+		const alias = join(dir, "alias");
+		const target = await mkdtemp(join(dir, "base-"));
+		await symlink(target, alias, process.platform === "win32" ? "junction" : "dir");
+		const folder = await createReportFolder(alias);
+		expect(folder).toBe(await realpath(folder));
+		const file = join(folder, "測試-đ.xml");
+		await expect(artifact(file)).rejects.toThrow("(missing)");
+		await writeFile(file, "đ\r\n");
+		expect(await artifact(file)).toBe("đ\r\n");
+		await expect(artifact(file.replace(target, alias))).rejects.toThrow("(noncanonical)");
+		await expect(artifact(file, 3)).rejects.toThrow("(file-limit)");
+		await expect(artifact(file, 8, { remaining: 3 })).rejects.toThrow("(combined-limit)");
+		await expect(artifact(file, 8, undefined, AbortSignal.abort())).rejects.toThrow("(cancelled)");
+		const budget = { remaining: 3, exceeded: false };
+		await expect(artifact(file, 3, budget)).rejects.toThrow("(combined-limit)");
+		expect(budget.exceeded).toBe(true);
+		await expect(createReportFolder(join(dir, "private-missing"))).rejects.toThrow(
+			/^Artifact create-directory failed \(missing\)\.$/,
+		);
+		await writeFile(file, Buffer.from([0xff, 0xfe]));
+		await expect(artifact(file)).rejects.toThrow("(unsupported-encoding)");
+		await link(file, join(folder, "duplicate"));
+		await expect(artifact(file)).rejects.toThrow("(hard-link)");
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+it("detects same-size replacement before accepting the report digest", async () => {
+	const dir = await realpath(await mkdtemp(join(tmpdir(), "quality-swap-")));
+	try {
+		const file = join(dir, "lcov.info");
+		await writeFile(file, native);
+		const chunks = artifactChunks(file, 1024);
+		expect((await chunks.next()).done).toBe(false);
+		try {
+			await rename(file, join(dir, "old"));
+			await writeFile(file, native);
+			await expect(chunks.next()).rejects.toThrow("(changed)");
+		} finally {
+			await chunks.return(undefined);
+		}
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
 });

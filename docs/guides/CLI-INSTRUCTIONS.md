@@ -409,7 +409,7 @@ requires a completed test. Platform skips and TODOs are allowed alongside execut
 tests. Missing, contradictory or all-skipped results cannot certify a run, even
 when Bun exits zero. Bun's per-file GitHub Actions properties are metadata only.
 A missing, unreadable or inconsistent report invalidates evidence. Inspect
-`raw.reportErrors` alongside the original exit code, streams and any parsed terminal
+`raw.reportErrors` and the [structured diagnostics](../development/QUALITY.md#native-coverage-on-github-actions) alongside the original exit code, streams and any parsed terminal
 totals. Those totals describe execution even if validation failed.
 
 `--timeout-ms` sets one deadline for the check (default 3,600,000 ms), independent

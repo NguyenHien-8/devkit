@@ -6,6 +6,7 @@ export type Output = {
 	incomplete?: boolean;
 	junit?: string;
 	reportErrors?: string[];
+	reportDiagnostics?: { artifact: string; operation: string; reason: string }[];
 	limitExceeded?: boolean;
 };
 export type Finding = {

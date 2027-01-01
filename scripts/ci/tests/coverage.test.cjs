@@ -84,6 +84,7 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 	mkdirSync(cwd);
 	const env = { ...process.env, GITHUB_REPOSITORY: "fixture/test", GITHUB_RUN_ID: "10", GITHUB_RUN_ATTEMPT: "1" };
 	delete env.NODE_TEST_CONTEXT;
+	env.GITHUB_STEP_SUMMARY = join(dir, "summary.md");
 	const run = (cmd, ...args) => execFileSync(cmd, args, { cwd, env, encoding: "utf8", stdio: "pipe" });
 	const git = (...args) => run("git", ...args).trim();
 	const commit = () => {
@@ -165,6 +166,29 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 	verify("out");
 	const report = JSON.parse(readFileSync(join(dir, "out", "summary.json")));
 	assert.equal(report.status, "complete");
+	assert.equal(report.profile, "full");
+	assert.equal(report.campaign.revision, env.GITHUB_SHA);
+	assert.equal(report.campaign.owner, env.GITHUB_REPOSITORY);
+	assert.equal(report.campaign.campaign, "10-1");
+	assert.deepEqual(
+		report.provenance.map((p) => p.scope),
+		["architecture", "core", "dom", "tooling", "scanners"],
+	);
+	assert.deepEqual(report.incompatible, []);
+	assert.deepEqual(report.missing, []);
+	assert.equal(
+		require("node:crypto")
+			.createHash("sha256")
+			.update(readFileSync(join(dir, "out", "lcov.info")))
+			.digest("hex"),
+		report.lcov,
+	);
+	assert.equal(JSON.parse(readFileSync(join(dir, "out", "units.json"))).length, report.measured);
+	const summaryText = readFileSync(env.GITHUB_STEP_SUMMARY, "utf8");
+	assert.ok(summaryText.includes(report.totals.covered + "/" + report.totals.lines + " reported lines"));
+	assert.ok(summaryText.includes("coverage-verified-" + env.GITHUB_SHA));
+	for (const [module, totals] of Object.entries(report.modules))
+		assert.ok(summaryText.includes("| " + module + " | " + totals.covered + "/" + totals.lines + " |"));
 	assert.equal(report.scannerSelection, "affected");
 	for (const name of ["core", "architecture", "scanners", "tooling"])
 		assert.ok(report.modules[name].measured > 0, name);
@@ -184,6 +208,23 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 		assert.throws(() => verify("bad" + index));
 		writeFileSync(path, original);
 	}
+	for (const [key, name, change] of [
+		["owner", "tooling/manifest.json", (s) => (s.before.repository = "other/repo")],
+		["package", "scanners/manifest.json", (s) => (s.packageRoot = ".")],
+		["execution", "full/summary.json", (s) => (s.passes[0].exitCode = 1)],
+		["hidden", "full/summary.json", (s) => (s.revision.hidden = 1)],
+		["scope", "full/summary.json", (s) => s.passes.pop()],
+	]) {
+		const file = join(dir, name);
+		const original = readFileSync(file, "utf8");
+		const data = JSON.parse(original);
+		change(data);
+		writeFileSync(file, JSON.stringify(data));
+		assert.throws(() => verify(key));
+		assert.equal(existsSync(join(dir, key)), false);
+		writeFileSync(file, original);
+	}
+	assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, "utf8"), /Invalid native coverage/);
 	env.GITHUB_RUN_ATTEMPT = "2";
 	assert.throws(() => verify("stale"));
 });

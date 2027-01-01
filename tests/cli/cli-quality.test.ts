@@ -524,6 +524,9 @@ it("bounds combined output and aborts stalled project scripts", async () => {
 		evidence: { verified: false },
 	});
 	expect(timeout.exitCode).toBe(1);
+	const run = timeout.json();
+	if (run.raw)
+		expect(run.raw.reportDiagnostics).toContainEqual({ artifact: "process", operation: "execute", reason: "timeout" });
 });
 
 it.skipIf(process.platform !== "win32")("collects a Windows probe that exits before job assignment", async () => {
@@ -662,13 +665,24 @@ it("keeps terminal failures and native streams when either artifact is malformed
 		summary: { passed: 1 },
 		raw: { stdout: "ok", exitCode: 0 },
 	});
+	expect(zeroExit.result.raw.reportDiagnostics).toEqual([
+		{ artifact: "junit.xml", operation: "inspect", reason: "missing" },
+	]);
 	await Bun.write(join(base, "junit.xml"), badBytes);
-	expect((await invalid()).coverage?.lcov).toBe(lcov);
+	const decoded = await invalid();
+	expect(decoded.coverage?.lcov).toBe(lcov);
+	expect(decoded.raw.reportDiagnostics).toEqual([
+		{ artifact: "junit.xml", operation: "decode", reason: "invalid-utf8" },
+	]);
 	await Bun.write(join(base, "junit.xml"), "<truncated>");
 	expect((await invalid()).raw.junit).toBe("<truncated>");
 	await Bun.write(join(base, "junit.xml"), junit);
 	await Bun.write(join(base, "lcov.info"), badBytes);
 	expect((await invalid()).raw.junit).toBe(junit);
+	await Bun.write(join(base, "lcov.info"), "SF:math.ts\nDA:1,1\n");
+	expect((await invalid()).raw.reportDiagnostics).toEqual([
+		{ artifact: "lcov.info", operation: "validate", reason: "truncated" },
+	]);
 	await Bun.write(join(base, "lcov.info"), "malformed");
 	expect((await invalid()).invalidLcov).toBe("malformed");
 	await Bun.write(join(base, "lcov.info"), lcov);

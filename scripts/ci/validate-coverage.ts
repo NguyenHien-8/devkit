@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal, ok } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, realpath, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, realpath, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import policy from "../../devkit/quality.json";
 import { aggregateCoverage, type Measurement } from "../../src/features/code-quality/domain/campaign.ts";
@@ -21,7 +21,7 @@ import { sourcePaths } from "../../src/features/code-quality/services/scope.ts";
 import { selectedScanners } from "../architecture/qualify-scanners.ts";
 import { scannerTestPlan } from "../architecture/scanner-tests.ts";
 import pin from "../architecture/upstream.json";
-import { ciContext } from "./coverage-context.ts";
+import { campaignDirectory, ciContext } from "./coverage-context.ts";
 import { type TestPass, testPlan } from "./run-ci-tests.ts";
 import { toolingSelection, validateToolingEvents } from "./tooling-coverage.ts";
 
@@ -46,6 +46,9 @@ export async function verifyProfile(
 	deepStrictEqual(summary.finalContext, context);
 	equal(summary.revision.head, context.revision);
 	equal(summary.revision.dirty, false);
+	equal(summary.revision.changes, null);
+	ok(!summary.revision.hidden && !summary.revision.submodules);
+	ok(Array.isArray(summary.passes));
 	equal(summary.passes.length, plan.length);
 	const maps: LineMap[] = [];
 	const reports = [];
@@ -55,7 +58,7 @@ export async function verifyProfile(
 		equal(record.status, "passed");
 		equal(record.exitCode, 0);
 		equal(record.changed, false);
-		ok(!record.errors && record.summary.passed > 0 && record.summary.failed === 0);
+		ok(!record.errors && !record.diagnostics && record.summary.passed > 0 && record.summary.failed === 0);
 		const folder = join(directory, pass.name);
 		const junit = await checked(join(folder, "junit.xml"), record.junit);
 		const files = validateJUnit(junit, root, [...pass.files], record.summary, pass.files.length, context.revision);
@@ -78,8 +81,13 @@ export async function verifyProfile(
 	return { reports, summary };
 }
 
-export async function validateCampaign(input: string, out: string) {
+async function stepSummary(lines: string[]) {
+	if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+}
+export async function validateCampaign(sourceDirectory: string, destination: string) {
 	const root = await realpath(".");
+	const input = await campaignDirectory(root, sourceDirectory);
+	const out = await campaignDirectory(root, destination);
 	const context = ciContext();
 	const plan = await testPlan("full", [
 		"--parallel=2",
@@ -168,6 +176,8 @@ export async function validateCampaign(input: string, out: string) {
 		const scanners = join(input, "scanners");
 		const m = JSON.parse(await artifact(join(scanners, "manifest.json")));
 		const selection = scannerTestPlan(ids, "linux-x64", true);
+		equal(m.schemaVersion, 1);
+		equal(m.verified, false);
 		deepStrictEqual(m.context, context);
 		deepStrictEqual(m.finalContext, context);
 		deepStrictEqual(m.ids, ids);
@@ -180,6 +190,11 @@ export async function validateCampaign(input: string, out: string) {
 		equal(m.revision.head, context.revision);
 		equal(m.after.head, context.revision);
 		equal(m.revision.changes, m.after.changes);
+		equal(m.revision.dirty, m.after.dirty);
+		for (const state of [m.revision, m.after]) {
+			ok(!state.hidden && !state.submodules);
+			ok(state.dirty === false ? state.changes === null : state.dirty === true && /^[a-f0-9]{64}$/.test(state.changes));
+		}
 		equal(m.cwd, "engines/groma/plugins");
 		equal(m.packageRoot, m.cwd);
 		equal(m.sourceMapping, "checkout-relative");
@@ -192,29 +207,81 @@ export async function validateCampaign(input: string, out: string) {
 		await add("scanners", { path: join(scanners, "lcov.info"), digest: m.lcov }, m.cwd);
 	}
 	const result = aggregateCoverage(campaign, files, parts);
-	ok(result.status === "complete" && result.lcov, "Unverified or incompatible production coverage.");
+	if (result.status !== "complete")
+		throw new Error(result.status === "partial" ? "Partial coverage campaign." : "Invalid coverage campaign.");
+	ok(result.lcov);
+	deepStrictEqual(result.incompatible, []);
+	deepStrictEqual(result.missing, []);
+	deepStrictEqual(
+		result.provenance.map((p) => p.scope),
+		campaign.expected,
+	);
+	const { lines, covered, measured, uncovered, unmeasured, unsupported } = result.totals;
+	for (const count of [covered, lines, measured, uncovered, unmeasured, unsupported])
+		ok(Number.isSafeInteger(count) && count >= 0);
+	ok(lines > 0 && covered <= lines);
 	deepStrictEqual(ciContext(), context);
 	const { lcov, units, ...compact } = result;
 	await mkdir(out);
-	await writeFile(join(out, "lcov.info"), lcov, { flag: "wx" });
-	await writeFile(
-		join(out, "summary.json"),
-		JSON.stringify({
-			...summary,
-			...compact,
-			excluded,
-			omitted,
-			lcov: sha256(lcov),
-			scannerSelection: ids.length === pin.scanners.length ? "full" : ids.length ? "affected" : "skipped",
-			ids,
-		}),
-		{ flag: "wx" },
-	);
-	await writeFile(join(out, "units.json"), JSON.stringify(units), { flag: "wx" });
+	const scannerSelection = ids.length === pin.scanners.length ? "full" : ids.length ? "affected" : "skipped";
+	const manifest = { ...summary, ...compact, excluded, omitted, lcov: sha256(lcov), scannerSelection, ids };
+	for (const [file, content] of [
+		["lcov.info", lcov],
+		["units.json", JSON.stringify(units)],
+		["summary.json", JSON.stringify(manifest)],
+	] as const) {
+		const path = join(out, file);
+		await writeFile(path, content, { flag: "wx" });
+		await checked(path, sha256(content));
+	}
+	await stepSummary([
+		"### Validated native line coverage",
+		"",
+		"Complete campaign for `" + context.revision + "`. Scanner qualification **" + scannerSelection + "**.",
+		covered + "/" + lines + " reported lines covered (" + ((100 * covered) / lines).toFixed(2) + "%).",
+		"Files with hits " +
+			measured +
+			", zero hits " +
+			uncovered +
+			", unmeasured " +
+			unmeasured +
+			", unsupported " +
+			unsupported +
+			".",
+		"",
+		"| Module | Covered / reported lines | Measured files | Zero hits | Unmeasured | Unsupported |",
+		"| --- | ---: | ---: | ---: | ---: | ---: |",
+		...Object.entries(result.modules).map(([name, m]) =>
+			[
+				"",
+				name.replace(/[^a-zA-Z0-9_-]/g, "_"),
+				m.covered + "/" + m.lines,
+				m.measured,
+				m.zeroHit,
+				m.unmeasured,
+				m.unsupported,
+				"",
+			]
+				.join(" | ")
+				.trim(),
+		),
+		"",
+		"Download `coverage-verified-" + context.revision + "` for the summary, normalized units and LCOV.",
+	]);
 	console.log(JSON.stringify({ campaign, modules: result.modules, omitted }));
 }
 if (import.meta.main) {
 	const [input, out] = process.argv.slice(2);
 	if (!input || !out) throw new Error("Expected input and output directories.");
-	await validateCampaign(input, out);
+	try {
+		await validateCampaign(input, out);
+	} catch (error) {
+		const state = error instanceof Error && error.message === "Partial coverage campaign." ? "Partial" : "Invalid";
+		await stepSummary([
+			"### " + state + " native coverage",
+			"",
+			"No verified aggregate. Inspect the native producer artifacts and validation log.",
+		]);
+		throw error;
+	}
 }
