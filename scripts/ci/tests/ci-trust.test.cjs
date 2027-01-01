@@ -146,10 +146,27 @@ it("reserves release write access for explicit publication after every build and
 	const validation = version.steps.find((step) => step.id === "version");
 	assert.match(validation.run, /version=\$\(node scripts\/release\/product-version\.cjs\)/);
 	assert.match(validation.run, /node scripts\/release\/release-notes\.cjs "\$GITHUB_REF_NAME"/);
+	const nixBuild = build.steps.find((step) => step.run?.includes("nix build .#devkit"));
+	assert.equal(
+		nixBuild.if,
+		build.steps.find((step) => step.uses?.startsWith("DeterminateSystems/nix-installer-action@")).if,
+	);
+	assert.deepEqual([...nixBuild.if.matchAll(/matrix\.target == '([^']+)'/g)].map((match) => match[1]).sort(), [
+		"bun-darwin-arm64",
+		"bun-linux-arm64",
+		"bun-linux-x64",
+	]);
+	assert.match(nixBuild.run, /verify result\/share\/doc\/devkit/);
 	const publication = publish.steps.find((step) => step.env?.GH_TOKEN);
 	assert.match(publication.env.NOTICES_DIGEST, /^\$\{\{ needs\.assets\.outputs\.notices \}\}$/);
 	assert.match(publication.run, /DEVKIT-NOTICES\.txt.*sha256sum --check/);
-	assert.match(publication.run, /assets \| length == 8/);
+	assert.match(publication.run, /assets \| length == 9/);
+	assert.match(publication.env.RELINK_DIGEST, /^\$\{\{ needs\.assets\.outputs\.relink \}\}$/);
+	assert.match(publication.run, /DEVKIT-RELINK\.tar\.gz.*sha256sum --check/);
+	assert.ok(assets.steps.some((step) => step.run?.includes("verify-relink binaries")));
+	assert.ok(build.steps.some((step) => step.run?.includes('verify-runtime "dist/$BIN"')));
+	for (const job of [assets, publish])
+		assert.ok(job.steps.some((step) => step.run?.includes("DEVKIT-NOTICES.txt DEVKIT-RELINK.tar.gz)")));
 	assert.match(publication.env.NOTES, /^\$\{\{ needs\.version\.outputs\.notes \}\}$/);
 	assert.match(publication.run, /-F body=@/);
 	assert.doesNotMatch(publication.run, /generate_release_notes/);

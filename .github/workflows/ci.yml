@@ -300,6 +300,7 @@ jobs:
           VER="$(jq -r .version package.json)"
           chmod +x "$FILE"
           bun scripts/build/tests/smoke-compiled-build.ts "$FILE" "$VER"
+          node scripts/release/distribution.cjs verify-runtime "$FILE"
           GROMA_TEST_CLI="$PWD/$FILE" DEVKIT_TEST_SKIP_DOM_PRELOAD=1 bun test --timeout 60000 ./engines/groma/plugins/tests/scanner-installation.test.ts -t '^packaged DevKit'
       - name: Test release signing with a temporary macOS identity
         if: runner.os == 'macOS'
@@ -360,6 +361,8 @@ jobs:
         run: |
           nix build .#devkit --print-build-logs
           node scripts/release/distribution.cjs verify result/share/doc/devkit "$GITHUB_SHA"
+          nix build .#relink --out-link relink --no-write-lock-file --print-build-logs
+          node scripts/release/distribution.cjs verify-relink "$(readlink -f relink)" "$GITHUB_SHA"
           expected_version="$(jq -r .version package.json)"
           actual_version="$(./result/bin/devkit --version)"
           test "$actual_version" = "$expected_version"

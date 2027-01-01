@@ -400,6 +400,8 @@ try {
 	try {
 		const baseUrl = `http://127.0.0.1:${port}`;
 		const htmlResponse = await waitForHttp(`${baseUrl}/`, () => browserServerExited, operationTimeout);
+		// Consume the body before unrelated requests can outlive the readiness probe’s abort signal.
+		const html = await htmlResponse.text();
 		const architecture = `${baseUrl}/plugins/groma`;
 		const ready = await fetchWithTimeout(`${architecture}/ready`);
 		assert(ready.status === 204, "Embedded architecture router failed to start");
@@ -412,7 +414,6 @@ try {
 			"Compiled browser HTML is missing its no-store cache policy.",
 		);
 
-		const html = await htmlResponse.text();
 		const stylesheetPath = html.match(/<link rel="stylesheet"[^>]*href="([^"]+)"/)?.[1];
 		const scriptPath = html.match(/<script type="module"[^>]*src="([^"]+)"/)?.[1];
 		const faviconPath = html.match(/<link rel="icon"[^>]*href="([^"]+)"/)?.[1];

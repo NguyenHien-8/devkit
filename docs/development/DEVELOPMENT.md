@@ -311,6 +311,8 @@ trimming.
 
 Install with `nix profile add github:NguyenHien-8/devkit#devkit`. For an existing profile, check the name with `nix profile list` and run `nix profile upgrade devkit` using the installed name. For a pinned flake input named `devkit`, run `nix flake update devkit` and rebuild your environment.
 
+The optional `nix build .#relink` output supplies [runtime sources and relinking instructions](../../.github/license/README.md#corresponding-source-and-relinking) separately from `devkit`.
+
 The flake uses bun2nix v2 to turn the repository's `bun.lock` into an offline
 dependency cache. It applies `package.json`'s `patchedDependencies` through
 bun2nix's patch helper, using the same patch files as Bun installation.
@@ -426,7 +428,7 @@ gh secret set APPLE_NOTARY_ISSUER_ID -R "$repo" --env macos-signing
    Set `DIGEST` to the reviewed `DEVKIT-NOTICES.txt` SHA-256. After approval, run
    `gh workflow run release.yml --ref "$TAG" -f mode=publish -f reviewed_notices="$DIGEST"`. This repeats the signed
    build, checks every binary and creates a draft. The workflow verifies the tag and the uploaded SHA-256
-   digests of all six binaries, `DEVKIT-NOTICES.txt` and `SHA256SUMS` before publishing. If an upload or verification fails,
+   digests of all six binaries, `DEVKIT-NOTICES.txt`, `DEVKIT-RELINK.tar.gz` and `SHA256SUMS` before publishing. If an upload or verification fails,
    inspect and discard the incomplete draft before retrying. Never publish it manually.
 
 [← Back to README](../../README.md)

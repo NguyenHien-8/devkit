@@ -145,6 +145,7 @@
               runHook preInstallCheck
               (cd ${self} && ${nodeRuntime}/bin/node scripts/release/distribution.cjs verify "$out/share/doc/devkit" "${self.rev or self.outPath}")
 
+              (cd ${self} && ${nodeRuntime}/bin/node scripts/release/distribution.cjs verify-runtime "${bunRuntime}/bin/bun")
               ${bunRuntime}/bin/bun scripts/build/tests/smoke-compiled-build.ts "$out/bin/devkit" "$version"
 
               ${pkgs.lib.optionalString (system == "x86_64-linux") ''
@@ -183,6 +184,7 @@
           packages = {
             default = devkit;
             inherit devkit;
+            relink = import ./scripts/nix/relink.nix { inherit pkgs; };
           };
 
           checks.development-tools = pkgs.runCommand "devkit-development-tools" (buildTrust // {

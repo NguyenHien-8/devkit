@@ -1,0 +1,16 @@
+{
+	"bun": {
+		"version": "1.5.0",
+		"rev": "9749a871ac9f4fec0bc51eea60116890314e5e37",
+		"hash": "sha256-zoJujs/W/pNxLy4JBQo2HizlzYLpEyXyiS5rIB5bMZk="
+	},
+	"webkit": {
+		"rev": "98ba5155977261a0fdb17431816ab17b7fff031b",
+		"hash": "sha256-6gKLC+gkzuOz+DT5NWgwdLWFiNfTUUv0i7Wv+JO2TRY="
+	},
+	"tinycc": {
+		"rev": "05f0fafaa3be31e31d7b4b5c17dc60f62c991171",
+		"hash": "sha256-UHUGgDEpI6Wf3TauQfcJHY415RkJ0OCyWwsz6pU0vAg="
+	},
+	"sha256": "d9ad2047254dee0d4d908dbccdc4d4da6270f085e11dd982384d3ec82886faa1"
+}

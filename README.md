@@ -91,8 +91,9 @@ Use `--json` with `task list`, `task flow`, `task view` (and `task <id>`), `draf
 ### 1. Install
 
 Download the DevKit executable for your OS and CPU from [GitHub Releases](https://github.com/NguyenHien-8/devkit/releases).
-Download `DEVKIT-NOTICES.txt` alongside it for third-party terms and the exact source revision.
-Verify both against the release's `SHA256SUMS` file. Rename the executable to `devkit` (Windows uses `devkit.exe`),
+Download `DEVKIT-NOTICES.txt` for third-party terms and the exact source revision.
+The same release provides `DEVKIT-RELINK.tar.gz` for rebuilding Bun with modified JavaScriptCore or TinyCC.
+Verify downloads against the release's `SHA256SUMS` file. Rename the executable to `devkit` (Windows uses `devkit.exe`),
 make it executable with `chmod +x devkit` on Linux or macOS, and put it on your `PATH`.
 
 You can also [build from source](docs/development/DEVELOPMENT.md) with `bun install --linker=isolated` and `bun run build`.

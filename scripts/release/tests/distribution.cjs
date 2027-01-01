@@ -6,7 +6,7 @@ const { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSyn
 const { tmpdir } = require("node:os");
 const { dirname, join } = require("node:path");
 const { test } = require("node:test");
-const { distribute, filename, inventory } = require("../distribution.cjs");
+const { distribute, filename, inventory, verifyRelink } = require("../distribution.cjs");
 const sha = "a".repeat(40);
 
 test("only a complete, unaltered companion for this revision qualifies", (t) => {
@@ -111,4 +111,12 @@ test("scanner packing refuses missing entries, extra assets and mismatched optio
 			reject(/contents differ from the build inventory/);
 		}
 	}
+});
+
+test("source companion must exist and match the reviewed archive", async (t) => {
+	const out = mkdtempSync(join(tmpdir(), "devkit-relink-"));
+	t.after(() => rmSync(out, { recursive: true, force: true }));
+	await assert.rejects(verifyRelink(out), /ENOENT/);
+	writeFileSync(join(out, "DEVKIT-RELINK.tar.gz"), "incomplete");
+	await assert.rejects(verifyRelink(out), /incomplete runtime relinking sources/);
 });

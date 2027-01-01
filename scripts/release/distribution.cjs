@@ -1,7 +1,7 @@
 // Distribution only. Never import this from a compiler, exporter, scanner or application.
 const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
-const { lstatSync, readFileSync, readdirSync, writeFileSync } = require("node:fs");
+const { createReadStream, lstatSync, readFileSync, readdirSync, writeFileSync } = require("node:fs");
 const { join, resolve } = require("node:path");
 const { productVersion } = require("./product-version.cjs");
 
@@ -56,6 +56,7 @@ function inputs() {
 		"bun.lock",
 		"bun.nix",
 		"flake.nix",
+		"scripts/nix/relink.nix",
 		"flake.lock",
 		"scripts/ci/install-scanner-swift.ps1",
 		`${plugins}/bun.lock`,
@@ -116,6 +117,11 @@ function notices(revision) {
 					`Build and relinking instructions: ${repo}/blob/${revision}/.github/license/README.md`,
 					`Changes and dated history: ${repo}/commits/${revision}`,
 				]),
+		"Standalone DevKit uses Bun with JavaScriptCore (GNU Library GPL 2) and TinyCC (GNU Lesser GPL 2.1).",
+		"Their terms cover these libraries and their use. See runtimes/WebKit.txt and runtimes/Native.txt below.",
+		"You may modify the work for your own use and reverse engineer it to debug such modifications.",
+		"Obtain DEVKIT-RELINK.tar.gz alongside the executable, or use the matching Nix relink output.",
+		"The Nix program runs on a separate Bun package. Static sites do not include that runtime.",
 		"This distribution includes modified software. Third-party terms remain in force.",
 		"No warranty. See the terms below.",
 	].join("\n");
@@ -134,6 +140,29 @@ function notices(revision) {
 	);
 }
 
+function runtimePins() {
+	return JSON.parse(text(`${archive}/runtimes/relink.json`));
+}
+
+// Inspect only the freshly built host binary, never a downloaded artifact in the publisher.
+function verifyRuntime(executable) {
+	const { bun } = runtimePins();
+	const actual = execFileSync(resolve(executable), ["-e", "console.log(Bun.version, Bun.revision)"], {
+		env: { ...process.env, BUN_BE_BUN: "1" },
+		encoding: "utf8",
+	}).trim();
+	if (actual !== `${bun.version} ${bun.rev}`)
+		throw new Error(`Bun runtime differs from the corresponding source: ${actual}`);
+}
+
+async function verifyRelink(directory) {
+	const file = join(directory, "DEVKIT-RELINK.tar.gz");
+	if (!lstatSync(file).isFile()) throw new Error("Expected a regular relinking archive");
+	const hash = createHash("sha256");
+	for await (const chunk of createReadStream(file)) hash.update(chunk);
+	if (hash.digest("hex") !== runtimePins().sha256) throw new Error("Incorrect or incomplete runtime relinking sources");
+}
+
 function distribute(mode, directory, revision) {
 	if (!["stage", "verify"].includes(mode) || !lstatSync(directory).isDirectory())
 		throw new Error("Expected stage or verify and a distribution directory");
@@ -147,9 +176,15 @@ function distribute(mode, directory, revision) {
 if (require.main === module) {
 	const [mode, dir, revision] = process.argv.slice(2);
 	if (mode === "inventory") process.stdout.write(inventory());
+	else if (mode === "verify-runtime") verifyRuntime(dir);
 	else {
 		if (!process.cwd().startsWith("/nix/store/")) checkRevision(revision);
-		distribute(mode, resolve(dir), revision);
+		if (mode === "verify-relink")
+			verifyRelink(dir).catch((error) => {
+				console.error(error.message);
+				process.exitCode = 1;
+			});
+		else distribute(mode, resolve(dir), revision);
 	}
 }
-module.exports = { checkRevision, distribute, filename, inventory, notices };
+module.exports = { checkRevision, distribute, filename, inventory, notices, verifyRelink, verifyRuntime };

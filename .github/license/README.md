@@ -35,18 +35,48 @@ contributions and do not replace the rights or conditions below.
 
 ## Corresponding source and relinking
 
-Use the exact DevKit commit and download URL in DEVKIT-NOTICES.txt. This includes
-build scripts, patches, scanner sources, locked dependencies' coordinates and
-[build instructions](../../docs/development/DEVELOPMENT.md). Obtain dependency
-sources for those exact revisions including modified code. For the runtime use
-[Bun source](https://github.com/oven-sh/bun/tree/bun-v1.5.0) and the WebKit
-revision above. Follow Bun's build prerequisites and the JavaScriptCore steps
-in runtimes/Bun.md. Make library changes **after** synchronizing WebKit, then
-rebuild Bun. In the DevKit source run `bun install --frozen-lockfile --linker=isolated`.
-Set `DEVKIT_BUILD_EXECUTABLE_PATH` to the rebuilt Bun executable and
-`DEVKIT_BUILD_TARGET` to the matching target (for example `bun-windows-x64`).
-Run `bun scripts/build/build.ts` to create a local unsigned executable.
-For Nix use the pinned flake and substitute the rebuilt runtime in the overlay.
+Standalone executables include JavaScriptCore (GNU Library GPL v2, §6)
+and TinyCC (GNU Lesser GPL v2.1, §6) through Bun. Their use is governed by
+those terms. You may modify the work for your own use and reverse engineer it
+to debug your modifications. See the original terms in runtimes/WebKit.txt
+and runtimes/Native.txt, including individual file exceptions in the sources.
+The Nix JavaScript bundle uses a separate Bun runtime. Neither library is
+part of the static HTML exports.
+
+For each binary release keep **DEVKIT-RELINK.tar.gz**, **DEVKIT-NOTICES.txt**,
+SHA256SUMS and DevKit's matching source download available together. This
+uses the source option and equivalent download access (v2 §6(a,c) and
+v2.1 §6(a,d)). No written offer or signing credentials are required to use
+these downloads. Check the archive against SHA256SUMS and the
+[reviewed source pins](runtimes/relink.json). The archive contains Bun's
+source and build scripts, TinyCC, and the pinned WebKit fork's complete
+Source, Tools, WebKitLibraries, Configurations and top-level files. Browser
+test collections and websites are excluded. For a Nix installation obtain
+the same materials with `nix build github:NguyenHien-8/devkit/<commit>#relink`
+using the full commit in share/doc/devkit/DEVKIT-NOTICES.txt. The archive
+is in result/. This separate output avoids installing sources to run DevKit.
+
+1. Unpack the archive into a fresh directory outside a Git worktree. Use a
+   case-sensitive filesystem with symlink support. Consult bun/CONTRIBUTING.md
+   and bun/docs/project/building-windows.mdx for platform prerequisites
+   including LLVM 23.1.1, the pinned Rust toolchain and a bootstrap Bun.
+   Allow network access to restore the other dependencies pinned by Bun.
+2. Modify WebKit or tinycc in place. In the extracted bun directory use
+   `bun scripts/build.ts --profile=release-local --build-dir=build/release-local --local-deps=WebKit=../WebKit,tinycc=../tinycc`.
+   This selects both local trees instead of fetching a precompiled JavaScriptCore
+   or resetting TinyCC. Do not run sync-webkit-source over your edits. Verify
+   the rebuilt binary under build/release-local with `--version`.
+3. Download the exact DevKit source indicated in DEVKIT-NOTICES.txt, including
+   its patches and lockfiles. Follow the [build guide](../../docs/development/DEVELOPMENT.md)
+   and run `bun install --frozen-lockfile --linker=isolated`. Set
+   `DEVKIT_BUILD_EXECUTABLE_PATH` to the absolute path of your rebuilt Bun
+   and `DEVKIT_BUILD_TARGET` to its matching target (such as `bun-linux-x64`).
+   Run `bun scripts/build/build.ts` and test the local executable with
+   `--version`. For an installed Nix bundle, set `DEVKIT_BUNDLE_ASSET_DIR`
+   to the installation's lib/devkit directory and run its cli.js with the
+   rebuilt Bun. The official release identity check is separate from local
+   rebuilding. Local macOS builds may require ad hoc signing.
+
 Keep the same source access available to network users of modified versions.
 
 ## Before distribution
@@ -57,16 +87,21 @@ installation information. Supply the corresponding source, required objects
 and build materials alongside downloads where upstream references alone do
 not suffice. Withhold publication if any obligation remains unresolved.
 
-In particular, verify the Bun-linked library notices and JavaScriptCore and TinyCC
-relinking materials against each shipped binary. The linked library list alone
-does not establish compliance. Check the exact JDK, Swift and .NET runtime
+Confirm the actual runtime matches these sources on every target. Test local
+rebuilding before signing off on redistribution. Do not claim independent legal
+clearance from automated checks. Check the exact JDK, Swift and .NET runtime
 images for each target. The C# snapshot covers win-x64 10.0.13 and SDK 10.0.402.
 Do not infer a separate grant for bun-plugin-tailwind from Tailwind's license.
 Preserve both spellings in the remark-github-blockquote-alert credits.
 Platform packages outside the six executable targets and developer tools
 require a separate review if redistributed.
 
-1. Compare changes to lockfiles, runtime pins, scanner builds and assets with
+1. On runtime changes, review the source pins and verify the upstream Bun build
+   scripts select these exact revisions. Use `nix build .#relink -L`. A digest
+   change fails the build and prints the candidate hash. Inspect the inputs and
+   reproduce that digest in an isolated checkout before committing the new pin. Run
+   `node scripts/release/distribution.cjs verify-relink result <full-commit>`.
+   Compare changes to lockfiles, runtime pins, scanner builds and assets with
    their actual sources. Update this archive without rewriting upstream terms.
    Run `node scripts/release/distribution.cjs inventory` and review the diff
    against [SHA256SUMS](SHA256SUMS) before replacing that file with the reviewed

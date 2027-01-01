@@ -6,6 +6,8 @@
 
 ### Added
 
+- Provide [Bun, JavaScriptCore and TinyCC relinking sources](../../.github/license/README.md#corresponding-source-and-relinking) with executable releases and as a separate Nix output. Check the runtime revision and source archive before publishing.
+
 - Publish verified [Bun line coverage](../development/QUALITY.md#codecov-on-github-actions) to Codecov from existing CI results. View project and patch coverage alongside the Actions inventory of unmeasured sources.
 
 - Store external records, maps and private Task checkpoints under each owner. Move complete subtrees with membership changes and [upgrade flat workspaces](../guides/EXTERNAL-STORAGE.md#upgrade-a-flat-workspace) with a verified preview and interruption recovery.
