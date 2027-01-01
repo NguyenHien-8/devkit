@@ -36,23 +36,28 @@ function pathTakenError(path: string): Error {
 	);
 }
 
+// Compare directory entries without following a replacement link.
+function identity(file: { dev: bigint; ino: bigint }) {
+	return `${file.dev}:${file.ino}`;
+}
+async function entryIdentity(filePath: string) {
+	try {
+		return identity(await lstat(filePath, { bigint: true }));
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+		throw error;
+	}
+}
+
 /**
  * Whether `path` holds a file other than the one at `ownPath`. Two different paths can name one
  * file, for example when they differ only in letter case on a case-insensitive file system, so
  * the files are compared by identity and not by name. Links are compared as links, not followed.
  */
 async function targetStatus(path: string, ownPath: string): Promise<"free" | "own" | "taken"> {
-	const identify = async (filePath: string) => {
-		try {
-			return await lstat(filePath, { bigint: true });
-		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-			throw error;
-		}
-	};
-	const [taken, own] = await Promise.all([identify(path), identify(ownPath)]);
+	const [taken, own] = await Promise.all([entryIdentity(path), entryIdentity(ownPath)]);
 	if (!taken) return "free";
-	return own && taken.dev === own.dev && taken.ino === own.ino ? "own" : "taken";
+	return taken === own ? "own" : "taken";
 }
 
 interface WriteContext {
@@ -73,24 +78,29 @@ export async function writeRecordFile(
 	const source = loadedFromPath && (await realpath(loadedFromPath));
 	const temp = join(dirname(source || targetPath), `.devkit-${randomUUID()}.tmp`);
 	const file = await open(temp, "wx");
+	let staged: string | undefined;
 	try {
 		try {
+			staged = identity(await file.stat({ bigint: true }));
 			if (source) await file.chmod((await stat(source)).mode & 0o777);
 			await file.writeFile(content);
 		} finally {
 			await file.close();
 		}
-		if (!previous || !loadedFromPath || !source) {
+		const verifyStaging = async () => {
 			await verifyCheckout();
+			if ((await entryIdentity(temp)) !== staged) throw new Error("Staging file changed before publication.");
 			assertActiveLocksHeld();
+		};
+		if (!previous || !loadedFromPath || !source) {
+			await verifyStaging();
 			// Claim a new name only after writing every byte. Never overwrite an existing file.
 			await link(temp, targetPath);
 			return;
 		}
 		// Check the version used to prepare the edit, even if Windows captured newer metadata.
 		const verifyCurrent = async (path: string) => {
-			await verifyCheckout();
-			assertActiveLocksHeld();
+			await verifyStaging();
 			if ("bytes" in previous) {
 				if (!(await readFile(path)).equals(previous.bytes)) throw new RecordChangedError(previous.record);
 				return;
@@ -113,12 +123,28 @@ export async function writeRecordFile(
 			} else {
 				await moveWithoutReplacing(loadedFromPath, targetPath);
 			}
+			const entry = await entryIdentity(targetPath);
+			if (!entry) throw new Error("Moved record disappeared. Inspect the record names before retrying.");
 			try {
 				const moved = await realpath(targetPath);
-				await replaceRecordFile(temp, moved, () => verifyCurrent(moved), false);
+				// Keep the move lock through the same guarded publication as an in-place edit.
+				await replaceRecordFile(temp, moved, async () => {
+					await verifyCurrent(moved);
+					if ((await entryIdentity(targetPath)) !== entry) throw new RecordChangedError(previous.record);
+				});
 			} catch (error) {
-				if (status === "own") await rename(targetPath, loadedFromPath);
-				else await moveWithoutReplacing(targetPath, loadedFromPath);
+				// An editor may have replaced the moved name during a blocked save.
+				if ((await entryIdentity(targetPath)) !== entry)
+					throw new Error("Moved record changed. Inspect both record names before retrying.", { cause: error });
+				try {
+					if (status === "own") await rename(targetPath, loadedFromPath);
+					else await moveWithoutReplacing(targetPath, loadedFromPath);
+				} catch (rollback) {
+					throw new AggregateError(
+						[error, rollback],
+						"Could not restore the original record name. Inspect both names before retrying.",
+					);
+				}
 				throw error;
 			}
 		});
@@ -127,9 +153,10 @@ export async function writeRecordFile(
 		if ((error as NodeJS.ErrnoException).code === "EEXIST") throw pathTakenError(targetPath);
 		throw error;
 	} finally {
-		await unlink(temp).catch((error) => {
-			if (error.code !== "ENOENT") throw error;
-		});
+		if (staged && (await entryIdentity(temp)) === staged)
+			await unlink(temp).catch((error) => {
+				if (error.code !== "ENOENT") throw error;
+			});
 	}
 }
 

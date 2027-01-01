@@ -38,6 +38,8 @@
 
 ### Fixed
 
+- Windows record saves and title changes now handle temporary sharing conflicts on both the record and its staging file. DevKit rechecks the checkout, revision and file identities before each retry and preserves existing readers on the old version.
+
 - [Task Continuity](../guides/TASK-CONTINUITY.md) cancels checks on lock loss, recovers interrupted snapshots and tracks the actual files selected by test profiles. Reconcile obsolete pins and optional checks explicitly. A [live CLI session](../guides/TASK-CONTINUITY.md#keep-a-verification-session-open) now verifies that it ran each nonportable check before review or closure. Passing `--same-session` alone cannot authorize reuse.
 
 - Live views detect new and replaced documents behind folder links even when Windows reports an unchanged directory timestamp.

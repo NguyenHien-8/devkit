@@ -1,13 +1,38 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdtemp, open, readdir, rm } from "node:fs/promises";
+import { mkdtemp, open, readdir, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Core } from "../../src/app/devkit.ts";
 import type { Task } from "../../src/features/tasks/types/tasks.ts";
 import { CREATE_LOCK_ERROR_MESSAGE } from "../../src/infrastructure/storage/record-locks.ts";
-import { captureReplacement, retryBlockedReplacement } from "../../src/infrastructure/storage/replace-record.ts";
+import {
+	captureReplacement,
+	replaceRecordFile,
+	retryBlockedReplacement,
+} from "../../src/infrastructure/storage/replace-record.ts";
 import { RecordChangedError } from "../../src/shared/revision.ts";
 import { initializeTestProject } from "../support/test-utils.ts";
+
+// A reader can permit normal reads and writes yet temporarily block DELETE access.
+async function denyDelete(path: string) {
+	const { dlopen } = await import("bun:ffi");
+	const kernel = dlopen("kernel32.dll", {
+		CreateFileW: { args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"], returns: "u64" },
+		CloseHandle: { args: ["u64"], returns: "i32" },
+	});
+	const handle = kernel.symbols.CreateFileW(Buffer.from(`${path}\0`, "utf16le"), 0x80000000, 3, null, 3, 0, null);
+	if (handle === 0xffffffffffffffffn) {
+		kernel.close();
+		throw new Error("Failed to open blocking reader");
+	}
+	let held = true;
+	return () => {
+		if (!held) return;
+		held = false;
+		kernel.symbols.CloseHandle(handle);
+		kernel.close();
+	};
+}
 
 type Deferred<T> = {
 	promise: Promise<T>;
@@ -125,6 +150,155 @@ describe("atomic task creation", () => {
 		},
 	);
 
+	it.skipIf(process.platform !== "win32")(
+		"replaces a record when a blocking Windows reader leaves a shared reader behind",
+		async () => {
+			const destination = join(testDir, "task.md");
+			const temp = join(testDir, "pending.tmp");
+			await Bun.write(destination, "original");
+			await Bun.write(temp, "updated");
+			const reader = await open(destination, "r");
+			try {
+				const release = await denyDelete(destination);
+				let checks = 0;
+				try {
+					await replaceRecordFile(temp, destination, async () => {
+						// First try and immediate native fallback both meet the blocker.
+						if (++checks === 3) release();
+					});
+					expect(checks).toBeGreaterThanOrEqual(3);
+					expect(await reader.readFile("utf8")).toBe("original");
+					expect(await Bun.file(destination).text()).toBe("updated");
+				} finally {
+					release();
+				}
+			} finally {
+				await reader.close();
+			}
+		},
+	);
+
+	for (const lostCheckout of [false, true]) {
+		it.skipIf(process.platform !== "win32")(
+			lostCheckout
+				? "rolls back a Windows title move when ownership changes during contention"
+				: "publishes a title change after temporary Windows contention at the new name",
+			async () => {
+				const writer = new Core(testDir);
+				await writer.createTaskFromInput({ title: "Original" }, false);
+				const task = (await writer.fs.listTasks())[0];
+				if (!task?.filePath) throw new Error("Missing task");
+				const before = await Bun.file(task.filePath).text();
+				const dir = dirname(task.filePath);
+				const verify = await writer.fs.checkoutGuard();
+				let release: (() => void) | undefined;
+				let checks = 0;
+				writer.fs.checkoutGuard = async () => async () => {
+					await verify();
+					const moved = (await readdir(dir)).find((file) => file.endsWith("Updated.md"));
+					if (!moved) return;
+					release ??= await denyDelete(join(dir, moved));
+					if (++checks === 3) {
+						release();
+						if (lostCheckout) throw new Error("Checkout replaced");
+					}
+				};
+				try {
+					const save = writer.fs.saveTask({ ...task, title: "Updated" });
+					if (lostCheckout) {
+						await expect(save).rejects.toThrow("Checkout replaced");
+						expect(await Bun.file(task.filePath).text()).toBe(before);
+						expect((await readdir(dir)).filter((file) => file.endsWith(".md"))).toEqual([basename(task.filePath)]);
+					} else {
+						await save;
+						expect(checks).toBeGreaterThanOrEqual(3);
+						expect((await writer.fs.listTasks()).map((t) => t.title)).toEqual(["Updated"]);
+						expect(await Bun.file(task.filePath).exists()).toBe(false);
+					}
+					expect((await readdir(dir)).some((name) => name.endsWith(".tmp"))).toBe(false);
+				} finally {
+					release?.();
+				}
+			},
+		);
+	}
+	it.skipIf(process.platform !== "win32")("handles Windows sharing contention on the temporary file", async () => {
+		const temp = join(testDir, "new.tmp");
+		const destination = join(testDir, "original.md");
+		await Bun.write(temp, "new");
+		await Bun.write(destination, "old");
+		const release = await denyDelete(temp);
+		let checks = 0;
+		try {
+			await replaceRecordFile(temp, destination, async () => {
+				if (++checks === 3) release();
+			});
+			expect(checks).toBeGreaterThanOrEqual(3);
+			expect(await Bun.file(destination).text()).toBe("new");
+		} finally {
+			release();
+		}
+	});
+
+	it.skipIf(process.platform !== "win32")(
+		"refuses a persistent Windows sharing denial without altering either file",
+		async () => {
+			const destination = join(testDir, "locked.md");
+			const temp = join(testDir, "pending.tmp");
+			await Bun.write(destination, "original");
+			await Bun.write(temp, "replacement");
+			const release = await denyDelete(destination);
+			try {
+				await expect(replaceRecordFile(temp, destination, async () => {})).rejects.toMatchObject({ syscall: "rename" });
+				expect(await Bun.file(destination).text()).toBe("original");
+				expect(await Bun.file(temp).text()).toBe("replacement");
+			} finally {
+				release();
+			}
+		},
+	);
+
+	for (const changed of ["temp", "destination"]) {
+		it.skipIf(process.platform !== "win32")(
+			`leaves a Windows replacement of the ${changed} untouched during rollback`,
+			async () => {
+				const writer = new Core(testDir);
+				await writer.createTaskFromInput({ title: "Original" }, false);
+				const task = (await writer.fs.listTasks())[0];
+				if (!task?.filePath) throw new Error("Missing task");
+				const dir = dirname(task.filePath);
+				const verify = await writer.fs.checkoutGuard();
+				let release: (() => void) | undefined;
+				let checks = 0;
+				let replaced = "";
+				writer.fs.checkoutGuard = async () => async () => {
+					await verify();
+					const files = await readdir(dir);
+					const moved = files.find((file) => file.endsWith("Updated.md"));
+					const temp = files.find((file) => file.endsWith(".tmp"));
+					if (!moved || !temp) return;
+					replaced = join(dir, changed === "temp" ? temp : moved);
+					release ??= await denyDelete(join(dir, changed === "temp" ? moved : temp));
+					if (++checks === 3) {
+						release();
+						const external = join(dir, "editor.new");
+						await Bun.write(external, "external content");
+						await rename(external, replaced);
+					}
+				};
+				try {
+					await expect(writer.fs.saveTask({ ...task, title: "Updated" })).rejects.toThrow(
+						changed === "temp" ? "Staging file changed" : "Moved record changed",
+					);
+					expect(checks).toBeGreaterThanOrEqual(3);
+					expect(await Bun.file(task.filePath).exists()).toBe(changed === "temp");
+					expect(await Bun.file(replaced).text()).toBe("external content");
+				} finally {
+					release?.();
+				}
+			},
+		);
+	}
 	it("publishes a complete replacement while readers still hold the previous task open", async () => {
 		const writer = new Core(testDir);
 		await writer.createTaskFromInput({ title: "Keep both reads" }, false);

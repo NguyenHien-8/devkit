@@ -1,9 +1,9 @@
 import { lstat, rename } from "node:fs/promises";
 import { toNamespacedPath } from "node:path";
 
-function accessDenied(error: unknown) {
+function blockedRename(error: unknown) {
 	const code = (error as NodeJS.ErrnoException).code;
-	return code === "EPERM" || code === "EACCES";
+	return code === "EPERM" || code === "EACCES" || code === "EBUSY";
 }
 
 async function replacementVersion(path: string) {
@@ -41,19 +41,14 @@ export async function replaceRecordFile(
 	try {
 		await rename(temp, destination);
 	} catch (error) {
-		if (!original || !accessDenied(error)) throw error;
-		await verifyCurrent();
-		if (!(await stillCurrent(original))) throw error;
-		// Windows normally refuses to replace an open destination. FileRenameInfoEx
-		// lets existing readers finish on their original handle in a single rename.
-		if (await replaceOpenFile(temp, destination)) return;
+		if (!original || !blockedRename(error)) throw error;
+		if (await replaceOpenFile(original, verifyCurrent, error)) return;
 
-		// A move is already partway through changing paths and must roll back immediately.
 		if (!retry || !(await retryBlockedReplacement(original, verifyCurrent))) throw error;
 	}
 }
 
-/** Retry an in-place save only while both files and the checkout still match. */
+/** A retry must still own both files, the record lock and the checkout. */
 export async function retryBlockedReplacement(
 	original: Replacement,
 	verifyCurrent: () => Promise<void>,
@@ -67,13 +62,25 @@ export async function retryBlockedReplacement(
 			await rename(temp, destination);
 			return true;
 		} catch (retryError) {
-			if (!accessDenied(retryError)) throw retryError;
+			if (process.platform !== "win32" || !blockedRename(retryError)) throw retryError;
+			// A reader denying DELETE may have left while a sharing reader still
+			// holds the old file. Plain rename alone cannot finish that transition.
+			if (await replaceOpenFile(original, verifyCurrent, retryError)) return true;
 		}
 	}
 	return false;
 }
 
-async function replaceOpenFile(temp: string, destination: string): Promise<boolean> {
+// FileRenameInfoEx preserves existing readers on the old file. Revalidate
+// after every failed rename, including attempts made under the move lock.
+async function replaceOpenFile(
+	original: Replacement,
+	verifyCurrent: () => Promise<void>,
+	error: unknown,
+): Promise<boolean> {
+	const { temp, destination } = original;
+	await verifyCurrent();
+	if (!(await stillCurrent(original))) throw error;
 	const { dlopen } = await import("bun:ffi");
 	const kernel = dlopen("kernel32.dll", {
 		CreateFileW: { args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"], returns: "u64" },
