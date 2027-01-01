@@ -4,14 +4,14 @@ import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { EMPTY_WORK_SOURCE } from '@devkit/work-source'
-import { createExternal } from '../../../../src/features/workspaces/services/external.ts'
+import { createExternal, createGroup } from '../../../../src/features/workspaces/services/external.ts'
 import { selectWorkspaceProject } from '../../../../src/features/workspaces/services/workspace.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
 import { readComponentChanges, readSourceTexts, withSourceSnapshots } from '../../src/features/history/snapshots.ts'
 import { planExportRevisions } from '../../src/features/history/supergraph-history.ts'
-import { listGromaRevisions } from '../../src/features/history/revisions.ts'
+import { listGromaRevisions, withSourceRevision } from '../../src/features/history/revisions.ts'
 
 test('central records own changes, history and source reads only in the selected checkout', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'devkit-revisions-'))
@@ -90,5 +90,21 @@ test('central records own changes, history and source reads only in the selected
     expect(await outline()).toEqual([])
     await symlink(b.source, path.join(a.source, 'linked'), 'junction')
     await expect(readSourceTexts(data, ['linked/other.ts'])).rejects.toThrow('outside checkout')
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('a nested management scope cannot expose private files as source', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'devkit-aggregate-'))
+  try {
+    const source = path.join(dir, 'source')
+    execFileSync('git', ['init', '-q', source])
+    const root = path.join(dir, 'data')
+    await createExternal(root, 'Office', [{ source, id: 'web', architecture: true }])
+    const project = await createGroup(root, 'project', 'Product', ['web'])
+    const group = path.join(root, project)
+    expect(await listGromaRevisions(group)).toEqual([])
+    await expect(withSourceRevision(group, null, async () => 'private')).rejects.toThrow('repository')
+    const file = 'repo-web/devkit/config.yml'
+    expect(await readSourceTexts(group, [file])).toEqual({ [file]: undefined })
   } finally { await rm(dir, { recursive: true, force: true }) }
 })

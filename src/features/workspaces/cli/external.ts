@@ -1,5 +1,6 @@
 import { basename, resolve } from "node:path";
 import type { Command } from "commander";
+import { migrateLayout, recoverLayout } from "../../../infrastructure/storage/layout.ts";
 import { resolveRuntimeCwd } from "../../../infrastructure/system/runtime-cwd.ts";
 import {
 	changeRegistration,
@@ -15,6 +16,20 @@ import {
 
 export function registerExternalCommands(group: Command, workspace: () => Promise<string>) {
 	const absolute = async (path: string) => resolve((await resolveRuntimeCwd()).cwd, path);
+	group
+		.command("migrate-layout <storage>")
+		.description("preview v1 to v2 storage, then apply the verified revision")
+		.option("--apply")
+		.option("--expected <digest>")
+		.action(async (path, options) => {
+			console.log(JSON.stringify(await migrateLayout(await absolute(path), options.apply, options.expected)));
+		});
+	group
+		.command("recover-layout <storage>")
+		.description("roll back interrupted moves or finish committed publication")
+		.action(async (path) => {
+			console.log(await recoverLayout(await absolute(path)));
+		});
 	group
 		.command("discover <directory>")
 		.description("find local Git checkouts without following directory links")

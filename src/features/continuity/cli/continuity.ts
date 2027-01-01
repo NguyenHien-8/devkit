@@ -4,11 +4,24 @@ import { onTerminationSignals } from "../../../app/cli/cli-parent.ts";
 import { requireProjectRoot } from "../../../app/cli/project.ts";
 import { Core } from "../../../app/devkit.ts";
 import { actions, continuity, type Options, openContinuitySession } from "../services/continuity.ts";
+import { migrateCheckpoints } from "../services/migrate.ts";
 
 export function registerContinuity(program: Command) {
 	const group = program
 		.command("continuity")
 		.description("save and inspect private Task checkpoints without changing Git or Task records");
+	group
+		.command("migrate")
+		.description("preview or import a verified external owner checkpoint directory")
+		.requiredOption("--agent <family>")
+		.option("--store <directory>")
+		.option("--expected <digest>")
+		.option("--apply")
+		.option("--json")
+		.action(async (o) => {
+			const core = new Core(await requireProjectRoot(), { enableWatchers: false });
+			console.log(JSON.stringify(await migrateCheckpoints(core, o.agent, o.store, o.apply, o.expected)));
+		});
 	group
 		.command("session")
 		.description("read one JSON argument array per line for this Task and emit one JSON result per action")

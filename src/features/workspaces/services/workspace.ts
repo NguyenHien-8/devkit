@@ -1,6 +1,5 @@
-import { existsSync } from "node:fs";
 import { basename, relative, resolve } from "node:path";
-import { externalWorkspace, scopeWorkspace } from "../../../../shared/external-storage.ts";
+import { externalWorkspace, registry, repositoryIds, scopeWorkspace } from "../../../../shared/external-storage.ts";
 import { Core } from "../../../app/devkit.ts";
 import { resolveDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
 import {
@@ -159,6 +158,16 @@ export function findWorkspaceProject(
 	superprojectRoot?: string,
 ): WorkspaceProject | undefined {
 	const cleaned = normalizeSubprojectSelector(selector);
+	const storage =
+		superprojectRoot &&
+		(scopeWorkspace(superprojectRoot) ?? (externalWorkspace(superprojectRoot) ? superprojectRoot : undefined));
+	if (
+		storage &&
+		selector === cleaned &&
+		(repositoryIds(storage).includes(cleaned.toLowerCase()) ||
+			registry(storage).groups.some((g) => g.id === cleaned.toLowerCase()))
+	)
+		return projects.find((entry) => entry.id === cleaned);
 	// A local tree path such as web must win over the basename of shop/web.
 	const paths = projects.filter(
 		(entry) =>
@@ -178,13 +187,12 @@ export function findWorkspaceProject(
 		project = matches[0];
 	}
 	if (!project && superprojectRoot) {
-		const storage =
-			scopeWorkspace(superprojectRoot) ?? (externalWorkspace(superprojectRoot) ? superprojectRoot : undefined);
 		// Retained and out-of-scope keys must not fall through to a different owner's display name.
 		if (
 			storage &&
 			(!/^[^/\\]+$/.test(cleaned) ||
-				["projects", "scopes"].some((folder) => existsSync(resolve(storage, folder, cleaned.toLowerCase()))))
+				repositoryIds(storage).includes(cleaned.toLowerCase()) ||
+				registry(storage).groups.some((g) => g.id === cleaned.toLowerCase()))
 		)
 			return;
 	}

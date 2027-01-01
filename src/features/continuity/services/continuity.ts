@@ -106,6 +106,11 @@ async function inspect(c: Context, state: State, related?: string[], signal?: Ab
 	if (live.task.createdDate !== state.created) throw new Error("Task identity changed.");
 	const git = await gitState(c.source, signal);
 	const { drift, results } = await assess(c.core, state, git, live.task, related, signal);
+	if (state.mount !== c.basis) {
+		drift.push("owner");
+		for (const item of results)
+			if (item.status === "reusable" || item.status === "review-required") item.status = "stale";
+	}
 	if (live.revision !== state.revision) drift.push("task");
 	const unresolved = state.required.filter(
 		(key) => !results.some((item) => item.name === key && ["review-required", "reusable"].includes(item.status)),
@@ -164,6 +169,7 @@ async function save(c: Context, id: string, old: State | undefined, o: Options, 
 	const state: State = {
 		version: 1,
 		owner: c.owner,
+		mount: c.basis,
 		agent: c.agent,
 		task: id,
 		created: live.task.createdDate,
@@ -249,7 +255,8 @@ export async function continuity(
 	o: Options,
 	signal = new AbortController().signal,
 ) {
-	return perform(await context(core, o.agent, o.store), action, taskId, o, signal);
+	const c = await context(core, o.agent, o.store);
+	return c.guarded(() => perform(c, action, taskId, o, signal));
 }
 
 // Keep the original physical owner and storage pins across commands, even before a first save.
@@ -266,7 +273,7 @@ export async function openContinuitySession(core: Core, task: string, scope: Opt
 		signal.throwIfAborted();
 		if ((await c.current(task)).task.createdDate !== created) throw new Error("Task identity changed.");
 		if (action === "run" && !allowExecution) throw new Error("Start the session with --allow-execution.");
-		return perform(c, action, task, { ...args, agent, store, related }, signal, c);
+		return c.guarded(() => perform(c, action, task, { ...args, agent, store, related }, signal, c));
 	};
 }
 
@@ -371,6 +378,7 @@ async function perform(
 		};
 	if (c.disk.load(task)?.id !== snapshot.id) throw new Error("Checkpoint changed.");
 	if (action === "bind") {
+		if (drift.includes("owner")) throw new Error("Reconcile owner changes before binding.");
 		if (!o.session) throw new Error("Supply --session.");
 		await c.disk.bind(o.session, task, snapshot.id, o.replaceBinding);
 		return { task, id: snapshot.id, session: o.session, binding: c.disk.taskKey(task) };

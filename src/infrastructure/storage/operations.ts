@@ -5,6 +5,10 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import {
 	directory,
 	externalWorkspace,
+	inside,
+	ownerRelative,
+	registry,
+	repositoryIds,
 	scanSource,
 	scopeWorkspace,
 	sourceBinding,
@@ -251,9 +255,12 @@ export class FileSystem extends RecordLocks {
 			: resolveDevKitDirectory(projectRoot);
 		this.location = localDataLocation(resolution);
 		const central = externalWorkspace(projectRoot);
-		this.external = central || Boolean(scopeWorkspace(projectRoot) || sourceBinding(projectRoot));
+		const aggregate = central || Boolean(scopeWorkspace(projectRoot));
+		this.external = aggregate || Boolean(sourceBinding(projectRoot));
 		if (this.external) this.owner = pinOwner(projectRoot, central);
-		if (central && this.location.directory !== "devkit")
+		if (this.external && inside(join(projectRoot, "continuity"), this.location.dataRoot))
+			throw new Error("Keep continuity separate from records.");
+		if (aggregate && this.location.directory !== "devkit")
 			throw new Error("Workspace records must stay in the shared devkit folder.");
 		if (this.external) {
 			assertIsolatedTree(projectRoot, this.location.dataRoot);
@@ -357,7 +364,7 @@ export class FileSystem extends RecordLocks {
 			const candidate = isAbsolute(path) ? path : `${source}${sep}${path}`;
 			const filePath = await realpath(candidate);
 			const crossesProject =
-				this.external && source === this.projectRoot && isWithin(join(source, "projects"), filePath);
+				this.external && source === this.projectRoot && !isWithin(this.location.dataRoot, filePath);
 			if (crossesProject || !isWithin(await realpath(source), filePath)) {
 				throw new ProjectFileError("outside", `${path} is outside the project folder.`);
 			}
@@ -2443,7 +2450,11 @@ ${description || `Milestone: ${title}`}`,
 		const external = externalWorkspace(this.projectRoot);
 		if (!external && !scopeWorkspace(this.projectRoot) && !sourceBinding(this.projectRoot))
 			throw new Error("External storage binding has changed.");
-		if (config.projects?.some((path) => !external || !/^\.\/projects\/[a-z][a-z0-9-]*$/.test(path)))
+		const data = external ? registry(this.projectRoot) : undefined;
+		const allowed = new Set(
+			data ? repositoryIds(this.projectRoot, data).map((id) => ownerRelative(this.projectRoot, id, data)) : [],
+		);
+		if (config.projects?.some((path) => !allowed.has(path)))
 			throw new Error("Invalid external workspace registration.");
 		Object.assign(config, {
 			filesystemOnly: true,

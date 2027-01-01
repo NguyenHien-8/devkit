@@ -10,6 +10,9 @@ import {
 	directoryIdentity,
 	externalWorkspace,
 	inside,
+	ownerPath,
+	ownerRelative,
+	repositoryIds,
 	sourceBinding,
 	sourceMarker,
 	workspaceMarker,
@@ -19,6 +22,7 @@ import { localGit } from "../../../../shared/git.ts";
 import { Core } from "../../../app/devkit.ts";
 import { initializeProject } from "../../../app/init.ts";
 import { resolveDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
+import { publishLayout } from "../../../infrastructure/storage/layout.ts";
 import { FileSystem } from "../../../infrastructure/storage/operations.ts";
 import { type Group, registry, withScopeLocks } from "../../../infrastructure/storage/scope-registry.ts";
 import {
@@ -112,6 +116,18 @@ function assertCheckout(pin: { source: string; identity: string; gitIdentity?: s
 		throw new Error("Selected checkout changed.");
 }
 
+function readableKey(prefix: string, name: string) {
+	return (
+		prefix +
+		"-" +
+		(name
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.slice(0, 30) || "owner") +
+		"-" +
+		randomUUID().slice(0, 12)
+	);
+}
 async function prepare(root: string, selection: Selection, approved?: ReturnType<typeof checkoutPin>) {
 	const source = await repository(selection.source);
 	if (approved) {
@@ -119,7 +135,7 @@ async function prepare(root: string, selection: Selection, approved?: ReturnType
 		assertCheckout(approved);
 	}
 	if (inside(root, source) || inside(source, root)) throw new Error("Keep storage and checkouts separate.");
-	const id = selection.id ?? "p-" + randomUUID();
+	const id = selection.id ?? readableKey("r", basename(source));
 	if (!/^[a-z][a-z0-9-]{0,62}$/.test(id) || ["root", "con", "prn", "aux", "nul", "workspace"].includes(id))
 		throw new Error("Use a unique lowercase project key starting with a letter.");
 	return {
@@ -136,16 +152,16 @@ async function register(
 	discovery = false,
 	approved?: ReturnType<typeof checkoutPin>,
 ) {
-	const parent = directory(join(root, "projects"));
+	const parent = root;
 	const fs = new FileSystem(root);
 	const config = await fs.loadConfig();
 	if (!config) throw new Error("Missing workspace configuration.");
-	const projects = [...(config.projects ?? [])];
+
 	const seen = new Set<string>();
 	const sources = new Map<string, { identity: string; gitIdentity?: string }>();
-	for (const id of await readdir(parent)) {
+	for (const id of repositoryIds(root)) {
 		if (id.startsWith(".")) continue;
-		const binding = sourceBinding(join(parent, id));
+		const binding = sourceBinding(ownerPath(root, id));
 		if (binding) {
 			if (seen.has(binding.identity) || sources.has(binding.source)) throw new Error("Duplicate checkout binding.");
 			seen.add(binding.identity);
@@ -157,7 +173,7 @@ async function register(
 	for (const choice of choices) {
 		const binding = await prepare(root, choice, approved);
 		const { id, identity, source } = binding;
-		const data = join(parent, id);
+		const data = ownerPath(root, id);
 		const known = sources.get(source);
 		if (discovery && known?.identity === identity && (!known.gitIdentity || known.gitIdentity === binding.gitIdentity))
 			continue;
@@ -170,10 +186,9 @@ async function register(
 			throw new Error("Review existing data and use workspace register --import-local: " + source);
 		if (
 			ids.includes(id) ||
-			projects.includes("./projects/" + id) ||
+			repositoryIds(root).includes(id) ||
 			registry(root).groups.some((group) => group.id === id) ||
 			exists(data) ||
-			exists(join(root, "scopes", id)) ||
 			seen.has(identity) ||
 			sources.has(source)
 		)
@@ -204,32 +219,12 @@ async function register(
 		}
 		await atomicFile(join(stage, sourceMarker), JSON.stringify(binding, null, 2));
 	}
-	const published: typeof pending = [];
-	try {
-		for (const item of pending) {
-			const { stage, data, binding } = item;
-			assertCheckout(binding);
-			if (exists(data)) throw new Error("Checkout or destination changed.");
-			assertActiveLocksHeld();
-			await rename(stage, data);
-			published.push(item);
-			projects.push("./projects/" + binding.id);
-		}
-		await fs.saveConfig({ ...config, projects });
-	} catch (error) {
-		assertActiveLocksHeld();
-		const latest = await new FileSystem(root).loadConfig();
-		for (const { stage, data, binding } of published.reverse()) {
-			if (
-				latest &&
-				!latest.projects?.includes("./projects/" + binding.id) &&
-				sourceBinding(data)?.generation === binding.generation &&
-				!exists(stage)
-			)
-				await rename(data, stage);
-		}
-		throw error;
-	}
+	for (const item of pending) assertCheckout(item.binding);
+	await publishLayout(
+		root,
+		{ ...registry(root), repositories: [...repositoryIds(root), ...ids] },
+		new Map(pending.map((item) => [item.binding.id, item.stage])),
+	);
 	return ids;
 }
 
@@ -244,10 +239,14 @@ export async function createExternal(destination: string, name: string, choices:
 	if (exists(target)) throw new Error("Choose a new workspace directory.");
 	const stage = join(parent, ".pending-" + randomUUID());
 	await mkdir(stage, { mode: 0o700 });
-	await writeFile(join(stage, workspaceMarker), JSON.stringify({ version: 1, id: randomUUID(), groups: [] }), {
-		flag: "wx",
-	});
-	await mkdir(join(stage, "projects"));
+	await writeFile(
+		join(stage, workspaceMarker),
+		JSON.stringify({ version: 2, id: randomUUID(), groups: [], repositories: [] }),
+		{
+			flag: "wx",
+		},
+	);
+
 	await setupProject(stage, { name, source: stage }, true);
 	const ids = choices.length ? await register(stage, choices) : [];
 	if (projectName !== undefined) await createGroup(stage, "project", projectName, ids);
@@ -267,14 +266,15 @@ export async function editWorkspace<T>(root: string, action: () => Promise<T>, g
 	return withFileLock(`${marker}.lock`, { requireTarget: marker, retries: 100 }, async () => {
 		if (directoryIdentity(root) !== identity || !externalWorkspace(root)) throw new Error("Workspace changed.");
 		const entries = await readWorkspaceProjects(root);
-		if (!guard) return action();
+		if (registry(root).version !== 2)
+			throw new Error("Preview workspace migrate-layout before editing a legacy workspace.");
 		// The Dashboard revision covers all displayed owners, including detached
 		// repositories. Take the complete ordered set before rechecking it.
-		const stored = (await readdir(directory(join(root, "projects")))).filter((id) => /^[a-z][a-z0-9-]*$/.test(id));
+		const stored = repositoryIds(root);
 		return withScopeLocks(root, [".", ...entries.map((entry) => entry.id), ...stored], async () => {
 			assertActiveLocksHeld();
 			if (directoryIdentity(root) !== identity || !externalWorkspace(root)) throw new Error("Workspace changed.");
-			await guard();
+			await guard?.();
 			assertActiveLocksHeld();
 			return action();
 		});
@@ -298,17 +298,16 @@ export function changeRegistration(
 		root,
 		() =>
 			withScopeLocks(root, [".", id], async () => {
-				const parent = directory(join(root, "projects"));
-				if (!/^[a-z][a-z0-9-]*$/.test(id) || !(await readdir(parent)).includes(id))
+				if (!/^[a-z][a-z0-9-]*$/.test(id) || !repositoryIds(root).includes(id))
 					throw new Error("Unknown project key: " + id);
-				const data = join(parent, id);
+				const data = ownerPath(root, id);
 				const binding = sourceBinding(data);
 				if (!binding) throw new Error("Missing source binding.");
 				const fs = new FileSystem(root);
 				const config = await fs.loadConfig();
 				if (!config) throw new Error("Missing workspace configuration.");
 				const projects = config.projects ?? [];
-				const key = "./projects/" + id;
+				const key = ownerRelative(root, id);
 				if (action === "relocate") {
 					if (!path) throw new Error("Choose the new checkout path.");
 					const next = await prepare(root, { id, source: path }, approved);
@@ -318,9 +317,9 @@ export function changeRegistration(
 						next.gitIdentity === binding.gitIdentity
 					)
 						return;
-					for (const other of await readdir(parent)) {
+					for (const other of repositoryIds(root)) {
 						if (other === id || other.startsWith(".")) continue;
-						const saved = sourceBinding(join(parent, other));
+						const saved = sourceBinding(ownerPath(root, other));
 						if (saved?.identity === next.identity || saved?.source === next.source)
 							throw new Error("Checkout already registered.");
 					}
@@ -406,7 +405,7 @@ export { withScopeLocks };
 
 async function saveGroups(root: string, groups: Group[]) {
 	const current = registry(root);
-	await atomicFile(join(root, workspaceMarker), JSON.stringify({ ...current, groups }, null, 2));
+	await publishLayout(root, { ...current, groups });
 }
 
 export function createGroup(root: string, kind: Group["kind"], name: string, members: string[], guard?: Guard) {
@@ -421,30 +420,29 @@ export function createGroup(root: string, kind: Group["kind"], name: string, mem
 				if (!child || child.error || child.parentId || child.kind !== (kind === "project" ? "repository" : "project"))
 					throw new Error("Unknown, already assigned or invalid member: " + key);
 			}
-			const id = (kind === "project" ? "project-" : "org-") + randomUUID();
-			const parent = join(root, "scopes");
+			const id = readableKey(kind === "project" ? "project" : "org", name);
+			const parent = root;
 			await mkdir(parent, { recursive: true });
 			directory(parent);
 			const stage = join(parent, ".pending-" + randomUUID());
 			await mkdir(stage);
 			await setupProject(stage, { source: stage, name }, true);
-			const { initializeArchitectureHub } = await import("@devkit/architecture");
-			await initializeArchitectureHub(stage);
-			await initializeArchitectureHub(root);
+			if (entries.some((e) => members.includes(e.id) && e.hasGroma)) {
+				const { initializeArchitectureHub } = await import("@devkit/architecture");
+				await initializeArchitectureHub(stage);
+				await initializeArchitectureHub(root);
+			}
 			return withScopeLocks(
 				root,
 				entries.filter((e) => members.includes(e.id) || members.includes(e.parentId ?? "")).map((e) => e.id),
 				async () => {
 					assertActiveLocksHeld();
-					await rename(stage, join(parent, id));
-					try {
-						await saveGroups(root, [...registry(root).groups, { id, kind, members }]);
-					} catch (error) {
-						assertActiveLocksHeld();
-						if (!registry(root).groups.some((g) => g.id === id) && !exists(stage))
-							await rename(join(parent, id), stage);
-						throw error;
-					}
+					const current = registry(root);
+					await publishLayout(
+						root,
+						{ ...current, groups: [...current.groups, { id, kind, members }] },
+						new Map([[id, stage]]),
+					);
 					return id;
 				},
 			);

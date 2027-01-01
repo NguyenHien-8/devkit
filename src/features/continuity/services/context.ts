@@ -1,3 +1,4 @@
+import { join, relative } from "node:path";
 import {
 	directory,
 	directoryIdentity,
@@ -9,7 +10,7 @@ import {
 import type { Core } from "../../../app/devkit.ts";
 import { taskAcceptanceCriteria, taskDefinitionOfDone } from "../../../infrastructure/markdown/task-body.ts";
 import { assertActiveDataRoot } from "../../../infrastructure/storage/find-devkit-root.ts";
-import { pinOwner, scopeIdentity } from "../../../infrastructure/storage/scope-registry.ts";
+import { pinOwner, registry, scopeIdentity, withScopeLocks } from "../../../infrastructure/storage/scope-registry.ts";
 import { isTerminalStatus } from "../../../shared/terminal-status.ts";
 import { taskRevision } from "../../tasks/domain/task-fields.ts";
 import { isValidTaskId } from "../../tasks/domain/task-id.ts";
@@ -31,15 +32,52 @@ export async function context(core: Core, agent: string, store?: string) {
 			binding?.generation,
 			ownerPin?.stamp,
 		]);
-	const owner = physical();
+	const basis = physical();
+	const workspace = ownerPin && registry(ownerPin.root);
+	const managed = workspace?.version === 2 ? data : undefined;
+	const stable = ownerPin && workspace?.id ? hash(["workspace", workspace.id, ownerPin.id]) : undefined;
+	const owner = managed && stable ? stable : basis;
+	async function guarded<T>(fn: () => Promise<T>) {
+		if (!ownerPin) return fn();
+		return withScopeLocks(ownerPin.root, [ownerPin.id], async () => {
+			await check();
+			return fn();
+		});
+	}
 	async function check() {
 		await assertActiveDataRoot(data);
 		ownerPin?.check();
-		if (physical() !== owner || (source && directory(scanSource(data)) !== source))
+		if (physical() !== basis || (source && directory(scanSource(data)) !== source))
 			throw new Error("Scope changed. Reopen the project.");
 	}
 	await check();
-	const disk = checkpointStore(store, [ownerPin?.root ?? data, data, ...(source ? [source] : [])], owner, agent);
+	const roots = [ownerPin?.root ?? data, data, ...(source ? [source] : [])];
+	const disk = checkpointStore(store, roots, owner, agent, managed);
+	// Format 1 used absolute owner paths but retained the same directory identities.
+	function legacyFingerprint() {
+		if (!managed || !ownerPin || !workspace?.legacyPins) return;
+		const stamp = workspace.legacyPins[ownerPin.id];
+		if (typeof stamp !== "string") return;
+		const [rootId, workspaceId, dataId, original] = JSON.parse(stamp);
+		if (
+			rootId !== directoryIdentity(ownerPin.root) ||
+			workspaceId !== workspace.id ||
+			dataId !== directoryIdentity(data) ||
+			(binding ? original?.id !== binding.id || original.workspace !== ownerPin.root : original !== null)
+		)
+			return;
+		const old = central ? data : join(ownerPin.root, binding ? "projects" : "scopes", ownerPin.id);
+		const [identity, folder, records] = scopeIdentity(data);
+		if (typeof folder !== "string") throw new Error("No records directory.");
+		return hash([
+			old,
+			[identity, join(old, relative(data, folder)), records],
+			original?.source ?? null,
+			original?.identity ?? null,
+			original?.generation,
+			stamp,
+		]);
+	}
 	async function current(id: string) {
 		await check();
 		if (!isValidTaskId(id)) throw new Error("Invalid Task ID.");
@@ -86,6 +124,20 @@ export async function context(core: Core, agent: string, store?: string) {
 		await check();
 		return items;
 	}
-	return { core, owner, source, agent, disk, current, check, publish, discover };
+	return {
+		core,
+		owner,
+		source,
+		agent,
+		disk,
+		current,
+		check,
+		publish,
+		discover,
+		guarded,
+		roots,
+		legacy: legacyFingerprint(),
+		basis: managed ? basis : undefined,
+	};
 }
 export type Context = Awaited<ReturnType<typeof context>>;

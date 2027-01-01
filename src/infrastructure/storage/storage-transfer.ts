@@ -5,6 +5,7 @@ import { dirname, join, relative } from "node:path";
 import { directory, inside } from "../../../shared/external-storage.ts";
 import { assertActiveLocksHeld } from "../../../shared/file-lock.ts";
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
+import { replaceRecordFile } from "./replace-record.ts";
 
 export function exists(path: string) {
 	return Boolean(lstatSync(path, { throwIfNoEntry: false }));
@@ -13,15 +14,19 @@ export function exists(path: string) {
 export async function atomicFile(path: string, contents: string, mode: "create" | "replace" = "replace") {
 	const temporary = join(dirname(path), ".pending-" + randomUUID());
 	await writeFile(temporary, contents, { flag: "wx", mode: 0o600 });
+	const pending = lstatSync(temporary, { bigint: true });
 	try {
 		assertActiveLocksHeld();
-		if (mode === "replace") return await rename(temporary, path);
+		if (mode === "replace" && exists(path))
+			return await replaceRecordFile(temporary, path, async () => assertActiveLocksHeld());
 		// Never clobber a configuration another process created after the initial read.
 		await link(temporary, path);
 	} finally {
-		await unlink(temporary).catch((error) => {
-			if (error.code !== "ENOENT") throw error;
-		});
+		const file = lstatSync(temporary, { bigint: true, throwIfNoEntry: false });
+		if (file && file.dev === pending.dev && file.ino === pending.ino)
+			await unlink(temporary).catch((error) => {
+				if (error.code !== "ENOENT") throw error;
+			});
 	}
 }
 

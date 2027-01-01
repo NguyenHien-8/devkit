@@ -5,6 +5,8 @@ import {
 	directory,
 	externalWorkspace,
 	inside,
+	ownerPath,
+	repositoryIds,
 	sourceBinding,
 	workspaceMarker,
 } from "../../../../shared/external-storage.ts";
@@ -73,20 +75,19 @@ export async function authorizedProjects(access: SetupAccess, root: string) {
 		const source = external ? project.sourceRoot : project.path;
 		if (source && !inside(access.sources, source))
 			throw new Error("Workspace has a checkout outside the selected sources. Use a common source parent.");
-		if (external && !inside(join(root, project.kind === "repository" ? "projects" : "scopes"), project.path))
+		if (external && ownerPath(root, project.id) !== project.path)
 			throw new Error("Workspace project is outside its storage directory.");
 	}
 	return projects;
 }
 
 async function detachedProjects(root: string, members: WorkspaceProject[]) {
-	const parent = directory(join(root, "projects"));
 	const { groups } = registry(root);
 	const active = new Set(members.map((member) => member.id));
 	const detached: WorkspaceProject[] = [];
-	for (const id of await readdir(parent)) {
+	for (const id of repositoryIds(root)) {
 		if (active.has(id) || !/^[a-z][a-z0-9-]*$/.test(id)) continue;
-		const path = join(parent, id);
+		const path = ownerPath(root, id);
 		try {
 			const binding = sourceBinding(path);
 			const config = await new FileSystem(path).loadConfig();
@@ -313,7 +314,7 @@ async function manageProject(
 		if (!key || input.consent !== true || !/^[a-z][a-z0-9-]*$/.test(key))
 			throw new Error("Confirm the selected project change.");
 		if (action === "restore") {
-			const binding = sourceBinding(join(root, "projects", key));
+			const binding = sourceBinding(ownerPath(root, key));
 			if (!binding || (root !== access.launchRoot && !inside(access.sources, binding.source)))
 				throw new Error("Project is outside the authorized sources.");
 			return changeRegistration(root, key, action, undefined, guard);

@@ -1,8 +1,16 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { hasArchitecture as detectGromaBundle } from "@devkit/architecture/references";
-import { externalWorkspace, scanSource, scopeWorkspace, sourceBinding } from "../../../shared/external-storage.ts";
+import {
+	externalWorkspace,
+	ownerPath,
+	registry,
+	repositoryIds,
+	scanSource,
+	scopeWorkspace,
+	sourceBinding,
+} from "../../../shared/external-storage.ts";
 import { relativeDisplayPath } from "../../../shared/text.ts";
 import { DEFAULT_DIRECTORIES, DEFAULT_STATUSES } from "../../shared/constants/index.ts";
 import { isWithin } from "../../shared/path-within.ts";
@@ -105,6 +113,10 @@ async function resolveProjectTreeForPaths(
 
 	const rootResolution = resolveDevKitDirectory(rootDir);
 	const external = externalWorkspace(rootDir);
+	const data = external ? registry(rootDir) : undefined;
+	const byPath = data
+		? new Map(repositoryIds(rootDir, data).map((id) => [ownerPath(rootDir, id, data), id]))
+		: undefined;
 	const rootReal = await realpath(rootDir).catch(() => rootDir);
 	const rootDataDir = rootResolution.devkitPath ?? join(rootReal, DEFAULT_DIRECTORIES.DEVKIT);
 	const rootIdentity = await directoryIdentity(rootDataDir);
@@ -127,7 +139,7 @@ async function resolveProjectTreeForPaths(
 		for (const rawRelPath of projectPaths) {
 			const candidatePath = resolve(parentDir, rawRelPath);
 			if (confined && !isWithin(rootReal, candidatePath)) continue;
-			const id = external ? basename(candidatePath) : slugifyProjectId(basename(candidatePath));
+			const id = byPath?.get(candidatePath) ?? slugifyProjectId(basename(candidatePath));
 			const treePath = parentEntry?.treePath ? `${parentEntry.treePath}/${id}` : id;
 			const parentAncestors = parentEntry
 				? [...(parentEntry.ancestors ?? []), { id: parentEntry.id, name: parentEntry.name ?? parentEntry.id }]
@@ -149,7 +161,7 @@ async function resolveProjectTreeForPaths(
 			let realTarget: string;
 			try {
 				if (external) {
-					if (relative(join(rootDir, "projects", id), candidatePath)) throw new Error("Invalid repository path.");
+					if (parentEntry || !byPath?.has(candidatePath)) throw new Error("Invalid repository path.");
 					const binding = sourceBinding(candidatePath);
 					if (!binding) throw new Error("Missing external project binding.");
 					entry.sourceRoot = binding.source;
@@ -274,11 +286,17 @@ export async function resolveSubprojectTree(rootOrConfigPath: string, confined =
 		throw new Error(`No DevKit configuration found at ${rootDir}.`);
 	}
 	const workspace = scopeWorkspace(rootDir) ?? rootDir;
+	const snapshot = () =>
+		externalWorkspace(workspace)
+			? JSON.stringify([registry(workspace), readFileSync(resolveDevKitDirectory(workspace).configPath ?? "", "utf8")])
+			: undefined;
+	const before = snapshot();
 	const rootConfig = await new FileSystem(workspace).loadConfig({ useCache: false });
 	const entries = await resolveProjectTreeForPaths(workspace, rootConfig?.projects ?? [], confined);
-	return externalWorkspace(workspace)
-		? scopeTree(workspace, entries, workspace === rootDir ? undefined : rootDir)
-		: entries;
+	if (!before) return entries;
+	const tree = await scopeTree(workspace, entries, workspace === rootDir ? undefined : rootDir);
+	if (before !== snapshot()) throw new Error("Workspace changed during resolution.");
+	return tree;
 }
 
 /** Keep configuration order and limit simultaneous project reads. */

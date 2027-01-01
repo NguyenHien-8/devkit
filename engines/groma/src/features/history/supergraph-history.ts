@@ -1,5 +1,5 @@
 import { inProjectSnapshot } from '../workspaces/project-discovery.ts'
-import { externalWorkspace, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
+import { externalAggregate, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
 import { atRevision } from './snapshots.ts'
 import { commaValues } from '../../../../../shared/text.ts'
 import { createHash } from 'node:crypto'
@@ -302,7 +302,7 @@ async function resolveProjectTuple(
   const entries = spec.entries ?? new Map<string, string>()
   assertKnownSpecProjects(entries, tree)
   const fallbackRef = spec.bare ?? 'HEAD'
-  const rootRevision = await resolveOptionalNodeRevision(repositoryRoot, 'root', entries.get('root'), fallbackRef, externalWorkspace(repositoryRoot))
+  const rootRevision = await resolveOptionalNodeRevision(repositoryRoot, 'root', entries.get('root'), fallbackRef, externalAggregate(repositoryRoot))
 
   const projectRevisions = new Map<string, { project: MountedProject; revision: GitRevision }>()
   for (const project of tree.allProjects) {
@@ -381,7 +381,7 @@ function tupleRevisionSide(
   return {
     revision: tuple.revision,
     sliceRevisions,
-    withSnapshot: load => externalWorkspace(repositoryRoot) ? load(repositoryRoot) : withMaterializedTuple(repositoryRoot, tree, tuple, load),
+    withSnapshot: load => externalAggregate(repositoryRoot) ? load(repositoryRoot) : withMaterializedTuple(repositoryRoot, tree, tuple, load),
   }
 }
 

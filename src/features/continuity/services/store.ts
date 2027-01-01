@@ -5,10 +5,11 @@ import { assertOutsideGit, directory, directoryIdentity, inside } from "../../..
 import { assertActiveLocksHeld, withFileLock } from "../../../../shared/file-lock.ts";
 import { atomicFile } from "../../../infrastructure/storage/storage-transfer.ts";
 import { decodeUtf8 } from "../../../infrastructure/storage/utf8.ts";
+import { isValidTaskId } from "../../tasks/domain/task-id.ts";
 import { digestPattern, hash, label, type State, validate } from "../domain/checkpoint.ts";
 
 const info = (path: string) => lstatSync(path, { throwIfNoEntry: false });
-function privateDirectory(path: string, create: boolean) {
+export function privateDirectory(path: string, create: boolean) {
 	if (!info(path)) {
 		if (!create) return false;
 		try {
@@ -25,23 +26,43 @@ function privateDirectory(path: string, create: boolean) {
 	return true;
 }
 
-function read(path: string) {
+export function readCheckpointFile(path: string) {
 	const stat = info(path);
 	if (!stat) return;
 	if (!stat.isFile() || stat.nlink !== 1 || stat.size > 128 * 1024) throw new Error("Unsafe checkpoint file.");
 	return decodeUtf8(readFileSync(path));
 }
 
-export function checkpointStore(store: string | undefined, roots: string[], owner: string, agent: string) {
+export function checkpointStore(
+	store: string | undefined,
+	roots: string[],
+	owner: string,
+	agent: string,
+	managed?: string,
+) {
 	if (store && (!isAbsolute(store) || store.split(/[\\/]/).includes("..") || /^[/\\]{2}/.test(store)))
 		throw new Error("Select a local absolute checkpoint directory.");
-	const base = resolve(store ?? join(homedir(), ".devkit-continuity"));
+	const base = managed ? join(managed, "continuity") : resolve(store ?? join(homedir(), ".devkit-continuity"));
 	const parent = directory(dirname(base));
 	const parentPin = directoryIdentity(parent);
 	assertOutsideGit(parent);
-	if (!digestPattern.test(owner) || roots.some((root) => inside(root, base)))
+	if (!digestPattern.test(owner) || (!managed && roots.some((root) => inside(root, base))))
 		throw new Error("Keep checkpoints outside project and data roots.");
-	const folder = join(base, hash([owner, label(agent)]));
+	const folder = join(
+		base,
+		managed ? "agent-" + label(agent) + "-" + hash(agent).slice(0, 8) : hash([owner, label(agent)]),
+	);
+	function taskFolder(task: string, create = false) {
+		if (!managed) return folder;
+		if (task !== task.trim() || !isValidTaskId(task)) throw new Error("Invalid checkpoint task.");
+		const path = join(folder, task);
+		privateDirectory(path, create);
+		return path;
+	}
+	const pointer = (task: string, previous = false) =>
+		managed
+			? join(taskFolder(task), previous ? "previous" : "current")
+			: join(folder, taskKey(task) + (previous ? ".previous" : ".current"));
 	const taskKey = (id: string) => hash(["task", id]);
 	function ensure(create = false) {
 		if (directoryIdentity(dirname(base)) !== parentPin) throw new Error("Storage parent changed.");
@@ -49,16 +70,15 @@ export function checkpointStore(store: string | undefined, roots: string[], owne
 	}
 	function load(task: string, previous = false) {
 		if (!ensure()) return;
-		const key = taskKey(task);
-		const path = join(folder, key + (previous ? ".previous" : ".current"));
+		const path = pointer(task, previous);
 		try {
-			const id = read(path);
+			const id = readCheckpointFile(path);
 			if (id === undefined) {
-				if (!previous && info(join(folder, key + ".previous"))) throw new Error();
+				if (!previous && info(pointer(task, true))) throw new Error();
 				return;
 			}
 			if (!digestPattern.test(id)) throw new Error();
-			const content = read(join(folder, id + ".json"));
+			const content = readCheckpointFile(join(taskFolder(task), id + ".json"));
 			if (!content) throw new Error();
 			const state: State = JSON.parse(content);
 			if (
@@ -90,7 +110,8 @@ export function checkpointStore(store: string | undefined, roots: string[], owne
 			throw new Error("Checkpoint scope changed.");
 		const key = taskKey(state.task);
 		return lock(key, async () => {
-			const current = join(folder, key + ".current");
+			const location = taskFolder(state.task, true);
+			const current = pointer(state.task);
 			if (recover) {
 				let damaged = false;
 				try {
@@ -105,16 +126,16 @@ export function checkpointStore(store: string | undefined, roots: string[], owne
 			const last = load(state.task, recover);
 			if (last?.id !== expected) throw new Error("Checkpoint changed. Resume and supply --expected.");
 			const id = hash(state);
-			const path = join(folder, id + ".json");
+			const path = join(location, id + ".json");
 			const body = JSON.stringify(state);
 			if (Buffer.byteLength(body) > 128 * 1024) throw new Error("Checkpoint too large.");
 			// Commit the immutable snapshot and pointers as one publication once admitted.
 			signal?.throwIfAborted();
 			await atomicFile(path, body, "create");
-			if (read(path) !== body) throw new Error("Snapshot integrity failure.");
+			if (readCheckpointFile(path) !== body) throw new Error("Snapshot integrity failure.");
 			if (last && !recover) {
-				const backup = join(folder, key + ".previous");
-				read(backup);
+				const backup = pointer(state.task, true);
+				readCheckpointFile(backup);
 				await atomicFile(backup, last.id);
 			}
 			await atomicFile(current, id);
@@ -124,7 +145,7 @@ export function checkpointStore(store: string | undefined, roots: string[], owne
 	const binding = (session: string) => join(folder, hash(["session", label(session)]) + ".binding");
 	function bound(session: string) {
 		if (!ensure()) return;
-		const value = read(binding(session));
+		const value = readCheckpointFile(binding(session));
 		if (value !== undefined && !digestPattern.test(value)) throw new Error("Invalid binding.");
 		return value;
 	}

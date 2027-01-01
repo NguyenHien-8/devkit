@@ -2,10 +2,20 @@ import { afterEach, beforeEach, expect, it } from "bun:test";
 import { cp, link, mkdir, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
+import {
+	directoryIdentity,
+	layoutJournal,
+	ownerPath,
+	registry,
+	workspaceMarker,
+} from "../../shared/external-storage.ts";
 import { Core } from "../../src/app/devkit.ts";
 import { context } from "../../src/features/continuity/services/context.ts";
 import { continuity, type Options, openContinuitySession } from "../../src/features/continuity/services/continuity.ts";
-import { changeRegistration, createExternal } from "../../src/features/workspaces/services/external.ts";
+import { migrateCheckpoints } from "../../src/features/continuity/services/migrate.ts";
+import { changeRegistration, createExternal, createGroup } from "../../src/features/workspaces/services/external.ts";
+import { migrateLayout, recoverLayout } from "../../src/infrastructure/storage/layout.ts";
+import { inventory } from "../../src/infrastructure/storage/storage-transfer.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 import { createTestDirOutsideRepository, initializeFilesystemTestProject, safeCleanup } from "../support/test-utils.ts";
 
@@ -109,7 +119,7 @@ it("keeps equal Task IDs private to active external owners and rejects detach", 
 	for (const item of choices) await $`git init -q ${item.source}`.quiet();
 	await createExternal(workspace, "Office", choices);
 	const owner = (id: string) =>
-		new Core(join(workspace, "projects", id), { workspaceRoot: workspace, enableWatchers: false });
+		new Core(join(workspace, "repo-" + id), { workspaceRoot: workspace, enableWatchers: false });
 	const left = owner("left");
 	const right = owner("right");
 	const add = async (c: Core) => (await c.createTaskFromInput({ title: "Private" }, false)).task.id;
@@ -590,4 +600,113 @@ it("does not seal a checkpoint when cancellation arrives during lock acquisition
 		continuity(core, "close", task, { ...options(), expected: id, confirmAcceptance: true }, controller.signal),
 	).rejects.toThrow("Stopped");
 	expect((await snapshot()).id).toBe(id);
+});
+
+it("recovers interrupted flat layout publication and explicitly migrates bound immutable checkpoints", async () => {
+	const ws = join(base, "vault");
+	const source = join(base, "checkout");
+	await $`git init -q ${source}`.quiet();
+	await createExternal(ws, "Desk", [{ source, id: "left" }]);
+	const path = join(ws, "repo-left");
+	await mkdir(join(ws, "projects"));
+	const old = join(ws, "projects", "left");
+	await rename(path, old);
+	const after = registry(ws);
+	const before = { id: after.id, version: 1, groups: [] };
+	const marker = join(ws, workspaceMarker);
+	await writeFile(marker, JSON.stringify(before));
+	const config = join(ws, "devkit", "config.yml");
+	const original = (await readFile(config, "utf8")).replaceAll("./repo-left", "./projects/left");
+	await writeFile(config, original);
+	await rename(join(old, "devkit"), join(old, ".devkit"));
+	const c = new Core(old, { enableWatchers: false });
+	const t = (await c.createTaskFromInput({ title: "Retain" }, false)).task.id;
+	const saved = (await continuity(c, "save", t, { ...options(), ...initial })) as { id: string };
+	await continuity(c, "bind", t, { ...options(), session: "test", expected: saved.id });
+	const legacyFile = join((await context(c, "codex", store)).disk.folder, saved.id + ".json");
+	const bytes = await readFile(legacyFile);
+	const preview = await migrateLayout(ws);
+	const attachment = join(".devkit", "sample.bin");
+	await writeFile(join(old, attachment), new Uint8Array([0, 255]));
+	await expect(migrateLayout(ws, true, preview.revision)).rejects.toThrow("Stale");
+	await mkdir(path);
+	await expect(migrateLayout(ws)).rejects.toThrow("exists");
+	await rm(path, { recursive: true });
+	const fresh = await migrateLayout(ws);
+	await migrateLayout(ws, true, fresh.revision);
+	const updated = await readFile(config, "utf8");
+	const step = {
+		id: "left",
+		identity: directoryIdentity(path),
+		digest: await inventory(path, (await readdir(path)).sort()),
+	};
+	await writeFile(marker, JSON.stringify(before));
+	await writeFile(
+		join(ws, layoutJournal),
+		JSON.stringify({
+			version: 1,
+			root: directoryIdentity(ws),
+			before,
+			after,
+			config: original,
+			updated,
+			steps: [step],
+		}),
+	);
+	expect(() => registry(ws)).toThrow("pending");
+	await writeFile(join(path, attachment), "different");
+	await expect(recoverLayout(ws)).rejects.toThrow("integrity");
+	expect(() => registry(ws)).toThrow("pending");
+	await writeFile(join(path, attachment), new Uint8Array([0, 255]));
+	expect(await recoverLayout(ws)).toBe("rolled back");
+	expect(await readFile(config, "utf8")).toBe(original);
+	expect(await readFile(join(old, attachment))).toEqual(Buffer.from([0, 255]));
+	await migrateLayout(ws, true, fresh.revision);
+	const moved = new Core(path, { enableWatchers: false });
+	await changeRegistration(ws, "left", "detach");
+	await changeRegistration(ws, "left", "restore");
+	const preview2 = await migrateCheckpoints(moved, "codex", store);
+	await expect(migrateCheckpoints(moved, "codex", store, true, "wrong")).rejects.toThrow("expected");
+	await migrateCheckpoints(moved, "codex", store, true, preview2.revision);
+	expect(await readFile(legacyFile)).toEqual(bytes);
+	const migrated = await context(moved, "codex");
+	expect(await readFile(join(migrated.disk.folder, t, saved.id + ".json"))).toEqual(bytes);
+	expect(await continuity(moved, "bootstrap", undefined, { agent: "codex", session: "test" })).toMatchObject({
+		task: t,
+		progress: { next: initial.next },
+		drift: ["owner"],
+		ready: false,
+	});
+	await expect(migrateCheckpoints(moved, "codex", store)).rejects.toThrow("exists");
+});
+
+it("moves detached descendants and rejects stale sessions until explicit owner reconciliation", async () => {
+	const ws = join(base, "nested");
+	const choices = ["left", "right"].map((id) => ({ id, source: join(base, id), name: "Same" }));
+	for (const item of choices) await $`git init -q ${item.source}`.quiet();
+	await createExternal(ws, "Desk", choices);
+	const project = await createGroup(ws, "project", "Same", ["left", "right"]);
+	const old = ownerPath(ws, "left");
+	const c = new Core(old, { enableWatchers: false });
+	const t = (await c.createTaskFromInput({ title: "Scoped" }, false)).task.id;
+	const saved = (await continuity(c, "save", t, { agent: "codex", ...initial })) as { id: string };
+	const stale = await context(c, "codex");
+	await changeRegistration(ws, "left", "detach");
+	const org = await createGroup(ws, "organization", "Same", [project]);
+	const path = join(ws, org, project, "repo-left");
+	expect(ownerPath(ws, "left")).toBe(path);
+	await expect(stale.check()).rejects.toThrow();
+	await expect(context(new Core(path), "codex")).rejects.toThrow();
+	await changeRegistration(ws, "left", "restore");
+	const moved = new Core(path, { enableWatchers: false });
+	expect(await continuity(moved, "resume", t, { agent: "codex" })).toMatchObject({
+		id: saved.id,
+		drift: ["owner"],
+		ready: false,
+	});
+	await continuity(moved, "save", t, { agent: "codex", expected: saved.id, acceptDrift: true, ...initial });
+	expect((await context(moved, "codex")).disk.load(t, true)?.id).toBe(saved.id);
+	const parent = join(ws, org, project);
+	await writeFile(join(parent, "devkit.config.yml"), "devkit_directory: repo-left/devkit\n");
+	expect(() => new Core(parent)).toThrow();
 });

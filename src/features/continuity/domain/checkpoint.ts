@@ -53,6 +53,7 @@ export type Measurement = {
 export type State = {
 	version: 1;
 	owner: string;
+	mount?: string;
 	task: string;
 	created: string;
 	agent: string;
@@ -92,6 +93,7 @@ export function validate(state: State) {
 	if (
 		state.version !== 1 ||
 		!digestPattern.test(state.owner) ||
+		(state.mount !== undefined && !digestPattern.test(state.mount)) ||
 		!state.task ||
 		!state.created ||
 		!state.revision ||

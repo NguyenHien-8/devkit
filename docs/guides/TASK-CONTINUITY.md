@@ -75,6 +75,22 @@ Complete the authoritative Task through normal Task commands. Reconcile its fina
 
 ## Storage and recovery
 
-`storage --agent codex` shows the private folder under `~/.devkit-continuity`. Optionally supply the same absolute `--store` on each command. Choose a local private directory outside Git and project data with an existing parent. Restrict Windows ACLs to the authorized OS user. On Unix the store must be user-owned and private. Account switching assumes authorized access to this same local workspace and store.
+Run `devkit continuity storage --agent codex` to locate the selected owner's private folder.
+[Version 2 external workspaces](EXTERNAL-STORAGE.md#upgrade-a-flat-workspace) use
+`continuity/agent-<family>-<suffix>/<Task-ID>/` under the owner. The Task directory
+contains `current`, `previous` and immutable digest-named snapshots. Session
+bindings stay in the owner's agent folder. A store override cannot redirect these writes.
+
+After upgrading, select the original owner and preview
+`devkit continuity migrate --agent codex --json`. Supply the original `--store`
+if customized. Restore detached owners first. Repeat with `--apply --expected DIGEST`
+using the returned revision. Migration verifies the old physical identity, Task
+creation dates, hashes and bindings, and publishes a new family folder only if
+absent. Original files remain intact. An interrupted copy can be retried after
+checking for an existing destination. Retain private staging folders for inspection.
+After migration, reparenting or source rebinding, resume read-only, check grants
+and reconcile owner drift with an explicit save before relying on new evidence.
+
+Standalone projects and flat workspaces use `~/.devkit-continuity`. Optionally supply the same absolute `--store` on each command. Choose a local private directory outside Git and project data with an existing parent. Restrict Windows ACLs to the authorized OS user. On Unix the store must be user-owned and private. Account switching assumes authorized access to this same local workspace and store.
 
 Snapshots are immutable versioned JSON addressed by SHA-256 under an owner, worktree and family namespace. The existing native locks serialize publication and the current pointer changes atomically. A corrupt current file fails closed. Use `resume TASK-1 --agent codex --recover-previous` to inspect the previous valid snapshot. Reconcile intervening work before an explicit `save --recover-previous --expected <previous-id>` with the same Task and agent. If that snapshot shows a running check, inspect the real process and partial effects before also passing `--confirm-stopped`. Recovery refuses an active run. Detected lock loss cancels managed work and waits for subprocess cleanup. Reconcile any unfinished operation before rerunning it. Local storage is trusted, unencrypted and retained until explicitly cleaned up by its owner.

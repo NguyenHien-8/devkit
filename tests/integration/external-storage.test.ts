@@ -4,13 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createWebSiteRouter, listProjects, runArchitecture } from "@devkit/architecture";
 import { EMPTY_WORK_SOURCE } from "@devkit/work-source";
-import { directory, scanSource } from "../../shared/external-storage.ts";
+import { directory, ownerPath, registry, scanSource, workspaceMarker } from "../../shared/external-storage.ts";
 import { DevKitServer } from "../../src/app/api/index.ts";
 import { Core } from "../../src/app/devkit.ts";
 import { architectureRegistry } from "../../src/features/architecture/services/architecture-work.ts";
 import {
 	changeRegistration,
 	createExternal,
+	createGroup,
 	discoverRepositories,
 	registerProject,
 	restoreLocal,
@@ -19,6 +20,7 @@ import {
 import { configureWorkspace, managementOptions } from "../../src/features/workspaces/services/setup.ts";
 import { selectWorkspaceProject } from "../../src/features/workspaces/services/workspace.ts";
 import { loadWorkspaceOverviewViewModel } from "../../src/features/workspaces/tui/superproject-overview-model.ts";
+import { migrateLayout } from "../../src/infrastructure/storage/layout.ts";
 import { copyVerified } from "../../src/infrastructure/storage/storage-transfer.ts";
 import { readWorkspaceProjects } from "../../src/infrastructure/storage/workspace.ts";
 import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
@@ -55,10 +57,10 @@ it("keeps duplicate names, shared records, source revisions and architecture mou
 	await expect(selectWorkspaceProject(root, "api")).rejects.toThrow("ambiguous");
 	const { path } = await selectWorkspaceProject(root, a);
 	expect(scanSource(path)).toBe(a);
-	for (const folder of [root, join(root, "projects/first"), join(root, "projects/second")]) {
+	for (const folder of [root, join(root, "repo-first"), join(root, "repo-second")]) {
 		expect((await new Core(folder).fs.loadConfig())?.dataVersion).toBe(DEVKIT_DATA_VERSION);
 	}
-	await expect(new Core(root).fs.readProjectFileText("projects/first/devkit/config.yml")).rejects.toThrow("outside");
+	await expect(new Core(root).fs.readProjectFileText("repo-first/devkit/config.yml")).rejects.toThrow("outside");
 	const overview = await loadWorkspaceOverviewViewModel(root);
 	expect(overview.entries.map((entry) => entry.id)).toEqual(["first", "second"]);
 	expect((await listProjects(root, await architectureRegistry(root))).map((entry) => entry.key)).toEqual([
@@ -302,14 +304,10 @@ it("prevents a linked task folder from sharing another project's records", async
 		{ source: a, id: "one" },
 		{ source: b, id: "two" },
 	]);
-	const mounted = new Core(join(root, "projects", "one"));
-	const folder = join(root, "projects", "one", "devkit", "tasks");
+	const mounted = new Core(join(root, "repo-one"));
+	const folder = join(root, "repo-one", "devkit", "tasks");
 	await rename(folder, folder + "-saved");
-	await symlink(
-		join(root, "projects", "two", "devkit", "tasks"),
-		folder,
-		process.platform === "win32" ? "junction" : "dir",
-	);
+	await symlink(join(root, "repo-two", "devkit", "tasks"), folder, process.platform === "win32" ? "junction" : "dir");
 	expect(() => mounted.fs.tasksDir).toThrow("physical");
 	await expect(selectWorkspaceProject(root, "one")).rejects.toThrow("Unsafe");
 });
@@ -319,7 +317,7 @@ it("resumes a partially published checkout only when staged and published record
 	const { digest } = await restoreLocal(root, "one", a, false);
 	const stage = join(a, ".devkit-restore-one");
 	await mkdir(stage);
-	await copyVerified(join(root, "projects", "one"), stage);
+	await copyVerified(join(root, "repo-one"), stage);
 	await writeFile(join(stage, ".verified"), digest);
 	await rename(join(stage, "groma"), join(a, "groma"));
 	const project = join(a, "groma", "project.md");
@@ -480,7 +478,7 @@ it("isolates identical task IDs across live project reads, search and edits afte
 		[b, "back", "Summit"],
 	] as const) {
 		await registerProject(root, { source, id });
-		const core = new Core(join(root, "projects", id), { enableWatchers: false });
+		const core = new Core(join(root, "repo-" + id), { enableWatchers: false });
 		await core.createTaskFromInput({ title }, false);
 	}
 	const server = new DevKitServer(base, { sources: base, storage: base });
@@ -507,7 +505,7 @@ it("isolates identical task IDs across live project reads, search and edits afte
 		const api = (id: string, path: string, init?: RequestInit) =>
 			fetch(origin + "/projects/" + id + "/api/" + path, { ...init, headers });
 		// Replace the data directory with an identical copy before opening watchers.
-		const old = join(root, "projects", "front");
+		const old = join(root, "repo-front");
 		await rename(old, join(root, "parked"));
 		await cp(join(root, "parked"), old, { recursive: true });
 		expect(
@@ -613,4 +611,55 @@ it("refuses an incompatible checkout on Browser open without touching either pro
 	} finally {
 		await server.stop();
 	}
+});
+
+it("reserves detached keys even when they match an active physical directory", async () => {
+	await createExternal(root, "Desk", [
+		{ source: a, id: "a" },
+		{ source: b, id: "repo-a" },
+	]);
+	expect((await selectWorkspaceProject(root, "repo-a")).id).toBe("repo-a");
+	await changeRegistration(root, "repo-a", "detach");
+	await expect(selectWorkspaceProject(root, "repo-a")).rejects.toThrow("Unknown");
+	if (process.platform === "win32") {
+		const { assertActiveDataRoot } = await import("../../src/infrastructure/storage/find-devkit-root.ts");
+		await expect(assertActiveDataRoot(join(root, "REPO-repo-a"))).rejects.toThrow();
+	}
+	expect((await selectWorkspaceProject(root, "./repo-a")).id).toBe("a");
+});
+
+it("migrates flat group records and nested maps with the original IDs even in a workspace named projects", async () => {
+	const ws = join(base, "projects");
+	await createExternal(ws, "Team", [{ id: "web", source: a, architecture: true }]);
+	const project = await createGroup(ws, "project", "Shop", ["web"]);
+	const org = await createGroup(ws, "organization", "Shop", [project]);
+	const before = registry(ws);
+	const file = join(ws, workspaceMarker);
+	const config = join(ws, "devkit", "config.yml");
+	const web = ownerPath(ws, "web");
+	const raw = await readFile(join(web, "groma", "project.md"));
+	const parent = ownerPath(ws, project);
+	const shared = await new Core(parent, { enableWatchers: false }).createTaskFromInput({ title: "Shared" }, false);
+	await mkdir(join(ws, "projects"));
+	await mkdir(join(ws, "scopes"));
+	await rename(web, join(ws, "projects", "web"));
+	await rename(parent, join(ws, "scopes", project));
+	await rename(ownerPath(ws, org), join(ws, "scopes", org));
+	await writeFile(file, JSON.stringify({ id: before.id, version: 1, groups: before.groups }));
+	await writeFile(
+		config,
+		(await readFile(config, "utf8")).replace("./" + org + "/" + project + "/repo-web", "./projects/web"),
+	);
+	expect((await selectWorkspaceProject(ws, "web")).path).toBe(join(ws, "projects", "web"));
+	const preview = await migrateLayout(ws);
+	expect(preview.owners.sort()).toEqual([org, project, "web"].sort());
+	const results = await Promise.allSettled([
+		migrateLayout(ws, true, preview.revision),
+		migrateLayout(ws, true, preview.revision),
+	]);
+	expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+	expect((await selectWorkspaceProject(ws, "web")).path).toBe(web);
+	expect(await readFile(join(web, "groma", "project.md"))).toEqual(raw);
+	expect((await new Core(parent).loadTaskById(shared.task.id))?.title).toBe("Shared");
+	expect(registry(ws).groups).toEqual(before.groups);
 });

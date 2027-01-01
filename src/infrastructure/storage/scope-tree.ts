@@ -1,12 +1,11 @@
-import { readdir } from "node:fs/promises";
-import { basename, join, relative } from "node:path";
+import { basename, relative } from "node:path";
 import { hasArchitecture } from "@devkit/architecture/references";
-import { directory, sourceBinding } from "../../../shared/external-storage.ts";
+import { directory, ownerPath, ownerRelative, repositoryIds, sourceBinding } from "../../../shared/external-storage.ts";
 import { FileSystem } from "./operations.ts";
 import { registry } from "./scope-registry.ts";
 import type { WorkspaceProject } from "./workspace.ts";
 
-/** Config owns active bindings. The marker owns only membership, retained across detach/restore. */
+/** Config owns active bindings. The marker reserves keys and membership across detach/restore. */
 export async function scopeTree(root: string, repositories: WorkspaceProject[], selected?: string) {
 	const { groups } = registry(root);
 	for (const entry of repositories) entry.kind = "repository";
@@ -22,12 +21,12 @@ export async function scopeTree(root: string, repositories: WorkspaceProject[], 
 		sources.add(binding.source);
 		identities.add(binding.identity);
 	}
-	const stored = new Set(await readdir(directory(join(root, "projects"))));
+	const stored = new Set(repositoryIds(root));
 	const nodes = new Map(repositories.map((item) => [item.id, item]));
 	const parents = new Set<string>();
 	for (const { id, kind, members } of groups) {
 		if (stored.has(id) || nodes.has(id)) throw new Error("Duplicate scope key.");
-		const path = join(root, "scopes", id);
+		const path = ownerPath(root, id);
 		const node: WorkspaceProject = {
 			id,
 			kind,
@@ -59,9 +58,7 @@ export async function scopeTree(root: string, repositories: WorkspaceProject[], 
 		const node = nodes.get(id);
 		if (!node) throw new Error("Unknown workspace scope.");
 		node.treePath = parent ? `${parent.treePath}/${id}` : id;
-		node.relativePath = selected
-			? relative(selected, node.path).split("\\").join("/")
-			: `./${node.kind === "repository" ? "projects" : "scopes"}/${id}`;
+		node.relativePath = selected ? relative(selected, node.path).split("\\").join("/") : ownerRelative(root, id);
 		if (parent) {
 			node.parentId = parent.id;
 			node.domainName = parent.name;

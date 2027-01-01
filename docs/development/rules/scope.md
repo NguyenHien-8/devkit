@@ -23,7 +23,7 @@ Task. The private checkpoint carries a brief next action and references. A singl
 edit needs no separate checkpoint unless a handoff becomes necessary.
 
 On return, bootstrap or resume read-only first. Check the current Task, authorization,
-owner, drift and partial effects before acting. Use managed checks when applicable.
+owner, drift and partial effects before acting. After an owner move or [storage upgrade](../../guides/EXTERNAL-STORAGE.md#upgrade-a-flat-workspace), reopen the selected owner and reconcile stale evidence before continuing. Use managed checks when applicable.
 Apply [evidence reuse](verification.md#builds-and-reuse) to every result. A summary,
 review or binding never grants permission or promotes an unverified check. At completion
 reconcile the final Task, review acceptance and close any active checkpoint. If closure

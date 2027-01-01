@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { $ } from "bun";
-import { externalWorkspace, scopeWorkspace, sourceBinding } from "../../../shared/external-storage.ts";
+import { externalWorkspace, ownerRelative, scopeWorkspace, sourceBinding } from "../../../shared/external-storage.ts";
 import { resolveDevKitDirectory } from "./devkit-directory.ts";
 import { FileSystem } from "./operations.ts";
 import { registry } from "./scope-registry.ts";
@@ -12,7 +12,8 @@ export async function assertActiveDataRoot(root: string) {
 	const binding = sourceBinding(root);
 	if (binding) {
 		const parent = await new FileSystem(binding.workspace).loadConfig({ useCache: false });
-		if (!parent?.projects?.includes(`./projects/${binding.id}`)) throw new Error("Detached repository.");
+		if (!parent?.projects?.includes(ownerRelative(binding.workspace, binding.id)))
+			throw new Error("Detached repository.");
 	}
 	const workspace = scopeWorkspace(root);
 	if (workspace && !registry(workspace).groups.some((group) => group.id === basename(root)))

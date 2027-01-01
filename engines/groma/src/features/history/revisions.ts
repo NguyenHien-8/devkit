@@ -1,6 +1,6 @@
 import { inProjectSnapshot } from '../workspaces/project-discovery.ts'
 import { gitEnvironment } from '../../infrastructure/git-environment.ts'
-import { externalWorkspace, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
+import { externalAggregate, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -125,7 +125,7 @@ export function hasGitCommits(repositoryRoot: string, isolateGitEnv = false): Pr
 
 /** Current-branch commits, newest first, without reading architecture or source files. */
 export async function listGitRevisions(repositoryRoot: string): Promise<GitRevision[]> {
-  if (externalWorkspace(repositoryRoot)) return []
+  if (externalAggregate(repositoryRoot)) return []
   const source = scanSource(repositoryRoot)
   return readRevisionLog(source, [], source !== repositoryRoot)
 }
@@ -216,7 +216,7 @@ export async function trackedSuperprojectHistoryPaths(
   repositoryRoot: string,
   tree: ProjectTree,
 ): Promise<string[] | undefined> {
-  if (externalWorkspace(repositoryRoot) || !await hasGitCommits(repositoryRoot)) return undefined
+  if (externalAggregate(repositoryRoot) || !await hasGitCommits(repositoryRoot)) return undefined
   const rootDir = (await directoryIdentity(repositoryRoot))?.canonicalRoot ?? path.resolve(repositoryRoot)
   const headTree = await listGitTreeEntries(repositoryRoot, 'HEAD')
   const gitlinks = headTree.gitlinks.map(entry => entry.path)
@@ -235,7 +235,7 @@ export async function trackedSuperprojectHistoryPaths(
  * read it, because that takes a snapshot of the commit.
  */
 export async function listGromaRevisions(repositoryRoot: string): Promise<GitRevision[]> {
-  if (externalWorkspace(repositoryRoot)) return []
+  if (externalAggregate(repositoryRoot)) return []
   if (sourceBinding(repositoryRoot)) return listGitRevisions(repositoryRoot)
   const superTree = await superprojectTreeIfConfigured(repositoryRoot)
   const paths = superTree === undefined
@@ -438,6 +438,7 @@ async function populateGitTree(
 export function withSourceRevision<T>(
   root: string, revision: string | null, load: (source: string) => Promise<T>, isolate = false,
 ): Promise<T> {
+  if (externalAggregate(root)) return Promise.reject(new Error('Select a repository for source inspection.'))
   const source = scanSource(root)
   return revision === null ? load(source) : withGitRevision(source, revision, load, isolate || source !== root)
 }

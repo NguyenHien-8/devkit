@@ -1,4 +1,4 @@
-import { basename, dirname, join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { directory, externalWorkspace, scopeWorkspace, sourceBinding } from "../../../../shared/external-storage.ts";
 import { resolveDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
 import { assertActiveDataRoot } from "../../../infrastructure/storage/find-devkit-root.ts";
@@ -37,7 +37,7 @@ export async function scopes(workspace: string, confined = false): Promise<Scope
 	const owner = scopeWorkspace(root) ?? sourceBinding(root)?.workspace;
 	if (owner) {
 		const all = await scopes(owner, confined);
-		const self = all.find((s) => s.id === basename(root) && !relative(s.path, root));
+		const self = all.find((s) => !relative(s.path, root));
 		if (!self || self.error) throw new Error("Unknown or detached scope.");
 		return subtree(all, self);
 	}

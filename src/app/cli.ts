@@ -274,7 +274,8 @@ program.hook("preAction", async (root, command) => {
 	// Setup is scoped to explicitly chosen roots. Never refresh the launch directory.
 	if (
 		(top.name() === "browser" && (command.opts().setup || command.opts().storageParent)) ||
-		(top.name() === "workspace" && ["discover", "external", "create"].includes(command.name()))
+		(top.name() === "workspace" &&
+			["discover", "external", "create", "migrate-layout", "recover-layout"].includes(command.name()))
 	)
 		return;
 	const context = await findDevKitContext(await requireRuntimeCwd());

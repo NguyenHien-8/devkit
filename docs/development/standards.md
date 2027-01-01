@@ -58,7 +58,7 @@ Do not paste raw streams, JUnit or LCOV into Task Notes.
 - [Scope tree](../../src/infrastructure/storage/scope-tree.ts) and [external workspaces](../guides/EXTERNAL-STORAGE.md#project-scopes):
   the Organization groups Projects, the Project groups Repositories, and a Repository identifies
   a source binding. Each can own records. A Repository or Project may stand alone. Membership
-  comes from the marker, active bindings from configuration. Resolve by key, never by display
+  comes from the marker, active bindings from configuration. Use the [registry resolver](../../shared/external-storage.ts) and [layout transaction](../../src/infrastructure/storage/layout.ts) for owner paths and moves. Resolve by key, never by display
   name or directory position. Aggregate by owner and ID. Relocation must preserve identity.
 - [Registry operations](../../src/features/workspaces/services/external.ts) acquire the workspace marker lock before
   [ordered owner locks](../../src/infrastructure/storage/scope-registry.ts). Record edits start with the owner

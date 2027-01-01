@@ -36,7 +36,7 @@ must retain a member. Detach keeps membership reserved and restore reactivates i
 Use the repository key for relocation, detach, restore and local copies.
 In **Projects**, select **New project** for unassigned Repositories or **New organization**
 for unassigned Projects. **Rename** leaves keys and records intact. **Move** changes membership
-without moving files. Every Dashboard change to an existing workspace needs the revision
+and moves the entire management subtree within storage. The checkout stays in place. Every Dashboard change to an existing workspace needs the revision
 returned when you loaded it. A missing or stale revision blocks the change. Refresh and
 reselect after a conflict. A disconnected checkout
 retains its records. Available repository counts exclude disconnected, detached and invalid
@@ -49,10 +49,40 @@ selects the bound repository. From storage, `devkit --project <key> task create
 "Review contract"` targets exactly that owner. Project and Organization lists
 include their descendants. Use the owner key together with a record ID.
 
-The root config registers active repositories. The workspace marker stores group
-membership. Source bindings under `projects/<key>` and group records under
-`scopes/<key>` keep the same locations across rename and membership changes.
+The version 2 workspace marker `.devkit-workspace.json` reserves owner keys
+and records membership. The root `devkit/config.yml` mounts active Repositories.
+For example, a Repository may live at `org-…/project-…/repo-web` or directly at
+`repo-web`. An independent Project starts at `project-…`. Each owner has its
+own records, normally in `devkit/`, and can own `groma/` and private
+`continuity/` data. Only a Repository binds a checkout with `.devkit-source.json`.
+Use the keys from `workspace scopes` rather than deriving them from paths.
 The Browser, terminal, CLI and [MCP](#local-mcp) consume the same tree.
+
+### Upgrade a flat workspace
+
+Close other clients and back up the workspace and any private checkpoint stores.
+Version 1 keeps its existing paths for reads. Before managing membership, run
+the following commands from outside the storage directory. Substitute the
+preview's revision for `DIGEST`.
+
+```sh
+devkit workspace migrate-layout /data/store
+devkit workspace migrate-layout /data/store --apply --expected DIGEST
+```
+
+Review the selected owners before applying. The upgrade validates the legacy
+`projects/` and `scopes/` entries, configuration, bindings and contents, then
+renames the original directories within storage. It preserves their file
+identities, including detached data. Changed inputs require a fresh preview.
+A link, collision or unknown owner requires inspection. Never merge folders by
+hand. If publication stops with `.devkit-layout.pending`, run
+`devkit workspace recover-layout /data/store` from outside the workspace.
+Recovery checks the journal and content hashes, then rolls back an unpublished
+layout or finishes a committed one. On conflict retain the journal and both
+copies for inspection. Reopen clients to resolve current paths and grants.
+
+[Import private checkpoints](TASK-CONTINUITY.md#storage-and-recovery) separately
+for each authorized owner and agent family before creating new checkpoints.
 
 Architecture inspection reads saved OKF through the Supergraph. It reports
 dependency evidence separately for package.json dependencies, JavaScript and
@@ -183,7 +213,7 @@ devkit browser
 
 Run `devkit` here in an interactive terminal for the workspace overview. Press `A` at the root to register a checkout or `X` to detach a directly mounted Repository after confirmation. Use
 the project key to disambiguate repeated titles. The registry in
-`devkit/config.yml` mounts `projects/<key>`. That directory owns the project's
+`devkit/config.yml` mounts each active Repository at its current storage path. That directory owns the project's
 records, attachments, settings and map. Its `.devkit-source.json` records the
 checkout path and filesystem identity. Shared records live in the workspace's
 own `devkit/`. Back up the entire workspace, including hidden files.

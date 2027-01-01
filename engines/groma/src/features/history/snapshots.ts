@@ -1,6 +1,6 @@
 import { readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
-import { externalWorkspace, inside, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
+import { externalAggregate, inside, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
 import { loadArchitecture, savedRecords } from '../okf/architecture-reader.ts'
 import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { annotateArchitecture, loadAnnotatedArchitecture } from '../../app/core.ts'
@@ -27,7 +27,7 @@ export async function withSourceSnapshots<T>(
   root: string, revisions: ReadonlyMap<string, string>, read: (roots: ReadonlyMap<string, string>) => Promise<T>,
 ): Promise<T> {
   const roots = new Map<string, string>()
-  if (!revisions.size || (!sourceBinding(root) && !externalWorkspace(root))) return read(roots)
+  if (!revisions.size || (!sourceBinding(root) && !externalAggregate(root))) return read(roots)
   const tree = await superprojectTreeIfConfigured(root)
   const pending = [...revisions]
   async function next(): Promise<T> {
@@ -62,6 +62,7 @@ export async function readSourceTexts(root: string, files: string[], sources?: R
   const tree = await superprojectTreeIfConfigured(root)
   return Object.fromEntries(await Promise.all(files.map(async file => {
     const { data, relative } = sourceFile(root, tree, file)
+    if (externalAggregate(data)) return [file, undefined]
     const source = sources?.get(data) ?? scanSource(data)
     try {
       const filename = await realpath(path.join(source, relative))

@@ -1,4 +1,4 @@
-import { externalWorkspace, sourceBinding } from '../../../../../../shared/external-storage.ts'
+import { externalAggregate, sourceBinding } from '../../../../../../shared/external-storage.ts'
 import { gitSucceeded } from '../../../../../../shared/git.ts'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -118,7 +118,7 @@ export async function initializeRepository(
 ): Promise<GromaInitResult> {
   const dependencies = { ...defaultDependencies, ...overrides }
   const binding = sourceBinding(repositoryRoot)
-  if (binding || externalWorkspace(repositoryRoot)) {
+  if (binding || externalAggregate(repositoryRoot)) {
     const result = await initializeGroma(repositoryRoot, { ...input, agentInstructions: false }, prompts)
     if (binding) await initializeArchitectureHub(binding.workspace)
     return result

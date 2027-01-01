@@ -107,7 +107,7 @@ it("inspects project and organization supergraphs, refreshing only the changed d
 	const org = await createGroup(root, "organization", "Team", [project.id]);
 	const proc = Bun.spawn(
 		[process.execPath, getTestCliPath(), "architecture", "add", "actor", "Reader", "--overview", "Reads a service."],
-		{ cwd: join(root, "projects", "web"), stdout: "pipe", stderr: "pipe" },
+		{ cwd: join(root, org, project.id, "repo-web"), stdout: "pipe", stderr: "pipe" },
 	);
 	const error = await new Response(proc.stderr).text();
 	if (await proc.exited) throw new Error(error);
@@ -277,7 +277,7 @@ it("resolves a nested source directory for CLI writes while MCP reads a differen
 	expect(await Bun.file(join(a, "devkit/config.yml")).exists()).toBe(false);
 	await mkdir(join(cwd, ".git"));
 	expect(() => resolveScope(entries, undefined, cwd)).toThrow();
-	await writeFile(join(root, "projects/a/devkit/config.yml"), "broken");
+	await writeFile(join(resolveScope(entries, "a").path, "devkit/config.yml"), "broken");
 	expect(await service.call("records", { scope: "b" }, signal)).toMatchObject({ scope: "b" });
 	await expect(openTools(root, "a", [])).rejects.toThrow("unavailable");
 });
@@ -327,11 +327,12 @@ it("manages nested Dashboard owners with revision checks and counts zero after t
 	if (!org) throw new Error("Missing organization");
 	expect(org.kind).toBe("organization");
 	await change("rename", { key: project.id, name: "Renamed" });
-	expect(resolveScope(await scopes(project.path), ".").id).toEqual(project.id);
+	const mounted = join(org.path, project.id);
+	expect(resolveScope(await scopes(mounted), ".").id).toEqual(project.id);
 	expect(countLeafReposInSubtree((await options()).members, org.id)).toBe(2);
 	await expect(change("detach", { key: project.id })).rejects.toThrow("Unknown project");
 	await change("move", { key: "b", parent: "." });
-	const stale = new Core(join(root, "projects/a"));
+	const stale = new Core(join(mounted, "repo-a"));
 	const oldConfig = await stale.fs.loadConfig();
 	if (!oldConfig) throw new Error("Missing config");
 	await change("detach", { key: "a" });
@@ -340,7 +341,7 @@ it("manages nested Dashboard owners with revision checks and counts zero after t
 	await change("restore", { key: "a" });
 	await expect(stale.fs.saveConfig({ ...oldConfig, projectName: "Wrong" })).rejects.toThrow("changed");
 	await expect(stale.createTaskFromInput({ title: "Rejected" }, false)).rejects.toThrow();
-	expect(await new Core(join(root, "projects/a")).loadWorkingCopyTasks()).toHaveLength(0);
+	expect(await new Core(join(mounted, "repo-a")).loadWorkingCopyTasks()).toHaveLength(0);
 });
 
 it("pages scoped records and restricts confirmed management to exact fresh grants", async () => {
@@ -481,7 +482,7 @@ it("rejects legacy sessions, batches and invalid cursors and cancels work on mod
 	expect(frames[3].result.resources.length).toBe(3);
 	expect(frames[0].error.code).toBe(-32022);
 	expect(frames[4].error.code).toBe(-32022);
-	expect(await new Core(join(root, "projects", "a")).loadWorkingCopyTasks()).toHaveLength(0);
+	expect(await new Core(join(root, "repo-a")).loadWorkingCopyTasks()).toHaveLength(0);
 });
 it("serializes settings writes based on the same configuration and cancels while waiting for ownership", async () => {
 	await createExternal(root, "Office", [{ id: "a", source: a }]);
@@ -532,10 +533,10 @@ it("refuses nested external roots and hard-linked cross-owner data", async () =>
 		{ source: b, id: "b" },
 	]);
 	await expect(createExternal(join(root, "nested"), "Nested", [])).rejects.toThrow("existing workspaces");
-	const core = new Core(join(root, "projects/a"));
+	const core = new Core(join(root, "repo-a"));
 	const created = await core.createTaskFromInput({ title: "Do not share" }, false);
 	if (!created.filePath) throw new Error("No task path");
-	await link(created.filePath, join(root, "projects/b/devkit/tasks/task-1 - Shared.md"));
+	await link(created.filePath, join(root, "repo-b/devkit/tasks/task-1 - Shared.md"));
 	const service = await openTools(root, ".", []);
 	await expect(service.call("records", { scope: "b" }, new AbortController().signal)).rejects.toThrow("unavailable");
 });
@@ -645,7 +646,7 @@ it("projects live MCP grants into hierarchy, resources and capabilities after a 
 			signal,
 		),
 	).rejects.toThrow();
-	expect(await new Core(join(root, "projects/a")).loadWorkingCopyTasks()).toHaveLength(0);
+	expect(await new Core(join(group.path, "repo-a")).loadWorkingCopyTasks()).toHaveLength(0);
 });
 
 it("requires explicit Dashboard revisions before every existing workspace change", async () => {
@@ -654,7 +655,7 @@ it("requires explicit Dashboard revisions before every existing workspace change
 	const { revision } = await managementOptions(access, root);
 	const before = async () =>
 		Promise.all(
-			[".devkit-workspace.json", "devkit/config.yml", "projects/a/devkit/config.yml"].map((file) =>
+			[".devkit-workspace.json", "devkit/config.yml", "repo-a/devkit/config.yml"].map((file) =>
 				readFile(join(root, file), "utf8"),
 			),
 		);
@@ -690,7 +691,7 @@ it("requires explicit Dashboard revisions before every existing workspace change
 	}
 	expect(await before()).toEqual(saved);
 	expect((await managementOptions(access, root)).revision).toBe(revision);
-	expect(await readdir(join(root, "projects"))).toEqual(["a"]);
+	expect((await readdir(root)).filter((name) => name.startsWith("repo-")).map((name) => name.slice(5))).toEqual(["a"]);
 });
 
 it("rechecks the displayed workspace after an owner edit while detach waits", async () => {
@@ -702,7 +703,7 @@ it("rechecks the displayed workspace after an owner edit while detach waits", as
 	const held = withScopeLocks(root, ["a"], async () => {
 		ready.resolve();
 		await edit.promise;
-		const core = new Core(join(root, "projects/a"));
+		const core = new Core(join(root, "repo-a"));
 		const config = await core.fs.loadConfig();
 		if (!config) throw new Error("Missing config");
 		await core.fs.saveConfig({ ...config, projectName: "Concurrent" });
@@ -745,8 +746,8 @@ it("does not authorize replacement record directories under unchanged owner name
 	const { revision } = await managementOptions(access, root);
 	const service = await openTools(root, ".", ["a"]);
 	const signal = new AbortController().signal;
-	const first = join(root, "projects/a/devkit");
-	const second = join(root, "projects/b/devkit");
+	const first = join(root, "repo-a/devkit");
+	const second = join(root, "repo-b/devkit");
 	await rename(first, join(base, "swap"));
 	await rename(second, first);
 	await rename(join(base, "swap"), second);
@@ -776,7 +777,7 @@ it("refuses a checkout replaced during registration before publishing the bindin
 			await rename(b, a);
 		}),
 	).rejects.toThrow("changed");
-	expect(await readdir(join(root, "projects"))).toEqual([]);
+	expect((await readdir(root)).filter((name) => name.startsWith("repo-")).map((name) => name.slice(5))).toEqual([]);
 	expect(await readFile(join(root, "devkit/config.yml"), "utf8")).toBe(before);
 });
 
