@@ -3,6 +3,7 @@ import { chmod, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { scannerMetadata } from '../package-metadata.ts'
 
 const execute = promisify(execFile)
 const directory = path.dirname(fileURLToPath(import.meta.url))
@@ -33,12 +34,7 @@ export async function buildPackage(output: string): Promise<void> {
     path.join(output, 'package.json'),
     `${JSON.stringify(
       {
-        name: source.name,
-        version: source.version,
-        description: source.description,
-        private: source.private,
-        type: 'module',
-        license: source.license,
+        ...scannerMetadata(source),
         os: [process.platform],
         cpu: [process.arch],
         groma: { scanner: { ...source.groma.scanner, entry: './src/index.js' } },

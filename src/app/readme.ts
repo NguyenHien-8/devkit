@@ -26,16 +26,11 @@ export async function updateReadmeWithBoard(tasks: Task[], statuses: string[], p
 
 	const startMarkerIndex = readmeContent.indexOf(BOARD_START);
 	const endMarkerIndex = readmeContent.indexOf(BOARD_END);
-	const licenseIndex = readmeContent.indexOf("## License");
 
 	if (startMarkerIndex !== -1 && endMarkerIndex !== -1) {
 		const preContent = readmeContent.substring(0, startMarkerIndex + BOARD_START.length);
 		const postContent = readmeContent.substring(endMarkerIndex);
 		readmeContent = `${preContent}\n\n${boardSection}\n\n${postContent}`;
-	} else if (licenseIndex !== -1) {
-		const preContent = readmeContent.substring(0, licenseIndex);
-		const postContent = readmeContent.substring(licenseIndex);
-		readmeContent = `${preContent}${BOARD_START}\n\n${boardSection}\n\n${BOARD_END}\n\n${postContent}`;
 	} else {
 		// If markers are not found, append the board at the end of the file.
 		readmeContent += `\n\n${BOARD_START}\n\n${boardSection}\n\n${BOARD_END}`;

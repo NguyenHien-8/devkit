@@ -33,7 +33,7 @@
 
 ### Changed
 
-- Maintain [third-party notices](../../.github/license/README.md) in the repository. DevKit builds, scanner packages, static exports and release jobs no longer collect or validate separate license files.
+- Maintain [third-party notices](../../.github/license/README.md) in the repository. DevKit builds, scanner packages, static exports and release jobs no longer collect or validate separate license files. Architecture Info lists dependency names, links and versions. Board export appends a new section when README markers are absent.
 
 - Check authored engine and scanner sources alongside Core and tooling. `bun run test` now follows the full Bun profile. Use `bun run test:focused` for filters and [install the isolated scanner dependencies](../development/DEVELOPMENT.md#local-development) before type checking. [Coverage reports](../development/QUALITY.md) distinguish unmeasured sources and preserve native JUnit and LCOV alongside revision-bound line results.
 

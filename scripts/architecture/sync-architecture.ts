@@ -2,7 +2,6 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import engine from "../../engines/groma/package.json";
 import { officialScannerCatalog } from "../../engines/groma/src/features/scanning/runtime/modules/official-catalog.ts";
 import pin from "./upstream.json";
 
@@ -20,11 +19,6 @@ const at = (ref: string, file: string) =>
 const added = new Set<string>();
 const obsolete = new Set<string>();
 function destination(file: string) {
-	const notice =
-		/^plugins\/scanners\/([a-z0-9-]+)\/(?:assets\/)?(THIRD-PARTY-NOTICES\.txt|ELIXIR-GRAMMAR-NOTICE|[\w-]+\.LICENSE|upstream-licenses\.json)$/.exec(
-			file,
-		);
-	if (notice) return `../../.github/license/scanners/${notice[1]}/${notice[2]}`;
 	if (file.startsWith("patches/")) return `plugins/${file}`;
 	if (file.startsWith("test-bun/") && pin.tests.includes(file.slice(9, -8)))
 		return file.replace("test-bun/", "tests/upstream/");
@@ -46,8 +40,6 @@ if (revision !== base) {
 	}
 }
 const target = "engines/groma/";
-if (!identical(readFileSync(`${target}LICENSE`), readFileSync("LICENSE")))
-	throw new Error("The engine license must match the DevKit license");
 const updates = new Map<string, Buffer>();
 const write = args.includes("--write");
 for (const file of obsolete) {
@@ -85,21 +77,6 @@ function sync(path: string, content: (ref: string) => string | Buffer) {
 
 function adapt(file: string, bytes: Buffer) {
 	if (file.startsWith("test/")) return bytes;
-	if (file.endsWith("/cobol/THIRD-PARTY-NOTICES.txt"))
-		return bytes
-			.toString()
-			.replace("Groma's adapter", "DevKit's adapter")
-			.replace("MIT license. The bundled @groma/scanner", "AGPL-3.0 license. The bundled @groma/scanner");
-	if (/^plugins\/scanners\/[^/]+\/package\.json$/.test(file)) {
-		const text = bytes.toString();
-		const { license } = JSON.parse(text);
-		if (license !== undefined && license !== "MIT") throw new Error(`Review changed license in ${file}`);
-		return license
-			? text.replace('"license": "MIT"', `"license": "${engine.license}"`)
-			: text.replace('"type": "module",', `"type": "module",\n  "license": "${engine.license}",`);
-	}
-	if (file === "plugins/scanners/rust/native/Cargo.toml")
-		return bytes.toString().replace('license = "MIT"', 'license = "AGPL-3.0-only"');
 	if (!file.endsWith(".ts")) return bytes;
 	const text = bytes
 		.toString()
@@ -107,7 +84,6 @@ function adapt(file: string, bytes: Buffer) {
 		.replace("proxyCreateProgram(vueTypeScript, ts.createProgram", "proxyCreateProgram(ts, ts.createProgram");
 	const csharp = file === "scripts/package-csharp-scanner.ts";
 	if (!csharp && !file.endsWith("/build.ts") && !file.endsWith("-package.ts")) return text;
-	const manifest = csharp ? "value" : file === "plugins/scanners/rust/build.ts" ? "source" : "manifest";
 	let source = text;
 	if (file === "plugins/scanners/jvm-package.ts") {
 		const worker = "  await buildWorker(path.join(destination, 'dist'))\n";
@@ -119,7 +95,6 @@ function adapt(file: string, bytes: Buffer) {
 			.replace(bundle, worker + bundle);
 	}
 	const result = source
-		.replaceAll("license: 'MIT'", `license: ${manifest}.license`)
 		.replace(
 			/repository: \{ type: 'git', url: '[^']+', directory: 'plugins\/scanners\/(\w+)' \}/,
 			"repository: scannerRepository('$1')",
@@ -132,6 +107,8 @@ function adapt(file: string, bytes: Buffer) {
 
 // Read the Git blobs directly. The index, working tree, platform line endings and
 // tar reader's filename encoding must not change a worker, WASM file or Unicode path.
+// Files maintained separately are reviewed by Git identity only. Never load their blobs or stage them.
+const reviewOnly = new Map<string, string>(Object.entries(pin.reviewOnly));
 const entries = execFileSync(
 	"git",
 	[
@@ -145,7 +122,6 @@ const entries = execFileSync(
 		"test/fixtures",
 		"scripts/package-csharp-scanner.ts",
 		"patches/typescript@7.1.2.patch",
-		"LICENSE",
 	],
 	{ encoding: "utf8" },
 )
@@ -155,7 +131,15 @@ const entries = execFileSync(
 		const match = /^100(?:644|755) blob ([a-f0-9]+)\t(.+)$/.exec(entry);
 		if (!match?.[1] || !match[2]) throw new Error(`Unsupported Git entry: ${entry}`);
 		return { id: match[1], file: match[2] };
+	})
+	.filter(({ file, id }) => {
+		const expected = reviewOnly.get(file);
+		if (expected === undefined) return true;
+		if (expected !== id) throw new Error(`Review changed reference file: ${file}`);
+		reviewOnly.delete(file);
+		return false;
 	});
+if (reviewOnly.size) throw new Error(`Review removed reference files: ${[...reviewOnly.keys()].join(", ")}`);
 const objects = execFileSync("git", ["-C", checkout, "cat-file", "--batch"], {
 	input: entries.map((entry) => `${entry.id}\n`).join(""),
 	maxBuffer: 128 * 1024 * 1024,
@@ -175,16 +159,6 @@ for (const { id, file } of entries) {
 		throw new Error(`Unsafe path: ${file}`);
 	// The retired conversion suite has no fixtures in the supported record format.
 	if (file.startsWith("test/fixtures/drafts-1.0.0/")) continue;
-	// The Rust notice generator was retired. A changed reference still requires review.
-	if (file === "plugins/scanners/rust/notices.ts") {
-		if (!identical(bytes, Buffer.from(at(base, file)))) throw new Error("Review the changed Rust notice generator");
-		continue;
-	}
-	if (file === "LICENSE") {
-		if (!identical(bytes, Buffer.from(at(base, "LICENSE"))))
-			throw new Error("Review the license change in the reference checkout");
-		continue;
-	}
 	const dest = destination(file);
 	// Fixture indexes are DevKit-owned. Compare the rest against the reference, never rewrite a version.
 	if (file.startsWith("test/fixtures/") && file.endsWith("/groma/index.md")) {

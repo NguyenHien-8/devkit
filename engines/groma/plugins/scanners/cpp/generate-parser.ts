@@ -17,7 +17,7 @@ try {
     path.join(temporary, 'tree-sitter.json'),
     JSON.stringify({
       grammars: [{ name: 'cpp', scope: 'source.cpp', path: '.', 'file-types': ['cpp'] }],
-      metadata: { version: '0.23.4', license: 'MIT' },
+      metadata: { version: '0.23.4' },
     }),
   )
   // Tree-sitter accepts .js inputs; the wrapper keeps CommonJS grammar code outside the ESM package.

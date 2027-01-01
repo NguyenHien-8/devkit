@@ -673,6 +673,22 @@ describe("CLI Integration", () => {
 			expect(occurrences).toBe(1); // Should appear once after overwrite
 		});
 
+		it("appends after existing README sections and refreshes only the marked board", async () => {
+			const file = Bun.file(join(TEST_DIR, "README.md"));
+			const original = "# Project\n\n## License\n\nKeep this section.\n";
+			await Bun.write(file, original);
+			await $`bun ${CLI_PATH} board export --readme`.cwd(TEST_DIR).quiet();
+			const first = await file.text();
+			expect(first.startsWith(original)).toBe(true);
+			expect(first).toContain("<!-- BOARD_END -->");
+			await Bun.write(file, `${first}\nFooter`);
+			await $`bun ${CLI_PATH} board export --readme`.cwd(TEST_DIR).quiet();
+			const updated = await file.text();
+			expect(updated.split("<!-- BOARD_START -->")).toHaveLength(2);
+			expect(updated.startsWith(original)).toBe(true);
+			expect(updated.endsWith("<!-- BOARD_END -->\nFooter")).toBe(true);
+		});
+
 		it("should export the board to an absolute path outside the project and a relative path inside it", async () => {
 			const outsideDir = createUniqueTestDir("test-board-export-outside");
 			try {

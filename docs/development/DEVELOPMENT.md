@@ -238,6 +238,10 @@ including removals and renames, then compare local adaptations with the base and
 target. `--write` only applies reviewed mappings and stops on conflicts. Resolve
 obsolete files and changes to reorganized engine modules manually.
 
+The `reviewOnly` entries pin Git blob IDs for files maintained separately from
+scanner code. Changes require manual review. The comparison never imports
+these files or rewrites the notice archive.
+
 For refactored scanner files, `scannerAdaptations` records a SHA-256 digest of
 the reference Git blob ID, one NUL byte and the local UTF-8 file with LF line
 endings. The comparison stops if either side changes, including with `--write`.

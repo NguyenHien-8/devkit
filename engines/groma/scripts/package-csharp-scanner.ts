@@ -2,7 +2,7 @@ import { chmod, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { run } from '../plugins/scanners/csharp/src/process.ts'
-import { scannerRepository } from '../plugins/scanners/package-metadata.ts'
+import { scannerMetadata, scannerRepository } from '../plugins/scanners/package-metadata.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const source = path.join(root, 'plugins/scanners/csharp')
@@ -52,10 +52,11 @@ export async function buildPackage(destination: string): Promise<void> {
     { cwd: root, timeoutSeconds: 120 },
   )
   await rm(runtimeLock)
+  const metadata = scannerMetadata(value)
+  const { private: _private, type: _type, ...runtimeMetadata } = metadata
   await writeManifest(runtime, {
+    ...runtimeMetadata,
     name,
-    version: value.version,
-    license: value.license,
     repository,
     description: `Self-contained C# scanner runtime for ${platform}`,
     os: [process.platform],
@@ -71,13 +72,8 @@ export async function buildPackage(destination: string): Promise<void> {
   await cp(dist, path.join(destination, 'dist'), { recursive: true })
   await cp(runtime, path.join(destination, 'node_modules', name), { recursive: true })
   await writeManifest(destination, {
-    name: value.name,
-    version: value.version,
-    private: value.private,
-    type: 'module',
-    license: value.license,
+    ...metadata,
     repository,
-    description: value.description,
     publishConfig: { access: 'public' },
     exports: './dist/index.js',
     files: ['dist', 'README.md'],

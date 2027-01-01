@@ -2,6 +2,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { scannerMetadata } from '../package-metadata.ts'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
 
@@ -49,12 +50,7 @@ export default function getExePath() {
     path.join(destination, 'package.json'),
     `${JSON.stringify(
       {
-        name: manifest.name,
-        version: manifest.version,
-        description: manifest.description,
-        private: manifest.private,
-        type: 'module',
-        license: manifest.license,
+        ...scannerMetadata(manifest),
         os: [process.platform],
         cpu: [process.arch],
         groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },

@@ -7,14 +7,12 @@ import { escaped } from '../atoms/escape.ts'
 
 interface DependencyManifest {
   homepage?: string
-  license?: string
   repository?: string | { url: string }
 }
 
 interface Credit {
   name: string
   version: string
-  license: string
   url: string
 }
 
@@ -49,7 +47,6 @@ function creditsFrom(dependencies: Record<string, string>): Credit[] {
       return {
         name,
         version,
-        license: manifest.license ?? 'Unspecified',
         url: manifest.homepage ?? repositoryUrl(manifest.repository),
       }
     })
@@ -77,13 +74,12 @@ export const creditsCss = `
   #credits a { min-width: 0; overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
   #credits a:hover { color: var(--highlight-text); }
   #credits code { color: var(--muted); font: inherit; white-space: nowrap; }
-  #credits .credit-version::after { content: ' · '; }
 `
 
 function creditRow(credit: Credit): string {
   return (
     `<li><a href="${escaped(credit.url)}" target="_blank" rel="noreferrer">${escaped(credit.name)}</a>` +
-    `<code><span class="credit-version">${escaped(credit.version)}</span>${escaped(credit.license)}</code></li>`
+    `<code>${escaped(credit.version)}</code></li>`
   )
 }
 
@@ -100,7 +96,7 @@ export function creditsControl(infoIcon: string, lockup: string): string {
     '<div class="anchored-popover credits-menu" role="dialog" aria-label="About DevKit Architecture">' +
     `<section aria-label="DevKit Architecture"><div class="about-logo">${lockup}</div>` +
     '<p>Your software architecture as Markdown in Git, and one C4 map you can explore. DevKit Architecture connects source evidence with the responsibilities and relationships described by people and coding agents.</p>' +
-    '<a class="credits-repository" href="https://github.com/NguyenHien-8/devkit" target="_blank" rel="noreferrer">DevKit repository</a> · <a href="https://github.com/NguyenHien-8/devkit/blob/main/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0</a>' +
+    '<a class="credits-repository" href="https://github.com/NguyenHien-8/devkit" target="_blank" rel="noreferrer">DevKit repository</a>' +
     `</section>${runtime}${development}</div></details>`
   )
 }

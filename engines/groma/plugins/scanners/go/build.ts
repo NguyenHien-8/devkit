@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { scannerMetadata } from '../package-metadata.ts'
 import { run } from './src/adapter.ts'
 
 const pluginRoot = fileURLToPath(new URL('./', import.meta.url))
@@ -33,12 +34,7 @@ export async function buildPackage(destination: string, go = 'go'): Promise<void
     path.join(destination, 'package.json'),
     `${JSON.stringify(
       {
-        name: manifest.name,
-        version: manifest.version,
-        description: manifest.description,
-        private: manifest.private,
-        type: 'module',
-        license: manifest.license,
+        ...scannerMetadata(manifest),
         os: [process.platform],
         cpu: [process.arch],
         groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },

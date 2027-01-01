@@ -1,4 +1,4 @@
-import { copyFile, cp, mkdir, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import packageJson from '../package.json' with { type: 'json' }
 import { agentGuideSourceDirectory } from '../src/features/agent-instructions/agent-instructions.ts'
@@ -16,7 +16,10 @@ async function prepareCreditAssets(root: string): Promise<string[]> {
   for (const [name] of dependencyAssets) {
     const directory = path.join(root, packageAssetName(name))
     await mkdir(directory, { recursive: true })
-    await copyFile(path.join(engine, 'node_modules', name, 'package.json'), path.join(directory, 'package.json'))
+    const { homepage, repository } = JSON.parse(
+      await readFile(path.join(engine, 'node_modules', name, 'package.json'), 'utf8'),
+    )
+    await writeFile(path.join(directory, 'package.json'), JSON.stringify({ homepage, repository }))
     assets.push(directory)
   }
   return assets

@@ -137,7 +137,7 @@ async function validateBundle(filesystem: GromaFileSystem): Promise<void> {
   if (filesystem.exists('scanners.json')) throw new Error('Unsupported scanners.json. Use config.json.')
 }
 
-/** An index keeps the bundle metadata it has, such as its version, title or license. A new one declares the current version. */
+/** An index keeps the bundle metadata it has, including its version and title. A new one declares the current version. */
 function indexFrontmatter(index: string): string {
   const { frontmatterText } = parseFrontmatter(index.replaceAll('\r\n', '\n'))
   return frontmatterText || `okf_version: "${OKF_VERSION}"`

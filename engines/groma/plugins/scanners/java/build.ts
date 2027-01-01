@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { jdkTool } from '../jvm-package.ts'
+import { scannerMetadata } from '../package-metadata.ts'
 
 const execute = promisify(execFile)
 const pluginRoot = fileURLToPath(new URL('./', import.meta.url))
@@ -72,12 +73,7 @@ export async function buildPackage(destination: string): Promise<void> {
     path.join(destination, 'package.json'),
     `${JSON.stringify(
       {
-        name: manifest.name,
-        version: manifest.version,
-        description: manifest.description,
-        private: manifest.private,
-        type: 'module',
-        license: manifest.license,
+        ...scannerMetadata(manifest),
         os: [process.platform],
         cpu: [process.arch],
         groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },

@@ -1,6 +1,7 @@
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { scannerMetadata } from './package-metadata.ts'
 
 /**
  * Build a package that carries its own pinned TypeScript compiler. Only a scanner that creates compiler
@@ -46,12 +47,7 @@ export async function buildFrameworkPackage(
     path.join(destination, 'package.json'),
     `${JSON.stringify(
       {
-        name: manifest.name,
-        version: manifest.version,
-        description: manifest.description,
-        private: manifest.private,
-        type: 'module',
-        license: manifest.license,
+        ...scannerMetadata(manifest),
         groma: { scanner: { ...manifest.groma.scanner, entry: './dist/index.js' } },
       },
       null,

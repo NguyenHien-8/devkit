@@ -13,7 +13,7 @@ try {
     path.join(temporary, 'tree-sitter.json'),
     JSON.stringify({
       grammars: [{ name: 'c', scope: 'source.c', path: '.', 'file-types': ['c', 'h'] }],
-      metadata: { version: '0.24.1', license: 'MIT' },
+      metadata: { version: '0.24.1' },
     }),
   )
   // Keep the CommonJS grammar separate from the package's ESM implementation.
