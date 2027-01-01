@@ -56,6 +56,10 @@ export type Options = Partial<Progress> & {
 	timeoutMs?: number;
 };
 
+// Only this live Core can carry observed checks across its own successful publications.
+// The snapshot digest covers owner, agent, Task identity, parent and every measurement.
+const observations = new WeakMap<Core | Context, { folder: string; id: string; names: Set<string> }>();
+
 function progress(o: Options, old?: Progress): Progress {
 	function get(field: keyof Progress) {
 		const text = o[field] ?? old?.[field];
@@ -125,7 +129,7 @@ async function save(c: Context, id: string, old: State | undefined, o: Options, 
 		throw new Error("Inspect changes with resume before save --accept-drift.");
 	if (observation?.unfinished && (!o.confirmStopped || observation.running))
 		throw new Error("Check the operation and use --confirm-stopped only after it stops.");
-	const git = observation ? observation.git : await gitState(c.source);
+	const git = observation ? observation.git : await gitState(c.source, signal);
 	const retired = new Set(o.retireInput?.map(referencePath));
 	const removed = new Set(o.retireCheck?.map(label));
 	if (retired.size || removed.size) {
@@ -175,7 +179,7 @@ async function save(c: Context, id: string, old: State | undefined, o: Options, 
 		checks,
 		closed: false,
 	};
-	return { id: await c.publish(state, o.recoverPrevious), task: id };
+	return { id: await c.publish(state, o.recoverPrevious, state.revision, signal), task: id };
 }
 async function run(
 	c: Context,
@@ -245,8 +249,37 @@ export async function continuity(
 	o: Options,
 	signal = new AbortController().signal,
 ) {
+	return perform(await context(core, o.agent, o.store), action, taskId, o, signal);
+}
+
+// Keep the original physical owner and storage pins across commands, even before a first save.
+export async function openContinuitySession(core: Core, task: string, scope: Options) {
+	const { agent, store, allowExecution } = scope;
+	const related = scope.related?.slice();
+	const c = await context(core, agent, store);
+	const created = (await c.current(task)).task.createdDate;
+	return async (
+		action: "run" | "save" | "resume" | "status" | "review" | "close",
+		args: Partial<Options>,
+		signal: AbortSignal,
+	) => {
+		signal.throwIfAborted();
+		if ((await c.current(task)).task.createdDate !== created) throw new Error("Task identity changed.");
+		if (action === "run" && !allowExecution) throw new Error("Start the session with --allow-execution.");
+		return perform(c, action, task, { ...args, agent, store, related }, signal, c);
+	};
+}
+
+async function perform(
+	c: Context,
+	action: Action,
+	taskId: string | undefined,
+	o: Options,
+	signal: AbortSignal,
+	session: Core | Context = c.core,
+) {
 	let task = taskId;
-	const c = await context(core, o.agent, o.store);
+	if (action !== "run") signal.throwIfAborted();
 	if (action === "storage") return { folder: c.disk.folder };
 	if (action === "discover")
 		return { items: await c.discover(o.session), binding: o.session ? c.disk.bound(o.session) : undefined };
@@ -261,6 +294,13 @@ export async function continuity(
 		throw new Error("Use previous recovery with resume or save.");
 	const snapshot = c.disk.load(task, o.recoverPrevious);
 	const previous = snapshot?.state;
+	const folder = c.disk.folder;
+	const last = observations.get(session);
+	const observed = new Set(!o.recoverPrevious && last?.folder === folder && last.id === snapshot?.id ? last.names : []);
+	function advance(id: string) {
+		if (observed.size) observations.set(session, { folder, id, names: observed });
+		else observations.delete(session);
+	}
 	const read = ["resume", "bootstrap", "status", "verify"].includes(action);
 	if (!read && snapshot?.id !== o.expected)
 		throw new Error("Read status and supply the latest --expected checkpoint ID.");
@@ -271,20 +311,26 @@ export async function continuity(
 			if (!previous) throw new Error("No previous checkpoint.");
 			if (previous.checks.some((item) => item.status === "running") && !o.confirmStopped)
 				throw new Error("Check the process and use --confirm-stopped.");
-			return exclusive(c, id, (lost) => save(c, id, previous, o, lost)).catch((error) => {
+			observations.delete(session);
+			return exclusive(c, id, (lost) => save(c, id, previous, o, AbortSignal.any([signal, lost]))).catch((error) => {
 				if (error.code === "ELOCKED") throw new Error("Wait until the operation has stopped.");
 				throw error;
 			});
 		}
-		return save(c, id, previous, o);
+		const saved = await save(c, id, previous, o, signal);
+		for (const name of o.retireCheck ?? []) observed.delete(name);
+		advance(saved.id);
+		return saved;
 	}
 	if (!snapshot || !previous) throw new Error("No checkpoint in this scope.");
 	const { live, git, drift, results, unresolved, unfinished, running, ready } = await inspect(
 		c,
 		previous,
 		o.related,
-		action === "run" && !signal.aborted ? signal : undefined,
+		action === "run" && signal.aborted ? undefined : signal,
 	);
+	const local = results.filter((item) => item.status === "review-required");
+	const rerun = local.filter((item) => !observed.has(item.name)).map((item) => item.name);
 	const handoff = {
 		version: 1,
 		task,
@@ -318,7 +364,8 @@ export async function continuity(
 			review: previous.review,
 			scopeChange: previous.scopeChange,
 			required: previous.required,
-			ready: ready && !o.recoverPrevious && !previous.closed,
+			rerun,
+			ready: ready && !rerun.length && !o.recoverPrevious && !previous.closed,
 			verified:
 				ready && !o.recoverPrevious && results.length > 0 && results.every((item) => item.status === "reusable"),
 		};
@@ -330,14 +377,22 @@ export async function continuity(
 	}
 	if (drift.length || unfinished) throw new Error("Reconcile drift or unfinished work with resume and save.");
 	const state = { ...previous, parent: snapshot.id, at: new Date().toISOString() };
-	if (action === "run") return run(c, state, o, signal, live);
+	if (action === "run") {
+		const completed = await run(c, state, o, signal, live);
+		const { name, status, verified, check } = completed.result;
+		observed.delete(name);
+		if (status === "passed" && (verified || check === "build")) observed.add(name);
+		advance(completed.id);
+		return completed;
+	}
 	if (action === "export") {
 		if (!o.confirmExport) throw new Error("Review recipients and pass --confirm-export.");
 		return { handoff, sha256: hash(handoff) };
 	}
 	if (!ready) throw new Error("Complete required checks with current evidence first.");
-	if (results.some((item) => item.status === "review-required") && !o.sameSession)
-		throw new Error("Rerun in this session or attest observed evidence with --same-session.");
+	if (rerun.length) throw new Error(`Rerun in a live continuity session before review and close: ${rerun.join(", ")}.`);
+	if (local.length && !o.sameSession)
+		throw new Error("Inspect evidence limitations before opting in with --same-session.");
 	if (action === "review") {
 		if (!o.review) throw new Error("Record explicit acceptance and review of outstanding evidence with --review.");
 		state.review = brief(o.review);
@@ -354,5 +409,8 @@ export async function continuity(
 			throw new Error("Complete the Task, criteria, pending work, blockers and review before --confirm-acceptance.");
 		state.closed = true;
 	} else throw new Error("Unknown operation.");
-	return { task, id: await c.publish(state), closed: state.closed };
+	const id = await c.publish(state, false, state.revision, signal);
+	if (state.closed) observations.delete(session);
+	else advance(id);
+	return { task, id, closed: state.closed };
 }

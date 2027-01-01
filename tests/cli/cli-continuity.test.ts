@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import { link, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, link, mkdir, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
 import { context } from "../../src/features/continuity/services/context.ts";
-import { continuity, type Options } from "../../src/features/continuity/services/continuity.ts";
+import { continuity, type Options, openContinuitySession } from "../../src/features/continuity/services/continuity.ts";
 import { changeRegistration, createExternal } from "../../src/features/workspaces/services/external.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
 import { createTestDirOutsideRepository, initializeFilesystemTestProject, safeCleanup } from "../support/test-utils.ts";
@@ -459,4 +459,135 @@ it("keeps a focused check reviewable across notes only but invalidates other sou
 	await call("review", { expected: current, review: "No Task inputs", sameSession: true });
 	await writeFile(join(root, "other.ts"), "changed");
 	expect(await call("resume")).toMatchObject({ results: [{ status: "stale" }], verified: false });
+});
+
+async function completedBuild() {
+	await core.updateTaskFromInput(task, { status: "Done", checkAcceptanceCriteria: [1] }, false);
+	await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { build: "bun probe.ts" } }));
+	await writeFile(join(root, "probe.ts"), 'console.log("ok");');
+	return save({ require: ["build"] });
+}
+
+it("blocks same-session claims from a fresh Core at review and close", async () => {
+	const expected = await completedBuild();
+	expect(await call("run", { expected, check: "build", allowExecution: true })).toMatchObject({ outcome: "passed" });
+	const { id } = await snapshot();
+	const fresh = new Core(root, { enableWatchers: false });
+	const request = { ...options(), expected: id, review: "Checked", sameSession: true, session: "work" };
+	await expect(continuity(fresh, "review", task, request)).rejects.toThrow("session");
+	expect((await snapshot()).id).toBe(id);
+	await call("review", request);
+	const reviewed = (await snapshot()).id;
+	const seal = { ...request, expected: reviewed, confirmAcceptance: true };
+	await expect(continuity(fresh, "close", task, seal)).rejects.toThrow("session");
+	expect((await snapshot()).id).toBe(reviewed);
+	expect(await call("close", seal)).toMatchObject({ closed: true });
+});
+
+it("requires every nonportable check in the current lineage even after a partial rerun", async () => {
+	const expected = await completedBuild();
+	await call("run", { expected, check: "build", allowExecution: true });
+	const other = new Core(root, { enableWatchers: false });
+	await continuity(other, "run", task, {
+		...options(),
+		expected: (await snapshot()).id,
+		check: "build",
+		name: "extra",
+		allowExecution: true,
+	});
+	const current = (await snapshot()).id;
+	expect(await call("resume")).toMatchObject({ ready: false, rerun: ["build", "extra"] });
+	expect(await continuity(other, "status", task, options())).toMatchObject({ ready: false, rerun: ["build"] });
+	await expect(
+		continuity(other, "review", task, { ...options(), expected: current, sameSession: true, review: "Incomplete" }),
+	).rejects.toThrow("build");
+	await call("run", { expected: current, check: "build", allowExecution: true });
+	expect(await call("resume")).toMatchObject({ ready: false, rerun: ["extra"] });
+	await call("run", { expected: (await snapshot()).id, check: "build", name: "extra", allowExecution: true });
+	expect(await call("resume")).toMatchObject({ ready: true, verified: false, rerun: [] });
+});
+
+it("keeps live CLI checks private to one session and refuses replay from another process", async () => {
+	const expected = await completedBuild();
+	const proc = Bun.spawn(
+		["bun", getTestCliPath(), "continuity", "session", task, "--agent", "codex", "--store", store, "--allow-execution"],
+		{ cwd: root, stdin: "pipe", stdout: "pipe", stderr: "inherit" },
+	);
+	const reader = proc.stdout.getReader();
+	const send = async (...args: string[]) => {
+		proc.stdin.write(`${JSON.stringify(args)}\n`);
+		await proc.stdin.flush();
+		let row = "";
+		while (!row.endsWith("\n")) {
+			const { value, done } = await reader.read();
+			if (done) throw new Error("Missing session response");
+			row += new TextDecoder().decode(value);
+		}
+		return JSON.parse(row);
+	};
+	try {
+		const run = await send("run", "--expected", expected, "--check", "build", "--allow-execution");
+		expect(run.outcome).toBe("passed");
+		const replay = await cli("review", task, "--expected", run.id, "--same-session", "--review", "Replay");
+		expect(replay.exitCode).toBe(1);
+		expect(replay.stderr.toString()).toContain("session");
+		expect(await send("status")).toMatchObject({ ready: true, verified: false, rerun: [] });
+		const reviewed = await send("review", "--expected", run.id, "--same-session", "--review", "Inspected build");
+		expect(await send("close", "--expected", reviewed.id, "--same-session", "--confirm-acceptance")).toMatchObject({
+			closed: true,
+		});
+		expect(await proc.exited).toBe(0);
+	} finally {
+		proc.stdin.end();
+		proc.kill();
+		await proc.exited;
+	}
+});
+
+it("requires explicit session and check authorization and rejects project overrides", async () => {
+	const expected = await completedBuild();
+	const run = ["run", "--expected", expected, "--check", "build"];
+	const allow = "--allow-execution";
+	async function rejected(args: string[], ...launch: string[]) {
+		const line = JSON.stringify(args);
+		const result =
+			await $`echo ${line} | bun ${getTestCliPath()} continuity session ${task} --agent codex --store ${store} ${launch}`
+				.cwd(root)
+				.quiet()
+				.nothrow();
+		expect(result.exitCode).toBe(1);
+		expect((await snapshot()).id).toBe(expected);
+		return result.stderr.toString();
+	}
+	expect(await rejected([...run, allow])).toContain(allow);
+	expect(await rejected(run, allow)).toContain(allow);
+	expect(await rejected([...run, allow, "--store", join(base, "other")], allow)).toContain("--store");
+	await rejected(["session", task], allow);
+});
+
+it("rejects a replaced local records directory before a live session can save", async () => {
+	const session = await openContinuitySession(core, task, options());
+	const data = join(root, "devkit");
+	const original = join(base, "original");
+	await rename(data, original);
+	await cp(original, data, { recursive: true });
+	await expect(session("save", initial, new AbortController().signal)).rejects.toThrow("Scope changed");
+	expect((await context(core, "codex", store)).disk.load(task)).toBeUndefined();
+});
+
+it("does not seal a checkpoint when cancellation arrives during lock acquisition", async () => {
+	await core.updateTaskFromInput(task, { status: "Done", checkAcceptanceCriteria: [1] }, false);
+	await call("review", { expected: await save(), review: "Reviewed" });
+	const { id } = await snapshot();
+	const controller = new AbortController();
+	const lock = core.fs.withTaskLock.bind(core.fs);
+	core.fs.withTaskLock = (record, fn) =>
+		lock(record, () => {
+			controller.abort(new Error("Stopped"));
+			return fn();
+		});
+	await expect(
+		continuity(core, "close", task, { ...options(), expected: id, confirmAcceptance: true }, controller.signal),
+	).rejects.toThrow("Stopped");
+	expect((await snapshot()).id).toBe(id);
 });

@@ -11,7 +11,7 @@ description: Use to select or extend DevKit regression coverage for a named cont
 2. Compare existing fixtures and [usable evidence](../../../docs/development/rules/verification.md#builds-and-reuse) with the observable failure each criterion should catch.
 3. Run the missing checks in isolation where appropriate. For suite-only failures compare isolation and sequence. For Code Quality changes compare native and CLI results using [filtered reports](../../../docs/development/standards.md#inspect-a-quality-report).
 
-For a [checkpointed Task](../../../docs/development/rules/scope.md#task-continuity), use `continuity run` for authorized managed checks. Inspect the resulting status and evidence before deciding what remains.
+For a [checkpointed Task](../../../docs/development/rules/scope.md#task-continuity), use `continuity run` for authorized managed checks. For nonportable checks use `run` inside a [live session](../../../docs/guides/TASK-CONTINUITY.md#keep-a-verification-session-open). Inspect the resulting status and evidence before deciding what remains.
 
 For [scope and MCP changes](../../../docs/development/standards.md#scope-and-transport), exercise duplicate IDs under different owners and a grant invalidated while waiting to write.
 

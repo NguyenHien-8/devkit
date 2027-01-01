@@ -43,12 +43,28 @@ Replace angle-bracket placeholders. Use `--require` on save to add mandatory lab
 
 The runner saves immediately before execution and after settlement. A missing completion indicates possible interruption. Check processes and partial outputs first. Only after the process stops, use `save --expected <id> --confirm-stopped`, reconcile drift if necessary and address the interrupted check. Manual commands outside this runner are not intercepted. Record their evidence on the Task.
 
+### Keep a verification session open
+
+Start `devkit continuity session TASK-1 --agent codex --allow-execution` in the selected project. Set any `--store` and `--related` options at launch. Use a trusted terminal or pipe. Send one JSON array of arguments per line on stdin. Wait for each JSON response and use its exact checkpoint ID for the next mutation. For example, with an existing checkpoint and a build to verify, replace the placeholders as you proceed.
+
+```jsonl
+["status"]
+["run","--expected","<current-id>","--check","build","--allow-execution"]
+["status"]
+["review","--expected","<run-id>","--same-session","--review","Reviewed build output and checked inputs"]
+["close","--expected","<review-id>","--same-session","--confirm-acceptance"]
+```
+
+Each run requires permission both at launch and on that action. Inspect results and outstanding criteria before continuing. You can also use `resume` and `save` to reconcile progress within the session. Complete the Task separately and reconcile its revision before final review. Use the latest ID after any save.
+
+The live Core tracks only the checks it ran successfully for the exact checkpoint in this store. A progress save in that session can preserve observations while a write by another session or previous-snapshot recovery breaks the chain. Closing, end of input, a command error or a failed run ends the CLI session. A separate CLI invocation starts fresh. No session proof travels in the checkpoint, handoff or binding.
+
 ### Interpret evidence
 
 `drift` describes the entire recovery state. Inspect each entry in `results` separately. The checkpoint retains the Code Quality fingerprint, project identity, limitations and selected paths. Profile passes include file lists, options and a digest of the plan. The reader verifies the saved selection, including ignored files and resolved project executables, without running discovery or storing raw environment variables.
 
 - `reusable` requires a current, verified, portable result. `verify` succeeds only with reusable evidence and all required checks satisfied. Recheck applicability independently.
-- `review-required` covers nonportable results, including profiles and builds. A Task progress edit can leave a result reviewable if its requirements, other checkout inputs and check fingerprint still match. Reconcile drift first. Pass `--same-session` to both `review` and `close` only when you witnessed the checks in this uninterrupted session and verified every limitation, including that the check did not consume changed Task or Git data. Document the basis on the Task. This is a personal attestation and cannot make the result portable. After handoff, rerun nonportable checks.
+- `review-required` covers nonportable results, including profiles and builds. A Task progress edit can leave a result reviewable if its requirements, other checkout inputs and check fingerprint still match. Reconcile drift first. Check `rerun` for names requiring fresh execution in a [live session](#keep-a-verification-session-open). Until those checks run, `ready` is false. Pass `--same-session` on both `review` and `close` to opt in to using session-local results. DevKit verifies the session automatically. Inspect limitations such as undeclared dependencies and any Task or Git inputs consumed by the check. Document the basis on the Task. The flag cannot make evidence portable.
 - Rerun stale, interrupted or uncertain checks. Old snapshots remain readable. Measurements without a verifiable input basis require a fresh run. Unverified Code Quality results cannot satisfy review. Non-Git projects can still record progress and manual evidence on the Task.
 
 ## Handoff and completion

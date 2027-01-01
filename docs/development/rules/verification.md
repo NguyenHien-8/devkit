@@ -43,7 +43,8 @@ Keep the original report intact. Its flags alone cannot establish current validi
   ignored inputs. Verify the actual installation and commands behind a script. A lockfile
   alone is insufficient. Record the basis in Task Notes. For example, a notes-only edit
   may leave a focused parser test valid if it reads neither project records nor Git state.
-  The original report still describes only the tree it checked.
+  The original report still describes only the tree it checked. For managed nonportable
+  checks, keep a [live continuity session](../../guides/TASK-CONTINUITY.md#keep-a-verification-session-open) through review and closure.
 - **Different task, new session or handoff.** Also require `evidence.reusable: true`
   and independently match the full revision, input fingerprint, dependencies and environment. Never promote
   a same-session decision to portable evidence.

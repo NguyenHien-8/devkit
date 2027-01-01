@@ -84,7 +84,7 @@ export function checkpointStore(store: string | undefined, roots: string[], owne
 			return fn();
 		});
 	}
-	async function publish(state: State, expected?: string, recover = false) {
+	async function publish(state: State, expected?: string, recover = false, signal?: AbortSignal) {
 		validate(state);
 		if (state.owner !== owner || state.agent !== agent || state.parent !== (expected ?? null))
 			throw new Error("Checkpoint scope changed.");
@@ -108,6 +108,8 @@ export function checkpointStore(store: string | undefined, roots: string[], owne
 			const path = join(folder, id + ".json");
 			const body = JSON.stringify(state);
 			if (Buffer.byteLength(body) > 128 * 1024) throw new Error("Checkpoint too large.");
+			// Commit the immutable snapshot and pointers as one publication once admitted.
+			signal?.throwIfAborted();
 			await atomicFile(path, body, "create");
 			if (read(path) !== body) throw new Error("Snapshot integrity failure.");
 			if (last && !recover) {

@@ -57,14 +57,14 @@ export async function context(core: Core, agent: string, store?: string) {
 			dod: unchecked(taskDefinitionOfDone(task)),
 		};
 	}
-	async function publish(state: State, recover = false, observedRevision = state.revision) {
+	async function publish(state: State, recover = false, observedRevision = state.revision, signal?: AbortSignal) {
 		const { task } = await current(state.task);
 		return core.fs.withTaskLock(task, async () => {
 			const latest = await current(task.id);
 			if (latest.revision !== observedRevision || latest.task.createdDate !== state.created)
 				throw new Error("Task changed during checkpoint.");
 			await check();
-			return disk.publish(state, state.parent ?? undefined, recover);
+			return disk.publish(state, state.parent ?? undefined, recover, signal);
 		});
 	}
 	async function discover(session?: string) {
