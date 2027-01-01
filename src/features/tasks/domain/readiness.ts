@@ -99,6 +99,15 @@ export function getTaskReadiness(task: Task, graph: ReadinessGraph): TaskReadine
 		return notActionable;
 	}
 
+	const blockers = dependencyBlockers(task, graph);
+	return {
+		...blockers,
+		isReady: !blockers.isBlocked && isInitialStatus(task.status, graph.statuses) && !graph.isAmbiguous(task.id),
+	};
+}
+
+/** Verification must also recheck dependencies of finished and archived work. */
+export function dependencyBlockers(task: Task, graph: ReadinessGraph) {
 	const blockingDependencies: string[] = [];
 	const missingDependencies: string[] = [];
 	for (const dependencyId of task.dependencies ?? []) {
@@ -112,7 +121,6 @@ export function getTaskReadiness(task: Task, graph: ReadinessGraph): TaskReadine
 
 	const isBlocked = blockingDependencies.length > 0 || missingDependencies.length > 0;
 	return {
-		isReady: !isBlocked && isInitialStatus(task.status, graph.statuses) && !graph.isAmbiguous(task.id),
 		isBlocked,
 		blockingDependencies,
 		missingDependencies,

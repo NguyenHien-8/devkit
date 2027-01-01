@@ -125,6 +125,12 @@ afterEach(() => {
 });
 
 describe("Web task demotion from the task page", () => {
+	it("keeps a readable specification visible on a linked task", async () => {
+		const container = setupDom();
+		await renderPage({ ...localTask, specification: ".::spec-12#93d938eb-dc00-48ca-be51-5efab1db9f94" });
+		expect(container.textContent).toContain("spec-12");
+		expect(container.textContent).not.toContain("93d938eb");
+	});
 	it("shows the action for a local active task", async () => {
 		const container = setupDom();
 		await renderPage(localTask);

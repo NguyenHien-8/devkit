@@ -6,6 +6,8 @@
 
 ### Added
 
+- [Plan work across Roadmaps, Milestones, Specifications and Tasks](../guides/CLI-INSTRUCTIONS.md#collaborative-planning) through the CLI or authorized MCP tools. Inspect blockers and reassess affected evidence when requirements change. Existing standalone work stays independent.
+
 - Provide [Bun, JavaScriptCore and TinyCC relinking sources](../../.github/license/README.md#corresponding-source-and-relinking) with executable releases and as a separate Nix output. Check the runtime revision and source archive before publishing.
 
 - Publish verified [Bun line coverage](../development/QUALITY.md#codecov-on-github-actions) to Codecov from existing CI results. View project and patch coverage alongside the Actions inventory of unmeasured sources.

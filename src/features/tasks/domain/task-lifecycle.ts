@@ -237,6 +237,7 @@ export function normalizeTaskCreatePayload(
 			priority: readOptionalString(payload, "priority"),
 			type: readOptionalString(payload, "type"),
 			milestone: readOptionalString(payload, "milestone"),
+			specification: readOptionalString(payload, "specification"),
 			labels: readOptionalStringArray(payload, "labels"),
 			assignee: readOptionalStringArray(payload, "assignee"),
 			dependencies: readOptionalStringArray(payload, "dependencies"),
@@ -362,6 +363,11 @@ export function normalizeTaskUpdatePayload(
 
 	if ("dueDate" in payload) {
 		updateInput.dueDate = dueDate.value ?? null;
+	}
+	if ("specification" in payload) {
+		if (!updateInput.expectedRevision || (payload.specification !== null && typeof payload.specification !== "string"))
+			return { ok: false, error: "Use an exact specification or null and supply expectedRevision." };
+		updateInput.specification = payload.specification;
 	}
 	if ("milestone" in payload && (typeof payload.milestone === "string" || payload.milestone === null)) {
 		updateInput.milestone = payload.milestone;

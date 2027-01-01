@@ -51,6 +51,7 @@ export const de = {
 	"common.priority": "Priorität",
 	"common.assignee": "Zuständig",
 	"common.labels": "Labels",
+	"common.specification": "Spezifikation",
 	"common.milestone": "Meilenstein",
 	"common.due": "Fällig",
 	"common.duePrefix": "Fällig:",

@@ -154,6 +154,7 @@ export function formatTaskPlainText(task: TaskDetail, options: TaskPlainTextOpti
 		lines.push(`Labels: ${task.labels.join(", ")}`);
 	}
 
+	if (task.specification) lines.push(`Specification: ${task.specification}`);
 	if (task.milestone) {
 		// The name says which milestone it is; the ID is the unambiguous value to pass back to commands.
 		const milestone = task.resolvedMilestone;

@@ -57,6 +57,12 @@ import { createMilestoneFilterValueResolver } from "../features/milestones/domai
 import { deletedMilestoneRemover } from "../features/milestones/domain/milestone-lifecycle.ts";
 import type { Milestone } from "../features/milestones/types/milestones.ts";
 import {
+	assignSpecification,
+	checkMilestoneDeletion,
+	type Outcome,
+	resolveOutcome,
+} from "../features/planning/services/links.ts";
+import {
 	ARCHIVED_DOCUMENT_NOTICE,
 	ChangeNotCommittedError,
 	CONTENT_RECORD_WORDS,
@@ -2308,6 +2314,8 @@ export class Core {
 				...(definitionOfDoneItems && definitionOfDoneItems.length > 0 && { definitionOfDoneItems }),
 			};
 
+			if (input.specification !== undefined)
+				await assignSpecification(this.fs, task, input.specification, input.milestone !== undefined);
 			if (!isDraft) this.checkTaskCompletion(task, config?.statuses ?? DEFAULT_STATUSES, input.force);
 			const targetPath = await this.fs.getTaskWritePath(task, isDraft);
 			const previousIndexEntries = autoCommitEnabled ? await this.git.getIndexEntries(targetPath) : undefined;
@@ -2368,6 +2376,7 @@ export class Core {
 	}
 
 	async createTask(task: Task, autoCommit?: boolean): Promise<string> {
+		if (task.specification) throw new RecordRefusedError("Use createTaskFromInput to link a specification.");
 		if (!task.status) {
 			const config = await this.fs.loadConfig();
 			task.status = config?.defaultStatus || FALLBACK_STATUS;
@@ -2386,6 +2395,11 @@ export class Core {
 			const original = await this.loadWorkingCopyTask(task.id, true);
 			if (!original || original.filePath !== task.filePath) throw new RecordChangedError(`Task ${task.id}`);
 			assertRevision(`Task ${task.id}`, original.fileRevision, task.fileRevision);
+			if (
+				task.specification !== original.specification ||
+				(original.specification && task.milestone !== original.milestone)
+			)
+				throw new RecordRefusedError("Use task edit to change planning membership.");
 			if (!sameField(task, original, "assignee"))
 				throw new RecordRefusedError("Use task edit to change an assignment.");
 			return (await this.saveLockedTask(task, autoCommit, { original })).filePath;
@@ -2966,6 +2980,8 @@ export class Core {
 						input.status = fresh.status = row.status;
 						this.checkTaskCompletion(fresh, statuses, force, { original, visible });
 						fresh.milestone = milestoneAfterDrop(original.milestone);
+						if (fresh.specification && fresh.milestone !== original.milestone)
+							throw new Error("Edit the specification assignment before moving a linked task.");
 					}
 					return { row, fresh, original, visible, input };
 				});
@@ -3203,11 +3219,21 @@ export class Core {
 		description?: string,
 		dueDate?: string,
 		projectMilestones?: string[],
+		planning?: Outcome,
+		signal?: AbortSignal,
 	): Promise<Milestone> {
 		await this.prepareAllocation(EntityType.Milestone);
 		return await this.withCreateLock(async () => {
 			const id = await this.generateNextId(EntityType.Milestone);
-			return await this.fs.createMilestoneFile(id, title, description, dueDate, projectMilestones);
+			return await this.fs.createMilestoneFile(
+				id,
+				title,
+				description,
+				dueDate,
+				projectMilestones,
+				planning && (await resolveOutcome(this.fs, planning)),
+				signal,
+			);
 		});
 	}
 
@@ -3240,7 +3266,7 @@ export class Core {
 		// Read the config before the move, so a config DevKit refuses to read aborts the command
 		// while the milestone is still active rather than after it has been archived.
 		const autoCommitEnabled = await this.shouldAutoCommit(autoCommit);
-		const result = await this.fs.archiveMilestone(identifier);
+		const result = await this.withCreateLock(() => this.fs.archiveMilestone(identifier));
 
 		if (autoCommitEnabled) await this.commitMilestoneMove("Archive", result);
 		return {
@@ -3302,6 +3328,7 @@ export class Core {
 					return { success: false, cleanedRecordIds: [], notCleaned: [] };
 				}
 
+				await checkMilestoneDeletion(this.fs, current);
 				const filePaths = await this.writeVacatedIdCleanup(cleanup, report);
 				await unlink(found.filePath);
 				// Record the mutation before the commit or any lock release can fail.
@@ -3337,7 +3364,7 @@ export class Core {
 		previousTitle?: string;
 		previousDueDate?: string;
 	}> {
-		const result = await this.fs.renameMilestone(identifier, title, dueDate);
+		const result = await this.withCreateLock(() => this.fs.renameMilestone(identifier, title, dueDate));
 		if (!result.success) {
 			return result;
 		}

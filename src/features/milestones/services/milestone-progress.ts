@@ -38,7 +38,8 @@ interface RowProject {
 }
 
 /** A row of `milestone list --archived`, which shows no progress and no linked milestones. */
-export type ArchivedMilestoneRow = RowProject & Pick<Milestone, "id" | "title" | "dueDate">;
+export type ArchivedMilestoneRow = RowProject &
+	Pick<Milestone, "id" | "title" | "dueDate" | "roadmap" | "outcome" | "releaseGoal">;
 
 /** What a row of `milestone list` says about a milestone. Only a linked one, below another row, can be archived. */
 interface MilestoneWithProgress extends ArchivedMilestoneRow {
@@ -132,7 +133,15 @@ export async function listArchivedMilestones(scope: MilestoneListScope): Promise
 		const { fs } = new Core(project.root);
 		const [milestones, config] = await Promise.all([fs.listArchivedMilestones(), fs.loadConfig()]);
 		const rowProject = toRowProject(project, config?.projectName);
-		return milestones.map(({ id, title, dueDate }) => ({ ...rowProject, id, title, dueDate }));
+		return milestones.map(({ id, title, dueDate, roadmap, outcome, releaseGoal }) => ({
+			...rowProject,
+			id,
+			title,
+			dueDate,
+			roadmap,
+			outcome,
+			releaseGoal,
+		}));
 	});
 }
 
@@ -145,7 +154,10 @@ interface ProjectMilestone extends RowProject {
 	links: MilestoneLink[];
 }
 
-type ListedMilestone = Pick<Milestone, "id" | "title" | "dueDate" | "projectMilestones">;
+type ListedMilestone = Pick<
+	Milestone,
+	"id" | "title" | "dueDate" | "roadmap" | "outcome" | "releaseGoal" | "projectMilestones"
+>;
 
 /** Reads each project the list covers. In a workspace, a project that cannot be read is left out. */
 async function readProjects<T>(
@@ -211,8 +223,8 @@ class MilestoneReader {
 
 	async toRow(listed: ProjectMilestone): Promise<MilestoneRowWithTasks> {
 		const { subproject, treePath, projectName, archived } = listed;
-		const { id, title, dueDate } = listed.milestone;
-		const row = { subproject, treePath, projectName, id, title, dueDate, archived };
+		const { id, title, dueDate, roadmap, outcome, releaseGoal } = listed.milestone;
+		const row = { subproject, treePath, projectName, id, title, dueDate, archived, roadmap, outcome, releaseGoal };
 		const linkedMilestones = await Promise.all(listed.links.map((link) => this.toLinkedRow(link)));
 		return { ...row, linkedMilestones, ...(await this.countTasks(listed)) };
 	}

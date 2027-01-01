@@ -2,6 +2,15 @@ import { ProtocolError, ResourceNotFoundError } from "@modelcontextprotocol/serv
 import { externalWorkspace, inside, scopeWorkspace } from "../../../shared/external-storage.ts";
 import { scopeMap } from "../../features/architecture/services/scope-map.ts";
 import { documentSelector } from "../../features/documents/domain/document-id.ts";
+import { MilestoneHandlers } from "../../features/milestones/services/milestones.ts";
+import { fields, type PlanKind } from "../../features/planning/domain/records.ts";
+import {
+	inspectPlan,
+	listPlans,
+	milestonePlan,
+	mutatePlan,
+	type PlanAction,
+} from "../../features/planning/services/planning.ts";
 import { taskRevision } from "../../features/tasks/domain/task-fields.ts";
 import type { Task } from "../../features/tasks/types/tasks.ts";
 import { withScopeLocks } from "../../features/workspaces/services/external.ts";
@@ -11,8 +20,17 @@ import { mapWorkspaceProjects } from "../../infrastructure/storage/workspace.ts"
 import { assertRevision, RecordChangedError } from "../../shared/revision.ts";
 import { Core } from "../devkit.ts";
 
-const kinds = ["task", "draft", "document", "decision", "milestone"];
+const kinds = ["task", "draft", "document", "decision", "milestone", "roadmap", "specification"];
 const bodyFields = ["description", "implementationPlan", "appendNotes", "finalSummary"];
+function planningField(key: string) {
+	return key === "scope" ? "scopeText" : key;
+}
+const planningText = [
+	"evidence",
+	"outcome",
+	"releaseGoal",
+	...[...fields.roadmap, ...fields.specification].map(planningField),
+];
 const managementFields = ["status", "priority", "labelAdd", "assignee", "checkAc", "checkDod", "addAc", ...bodyFields];
 const page = ["limit", "offset"];
 function schema(key: string): {
@@ -30,7 +48,11 @@ function schema(key: string): {
 	if (key === "offset" || key === "ownerOffset") return { type: "integer", minimum: 0, maximum: 1000000 };
 	if (key === "limit" || key === "checkAc" || key === "checkDod")
 		return { type: "integer", minimum: 1, maximum: key === "limit" ? 100 : 100000 };
-	return { type: "string", minLength: 1, maxLength: bodyFields.includes(key) ? 16384 : 512 };
+	return {
+		type: "string",
+		minLength: 1,
+		maxLength: bodyFields.includes(key) || planningText.includes(key) ? 16384 : 512,
+	};
 }
 function tool(name: string, description: string, required: string[], optional: string[] = [], write = false) {
 	const properties = Object.fromEntries([...required, ...optional].map((key) => [key, schema(key)]));
@@ -73,6 +95,45 @@ const writes = [
 		true,
 	),
 ];
+const confirmation = ["scope", "scopeRevision", "confirm"];
+const editing = [...confirmation, "id", "revision"];
+const planningWrites = [
+	tool(
+		"create_milestone",
+		"Create an owner-local milestone.",
+		[...confirmation, "title"],
+		["description", "roadmap", "outcome", "releaseGoal"],
+		true,
+	),
+	tool(
+		"edit_milestone",
+		"Update planning metadata. Use - as roadmap to detach.",
+		editing,
+		["roadmap", "outcome", "releaseGoal"],
+		true,
+	),
+	...(["roadmap", "specification"] as const).flatMap((kind) => {
+		const attributes = [
+			"description",
+			...fields[kind].map(planningField),
+			...(kind === "specification" ? ["milestone", "addRef", "removeRef"] : []),
+		];
+		return [
+			tool(`create_${kind}`, `Create a ${kind} in the selected owner.`, [...confirmation, "title"], attributes, true),
+			tool(`edit_${kind}`, `Edit one ${kind}. Use - for milestone to detach.`, editing, ["title", ...attributes], true),
+			...["archive", "restore"].map((action) =>
+				tool(`${action}_${kind}`, `${action} one ${kind} without cascading.`, editing, [], true),
+			),
+		];
+	}),
+	tool(
+		"verify_specification",
+		"Record explicit evidence against the work basis returned by get_record.",
+		[...editing, "basis", "evidence"],
+		[],
+		true,
+	),
+];
 const manage = tool(
 	"manage_task",
 	"Update one active task using current revisions. checkAc and checkDod are one-based. assignee replaces the assignment. Status hooks cannot run.",
@@ -99,6 +160,7 @@ function taskRecord(row: Task) {
 		definitionOfDoneItems,
 		dueDate,
 		milestone,
+		specification,
 	} = task;
 	return {
 		id,
@@ -116,6 +178,7 @@ function taskRecord(row: Task) {
 		definitionOfDoneItems,
 		dueDate,
 		milestone,
+		specification,
 		revision: taskRevision(task),
 	};
 }
@@ -144,11 +207,16 @@ function validate(tool: ReturnType<typeof readTools.at>, args: unknown) {
 						value.trim() &&
 						value.length <= (field.maxLength ?? 512) &&
 						(!field.enum || field.enum.includes(value)) &&
-						!/\p{Cc}/u.test(bodyFields.includes(key) ? value.replace(/[\r\n\t]/g, "") : value);
-		if (!valid) throw new ProtocolError(-32602, "Invalid " + key);
+						!/\p{Cc}/u.test(
+							bodyFields.includes(key) || planningText.includes(key) ? value.replace(/[\r\n\t]/g, "") : value,
+						);
+		if (!valid) throw new ProtocolError(-32602, `Invalid ${key}`);
 		values[key] = String(value);
 	}
-	if (tool === manage && !managementFields.some((k) => values[k] !== undefined))
+	if (
+		tool.name === manage.name &&
+		![...managementFields, "specification", "addDependency", "removeDependency"].some((k) => values[k] !== undefined)
+	)
 		throw new ProtocolError(-32602, "Choose a task change.");
 	return values;
 }
@@ -168,6 +236,9 @@ function taskChanges(input: Record<string, string>) {
 		checkDefinitionOfDone: input.checkDod ? [Number(input.checkDod)] : undefined,
 		addAcceptanceCriteria: input.addAc ? [input.addAc] : undefined,
 		workspaceMove: {},
+		specification: input.specification === "-" ? null : input.specification,
+		addDependencies: input.addDependency ? [input.addDependency] : undefined,
+		removeDependencies: input.removeDependency ? [input.removeDependency] : undefined,
 	};
 }
 
@@ -179,6 +250,14 @@ function paginate<T>(rows: T[], input: Record<string, string>) {
 
 async function records(core: Core, input: Record<string, string>, signal: AbortSignal) {
 	const wanted = (type: string) => !input.type || input.type === type;
+	const planningType = input.type === "roadmap" || input.type === "specification" ? input.type : undefined;
+	if (input.id && planningType) {
+		const detail = await inspectPlan(core, planningType, input.id);
+		return { type: planningType, ...detail };
+	}
+	if (input.id && input.type === "milestone") return { type: input.type, ...(await milestonePlan(core, input.id)) };
+	const roadmaps = wanted("roadmap") ? await listPlans(core, "roadmap", { query: input.query }) : [];
+	const specifications = wanted("specification") ? await listPlans(core, "specification", { query: input.query }) : [];
 	const tasks = wanted("task") ? await core.loadWorkingCopyTasks() : [];
 	signal.throwIfAborted();
 	const drafts = wanted("draft") ? await core.fs.listDrafts() : [];
@@ -194,14 +273,20 @@ async function records(core: Core, input: Record<string, string>, signal: AbortS
 		? (await core.listDecisions()).map(({ id, title, rawContent }) => ({ id, title, content: rawContent }))
 		: [];
 	const milestones = wanted("milestone")
-		? (await core.fs.listMilestones()).map(({ id, title, description, dueDate }) => ({
-				id,
-				title,
-				description,
-				dueDate,
-			}))
+		? (await core.fs.listMilestones()).map(
+				({ id, title, description, dueDate, revision, roadmap, outcome, releaseGoal }) => ({
+					revision,
+					roadmap,
+					outcome,
+					releaseGoal,
+					id,
+					title,
+					description,
+					dueDate,
+				}),
+			)
 		: [];
-	const all = [...tasks, ...drafts, ...documents, ...decisions, ...milestones];
+	const all = [...tasks, ...drafts, ...documents, ...decisions, ...milestones, ...roadmaps, ...specifications];
 	if (input.id) {
 		const exact = all.filter((row) => row.id === input.id);
 		if (exact.length > 1) throw new ProtocolError(-32002, "Record not found or ambiguous.");
@@ -213,7 +298,9 @@ async function records(core: Core, input: Record<string, string>, signal: AbortS
 		(row) =>
 			(!input.status || ("status" in row && row.status === input.status)) &&
 			(!input.label || ("labels" in row && row.labels.includes(input.label))) &&
-			(!input.query || (row.id + " " + row.title).toLowerCase().includes(input.query.toLowerCase())),
+			(!input.query ||
+				("kind" in row && "claims" in row) ||
+				`${row.id} ${row.title}`.toLowerCase().includes(input.query.toLowerCase())),
 	);
 	const { items, nextOffset } = paginate(matches, input);
 	const selected = new Set(items);
@@ -223,6 +310,8 @@ async function records(core: Core, input: Record<string, string>, signal: AbortS
 		documents: documents.filter((t) => selected.has(t)),
 		decisions: decisions.filter((t) => selected.has(t)),
 		milestones: milestones.filter((t) => selected.has(t)),
+		roadmaps: roadmaps.filter((t) => selected.has(t)),
+		specifications: specifications.filter((t) => selected.has(t)),
 		nextOffset,
 	};
 }
@@ -233,7 +322,13 @@ function requireScope(entries: Scope[], id: string) {
 	return entry;
 }
 
-export async function openTools(root: string, grant: string, allowWrite: string[], manageTasks = false) {
+export async function openTools(
+	root: string,
+	grant: string,
+	allowWrite: string[],
+	manageTasks = false,
+	planning = false,
+) {
 	async function readableScopes() {
 		const entries = await scopes(root, true);
 		const invalid = new Set(entries.filter((entry) => entry.error).map((entry) => entry.id));
@@ -251,7 +346,20 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 	if (allowWrite.some((id) => !pins.has(id)) || (allowWrite.length && !externalWorkspace(root)))
 		throw new Error("Grant writes only to exact external scope keys.");
 	if (manageTasks && !allowWrite.length) throw new Error("Grant exact write keys before enabling task management.");
-	const tools = allowWrite.length ? [...readTools, ...writes, ...(manageTasks ? [manage] : [])] : readTools;
+	if (planning && !allowWrite.length) throw new Error("Grant exact write keys before enabling planning.");
+	const taskTool =
+		manageTasks && planning
+			? tool(
+					manage.name,
+					`${manage.description} Use - to unlink a specification.`,
+					manage.inputSchema.required,
+					[...managementFields, "specification", "addDependency", "removeDependency"],
+					true,
+				)
+			: manage;
+	const tools = allowWrite.length
+		? [...readTools, ...writes, ...(manageTasks ? [taskTool] : []), ...(planning ? planningWrites : [])]
+		: readTools;
 	async function current() {
 		const entries = await readableScopes();
 		const target = entries.find((item) => item.id === key);
@@ -290,6 +398,7 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 				read: true,
 				write: writable(item),
 				manageTasks: manageTasks && writable(item),
+				...(planning && { planning: writable(item) }),
 			},
 		};
 	}
@@ -308,18 +417,62 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 		}
 		const scope = requireScope(entries, input.scope ?? "");
 		if (name === "resolve_scope") return describe(scope);
-		if (!descriptor?.annotations.readOnlyHint) {
+		if (!descriptor) throw new ProtocolError(-32602, "Invalid tool.");
+		if (!descriptor.annotations.readOnlyHint) {
 			if (!writable(scope)) throw new ProtocolError(-32003, "Write access denied.");
 			return withScopeLocks(
 				root,
 				[scope.id],
-				async () => {
+				async (): Promise<
+					{ scope: string; task: ReturnType<typeof taskRecord> } | { scope: string; record: object }
+				> => {
 					const target = requireScope(await current(), scope.id);
 					if (!writable(target)) throw new ProtocolError(-32003, "Write access denied.");
 					assertRevision("Scope", target.revision, input.scopeRevision);
 					signal.throwIfAborted();
 					const core = open(target);
 					const title = input.title ?? "";
+					if (planningWrites.includes(descriptor)) {
+						if (name === "create_milestone") {
+							const { milestone } = await new MilestoneHandlers(core).addMilestone(
+								{
+									name: title,
+									description: input.description,
+									roadmap: input.roadmap,
+									outcome: input.outcome,
+									releaseGoal: input.releaseGoal,
+								},
+								signal,
+							);
+							return { scope: scope.id, record: milestone };
+						}
+						if (name === "edit_milestone")
+							return {
+								scope: scope.id,
+								...(await milestonePlan(
+									core,
+									input.id ?? "",
+									{ ...input, roadmap: input.roadmap === "-" ? null : input.roadmap },
+									signal,
+								)),
+							};
+						const [action, kind] = descriptor.name.split("_") as [PlanAction, PlanKind];
+						const record = await mutatePlan(
+							core,
+							kind,
+							action,
+							input.id,
+							{
+								...input,
+								scope: input.scopeText,
+								parent: input.milestone === "-" ? null : input.milestone,
+								addReferences: input.addRef ? [input.addRef] : undefined,
+								removeReferences: input.removeRef ? [input.removeRef] : undefined,
+							},
+							signal,
+						);
+						return { scope: scope.id, record };
+					}
 					if (name === "manage_task" && !(await core.loadWorkingCopyTasks()).some((row) => row.id === input.id))
 						throw new ProtocolError(-32002, "Use an exact task ID.");
 					signal.throwIfAborted();
@@ -351,7 +504,11 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 				: subtree(entries, scope);
 		const start = Number(input.ownerOffset ?? 0);
 		const selected = name === "architecture" ? all : all.slice(start, start + 20);
-		if (name === "search" && input.type && !["task", "decision", "document"].includes(input.type))
+		if (
+			name === "search" &&
+			input.type &&
+			!["task", "decision", "document", "roadmap", "specification"].includes(input.type)
+		)
 			throw new ProtocolError(-32602, "Use records for drafts or milestones.");
 		const result =
 			name === "architecture"
@@ -361,6 +518,10 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 						const core = open(item);
 						if (name !== "search") return { owner: item.id, ...(await records(core, input, signal)) };
 						const type = input.type;
+						if (type === "roadmap" || type === "specification") {
+							const { items, nextOffset } = paginate(await listPlans(core, type, { query: input.query }), input);
+							return { owner: item.id, nextOffset, matches: items.map(({ id, title }) => ({ type, id, title })) };
+						}
 						const { items: matches, nextOffset } = paginate(
 							await core.searchRecords(
 								{
@@ -402,7 +563,7 @@ export async function openTools(root: string, grant: string, allowWrite: string[
 		}));
 	}
 	function resourceUri(item: Scope) {
-		return "devkit://records/scope/" + (item.id === "." ? "@" : item.id);
+		return `devkit://records/scope/${item.id === "." ? "@" : item.id}`;
 	}
 	async function readResource(uri: string, signal: AbortSignal) {
 		signal.throwIfAborted();

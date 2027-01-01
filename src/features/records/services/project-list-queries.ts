@@ -49,6 +49,7 @@ export interface TaskListOptions {
 	assignee?: string;
 	unassigned?: boolean;
 	milestone?: string;
+	specification?: string;
 	parent?: string;
 	priority?: string | string[];
 	type?: string | string[];
@@ -97,6 +98,7 @@ export async function parseTaskListQuery(
 	if (options.needsFeedback) filters.needsFeedback = true;
 	if (options.assignee) filters.assignee = options.assignee;
 	if (options.unassigned) filters.unassigned = true;
+	if (options.specification) filters.specification = options.specification;
 	if (options.milestone) filters.milestone = options.milestone;
 	if (options.priority?.length) filters.priority = singlePriority(options.priority, config);
 	const taskTypes = parseDelimitedStringList(options.type) ?? [];

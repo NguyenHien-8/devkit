@@ -32,8 +32,8 @@ A direction alone creates no command, record type or delivery commitment.
 | Area | Available today | Direction |
 | --- | --- | --- |
 | Foundation | Organization, Project and Repository scopes, repository-local and External Storage, multi-scope views | Keep ownership clear as projects span more repositories and tools. |
-| Direction | Milestones, Architecture Map, documents and decisions. This repository also uses Rules and Skills. | Connect multiple Roadmaps, project Rules, Skills, relevant Context and durable Memory to goals. |
-| Execution | Markdown specifications in documents or Tasks, dependencies, optional Implementation Plans, CLI and scoped local MCP | Trace requirements across Tasks and tools throughout their lifecycle. |
+| Direction | Roadmaps, Milestones, Architecture Map, documents and decisions. This repository also uses Rules and Skills. | Connect project Rules, Skills, relevant Context and durable Memory to goals. |
+| Execution | Markdown Specifications and Tasks, dependencies, optional Implementation Plans, CLI and scoped local MCP | Trace requirements across Tasks and tools throughout their lifecycle. |
 | Verification | Code Quality runs lint, type checks, tests and coverage. Development tools also support targeted architecture diagnostics and benchmarks. | Integrate code smell and duplication analysis and performance benchmarking into project verification. |
 | Continuity | Private checkpoints, recovery, drift detection and conditional evidence reuse | Use prior outcomes and failure evidence to prevent recurrence. |
 | Continuous improvement | Dogfooding and evidence-based feedback in existing Task records | Compare recurring friction and the effects of corrections over time. |
@@ -47,7 +47,7 @@ the reasoning where a future contributor can find them.
 
 ### Collaborative planning
 
-**Roadmap → Milestones → Specifications → Tasks** is the target planning model.
+**Roadmap → Milestones → Specifications → Tasks** is the [collaborative planning model](docs/guides/CLI-INSTRUCTIONS.md#collaborative-planning).
 A Project can have several Roadmaps. Each parent can have multiple children.
 A **Product Goal** names the lasting benefit for users. A **Release Goal** selects
 a measurable outcome for a delivery. A **Task Goal** defines the independently
@@ -65,8 +65,7 @@ a second agent can find unfinished work. A specification might require ambiguous
 owners to be rejected. One Task can prove that two owners with the same Task ID
 cannot read each other's checkpoints.
 
-Use available records and links today. Dedicated Roadmap and Specification entities
-are future direction. A standalone maintenance or corrective Task can capture its
+Use the levels that fit the work. A standalone maintenance or corrective Task can capture its
 requirements directly. Keep identities stable and references qualified by owner.
 When a human revises a goal or requirement, trace affected links, dependencies,
 Tasks and checks. Preserve decisions, completed work and evidence that still applies.

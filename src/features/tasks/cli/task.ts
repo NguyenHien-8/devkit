@@ -142,6 +142,7 @@ export function registerTaskCommands(program: Command) {
 			'assign one or more @names (comma-separated or repeatable; "" leaves unassigned)',
 			createMultiValueAccumulator(),
 		)
+		.option("--specification <id>", "link an active specification in this owner")
 		.option("-m, --milestone <milestone>", "assign to an existing milestone by ID or title")
 		.option("--due-date <date>", "set due date (YYYY-MM-DD)")
 		.option("--ordinal <number>", "set non-negative manual ordering value")
@@ -288,6 +289,7 @@ export function registerTaskCommands(program: Command) {
 					type: options.type !== undefined ? String(options.type) : undefined,
 					...(ordinalValue !== undefined ? { ordinal: ordinalValue } : {}),
 					milestone: options.milestone,
+					specification: options.specification,
 					implementationPlan: options.plan ? String(options.plan) : undefined,
 					implementationNotes: options.notes ? String(options.notes) : undefined,
 					finalSummary: options.finalSummary ? String(options.finalSummary) : undefined,
@@ -439,6 +441,7 @@ export function registerTaskCommands(program: Command) {
 		if (parent) {
 			activeFilters.push(`Parent: ${parent.displayId}`);
 		}
+		if (filters.specification) activeFilters.push(`Specification: ${filters.specification}`);
 		if (options.milestone) activeFilters.push(`Milestone: ${options.milestone}`);
 		if (filters.priority) activeFilters.push(`Priority: ${filters.priority}`);
 		if (filters.type) {
@@ -502,7 +505,8 @@ export function registerTaskCommands(program: Command) {
 		if (parent) {
 			interactiveLoaderFilters.parentTaskId = parent.id;
 		}
-		// Assignee and parent stay loader filters because the view has no control for them.
+		if (filters.specification) interactiveLoaderFilters.specification = filters.specification;
+		// Keep filters the view has no control for in the loader.
 		// Project deliberately does not: it travels in initialUnifiedFilter instead, so the
 		// picker can widen it again. Loading a project-narrowed set would make that a no-op.
 		const prefiltersDisplayList = Object.keys(interactiveLoaderFilters).length > 0;
@@ -601,6 +605,7 @@ export function registerTaskCommands(program: Command) {
 		.option("--exclude-status <status>", "exclude tasks by status", createMultiValueAccumulator())
 		.option("-a, --assignee <assignee>", "filter by @name")
 		.option("--unassigned", "only tasks without an assignee (cannot combine with --assignee)")
+		.option("--specification <id>", "filter by specification ID or pinned reference")
 		.option("-m, --milestone <milestone>", "filter by milestone ID or title (case-insensitive)")
 		.option("-p, --parent <taskId>", "show subtasks of a parent task ID")
 		.option("--priority <priority>", "filter by priority (one value)", createMultiValueAccumulator())

@@ -21,6 +21,10 @@ export interface Milestone {
 	id: string;
 	/** Independent of the reusable number. Older milestone files have no key. */
 	creationKey?: string;
+	revision?: string;
+	roadmap?: string;
+	outcome?: string;
+	releaseGoal?: string;
 	title: string;
 	dueDate?: string;
 	/**

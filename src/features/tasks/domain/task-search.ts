@@ -51,6 +51,7 @@ export interface TaskFilterOptions {
 	modifiedFiles?: string | string[];
 	parentTaskId?: string;
 	milestone?: string;
+	specification?: string;
 	resolveMilestoneLabel?: (milestone: string) => string;
 }
 
@@ -65,6 +66,7 @@ export interface TaskSearchIndex {
 export function buildTaskSearchBodyText(record: Task): string {
 	const task = taskWithDetails(record);
 	const parts: string[] = [];
+	if (task.specification) parts.push(task.specification);
 	if (task.description) parts.push(task.description);
 	if (Array.isArray(task.acceptanceCriteriaItems) && task.acceptanceCriteriaItems.length > 0) {
 		const lines = [...task.acceptanceCriteriaItems]
@@ -192,6 +194,8 @@ export function createTaskFilterMatcher(options: TaskFilterOptions, corpus: Task
 		checks.push((task) => Boolean(task.parentTaskId) && taskIdsEqual(parentFilter, task.parentTaskId as string));
 	}
 
+	const spec = options.specification?.trim().toLowerCase();
+	if (spec) checks.push((t) => t.specification === spec || !!t.specification?.startsWith(`.::${spec}#`));
 	const milestone = options.milestone?.trim().toLowerCase();
 	if (milestone) {
 		const resolveLabel = options.resolveMilestoneLabel;

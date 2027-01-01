@@ -22,6 +22,7 @@ export function taskRow(task: Task & Partial<TaskListItem>) {
 		dueDate: task.dueDate,
 		labels: task.labels,
 		milestone: task.milestone,
+		specification: task.specification,
 		dependencies: task.dependencies,
 		parentTaskId: task.parentTaskId,
 		parentTaskTitle: task.parentTaskTitle,

@@ -51,6 +51,7 @@ export const tr: TranslationDictionary = {
 	"common.priority": "Öncelik",
 	"common.assignee": "Atanan",
 	"common.labels": "Etiketler",
+	"common.specification": "Şartname",
 	"common.milestone": "Kilometre taşı",
 	"common.due": "Son tarih",
 	"common.duePrefix": "Son tarih:",

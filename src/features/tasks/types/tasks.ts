@@ -113,6 +113,7 @@ export interface Task {
 	dueDate?: string;
 	labels: string[];
 	milestone?: string;
+	specification?: string;
 	dependencies: string[];
 	references?: string[];
 	documentation?: string[];
@@ -187,6 +188,7 @@ export interface TaskCreateInput {
 	type?: string;
 	ordinal?: number;
 	milestone?: string;
+	specification?: string;
 	labels?: string[];
 	assignee?: string[];
 	dependencies?: string[];
@@ -212,6 +214,7 @@ export interface TaskEditFields {
 	priority?: string;
 	type?: string;
 	milestone?: string | null;
+	specification?: string | null;
 	labels?: string[];
 	addLabels?: string[];
 	removeLabels?: string[];
@@ -276,6 +279,7 @@ export interface TaskListFilter {
 	unassigned?: boolean;
 	priority?: string;
 	milestone?: string;
+	specification?: string;
 	parentTaskId?: string;
 	labels?: string[];
 	/** Defaults to "any"; callers passing an explicitly typed label list use "all". */

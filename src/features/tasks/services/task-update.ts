@@ -12,6 +12,7 @@ import {
 	requireMilestoneId,
 	UnknownMilestoneError,
 } from "../../milestones/domain/milestone-lifecycle.ts";
+import { assignSpecification } from "../../planning/services/links.ts";
 import { normalizeDecisionReferenceList } from "../../records/domain/record-links.ts";
 import { formatValidPriorityValues, resolvePriorityValue } from "../../settings/domain/priority-config.ts";
 import { normalizeAcceptanceCriterionText, normalizeChecklistText } from "../domain/acceptance-criteria.ts";
@@ -35,7 +36,9 @@ function formatAvailableIndexHint(items: AcceptanceCriterion[], emptyMessage: st
 
 export function editsTaskLinks(input: TaskUpdateInput): boolean {
 	return Boolean(
-		input.dependencies !== undefined ||
+		input.milestone !== undefined ||
+			input.specification !== undefined ||
+			input.dependencies !== undefined ||
 			input.addDependencies?.length ||
 			input.removeDependencies?.length ||
 			input.references !== undefined ||
@@ -270,6 +273,7 @@ export async function applyTaskUpdateInput(
 		}
 	}
 
+	const priorMilestone = task.milestone;
 	if (input.milestone !== undefined) {
 		const milestone = await normalizeMilestone(core, input.milestone);
 		if (task.milestone !== milestone) {
@@ -279,6 +283,11 @@ export async function applyTaskUpdateInput(
 		}
 	}
 
+	if (input.specification !== undefined || (task.specification && priorMilestone !== task.milestone)) {
+		const before = task.specification;
+		await assignSpecification(core.fs, task, input.specification, input.milestone !== undefined);
+		if (before !== task.specification || priorMilestone !== task.milestone) mutated = true;
+	}
 	if (input.ordinal !== undefined) {
 		if (typeof input.ordinal !== "number" || !Number.isFinite(input.ordinal) || input.ordinal < 0) {
 			throw new Error("Ordinal must be a non-negative number.");

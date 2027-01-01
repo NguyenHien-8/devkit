@@ -51,6 +51,7 @@ export const zhCN = {
 	"common.priority": "优先级",
 	"common.assignee": "负责人",
 	"common.labels": "标签",
+	"common.specification": "规格说明",
 	"common.milestone": "里程碑",
 	"common.due": "截止",
 	"common.duePrefix": "截止:",

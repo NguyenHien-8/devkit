@@ -8,6 +8,7 @@ import { Core } from "../../src/app/devkit.ts";
 import { runDevKitTuiShell } from "../../src/app/tui/app-shell.ts";
 import { TUI_TABS } from "../../src/app/tui/top-nav.ts";
 import { MilestoneHandlers } from "../../src/features/milestones/services/milestones.ts";
+import { mutatePlan } from "../../src/features/planning/services/planning.ts";
 import { editTaskQuestions } from "../../src/features/tasks/tui/task-questions.ts";
 import { addConfiguredSubprojects } from "../../src/infrastructure/storage/workspace.ts";
 import { getTuiTheme, setTuiColorMode, tuiFg } from "../../src/shared/tui/theme.ts";
@@ -298,6 +299,21 @@ describe("DevKit TUI 2.0 9-tab shell, mouse parity, and terminal-adaptive theme"
 		expect(tuiFg("DevKit", mono.accent)).toBe("DevKit");
 	});
 
+	it("shows the linked specification ID in a narrow task pane", async () => {
+		const spec = await mutatePlan(core, "specification", "create", undefined, { title: "Linked requirements" });
+		await core.createTaskFromInput({ title: "Implement", specification: spec.id }, false);
+		const harness = createHeadlessHarness(100, 36);
+		const shell = runDevKitTuiShell({ core, initialTab: "tasks", screen: harness.screen, exitOnQuit: false });
+		try {
+			await harness.waitFor(() => harness.getText().includes(spec.id));
+			expect(harness.getText()).toContain("Specification");
+			expect(harness.getText()).not.toContain(spec.creationKey);
+		} finally {
+			harness.typeText("q");
+			await shell;
+			harness.destroy();
+		}
+	});
 	it("shows the dependency title and readiness from the selected branch task's commit", async () => {
 		await $`git init -b main`.cwd(testDir).quiet();
 		const config = await core.fs.loadConfig();

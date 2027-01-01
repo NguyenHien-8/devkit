@@ -711,20 +711,19 @@ describe("atomic task creation", () => {
 		const firstEnteredWrite = createDeferred<void>();
 		const releaseFirstWrite = createDeferred<void>();
 		let writeEntries = 0;
-		const originalWrite = Bun.write;
-		const milestonePathPrefix = `${testDir}/devkit/milestones/`.replace(/\\/g, "/");
-
-		Bun.write = (async (...args: Parameters<typeof Bun.write>) => {
-			const targetPath = String(args[0]).replace(/\\/g, "/");
-			if (targetPath.includes(milestonePathPrefix)) {
+		// Milestones now stage through writeRecordFile. Pause both real stores at
+		// the publication boundary without patching the process-wide Bun writer.
+		for (const core of [first, second]) {
+			const save = core.fs.createMilestoneFile.bind(core.fs);
+			core.fs.createMilestoneFile = async (...args) => {
 				writeEntries += 1;
-				if (targetPath.includes("alpha-milestone")) {
+				if (args[1] === "Alpha Milestone") {
 					firstEnteredWrite.resolve();
 					await releaseFirstWrite.promise;
 				}
-			}
-			return await originalWrite(...args);
-		}) as typeof Bun.write;
+				return save(...args);
+			};
+		}
 
 		try {
 			const firstCreate = first.createMilestone("Alpha Milestone");
@@ -740,8 +739,10 @@ describe("atomic task creation", () => {
 
 			expect(new Set([createdA.id, createdB.id]).size).toBe(2);
 			expect([createdA.id, createdB.id].sort()).toEqual(["m-0", "m-1"]);
+			expect(writeEntries).toBe(2);
+			expect((await first.fs.listMilestones()).map((m) => m.id)).toEqual(["m-0", "m-1"]);
 		} finally {
-			Bun.write = originalWrite;
+			releaseFirstWrite.resolve();
 		}
 	});
 

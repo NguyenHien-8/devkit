@@ -51,6 +51,7 @@ export const ja = {
 	"common.priority": "優先度",
 	"common.assignee": "担当者",
 	"common.labels": "ラベル",
+	"common.specification": "仕様",
 	"common.milestone": "マイルストーン",
 	"common.due": "期限",
 	"common.duePrefix": "期限:",

@@ -1,5 +1,7 @@
 ## Records and Lifecycle Guide
 
+For shared planning, inspect `devkit roadmap list`, `devkit milestone plan <id>` and `devkit specification view <id> --json` in the selected owner. Keep shared requirements in the Specification. Use `devkit task list --specification <id>` to inspect linked work. Read the current revision before edits, reconcile conflicts and review the evidence basis before recording a verification. Standalone Tasks remain valid.
+
 Tasks, documents and decisions can come from other branches and open worktrees. A worktree is another checkout of this repository. Open the source branch to edit a read-only record. Drafts are local.
 
 Document and decision IDs live in the YAML header. Filenames can be arbitrary, but files and folders whose name starts with a dot are skipped. In a writable terminal or browser session, `autoAssignDocumentIds` assigns IDs to new Markdown files under docs. To enable it for an existing collection, review `devkit doc adopt --all` with the project owner before confirming the selection with `--confirm` and its printed revision. A list or search never assigns IDs.

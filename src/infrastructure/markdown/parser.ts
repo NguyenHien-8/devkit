@@ -2,6 +2,7 @@ import { parseSourceQuestion } from "../../features/decisions/domain/decision-so
 import type { Decision, PendingPromotion } from "../../features/decisions/types/decisions.ts";
 import type { Document } from "../../features/documents/types/documents.ts";
 import type { Milestone } from "../../features/milestones/types/milestones.ts";
+import { optionalText, validPin } from "../../features/planning/domain/records.ts";
 import { normalizePriorityValue } from "../../features/settings/domain/priority-config.ts";
 import { normalizeDueDate } from "../../features/tasks/domain/due-date.ts";
 import { requireTaskId } from "../../features/tasks/domain/task-id.ts";
@@ -172,6 +173,9 @@ export function parseTaskSummary(content: string): Task {
 		updatedDate: frontmatter.updated_date ? requireStoredDate(normalizeDate(frontmatter.updated_date)) : undefined,
 		dueDate: normalizeDueDate(frontmatter.due_date, "due_date"),
 		labels: Array.isArray(frontmatter.labels) ? frontmatter.labels.map(String) : [],
+		...(frontmatter.devkit_specification !== undefined && {
+			specification: validPin(frontmatter.devkit_specification, "specification"),
+		}),
 		milestone: frontmatter.milestone ? String(frontmatter.milestone) : undefined,
 		dependencies: Array.isArray(dependencies) ? dependencies.map(String) : [],
 		references: Array.isArray(frontmatter.references) ? frontmatter.references.map(String) : [],
@@ -265,13 +269,20 @@ export function parseDocument(content: string, path?: string): Document {
 export function parseMilestone(content: string): Milestone {
 	const { frontmatter, content: rawContent } = parseMarkdown(content);
 	const projectMilestones = frontmatter.project_milestones;
+	const roadmap = validPin(frontmatter.devkit_roadmap, "roadmap");
+	const outcome = optionalText(frontmatter.devkit_outcome, "outcome");
+	const releaseGoal = optionalText(frontmatter.devkit_release_goal, "release goal");
 	const creationKey = frontmatter.creation_key;
 
 	return {
+		revision: getRevision(content),
 		id: String(frontmatter.id || ""),
 		title: String(frontmatter.title || ""),
 		dueDate: normalizeDueDate(frontmatter.due_date, "due_date"),
 		...(typeof creationKey === "string" && { creationKey }),
+		...(roadmap && { roadmap }),
+		...(outcome && { outcome }),
+		...(releaseGoal && { releaseGoal }),
 		...(Array.isArray(projectMilestones) && { projectMilestones: projectMilestones.map(String) }),
 		description: extractSection(rawContent, "Description") || "",
 		rawContent,

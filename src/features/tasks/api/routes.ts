@@ -70,6 +70,7 @@ export function taskRoutes(
 				assignee: params.get("assignee") ?? undefined,
 				parent: params.get("parent") ?? undefined,
 				milestone: params.get("milestone") ?? undefined,
+				specification: params.get("specification") ?? undefined,
 				type: params.getAll("type"),
 				search: params.get("search") ?? undefined,
 				completed: state === "completed",

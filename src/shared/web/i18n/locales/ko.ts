@@ -51,6 +51,7 @@ export const ko = {
 	"common.priority": "우선순위",
 	"common.assignee": "담당자",
 	"common.labels": "라벨",
+	"common.specification": "명세",
 	"common.milestone": "마일스톤",
 	"common.due": "마감일",
 	"common.duePrefix": "마감:",

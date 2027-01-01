@@ -59,6 +59,17 @@ exit $code
 
 Do not paste raw streams, JUnit or LCOV into Task Notes.
 
+## Planning records
+
+Use the [planning commands](../guides/CLI-INSTRUCTIONS.md#collaborative-planning).
+[Planning services](../../src/features/planning/services/planning.ts) use the selected
+owner's flat Markdown store. Keep the parent pin on the child. Resolve pins and check
+the expected revision under the shared Task graph lock before publication. Preserve
+existing milestone creation keys, unknown Markdown and historical claims.
+[Progress](../../src/features/planning/services/progress.ts) derives reverse links,
+readiness and the assessment basis from the local snapshot. Extend that basis for new
+acceptance inputs. Keep record revision conflicts independent from evidence relevance.
+
 ## Continuity evidence
 
 The [CLI](../../src/features/continuity/cli/continuity.ts) exposes the [checkpoint workflow](../guides/TASK-CONTINUITY.md).

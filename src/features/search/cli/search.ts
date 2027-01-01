@@ -3,11 +3,12 @@ import { addHelpSchema, priorityType, statusType, taskType } from "../../../app/
 import { printJson, searchJson, toSearchResultJson } from "../../../app/cli/json-output.ts";
 import { formatSearchResultRow } from "../../../app/cli/list-row-plain-text.ts";
 import { createMultiValueAccumulator, resolveListOutput } from "../../../app/cli/options.ts";
-import { requireProjectRoot, requireRuntimeCwd } from "../../../app/cli/project.ts";
+import { openSelectedRecords, requireProjectRoot, requireRuntimeCwd } from "../../../app/cli/project.ts";
 import { reportRefusal } from "../../../app/cli/report-refusal.ts";
 import { Core } from "../../../app/index.ts";
 import { findDevKitContext } from "../../../infrastructure/storage/find-devkit-root.ts";
 import { addListWindowOptions, printListWindow, selectListWindow } from "../../../shared/list-window.ts";
+import { listPlans } from "../../planning/services/planning.ts";
 import { parseSearchQuery, parseSearchTypes, runSearchQuery } from "../../records/services/project-list-queries.ts";
 import { hasAnyPrefix } from "../../settings/domain/prefix-config.ts";
 import { printTaskIntegrityWarnings } from "../../tasks/cli/task.ts";
@@ -41,7 +42,11 @@ export function registerSearchCommands(program: Command) {
 		],
 	})
 		.description("search tasks, documents, and decisions using the shared index")
-		.option("--type <type>", "limit results to type (task, document, decision)", createMultiValueAccumulator())
+		.option(
+			"--type <type>",
+			"limit results to type (task, document, decision, or one owner-local roadmap or specification)",
+			createMultiValueAccumulator(),
+		)
 		.option(
 			"--task-type <type>",
 			"filter task results by configured task type (repeatable or comma-separated)",
@@ -84,6 +89,29 @@ export function registerSearchCommands(program: Command) {
 		.action(async (query: string | undefined, options) => {
 			const listOutput = await resolveListOutput(options, searchCommand);
 			if (!listOutput) return;
+			const kind = options.type?.[0];
+			if (kind === "roadmap" || kind === "specification") {
+				if (
+					options.type.length !== 1 ||
+					Object.keys(options).some((key) => !["type", "plain", "json", "maxCount", "count", "skip"].includes(key))
+				)
+					throw new Error("Search one planning type with text and paging options.");
+				const rows = await listPlans(await openSelectedRecords(), kind, { query });
+				const { outputMode, listWindow } = listOutput;
+				if (outputMode === "json") {
+					const page = selectListWindow(rows, listWindow);
+					printJson(
+						searchJson(
+							page.items.map(({ id, title, revision }) => ({ type: kind, data: { id, title, revision } })),
+							page,
+						),
+					);
+				} else
+					printListWindow(rows, listWindow, (items) => {
+						for (const row of items) console.log(`${row.id} - ${row.title}`);
+					});
+				return;
+			}
 			const initialContext = await findDevKitContext(await requireRuntimeCwd());
 			if (initialContext?.kind === "workspace") {
 				await runSuperprojectSearch(initialContext.root, query, options, listOutput);

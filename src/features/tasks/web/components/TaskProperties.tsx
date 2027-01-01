@@ -19,6 +19,7 @@ import {
 import { type TranslateFn, type TranslatePluralFn, useI18n } from "../../../../shared/web/contexts/I18nContext";
 import type { Milestone } from "../../../milestones/types/milestones.ts";
 import PriorityBars from "../../../overview/web/components/PriorityBars";
+import { planningId } from "../../../planning/domain/records.ts";
 import { formatPriorityLabel, getPriorityOptions } from "../../../settings/domain/priority-config";
 import type { TaskDetail } from "../../domain/task-detail";
 import { taskReadiness } from "../../domain/task-detail";
@@ -340,6 +341,11 @@ export default function TaskProperties({
 					{typeRow}
 					{labelsRow}
 					{milestoneRow}
+					{task?.specification && (
+						<PropertyRow field="specification">
+							<PropertyText value={planningId(task.specification)} mono />
+						</PropertyRow>
+					)}
 
 					{isEditing ? (
 						<PropertyRow field="due">
@@ -426,6 +432,7 @@ const propertyIcons = {
 	type: ShapesIcon,
 	labels: TagIcon,
 	milestone: MilestoneIcon,
+	specification: ShapesIcon,
 	due: CalendarIcon,
 	parent: ParentTaskIcon,
 	dependencies: DependenciesIcon,

@@ -10,6 +10,7 @@ import { registerDraftCommands } from "../features/drafts/cli/draft.ts";
 import { registerBrowserCommands } from "../features/export/cli/browser.ts";
 import { registerMilestoneCommands } from "../features/milestones/cli/milestone.ts";
 import { registerOverviewCommands } from "../features/overview/cli/overview.ts";
+import { registerPlanning } from "../features/planning/cli/planning.ts";
 import { registerRecordCommands } from "../features/records/cli/commands.ts";
 import { registerDoctorCommands } from "../features/records/cli/doctor.ts";
 import { registerSearchCommands } from "../features/search/cli/search.ts";
@@ -243,6 +244,8 @@ function handlesWorkspace(top: Command, command: Command, projectSelected: boole
 			"doc",
 			"decision",
 			"milestone",
+			"roadmap",
+			"specification",
 			"config",
 			"search",
 			"completion",
@@ -300,6 +303,7 @@ const taskCmd = registerTaskCommands(program);
 registerSearchCommands(program);
 registerDraftCommands(program);
 registerMilestoneCommands(program);
+registerPlanning(program);
 registerBoardCommands(program, version);
 registerRecordCommands(program);
 registerConfigCommands(program);

@@ -71,10 +71,12 @@ export async function writeRecordFile(
 	targetPath: string,
 	content: string,
 	previous?: RecordSource,
+	validatePublication?: (replacementPin?: string) => void,
 ): Promise<string | undefined> {
 	const loadedFromPath = previous?.path;
 	const verifyCheckout = await storage.checkoutGuard();
 	await ensureDirectoryExists(dirname(targetPath));
+	validatePublication?.();
 	const source = loadedFromPath && (await realpath(loadedFromPath));
 	const temp = join(dirname(source || targetPath), `.devkit-${randomUUID()}.tmp`);
 	const file = await open(temp, "wx");
@@ -87,8 +89,9 @@ export async function writeRecordFile(
 		} finally {
 			await file.close();
 		}
-		const verifyStaging = async () => {
+		const verifyStaging = async (replacementPin?: string) => {
 			await verifyCheckout();
+			validatePublication?.(replacementPin);
 			if ((await entryIdentity(temp)) !== staged) throw new Error("Staging file changed before publication.");
 			assertActiveLocksHeld();
 		};
@@ -99,8 +102,8 @@ export async function writeRecordFile(
 			return;
 		}
 		// Check the version used to prepare the edit, even if Windows captured newer metadata.
-		const verifyCurrent = async (path: string) => {
-			await verifyStaging();
+		const verifyCurrent = async (path: string, replacementPin?: string) => {
+			await verifyStaging(replacementPin);
 			if ("bytes" in previous) {
 				if (!(await readFile(path)).equals(previous.bytes)) throw new RecordChangedError(previous.record);
 				return;
@@ -110,7 +113,7 @@ export async function writeRecordFile(
 			assertRevision(previous.record, getRevision(text), previous.revision);
 		};
 		if (loadedFromPath === targetPath) {
-			await replaceRecordFile(temp, source, () => verifyCurrent(source));
+			await replaceRecordFile(temp, source, (pin) => verifyCurrent(source, pin));
 			return;
 		}
 		await storage.withRecordMove(async () => {
@@ -128,8 +131,8 @@ export async function writeRecordFile(
 			try {
 				const moved = await realpath(targetPath);
 				// Keep the move lock through the same guarded publication as an in-place edit.
-				await replaceRecordFile(temp, moved, async () => {
-					await verifyCurrent(moved);
+				await replaceRecordFile(temp, moved, async (pin) => {
+					await verifyCurrent(moved, pin);
 					if ((await entryIdentity(targetPath)) !== entry) throw new RecordChangedError(previous.record);
 				});
 			} catch (error) {

@@ -48,6 +48,7 @@ import {
 	NO_MILESTONE_FILTER_VALUE,
 } from "../../milestones/domain/milestone-filter.ts";
 import type { Milestone } from "../../milestones/types/milestones.ts";
+import { planningId } from "../../planning/domain/records.ts";
 import { hasAnyPrefix, isDraftId } from "../../settings/domain/prefix-config.ts";
 import {
 	formatPriorityLabel,
@@ -1865,6 +1866,7 @@ function generateDetailContent(record: Task | TaskDetail, options: TaskDetailCon
 		const reporterText = task.reporter.startsWith("@") ? task.reporter : `@${task.reporter}`;
 		bodyContent.push(`{bold}Reporter:{/bold} {cyan-fg}${reporterText}{/}`);
 	}
+	if (task.specification) bodyContent.push(`{bold}Specification:{/bold} ${planningId(task.specification)}`);
 	if (task.milestone) {
 		const milestoneLabel = ("resolvedMilestone" in record && record.resolvedMilestone?.title) || task.milestone;
 		bodyContent.push(`{bold}Milestone:{/bold} {magenta-fg}${milestoneLabel}{/}`);

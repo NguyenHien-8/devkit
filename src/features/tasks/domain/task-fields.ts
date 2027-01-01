@@ -57,6 +57,7 @@ function comparableContent(task: Task): string {
 			createdDate: task.createdDate,
 			dueDate: task.dueDate,
 			milestone: task.milestone,
+			specification: task.specification,
 			dependencies: task.dependencies ?? [],
 			references: task.references ?? [],
 			documentation: task.documentation ?? [],

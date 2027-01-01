@@ -2,7 +2,9 @@ import { rename as moveFile } from "node:fs/promises";
 import { Core } from "../../../app/devkit.ts";
 import { resolveSubprojectTree, type WorkspaceProject } from "../../../infrastructure/storage/workspace.ts";
 import { formatUtcDateForDisplay } from "../../../shared/utc-date-display.ts";
+import { resolveOutcome } from "../../planning/services/links.ts";
 import { normalizeDueDate } from "../../tasks/domain/due-date.ts";
+import { taskRevision } from "../../tasks/domain/task-fields.ts";
 import { formatVacatedIdCleanupMessage, type VacatedIdCleanupReport } from "../../tasks/domain/task-links.ts";
 import type { Task } from "../../tasks/types/tasks.ts";
 import { findWorkspaceProject, requireWorkspaceProject } from "../../workspaces/services/workspace.ts";
@@ -68,7 +70,7 @@ export class MilestoneOperationError extends Error {
 	}
 }
 
-export type MilestoneAddArgs = {
+export type MilestoneAddArgs = Pick<Milestone, "roadmap" | "outcome" | "releaseGoal"> & {
 	name: string;
 	description?: string;
 	dueDate?: string;
@@ -300,18 +302,21 @@ export class MilestoneHandlers {
 	private async updateMatchingTasks(
 		matches: Task[],
 		nextMilestone: string | null,
+		previousMilestones: Map<string, string | undefined>,
 	): Promise<{
 		updatedTaskIds: string[];
 		updatedTaskFilePaths: Set<string>;
-		previousMilestones: Map<string, string | undefined>;
 	}> {
-		const previousMilestones = new Map<string, string | undefined>();
 		const updatedTaskFilePaths = new Set<string>();
 		const updatedTaskIds: string[] = [];
 
 		for (const task of matches) {
+			const updatedTask = await this.core.editTask(
+				task.id,
+				{ milestone: nextMilestone, expectedRevision: taskRevision(task) },
+				false,
+			);
 			previousMilestones.set(task.id, task.milestone);
-			const updatedTask = await this.core.editTask(task.id, { milestone: nextMilestone }, false);
 			const taskFilePath = updatedTask.filePath ?? task.filePath;
 			if (taskFilePath) {
 				updatedTaskFilePaths.add(taskFilePath);
@@ -320,7 +325,7 @@ export class MilestoneHandlers {
 		}
 
 		updatedTaskIds.sort((a, b) => a.localeCompare(b));
-		return { updatedTaskIds, updatedTaskFilePaths, previousMilestones };
+		return { updatedTaskIds, updatedTaskFilePaths };
 	}
 
 	private async rollbackRenamedMilestone(
@@ -378,7 +383,7 @@ export class MilestoneHandlers {
 		}
 	}
 
-	async addMilestone(args: MilestoneAddArgs): Promise<MilestoneAddResult> {
+	async addMilestone(args: MilestoneAddArgs, signal?: AbortSignal): Promise<MilestoneAddResult> {
 		const name = normalizeMilestoneName(args.name);
 		if (!name) {
 			throw new MilestoneOperationError("Milestone name cannot be empty.", "VALIDATION_ERROR");
@@ -404,11 +409,23 @@ export class MilestoneHandlers {
 
 		// The projects come first. When one of them fails, this milestone does not exist yet, so the same command
 		// can run again and links what the first run created.
+		if (args.linkProjects?.length) await resolveOutcome(this.core.fs, args);
 		const plannedLinks = args.linkProjects?.length
 			? await this.planLinks(await this.requireWorkspaceProjects(), { title: name }, args.linkProjects)
 			: [];
 		const { references, messages } = await this.writeLinkedMilestones(plannedLinks, { title: name, dueDate });
-		const milestone = await this.core.createMilestone(name, args.description, dueDate, references);
+		const milestone = await this.core.createMilestone(
+			name,
+			args.description,
+			dueDate,
+			references,
+			{
+				roadmap: args.roadmap,
+				outcome: args.outcome,
+				releaseGoal: args.releaseGoal,
+			},
+			signal,
+		);
 		const milestonePath = await this.core.fs.getMilestoneFilePath(milestone.id);
 		await this.commitMilestoneMutation(`devkit: Add milestone ${milestone.id}`, {
 			taskFilePaths: milestonePath ? [milestonePath] : [],
@@ -725,14 +742,13 @@ export class MilestoneHandlers {
 		const renamedMilestone = renameResult.milestone;
 		let updatedTaskIds: string[] = [];
 		let updatedTaskFilePaths = new Set<string>();
-		let previousMilestones = new Map<string, string | undefined>();
+		const previousMilestones = new Map<string, string | undefined>();
 
 		if (shouldUpdateTasks) {
 			try {
-				const updateResult = await this.updateMatchingTasks(matches, sourceMilestone.id);
+				const updateResult = await this.updateMatchingTasks(matches, sourceMilestone.id, previousMilestones);
 				updatedTaskIds = updateResult.updatedTaskIds;
 				updatedTaskFilePaths = updateResult.updatedTaskFilePaths;
-				previousMilestones = updateResult.previousMilestones;
 			} catch {
 				const detailSuffix = await this.rollbackRenamedMilestone(sourceMilestone, previousMilestones);
 				throw new MilestoneOperationError(
@@ -836,16 +852,21 @@ export class MilestoneHandlers {
 
 		let updatedTaskIds: string[] = [];
 		let updatedTaskFilePaths = new Set<string>();
-		let previousMilestones = new Map<string, string | undefined>();
+		const previousMilestones = new Map<string, string | undefined>();
 		if (taskHandling !== "keep") {
+			if (matches.some((task) => task.specification))
+				throw new MilestoneOperationError(
+					"Inspect and unlink the linked specifications or keep task assignments.",
+					"VALIDATION_ERROR",
+				);
 			try {
 				const updateResult = await this.updateMatchingTasks(
 					matches,
 					taskHandling === "reassign" ? (targetMilestone?.id ?? "") : null,
+					previousMilestones,
 				);
 				updatedTaskIds = updateResult.updatedTaskIds;
 				updatedTaskFilePaths = updateResult.updatedTaskFilePaths;
-				previousMilestones = updateResult.previousMilestones;
 			} catch {
 				const rollbackFailures = await this.rollbackTaskMilestones(previousMilestones);
 				const detailSuffix =

@@ -13,6 +13,7 @@ export function hasCreateFieldFlags(options: Record<string, unknown>): boolean {
 			options.priority !== undefined ||
 			options.type !== undefined ||
 			options.ordinal !== undefined ||
+			options.specification !== undefined ||
 			options.milestone !== undefined ||
 			options.dueDate !== undefined ||
 			options.plain ||
@@ -47,7 +48,9 @@ export function hasEditFieldFlags(options: Record<string, unknown>): boolean {
 			options.priority !== undefined ||
 			options.type !== undefined ||
 			options.ordinal !== undefined ||
+			options.specification !== undefined ||
 			options.milestone !== undefined ||
+			options.clearSpecification ||
 			options.clearMilestone ||
 			options.dueDate !== undefined ||
 			options.clearDueDate ||

@@ -174,6 +174,7 @@ export function registerMcp(program: Command, version: string) {
 		.description("serve DevKit over local MCP stdio, read-only by default")
 		.option("--workspace <directory>", "trusted workspace or standalone project root")
 		.option("--scope <key>", "restrict access to one scope and its descendants", ".")
+		.option("--allow-planning", "extend exact external grants to confirmed planning writes")
 		.option("--allow-task-management", "extend exact write grants to confirmed task management")
 		.option("--allow-write <keys...>", "allow confirmed task writes at these exact external keys")
 		.action(async (options) => {
@@ -183,7 +184,13 @@ export function registerMcp(program: Command, version: string) {
 			const root = directory(options.workspace ?? globalRoot ?? (await resolveWorkspaceTarget()));
 			const { openTools } = await import("./tools.ts");
 			const handle = await serveMcp(
-				await openTools(root, options.scope, options.allowWrite ?? [], options.allowTaskManagement),
+				await openTools(
+					root,
+					options.scope,
+					options.allowWrite ?? [],
+					options.allowTaskManagement,
+					options.allowPlanning,
+				),
 				version,
 			);
 			const stop = () => {

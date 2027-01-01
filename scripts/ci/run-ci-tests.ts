@@ -10,6 +10,7 @@ const PLATFORM_CONTRACT_FILES = [
 	"tests/integration/duplicate-task-repair.test.ts",
 	"tests/integration/external-storage.test.ts",
 	"tests/integration/project-core.test.ts",
+	"tests/integration/planning.test.ts",
 	"tests/integration/filesystem.test.ts",
 	"tests/integration/find-devkit-root.test.ts",
 	"tests/integration/git.test.ts",

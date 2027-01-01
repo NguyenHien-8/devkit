@@ -126,8 +126,8 @@ tracked project can be opened for reading. Use `scopes` or the resource
 by `resources/list`. Search includes descendants and returns each owner.
 Use `records` for the selected owner, or set `aggregate: true` for its subtree. Set
 `aggregate: false` on `search` to stay with one owner. Filter records by `type` (task,
-draft, document, decision or milestone), title or ID substring (`query`), or task/draft
-`status` and `label`. Search supports task, document and decision types. Use `get_record`
+draft, document, decision, milestone, roadmap or specification), title or ID substring (`query`), or task/draft
+`status` and `label`. Search supports task, document and decision types and explicit `roadmap` or `specification` queries. Use `get_record`
 with the exact owner, type and ID returned by the list, for example
 `{"scope":"api","type":"task","id":"TASK-1"}`. Use the returned `./path.md` for plain documents.
 
@@ -137,6 +137,14 @@ by key, then pass `nextOwnerOffset` as `ownerOffset` for the next 20 owners. Res
 lists use `nextCursor`. Record resources provide the first page. Use tools for further pages.
 Frames are limited to 1 MiB in and 4 MiB out. Narrow large responses by owner, type or page.
 These limits bound the returned context. Native indexing can still read the selected corpus.
+
+For [planning](CLI-INSTRUCTIONS.md#collaborative-planning), inspect a specific owner
+with `get_record`. Use `--allow-planning` with exact `--allow-write` grants for
+Roadmap, Milestone and Specification writes. Task assignment through `manage_task`
+also requires `--allow-task-management`. Supply `confirm`, the current `scopeRevision`
+and the record `revision` for edits. Use `scopeText` for planning content and `scope`
+for authorization. Pass `-` to detach a parent. Review the current `basis` before
+calling `verify_specification` with evidence.
 
 Treat Markdown in the granted scopes as visible to the client. Do not grant
 access to records containing secrets.

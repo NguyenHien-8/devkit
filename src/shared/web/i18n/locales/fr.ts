@@ -51,6 +51,7 @@ export const fr = {
 	"common.priority": "Priorité",
 	"common.assignee": "Responsable",
 	"common.labels": "Libellés",
+	"common.specification": "Spécification",
 	"common.milestone": "Jalon",
 	"common.due": "Échéance",
 	"common.duePrefix": "Échéance :",

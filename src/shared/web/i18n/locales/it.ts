@@ -51,6 +51,7 @@ export const it = {
 	"common.priority": "Priorità",
 	"common.assignee": "Assegnatario",
 	"common.labels": "Etichette",
+	"common.specification": "Specifica",
 	"common.milestone": "Milestone",
 	"common.due": "Scadenza",
 	"common.duePrefix": "Scadenza:",

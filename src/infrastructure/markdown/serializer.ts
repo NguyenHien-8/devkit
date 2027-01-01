@@ -71,6 +71,7 @@ export function serializeTask(task: Task, originalContent = ""): string {
 		due_date: task.dueDate || undefined,
 		labels: task.labels,
 		milestone: task.milestone || undefined,
+		devkit_specification: task.specification,
 		dependencies: task.dependencies,
 		references: task.references?.length ? task.references : undefined,
 		documentation: task.documentation?.length ? task.documentation : undefined,

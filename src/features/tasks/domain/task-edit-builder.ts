@@ -63,6 +63,7 @@ export function buildTaskUpdateInput(args: TaskEditArgs): TaskUpdateInput {
 		updateInput.type = args.type;
 	}
 
+	if (args.specification !== undefined) updateInput.specification = args.specification;
 	if (args.milestone === null) {
 		updateInput.milestone = null;
 	} else if (typeof args.milestone === "string") {

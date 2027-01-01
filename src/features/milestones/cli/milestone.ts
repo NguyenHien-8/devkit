@@ -5,6 +5,7 @@ import { openSelectedRecords, requireProjectRoot, requireRuntimeCwd } from "../.
 import { findDevKitContext } from "../../../infrastructure/storage/find-devkit-root.ts";
 import { parseDelimitedStringList } from "../../../shared/list-values.ts";
 import { addListWindowOptions, type ListWindowOptions } from "../../../shared/list-window.ts";
+import { registerMilestonePlan } from "../../planning/cli/planning.ts";
 import { validateListValues } from "../../tasks/cli/edit-options.ts";
 import { commandWorkspaceRead } from "../../workspaces/cli/subproject-read.ts";
 import { MilestoneHandlers, type MilestoneRemoveArgs } from "../services/milestones.ts";
@@ -42,6 +43,7 @@ export function registerMilestoneCommands(program: Command) {
 		.aliases(["milestones"])
 		.description("group tasks into milestones and track progress");
 
+	registerMilestonePlan(milestoneCmd);
 	const milestoneListCommand = addHelpSchema(milestoneCmd.command("list"), {
 		examples: [
 			"devkit milestone list",
@@ -76,6 +78,9 @@ export function registerMilestoneCommands(program: Command) {
 		],
 	})
 		.description("add a milestone file")
+		.option("--roadmap <id>", "associate a roadmap in this owner")
+		.option("--outcome <text>", "measurable outcome")
+		.option("--release-goal <text>", "optional release goal")
 		.option("-d, --description <text>", "milestone description")
 		.option("--due-date <date>", "set due date (YYYY-MM-DD)")
 		.option(
@@ -83,17 +88,39 @@ export function registerMilestoneCommands(program: Command) {
 			"in a workspace, link the milestone with the same title in these projects, or create it there (comma-separated or repeated)",
 			createMultiValueAccumulator(),
 		)
-		.action(async (name: string, options: { description?: string; dueDate?: string; link?: string[] }) => {
-			const blankLink = validateListValues(options.link, "--link", "linked projects");
-			if (blankLink) {
-				console.error(blankLink);
-				process.exitCode = 1;
-				return;
-			}
-			const linkProjects = parseDelimitedStringList(options.link);
-			const { description, dueDate } = options;
-			await runMilestoneMutation((handlers) => handlers.addMilestone({ name, description, dueDate, linkProjects }));
-		});
+		.action(
+			async (
+				name: string,
+				options: {
+					description?: string;
+					dueDate?: string;
+					link?: string[];
+					roadmap?: string;
+					outcome?: string;
+					releaseGoal?: string;
+				},
+			) => {
+				const blankLink = validateListValues(options.link, "--link", "linked projects");
+				if (blankLink) {
+					console.error(blankLink);
+					process.exitCode = 1;
+					return;
+				}
+				const linkProjects = parseDelimitedStringList(options.link);
+				const { description, dueDate } = options;
+				await runMilestoneMutation((handlers) =>
+					handlers.addMilestone({
+						name,
+						description,
+						dueDate,
+						linkProjects,
+						roadmap: options.roadmap,
+						outcome: options.outcome,
+						releaseGoal: options.releaseGoal,
+					}),
+				);
+			},
+		);
 
 	const LINK_ARGUMENTS = [
 		{ name: "milestone", description: "Active milestone ID or title in the workspace" },

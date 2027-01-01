@@ -42,7 +42,7 @@ async function stillCurrent({ temp, destination, before, pending }: Replacement)
 export async function replaceRecordFile(
 	temp: string,
 	destination: string,
-	verifyCurrent: () => Promise<void>,
+	verifyCurrent: (replacementPin?: string) => Promise<void>,
 	retry = true,
 ): Promise<void> {
 	const original = process.platform === "win32" ? await captureReplacement(temp, destination) : undefined;
@@ -60,7 +60,7 @@ export async function replaceRecordFile(
 /** A retry must still own both files, the record lock and the checkout. */
 export async function retryBlockedReplacement(
 	original: Replacement,
-	verifyCurrent: () => Promise<void>,
+	verifyCurrent: (replacementPin?: string) => Promise<void>,
 ): Promise<boolean> {
 	const { temp, destination } = original;
 	for (const [index, delay] of retryDelays.entries()) {
@@ -112,7 +112,7 @@ async function releasePin(pin: string, identity: string, delays: readonly number
 // DELETE sharing. Keep the old bytes linked through the atomic rename.
 async function replacePinned(
 	original: Replacement,
-	verifyCurrent: () => Promise<void>,
+	verifyCurrent: (replacementPin?: string) => Promise<void>,
 	publish: () => boolean,
 	delays: readonly number[],
 ) {
@@ -133,7 +133,7 @@ async function replacePinned(
 		// original, then require the new ctime across the full revision check.
 		const linked = current(pin);
 		if (linked?.content !== before.content) return false;
-		await verifyCurrent();
+		await verifyCurrent(pin);
 		if (
 			current(temp)?.stamp !== pending.stamp ||
 			current(pin)?.stamp !== linked.stamp ||
@@ -151,7 +151,7 @@ async function replacePinned(
 // after every failed rename, including attempts made under the move lock.
 async function replaceOpenFile(
 	original: Replacement,
-	verifyCurrent: () => Promise<void>,
+	verifyCurrent: (replacementPin?: string) => Promise<void>,
 	error: unknown,
 	remainingDelays: readonly number[],
 ): Promise<boolean> {

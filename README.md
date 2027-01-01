@@ -80,6 +80,8 @@ devkit task list --ready --json | jq '.tasks[].id'
 devkit task list --json --watch
 ```
 
+For [collaborative planning](docs/guides/CLI-INSTRUCTIONS.md#collaborative-planning), inspect goals with `roadmap view`, outcomes with `milestone plan` and requirements, blockers and reviewed evidence with `specification view`.
+
 Use `--json` with `task list`, `task flow`, `task view` (and `task <id>`), `draft list`, `milestone list`, `decision list`, `doc search`, `search`, and `workspace list`. Adding `--watch` to `task list --json` prints the full list first, then sends updated JSON whenever files change.
 
 ---

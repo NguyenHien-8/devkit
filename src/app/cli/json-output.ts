@@ -53,6 +53,7 @@ type CompactTaskJson = {
 	reporter: string | null;
 	labels: string[];
 	milestone: string | null;
+	specification?: string;
 	parentTaskId: string | null;
 	acceptanceCriteriaCompleted: number;
 	acceptanceCriteriaCount: number;
@@ -171,7 +172,14 @@ export type DecisionSummaryJson = {
 	supersededBy: string | null;
 };
 
-type MilestoneMetadataJson = { id: string; title: string; dueDate: string | null };
+type MilestoneMetadataJson = {
+	id: string;
+	title: string;
+	dueDate: string | null;
+	roadmap?: string;
+	outcome?: string;
+	releaseGoal?: string;
+};
 /** A link that cannot be followed has only the ID and the reason. */
 type LinkedMilestoneJson = WorkspaceProjectJson &
 	((MilestoneSummaryJson & { archived: boolean }) | { id: string; error: string });
@@ -185,6 +193,7 @@ type MilestoneSummaryJson = MilestoneMetadataJson & {
 };
 
 type SearchResultJson =
+	| { type: "roadmap" | "specification"; data: { id: string; title: string; revision: string } }
 	| { type: "task"; data: TaskSummaryJson }
 	| { type: "document"; data: DocumentSummaryJson }
 	| { type: "decision"; data: DecisionSummaryJson };
@@ -231,6 +240,7 @@ export function toCompactTaskJson(task: Task): CompactTaskJson {
 		reporter: nullable(task.reporter),
 		labels: task.labels ?? [],
 		milestone: nullable(task.milestone),
+		...(task.specification && { specification: task.specification }),
 		parentTaskId: nullable(task.parentTaskId),
 		acceptanceCriteriaCompleted: progress?.checked ?? 0,
 		acceptanceCriteriaCount: progress?.total ?? 0,
@@ -383,8 +393,22 @@ function toLinkedMilestoneJson(link: LinkedMilestoneRow): LinkedMilestoneJson {
 }
 
 /** A milestone in `milestone list --archived`. */
-export function toMilestoneMetadataJson({ id, title, dueDate }: ArchivedMilestoneRow): MilestoneMetadataJson {
-	return { id, title, dueDate: dueDate ?? null };
+export function toMilestoneMetadataJson({
+	id,
+	title,
+	dueDate,
+	roadmap,
+	outcome,
+	releaseGoal,
+}: ArchivedMilestoneRow): MilestoneMetadataJson {
+	return {
+		id,
+		title,
+		dueDate: dueDate ?? null,
+		...(roadmap && { roadmap }),
+		...(outcome && { outcome }),
+		...(releaseGoal && { releaseGoal }),
+	};
 }
 
 export function toMilestoneSummaryJson(milestone: MilestoneRow): MilestoneSummaryJson {

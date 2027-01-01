@@ -1,6 +1,7 @@
 import type { ServerWebSocket } from "bun";
 import { draftsRoutes } from "../../features/drafts/api/routes.ts";
 import { milestonesRoutes } from "../../features/milestones/api/routes.ts";
+import { planningRoutes } from "../../features/planning/api/routes.ts";
 import { openInEditor, projectFileErrorResponse } from "../../features/records/api/record-responses.ts";
 import { BrowserRecords } from "../../features/records/api/record-routes.ts";
 import { searchRoutes } from "../../features/search/api/routes.ts";
@@ -240,6 +241,7 @@ export class BrowserProject {
 		);
 		return {
 			...settingsRoutes(this.core),
+			...planningRoutes(this.core),
 			...draftsRoutes(this.core, () => this.broadcastDataUpdated(), tasks.restore, tasks.deleteDraft),
 			...milestonesRoutes(this.core, () => this.broadcastDataUpdated("milestones")),
 			...searchRoutes(this.core, () => this.liveBoard()),

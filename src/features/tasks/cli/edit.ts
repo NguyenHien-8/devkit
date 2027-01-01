@@ -485,6 +485,12 @@ async function performEdit(target: EditCommandTarget, requestedIds: string[] | u
 	if (ordinalValue !== undefined) {
 		editArgs.ordinal = ordinalValue;
 	}
+	if ((options.clearSpecification || options.specification !== undefined) && !options.revision)
+		throw new Error("Read the record and supply --revision to change its specification.");
+	if (options.clearSpecification && options.specification !== undefined)
+		throw new Error("Choose --specification or --clear-specification.");
+	if (options.clearSpecification || options.specification !== undefined)
+		editArgs.specification = options.clearSpecification ? null : options.specification;
 	if (typeof options.milestone === "string") {
 		editArgs.milestone = options.milestone;
 	} else if (options.clearMilestone) {
@@ -691,6 +697,8 @@ export function configureEditCommand(cmd: Command) {
 		)
 		.option("--clear-assignees", "remove all assignees")
 		.option("-m, --milestone <milestone>", "assign to an existing milestone by ID or title")
+		.option("--specification <id>", "link an active specification in this owner")
+		.option("--clear-specification", "unlink the specification, keeping the milestone")
 		.option("--clear-milestone", "clear milestone assignment")
 		.option("--due-date <date>", "set due date (YYYY-MM-DD)")
 		.option("--clear-due-date", "clear due date")

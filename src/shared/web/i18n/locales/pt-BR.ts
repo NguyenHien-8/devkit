@@ -51,6 +51,7 @@ export const ptBR = {
 	"common.priority": "Prioridade",
 	"common.assignee": "Responsável",
 	"common.labels": "Rótulos",
+	"common.specification": "Especificação",
 	"common.milestone": "Marco",
 	"common.due": "Prazo",
 	"common.duePrefix": "Prazo:",

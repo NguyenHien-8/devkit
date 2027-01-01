@@ -124,6 +124,7 @@ or view into `src/features/<feature>/`. A feature keeps its domain rules, types,
 services, CLI, API, Web and TUI code together where it needs them.
 
 - Tasks own editing and board moves. Milestones own grouping and progress.
+- Planning owns [Roadmaps, Specifications and requirement assessments](standards.md#planning-records).
   Drafts, documents and decisions own their respective lifecycles. Records
   owns links and changes spanning several kinds of record.
 - Workspaces coordinate several project instances. Search, overview and

@@ -64,6 +64,75 @@ For repository-local workspaces, list child project paths under `projects` in `d
 
 Run `devkit init` in the workspace folder to install or refresh the startup instruction in `AGENTS.md` (and `CLAUDE.md` when present). The instruction runs `devkit agent-instructions` in the current folder. A person or agent starting inside a child project uses the usual project commands and sees only its own records.
 
+## Collaborative planning
+
+Use only the records you need. For a correction, a standalone Task is enough.
+For shared requirements, first select one owner with `--project <key>` in a workspace.
+At a workspace root planning commands use its own records. Inspect active and archived
+lists before creating anything. Use the actual IDs returned by each step.
+
+```sh
+devkit roadmap create "Offline operation" --goal "Recover interrupted sessions" --scope "Local data" --priorities "Recovery first" --outcomes "No lost entries" --json
+devkit milestone add "Resume" --roadmap r-1 --outcome "Open the last saved checkpoint" --release-goal "Resume without network"
+devkit specification create "Restore state" --milestone m-0 --description "Continue at the next unfinished action" --requirements "Load a validated snapshot" --failures "Reject a corrupt snapshot" --acceptance "Report the last saved action" --json
+devkit task create "Validate snapshot" --specification spec-1
+devkit task create "Render next action" --specification spec-1 --dep TASK-1
+devkit task list --specification spec-1 --ready --json
+devkit specification view spec-1 --json
+devkit milestone plan m-0 --json
+devkit roadmap view r-1 --json
+```
+
+Roadmaps and Specifications support `list`, `view`, `create`, `edit`, `archive` and
+`restore`. Use `--plain` or `--json`. Filter lists with `--archived`, `--search`
+or, for specifications, `--milestone`. For paged matching use `search "text" --type specification`
+or `--type roadmap`. Use `--title` to rename. A specification also accepts `--scope`,
+`--exclusions`, `--constraints`, `--behavior`, `--nonfunctional` and `--guidance`.
+Write one observable criterion per line in `--acceptance`. Keep shared implementation
+guidance here and optional individual plans on Tasks. Dependencies determine order.
+
+For each change read the current record and supply its `--revision`. On conflict, read
+again and reconcile human edits. Review affected Tasks, dependents, draft links, issues
+and evidence before changing a requirement. Use `--ref doc-1 --ref decision-1` to set
+all supporting links, `--add-ref` or `--remove-ref` for individual changes, or
+`--clear-refs` to detach all. Use managed records with creation timestamps in this owner.
+Inspect proposed, missing or superseded decisions before verification.
+
+- Use `milestone plan m-0 --roadmap r-1 --revision <revision>` or `--clear-roadmap`.
+  Setting an outcome also assigns a creation key to older milestones without one.
+  A release goal does not select a product version or publish a release.
+- Use `specification edit spec-1 --milestone m-0 --revision <revision>` or
+  `--clear-milestone`. A linked Task keeps its explicit milestone. When initially
+  unassigned it takes the specification's milestone. Resolve conflicting assignments
+  before moving a specification. Inspect each child, detach with `task edit TASK-1
+  --clear-specification --revision <revision>`, then explicitly relink using
+  `--specification` and the matching milestone. Clearing a specification leaves the
+  Task's milestone intact. Archive preserves links and reserves IDs. Restore parents
+  before linking children. No planning operation deletes a subtree.
+- Each command publishes a single planning record. After interruption inspect the
+  list, current revision and Task checkpoint before repeating a step. Within an owner,
+  `.::id#key` pins the local target across display renames. Use the full reference
+  when a number may have been reused. Never copy pins between owners.
+
+### Verify a specification
+
+`view` summarizes this checkout and owner, including archived work. Review
+`progress`, unresolved links and each Task's criteria, notes and verification
+records. For workspace links use `milestone list` for cross-project progress.
+A completed Task alone does not verify its specification. After observing all
+requirements and checking the evidence on the displayed inputs, record the finding.
+
+```sh
+devkit specification verify spec-1 --revision <revision> --basis <basis> --evidence "Observed result, checks, revision and limits"
+```
+
+This records an explicit human or authorized agent assessment. It executes no checks
+and grants no release authority. Missing, stale and verified claims are distinct.
+Changed requirements, parent outcomes, supporting records or relevant work invalidate
+the affected assessment. Review again before appending fresh evidence. Previous claims
+and Task statuses are preserved. Code Quality and Continuity still govern whether test
+results can be reused. Planning records are local and excluded from static publication.
+
 ## Task continuity
 
 Use [Task Continuity](TASK-CONTINUITY.md) to checkpoint progress, inspect changes and resume from the last safe action across sessions. Start with `devkit continuity --help`.

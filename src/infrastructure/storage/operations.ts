@@ -32,6 +32,7 @@ import {
 import type { Document, ManagedDocument, MarkdownDocumentFile } from "../../features/documents/types/documents.ts";
 import { findMilestoneRestoreConflict } from "../../features/milestones/domain/milestone-lifecycle.ts";
 import type { Milestone } from "../../features/milestones/types/milestones.ts";
+import { planMetadata } from "../../features/planning/domain/records.ts";
 import type { DraftIdentityFindings } from "../../features/records/domain/duplicate-detection.ts";
 import { attachMutationState } from "../../features/records/domain/mutation-state.ts";
 import type { ContentRecord, ContentRecordKind } from "../../features/records/types/records.ts";
@@ -94,6 +95,7 @@ import {
 	resolveDevKitDirectoryFromRootConfig,
 } from "./devkit-directory.ts";
 import { parseConfig } from "./parse-config.ts";
+import { physicalEntries, requirePhysicalFile } from "./physical-records.ts";
 import { type DraftFileReference, RecordLocks } from "./record-locks.ts";
 import { RepositoryRoots } from "./repository-roots.ts";
 import { pinOwner } from "./scope-registry.ts";
@@ -2027,11 +2029,15 @@ export class FileSystem extends RecordLocks {
 	private serializeMilestoneContent(milestone: Omit<Milestone, "description">): string {
 		const { id, title, creationKey, dueDate, projectMilestones = [], rawContent } = milestone;
 		const keyLine = creationKey ? `creation_key: ${JSON.stringify(creationKey)}\n` : "";
+		const extra = Object.entries(planMetadata(milestone))
+			.filter(([, v]) => v !== undefined)
+			.map(([key, v]) => `${key}: ${JSON.stringify(v)}\n`)
+			.join("");
 		const links = projectMilestones.map((reference) => `  - ${reference}\n`).join("");
 		return `---
 id: ${id}
 title: "${title.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"
-${keyLine}${dueDate ? `due_date: "${dueDate}"\n` : ""}${links ? `project_milestones:\n${links}` : ""}---
+${keyLine}${extra}${dueDate ? `due_date: "${dueDate}"\n` : ""}${links ? `project_milestones:\n${links}` : ""}---
 
 ${rawContent.trim()}
 `;
@@ -2146,35 +2152,42 @@ ${rawContent.trim()}
 	}
 
 	// Milestone operations
-	private async listMilestonesInDirectory(milestonesDir: string): Promise<Milestone[]> {
-		const milestoneFiles = await Array.fromAsync(
-			new Bun.Glob("m-*.md").scan({ cwd: milestonesDir, followSymlinks: true }),
-		);
+	private async listMilestonesInDirectory(milestonesDir: string, strict: boolean): Promise<Milestone[]> {
+		const milestoneFiles = strict
+			? (await physicalEntries(milestonesDir)).filter((name) => /^m-.*\.md$/i.test(name))
+			: await Array.fromAsync(new Bun.Glob("m-*.md").scan({ cwd: milestonesDir, followSymlinks: true }));
 		const milestones: Milestone[] = [];
 		for (const file of milestoneFiles) {
 			if (file.toLowerCase() === "readme.md") continue;
 			try {
-				const content = await Bun.file(join(milestonesDir, file)).text();
-				milestones.push(parseMilestone(content));
-			} catch {
+				const path = join(milestonesDir, file);
+				if (strict) requirePhysicalFile(path);
+				const content = strict ? decodeUtf8(await readFile(path)).replace(/^\uFEFF/, "") : await Bun.file(path).text();
+				const row = parseMilestone(content);
+				if (strict && (!row.id || !row.title)) throw new Error(`Incomplete milestone: ${file}`);
+				milestones.push(row);
+			} catch (error) {
+				if (strict) throw error;
 				// Match task loading: one malformed file must not hide every valid item.
 			}
 		}
 		return milestones.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
 	}
 
-	async listMilestones(): Promise<Milestone[]> {
+	async listMilestones(strict = false): Promise<Milestone[]> {
 		try {
-			return await this.listMilestonesInDirectory(this.milestonesDir);
-		} catch {
+			return await this.listMilestonesInDirectory(this.milestonesDir, strict);
+		} catch (error) {
+			if (strict) throw error;
 			return [];
 		}
 	}
 
-	async listArchivedMilestones(): Promise<Milestone[]> {
+	async listArchivedMilestones(strict = false): Promise<Milestone[]> {
 		try {
-			return await this.listMilestonesInDirectory(this.archiveMilestonesDir);
-		} catch {
+			return await this.listMilestonesInDirectory(this.archiveMilestonesDir, strict);
+		} catch (error) {
+			if (strict) throw error;
 			return [];
 		}
 	}
@@ -2200,10 +2213,13 @@ ${rawContent.trim()}
 		description?: string,
 		dueDate?: string,
 		projectMilestones?: string[],
+		planning?: Pick<Milestone, "roadmap" | "outcome" | "releaseGoal">,
+		signal?: AbortSignal,
 	): Promise<Milestone> {
 		const content = this.serializeMilestoneContent({
 			id,
 			creationKey: randomUUID(),
+			...planning,
 			title,
 			dueDate: normalizeDueDate(dueDate, "Due date"),
 			projectMilestones,
@@ -2213,7 +2229,10 @@ ${description || `Milestone: ${title}`}`,
 		});
 		const milestonesDir = this.milestonesDir;
 		await mkdir(milestonesDir, { recursive: true });
-		await Bun.write(join(milestonesDir, this.buildMilestoneFilename(id, title)), content);
+		if (signal || planning?.roadmap) directory(milestonesDir);
+		await writeRecordFile(this, join(milestonesDir, this.buildMilestoneFilename(id, title)), content, undefined, () =>
+			signal?.throwIfAborted(),
+		);
 
 		return parseMilestone(content);
 	}
