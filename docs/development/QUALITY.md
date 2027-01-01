@@ -69,6 +69,9 @@ and LCOV digests in `summary.json`. Failures, inconsistent totals, unresolved
 in-project identities and revision drift prevent publication of the root
 `lcov.info`. Inspect the native reports even when no aggregate exists.
 
+The [repository policy](../../devkit/quality.json) names Core, Architecture,
+scanner and tooling directories and the extensionless completion. The local CLI
+and CI exporter consume the same policy and Bun provider language support.
 [The inventory](../../src/features/code-quality/domain/inventory.ts) starts
 with Git's tracked and non-ignored untracked paths, excluding worktree deletions.
 It selects JavaScript and TypeScript candidates plus known native workers,

@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { isAbsolute, relative, sep } from "node:path";
-import type { Core } from "../../../app/devkit.ts";
-
-export type Invocation = { name: string; args: string[]; env?: Record<string, string | null> };
+import type { Invocation, Project } from "../domain/provider.ts";
+import { scopedFile } from "../services/project.ts";
 
 export const testExecutable = /(?:^|_)TEST_(?:BINARY|CLI(?:_BUNDLE|_PATH|_RUNTIME)?|EXECUTABLE)$/i;
 
@@ -18,9 +17,9 @@ export function profileSelection(plan: Invocation[]) {
 		})),
 	};
 }
-export type ProfileSelection = ReturnType<typeof profileSelection>;
 
-export async function testPlan(core: Core, root: string, text: string) {
+export async function testPlan(project: Project, text: string) {
+	const { root } = project;
 	const plan: unknown = JSON.parse(text);
 	if (!Array.isArray(plan) || !plan.length) throw new Error("Empty test profile.");
 	const names = new Set<string>();
@@ -47,10 +46,18 @@ export async function testPlan(core: Core, root: string, text: string) {
 			)
 		)
 			throw new Error("Invalid test environment.");
+		for (const [key, value] of Object.entries(env)) {
+			if (typeof value !== "string") continue;
+			if (value.includes("\0")) throw new Error("Invalid test environment.");
+			if (testExecutable.test(key)) {
+				if (isAbsolute(value) || !value.trim()) throw new Error("Expected a project-relative executable.");
+				await scopedFile(project, value);
+			}
+		}
 		const selected: string[] = [];
 		for (const file of files) {
 			if (typeof file !== "string" || isAbsolute(file)) throw new Error("Expected a relative test path.");
-			const { filePath } = await core.fs.resolveProjectFile(file);
+			const filePath = await scopedFile(project, file);
 			if (paths.has(filePath)) throw new Error("Duplicate test in profile.");
 			paths.add(filePath);
 			selected.push("./" + relative(root, filePath).split(sep).join("/"));

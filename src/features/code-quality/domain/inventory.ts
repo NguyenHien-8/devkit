@@ -1,36 +1,72 @@
 import type { LineMap } from "./coverage.ts";
+import type { Policy } from "./provider.ts";
 
-type ModuleName = "core" | "architecture" | "scanners" | "tooling";
-type Source = { path: string; module: ModuleName; supported: boolean };
+type Source = { path: string; module: string; supported: boolean };
+const extensions: Record<string, string> = {
+	js: "javascript",
+	mjs: "javascript",
+	cjs: "javascript",
+	jsx: "javascript",
+	ts: "typescript",
+	cts: "typescript",
+	mts: "typescript",
+	tsx: "typescript",
+	rs: "rust",
+	py: "python",
+	go: "go",
+	java: "java",
+	c: "c",
+	h: "c",
+	cpp: "cpp",
+	cc: "cpp",
+	hpp: "cpp",
+	cxx: "cpp",
+	cs: "csharp",
+	kt: "kotlin",
+	scala: "scala",
+	swift: "swift",
+	dart: "dart",
+	sh: "shell",
+	bash: "shell",
+	fish: "shell",
+	ps1: "powershell",
+};
 
-const javascript = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
-const native = /\.(?:go|cs|java|kt|rs|scala|swift|dart|py|sh|ps1|bash|fish)$|^completions\/_devkit$/i;
-
-// A catalog of source candidates, independent of what a particular Bun VM loaded.
-// Only runtime line evidence can establish an executable line count.
-export function productionFiles(paths: string[]) {
-	const files: Source[] = [];
-	for (const path of [...new Set(paths)].sort()) {
-		if (!javascript.test(path) && !native.test(path)) continue;
-		if (
-			/(?:^|\/)(?:node_modules|dist|coverage|vendor|generated|test|tests|__tests__|fixtures|target|obj|\.git)(?:\/|$)/.test(
-				path,
-			) ||
-			/(?:\.d|[._](?:test|spec))\.[^.]+$/.test(path)
-		)
-			continue;
+export function classifySources(paths: string[], policy: Policy = {}, packageRoot = ".") {
+	const modules = Object.entries(policy.modules ?? {}).sort(([a], [b]) => b.length - a.length);
+	const include = policy.include?.map((glob) => new Bun.Glob(glob));
+	const exclude = (
+		policy.exclude ?? [
+			"**/{node_modules,dist,coverage,vendor,generated,test,tests,__tests__,fixtures,target,obj,.git}/**",
+			"**/*{.d,.test,_test,.spec,_spec}.*",
+		]
+	).map((glob) => new Bun.Glob(glob));
+	return [...new Set(paths)].sort().flatMap((file) => {
+		const path = packageRoot === "." ? file : packageRoot + "/" + file;
 		if (/[\0\r\n\\]/.test(path) || path.startsWith("/") || path.split("/").some((p) => !p || p === ".." || p === "."))
 			throw new Error("Invalid source identity.");
-		const module = path.startsWith("engines/groma/plugins/")
-			? "scanners"
-			: path.startsWith("engines/groma/")
-				? "architecture"
-				: /^(?:scripts|tools|completions)\//.test(path)
-					? "tooling"
-					: "core";
-		files.push({ path, module, supported: javascript.test(path) });
-	}
-	return files;
+		if ((include && !include.some((g) => g.match(path))) || exclude?.some((g) => g.match(path))) return [];
+		const ext = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
+		const language =
+			policy.languages && Object.hasOwn(policy.languages, path)
+				? policy.languages[path]
+				: Object.hasOwn(extensions, ext)
+					? extensions[ext]
+					: undefined;
+		const module = modules.find(([base]) => path.startsWith(base + "/"))?.[1] ?? policy.modules?.["."] ?? "project";
+		return [{ path: file, module, language: language ?? "unknown" }];
+	});
+}
+
+export function productionFiles(
+	paths: string[],
+	languages: readonly string[],
+	policy: Policy = {},
+	packageRoot = ".",
+): Source[] {
+	return classifySources(paths, policy, packageRoot)
+		.filter((s) => s.language !== "unknown" || policy.include)
+		.map(({ path, module, language }) => ({ path, module, supported: languages.includes(language) }));
 }
 
 type FileEvidence = Omit<Source, "supported"> &

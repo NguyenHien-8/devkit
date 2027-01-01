@@ -1,4 +1,5 @@
 import { expect, it } from "bun:test";
+import policy from "../../devkit/quality.json";
 import {
 	compatibleLines,
 	coverageReport,
@@ -9,6 +10,11 @@ import {
 import { coverageInventory, productionFiles } from "../../src/features/code-quality/domain/inventory.ts";
 import { validateJUnit } from "../../src/features/code-quality/domain/junit.ts";
 import { normalize } from "../../src/features/code-quality/domain/reports.ts";
+import {
+	biomeReport,
+	testDiagnostics,
+	typeDiagnostics,
+} from "../../src/features/code-quality/providers/diagnostics.ts";
 
 it("rejects malformed, truncated and inconsistent reports", () => {
 	const raw = { exitCode: 0, stdout: "", stderr: "" };
@@ -21,9 +27,9 @@ it("rejects malformed, truncated and inconsistent reports", () => {
 		}),
 		JSON.stringify({ summary: { errors: 1, warnings: 0, unchanged: 1, diagnosticsNotPrinted: 0 }, diagnostics: [] }),
 	]) {
-		expect(() => normalize("biome", { ...raw, stdout })).toThrow();
+		expect(() => normalize(biomeReport, { ...raw, stdout })).toThrow();
 	}
-	expect(() => normalize("test", raw)).toThrow();
+	expect(() => normalize(testDiagnostics, raw)).toThrow();
 	const valid = "TN:\nSF:src/sample.ts\nDA:1,1\nLF:1\nLH:1\nend_of_record\n";
 	for (const report of [
 		"",
@@ -48,16 +54,16 @@ it("retains locations, rules and messages for failing native checks", () => {
 		summary: { errors: 1, warnings: 0, unchanged: 1, diagnosticsNotPrinted: 0 },
 		diagnostics: [diagnostic],
 	});
-	expect(normalize("biome", { stdout, stderr: "", exitCode: 1 }).findings).toEqual([
+	expect(normalize(biomeReport, { stdout, stderr: "", exitCode: 1 }).findings).toEqual([
 		{ severity: "error", message: "invalid", rule: "format", path: "src/a.tsx", line: 2, column: 7 },
 	]);
 	expect(
-		normalize("types", { stdout: "", stderr: "src/a.tsx(3,4): error TS2322: invalid", exitCode: 1 }).findings,
+		normalize(typeDiagnostics, { stdout: "", stderr: "src/a.tsx(3,4): error TS2322: invalid", exitCode: 1 }).findings,
 	).toEqual([{ severity: "error", rule: "TS2322", message: "invalid", path: "src/a.tsx", line: 3, column: 4 }]);
 });
 
 it("keeps test output separate from Bun totals and failures", () => {
-	const report = normalize("test", {
+	const report = normalize(testDiagnostics, {
 		stdout: "(fail) sample\n",
 		stderr: "(fail) logged\n 1 pass\n 1 skip\n 2 todo\n 0 fail\nRan 4 tests across 1 file. [1s]\n",
 		exitCode: 0,
@@ -76,10 +82,14 @@ it("rejects invalid diagnostic paths, ranges and positions", () => {
 			summary: { errors: 0, warnings: 0, unchanged: 1, diagnosticsNotPrinted: 0 },
 			diagnostics: [{ message: "invalid", severity: "info", location }],
 		});
-		expect(() => normalize("biome", { stdout, stderr: "", exitCode: 0 })).toThrow();
+		expect(() => normalize(biomeReport, { stdout, stderr: "", exitCode: 0 })).toThrow();
 	}
 	expect(() =>
-		normalize("test", { stdout: "", exitCode: 0, stderr: " 1 pass\n 0 fail\nRan 3 tests across 1 file. [1s]" }),
+		normalize(testDiagnostics, {
+			stdout: "",
+			exitCode: 0,
+			stderr: " 1 pass\n 0 fail\nRan 3 tests across 1 file. [1s]",
+		}),
 	).toThrow();
 });
 it("distinguishes outside coverage, rejects aliases and incompatible totals", () => {
@@ -150,8 +160,11 @@ it("preserves unmeasured files and canonicalizes measured lines without inventin
 		["src/empty.ts", new Map<number, boolean>()],
 		["tests/mock.ts", new Map([[1, true]])],
 	]);
-	const result = coverageInventory(productionFiles(paths), hits);
-	expect(result).toEqual(coverageInventory(productionFiles([...paths].reverse()), new Map([...hits].reverse())));
+	const supported = ["javascript", "typescript"];
+	const result = coverageInventory(productionFiles(paths, supported, policy), hits);
+	expect(result).toEqual(
+		coverageInventory(productionFiles([...paths].reverse(), supported, policy), new Map([...hits].reverse())),
+	);
 	expect(result.sources).toHaveLength(8);
 	expect(result.sources).toContainEqual({
 		path: "shared/a.ts",
@@ -193,13 +206,13 @@ it("preserves unmeasured files and canonicalizes measured lines without inventin
 it("counts a failure once when Bun repeats the case in the final recap", () => {
 	const stderr = "(fail) case\n1 tests failed:\n(fail) case\n 0 pass\n 1 fail\nRan 1 test across 1 file. [1s]";
 	const raw = { stdout: "", stderr, exitCode: 1 };
-	expect(normalize("test", raw).findings).toEqual([{ severity: "error", message: "case" }]);
-	expect(() => normalize("test", { ...raw, incomplete: true })).toThrow();
+	expect(normalize(testDiagnostics, raw).findings).toEqual([{ severity: "error", message: "case" }]);
+	expect(() => normalize(testDiagnostics, { ...raw, incomplete: true })).toThrow();
 });
 
 it("rejects missing Bun totals and all-skipped success", () => {
 	for (const stderr of ["1 pass\n0 fail\n", "0 pass\n2 skip\n0 fail\nRan 2 tests across 1 file. [3ms]"])
-		expect(() => normalize("test", { stdout: "", stderr, exitCode: 0 })).toThrow();
+		expect(() => normalize(testDiagnostics, { stdout: "", stderr, exitCode: 0 })).toThrow();
 });
 
 it("binds Bun JUnit to the selected files, testcase outcomes and terminal totals", () => {
@@ -209,7 +222,7 @@ it("binds Bun JUnit to the selected files, testcase outcomes and terminal totals
  <testcase file="case.test.ts" name="ok"/><testcase file="case.test.ts" name="platform"><skipped/></testcase>
  </testsuite></testsuites>`;
 	const report = (xml: string, files = ["./case.test.ts"]) => {
-		const { summary, fileCount } = normalize("test", {
+		const { summary, fileCount } = normalize(testDiagnostics, {
 			stdout: "",
 			stderr: stderr.replace("1 file.", files.length + " file."),
 			exitCode: 0,

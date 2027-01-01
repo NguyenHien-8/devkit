@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Check } from "../../code-quality/domain/reports.ts";
-import type { ProfileSelection } from "../../code-quality/services/profiles.ts";
+import type { Check, ProfileSelection } from "../../code-quality/services/application.ts";
 
 export const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export const digestPattern = /^[a-f0-9]{64}$/;

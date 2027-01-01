@@ -29,7 +29,11 @@ it("shares profile discovery with CI and keeps DOM separate from parallel tests"
 		assert.deepEqual(quality, ci);
 		assert.deepEqual(plan("run", profile === "platform" ? "test:platform" : "test", "--plan"), ci);
 		const files = quality.flatMap((pass) => pass.files);
-		for (const file of ["tests/cli/cli-quality.test.ts", "tests/unit/quality-reports.test.ts"])
+		for (const file of [
+			"tests/cli/cli-quality.test.ts",
+			"tests/unit/quality-reports.test.ts",
+			"tests/integration/quality-providers.test.ts",
+		])
 			assert.ok(files.includes(file));
 		assert.equal(files.length, new Set(files).size);
 		for (const pass of quality) assert.ok(pass.args.includes("--isolate"));

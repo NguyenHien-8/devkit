@@ -1,0 +1,13 @@
+{
+	"modules": {
+		".": "core",
+		"scripts": "tooling",
+		"tools": "tooling",
+		"completions": "tooling",
+		"engines/groma": "architecture",
+		"engines/groma/plugins": "scanners"
+	},
+	"languages": {
+		"completions/_devkit": "shell"
+	}
+}

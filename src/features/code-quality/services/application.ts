@@ -1,0 +1,149 @@
+import type { Core } from "../../../app/devkit.ts";
+import { capabilities, type ProfileSelection, qualityVersion, type Selection } from "../domain/provider.ts";
+import type { Check } from "../domain/reports.ts";
+import { bunTool, test } from "../providers/javascript.ts";
+import { execute } from "./execute.ts";
+import { fingerprint } from "./fingerprint.ts";
+import { projectContext } from "./project.ts";
+import { builtins, discover, selectPlan, validateTool } from "./selection.ts";
+
+export type { ProfileSelection, Selection } from "../domain/provider.ts";
+export type { Check } from "../domain/reports.ts";
+export { type QualityResult, runQuality } from "./run.ts";
+export { checkoutRevision, ignoredDigest, ignoredInventory, qualitySource, revisionOutsideTask } from "./scope.ts";
+
+export async function inspectQuality(core: Core, packageRoot?: string) {
+	const project = await projectContext(core, packageRoot);
+	const providers: Array<
+		Pick<(typeof builtins)[number], "id" | "capabilities" | "tool" | "languages" | "requirements"> & {
+			available: boolean;
+			error?: string;
+			pinned?: string;
+		}
+	> = [];
+	for (const provider of builtins) {
+		const { id, capabilities, languages, requirements, tool } = provider;
+		try {
+			const found = await discover(project, provider, {});
+			providers.push({
+				id,
+				tool,
+				capabilities,
+				languages,
+				requirements,
+				available: Boolean(found),
+				pinned: found?.pinned,
+			});
+		} catch (error) {
+			providers.push({
+				id,
+				tool,
+				capabilities,
+				languages,
+				requirements,
+				available: false,
+				error: error instanceof Error ? error.message : "Invalid project configuration.",
+			});
+		}
+	}
+	return {
+		schemaVersion: qualityVersion,
+		project: project.project,
+		packageRoot: packageRoot ?? ".",
+		providers,
+		defaults: project.policy.providers,
+		unsupported: capabilities.filter((c) => !providers.some((p) => p.capabilities.includes(c))),
+	};
+}
+
+export async function planQuality(core: Core, request: Selection) {
+	const project = await projectContext(core, request.packageRoot);
+	const { provider, capabilities, tool, coverage } = await selectPlan(project, request);
+	return {
+		schemaVersion: qualityVersion,
+		project: project.project,
+		packageRoot: request.packageRoot ?? ".",
+		provider: provider.id,
+		tool: provider.tool,
+		capabilities,
+		coverage,
+		args: tool.args,
+		reportArgs: provider.reports?.args("<private>", coverage),
+		pinned: tool.pinned,
+		file: request.file,
+		profile: request.profile,
+		discoveryPending: Boolean(request.profile),
+		requiresExecution: true,
+	};
+}
+
+type Recorded = Omit<Selection, "check"> & { check?: Check | "build"; selection?: ProfileSelection };
+async function recordedPlan(core: Core, record: Recorded) {
+	const project = await projectContext(core, record.packageRoot);
+	if (record.check === "build") {
+		if (
+			record.packageRoot ||
+			record.profile ||
+			record.provider ||
+			record.capabilities ||
+			record.file ||
+			record.coverage
+		)
+			throw new Error("Invalid build selection.");
+		const tool = await bunTool(project, "build");
+		if (!tool) throw new Error("No build script.");
+		return { project, tool: await validateTool(project, test, tool), provider: test };
+	}
+	const { provider, tool } = await selectPlan(project, { ...record, check: record.check });
+	return { project, provider, tool };
+}
+
+// Read-only. Recompute the exact resolved selection without invoking its planner.
+export async function inspectEvidence(core: Core, record: Recorded, signal?: AbortSignal) {
+	return observeRecorded(await recordedPlan(core, record), record, signal);
+}
+async function observeRecorded(
+	{ provider, tool, project }: Awaited<ReturnType<typeof recordedPlan>>,
+	record: Recorded,
+	signal?: AbortSignal,
+) {
+	const observed = await fingerprint(
+		project,
+		provider,
+		tool,
+		{ file: record.file, profile: record.profile, coverage: record.coverage, capabilities: record.capabilities },
+		record.selection,
+		signal,
+	);
+	return { project: project.project, ...observed };
+}
+
+// Only the live Continuity run lock authorizes profile rediscovery or the fixed project build.
+export async function runManaged(
+	core: Core,
+	record: Recorded,
+	signal: AbortSignal,
+	options: { allowExecution: boolean },
+) {
+	if (
+		options.allowExecution !== true ||
+		!(record.check === "build" || (record.check === "test" && record.profile && !record.packageRoot))
+	)
+		throw new Error("Managed execution requires explicit authorization.");
+	const plan = await recordedPlan(core, record);
+	const { provider, tool, project } = plan;
+	const before = await observeRecorded(plan, record, signal);
+	const current = await projectContext(core);
+	if (current.project !== before.project || current.root !== project.root) throw new Error("Managed project changed.");
+	const output = await execute(project.root, [tool.bin, ...tool.args], signal);
+	if (output.exitCode || output.incomplete) return;
+	if (record.check === "build") return before;
+	if (!provider.profile) throw new Error("Profile unavailable.");
+	const passes = await provider.profile.parse(project, output.stdout);
+	const after = await projectContext(core);
+	if (after.project !== project.project) return;
+	return {
+		...(await fingerprint(after, provider, tool, { profile: record.profile }, passes, signal)),
+		project: after.project,
+	};
+}

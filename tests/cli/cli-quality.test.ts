@@ -4,9 +4,13 @@ import { mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
+import { test as bunTest } from "../../src/features/code-quality/providers/javascript.ts";
+import { collectResult } from "../../src/features/code-quality/services/collect.ts";
 import { execute } from "../../src/features/code-quality/services/execute.ts";
-import { collectResult, runQuality } from "../../src/features/code-quality/services/run.ts";
-import { inputs, revision } from "../../src/features/code-quality/services/scope.ts";
+import { fingerprint } from "../../src/features/code-quality/services/fingerprint.ts";
+import { projectContext } from "../../src/features/code-quality/services/project.ts";
+import { runQuality } from "../../src/features/code-quality/services/run.ts";
+import { revision } from "../../src/features/code-quality/services/scope.ts";
 import { windowsJob } from "../../src/features/code-quality/services/windows-job.ts";
 import { createExternal } from "../../src/features/workspaces/services/external.ts";
 import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
@@ -33,6 +37,45 @@ beforeEach(async () => {
 	);
 });
 afterEach(async () => safeCleanup(base));
+
+it("inspects and plans passively, then co-produces test and coverage evidence in one execution", async () => {
+	const marker = join(root, "executed");
+	await Bun.write(
+		join(root, testFile),
+		'import {test} from "bun:test"; import {add} from "./math"; test("once",async()=>{await Bun.write("executed",String(add(1)))})',
+	);
+	const info = await cli("quality", "inspect", "--json");
+	expect(info.json().providers.map((p: { id: string }) => p.id)).toEqual(["biome", "test", "types"]);
+	const plan = await cli("quality", "plan", "test", "coverage", "--file", testFile, "--json");
+	expect(plan.json()).toMatchObject({ capabilities: ["test", "coverage"], provider: "test", requiresExecution: true });
+	expect(plan.json().reportArgs).toContain("--coverage-reporter=lcov");
+	expect((await cli("quality", "run", "test", "coverage", "--file", testFile)).exitCode).not.toBe(0);
+	expect(await Bun.file(marker).exists()).toBeFalse();
+	const result = await cli("quality", "run", "test", "coverage", "--file", testFile, "--allow-execution", "--json");
+	expect(result.json()).toMatchObject({ status: "passed", summary: { passed: 1 } });
+	expect(result.json().execution.passes).toHaveLength(1);
+	expect(await Bun.file(marker).text()).toBe("2");
+});
+
+it("rejects fabricated JUnit files and oversized reports without dropping native output", async () => {
+	const xml =
+		'<testsuites tests="1" failures="0" skipped="0"><testsuite file="absent.test.ts" tests="1" failures="0" skipped="0"><testcase file="absent.test.ts" name="one"/></testsuite></testsuites>';
+	await Bun.write(join(base, "junit.xml"), xml);
+	for (const remaining of [4096, 10]) {
+		const { result } = await collectResult(
+			bunTest,
+			{ stdout: "saved", stderr: "1 pass\\n0 fail\\nRan 1 test across 1 file. [1s]", exitCode: 0 },
+			root,
+			[],
+			base,
+			false,
+			{ remaining },
+		);
+		expect(result).toMatchObject({ status: "invalid-report", raw: { stdout: "saved" } });
+		if (remaining === 10) expect(result.raw.limitExceeded).toBeTrue();
+		else expect(result.raw.junit).toBe(xml);
+	}
+});
 
 it("reports missing project tools", async () => {
 	const missing = await cli("quality", "biome", "--allow-execution", "--json");
@@ -167,6 +210,7 @@ it("keeps separate LCOV per profile pass and merges identical line sets once", a
 		join(root, "other.test.ts"),
 		'import {test,expect} from "bun:test";import {add} from "./math"; test("again",()=>expect(add(2)).toBe(3));',
 	);
+	await Bun.write(join(root, "devkit/quality.json"), JSON.stringify({ modules: { ".": "core" } }));
 	await Bun.write(join(root, "package.json"), JSON.stringify({ scripts: { "quality:plan:two": "bun plan.ts" } }));
 	await Bun.write(
 		join(root, "plan.ts"),
@@ -382,7 +426,8 @@ it("invalidates inputs after changes to config chains, installed entries and tes
 			env: { DEVKIT_TEST_CLI_BUNDLE: join(root, "runner.js") },
 		},
 	];
-	const snapshot = () => inputs(new Core(root), root, process.execPath, undefined, plan);
+	const snapshot = async () =>
+		fingerprint(await projectContext(new Core(root)), bunTest, { bin: process.execPath, args: [] }, {}, plan);
 	for (const path of paths) {
 		const before = await snapshot();
 		expect(before.limitations).not.toContain("unreadable-input");
@@ -518,7 +563,7 @@ it("keeps terminal failures and native streams when either artifact is malformed
 		stderr: "(fail) sum\n0 pass\n1 fail\nRan 1 test across 1 file. [1s]",
 	};
 	const collect = async () =>
-		(await collectResult("test", { ...output }, root, [testFile], base, true, { remaining: 4096 })).result;
+		(await collectResult(bunTest, { ...output }, root, [testFile], base, true, { remaining: 4096 })).result;
 	const invalid = async () => {
 		const result = await collect();
 		expect(result).toMatchObject({
@@ -533,7 +578,7 @@ it("keeps terminal failures and native streams when either artifact is malformed
 	await Bun.write(join(base, "lcov.info"), lcov);
 	expect((await invalid()).coverage?.lcov).toBe(lcov);
 	const zeroExit = await collectResult(
-		"test",
+		bunTest,
 		{ exitCode: 0, stdout: "ok", stderr: "1 pass\n0 fail\nRan 1 test across 1 file. [1s]" },
 		root,
 		[testFile],

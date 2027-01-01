@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { lstat, readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { externalWorkspace, scanSource, scopeWorkspace, sourceBinding } from "../../../../shared/external-storage.ts";
-import { localGit, readOnlyGitEnvironment } from "../../../../shared/git.ts";
 import type { Core } from "../../../app/devkit.ts";
 import {
 	AcceptanceCriteriaManager,
@@ -10,17 +9,16 @@ import {
 	updateStructuredSections,
 } from "../../../infrastructure/markdown/structured-sections.ts";
 import { taskWithDetails } from "../../../infrastructure/markdown/task-body.ts";
-import { execute } from "../../code-quality/services/execute.ts";
-import { testPlan } from "../../code-quality/services/profiles.ts";
-import { resolveTool, runQuality } from "../../code-quality/services/run.ts";
 import {
+	checkoutRevision,
 	ignoredDigest,
 	ignoredInventory,
-	inputs,
+	inspectEvidence,
 	qualitySource,
-	revision,
 	revisionOutsideTask,
-} from "../../code-quality/services/scope.ts";
+	runManaged,
+	runQuality,
+} from "../../code-quality/services/application.ts";
 import { taskRevision } from "../../tasks/domain/task-fields.ts";
 import type { Task } from "../../tasks/types/tasks.ts";
 import { scopes } from "../../workspaces/services/scopes.ts";
@@ -28,16 +26,8 @@ import { brief, hash, label, type Measurement, referencePath, type State } from 
 
 export async function gitState(source: string | null, signal?: AbortSignal): Promise<State["git"]> {
 	if (!source) return null;
-	const git = await revision(source, signal);
-	if (!git) return null;
-	const ref = await execute(
-		source,
-		[localGit(), "symbolic-ref", "--quiet", "--short", "HEAD"],
-		signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
-		readOnlyGitEnvironment,
-	);
-	if (ref.incomplete || ![0, 1].includes(ref.exitCode)) throw new Error("Cannot verify Git branch.");
-	return { ...git, branch: ref.exitCode ? null : brief(ref.stdout.trim()) };
+	const git = await checkoutRevision(source, signal);
+	return git && { ...git, branch: git.branch === null ? null : brief(git.branch) };
 }
 
 // A checkpoint never grants access to another checkout. The caller must name
@@ -148,25 +138,11 @@ export async function reconcileBuildOutput(
 	return true;
 }
 
-async function inspect(core: Core, m: Measurement, signal?: AbortSignal) {
-	const { root, project } = await qualitySource(core);
-	if (m.check === "build") {
-		const manifest = JSON.parse(await core.fs.readProjectFileText("package.json"));
-		if (typeof manifest.scripts?.build !== "string" || !manifest.scripts.build.trim())
-			throw new Error("No build script.");
-	}
-	const check = m.check === "build" ? "test" : m.check;
-	const tool = await resolveTool(core, root, { check, file: m.file, profile: m.profile });
-	if (!tool) throw new Error("Tool unavailable.");
-	if (m.file) await references(core, [m.file]);
-	const observed = await inputs(core, root, tool.bin, m.file, m.selection, check, signal);
-	return { root, project, tool, ...observed };
-}
-
 async function matches(core: Core, m: Measurement, git: State["git"], signal?: AbortSignal) {
 	if (!m.inputs || !m.project || !m.limitations || Boolean(m.profile) !== Boolean(m.selection)) return false;
 	if (m.check === "test" && !m.profile && !m.files?.length) return false;
-	const after = await inspect(core, m, signal);
+	if (m.file) await references(core, [m.file]);
+	const after = await inspectEvidence(core, m, signal);
 	if (after.project !== m.project || after.fingerprint !== m.inputs) return false;
 	if (m.files?.length && hash(await references(core, m.files)) !== m.fileDigest) return false;
 	if (m.artifact && (await references(core, [m.artifact]))[0]?.digest !== m.artifactDigest) return false;
@@ -197,12 +173,9 @@ export async function measure(
 		if (previousProfile) {
 			// Read-only resume never executes a project script. A new live session may
 			// explicitly revalidate the exact portable selection under the run lock.
-			const before = await inspect(core, previousProfile, abort);
-			const discovery = await execute(root, [before.tool.bin, ...before.tool.args], abort);
-			if (discovery.exitCode !== 0 || discovery.incomplete) throw new Error("Profile discovery failed.");
-			const plan = await testPlan(core, root, discovery.stdout);
-			const observed = await inputs(core, root, before.tool.bin, undefined, plan, "test", abort);
+			const observed = await runManaged(core, previousProfile, abort, { allowExecution: true });
 			if (
+				!observed ||
 				observed.limitations.length ||
 				observed.fingerprint !== previousProfile.inputs ||
 				hash(observed.selection) !== hash(previousProfile.selection)
@@ -210,10 +183,10 @@ export async function measure(
 				return { ...m, status: "stale" };
 			measured = { ...previousProfile };
 		} else if (m.check === "build") {
-			const before = await inspect(core, m, abort);
-			const output = await execute(before.root, [before.tool.bin, "--no-install", "run", "build"], abort);
-			const passed = output.exitCode === 0 && !output.incomplete;
-			const artifactDigest = passed && m.artifact ? (await references(core, [m.artifact]))[0]?.digest : undefined;
+			const before = await runManaged(core, m, abort, { allowExecution: true });
+			if (!before) return { ...m, status: "failed", durationMs: Date.now() - started };
+
+			const artifactDigest = m.artifact ? (await references(core, [m.artifact]))[0]?.digest : undefined;
 			measured = {
 				...m,
 				artifactDigest,
@@ -221,7 +194,7 @@ export async function measure(
 				project: before.project,
 				inputs: before.fingerprint,
 				limitations: before.limitations,
-				status: passed ? "passed" : "failed",
+				status: "passed",
 				durationMs: Date.now() - started,
 			};
 		} else {

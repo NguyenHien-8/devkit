@@ -155,7 +155,18 @@ cannot run tools. Inspect scripts, dependencies, test preloads and configuration
 your account's permissions. This is not a sandbox. Avoid running untrusted projects.
 No check installs tools or requests automatic fixes.
 
+Inspect a package before authorizing a check. Discovery reads configuration and
+resolves binaries locally. It never probes a version, runs a profile or installs
+a dependency. Availability means detected, with compatibility checked at execution.
+A plan shows the fixed arguments, any private report paths as placeholders and
+whether an authorized profile script still needs to resolve the file list.
+
 ```sh
+devkit quality inspect --json
+devkit quality plan lint format-check --provider biome --json
+devkit quality plan test coverage --profile platform --json
+devkit quality run type-check --package-root packages/client --allow-execution
+devkit quality run test coverage --file tests/math.test.ts --allow-execution --json
 devkit quality biome --allow-execution --json
 devkit quality types --allow-execution --json
 devkit quality test --allow-execution --file tests/unit/quality-reports.test.ts --coverage --json
@@ -172,12 +183,48 @@ devkit quality test --allow-execution --profile platform --json
   and removes it afterwards. Without JSON, successful coverage output goes to stdout.
   Redirect it outside the checkout if you want a file.
 
-Only `passed` exits zero. Inspect `status` before consuming evidence. A failed check,
+Select one provider per invocation. `run` prints a short diagnostic summary by
+default. Existing named commands keep their native output. `test coverage` and
+`lint format-check` each use one native pass per selection. `format` would
+modify files and is unsupported. Choose `--package-root` explicitly for each
+monorepo package. Files and commands are relative to it. Select a nested
+repository or DevKit owner directly instead of traversing a scope boundary.
+
+The optional `quality.json` beside the owner's DevKit records (normally
+`devkit/quality.json`) can select providers and classify inventory. For example,
+
+```json
+{
+  "providers": { "lint": "biome" },
+  "modules": { ".": "application", "packages/client": "client" },
+  "languages": { "bin/start": "javascript" },
+  "include": ["packages/**", "bin/**"],
+  "exclude": ["**/generated/**", "**/fixtures/**"]
+}
+```
+
+An explicit provider or named command wins over configured defaults. Otherwise
+DevKit requires exactly one available compatible provider. Invalid choices and
+conflicting defaults fail without running a check. The file cannot set a command,
+executable or permission. Native tool files and scripts control actual execution.
+Inventory paths are owner-relative with forward slashes. The longest matching
+module directory wins. Language keys override exact paths. Each glob list replaces
+its default. With explicit includes, unknown formats remain unsupported. Otherwise
+the inventory selects recognized sources, omitting generated, vendor, dependency,
+declaration, test and fixture paths. Reports retain package-relative line identities.
+
+Only `passed` exits zero for an executed check. Inspect `status` before consuming evidence. A failed check,
 unavailable tool, execution error, invalid report, cancellation or stale result
 cannot certify the checkout. Invalid arguments, authorization and project selection
 errors can stop before a report exists. JSON includes the selected check, tool,
 version, opaque local project identity, scope, duration in milliseconds, findings,
 summary and raw output with process exit code. Keep diagnostics private.
+Report schema 1 adds the provider, delivered capabilities, package root, host
+and executable identity, per-pass outcomes and SHA-256 report digests. Cite a
+verified `evidence.reference` with revision, scope, result and limitations in
+Task Notes or Specification evidence. Keep the full report privately outside
+the checkout. The reference identifies the observation. It grants no permission,
+proves no later freshness and never accepts a requirement automatically.
 
 ### Test profiles and evidence
 
@@ -186,8 +233,8 @@ Use `--profile <name>` instead of `--file` when the repository defines a
 to stdout. For example, `[{"name":"unit","files":["tests/math.test.ts"],"args":["--isolate"]}]`.
 Each pass selects distinct local files. Optional arguments cover isolation,
 parallelism, concurrency and timeout. Optional `env` sets test variables such as
-`DEVKIT_TEST_SKIP_DOM_PRELOAD` to strings or clears them with null. See
-[plan validation](../../src/features/code-quality/services/profiles.ts).
+`DEVKIT_TEST_SKIP_DOM_PRELOAD` to strings or clears them with null. Profile-supplied test executables must resolve to files in the selected package. See
+[plan validation](../../src/features/code-quality/providers/profiles.ts).
 Missing profiles fail without falling back to unrestricted discovery.
 
 Check `status` for execution and `evidence` for reuse. Each Bun invocation writes a

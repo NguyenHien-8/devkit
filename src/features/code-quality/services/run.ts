@@ -1,204 +1,30 @@
-import { existsSync } from "node:fs";
-import { lstat, mkdtemp, open, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { createHash } from "node:crypto";
 import type { Core } from "../../../app/devkit.ts";
-import { compatibleLines, coverageReport, type LineMap, lineSummary, outsideCheckout } from "../domain/coverage.ts";
+import { compatibleLines, lineSummary, outsideCheckout } from "../domain/coverage.ts";
 import { coverageInventory, productionFiles } from "../domain/inventory.ts";
-import { validateJUnit } from "../domain/junit.ts";
-import { type Check, normalize, type Output } from "../domain/reports.ts";
+import {
+	type Evidence,
+	type ExecutionPlan,
+	type Invocation,
+	type Provider,
+	type QualityRequest,
+	qualityVersion,
+	type Status,
+} from "../domain/provider.ts";
+import type { Output } from "../domain/reports.ts";
+import { invoke } from "./collect.ts";
 import { defaultOutputBytes, execute, type OutputBudget } from "./execute.ts";
-import { type Invocation, testPlan } from "./profiles.ts";
-import { inputs, qualitySource, revision, sourcePaths } from "./scope.ts";
+import { fingerprint } from "./fingerprint.ts";
+import { projectContext } from "./project.ts";
+import { revision, sourcePaths } from "./scope.ts";
+import { builtins, selectPlan, Unavailable } from "./selection.ts";
 
-type Request = {
-	timeoutMs?: number;
-	maxOutputBytes?: number;
-	check: Check;
-	allowExecution: boolean;
-	file?: string;
-	profile?: string;
-	coverage?: boolean;
-};
-type Status = "passed" | "failed" | "unavailable" | "invalid-report" | "error" | "cancelled" | "stale";
-
-export async function resolveTool(core: Core, root: string, request: Pick<Request, "check" | "file" | "profile">) {
-	const { check, file } = request;
-	if (check === "biome") {
-		const bin = join(root, "node_modules/.bin", process.platform === "win32" ? "biome.exe" : "biome");
-		if (!existsSync(bin)) return;
-		const { filePath } = await core.fs.resolveProjectFile(bin);
-		const config = ["biome.json", "biome.jsonc"].find((name) => existsSync(join(root, name)));
-		if (!config) return;
-		await core.fs.resolveProjectFile(config);
-		return {
-			bin: filePath,
-			args: ["check", "--config-path=" + config, "--reporter=json", "--max-diagnostics=none", "."],
-		};
-	}
-	const local = join(root, "node_modules/.bin", process.platform === "win32" ? "bun.exe" : "bun");
-	const bun = existsSync(local) ? (await core.fs.resolveProjectFile(local)).filePath : Bun.which("bun", { cwd: root });
-	if (!bun) return;
-	if (existsSync(join(root, "bunfig.toml"))) await core.fs.resolveProjectFile("bunfig.toml");
-	const manifest = existsSync(join(root, "package.json"))
-		? JSON.parse(await core.fs.readProjectFileText("package.json"))
-		: undefined;
-	const pinned =
-		typeof manifest?.packageManager === "string"
-			? /^bun@([\d.]+)(?:\+.*)?$/.exec(manifest.packageManager)?.[1]
-			: undefined;
-	if (check === "types" || request.profile) {
-		const script = check === "types" ? "check:types" : "quality:plan:" + request.profile;
-		if (typeof manifest?.scripts?.[script] !== "string" || !manifest.scripts[script].trim()) return;
-		return { bin: bun, args: ["--no-install", "run", script], pinned };
-	}
-	if (check !== "test") throw new Error("Unknown quality check.");
-	const args = ["--no-install", "test"];
-	if (file) {
-		const { filePath } = await core.fs.resolveProjectFile(file);
-		args.push("./" + relative(root, filePath).split(sep).join("/"));
-	}
-	return { bin: bun, args, pinned };
-}
-
-async function readReport(path: string, budget: OutputBudget) {
-	const info = await lstat(path).catch(() => undefined);
-	if (!info?.isFile() || info.nlink !== 1) return;
-	if (info.size > budget.remaining) {
-		budget.exceeded = true;
-		return;
-	}
-	const file = await open(path, "r");
-	try {
-		const current = await file.stat();
-		if (!current.isFile() || current.nlink !== 1 || current.ino !== info.ino || current.dev !== info.dev) return;
-		const bytes = Buffer.alloc(info.size);
-		let offset = 0;
-		while (offset < bytes.length) {
-			const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, offset);
-			if (!bytesRead) return;
-			offset += bytesRead;
-		}
-		if ((await file.stat()).size !== offset) return;
-		budget.remaining -= offset;
-		return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-	} finally {
-		await file.close();
-	}
-}
-
-// Keep each stage independent: a bad artifact cannot erase native output or terminal totals.
-export async function collectResult(
-	check: Check,
-	raw: Output,
-	root: string,
-	files: string[],
-	folder: string | undefined,
-	coverage: boolean,
-	budget: OutputBudget,
+export async function runQuality(
+	core: Core,
+	request: QualityRequest,
+	cancel: AbortSignal,
+	providers: readonly Provider[] = builtins,
 ) {
-	const lines: LineMap = new Map();
-	const errors: string[] = [];
-	let terminal: ReturnType<typeof normalize> = { findings: [], summary: {} };
-	try {
-		terminal = normalize(check, raw);
-	} catch {
-		errors.push("Invalid or incomplete tool output.");
-	}
-	async function read(name: string) {
-		if (!folder || budget.exceeded) {
-			errors.push("Missing " + name + ".");
-			return;
-		}
-		try {
-			const text = await readReport(join(folder, name), budget);
-			if (text !== undefined) return text;
-		} catch {
-			// Keep I/O and decoding failures local to this artifact.
-		}
-		errors.push(budget.exceeded ? name + " exceeds output limit." : "Cannot read " + name + " as UTF-8.");
-	}
-	let tested: string[] | undefined;
-	let lcov: string | undefined;
-	let evidence: ReturnType<typeof coverageReport> | undefined;
-	if (check === "test") {
-		raw.junit = await read("junit.xml");
-		if (raw.junit !== undefined && terminal.fileCount !== undefined) {
-			try {
-				tested = validateJUnit(raw.junit, root, files, terminal.summary, terminal.fileCount);
-			} catch {
-				errors.push("Invalid or inconsistent JUnit report.");
-			}
-		}
-		if (coverage) {
-			lcov = await read("lcov.info");
-			if (lcov !== undefined) {
-				try {
-					evidence = coverageReport(lcov, root, lines);
-				} catch {
-					errors.push("Invalid LCOV report.");
-				}
-			}
-		}
-	}
-	if (budget.exceeded) {
-		raw.incomplete = true;
-		raw.limitExceeded = true;
-	}
-	const { findings, summary } = terminal;
-	const failed = Boolean(raw.exitCode || summary.errors || summary.failed);
-	const status: "invalid-report" | "failed" | "passed" =
-		errors.length || raw.incomplete ? "invalid-report" : failed ? "failed" : "passed";
-	if (errors.length) raw.reportErrors = errors;
-	return {
-		lines,
-		tested,
-		result: {
-			raw,
-			findings,
-			summary,
-			status,
-			coverage: evidence,
-			invalidLcov: evidence ? undefined : lcov,
-		},
-	};
-}
-
-async function invoke(
-	root: string,
-	bin: string,
-	pass: Invocation,
-	check: Check,
-	coverage: boolean,
-	signal: AbortSignal,
-	budget: OutputBudget,
-) {
-	const folder = check === "test" ? await mkdtemp(join(tmpdir(), "devkit-quality-")) : undefined;
-	const args = [bin, ...pass.args];
-	const started = performance.now();
-	try {
-		if (folder) {
-			args.push("--reporter=junit", "--reporter-outfile=" + join(folder, "junit.xml"));
-			if (coverage) args.push("--coverage-reporter=lcov", "--coverage-dir=" + folder);
-		}
-		const raw = await execute(root, args, signal, pass.env, budget);
-		const durationMs = Math.round(performance.now() - started);
-		const { lines, result, tested } = await collectResult(
-			check,
-			raw,
-			root,
-			pass.args.filter((arg) => arg.startsWith("./")),
-			signal.aborted ? undefined : folder,
-			coverage,
-			budget,
-		);
-		return { lines, tested, result: { name: pass.name, durationMs, ...result } };
-	} finally {
-		if (folder) await rm(folder, { recursive: true, force: true });
-	}
-}
-
-export async function runQuality(core: Core, request: Request, cancel: AbortSignal) {
 	const timeout = request.timeoutMs ?? 3600000;
 	const remaining = request.maxOutputBytes ?? defaultOutputBytes;
 	for (const value of [timeout, remaining])
@@ -207,9 +33,16 @@ export async function runQuality(core: Core, request: Request, cancel: AbortSign
 	const deadline = new AbortController();
 	const timer = setTimeout(() => deadline.abort(), timeout);
 	try {
-		return await checkProject(core, request, AbortSignal.any([cancel, deadline.signal]), deadline.signal, {
-			remaining,
-		});
+		return await checkProject(
+			core,
+			request,
+			AbortSignal.any([cancel, deadline.signal]),
+			deadline.signal,
+			{
+				remaining,
+			},
+			providers,
+		);
 	} finally {
 		clearTimeout(timer);
 	}
@@ -217,23 +50,23 @@ export async function runQuality(core: Core, request: Request, cancel: AbortSign
 
 async function checkProject(
 	core: Core,
-	request: Request,
+	request: QualityRequest,
 	signal: AbortSignal,
 	deadline: AbortSignal,
 	budget: OutputBudget,
+	providers: readonly Provider[],
 ) {
-	if (!request.allowExecution)
+	if (request.allowExecution !== true)
 		throw new Error("Only run trusted project tools and tests. Pass --allow-execution to authorize this check.");
-	const { check, file, profile, coverage } = request;
-	if (check !== "test" && (file !== undefined || profile !== undefined || coverage))
-		throw new Error("Only test accepts --file, --profile or --coverage.");
-	if (file !== undefined && !file.trim()) throw new Error("Specify a test file.");
-	if (profile !== undefined && (file !== undefined || !/^[a-zA-Z0-9][\w-]*$/.test(profile)))
-		throw new Error("Choose one named profile or one file.");
+	const { file, profile } = request;
+	const coverage = request.coverage || request.capabilities?.includes("coverage");
+
 	const start = performance.now();
-	const { root, project } = await qualitySource(core);
+	const context = await projectContext(core, request.packageRoot);
+	const { root, source, project } = context;
+	let resolved: ExecutionPlan | undefined;
 	let before: Awaited<ReturnType<typeof revision>> = null;
-	let observed: Awaited<ReturnType<typeof inputs>> | undefined;
+	let observed: Awaited<ReturnType<typeof fingerprint>> | undefined;
 	let version: string | null = null;
 	let probe: Output | undefined;
 	let plan: Output | undefined;
@@ -267,7 +100,31 @@ async function checkProject(
 		const limitations = [...(observed?.limitations ?? [])];
 		if (before?.submodules) limitations.push("unverified-submodules");
 		if (before?.ignored) limitations.push("ignored-paths");
-		const evidence = {
+		const provider = resolved?.provider ?? providers.find((p) => p.id === (request.provider ?? request.check));
+		const check = provider?.id ?? request.check ?? request.provider ?? "unknown";
+		const artifacts = runs.map(({ result: r }) => ({
+			name: r.name,
+			exitCode: r.raw.exitCode,
+			status: r.status,
+			artifacts: r.artifacts,
+		}));
+		const evidence: Evidence = {
+			reference: !issue
+				? "quality:v1:" +
+					createHash("sha256")
+						.update(
+							JSON.stringify([
+								project,
+								check,
+								resolved?.capabilities,
+								version,
+								before,
+								observed?.fingerprint,
+								artifacts,
+							]),
+						)
+						.digest("hex")
+				: undefined,
 			verified: !issue,
 			reusable: !issue && !before?.dirty && !limitations.length,
 			inputs: observed?.fingerprint,
@@ -276,11 +133,21 @@ async function checkProject(
 		};
 		return {
 			check,
-			tool: check === "biome" ? "biome" : "bun",
+			schemaVersion: qualityVersion,
+			provider: provider?.id,
+			tool: provider?.tool ?? null,
+			capabilities: resolved?.capabilities ?? [],
+			execution: {
+				platform: process.platform,
+				architecture: process.arch,
+				executable: observed?.executable,
+				passes: artifacts,
+			},
 			version,
 			revision: before,
 			scope: {
 				project,
+				packageRoot: request.packageRoot ?? ".",
 				file,
 				profile,
 				coverage: Boolean(coverage),
@@ -305,50 +172,65 @@ async function checkProject(
 	};
 	try {
 		signal.throwIfAborted();
-		before = await revision(root, signal);
-		if (coverage && before?.head) sources = productionFiles(await sourcePaths(root, signal));
-		const tool = await resolveTool(core, root, request);
-		if (!tool) return finish("unavailable", "Missing local tool, configuration or requested script.");
-		observed = await inputs(core, root, tool.bin, file, undefined, check, signal);
-		probe = await execute(root, [tool.bin, "--version"], signal, {}, budget);
+
+		before = await revision(source, signal);
+		const execution = await selectPlan(context, request, providers);
+		resolved = execution;
+		const { provider, tool } = execution;
+		const paths = coverage && before?.head ? await sourcePaths(root, signal) : undefined;
+		if (paths) sources = productionFiles(paths, provider.languages, context.policy, request.packageRoot);
+		const observe = (passes?: Invocation[], inventory?: string[]) =>
+			fingerprint(context, provider, tool, request, passes, signal, inventory);
+		observed = await observe(undefined, paths);
+		probe = await execute(root, [tool.bin, ...(provider.versionArgs ?? ["--version"])], signal, {}, budget);
 		if (signal.aborted) return finish("cancelled");
 		if (probe.incomplete || probe.exitCode !== 0) return finish("error", "Tool version probe failed.");
-		version = probe.stdout.trim().replace(/^Version:\s*/, "");
-		if (!/^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(version)) return finish("invalid-report", "Invalid tool version.");
+		try {
+			version = provider.version(probe);
+		} catch {
+			return finish("invalid-report", "Invalid tool version.");
+		}
 		if (tool.pinned && version !== tool.pinned)
-			return finish("unavailable", "Bun version differs from packageManager.");
-		let passes: Invocation[] = [{ name: check, args: tool.args }];
-		if (profile) {
+			return finish("unavailable", "Tool version differs from project requirements.");
+		async function unchanged() {
+			const after = await projectContext(core, request.packageRoot);
+			if (
+				after.project !== project ||
+				after.root !== root ||
+				JSON.stringify(after.policy) !== JSON.stringify(context.policy)
+			)
+				return false;
+			const current = await selectPlan(after, request, providers);
+			return (
+				current.provider.id === provider.id &&
+				JSON.stringify(current.tool) === JSON.stringify(tool) &&
+				JSON.stringify(before) === JSON.stringify(await revision(source, signal)) &&
+				JSON.stringify(observed) === JSON.stringify(await observe(selection))
+			);
+		}
+		if (!(await unchanged().catch(() => false)))
+			return finish("stale", "Project or tool changed during version discovery.");
+		let passes: Invocation[] = [{ name: provider.id, args: tool.args }];
+		if (profile && provider.profile) {
 			plan = await execute(root, [tool.bin, ...tool.args], signal, {}, budget);
 			if (signal.aborted) return finish("cancelled");
 			if (plan.incomplete || plan.exitCode) return finish("error", "Profile discovery failed.");
 			try {
-				passes = await testPlan(core, root, plan.stdout);
+				passes = await provider.profile.parse(context, plan.stdout);
+				if (!passes.length) throw new Error("Empty profile.");
 			} catch {
 				return finish("invalid-report", "Invalid or out-of-scope test profile.");
 			}
-		}
-		async function unchanged(bin: string) {
-			const after = await qualitySource(core);
-			return (
-				after.project === project &&
-				after.root === root &&
-				JSON.stringify(before) === JSON.stringify(await revision(root, signal)) &&
-				JSON.stringify(observed) === JSON.stringify(await inputs(core, root, bin, file, selection, check, signal))
-			);
-		}
-		if (profile && !(await unchanged(tool.bin).catch(() => false)))
-			return finish("stale", "Inputs changed during profile discovery.");
-		if (profile) {
+			if (!(await unchanged().catch(() => false))) return finish("stale", "Inputs changed during profile discovery.");
 			selection = passes;
-			observed = await inputs(core, root, tool.bin, file, selection, check, signal);
+			observed = await observe(selection);
 		}
 		for (const pass of passes) {
 			if (signal.aborted) return finish("cancelled");
-			runs.push(await invoke(root, tool.bin, pass, check, Boolean(coverage), signal, budget));
+			runs.push(await invoke(root, execution, pass, signal, budget));
 			if (budget.exceeded) return finish("error");
 			if (signal.aborted) return finish("cancelled");
-			if (!(await unchanged(tool.bin).catch(() => false)))
+			if (!(await unchanged().catch(() => false)))
 				return finish("stale", "Project or check inputs changed or could no longer be verified.");
 		}
 		if (signal.aborted) return finish("cancelled");
@@ -357,6 +239,9 @@ async function checkProject(
 		return finish(runs.some((r) => r.result.status === "failed") ? "failed" : "passed");
 	} catch (error) {
 		if (signal.aborted) return finish("cancelled");
+		if (error instanceof Unavailable) return finish("unavailable", error.message);
 		return finish("error", error instanceof Error ? error.message : "Check execution failed.");
 	}
 }
+
+export type QualityResult = Awaited<ReturnType<typeof runQuality>>;

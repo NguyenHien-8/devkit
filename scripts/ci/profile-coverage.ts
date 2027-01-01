@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, realpath, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import policy from "../../devkit/quality.json";
 import { compatibleLines, type LineMap, outsideCheckout } from "../../src/features/code-quality/domain/coverage.ts";
 import { coverageInventory, productionFiles } from "../../src/features/code-quality/domain/inventory.ts";
-import { collectResult } from "../../src/features/code-quality/services/run.ts";
+import { test as bunTest } from "../../src/features/code-quality/providers/javascript.ts";
+import { collectResult } from "../../src/features/code-quality/services/collect.ts";
 import { revision, sourcePaths } from "../../src/features/code-quality/services/scope.ts";
 import { isWithin } from "../../src/shared/path-within.ts";
 import type { TestPass } from "./run-ci-tests.ts";
@@ -44,7 +46,7 @@ async function measure(pass: TestPass, folder: string) {
 		tail = (tail + decoder.decode(bytes, { stream: true })).slice(-65536);
 	}
 	const raw = { stdout: "", stderr: tail + decoder.decode(), exitCode: await child.exited };
-	return collectResult("test", raw, process.cwd(), files, folder, true, { remaining: 64 * 1024 * 1024 });
+	return collectResult(bunTest, raw, process.cwd(), files, folder, true, { remaining: 64 * 1024 * 1024 });
 }
 
 export async function runCoveredTests(profile: string, plan: TestPass[], directory: string) {
@@ -63,7 +65,7 @@ export async function runCoveredTests(profile: string, plan: TestPass[], directo
 	const before = await revision(root, signal);
 	if (!before?.head || before.submodules)
 		throw new Error("Coverage requires a versioned source checkout without submodules.");
-	const inventory = productionFiles(await sourcePaths(root, signal));
+	const inventory = productionFiles(await sourcePaths(root, signal), bunTest.languages, policy);
 	await mkdir(out);
 	const passes = [];
 	const lines: LineMap[] = [];

@@ -9,7 +9,7 @@ description: Use to select or extend DevKit regression coverage for a named cont
 
 1. Trace the diff to affected consumers and [select the impact level](../../../docs/development/rules/verification.md#choose-evidence-by-impact).
 2. Compare existing fixtures and [usable evidence](../../../docs/development/rules/verification.md#builds-and-reuse) with the observable failure each criterion should catch.
-3. Exercise the highest-risk behavior early. Combine overlapping checks and run missing cases in isolation where appropriate. For suite-only failures compare isolation and sequence. For Code Quality changes compare native and CLI results using [filtered reports](../../../docs/development/standards.md#inspect-a-quality-report).
+3. Exercise the highest-risk behavior early. Combine overlapping checks and run missing cases in isolation where appropriate. For suite-only failures compare isolation and sequence. Use `bun src/app/cli.ts quality inspect --json` or `quality plan <capability> --json` when provider choice or scope is uncertain. For Code Quality changes compare native and CLI results using [filtered reports](../../../docs/development/standards.md#inspect-a-quality-report).
 
 For a [checkpointed Task](../../../docs/development/rules/scope.md#task-continuity), use `continuity run` for authorized managed checks. For nonportable checks use `run` inside a [live session](../../../docs/guides/TASK-CONTINUITY.md#keep-a-verification-session-open). Use `--next` to advance on success and `--artifact` for an identified build output. Inspect the result before deciding what remains.
 

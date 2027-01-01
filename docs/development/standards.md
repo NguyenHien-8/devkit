@@ -21,10 +21,16 @@ for records and the [planning model](../../MANIFESTO.md#collaborative-planning) 
 
 ## Code Quality
 
-[Code Quality](../../src/features/code-quality/) owns [execution and tool selection](../../src/features/code-quality/services/run.ts),
-[scope](../../src/features/code-quality/services/scope.ts) and [report validation](../../src/features/code-quality/domain/reports.ts).
-Keep the [CLI](../../src/features/code-quality/cli/quality.ts) thin. Extend checks with a fixed invocation,
-validated native output and regression fixtures for both success and failure.
+Use the [Code Quality service](../../src/features/code-quality/services/application.ts)
+for inspection, plans, execution and checkpoint input comparison. To add a tool,
+implement the [provider contract](../../src/features/code-quality/domain/provider.ts),
+register it in the [built-in list](../../src/features/code-quality/services/selection.ts)
+and exercise [isolated fixtures](../../tests/integration/quality-providers.test.ts).
+Declare requirements, capabilities and languages, fixed arguments, any co-produced
+capabilities, version checks, inputs, limitations and native parsing. Discovery is
+passive. Keep authority, supervision and evidence validation in the shared services.
+Reuse [report collection](../../src/features/code-quality/services/collect.ts) for
+JUnit and LCOV. Never supply project-defined command strings to the registry.
 See the [execution and evidence contract](../guides/CLI-INSTRUCTIONS.md#code-quality).
 For DevKit itself, substitute `bun src/app/cli.ts` for `devkit` in those examples.
 [Repository profiles](../../package.json) use the [CI runner](../../scripts/ci/run-ci-tests.ts)
