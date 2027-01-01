@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdtemp, open, readdir, rename, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { chmod, mkdtemp, open, readdir, rename, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Core } from "../../src/app/devkit.ts";
@@ -222,6 +223,100 @@ describe("atomic task creation", () => {
 			},
 		);
 	}
+	// A non-executable image section gives the same last-link ACCESS_DENIED
+	// as the System reader, even with FILE_SHARE_DELETE. Only map a private copy.
+	for (const scenario of ["publish", "no-retry", "checkout", "read-only", "substitute"]) {
+		it.skipIf(process.platform !== "win32")(
+			`handles Windows last-link denial during record replacement (${scenario})`,
+			async () => {
+				const destination = join(testDir, "held.md");
+				const temp = join(testDir, "pending.tmp");
+				const original = await Bun.file(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "where.exe")).bytes();
+				await Bun.write(destination, original);
+				await Bun.write(temp, "updated");
+				const { dlopen } = await import("bun:ffi");
+				const kernel = dlopen("kernel32.dll", {
+					CreateFileW: { args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"], returns: "u64" },
+					CreateFileMappingW: { args: ["u64", "ptr", "u32", "u32", "u32", "ptr"], returns: "u64" },
+					CloseHandle: { args: ["u64"], returns: "i32" },
+				});
+				const { CreateFileW, CreateFileMappingW, CloseHandle } = kernel.symbols;
+				const reader = await open(destination, "r");
+				let section = 0n;
+				let timer: ReturnType<typeof setInterval> | undefined;
+				try {
+					const handle = CreateFileW(Buffer.from(`${destination}\0`, "utf16le"), 0x80000000, 7, null, 3, 0, null);
+					if (handle === 0xffffffffffffffffn) throw new Error("Failed to open fixture");
+					try {
+						// SEC_IMAGE_NO_EXECUTE | PAGE_READONLY
+						section = BigInt(CreateFileMappingW(handle, null, 0x11000002, 0, 0, null));
+					} finally {
+						CloseHandle(handle);
+					}
+					if (!section) throw new Error("Failed to hold image section");
+					let substitute: string | undefined;
+					const release = () => {
+						if (section) CloseHandle(section);
+						section = 0n;
+					};
+					const save = replaceRecordFile(
+						temp,
+						destination,
+						async () => {
+							if ((await reader.stat()).nlink !== 2) return;
+							if (scenario === "publish") {
+								// Keep the blocking section open until the new file is in place.
+								const observed = setInterval(() => {
+									if (existsSync(temp)) return;
+									clearInterval(observed);
+									release();
+								}, 5);
+								timer = observed;
+								return;
+							}
+							release();
+							if (scenario === "no-retry") return;
+							if (scenario === "checkout") throw new Error("Checkout replaced");
+							if (scenario === "read-only") {
+								await chmod(destination, 0o444);
+								return;
+							}
+							const pin = (await readdir(testDir)).find((name) => name.startsWith(".devkit-"));
+							if (!pin) throw new Error("Missing pin");
+							substitute = join(testDir, pin);
+							await unlink(substitute);
+							await Bun.write(substitute, "external content");
+						},
+						scenario !== "no-retry",
+					);
+					if (scenario === "publish" || scenario === "no-retry") {
+						await save;
+						expect(await Bun.file(destination).text()).toBe("updated");
+						expect(await Bun.file(temp).exists()).toBe(false);
+					} else {
+						await expect(save).rejects.toThrow(scenario === "checkout" ? "Checkout replaced" : "EPERM");
+						expect(await Bun.file(destination).bytes()).toEqual(original);
+						expect((await reader.stat()).nlink).toBe(1);
+						if (scenario === "read-only") expect((await reader.stat()).mode & 0o200).toBe(0);
+						expect(await Bun.file(temp).text()).toBe("updated");
+					}
+					expect(section).toBe(0n);
+					expect(await reader.readFile()).toEqual(Buffer.from(original));
+					if (substitute) expect(await Bun.file(substitute).text()).toBe("external content");
+					expect((await readdir(testDir)).filter((file) => file.startsWith(".devkit-"))).toEqual(
+						substitute ? [basename(substitute)] : [],
+					);
+				} finally {
+					if (timer) clearInterval(timer);
+					if (section) CloseHandle(section);
+					kernel.close();
+					await reader.close();
+					if (scenario === "read-only") await chmod(destination, 0o666);
+				}
+			},
+		);
+	}
+
 	it.skipIf(process.platform !== "win32")("handles Windows sharing contention on the temporary file", async () => {
 		const temp = join(testDir, "new.tmp");
 		const destination = join(testDir, "original.md");

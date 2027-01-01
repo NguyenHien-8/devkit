@@ -153,6 +153,15 @@ appropriate lock. The content store subscribes to local record writes and
 watches directories for external changes. It releases subscriptions on disposal.
 For external bindings and group ownership, see [scope and transport](standards.md#scope-and-transport).
 
+On Windows, if a reader blocks removal of the last name, a save may briefly
+keep the old file under a second, randomly named `.devkit-<uuid>.tmp` link
+beside the record. The Markdown name stays in place until the atomic rename.
+Cleanup uses only the remaining retry budget. If a warning names a leftover
+link, stop writers, close readers and inspect both files before retrying.
+Preserve any unique data and verify ownership before removing only the
+reported temporary link. Never remove the Markdown file or bulk-delete
+temporary files. External storage rejects unresolved hard links.
+
 ## Architecture engine
 
 The root Bun workspace includes `@devkit/architecture` and `@devkit/work-source`. The scanner SDK retains the `@groma/scanner` contract. The OKF 0.3 records retain their `groma` metadata. Use `bun src/app/cli.ts architecture view --plain` to inspect the map. The full CI profile runs the application and engine tests with `bun scripts/ci/run-ci-tests.ts --isolate --timeout=10000`.
