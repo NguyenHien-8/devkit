@@ -1,6 +1,13 @@
 ## Local Development
 
-> **Runtime requirements:** CI, release builds and Nix use Bun 1.5.0 and Node.js 26.13.1.
+> **Development tools:** Bun 1.5.0, Node.js 26.15.1 LTS and TypeScript 7.1.2.
+
+Use [`.node-version`](../../.node-version) for the local Node runtime. CI,
+Pages, release scripts and Nix read the same pin. The hosted runner prepares
+TLS trust before checkout using its own Node installation. The Core, Engine
+and scanner workspaces use the same TypeScript compiler. Angular, JavaScript,
+React and Vue scanners keep TypeScript 6.0.3 as a runtime dependency for the
+JavaScript compiler API that TypeScript 7 no longer exports.
 
 Run these commands to bootstrap the project:
 
@@ -320,7 +327,7 @@ bun2nix's patch helper, using the same patch files as Bun installation.
 Regenerate `bun.nix` whenever `bun.lock` changes:
 
 ```bash
-SSL_CERT_FILE=/path/to/incident-filtered-ca-bundle.pem bun run update-nix
+SSL_CERT_FILE=/path/to/incident-filtered-ca-bundle.pem bun run update-nix:ci
 ```
 
 The command requires patched Node 26.12.1 or later and a readable, nonempty
@@ -352,7 +359,7 @@ unified x64 runtime. It requires SSE4.2 and selects CPU-specific paths at
 runtime. Dependency installation, the non-compile bundle build, the development
 shell, and the installed application all use that runtime. Project format and
 lint commands use the Biome version pinned in `bun.lock` rather than a second
-Nix-provided version. The development shell uses official Node.js 26.13.1
+Nix-provided version. The development shell uses official Node.js LTS
 archives with published SHA-256 digests and npm 12.2.3 from its integrity-pinned
 registry archive. On Linux, `patchelf --no-sort` preserves the Node binary's header
 order. The pinned Nixpkgs provides Brotli 1.2.1, which includes the decoder fix for

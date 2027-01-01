@@ -65,7 +65,41 @@
               };
             };
           });
-          nodeRuntime = pkgs.nodejs_26;
+          # Use the same LTS patch as setup-node, independently of the Nixpkgs release cycle.
+          nodeVersion = pkgs.lib.trim (builtins.readFile ./.node-version);
+          nodeTarget = {
+            x86_64-linux = "linux-x64";
+            aarch64-linux = "linux-arm64";
+            aarch64-darwin = "darwin-arm64";
+          }.${system};
+          nodeArchive = pkgs.fetchurl {
+            url = "https://nodejs.org/dist/v${nodeVersion}/node-v${nodeVersion}-${nodeTarget}.tar.xz";
+            sha256 = {
+              linux-x64 = "382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae";
+              linux-arm64 = "47740c479c839dec174bfffccda8207540211c4d33031759fa168472f2fa6420";
+              darwin-arm64 = "6c0bb15defe2f5ce840456c1fbb47a9e53a5783ae6a6da0014b73bb81f0d2d20";
+            }.${nodeTarget};
+          };
+          # The bundled npm 11 cannot run the repository's strict Nix lock update.
+          npmArchive = pkgs.fetchurl {
+            url = "https://registry.npmjs.org/npm/-/npm-12.2.3.tgz";
+            hash = "sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q==";
+          };
+          nodeRuntime = pkgs.runCommand "nodejs-${nodeVersion}" {
+            nativeBuildInputs = pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.patchelf;
+          } ''
+            mkdir -p "$out/lib/node_modules/npm"
+            tar -xJf ${nodeArchive} --strip-components=1 --exclude='*/lib/node_modules/npm' -C "$out"
+            tar -xzf ${npmArchive} --strip-components=1 -C "$out/lib/node_modules/npm"
+            ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+              patchelf --no-sort --set-interpreter "${pkgs.stdenv.cc.bintools.dynamicLinker}" \
+                --set-rpath "${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ]}" "$out/bin/node"
+            ''}
+            export PATH="$out/bin:$PATH"
+            patchShebangs "$out/lib/node_modules/npm/bin"
+            test "$(node --version)" = "v${nodeVersion}"
+            test "$(npm --version)" = "12.2.3"
+          '';
           trustedCA = pkgs.runCommand "devkit-trusted-ca" {
             nativeBuildInputs = [ nodeRuntime ];
           } ''

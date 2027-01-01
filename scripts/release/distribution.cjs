@@ -55,6 +55,7 @@ function inputs() {
 		".github/actions/qualify-scanners/action.yml",
 		"bun.lock",
 		"bun.nix",
+		".node-version",
 		"flake.nix",
 		"scripts/nix/relink.nix",
 		"flake.lock",

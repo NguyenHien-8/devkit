@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
-const { existsSync } = require("node:fs");
+const { existsSync, readFileSync } = require("node:fs");
 const { relative, resolve, sep } = require("node:path");
 const { test } = require("node:test");
 
@@ -19,6 +19,15 @@ function owner(file) {
 		return ".";
 	return file.startsWith(`${engine}/`) ? engine : ".";
 }
+
+test("all type-checking projects install the root TypeScript compiler version", () => {
+	const manifest = (file) => JSON.parse(readFileSync(resolve(root, file, "package.json"), "utf8"));
+	const version = manifest(".").devDependencies.typescript;
+	for (const project of [".", engine, scanners]) {
+		assert.equal(manifest(project).devDependencies.typescript, version, project);
+		assert.equal(manifest(`${project}/node_modules/typescript`).version, version, project);
+	}
+});
 
 test("strict TypeScript projects own each authored file exactly once and omit scanner input fixtures", () => {
 	const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {

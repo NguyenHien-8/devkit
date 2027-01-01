@@ -61,6 +61,7 @@ test("missing upstream texts, changed dependencies and conflicting product licen
 	const stage = () => distribute("stage", temp, sha);
 	for (const [path, value, pattern] of [
 		["bun.lock", "changed", /inventory changed/],
+		[".node-version", "changed", /inventory changed/],
 		["flake.nix", "changed", /inventory changed/],
 		["scripts/ci/install-scanner-swift.ps1", "changed", /inventory changed/],
 		["engines/groma/package.json", '{"license":"MIT"}', /Unexpected DevKit license/],

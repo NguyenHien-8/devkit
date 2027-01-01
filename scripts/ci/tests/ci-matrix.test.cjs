@@ -9,6 +9,22 @@ function workflow(file) {
 	return yaml.load(readFileSync(path.join(__dirname, "../../../.github/workflows", file), "utf8"));
 }
 
+it("selects the checkout's Node version before running project scripts in every workflow", () => {
+	const pin = ".node-version";
+	assert.match(readFileSync(path.join(__dirname, "../../..", pin), "utf8").trim(), /^\d+\.\d+\.\d+$/);
+	for (const file of ["ci.yml", "architecture.yml", "release.yml"]) {
+		for (const [job, { steps }] of Object.entries(workflow(file).jobs)) {
+			const checkout = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+			if (checkout === -1) continue;
+			const setup = steps.findIndex((step) => step.uses?.startsWith("actions/setup-node@"));
+			const script = steps.findIndex((step, index) => index > checkout && /\bnode\s+scripts\//.test(step.run));
+			assert.ok(setup > checkout && (script === -1 || setup < script), `${file} / ${job}`);
+			assert.equal(steps[setup].with["node-version-file"], pin);
+			assert.equal(steps[setup].with["node-version"], undefined);
+		}
+	}
+});
+
 it("queues main and PR publications together without cancelling pending Pages updates", () => {
 	const architecture = workflow("architecture.yml");
 	// Check every queue in the file covered by the actionlint exception, including YAML aliases.

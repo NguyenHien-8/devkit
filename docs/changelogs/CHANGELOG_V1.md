@@ -37,6 +37,8 @@
 
 ### Changed
 
+- Align [development and CI tools](../development/DEVELOPMENT.md#local-development) on TypeScript 7.1.2 and Node.js 26.15.1 LTS. Bun stays at 1.5.0.
+
 - Keep compilation, local exports and runtime independent of [third-party notices](../../.github/license/README.md). Verify notices and revision-specific source instructions separately for release downloads, Pages, Nix and scanner tarballs. Architecture Info lists dependency names, links and versions. Board export appends a new section when README markers are absent.
 
 - Check authored engine and scanner sources alongside Core and tooling. `bun run test` now follows the full Bun profile. Use `bun run test:focused` for filters and [install the isolated scanner dependencies](../development/DEVELOPMENT.md#local-development) before type checking. [Coverage reports](../development/QUALITY.md) distinguish unmeasured sources and preserve native JUnit and LCOV alongside revision-bound line results.
