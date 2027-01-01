@@ -91,3 +91,22 @@ inputs, completion and before/after revisions. Plugin paths can refer to
 temporary builds or parent packages. These reports remain unverified and
 separate from the root aggregate. Filtered native cases and release jobs keep
 their original reporting. CI artifacts do not grant CLI evidence reuse.
+
+## Codecov on GitHub Actions
+
+After the test matrix succeeds, pushes to `main` and same-repository pull
+requests publish one [Codecov report](https://app.codecov.io/gh/NguyenHien-8/devkit).
+The [CI workflow](../../.github/workflows/ci.yml) downloads the current run's
+`coverage-full-<sha>` artifact. It checks the clean test revision (the merge
+commit for pull requests), all three passes and the aggregate SHA-256 before
+uploading only the root `lcov.info`. It never reruns tests for Codecov.
+The Actions summary lists unmeasured and unsupported files outside the percentage.
+Raw scanner and individual pass reports stay in Actions.
+
+Enable the repository in the Codecov GitHub App for status checks and PR comments.
+Only the upload job requests GitHub OIDC. No repository upload secret is needed.
+Fork and Dependabot pull requests retain local artifacts without this job.
+[Project and patch statuses](../../codecov.yml) are informational. Invalid
+artifacts fail validation. A service upload error produces a warning and leaves
+the artifact available for diagnosis. Compare the job summary and Codecov for
+the same revision before interpreting a change in measured lines.

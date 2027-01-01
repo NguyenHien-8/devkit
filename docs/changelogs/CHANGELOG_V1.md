@@ -6,6 +6,8 @@
 
 ### Added
 
+- Publish verified [Bun line coverage](../development/QUALITY.md#codecov-on-github-actions) to Codecov from existing CI results. View project and patch coverage alongside the Actions inventory of unmeasured sources.
+
 - Store external records, maps and private Task checkpoints under each owner. Move complete subtrees with membership changes and [upgrade flat workspaces](../guides/EXTERNAL-STORAGE.md#upgrade-a-flat-workspace) with a verified preview and interruption recovery.
 
 - Save private [Task Continuity checkpoints](../guides/TASK-CONTINUITY.md) and resume work across sessions. Inspect drift, interrupted checks and remaining actions without changing Task records or Git.
