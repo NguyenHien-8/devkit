@@ -20,7 +20,8 @@ and grant no implementation authority. Other projects can choose their own workf
    Let DevKit allocate the ID.
 2. Consult `bun src/app/cli.ts agent-instructions` when command guidance is needed. Claim with
    `bun src/app/cli.ts task edit <id> -a '@your-name' -s "In Progress"`. Plan non-trivial
-   work and record progress. Use native task commands throughout. Review unresolved consequential
+   work and record progress. Apply [Task continuity](docs/development/rules/scope.md#task-continuity)
+   at claim time for work at risk of interruption. Use native task commands throughout. Review unresolved consequential
    decisions, scope changes and explicitly required checkpoints. Do not repeat an existing approval.
 3. Follow the [verification and review rules](docs/development/rules/verification.md).
    Record progress with `bun src/app/cli.ts task edit <id> --append-notes "Evidence"`. Check only proven

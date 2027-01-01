@@ -12,7 +12,7 @@
 
 - Store external records, maps and private Task checkpoints under each owner. Move complete subtrees with membership changes and [upgrade flat workspaces](../guides/EXTERNAL-STORAGE.md#upgrade-a-flat-workspace) with a verified preview and interruption recovery.
 
-- Save private [Task Continuity checkpoints](../guides/TASK-CONTINUITY.md) and resume work across sessions. Inspect drift, interrupted checks and remaining actions without changing Task records or Git.
+- Save private [Task Continuity checkpoints](../guides/TASK-CONTINUITY.md) when claiming work. Find active Tasks missing checkpoints, advance the next action on successful checks, detect changed build outputs and revalidate eligible test profiles across sessions.
 
 - Run [local Code Quality checks](../guides/CLI-INSTRUCTIONS.md#code-quality) with explicit permission. Inspect Biome, project type checks and Bun tests as revision-scoped JSON, with optional LCOV. Run repository-defined test profiles with per-pass coverage, JUnit validation, a shared deadline and an output limit. GitHub Actions metadata is accepted in Bun reports. Invalid reports retain execution diagnostics. Hidden Git changes, unverified submodules and incomplete input evidence block reuse.
 

@@ -11,9 +11,10 @@ import {
 	type State,
 } from "../domain/checkpoint.ts";
 import { type Context, context } from "./context.ts";
-import { assess, gitState, measure, references, relatedState } from "./evidence.ts";
+import { assess, gitState, measure, reconcileBuildOutput, references, relatedState } from "./evidence.ts";
 
 export const actions = [
+	"start",
 	"save",
 	"status",
 	"verify",
@@ -30,6 +31,7 @@ export const actions = [
 type Action = (typeof actions)[number];
 export type Options = Partial<Progress> & {
 	agent: string;
+	taskCreated?: string;
 	store?: string;
 	session?: string;
 	expected?: string;
@@ -53,6 +55,8 @@ export type Options = Partial<Progress> & {
 	name?: string;
 	file?: string;
 	profile?: string;
+	artifact?: string;
+	revalidateProfile?: boolean;
 	timeoutMs?: number;
 };
 
@@ -130,6 +134,7 @@ async function inspect(c: Context, state: State, related?: string[], signal?: Ab
 async function save(c: Context, id: string, old: State | undefined, o: Options, signal?: AbortSignal) {
 	const observation = old ? await inspect(c, old, o.related, signal) : undefined;
 	const live = observation?.live ?? (await c.current(id));
+	if (o.taskCreated !== undefined && live.task.createdDate !== o.taskCreated) throw new Error("Task identity changed.");
 	if (observation?.drift.length && !o.acceptDrift)
 		throw new Error("Inspect changes with resume before save --accept-drift.");
 	if (observation?.unfinished && (!o.confirmStopped || observation.running))
@@ -193,6 +198,7 @@ async function run(
 	o: Options,
 	signal: AbortSignal,
 	live: Awaited<ReturnType<Context["current"]>>,
+	results: Awaited<ReturnType<typeof assess>>["results"],
 ) {
 	const check = o.check;
 	if (!o.allowExecution || !check || !["test", "biome", "types", "build"].includes(check) || !c.source)
@@ -202,20 +208,35 @@ async function run(
 	if ((check !== "test" && (o.profile || o.file)) || (o.profile && o.file))
 		throw new Error("Only test accepts one file or profile.");
 	const name = label(o.name ?? check);
+	const next = o.next === undefined ? undefined : brief(o.next);
+	if (o.artifact !== undefined && check !== "build") throw new Error("Only build accepts --artifact.");
 	if (["test", "biome", "types", "build"].includes(name) && name !== check) throw new Error("Reserved check name.");
 	const request: Measurement = {
 		name,
 		check,
 		file: o.file === undefined ? undefined : referencePath(o.file),
 		profile: o.profile === undefined ? undefined : label(o.profile),
+		artifact: o.artifact === undefined ? undefined : referencePath(o.artifact),
 		status: "running",
 		portable: false,
 		verified: false,
 	};
 	const existing = state.checks.find((item) => item.name === name);
 	if (existing && existing.check !== check) throw new Error("Use a new name for a different check kind.");
-	const replacing = existing && (existing.file !== request.file || existing.profile !== request.profile);
+	const replacing =
+		existing &&
+		(existing.file !== request.file || existing.profile !== request.profile || existing.artifact !== request.artifact);
 	if (replacing && !o.scopeChange) throw new Error("Use a new name or explain replacement with --scope-change.");
+	if (
+		o.revalidateProfile &&
+		(!request.profile ||
+			replacing ||
+			!existing ||
+			state.git?.dirty ||
+			!state.git?.head ||
+			!results.some((item) => item.name === name && item.canRevalidateProfile))
+	)
+		throw new Error("No reusable evidence for this exact profile. Run the affected tests.");
 	if (!replacing && o.scopeChange !== undefined) throw new Error("Choose an existing selection to replace.");
 	return exclusive(c, state.task, async (lost) => {
 		const others = state.checks.filter((item) => item.name !== name);
@@ -228,24 +249,48 @@ async function run(
 		const before = await c.publish(begin);
 		await c.check();
 		assertActiveLocksHeld();
-		const result = await measure(c.core, request, timeout, AbortSignal.any([signal, lost]), live.task, state.git);
+		const result = await measure(
+			c.core,
+			request,
+			timeout,
+			AbortSignal.any([signal, lost]),
+			live.task,
+			state.git,
+			o.revalidateProfile ? existing : undefined,
+		);
 		assertActiveLocksHeld();
 		const after = await inspect(c, begin, o.related, lost);
-		if (after.drift.length) {
+		const publishedOutput =
+			after.drift.length === 1 &&
+			after.drift[0] === "git" &&
+			result.artifact &&
+			(await reconcileBuildOutput(c.core, live.task, result, begin.git, after.git, lost).catch(() => false));
+		if (after.drift.length && !publishedOutput) {
 			result.status = "stale";
 			result.verified = false;
 			result.portable = false;
 		}
 		const end = {
 			...begin,
+			git: publishedOutput ? after.git : begin.git,
 			at: new Date().toISOString(),
 			parent: before,
 			checks: [...others, result],
 		};
 		if (signal.aborted) Object.assign(result, { status: "cancelled", portable: false, verified: false });
+		if (next && result.status === "passed" && (result.verified || check === "build")) {
+			end.progress = { ...end.progress, next };
+		}
 		assertActiveLocksHeld();
 		const id = await c.publish(end, false, after.live.revision);
-		return { id, before, task: state.task, result, outcome: result.status };
+		return {
+			id,
+			before,
+			task: state.task,
+			result,
+			outcome: result.status,
+			revalidated: o.revalidateProfile && result.status === "passed",
+		};
 	});
 }
 export async function continuity(
@@ -310,15 +355,48 @@ async function perform(
 	if (action === "discover")
 		return { items: await c.discover(o.session), binding: o.session ? c.disk.bound(o.session) : undefined };
 	if (action === "bootstrap") {
-		const eligible = (await c.discover(o.session)).filter((item) => !item.closed);
+		const eligible = (await c.discover(o.session)).filter((item) => item.state !== "closed");
 		if (eligible.length !== 1 || eligible[0]?.damaged || !eligible[0])
 			throw new Error("No unique active checkpoint. Discover and select an exact Task.");
+		if (eligible[0].state === "reopened") throw new Error("Task reopened. Inspect the sealed checkpoint with resume.");
+		if (eligible[0].state === "uncheckpointed")
+			throw new Error(
+				`No checkpoint for ${eligible[0].task}. Check continuity storage and Task notes before continuity start.`,
+			);
 		task = eligible[0].task;
 	}
 	if (!task) throw new Error("Supply the exact Task ID.");
 	if (o.recoverPrevious && action !== "save" && action !== "resume")
 		throw new Error("Use previous recovery with resume or save.");
 	const snapshot = c.disk.load(task, o.recoverPrevious);
+	if (action === "start") {
+		if (snapshot?.state.closed) throw new Error("Checkpoint closed.");
+		if (snapshot && o.taskCreated !== undefined && snapshot.state.created !== o.taskCreated)
+			throw new Error("Task identity changed.");
+		// A retried start must never replace an existing plan, acknowledge drift or steal a running check.
+		const initial =
+			snapshot ??
+			(await save(
+				c,
+				task,
+				undefined,
+				{
+					agent: c.agent,
+					taskCreated: o.taskCreated,
+					related: o.related,
+					objective: o.objective ?? `Complete ${task} acceptance criteria`,
+					scope: o.scope ?? `Only authorized work on ${task}`,
+					next: o.next ?? "Inspect Task plan, notes and working changes before continuing",
+					pending: "Review outstanding Task requirements",
+				},
+				signal,
+			));
+		const current = c.disk.load(task);
+		if (!current || current.id !== initial.id) throw new Error("Checkpoint changed. Resume before proceeding.");
+		const live = await c.current(task);
+		if (live.task.createdDate !== current.state.created) throw new Error("Task identity changed.");
+		return { task, id: current.id, created: !snapshot, progress: current.state.progress };
+	}
 	const previous = snapshot?.state;
 	const folder = c.disk.folder;
 	const last = observations.get(session);
@@ -348,7 +426,10 @@ async function perform(
 		advance(saved.id);
 		return saved;
 	}
-	if (!snapshot || !previous) throw new Error("No checkpoint in this scope.");
+	if (!snapshot || !previous)
+		throw new Error(
+			"No checkpoint in this scope. Check project, agent and continuity storage. Inspect Task notes and working changes before continuity start.",
+		);
 	const { live, git, drift, results, unresolved, unfinished, running, ready } = await inspect(
 		c,
 		previous,
@@ -368,8 +449,18 @@ async function perform(
 	};
 	if (o.handoff !== undefined && (o.handoff !== hash(handoff) || drift.length || o.recoverPrevious))
 		throw new Error("Handoff does not match the current local checkpoint.");
-	if (read)
+	if (read) {
+		const operation = unfinished ? (o.recoverPrevious ? "historical" : running ? "running" : "interrupted") : undefined;
+		function recovery() {
+			if (o.recoverPrevious) return "historical";
+			if (previous?.closed) return live.done ? "closed" : "reopened";
+			if (operation) return operation;
+			if (drift.length) return "drift";
+			if (results.some((item) => item.status === "stale")) return "stale";
+			return ready && !rerun.length ? "ready" : "checks-pending";
+		}
 		return {
+			recovery: recovery(),
 			id: snapshot.id,
 			task,
 			status: live.task.status,
@@ -386,7 +477,7 @@ async function perform(
 			drift,
 			results,
 			unresolved,
-			operation: unfinished ? (o.recoverPrevious ? "historical" : running ? "running" : "interrupted") : undefined,
+			operation,
 			review: previous.review,
 			scopeChange: previous.scopeChange,
 			required: previous.required,
@@ -395,6 +486,7 @@ async function perform(
 			verified:
 				ready && !o.recoverPrevious && results.length > 0 && results.every((item) => item.status === "reusable"),
 		};
+	}
 	if (c.disk.load(task)?.id !== snapshot.id) throw new Error("Checkpoint changed.");
 	if (action === "bind") {
 		if (drift.includes("owner")) throw new Error("Reconcile owner changes before binding.");
@@ -405,7 +497,7 @@ async function perform(
 	if (drift.length || unfinished) throw new Error("Reconcile drift or unfinished work with resume and save.");
 	const state = { ...previous, parent: snapshot.id, at: new Date().toISOString() };
 	if (action === "run") {
-		const completed = await run(c, state, o, signal, live);
+		const completed = await run(c, state, o, signal, live, results);
 		const { name, status, verified, check } = completed.result;
 		observed.delete(name);
 		if (status === "passed" && (verified || check === "build")) observed.add(name);

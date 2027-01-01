@@ -11,7 +11,7 @@ import type { Core } from "../../../app/devkit.ts";
 import { taskAcceptanceCriteria, taskDefinitionOfDone } from "../../../infrastructure/markdown/task-body.ts";
 import { assertActiveDataRoot } from "../../../infrastructure/storage/find-devkit-root.ts";
 import { pinOwner, registry, scopeIdentity, withScopeLocks } from "../../../infrastructure/storage/scope-registry.ts";
-import { isTerminalStatus } from "../../../shared/terminal-status.ts";
+import { isInitialStatus, isTerminalStatus } from "../../../shared/terminal-status.ts";
 import { taskRevision } from "../../tasks/domain/task-fields.ts";
 import { isValidTaskId } from "../../tasks/domain/task-id.ts";
 import { hash, label, type State } from "../domain/checkpoint.ts";
@@ -125,16 +125,32 @@ export async function context(core: Core, agent: string, store?: string) {
 		const key = session ? disk.bound(label(session)) : undefined;
 		if (session && !key) throw new Error("No binding for this session.");
 		const items = [];
+		const config = await core.fs.loadConfig({ useCache: false });
+		if (!config) throw new Error("Missing project configuration.");
 		const index = await core.loadWorkingCopyTaskIndex();
 		for (const task of index.getTasks(false)) {
 			if (index.resolveForMutation(task.id).status !== "found") continue;
 			if (key && disk.taskKey(task.id) !== key) continue;
+			const active = !isInitialStatus(task.status, config.statuses) && !isTerminalStatus(task.status, config.statuses);
 			try {
 				const last = disk.load(task.id);
-				if (last && last.state.created === task.createdDate)
-					items.push({ task: task.id, id: last.id, at: last.state.at, closed: last.state.closed });
+				if (last && last.state.created !== task.createdDate) {
+					items.push({ task: task.id, state: "identity-mismatch", damaged: true });
+				} else if (active && last?.state.closed) {
+					items.push({ task: task.id, state: "reopened", id: last.id, closed: true });
+				} else if (last) {
+					items.push({
+						task: task.id,
+						id: last.id,
+						at: last.state.at,
+						closed: last.state.closed,
+						state: last.state.closed ? "closed" : "open",
+					});
+				} else if (active) {
+					items.push({ task: task.id, state: "uncheckpointed" });
+				}
 			} catch {
-				items.push({ task: task.id, damaged: true });
+				items.push({ task: task.id, state: "damaged", damaged: true });
 			}
 		}
 		await check();

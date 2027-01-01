@@ -55,6 +55,74 @@ beforeEach(async () => {
 });
 afterEach(() => safeCleanup(base));
 
+it("discovers missing checkpoints and starts once without copying Task content", async () => {
+	await core.updateTaskFromInput(task, { status: "In Progress" }, false);
+	expect(await call("discover")).toMatchObject({ items: [{ task, state: "uncheckpointed" }] });
+	await expect(call("bootstrap")).rejects.toThrow("start");
+	await expect(call("resume")).rejects.toThrow("storage");
+	expect(await readdir(base)).not.toContain("checkpoints");
+	const started = await cli("start", task, "--next", "Check fixtures");
+	expect(started.exitCode).toBe(0);
+	const first = started.json();
+	expect(first).toMatchObject({ task, created: true, progress: { next: "Check fixtures" } });
+	const before = await readdir(store, { recursive: true });
+	const again = await cli("start", task, "--next", "Overwrite");
+	expect(again.json()).toMatchObject({ id: first.id, created: false, progress: { next: "Check fixtures" } });
+	expect(again.stdout.toString()).not.toContain("Private title");
+	expect(await readdir(store, { recursive: true })).toEqual(before);
+	const other = (await core.createTaskFromInput({ title: "Other", status: "In Progress" }, false)).task.id;
+	await expect(call("bootstrap")).rejects.toThrow("unique");
+	expect(await call("resume")).toMatchObject({ task, id: first.id });
+	expect(await call("discover", { agent: "other" })).toMatchObject({
+		items: expect.arrayContaining([
+			{ task: other, state: "uncheckpointed" },
+			{ task, state: "uncheckpointed" },
+		]),
+	});
+});
+
+const claimCli = (...args: string[]) =>
+	$`bun ${getTestCliPath()} ${args}`
+		.cwd(root)
+		.env({ ...process.env, HOME: base, USERPROFILE: base })
+		.quiet()
+		.nothrow();
+it("leaves invalid checkpoint claims unchanged", async () => {
+	const original = await core.fs.loadTask(task);
+	expect((await claimCli("task", "edit", task, "-s", "Done", "--checkpoint", "codex")).exitCode).toBe(1);
+	expect((await claimCli("task", "edit", task, "-s", "In Progress", "--checkpoint", "../x")).exitCode).toBe(1);
+	expect(await core.fs.loadTask(task)).toEqual(original);
+});
+
+it("checkpoints an explicit agent claim across CLI processes", async () => {
+	const claim = ["-s", "In Progress", "--checkpoint", "codex"];
+	const edited = await claimCli("task", "edit", task, ...claim);
+	expect(edited.exitCode).toBe(0);
+	const resumed = await claimCli("continuity", "bootstrap", "--agent", "codex", "--json");
+	expect(resumed.json()).toMatchObject({ task, recovery: "ready" });
+	expect(edited.stdout.toString()).toContain(resumed.json().id);
+	const created = await claimCli("task", "create", "New work", ...claim);
+	expect(created.exitCode).toBe(0);
+	expect((await claimCli("continuity", "discover", "--agent", "codex", "--json")).json().items).toHaveLength(2);
+});
+
+it("keeps sealed history visible when a Task reopens and prevents accidental claims", async () => {
+	await core.updateTaskFromInput(task, { status: "Done", checkAcceptanceCriteria: [1] }, false);
+	const scope = { ...options(), store: join(base, ".devkit-continuity") };
+	const first = await continuity(core, "save", task, { ...scope, ...initial });
+	if (!("id" in first) || typeof first.id !== "string") throw new Error("Missing checkpoint");
+	const review = await continuity(core, "review", task, { ...scope, expected: first.id, review: "Done" });
+	if (!("id" in review) || typeof review.id !== "string") throw new Error("Missing review");
+	await continuity(core, "close", task, { ...scope, expected: review.id, confirmAcceptance: true });
+	const claim = await claimCli("task", "edit", task, "-s", "In Progress", "--checkpoint", "codex");
+	expect(claim.exitCode).toBe(1);
+	expect(claim.stderr.toString()).toContain("Checkpoint closed");
+	expect((await core.fs.loadTask(task))?.status).toBe("Done");
+	await core.updateTaskFromInput(task, { status: "In Progress" }, false);
+	expect(await continuity(core, "discover", undefined, scope)).toMatchObject({ items: [{ task, state: "reopened" }] });
+	await expect(continuity(core, "bootstrap", undefined, scope)).rejects.toThrow("reopened");
+});
+
 it("hands off through CLI bootstrap across processes without copying records or writing on resume", async () => {
 	const result = await cli(
 		"save",
@@ -498,6 +566,40 @@ it("retires missing pins and optional checks explicitly without discarding requi
 	expect(await call("resume")).toMatchObject({ ready: true, unresolved: [], results: [{ file: "new.test.ts" }] });
 });
 
+it("revalidates a portable profile in a fresh CLI without replaying tests and rejects a changed plan", async () => {
+	const marker = join(base, "runs");
+	const plan = join(base, "selection");
+	const file = "one.test.ts";
+	await writeFile(
+		join(root, file),
+		`import {appendFileSync} from "node:fs"; appendFileSync(${JSON.stringify(marker)},"x");` + passingTest,
+	);
+	await writeFile(join(root, "two.test.ts"), passingTest);
+	await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { "quality:plan:tiny": "bun plan.ts" } }));
+	await writeFile(
+		join(root, "plan.ts"),
+		`console.log(JSON.stringify([{name:"unit", files:[await Bun.file(${JSON.stringify(plan)}).text()]}]))`,
+	);
+	await writeFile(plan, file);
+	await commitFixture();
+	const id = await save({ require: ["test"] });
+	const run = (expected: string, ...args: string[]) =>
+		$`bun ${getTestCliPath()} continuity run ${task} --agent codex --store ${store} --json --check test --profile tiny --expected ${expected} --allow-execution ${args}`
+			.cwd(root)
+			.env({ ...process.env, DEVKIT_TEST_CLI_BUNDLE: undefined })
+			.quiet()
+			.nothrow();
+	const first = (await run(id)).json();
+	expect(first).toMatchObject({ outcome: "passed", result: { verified: true, reusableSelection: true } });
+	const reused = (await run(first.id, "--revalidate-profile", "--next", "Check the package")).json();
+	expect(reused).toMatchObject({ outcome: "passed", revalidated: true });
+	await writeFile(plan, "two.test.ts");
+	const stale = await run(reused.id, "--revalidate-profile");
+	expect(stale.exitCode).toBe(1);
+	expect(stale.json()).toMatchObject({ outcome: "stale", revalidated: false });
+	expect(await readFile(marker, "utf8")).toBe("x");
+});
+
 it("rechecks the actual ignored profile selection without running discovery or recording secrets", async () => {
 	const file = "hidden.test.ts";
 	const marker = join(base, "discovery");
@@ -524,6 +626,15 @@ it("rechecks the actual ignored profile selection without running discovery or r
 	expect(state.checks[0]?.inputs).toMatch(/^[0-9a-f]{64}$/);
 	expect(JSON.stringify(state)).not.toContain(secret);
 	expect(await call("resume")).toMatchObject({ ready: true, verified: false });
+	await expect(
+		call("run", {
+			check: "test",
+			profile: "small",
+			allowExecution: true,
+			expected: (await snapshot()).id,
+			revalidateProfile: true,
+		}),
+	).rejects.toThrow("No reusable");
 	await writeFile(join(root, "runner.js"), "edited");
 	expect(await call("resume")).toMatchObject({ drift: [], results: [{ status: "stale" }] });
 	await writeFile(join(root, "runner.js"), "initial");
@@ -580,6 +691,63 @@ async function completedBuild() {
 	await writeFile(join(root, "probe.ts"), 'console.log("ok");');
 	return save({ require: ["build"] });
 }
+
+it("rejects unsafe or missing build outputs without advancing progress", async () => {
+	const expected = await completedBuild();
+	const args = ["--check", "build", "--allow-execution", "--expected", expected, "--next", "Inspect executable"];
+	expect((await cli("run", task, ...args, "--artifact", "../outside")).exitCode).toBe(1);
+	expect((await snapshot()).id).toBe(expected);
+	const missing = await call("run", {
+		expected,
+		check: "build",
+		artifact: "app.bin",
+		allowExecution: true,
+		next: "Unsafe",
+	});
+	expect(missing).toMatchObject({ outcome: "error" });
+	expect(await call("resume")).toMatchObject({ progress: { next: initial.next } });
+});
+
+it("hands off the successful step and invalidates a changed ignored build output", async () => {
+	await completedBuild();
+	await writeFile(join(root, "probe.ts"), 'await Bun.write("app.bin","built")');
+	// The first build adds the declared ignored path to the checkout inventory.
+	await writeFile(join(root, ".gitignore"), "app.bin\n");
+	await commitFixture();
+	const current = await save({ expected: (await snapshot()).id, acceptDrift: true });
+	const result = await call("run", {
+		expected: current,
+		check: "build",
+		artifact: "app.bin",
+		allowExecution: true,
+		next: "Inspect executable",
+	});
+	expect(result).toMatchObject({ outcome: "passed" });
+	const resumed = await cli("resume", task);
+	expect(resumed.json()).toMatchObject({
+		progress: { next: "Inspect executable" },
+		rerun: ["build"],
+		verified: false,
+		results: [{ outcome: "passed", artifact: "app.bin", artifactDigest: expect.stringMatching(/^[a-f0-9]{64}$/) }],
+	});
+	await writeFile(join(root, "app.bin"), "substituted");
+	expect(await call("resume")).toMatchObject({ recovery: "stale", results: [{ status: "stale" }] });
+});
+
+it("keeps unrelated output drift blocking even when a build artifact is declared", async () => {
+	await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { build: "bun probe.ts" } }));
+	await writeFile(
+		join(root, "probe.ts"),
+		'await Bun.write("app.bin","built"); await Bun.write("unrelated","changed");',
+	);
+	await writeFile(join(root, ".gitignore"), "app.bin\nunrelated\n");
+	await commitFixture();
+	const expected = await save();
+	expect(
+		await call("run", { expected, check: "build", allowExecution: true, artifact: "app.bin", next: "Unsafe" }),
+	).toMatchObject({ outcome: "stale" });
+	expect(await call("resume")).toMatchObject({ progress: { next: initial.next }, drift: ["git"] });
+});
 
 it("blocks same-session claims from a fresh Core at review and close", async () => {
 	const expected = await completedBuild();

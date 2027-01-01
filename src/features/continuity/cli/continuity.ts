@@ -3,8 +3,42 @@ import { Command, Option } from "commander";
 import { onTerminationSignals } from "../../../app/cli/cli-parent.ts";
 import { requireProjectRoot } from "../../../app/cli/project.ts";
 import { Core } from "../../../app/devkit.ts";
+import { getCanonicalStatus, getValidStatuses } from "../../../shared/status.ts";
+import type { Task } from "../../tasks/types/tasks.ts";
+import { label } from "../domain/checkpoint.ts";
+import { context } from "../services/context.ts";
 import { actions, continuity, type Options, openContinuitySession } from "../services/continuity.ts";
 import { migrateCheckpoints } from "../services/migrate.ts";
+
+export const checkpointHelp = "start a private checkpoint for one Task entering an active status";
+
+// Validate before the Task write. Publication runs after its locks have been released.
+export async function prepareCheckpoint(core: Core, family: string, status?: string, existing?: Task) {
+	const agent = label(family);
+	const statuses = await getValidStatuses(core);
+	const active = await getCanonicalStatus(status, core, statuses.slice(1, -1));
+	if (!active) throw new Error("--checkpoint requires an explicit active Task status.");
+	if (existing) {
+		const scope = await context(core, agent);
+		const snapshot = scope.disk.load(existing.id);
+		if (snapshot?.state.closed)
+			throw new Error("Checkpoint closed. Inspect the sealed work before reopening this Task.");
+		if (snapshot && snapshot.state.created !== existing.createdDate) throw new Error("Task identity changed.");
+	}
+	return async (task: Task) => {
+		try {
+			const result = await continuity(core, "start", task.id, { agent, taskCreated: task.createdDate });
+			if ("created" in result)
+				console.log(
+					`Checkpoint ${result.created ? "created" : "exists"}: ${result.id}. Resume ${task.id} before continuing.`,
+				);
+		} catch (error) {
+			throw new Error(
+				`Task ${task.id} was saved. Inspect continuity storage and resume ${task.id} --agent ${agent} before retrying. ${error instanceof Error ? error.message : "Checkpoint failed."}`,
+			);
+		}
+	};
+}
 
 export function registerContinuity(program: Command) {
 	const group = program
@@ -36,6 +70,7 @@ export function registerContinuity(program: Command) {
 			.command(action)
 			.description(
 				{
+					start: "create the first checkpoint or identify the existing one without overwriting progress",
 					save: "checkpoint progress and reconcile reviewed drift",
 					status: "inspect current Task and worktree",
 					verify: "check integrity, changes and evidence",
@@ -44,7 +79,7 @@ export function registerContinuity(program: Command) {
 					close: "seal a completed Task checkpoint",
 					run: "bracket a trusted verification with checkpoints",
 					export: "print a reviewed handoff and digest",
-					discover: "list checkpoints of this project",
+					discover: "list checkpoints and started Tasks missing a checkpoint in this scope",
 					bootstrap: "resume the unique open or bound checkpoint",
 					bind: "select an existing Task for a session",
 					storage: "show the resolved private folder",
@@ -92,13 +127,15 @@ function actionOptions(cmd: Command, action: (typeof actions)[number]) {
 		cmd.option("--scope-change <reason>", "record authorized retirement or selection replacement");
 	if (action === "review" || action === "close")
 		cmd.option("--same-session", "use checks observed by this live session after reviewing their limitations");
+	if (action === "start" || action === "save")
+		cmd
+			.option("--objective <text>", "short objective")
+			.option("--scope <text>", "authorized work only")
+			.option("--next <text>", "next safe action");
 	if (action === "save")
 		cmd
 			.option("--retire-input <paths...>", "remove obsolete pins with --scope-change")
 			.option("--retire-check <names...>", "retire optional checks with --scope-change")
-			.option("--objective <text>", "short objective")
-			.option("--scope <text>", "authorized work only")
-			.option("--next <text>", "next safe action")
 			.option("--completed <text>", "completed work")
 			.option("--pending <text>", "remaining work or none")
 			.option("--decisions <text>", "decisions")
@@ -118,8 +155,12 @@ function actionOptions(cmd: Command, action: (typeof actions)[number]) {
 			.option("--allow-execution", "trust the selected project check")
 			.option("--timeout-ms <ms>", "execution deadline", Number)
 			.option("--name <key>", "stable check label")
+			.option("--next <text>", "advance the next action only on success")
+			.option("--artifact <file>", "verify and pin a build output relative to the repository")
 			.option("--file <path>", "test one file")
 			.option("--profile <name>", "project test profile");
+	if (action === "run")
+		cmd.option("--revalidate-profile", "only rediscover an eligible test profile and compare its exact selection");
 }
 
 // A session has one trusted project, Task and store. Only action options can come from stdin.

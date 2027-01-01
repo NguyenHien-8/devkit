@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { lstat } from "node:fs/promises";
-import { relative } from "node:path";
+import { lstat, readdir } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { externalWorkspace, scanSource, scopeWorkspace, sourceBinding } from "../../../../shared/external-storage.ts";
 import { localGit, readOnlyGitEnvironment } from "../../../../shared/git.ts";
 import type { Core } from "../../../app/devkit.ts";
@@ -11,8 +11,16 @@ import {
 } from "../../../infrastructure/markdown/structured-sections.ts";
 import { taskWithDetails } from "../../../infrastructure/markdown/task-body.ts";
 import { execute } from "../../code-quality/services/execute.ts";
+import { testPlan } from "../../code-quality/services/profiles.ts";
 import { resolveTool, runQuality } from "../../code-quality/services/run.ts";
-import { inputs, qualitySource, revision, revisionOutsideTask } from "../../code-quality/services/scope.ts";
+import {
+	ignoredDigest,
+	ignoredInventory,
+	inputs,
+	qualitySource,
+	revision,
+	revisionOutsideTask,
+} from "../../code-quality/services/scope.ts";
 import { taskRevision } from "../../tasks/domain/task-fields.ts";
 import type { Task } from "../../tasks/types/tasks.ts";
 import { scopes } from "../../workspaces/services/scopes.ts";
@@ -101,6 +109,45 @@ async function sourceBasis(root: string, task: Task, git: State["git"], signal?:
 	return hash(rest && { ...rest, branch: git.branch });
 }
 
+// Git may collapse a newly ignored directory into one entry. Only acknowledge
+// that entry when the declared artifact is its sole descendant.
+export async function reconcileBuildOutput(
+	core: Core,
+	task: Task,
+	result: Measurement,
+	before: State["git"],
+	after: State["git"],
+	signal: AbortSignal,
+) {
+	const path = result.artifact;
+	if (
+		!path ||
+		!result.basis ||
+		!before ||
+		!after ||
+		result.status !== "passed" ||
+		hash({ ...after, ignored: before.ignored }) !== hash(before)
+	)
+		return false;
+	const { root } = await qualitySource(core);
+	const inventory = await ignoredInventory(root, signal);
+	if (ignoredDigest(inventory) !== after.ignored || inventory.includes("\ufffd")) return false;
+	const entries = inventory.split("\0");
+	const entry = entries.find((item) => item === path || (item.endsWith("/") && path.startsWith(item)));
+	if (!entry || ignoredDigest(entries.filter((item) => item !== entry).join("\0")) !== before.ignored) return false;
+	if ((await references(core, [path]))[0]?.digest !== result.artifactDigest) return false;
+	if (entry !== path) {
+		let folder = join(root, entry);
+		for (const part of path.slice(entry.length).split("/")) {
+			const children = await readdir(folder);
+			if (children.length !== 1 || children[0] !== part) return false;
+			folder = join(folder, part);
+		}
+	}
+	result.basis = { ...result.basis, git: hash(after), source: await sourceBasis(root, task, after, signal) };
+	return true;
+}
+
 async function inspect(core: Core, m: Measurement, signal?: AbortSignal) {
 	const { root, project } = await qualitySource(core);
 	if (m.check === "build") {
@@ -122,6 +169,7 @@ async function matches(core: Core, m: Measurement, git: State["git"], signal?: A
 	const after = await inspect(core, m, signal);
 	if (after.project !== m.project || after.fingerprint !== m.inputs) return false;
 	if (m.files?.length && hash(await references(core, m.files)) !== m.fileDigest) return false;
+	if (m.artifact && (await references(core, [m.artifact]))[0]?.digest !== m.artifactDigest) return false;
 	const limitations = [...after.limitations];
 	if (m.check !== "build") {
 		if (git?.submodules) limitations.push("unverified-submodules");
@@ -137,6 +185,7 @@ export async function measure(
 	signal: AbortSignal,
 	task: Task,
 	git: State["git"],
+	previousProfile?: Measurement,
 ): Promise<Measurement> {
 	const started = Date.now();
 	const abort = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
@@ -145,16 +194,34 @@ export async function measure(
 		const { root } = await qualitySource(core);
 		const basis = { ...taskBasis(task), git: hash(git), source: await sourceBasis(root, task, git, abort) };
 		let measured: Measurement;
-		if (m.check === "build") {
+		if (previousProfile) {
+			// Read-only resume never executes a project script. A new live session may
+			// explicitly revalidate the exact portable selection under the run lock.
+			const before = await inspect(core, previousProfile, abort);
+			const discovery = await execute(root, [before.tool.bin, ...before.tool.args], abort);
+			if (discovery.exitCode !== 0 || discovery.incomplete) throw new Error("Profile discovery failed.");
+			const plan = await testPlan(core, root, discovery.stdout);
+			const observed = await inputs(core, root, before.tool.bin, undefined, plan, "test", abort);
+			if (
+				observed.limitations.length ||
+				observed.fingerprint !== previousProfile.inputs ||
+				hash(observed.selection) !== hash(previousProfile.selection)
+			)
+				return { ...m, status: "stale" };
+			measured = { ...previousProfile };
+		} else if (m.check === "build") {
 			const before = await inspect(core, m, abort);
 			const output = await execute(before.root, [before.tool.bin, "--no-install", "run", "build"], abort);
+			const passed = output.exitCode === 0 && !output.incomplete;
+			const artifactDigest = passed && m.artifact ? (await references(core, [m.artifact]))[0]?.digest : undefined;
 			measured = {
 				...m,
+				artifactDigest,
 				basis,
 				project: before.project,
 				inputs: before.fingerprint,
 				limitations: before.limitations,
-				status: output.exitCode || output.incomplete ? "failed" : "passed",
+				status: passed ? "passed" : "failed",
 				durationMs: Date.now() - started,
 			};
 		} else {
@@ -184,6 +251,7 @@ export async function measure(
 				verified: q.evidence.verified,
 				reason: q.evidence.reason,
 				portable: q.evidence.reusable && !m.profile,
+				reusableSelection: m.profile && q.evidence.reusable ? true : undefined,
 				version: q.status === "passed" ? (q.version ?? undefined) : undefined,
 				durationMs: q.durationMs,
 			};
@@ -278,6 +346,18 @@ export async function assess(
 			check: item.check,
 			file: item.file,
 			profile: item.profile,
+			artifact: item.artifact,
+			artifactDigest: item.artifactDigest,
+			outcome: item.status,
+			canRevalidateProfile:
+				item.reusableSelection &&
+				exact &&
+				current &&
+				item.verified &&
+				!item.limitations?.length &&
+				status === "review-required"
+					? true
+					: undefined,
 			status,
 			version: item.version,
 			durationMs: item.durationMs,

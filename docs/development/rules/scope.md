@@ -18,9 +18,12 @@ Keep both on the Task when needed. Do not require separate artifacts for a small
 
 For implementation spanning sessions or at risk of interruption, use
 [Task Continuity](../../guides/TASK-CONTINUITY.md) with `bun src/app/cli.ts continuity`.
-Save at meaningful boundaries and before handoff. Keep scope, progress and evidence on the
-Task. The private checkpoint carries a brief next action and references. A single routine
-edit needs no separate checkpoint unless a handoff becomes necessary.
+Before implementation or long checks, add `--checkpoint <family>` to the active Task claim
+or use `continuity start <id> --agent <family>` in the selected store. Confirm the ID and
+resume an existing checkpoint before editing. Record the first concrete next step.
+Save completed work, pending steps and the next action at milestones, on blockers and
+before handoff. Keep scope, progress and evidence on the Task. A single routine edit
+needs no separate checkpoint unless a handoff becomes necessary.
 
 On return, bootstrap or resume read-only first. Check the current Task, authorization,
 owner, drift and partial effects before acting. After an owner move or [storage upgrade](../../guides/EXTERNAL-STORAGE.md#upgrade-a-flat-workspace), reopen the selected owner and reconcile stale evidence before continuing. Use managed checks when applicable.

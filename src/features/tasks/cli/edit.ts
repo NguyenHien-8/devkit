@@ -20,6 +20,7 @@ import { Core } from "../../../app/index.ts";
 import { AmbiguousIdError } from "../../../shared/entity-id.ts";
 import { parseDelimitedStringList, toStringArray } from "../../../shared/list-values.ts";
 import { formatValidStatuses, getCanonicalStatus, getValidStatuses } from "../../../shared/status.ts";
+import { prepareCheckpoint } from "../../continuity/cli/continuity.ts";
 import { DRAFT_PREFIX, isDraftId, normalizeId } from "../../settings/domain/prefix-config.ts";
 import { canonicalPriority } from "../../settings/domain/priority-config.ts";
 import { parsePositiveIndexList, processAcceptanceCriteriaOptions } from "../domain/task-builders.ts";
@@ -204,6 +205,9 @@ async function performEdit(target: EditCommandTarget, requestedIds: string[] | u
 		taskIds.push(trimmed);
 	}
 	const taskId = taskIds[0];
+	if (options.checkpoint !== undefined && (taskIds.length !== 1 || !options.status)) {
+		throw new Error("--checkpoint requires one Task and an explicit active status.");
+	}
 	const changesAssignment = options.assignee !== undefined || options.clearAssignees;
 	if (options.takeOver !== undefined && (taskIds.length !== 1 || !changesAssignment)) {
 		console.error("--take-over requires one task and either --assignee or --clear-assignees.");
@@ -629,6 +633,10 @@ async function performEdit(target: EditCommandTarget, requestedIds: string[] | u
 		return target.update(core, task, input, selection);
 	};
 	if (taskIds.length === 1) {
+		const checkpoint =
+			options.checkpoint === undefined
+				? undefined
+				: await prepareCheckpoint(core, options.checkpoint, options.status, existingTask);
 		let updatedTask: TaskEditResult;
 		try {
 			updatedTask = await edit(existingTask);
@@ -639,6 +647,7 @@ async function performEdit(target: EditCommandTarget, requestedIds: string[] | u
 		}
 
 		printTaskUpdate(target.label, existingTask.id, updatedTask);
+		await checkpoint?.(updatedTask.task);
 		return;
 	}
 

@@ -4,6 +4,10 @@ Use `devkit continuity` for work that may outlive a session. The current Markdow
 
 ## Save and resume
 
+Start before editing or launching long commands. In the default store, append `--checkpoint codex` to `task create` or a single `task edit` with an explicit active status, for example `devkit task edit TASK-1 -s "In Progress" --checkpoint codex`. The Task is persisted first. If publication fails or stops, inspect the Task and store before retrying. Avoid repeating a create.
+
+For existing work use `devkit continuity start TASK-1 --agent codex --next "Inspect parser fixtures"`. This also accepts a custom store for standalone projects. Repeating start returns the existing ID and progress unchanged. Resume before proceeding. A sealed checkpoint stays sealed. Alternatively a first `save` can capture the full plan as below.
+
 Choose the same project as for Task edits. Use the exact stored ID. From a workspace, put `--project <key>` before `continuity` or use `--project .` for the root owner. Keep the same agent family across account changes. A family name or session label selects local context and provides no authentication.
 
 ```sh
@@ -21,6 +25,10 @@ After the first save, copy the latest `id` into `--expected` for each write or e
 
 For a shared external Task, `--related api ui` pins the exact registered repository keys and Git revisions as read-only references. Repeat the list in order to authorize inspection. Missing access leaves verification unresolved. Use `--input` for additional direct repository files such as a specification, never credentials. Repository commands run only on the selected source owner.
 
+On account change check `continuity storage --agent codex`, the selected owner, checkout and agent family. `discover` includes active Tasks missing a checkpoint in this scope (`uncheckpointed`), reopened work with sealed history (`reopened`), identity mismatches and damaged checkpoints. Each prevents automatic selection of another Task. No other user's store is searched. Recover missing progress from Task notes and working changes, confirming each completed step.
+
+Inspect `recovery` before following `progress.next`. Wait for running work, investigate interrupted operations and reconcile drift. Compare the original `results[].outcome` with current evidence status. `ready` only describes checkpoint gates. The Task still owns acceptance, permissions and completion.
+
 ## Reconcile an authorized scope change
 
 Inspect `resume` before changing selections. For example, if a specification moved and an optional probe was retired, use the current checkpoint ID and record why.
@@ -35,13 +43,16 @@ Only retire existing pins or optional checks. A missing file can be retired by i
 ## Manage verification
 
 ```sh
-devkit continuity run TASK-1 --agent codex --expected <id> --check test --name unit --file tests/parser.test.ts --allow-execution
+devkit continuity run TASK-1 --agent codex --expected <id> --check test --name unit --file tests/parser.test.ts --allow-execution --next "Build the CLI"
+devkit continuity run TASK-1 --agent codex --expected <new-id> --check build --artifact dist/app --allow-execution --next "Smoke-test the CLI"
 devkit continuity verify TASK-1 --agent codex --json
 ```
 
 Replace angle-bracket placeholders. Use `--require` on save to add mandatory labels. Choose a distinct stable name for each selection. Built-in names are reserved for their corresponding check. `biome`, `types` and `test` use [Code Quality](CLI-INSTRUCTIONS.md#code-quality). For tests choose a file, a repository profile with `--profile`, or the default discovery. `build` invokes only the declared Bun build script and records process evidence. Trust the project and its installed tools before enabling execution. Scripts can write files or start subprocesses. The default execution deadline is 600000 ms. Override with `--timeout-ms`.
 
 The runner saves immediately before execution and after settlement. A missing completion indicates possible interruption. Check processes and partial outputs first. Only after the process stops, use `save --expected <id> --confirm-stopped`, reconcile drift if necessary and address the interrupted check. Manual commands outside this runner are not intercepted. Record their evidence on the Task.
+
+Use `run --next` to publish the next action together with a verified test, lint or type result or a successful build. Failures, cancellation and stale results retain the prior action. `--artifact` pins a direct project-relative build output by SHA-256. A missing or substituted file invalidates the evidence. A newly ignored output may update the Git inventory only when it explains the entire change. The digest alone cannot certify the build environment or authorize reuse across sessions.
 
 ### Keep a verification session open
 
@@ -66,6 +77,8 @@ The live Core tracks only the checks it ran successfully for the exact checkpoin
 - `reusable` requires a current, verified, portable result. `verify` succeeds only with reusable evidence and all required checks satisfied. Recheck applicability independently.
 - `review-required` covers nonportable results, including profiles and builds. A Task progress edit can leave a result reviewable if its requirements, other checkout inputs and check fingerprint still match. Reconcile drift first. Check `rerun` for names requiring fresh execution in a [live session](#keep-a-verification-session-open). Until those checks run, `ready` is false. Pass `--same-session` on both `review` and `close` to opt in to using session-local results. DevKit verifies the session automatically. Inspect limitations such as undeclared dependencies and any Task or Git inputs consumed by the check. Document the basis on the Task. The flag cannot make evidence portable.
 - Rerun stale, interrupted or uncertain checks. Old snapshots remain readable. Measurements without a verifiable input basis require a fresh run. Unverified Code Quality results cannot satisfy review. Non-Git projects can still record progress and manual evidence on the Task.
+
+When `canRevalidateProfile` is true, independently confirm the environment and inputs. In a live session repeat the original authorized `run --check test --profile <profile>` with its original name, current `--expected`, `--allow-execution` and `--revalidate-profile`. This executes discovery only. It requires reusable Code Quality evidence, an unchanged clean revision and matching inputs and plan, including flags and environment digest. Success reports `revalidated: true` and retains the original measurement for live review. If discovery differs, run the affected profile normally.
 
 ## Handoff and completion
 

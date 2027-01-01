@@ -35,6 +35,9 @@ export type Measurement = {
 	check: Check | "build";
 	file?: string;
 	profile?: string;
+	artifact?: string;
+	artifactDigest?: string;
+	reusableSelection?: boolean;
 	status: string;
 	verified: boolean;
 	portable: boolean;
@@ -183,5 +186,17 @@ export function validate(state: State) {
 		}
 		if (check.file !== undefined) referencePath(check.file);
 		if (check.profile !== undefined) label(check.profile);
+		if (
+			check.reusableSelection !== undefined &&
+			(check.reusableSelection !== true || !check.profile || !check.selection)
+		)
+			throw new Error("Invalid profile evidence.");
+		if (check.artifact !== undefined) {
+			referencePath(check.artifact);
+			if (check.check !== "build" || (check.status === "passed" && !check.artifactDigest))
+				throw new Error("Invalid build artifact.");
+		}
+		if (check.artifactDigest !== undefined && (!check.artifact || !digestPattern.test(check.artifactDigest)))
+			throw new Error("Invalid artifact digest.");
 	}
 }

@@ -29,6 +29,7 @@ import {
 	selectListWindow,
 } from "../../../shared/list-window.ts";
 import { getValidStatuses } from "../../../shared/status.ts";
+import { checkpointHelp, prepareCheckpoint } from "../../continuity/cli/continuity.ts";
 import {
 	formatBranchTaskIdWarning,
 	formatDuplicateTaskIdWarning,
@@ -163,6 +164,7 @@ export function registerTaskCommands(program: Command) {
 		)
 		.option("--no-dod-defaults", "skip project Definition of Done defaults")
 		.option("--plan <text>", "record plan (active status only)")
+		.option("--checkpoint <family>", checkpointHelp)
 		.option("--notes <text>", "record implementation notes (active status only)")
 		.option("--final-summary <text>", "record completion summary (terminal status only)")
 		.optionsGroup("Links and relationships:")
@@ -203,6 +205,11 @@ export function registerTaskCommands(program: Command) {
 			const cwd = await requireProjectRoot();
 			const core = new Core(cwd);
 			await core.ensureConfigLoaded();
+			if (options.checkpoint !== undefined && (shouldUseWizard || options.draft)) {
+				console.error("--checkpoint requires an explicit active Task.");
+				process.exitCode = 1;
+				return;
+			}
 
 			if (shouldUseWizard) {
 				const statuses = await getValidStatuses(core);
@@ -257,6 +264,10 @@ export function registerTaskCommands(program: Command) {
 			]);
 
 			try {
+				const checkpoint =
+					options.checkpoint === undefined
+						? undefined
+						: await prepareCheckpoint(core, options.checkpoint, options.status);
 				const criteria = processAcceptanceCriteriaOptions(options);
 				const { task, filePath } = await core.createTaskFromInput({
 					title: title ?? "",
@@ -293,6 +304,7 @@ export function registerTaskCommands(program: Command) {
 
 				console.log(`Created task ${task.id}`);
 				console.log(`File: ${filePath}`);
+				await checkpoint?.(task);
 			} catch (error) {
 				// This command cannot check items, so it does not repeat the --check-* advice of the message.
 				if (error instanceof TaskCompletionConflict) console.error(`${error.reason} Use --force to create it anyway.`);
@@ -678,6 +690,7 @@ export function registerTaskCommands(program: Command) {
 		],
 	}).description("edit an existing task");
 	taskEditCommand.option("--force", FORCE_COMPLETION_HELP);
+	taskEditCommand.option("--checkpoint <family>", checkpointHelp);
 	taskEditCommand.option(
 		"--take-over <revision>",
 		"confirm replacing or clearing the assignment shown by the previous edit",

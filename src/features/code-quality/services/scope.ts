@@ -62,6 +62,22 @@ export async function revisionOutsideTask(root: string, taskFile: string, signal
 	return checkoutState(root, signal, relative(root, taskFile).split(sep).join("/"));
 }
 
+export async function ignoredInventory(root: string, signal: AbortSignal) {
+	const output = await execute(
+		root,
+		[localGit(), "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z", "--", "."],
+		signal,
+		readOnlyGitEnvironment,
+	);
+	signal.throwIfAborted();
+	if (output.incomplete || output.exitCode !== 0) throw new Error("Cannot verify Git inputs.");
+	return output.stdout;
+}
+
+export function ignoredDigest(paths: string) {
+	return paths ? createHash("sha256").update(paths).digest("hex") : undefined;
+}
+
 async function checkoutState(root: string, signal: AbortSignal, taskPath?: string) {
 	const paths = taskPath ? [".", ":(exclude,literal)" + taskPath] : ["."];
 	if (process.env.GIT_DIR || process.env.GIT_WORK_TREE || process.env.GIT_INDEX_FILE)
@@ -107,7 +123,7 @@ async function checkoutState(root: string, signal: AbortSignal, taskPath?: strin
 			if (entry.startsWith("160000 ", 2)) gitlinks.set(path, entry.slice(2, delimiter));
 		}
 	}
-	const ignored = await git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z", "--", ".");
+	const ignored = await ignoredInventory(root, signal);
 	const hash = createHash("sha256")
 		.update(status)
 		.update(JSON.stringify([...hidden]));
@@ -158,7 +174,7 @@ async function checkoutState(root: string, signal: AbortSignal, taskPath?: strin
 					.update(JSON.stringify([...gitlinks]))
 					.digest("hex")
 			: undefined,
-		ignored: ignored ? createHash("sha256").update(ignored).digest("hex") : undefined,
+		ignored: ignoredDigest(ignored),
 	};
 }
 
