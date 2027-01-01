@@ -4,6 +4,7 @@ import { crossingRouteIdsFor, sharedPathMeasure } from '../../src/features/visua
 import { type Endpoint, type Point, visibleObstacle } from '../../src/features/visualization/layout/route/geometry.ts'
 import { routeAll } from '../../src/features/visualization/layout/route/route.ts'
 import { ROUTE_UNIT } from '../../src/features/visualization/layout/route/space.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 function onBoundary(point: Point, endpoint: Endpoint): boolean {
   const polygon = visibleObstacle(endpoint)
@@ -51,7 +52,7 @@ test.concurrent('long middle transitions separate routes through a constrained c
   assert.equal(crossingRouteIdsFor(endpoints)(routes).length, 0)
   assert.equal(shared, 0)
   for (const route of routes) {
-    assert.ok(onBoundary(route.points[0], endpoints.get(route.source)!))
-    assert.ok(onBoundary(route.points.at(-1)!, endpoints.get(route.target)!))
+    assert.ok(onBoundary(route.points[0], requireValue(endpoints.get(route.source))))
+    assert.ok(onBoundary(requireValue(route.points.at(-1)), requireValue(endpoints.get(route.target))))
   }
 })

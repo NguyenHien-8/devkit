@@ -13,6 +13,7 @@ import { scannerFiles } from '../../src/features/scanning/runtime/modules/select
 import { loadScannerRegistry } from '../../src/features/scanning/runtime/registry.ts'
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
 import { copiesOf, detectDuplicatedLogic } from '../../src/features/validation/architecture-findings.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { approveLiveScan } from './scan-review.ts'
 
 /** The files Groma hands the scanner: those its package's include list names, less its default exclusions. */
@@ -59,22 +60,24 @@ test.concurrent('Swift package preserves uncertainty, closure ownership and UTF-
     expect((await discoverScanners(root)).recommendations.some(scanner => scanner.id === 'swift')).toBe(true)
     const files = await swiftFiles(root)
     await scanner.checkReadiness?.(root, {}, files)
-    const scan = (await scanner.scan(root, {}, files))!
+    const scan = requireValue(await scanner.scan(root, {}, files))
     expect(scan.files.map(file => file.file)).toEqual(['Ledger.swift', 'Other.swift'])
     expect(await scanner.scan(root, {}, files)).toEqual(scan)
     const source = await readFile(path.join(root, 'Ledger.swift'), 'utf8')
-    const adjusted = scan.operations!.find(operation => operation.name === 'Ledger.adjusted')!
+    const adjusted = requireValue(requireValue(scan.operations).find(operation => operation.name === 'Ledger.adjusted'))
     expect(adjusted.position).toBe(source.indexOf('public func adjusted'))
-    const call = scan.invocations!.find(call => call.position === source.indexOf('unavailable(item)'))!
-    const caller = scan.operations!.find(operation => operation.id === call.source)!
+    const call = requireValue(
+      requireValue(scan.invocations).find(call => call.position === source.indexOf('unavailable(item)')),
+    )
+    const caller = requireValue(requireValue(scan.operations).find(operation => operation.id === call.source))
     expect(caller.position).toBe(source.indexOf('{ item in'))
     expect(caller.tokens).toBeUndefined()
-    expect(scan.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBe(true)
+    expect(requireValue(scan.invocations).every(call => call.unresolved && call.targets.length === 0)).toBe(true)
 
-    const outlines = await scanner.readCodeStructure!(root, [
+    const outlines = await requireValue(scanner.readCodeStructure).call(scanner, root, [
       { file: 'Ledger.swift', symbols: ['Ledger', 'transform'] },
     ])
-    const ledger = outlines[0].declarations.find(declaration => declaration.name === 'Ledger')!
+    const ledger = requireValue(outlines[0].declarations.find(declaration => declaration.name === 'Ledger'))
     expect(ledger.kind).toBe('type')
     if (ledger.kind !== 'type') throw new Error('Expected a type outline')
     expect(ledger.entry).toBe(true)
@@ -86,7 +89,7 @@ test.concurrent('Swift package preserves uncertainty, closure ownership and UTF-
 
     await reconcileScanObservations(root, [scan])
     const model = await loadAnnotatedArchitecture(root)
-    const owner = model.elements.find(element => element.code.some(code => code.file === 'Ledger.swift'))!
+    const owner = requireValue(model.elements.find(element => element.code.some(code => code.file === 'Ledger.swift')))
     await editArchitecture(root, { id: owner.id, title: 'Curated source owner' })
     const curated = await loadAnnotatedArchitecture(root)
     expect((await reconcileScanObservations(root, [scan])).created).toBe(0)
@@ -99,8 +102,9 @@ test.concurrent('Swift package preserves uncertainty, closure ownership and UTF-
 test.concurrent('Swift comparable bodies normalize bindings while retaining member and literal differences', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const scan = (await scanner.scan(root, {}, await swiftFiles(root)))!
-    const tokens = (name: string) => scan.operations!.find(operation => operation.name === name)!.tokens!
+    const scan = requireValue(await scanner.scan(root, {}, await swiftFiles(root)))
+    const tokens = (name: string) =>
+      requireValue(requireValue(requireValue(scan.operations).find(operation => operation.name === name)).tokens)
     expect(tokens('Ledger.adjusted')).toEqual(tokens('duplicate'))
     expect(tokens('duplicate')).toEqual(tokens('transform'))
     expect(tokens('duplicate')).not.toEqual(tokens('changed'))
@@ -122,11 +126,14 @@ test.concurrent('Swift comparable bodies normalize bindings while retaining memb
     const conditional = tokens('conditional')
     expect(conditional.slice(conditional.lastIndexOf('external'), -1)).toEqual(['external', '(', 'local:0', ')'])
     expect(tokens('captured')).not.toContain('alias')
-    expect(scan.operations!.filter(operation => operation.name === 'platform')).toHaveLength(2)
-    const comparable = scan.operations!.filter(operation => operation.tokens)
-    expect(comparable.every(operation => operation.startLine! > 0 && operation.endLine! >= operation.startLine!)).toBe(
-      true,
-    )
+    expect(requireValue(scan.operations).filter(operation => operation.name === 'platform')).toHaveLength(2)
+    const comparable = requireValue(scan.operations).filter(operation => operation.tokens)
+    expect(
+      comparable.every(
+        operation =>
+          requireValue(operation.startLine) > 0 && requireValue(operation.endLine) >= requireValue(operation.startLine),
+      ),
+    ).toBe(true)
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }
@@ -135,7 +142,7 @@ test.concurrent('Swift comparable bodies normalize bindings while retaining memb
 test.concurrent('Swift outlines follow namespaces and nested extensions, and entries follow their executables', async () => {
   const { temporary, root, scanner } = await setup('swift-shapes')
   try {
-    const scan = (await scanner.scan(root, {}, await swiftFiles(root)))!
+    const scan = requireValue(await scanner.scan(root, {}, await swiftFiles(root)))
     expect(scan.files.map(file => file.file)).toEqual([
       'Future.swift',
       'Legacy/AppDelegate.swift',
@@ -143,15 +150,17 @@ test.concurrent('Swift outlines follow namespaces and nested extensions, and ent
       'Sources/Echo/main.swift',
       'Sources/TCPClient/Client.swift',
     ])
-    expect(scan.entryPoints!.map(entry => `${entry.file}=${entry.name}`)).toEqual([
+    expect(requireValue(scan.entryPoints).map(entry => `${entry.file}=${entry.name}`)).toEqual([
       'Legacy/AppDelegate.swift=AppDelegate',
       'Sources/Echo/main.swift=Echo',
       'Sources/TCPClient/Client.swift=TCPClient',
     ])
     expect(scan.files.flatMap(file => file.symbols.map(symbol => symbol.name))).toContain('Editor.Store.load.helper')
-    expect(scan.operations!.find(operation => operation.name === 'Handle.deinit')?.tokens).toBeDefined()
+    expect(requireValue(scan.operations).find(operation => operation.name === 'Handle.deinit')?.tokens).toBeDefined()
 
-    const outline = await scanner.readCodeStructure!(root, [{ file: 'Namespaces.swift', symbols: [] }])
+    const outline = await requireValue(scanner.readCodeStructure).call(scanner, root, [
+      { file: 'Namespaces.swift', symbols: [] },
+    ])
     expect(
       outline[0].declarations.map(
         declaration =>
@@ -169,7 +178,11 @@ test.concurrent('Swift outlines follow namespaces and nested extensions, and ent
       'Handle[internal]{deinit}',
       'default[internal]',
     ])
-    expect(await scanner.readCodeStructure!(root, [{ file: 'Sources/Echo/main.swift', symbols: [] }])).toEqual([])
+    expect(
+      await requireValue(scanner.readCodeStructure).call(scanner, root, [
+        { file: 'Sources/Echo/main.swift', symbols: [] },
+      ]),
+    ).toEqual([])
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }
@@ -267,7 +280,7 @@ test.concurrent('Swift edits and new files refresh the installed scanner session
     await session.change({ action: 'add', source: artifact })
     await approveLiveScan(session, 'Ledger.swift')
     const before = await loadAnnotatedArchitecture(root)
-    const owner = before.elements.find(element => element.code.some(code => code.file === 'Ledger.swift'))!
+    const owner = requireValue(before.elements.find(element => element.code.some(code => code.file === 'Ledger.swift')))
     for (const file of ['Ledger.swift', 'New.swift']) {
       const changed = Promise.withResolvers<void>()
       completed = () => changed.resolve()
@@ -276,7 +289,9 @@ test.concurrent('Swift edits and new files refresh the installed scanner session
       await approveLiveScan(session, file)
       const next = await loadAnnotatedArchitecture(root)
       expect(next.elements.filter(element => element.code.some(code => code.file === file))).toHaveLength(1)
-      expect(next.elements.find(element => element.code.some(code => code.file === 'Ledger.swift'))!.id).toBe(owner.id)
+      expect(
+        requireValue(next.elements.find(element => element.code.some(code => code.file === 'Ledger.swift'))).id,
+      ).toBe(owner.id)
     }
   } finally {
     await session.close()

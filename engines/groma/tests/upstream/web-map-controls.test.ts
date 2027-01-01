@@ -8,6 +8,7 @@ import {
 } from '../../src/features/visualization/web/chrome/map-view.ts'
 import { createMapMotion, presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
 import { readView, writeView } from '../../src/features/visualization/web/url.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { sheetScene, viewerFixtureRoot } from '../../tests/support/helpers.ts'
 
 function storage() {
@@ -32,7 +33,7 @@ test.concurrent('saved controls restore the last projection and filters when the
 
 test.concurrent('shared projections and filters override different browser preferences without changing the selected content', async () => {
   const world = await loadAnnotatedArchitecture(viewerFixtureRoot)
-  const component = world.elements.find(element => element.kind === 'component')!
+  const component = requireValue(world.elements.find(element => element.kind === 'component'))
   const filters: MapFilter[] = ['actor', 'system', 'container', 'component', 'relationship']
   const recipient = { mapView: 'layers' as const, hiddenFilters: new Set(filters) }
   for (const mapView of ['iso', '2d', 'layers'] as const) {
@@ -69,7 +70,7 @@ test.concurrent('restored filter buttons and clicks drive the same visible scene
   >()
   const host = {
     querySelector(selector: string) {
-      const name = selector.match(/data-filter="([^"]+)"/)![1]
+      const name = requireValue(selector.match(/data-filter="([^"]+)"/))[1]
       if (!buttons.has(name))
         buttons.set(name, {
           setAttribute(_name, value) {
@@ -88,7 +89,9 @@ test.concurrent('restored filter buttons and clicks drive the same visible scene
   })
   expect(filter.project(scene).routes).toEqual([])
   expect(buttons.get('relationship')?.pressed).toBe('false')
-  buttons.get('relationship')!.click!()
+  const relationship = requireValue(buttons.get('relationship'))
+  if (!relationship.click) throw new Error('Expected a clickable relationship button')
+  relationship.click()
   expect(filter.project(scene).routes).toEqual(scene.routes)
   expect(readSavedMapControls(saved)).toEqual({ mapView: '2d', hiddenFilters: new Set() })
   filter.setHidden(new Set(['container']))

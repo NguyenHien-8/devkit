@@ -7,6 +7,7 @@ import type { ScannerPlugin, ScanObservation } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/r/build.ts'
 import { discoverScanners } from '../../src/features/scanning/runtime/modules/discovery.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/r-source/functions.R')
 
@@ -34,7 +35,7 @@ test.concurrent('R scans only selected source and outlines direct top-level func
     expect(await git.exited, await new Response(git.stderr).text()).toBe(0)
     const manifest = JSON.parse(await readFile(path.join(artifact, 'package.json'), 'utf8'))
     const files = await scannerFiles(root, manifest.groma.scanner)
-    const observation = (await scanner.scan(root, {}, files))!
+    const observation = requireValue(await scanner.scan(root, {}, files))
     expect(observation.files.map(file => file.file)).toEqual(['R/functions.R', 'tools/helpers.r'])
     expect(observation.files[0].symbols.map(symbol => symbol.name).sort()).toEqual(['%join%', 'increment', 'ship'])
     const ownership = observation.files.map(file => [
@@ -46,9 +47,14 @@ test.concurrent('R scans only selected source and outlines direct top-level func
       ['tools/helpers.r', 'orderTools'],
     ])
     expect(observation.roots.find(candidate => candidate.name === 'orderTools')?.parent).toBe('.')
-    expect(await scanner.listSourceFiles!(root, {}, files)).toEqual(['R/functions.R', 'tools/helpers.r'])
+    expect(await requireValue(scanner.listSourceFiles).call(scanner, root, {}, files)).toEqual([
+      'R/functions.R',
+      'tools/helpers.r',
+    ])
 
-    const outline = await scanner.readCodeStructure!(root, [{ file: 'R/functions.R', symbols: ['ship'] }])
+    const outline = await requireValue(scanner.readCodeStructure).call(scanner, root, [
+      { file: 'R/functions.R', symbols: ['ship'] },
+    ])
     expect(outline[0].declarations.map(declaration => declaration.name).sort()).toEqual(['%join%', 'increment', 'ship'])
     expect(outline[0].declarations.find(declaration => declaration.entry)).toMatchObject({
       kind: 'function',

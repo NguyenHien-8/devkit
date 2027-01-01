@@ -1,8 +1,9 @@
+import { requireValue } from '../../../shared/require-value.ts'
 import { bundledTheme } from './bundled.ts'
 import { themeDefinition } from './definition.ts'
 
 /** Shared by the embedded live viewer, setup screen and published snapshots. */
-export const nativeDark = bundledTheme('dark')!
+export const nativeDark = requireValue(bundledTheme('dark'))
 export const embeddedThemeKey = 'devkit-map-theme'
 
 export const devkitThemes = [

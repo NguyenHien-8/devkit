@@ -1,6 +1,5 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import {
@@ -18,13 +17,14 @@ import {
 import { routeAll } from '../../src/features/visualization/layout/route/route.ts'
 import { ROUTE_CLEARANCE, ROUTE_UNIT } from '../../src/features/visualization/layout/route/space.ts'
 import type { SheetScene } from '../../src/features/visualization/layout/types.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { openclawFixtureRoot, sheetScene, viewerFixtureRoot } from '../../tests/support/helpers.ts'
 
 function endpointsOf(scene: SheetScene): Map<string, Endpoint> {
   const endpoints = new Map<string, Endpoint>()
   for (const island of scene.islands) {
     endpoints.set(island.key, { key: island.key, kind: 'island', rect: island.rect })
-    if (island.element) endpoints.set(island.element.representationId, endpoints.get(island.key)!)
+    if (island.element) endpoints.set(island.element.representationId, requireValue(endpoints.get(island.key)))
   }
   for (const slab of scene.slabs) {
     endpoints.set(slab.representationId, {
@@ -130,8 +130,16 @@ test.concurrent('every authored relationship gets one deterministic orthogonal r
   for (const route of routes) {
     assert.ok(route.points.length >= 2)
     assert.equal(orthogonal(route.points), true, route.id)
-    assert.equal(onVisibleBoundary(route.points[0], endpoints.get(route.source)!), true, `${route.id} source`)
-    assert.equal(onVisibleBoundary(route.points.at(-1)!, endpoints.get(route.target)!), true, `${route.id} target`)
+    assert.equal(
+      onVisibleBoundary(route.points[0], requireValue(endpoints.get(route.source))),
+      true,
+      `${route.id} source`,
+    )
+    assert.equal(
+      onVisibleBoundary(requireValue(route.points.at(-1)), requireValue(endpoints.get(route.target))),
+      true,
+      `${route.id} target`,
+    )
     assert.ok(endpointRunLength(route.points, true) >= ROUTE_CLEARANCE - 0.01, `${route.id} source run`)
     assert.ok(endpointRunLength(route.points, false) >= ROUTE_CLEARANCE - 0.01, `${route.id} target run`)
     for (let index = 1; index < route.points.length; index += 1) {
@@ -237,8 +245,8 @@ test.concurrent('facing ports in a narrow gap keep distinct exits for both relat
   assert.equal(sharedPathMeasure(flat, new Set(routes.map(route => route.id)))(flat), 0)
   for (const route of flat) {
     assert.equal(orthogonal(route.points), true)
-    assert.equal(onVisibleBoundary(route.points[0], endpoints.get(route.source)!), true)
-    assert.equal(onVisibleBoundary(route.points.at(-1)!, endpoints.get(route.target)!), true)
+    assert.equal(onVisibleBoundary(route.points[0], requireValue(endpoints.get(route.source))), true)
+    assert.equal(onVisibleBoundary(requireValue(route.points.at(-1)), requireValue(endpoints.get(route.target))), true)
   }
 })
 
@@ -340,8 +348,8 @@ test.concurrent('a facing route stays inside both wall spans instead of attachin
   const points = route.points.map(point => ({ x: point.gx * ROUTE_UNIT, y: point.gy * ROUTE_UNIT }))
 
   assert.equal(points.length, 2)
-  assert.equal(onVisibleCorner(points[0], endpoints.get('source')!), false)
-  assert.equal(onVisibleCorner(points.at(-1)!, endpoints.get('target')!), false)
+  assert.equal(onVisibleCorner(points[0], requireValue(endpoints.get('source'))), false)
+  assert.equal(onVisibleCorner(requireValue(points.at(-1)), requireValue(endpoints.get('target'))), false)
 })
 
 test.concurrent('a corner-only facing overlap keeps the routed dogleg', () => {
@@ -361,8 +369,8 @@ test.concurrent('a corner-only facing overlap keeps the routed dogleg', () => {
   const points = route.points.map(point => ({ x: point.gx * ROUTE_UNIT, y: point.gy * ROUTE_UNIT }))
 
   assert.equal(points.length, 4)
-  assert.equal(onVisibleCorner(points[0], endpoints.get('source')!), false)
-  assert.equal(onVisibleCorner(points.at(-1)!, endpoints.get('target')!), false)
+  assert.equal(onVisibleCorner(points[0], requireValue(endpoints.get('source'))), false)
+  assert.equal(onVisibleCorner(requireValue(points.at(-1)), requireValue(endpoints.get('target'))), false)
 })
 
 test.concurrent('nested routes sharing a building side use a non-crossing pin order', () => {

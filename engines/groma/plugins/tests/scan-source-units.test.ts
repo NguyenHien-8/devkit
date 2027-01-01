@@ -8,6 +8,7 @@ import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/
 import { editArchitecture } from '../../src/features/authoring/edit.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import { addRelation } from '../../src/features/relationships/relation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const paths = ['emitter.ts', 'handler.ts', 'alternate.ts', 'host.html']
 const unit = { primary: 'emitter.ts', files: ['emitter.ts', 'host.html'] }
@@ -57,22 +58,29 @@ test.concurrent('source units survive parsing, project relocation, and overlappi
   ])
   // A first-match router's order names the file that builds it, which moves with the project.
   const ordered = relocateObservation(
-    { ...scan, httpEndpoints: [{ ...scan.httpEndpoints![0], order: { application: 'handler.ts', position: 0 } }] },
+    {
+      ...scan,
+      httpEndpoints: [{ ...requireValue(scan.httpEndpoints)[0], order: { application: 'handler.ts', position: 0 } }],
+    },
     'packages/view',
   )
-  expect(ordered.httpEndpoints![0].order).toEqual({ application: 'packages/view/handler.ts', position: 0 })
-  const combined = combineObservations([
-    { key: 'one', observation: shifted },
-    { key: 'two', observation: shifted },
-  ])!
+  expect(requireValue(ordered.httpEndpoints)[0].order).toEqual({ application: 'packages/view/handler.ts', position: 0 })
+  const combined = requireValue(
+    combineObservations([
+      { key: 'one', observation: shifted },
+      { key: 'two', observation: shifted },
+    ]),
+  )
   expect(combined.sourceUnits).toEqual(shifted.sourceUnits)
   expect(combined.files).toHaveLength(scan.files.length)
   // Combining renames operations, so the HTTP facts of every context must follow them.
-  const operations = new Set(combined.operations!.map(operation => operation.id))
+  const operations = new Set(requireValue(combined.operations).map(operation => operation.id))
   expect(combined.httpEndpoints).toHaveLength(2)
-  expect([...combined.httpEndpoints!, ...combined.httpRequests!].every(fact => operations.has(fact.operation))).toBe(
-    true,
-  )
+  expect(
+    [...requireValue(combined.httpEndpoints), ...requireValue(combined.httpRequests)].every(fact =>
+      operations.has(fact.operation),
+    ),
+  ).toBe(true)
   expect(() =>
     createScanObservation({ ...scan, sourceUnits: [{ primary: 'missing.ts', files: ['missing.ts'] }] }),
   ).toThrow('unknown file')
@@ -176,9 +184,9 @@ test.concurrent('manual combines and moves remain authoritative without warnings
     await reconcileScanObservations(root, [scan])
     const initial = await loadAnnotatedArchitecture(root)
     const component = owner(initial, 'emitter.ts')
-    const destination = initial.elements.find(
-      element => element.kind === 'container' && element.id !== component.parent,
-    )!
+    const destination = requireValue(
+      initial.elements.find(element => element.kind === 'container' && element.id !== component.parent),
+    )
     await editArchitecture(root, { id: component.id, combine: [owner(initial, 'alternate.ts').id] })
     await editArchitecture(root, { id: component.id, parent: destination.id })
     const curated = await loadAnnotatedArchitecture(root)

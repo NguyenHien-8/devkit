@@ -2,6 +2,7 @@ import { readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { externalAggregate, inside, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
 import { annotateArchitecture, loadAnnotatedArchitecture } from '../../app/core.ts'
+import { requireValue } from '../../shared/require-value.ts'
 import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { loadArchitecture, savedRecords } from '../okf/architecture-reader.ts'
 import { findRecordProject, type ProjectTree } from '../workspaces/project-discovery.ts'
@@ -135,7 +136,7 @@ export async function readComponentChanges(root: string, from = 'HEAD', to?: str
   for (const { id, sourceFilename } of [...before.components, ...after.components]) {
     if (source !== root) continue
     covered.add(sourceFilename)
-    const component = components[id]!
+    const component = requireValue(components[id])
     if (component.status === 'unchanged' && changes.has(sourceFilename)) component.status = 'modified'
   }
   const unowned = [...changes]

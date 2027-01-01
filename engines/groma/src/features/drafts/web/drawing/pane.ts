@@ -1,4 +1,5 @@
 import { givesId } from '../../../../shared/naming.ts'
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { AnnotatedRelationship, PlannedPart } from '../../../model/types.ts'
 import { kindLabel } from '../../../visualization/shared/atoms/kind.ts'
 import { node, paintPaneTitle } from '../../../visualization/web/atoms/text.ts'
@@ -120,13 +121,13 @@ export function createDrawingPane(host: HTMLElement, { take, rename }: PaneActio
     paint(selection: Selection, session: DrawingSession, reading: DraftReading): boolean {
       const shown = shownFor(selection, session, reading)
       if (shown === undefined) return false
-      host.querySelector('.meta')!.textContent = shown.meta
-      paintPaneTitle(host.querySelector('h1')!, shown.title)
-      host.querySelector('.tabs')!.replaceChildren()
+      requireValue(host.querySelector('.meta')).textContent = shown.meta
+      paintPaneTitle(requireValue(host.querySelector('h1')), shown.title)
+      requireValue(host.querySelector('.tabs')).replaceChildren()
       const { removal } = shown
       form.paint(shown.id, shown.facts, removal && (() => take(removal)))
       contents.replaceChildren(...(shown.contents ?? []))
-      const body = host.querySelector('.body')!
+      const body = requireValue(host.querySelector('.body'))
       // The form stays where it is, so that the field a person writes in keeps the focus.
       if (form.element.parentElement !== body) body.replaceChildren(form.element, contents)
       return true

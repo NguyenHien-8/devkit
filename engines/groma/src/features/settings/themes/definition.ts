@@ -1,4 +1,5 @@
 import { COLOR_NAMES, type ColorName } from '../../../shared/colors.ts'
+import { itemAt } from '../../../shared/require-value.ts'
 import { isMapping as isRecord } from '../../../shared/values.ts'
 
 /** Every colour the page and the map use; the map's level tints mix paper and ink in its stylesheet. */
@@ -127,5 +128,5 @@ export function isThemeMode(value: string | null | undefined, themes: readonly T
 export function shownTheme(mode: string, themes: readonly ThemeDefinition[], prefersDark: boolean): ThemeDefinition {
   const named = themes.find(theme => theme.id === mode)
   if (named !== undefined) return named
-  return themes.find(theme => theme.scheme === (prefersDark ? 'dark' : 'light')) ?? themes[0]!
+  return themes.find(theme => theme.scheme === (prefersDark ? 'dark' : 'light')) ?? itemAt(themes, 0)
 }

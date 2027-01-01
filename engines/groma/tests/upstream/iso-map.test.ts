@@ -1,6 +1,5 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import type { Bounds, Point } from '../../src/features/model/types.ts'
 import { centredRect, ROOF_SHADOW } from '../../src/features/visualization/layout/grid.ts'
@@ -28,6 +27,7 @@ import {
 import { NESTED_POSE, OVERHEAD_POSE } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
 import { presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
 import type { ProjectProfile } from '../../src/features/workspaces/project-profile.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import {
   box,
   openclawFixtureRoot,
@@ -139,10 +139,10 @@ test.concurrent('a many-file component projects as one centred compressed tower'
       ]),
     ),
   )
-  const tower = scene.buildings.find(item => item.building.id === 'tower')!
+  const tower = requireValue(scene.buildings.find(item => item.building.id === 'tower'))
   assert.equal(tower.floors.length, 5)
   assert.ok(tower.floors.every(floor => floor.some(face => face.side === 'left')))
-  assert.ok(tower.floors.at(-1)!.some(face => face.side === 'top'))
+  assert.ok(requireValue(tower.floors.at(-1)).some(face => face.side === 'top'))
   const rects = tower.building.floors.map(floor => centredRect(tower.building.rect, floor.footprint))
   for (const rect of rects) {
     assert.equal(rect.gx + rect.w / 2, tower.building.rect.gx + tower.building.rect.w / 2)
@@ -350,7 +350,7 @@ test.concurrent('roof text keeps its owning shape inset', async () => {
     const size = buildingFont(building)
     for (const line of text.lines) assert.ok(textWidth(line, size) + 2 * textPadding(size) <= roofWidth)
     if (curved(building.shape)) continue
-    const roofNorth = floors.at(-1)!.find(face => face.side === 'top')!.points[0]
+    const roofNorth = requireValue(requireValue(floors.at(-1)).find(face => face.side === 'top')).points[0]
     assert.deepEqual(text.origin, roofNorth)
   }
 })
@@ -369,7 +369,9 @@ test.concurrent('curved roof titles stay centered in their owning shape', async 
     assert.equal(floors.length, 1)
     const [band, top] = floors[0]
     assert.ok(top.side === 'top' && top.points.length > 4 && band.side === 'left')
-    const box = screenBox(boxFaces(rect, 0, building.heightUnits).find(face => face.side === 'top')!.points)
+    const box = screenBox(
+      requireValue(boxFaces(rect, 0, building.heightUnits).find(face => face.side === 'top')).points,
+    )
     for (const point of top.points)
       assert.ok(
         point.x >= box.x - 0.01 &&
@@ -401,7 +403,7 @@ for (const mode of ['iso', '2d'] as const) {
       ...scene.islands.map(({ island, polygon, text }) => ({ rect: island.rect, polygon, text, size: ISLAND_FONT })),
       ...scene.slabs.map(({ slab, faces, text }) => ({
         rect: slab.rect,
-        polygon: faces.find(face => face.side === 'top')!.points,
+        polygon: requireValue(faces.find(face => face.side === 'top')).points,
         text,
         size: CONTAINER_FONT,
       })),
@@ -487,7 +489,7 @@ test.concurrent('projecting a frozen world leaves it untouched', async () => {
 
 test.concurrent('the project plate stays outside architecture and inside the fitted bounds', async () => {
   const scene = await fixtureScene(viewerFixtureRoot)
-  const plate = scene.projectPlate!
+  const plate = requireValue(scene.projectPlate)
   const south = Math.max(...scene.islands.map(({ island }) => island.rect.gy + island.rect.d))
   const unit = project(1, 0, 0)
   assert.ok(plate.polygon.length > 0)
@@ -518,7 +520,7 @@ function compassCells(scene: ProjectedScene): Bounds {
 
 test.concurrent('a plate wider than its sheet keeps whole lines and widens the frame beside the compass', () => {
   const scene = projectScene(sheetScene(worldOf([])), profile('Empty project', 'Architecture for Empty project.'))
-  const plate = scene.projectPlate!
+  const plate = requireValue(scene.projectPlate)
   assert.deepEqual(plate.title.lines, ['Empty project'])
   assert.deepEqual(
     plate.overview.lines.map(line => line.map(run => run.text).join('')),

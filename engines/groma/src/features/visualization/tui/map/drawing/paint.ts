@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import type { Point } from '../../../../model/types.ts'
 import { mixColour } from '../../../../settings/themes/mix.ts'
 import type { MapColors } from '../../atoms/colors.ts'
@@ -44,7 +45,8 @@ export function paintMap({ map, camera, lit, tasks }: MapPicture, clock: number,
   const litIds = lit?.relationshipIds ?? NOTHING
   drawRoutes(routes, litIds, pen)
   if (lit?.isFlow) drawDots(routes, litIds, clock, pen)
-  for (const name of names) drawName(name, grounds.get(name.parent)!, roleOf(name), pen, taskAt.get(name.key))
+  for (const name of names)
+    drawName(name, requireValue(grounds.get(name.parent)), roleOf(name), pen, taskAt.get(name.key))
   for (const box of boxes) {
     const task = taskAt.get(box.key)
     if (task !== undefined) drawTask(task, box, pen)

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { AnnotatedArchitectureModel, ArchitectureDraft, DraftConnection, DraftFlow } from '../../../model/types.ts'
 import { createFlowList } from '../../../relationships/web/flow/list.ts'
 import type { FlowRef } from '../../../visualization/shared/flows.ts'
@@ -167,19 +168,17 @@ export function createDraftPane() {
       writes: DraftWrites | undefined,
     ): void {
       if (writes !== undefined && isWriteViewOpen(host, draft.id)) return
-      host.querySelector('.meta')!.textContent = 'Draft'
-      paintPaneTitle(host.querySelector('h1')!, draft.title)
-      host.querySelector('.tabs')!.replaceChildren()
+      requireValue(host.querySelector('.meta')).textContent = 'Draft'
+      paintPaneTitle(requireValue(host.querySelector('h1')), draft.title)
+      requireValue(host.querySelector('.tabs')).replaceChildren()
       const { projectKey, projectTitle, domainTitle } = draft.project ?? {}
-      host
-        .querySelector('.body')!
-        .replaceChildren(
-          ...(projectKey === undefined || projectTitle === undefined
-            ? []
-            : [repositoryRow(projectKey, projectTitle, domainTitle)]),
-          ...(draft.outcome === '' ? [] : [markdownBlock(draft.outcome)]),
-          ...contents(draft, world, reading),
-        )
+      requireValue(host.querySelector('.body')).replaceChildren(
+        ...(projectKey === undefined || projectTitle === undefined
+          ? []
+          : [repositoryRow(projectKey, projectTitle, domainTitle)]),
+        ...(draft.outcome === '' ? [] : [markdownBlock(draft.outcome)]),
+        ...contents(draft, world, reading),
+      )
       if (writes !== undefined) paintWriteEntries(host, draft.id, approveEntries(draft, writes), writes.onRead)
     },
   }

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import { CONTAINER_FONT, GROUP_FONT, ISLAND_FONT, ISLAND_SPACING, textWidth } from '../../../layout/measure.ts'
 import type { Compass, PlateText, ProjectPlate, RichPlateText, Segment } from '../projection/blueprint.ts'
 import type { ProjectedScene, ProjectedZone, ProjectionView } from '../projection/project.ts'
@@ -164,7 +165,7 @@ export function islandsSvg(scene: ProjectedScene, zoom = 1, still?: Still): SvgN
 /** Container slabs have hanging sides, external names and zones on top. `zoom` and `still` are as for islandsSvg. */
 export function slabsSvg(scene: ProjectedScene, zoom = 1, still?: Still): SvgNode[] {
   return scene.slabs.map(({ slab, faces, text }) => {
-    const top = faces.find(face => face.side === 'top')!
+    const top = requireValue(faces.find(face => face.side === 'top'))
     const attributes = {
       'aria-label': slab.title,
       'data-id': slab.representationId,

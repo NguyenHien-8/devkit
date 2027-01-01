@@ -5,42 +5,44 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ScannerPlugin, ScanObservation } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/c/build.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/c-source')
 
 function verifyCalls(observation: ScanObservation, source: string): void {
-  const operations = observation.operations!
-  expect(operations.find(operation => operation.name === 'hidden')!.position).toBe(
+  const operations = requireValue(observation.operations)
+  expect(requireValue(operations.find(operation => operation.name === 'hidden')).position).toBe(
     source.indexOf('int hidden(int value) {'),
   )
-  const run = operations.find(operation => operation.name === 'run')!
-  const nested = operations.find(operation => operation.name === 'nested')!
-  expect(observation.invocations!.filter(call => call.source === run.id).map(call => call.member)).toEqual([
-    'callback',
-    'dispatch',
-    undefined,
-    'nested',
-  ])
-  expect(observation.invocations!.filter(call => call.source === nested.id).map(call => call.member)).toEqual([
-    'only_nested',
-  ])
-  expect(observation.invocations!.find(call => call.member === 'dispatch')).toMatchObject({
+  const run = requireValue(operations.find(operation => operation.name === 'run'))
+  const nested = requireValue(operations.find(operation => operation.name === 'nested'))
+  expect(
+    requireValue(observation.invocations)
+      .filter(call => call.source === run.id)
+      .map(call => call.member),
+  ).toEqual(['callback', 'dispatch', undefined, 'nested'])
+  expect(
+    requireValue(observation.invocations)
+      .filter(call => call.source === nested.id)
+      .map(call => call.member),
+  ).toEqual(['only_nested'])
+  expect(requireValue(observation.invocations).find(call => call.member === 'dispatch')).toMatchObject({
     line: 12,
     position: source.indexOf('service->dispatch'),
   })
-  const configured = operations.find(operation => operation.name === 'configured')!
-  expect(observation.invocations!.filter(call => call.source === configured.id).map(call => call.member)).toEqual([
-    'if_work',
-    'elif_work',
-    'else_work',
-  ])
-  expect(observation.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
+  const configured = requireValue(operations.find(operation => operation.name === 'configured'))
+  expect(
+    requireValue(observation.invocations)
+      .filter(call => call.source === configured.id)
+      .map(call => call.member),
+  ).toEqual(['if_work', 'elif_work', 'else_work'])
+  expect(requireValue(observation.invocations).every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
   expect(operations.map(operation => operation.name)).toContain('factory')
   expect(observation.entryPoints).toBeUndefined()
 }
 
 async function verifyOutline(scanner: ScannerPlugin): Promise<void> {
-  const outlines = await scanner.readCodeStructure!(fixture, [
+  const outlines = await requireValue(scanner.readCodeStructure).call(scanner, fixture, [
     { file: 'worker.c', symbols: ['run'] },
     { file: 'api.h', symbols: ['Service'] },
   ])
@@ -91,7 +93,9 @@ async function verifyLinkageHeader(scanner: ScannerPlugin, project: string): Pro
     '',
   ].join('\n')
   await writeFile(path.join(project, 'linkage.h'), source)
-  const outlines = await scanner.readCodeStructure!(project, [{ file: 'linkage.h', symbols: [] }])
+  const outlines = await requireValue(scanner.readCodeStructure).call(scanner, project, [
+    { file: 'linkage.h', symbols: [] },
+  ])
   expect(
     outlines.flatMap(outline => outline.declarations.map(item => [item.name, item.line, item.visibility])),
   ).toEqual([
@@ -99,13 +103,13 @@ async function verifyLinkageHeader(scanner: ScannerPlugin, project: string): Pro
     ['use_context', 8, 'public'],
     ['local', 9, 'private'],
   ])
-  const observation = (await scanner.scan(project, {}, ['linkage.h']))!
-  expect(observation.operations!.map(item => [item.name, item.position])).toEqual([
+  const observation = requireValue(await scanner.scan(project, {}, ['linkage.h']))
+  expect(requireValue(observation.operations).map(item => [item.name, item.position])).toEqual([
     ['local', source.indexOf('static inline')],
   ])
   expect(observation.invocations).toEqual([
     {
-      source: observation.operations![0].id,
+      source: requireValue(observation.operations)[0].id,
       targets: [],
       unresolved: true,
       member: 'helper',
@@ -216,7 +220,7 @@ async function verifyMacroEvidence(scanner: ScannerPlugin, project: string): Pro
   await writeFile(path.join(project, 'macros-api.h'), source)
   const files = ['macros.h', 'macros-api.h']
   const references = [{ file: 'macros-api.h', symbols: [] }]
-  const outlines = await scanner.readCodeStructure!(project, references, {}, files)
+  const outlines = await requireValue(scanner.readCodeStructure).call(scanner, project, references, {}, files)
   expect(outlines.flatMap(outline => outline.declarations.map(item => [item.name, item.visibility]))).toEqual([
     ['exported', 'public'],
     ['Context', 'public'],
@@ -235,27 +239,31 @@ async function verifyMacroEvidence(scanner: ScannerPlugin, project: string): Pro
     ['private_inline', 'private'],
   ])
   expect(outlines[0].declarations[0]).toMatchObject({ line: 3, kind: 'function' })
-  const observation = (await scanner.scan(project, {}, files))!
-  expect(observation.operations!.find(item => item.name === 'private_inline')!.position).toBe(
+  const observation = requireValue(await scanner.scan(project, {}, files))
+  expect(requireValue(requireValue(observation.operations).find(item => item.name === 'private_inline')).position).toBe(
     source.indexOf('static INLINE UNUSED'),
   )
-  const invoke = observation.operations!.find(item => item.name === 'invoke')!
-  expect(observation.invocations!.filter(call => call.source === invoke.id).map(call => call.member)).toEqual([
-    'runtime',
-  ])
-  expect(observation.operations!.map(item => item.name)).not.toContain('cpp_only')
-  expect(observation.operations!.map(item => item.name)).not.toContain('invalid')
-  const following = observation.operations!.find(item => item.name === 'following')!
+  const invoke = requireValue(requireValue(observation.operations).find(item => item.name === 'invoke'))
+  expect(
+    requireValue(observation.invocations)
+      .filter(call => call.source === invoke.id)
+      .map(call => call.member),
+  ).toEqual(['runtime'])
+  expect(requireValue(observation.operations).map(item => item.name)).not.toContain('cpp_only')
+  expect(requireValue(observation.operations).map(item => item.name)).not.toContain('invalid')
+  const following = requireValue(requireValue(observation.operations).find(item => item.name === 'following'))
   expect(following.position).toBe(source.indexOf('void following'))
-  expect(observation.invocations!.filter(call => call.source === following.id).map(call => call.member)).toEqual([
-    'follow',
-  ])
+  expect(
+    requireValue(observation.invocations)
+      .filter(call => call.source === following.id)
+      .map(call => call.member),
+  ).toEqual(['follow'])
   expect(observation.files.flatMap(file => file.symbols.map(item => item.name))).not.toContain('fabricated')
   expect(observation.diagnostics.some(item => item.code === 'C_MACRO_UNRESOLVED' && item.line === 11)).toBeTrue()
   expect(observation.diagnostics.some(item => item.code === 'C_MACRO_FIELDS_OMITTED')).toBeTrue()
   // Missing selected context must not trigger include walking or prove an unknown prefix.
   expect(
-    (await scanner.readCodeStructure!(project, references)).flatMap(outline =>
+    (await requireValue(scanner.readCodeStructure).call(scanner, project, references)).flatMap(outline =>
       outline.declarations.map(item => item.name),
     ),
   ).not.toContain('exported')
@@ -275,23 +283,31 @@ async function verifyConditionalSignatures(scanner: ScannerPlugin, project: stri
   const body = '{\nint nested(void) { return inside(); }\n#ifdef DEBUG\nif (check())\n#endif\nrun(); nested();\n}\n'
   const source = `${branches}\n${body}`
   await writeFile(path.join(project, 'entry.c'), source)
-  const observation = (await scanner.scan(project, {}, ['entry.c']))!
-  expect(observation.operations!.map(item => item.name).sort()).toEqual(['main', 'nested', 'wmain'])
+  const observation = requireValue(await scanner.scan(project, {}, ['entry.c']))
+  expect(
+    requireValue(observation.operations)
+      .map(item => item.name)
+      .sort(),
+  ).toEqual(['main', 'nested', 'wmain'])
   for (const name of ['wmain', 'main']) {
-    const owner = observation.operations!.find(item => item.name === name)!
+    const owner = requireValue(requireValue(observation.operations).find(item => item.name === name))
     expect(owner.position).toBe(source.indexOf(`int ${name}`))
-    expect(observation.invocations!.filter(call => call.source === owner.id).map(call => call.member)).toEqual([
-      'check',
-      'run',
-      'nested',
-    ])
+    expect(
+      requireValue(observation.invocations)
+        .filter(call => call.source === owner.id)
+        .map(call => call.member),
+    ).toEqual(['check', 'run', 'nested'])
   }
-  const nested = observation.operations!.find(item => item.name === 'nested')!
-  expect(observation.invocations!.filter(call => call.source === nested.id).map(call => call.member)).toEqual([
-    'inside',
-  ])
+  const nested = requireValue(requireValue(observation.operations).find(item => item.name === 'nested'))
+  expect(
+    requireValue(observation.invocations)
+      .filter(call => call.source === nested.id)
+      .map(call => call.member),
+  ).toEqual(['inside'])
   expect(observation.entryPoints).toBeUndefined()
-  const outline = await scanner.readCodeStructure!(project, [{ file: 'entry.c', symbols: [] }])
+  const outline = await requireValue(scanner.readCodeStructure).call(scanner, project, [
+    { file: 'entry.c', symbols: [] },
+  ])
   expect(outline[0].declarations.map(item => [item.name, item.line])).toEqual([
     ['wmain', 5],
     ['main', 7],
@@ -310,17 +326,17 @@ async function verifyConditionalSignatures(scanner: ScannerPlugin, project: stri
   ]
   for (const source of invalid) {
     await writeFile(path.join(project, 'invalid-entry.c'), source)
-    const rejected = (await scanner.scan(project, {}, ['invalid-entry.c']))!
+    const rejected = requireValue(await scanner.scan(project, {}, ['invalid-entry.c']))
     expect(rejected.operations).toEqual([])
     expect(rejected.invocations).toEqual([])
   }
   const guarded =
     'void guarded(void) {\n#ifndef DISABLED\nif(check()) { first(); } else\n#endif\nsecond();\nafter();\n}\n'
   await writeFile(path.join(project, 'guarded.c'), guarded)
-  const preserved = (await scanner.scan(project, {}, ['guarded.c']))!
-  expect(preserved.operations!.map(item => item.name)).toEqual(['guarded'])
-  expect(preserved.invocations!.map(call => [call.source, call.member])).toEqual(
-    ['check', 'first', 'second', 'after'].map(member => [preserved.operations![0].id, member]),
+  const preserved = requireValue(await scanner.scan(project, {}, ['guarded.c']))
+  expect(requireValue(preserved.operations).map(item => item.name)).toEqual(['guarded'])
+  expect(requireValue(preserved.invocations).map(call => [call.source, call.member])).toEqual(
+    ['check', 'first', 'second', 'after'].map(member => [requireValue(preserved.operations)[0].id, member]),
   )
   for (const malformed of [
     guarded.replace('guarded(void)', 'guarded(,)'),
@@ -331,7 +347,7 @@ async function verifyConditionalSignatures(scanner: ScannerPlugin, project: stri
     guarded.replace('after();', 'after()'),
   ]) {
     await writeFile(path.join(project, 'invalid-guard.c'), malformed)
-    const rejected = (await scanner.scan(project, {}, ['invalid-guard.c']))!
+    const rejected = requireValue(await scanner.scan(project, {}, ['invalid-guard.c']))
     expect(rejected.operations).toEqual([])
     expect(rejected.invocations).toEqual([])
   }
@@ -405,8 +421,12 @@ async function verifyMacroCallerScope(scanner: ScannerPlugin, project: string): 
     '',
   ].join('\n')
   await writeFile(path.join(project, 'macro-scope.c'), source)
-  const observation = (await scanner.scan(project, {}, ['macro-scope.c']))!
-  expect(observation.operations!.map(item => item.name).sort()).toEqual([
+  const observation = requireValue(await scanner.scan(project, {}, ['macro-scope.c']))
+  expect(
+    requireValue(observation.operations)
+      .map(item => item.name)
+      .sort(),
+  ).toEqual([
     'alias_unsafe',
     'ambiguous_paste',
     'argument',
@@ -430,8 +450,8 @@ async function verifyMacroCallerScope(scanner: ScannerPlugin, project: string): 
     'safe',
     'wmain',
   ])
-  const owners = new Map(observation.operations!.map(item => [item.id, item.name]))
-  expect(observation.invocations!.map(call => [owners.get(call.source), call.member])).toEqual([
+  const owners = new Map(requireValue(observation.operations).map(item => [item.id, item.name]))
+  expect(requireValue(observation.invocations).map(call => [owners.get(call.source), call.member])).toEqual([
     ['ordinary', 'known'],
     ['safe', 'after_safe'],
     ['measured', 'after'],
@@ -449,7 +469,7 @@ async function verifyMacroCallerScope(scanner: ScannerPlugin, project: string): 
     ['commented', 'after_comment'],
   ])
   for (const name of ['quoted_direct', 'quoted_grouped', 'quoted_concat', 'continued', 'commented']) {
-    expect(observation.operations!.find(operation => operation.name === name)!.position).toBe(
+    expect(requireValue(requireValue(observation.operations).find(operation => operation.name === name)).position).toBe(
       source.indexOf(`void ${name}`),
     )
   }
@@ -462,12 +482,16 @@ test.concurrent('packaged C scanner preserves source declarations, linkage uncer
     const artifact = path.join(temporary, 'scanner')
     await buildPackage(artifact)
     const scanner = (await import(pathToFileURL(path.join(artifact, 'src/index.js')).href)).default as ScannerPlugin
-    await scanner.checkReadiness!(fixture, {}, ['api.h', 'worker.c'])
-    expect(await scanner.listSourceFiles!(fixture, {}, ['api.h', 'worker.c', 'module.cpp', 'Makefile'])).toEqual([
-      'api.h',
-      'worker.c',
-    ])
-    const first = (await scanner.scan(fixture, {}, ['worker.c', 'api.h']))!
+    await requireValue(scanner.checkReadiness).call(scanner, fixture, {}, ['api.h', 'worker.c'])
+    expect(
+      await requireValue(scanner.listSourceFiles).call(scanner, fixture, {}, [
+        'api.h',
+        'worker.c',
+        'module.cpp',
+        'Makefile',
+      ]),
+    ).toEqual(['api.h', 'worker.c'])
+    const first = requireValue(await scanner.scan(fixture, {}, ['worker.c', 'api.h']))
     expect(first.files.map(file => file.file)).toEqual(['api.h', 'worker.c'])
     expect(first.diagnostics.filter(item => item.code === 'C_PARSE_ERROR')).toEqual([])
     verifyCalls(first, await readFile(path.join(fixture, 'worker.c'), 'utf8'))
@@ -482,21 +506,28 @@ test.concurrent('packaged C scanner preserves source declarations, linkage uncer
     await verifyConditionalSignatures(scanner, project)
     await writeFile(path.join(project, 'not-selected.h'), Buffer.from([0xff, 0xfe]))
     // Even an explicit #include cannot make the scanner read a file Groma did not select.
-    expect((await scanner.scan(project, {}, ['worker.c']))!.files).toHaveLength(1)
+    expect(requireValue(await scanner.scan(project, {}, ['worker.c'])).files).toHaveLength(1)
     await expect(scanner.scan(project, {}, ['not-selected.h'])).rejects.toThrow()
     const windows = '\uFEFF/* 😀 */\r\nint ship(void) { return pack(); }\r\n'
     await writeFile(path.join(project, 'windows.c'), windows)
-    const observation = (await scanner.scan(project, {}, ['windows.c']))!
-    expect(observation.operations![0]).toMatchObject({ name: 'ship', position: windows.indexOf('int ship') })
-    expect(observation.invocations![0]).toMatchObject({ member: 'pack', line: 2, position: windows.indexOf('pack()') })
+    const observation = requireValue(await scanner.scan(project, {}, ['windows.c']))
+    expect(requireValue(observation.operations)[0]).toMatchObject({
+      name: 'ship',
+      position: windows.indexOf('int ship'),
+    })
+    expect(requireValue(observation.invocations)[0]).toMatchObject({
+      member: 'pack',
+      line: 2,
+      position: windows.indexOf('pack()'),
+    })
     await writeFile(
       path.join(project, 'broken.c'),
       'int broken( { return fake(); }\nint valid(void) { return real(); }\n',
     )
-    const broken = (await scanner.scan(project, {}, ['broken.c']))!
+    const broken = requireValue(await scanner.scan(project, {}, ['broken.c']))
     expect(broken.diagnostics.some(item => item.code === 'C_PARSE_ERROR' && item.file === 'broken.c')).toBeTrue()
-    expect(broken.operations!.map(operation => operation.name)).not.toContain('broken')
-    expect(broken.invocations!.map(call => call.member)).not.toContain('fake')
+    expect(requireValue(broken.operations).map(operation => operation.name)).not.toContain('broken')
+    expect(requireValue(broken.invocations).map(call => call.member)).not.toContain('fake')
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }

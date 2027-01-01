@@ -13,6 +13,7 @@ import { litOf } from '../../src/features/visualization/tui/navigation-lit.ts'
 import { createMapSearch, reduceSearch } from '../../src/features/visualization/tui/navigation-search.ts'
 import { taskRecordView } from '../../src/features/visualization/tui/panes/details.ts'
 import { selectedWorkId } from '../../src/features/work/tui/work/model.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import {
   box,
   navigationWorld,
@@ -100,7 +101,7 @@ test.concurrent('search finds a group by its title, and the group lights the rel
   for (const char of 'checkout') state = reduceSearch(model, search, state, { type: 'char', char })
   const [group] = model.sheet.zones
   assert.deepEqual([state.currentId, state.zoom], [group.key, 'components'])
-  const lit = litOf(model, state)!
+  const lit = requireValue(litOf(model, state))
   assert.deepEqual([[...lit.relationshipIds], [...lit.uses], [...lit.usedBy]], [['order-log'], ['observed:log'], []])
 })
 
@@ -181,7 +182,7 @@ test.concurrent('Work focus keeps architecture and flow state while tasks own th
   assert.deepEqual(history.panes, before.panes)
 
   // The row under the details cursor stands for both relationships between the buyer and the product.
-  assert.deepEqual([...litOf(model, state)!.relationshipIds], ['buyer-api', 'buyer-web'])
+  assert.deepEqual([...requireValue(litOf(model, state)).relationshipIds], ['buyer-api', 'buyer-web'])
 })
 
 test.concurrent('component Tasks and global Work open the same record, diff and architecture reference', () => {
@@ -240,14 +241,14 @@ test.concurrent('component Tasks and global Work open the same record, diff and 
   const rows = taskRecordView(
     viewerTheme(),
     model.work.items[0],
-    component.taskRecord!.details,
+    requireValue(component.taskRecord).details,
     detailsContentWidth(component),
     undefined,
   )
   const readTo = (id: string) => {
     const row = rows.links.findIndex(link => link && ('file' in link ? link.file : link.reference) === id)
     assert.ok(row >= 0)
-    while (component.taskRecord!.row < row) component = reduceViewer(model, component, 'down')
+    while (requireValue(component.taskRecord).row < row) component = reduceViewer(model, component, 'down')
   }
   readTo('src/change.ts')
   component = reduceViewer(model, component, 'enter')

@@ -1,5 +1,6 @@
 import type { HttpEndpointSegment } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../../src/shared/require-value.ts'
 import { type Aliases, aliasesAfter, moduleName } from '../aliases.ts'
 import { isDefinition, type ModuleScope, moduleFunctions, moduleUses } from '../modules.ts'
 import type { ModuleLookup } from '../source.ts'
@@ -100,14 +101,14 @@ function actionRoute(statement: Node, method: string | undefined, args: Node[], 
 }
 
 const verbRoute: Reader = (statement, scope) => [
-  actionRoute(statement, callName(statement)!.toUpperCase(), positional(statement), scope),
+  actionRoute(statement, requireValue(callName(statement)).toUpperCase(), positional(statement), scope),
 ]
 
 /** `match :verb, path, Controller, :action`; `:*` accepts every method. */
 const matchRoute: Reader = (statement, scope) => {
   const [verb, ...args] = positional(statement)
   const name = atomLiteral(verb)
-  const method = name === '*' ? '*' : /^[a-z]+$/.test(name ?? '') ? name!.toUpperCase() : undefined
+  const method = name === '*' ? '*' : name && /^[a-z]+$/.test(name) ? name.toUpperCase() : undefined
   return [actionRoute(statement, method, args, scope)]
 }
 
@@ -210,7 +211,7 @@ function resourceDefinition(statement: Node, scope: RoutingScope): ResourceDefin
   const oneRecord = (parameter: string): HttpEndpointSegment[] =>
     singleton ? collection : [...collection, { kind: 'parameter', name: parameter }]
   return {
-    module: scopedModule(controller, scope)!,
+    module: requireValue(scopedModule(controller, scope)),
     actions,
     collection,
     record: oneRecord(param),

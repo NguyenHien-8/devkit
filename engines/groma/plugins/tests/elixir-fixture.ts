@@ -5,6 +5,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { HttpEndpointSegment, ScannerPlugin, ScanObservation } from '@groma/scanner'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixtures = path.resolve(import.meta.dir, '../../test/fixtures')
 
@@ -49,7 +50,7 @@ export async function withFixture<Id extends string>(
 
 /** What one built scanner observes in the fixture copy. */
 export async function observe(root: string, built: BuiltScanner): Promise<ScanObservation> {
-  return (await built.scanner.scan(root, {}, built.selected))!
+  return requireValue(await built.scanner.scan(root, {}, built.selected))
 }
 
 /** `!` marks a constrained segment and `?` an optional one, as in the relationship rule's own examples. */
@@ -60,9 +61,9 @@ function segmentText(segment: HttpEndpointSegment): string {
 
 /** Each endpoint as `[position, method, path, handler operation name]`, in reported order. */
 export function endpointRows(observation: ScanObservation): unknown[][] {
-  const names = new Map(observation.operations!.map(operation => [operation.id, operation.name]))
-  return observation.httpEndpoints!.map(endpoint => [
-    endpoint.order!.position,
+  const names = new Map(requireValue(observation.operations).map(operation => [operation.id, operation.name]))
+  return requireValue(observation.httpEndpoints).map(endpoint => [
+    requireValue(endpoint.order).position,
     endpoint.method,
     `/${endpoint.path.map(segmentText).join('/')}`,
     names.get(endpoint.operation),

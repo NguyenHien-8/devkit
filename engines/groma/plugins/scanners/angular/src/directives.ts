@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { unwrapped } from '../../http-syntax.ts'
 
 /** A component's view: its external template, its inline template, and its stylesheets. */
@@ -96,7 +97,7 @@ export function directiveImports(directive: SourceDirective, checker: ts.TypeChe
   const visited = new Set<ts.Node>()
   const pending = [property(directive.metadata, 'imports')].flatMap(imports => imports ?? [])
   while (pending.length) {
-    const expression = unwrapped(ts, pending.pop()!) as ts.Expression
+    const expression = unwrapped(ts, requireValue(pending.pop())) as ts.Expression
     if (visited.has(expression)) continue
     visited.add(expression)
     const entry = importEntry(expression, checker)

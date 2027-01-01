@@ -13,6 +13,7 @@ import { buildPackage } from '../../plugins/scanners/angular/build.ts'
 import manifest from '../../plugins/scanners/angular/package.json'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands the Angular scanner with its package defaults. */
 const angularFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -87,7 +88,7 @@ function server(): ScanObservation {
 test.concurrent('the built Angular package reports HttpClient requests and serves no endpoint', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const observation = (await scanner.scan(root, {}, await angularFiles(root)))!
+    const observation = requireValue(await scanner.scan(root, {}, await angularFiles(root)))
 
     expect(requests(observation).sort()).toEqual(
       [
@@ -146,7 +147,7 @@ test.concurrent('the built Angular package reports HttpClient requests and serve
 test.concurrent('core derives one row from the Angular requests to the file that serves them', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const angular = (await scanner.scan(root, {}, await angularFiles(root)))!
+    const angular = requireValue(await scanner.scan(root, {}, await angularFiles(root)))
     const owners = new Map([
       ...angular.files.map(file => [file.file, file.file] as const),
       [served, served],

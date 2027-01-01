@@ -13,6 +13,7 @@ import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { requireGromaMapping } from '../../src/features/okf/okf-profile.ts'
 import { addFlow } from '../../src/features/relationships/flow-authoring.ts'
 import { addRelation } from '../../src/features/relationships/relation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { storeElement } from '../support/helpers.ts'
 
 /** One scanned project with two components, so a rename has children and siblings to keep. */
@@ -63,7 +64,7 @@ test.concurrent('a renamed component keeps its Code at the new document, and lat
 
     const after = await loadAnnotatedArchitecture(root)
     expect(element(after, 'a')).toBeUndefined()
-    expect(element(after, 'order-entry')?.code).toEqual(element(before, 'a')!.code)
+    expect(element(after, 'order-entry')?.code).toEqual(requireValue(element(before, 'a')).code)
 
     const scans = [
       await reconcileScanObservations(root, [observation()]),
@@ -80,7 +81,7 @@ test.concurrent('a renamed container takes its components to the new path and th
   const root = await repository()
   try {
     const before = await loadAnnotatedArchitecture(root)
-    const container = before.elements.find(item => item.kind === 'container')!
+    const container = requireValue(before.elements.find(item => item.kind === 'container'))
     const components = before.elements.filter(item => item.parent === container.id).map(item => item.id)
     expect(components.length).toBeGreaterThan(1)
 
@@ -107,7 +108,7 @@ test.concurrent('a concept-addressed relationship row and a flow step follow the
       description: 'Reads stock',
       technology: 'Function call',
     })
-    const link = async (id: string) => path.posix.relative('groma/flows', (await documentOf(root, id))!)
+    const link = async (id: string) => path.posix.relative('groma/flows', requireValue(await documentOf(root, id)))
     await addFlow(root, 'Place an order', {
       overview: 'The buyer places an order.',
       steps: [
@@ -137,9 +138,9 @@ for (const { spelling, prefix, base } of [
       await addRelation(root, { source: 'buyer', target: 'a', description: 'Places an order', technology: 'Browser' })
       // The loader accepts either spelling and any link title; the stored row is written without the prefix
       // and with the element's id as the title.
-      const record = path.join(root, (await documentOf(root, 'buyer'))!)
+      const record = path.join(root, requireValue(await documentOf(root, 'buyer')))
       const stored = await readFile(record, 'utf8')
-      const target = (await documentOf(root, 'a'))!
+      const target = requireValue(await documentOf(root, 'a'))
       const link = path.posix.relative('groma/actors', target)
       await writeFile(
         record,
@@ -159,13 +160,13 @@ for (const { spelling, prefix, base } of [
 
 /** Rewrites the buyer's rows to reference links; the definitions follow the table as the given text. */
 async function referenceRows(root: string, definitions: (link: (id: string) => string) => string): Promise<void> {
-  const record = path.join(root, (await documentOf(root, 'buyer'))!)
+  const record = path.join(root, requireValue(await documentOf(root, 'buyer')))
   const stored = await readFile(record, 'utf8')
   const documents = new Map([
-    ['a', (await documentOf(root, 'a'))!],
-    ['b', (await documentOf(root, 'b'))!],
+    ['a', await documentOf(root, 'a')],
+    ['b', await documentOf(root, 'b')],
   ])
-  const link = (id: string) => path.posix.relative('groma/actors', documents.get(id)!)
+  const link = (id: string) => path.posix.relative('groma/actors', requireValue(documents.get(id)))
   const rows = stored.replace(`(${link('a')} "a")`, '[a]').replace(`(${link('b')} "b")`, '[b]')
   if (rows.includes('"a"') || rows.includes('"b"')) throw new Error('the rows of a and b are not reference links')
   await writeFile(record, `${rows}\n${definitions(link)}\n`)
@@ -219,7 +220,7 @@ test.concurrent('an external system renames, and an actor and a flow are refused
       overview: 'Keeps the takings.',
     })) as string
     const actor = (await addThing(root, { thing: 'actor', name: 'Buyer', overview: 'Buys goods.' })) as string
-    const link = async (id: string) => path.posix.relative('groma/flows', (await documentOf(root, id))!)
+    const link = async (id: string) => path.posix.relative('groma/flows', requireValue(await documentOf(root, id)))
     await addRelation(root, {
       source: 'src/a.ts',
       target: 'src/b.ts',
@@ -288,7 +289,7 @@ test.concurrent('Unicode IDs survive authoring, parent references, flow links, a
       description: 'Starts processing',
       technology: 'Browser',
     })
-    const link = async (id: string) => path.posix.relative('groma/flows', (await documentOf(root, id))!)
+    const link = async (id: string) => path.posix.relative('groma/flows', requireValue(await documentOf(root, id)))
     const flow = await addFlow(root, 'Вход студента', {
       overview: 'The student starts processing.',
       steps: `| From | To | Action |\n| --- | --- | --- |\n| [Student](${await link(actor)}) | [Handler](${await link(component)}) | Start |`,

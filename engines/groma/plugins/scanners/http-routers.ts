@@ -1,3 +1,4 @@
+import { requireValue } from '../../src/shared/require-value.ts'
 import { inBatches } from './http-checker.ts'
 import type { Call, Node, TextNode } from './http-syntax.ts'
 import {
@@ -184,7 +185,7 @@ async function registrarOf(
   if (ts.isPropertyAccessExpression(callee)) {
     const holder = await importOrigin(context, callee.expression)
     const router = holder?.module === 'express' && callee.name.text === 'Router'
-    return built(context, router ? constructors.get('express')!.Router : undefined, initializer, variable)
+    return built(context, router ? requireValue(constructors.get('express')).Router : undefined, initializer, variable)
   }
   const origin = await importOrigin(context, callee)
   return built(
@@ -265,7 +266,7 @@ async function receiverDeclaration(
     const member = memberOf(ts, receiver)
     const declaration = member === undefined ? undefined : await receiverDeclaration(context, receiver, registrars)
     if (member === undefined || declaration === undefined) return undefined
-    return returnsRegistrar(member, registrars.get(declaration)!.framework) ? declaration : undefined
+    return returnsRegistrar(member, requireValue(registrars.get(declaration)).framework) ? declaration : undefined
   }
   if (receiver === undefined || !ts.isIdentifier(receiver)) return undefined
   const declaration = await declarationOf(context, receiver)
@@ -285,7 +286,7 @@ async function collectRegistrations(
   return candidates.flatMap(({ call, member }, index) => {
     const declaration = declarations[index]
     if (declaration === undefined) return []
-    const framework = registrars.get(declaration)!.framework
+    const framework = requireValue(registrars.get(declaration)).framework
     // A route method called with fewer than two arguments, such as Express's setting read `app.get('env')`,
     // registers nothing.
     const incomplete = routeMethod(member, framework) !== undefined && call.arguments.length < 2
@@ -308,7 +309,7 @@ async function applyPrefixes(
     const registrar = declaration === undefined ? undefined : registrars.get(declaration)
     if (registrar?.framework !== 'koa' || registrar.kind !== 'router') continue
     const stated = await literalText(context, call.arguments[0])
-    registrars.set(declaration!, { ...registrar, prefix: registrar.prefix === '' ? stated : undefined })
+    registrars.set(requireValue(declaration), { ...registrar, prefix: registrar.prefix === '' ? stated : undefined })
   }
 }
 

@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import { BEND, CROSSING, CROWDING, OTHER_WALL, OVERFLOW } from './costs.ts'
 import type { Point, PortPair } from './geometry.ts'
 import { EAST, exitDirection, NORTH, type RouteGraph, SOUTH, WEST } from './graph.ts'
@@ -106,7 +107,8 @@ export class RoutePaths {
     const walls = choices.flatMap(request => [...request.source, ...request.target].map(choice => choice.wall))
     this.wallPorts = new Uint16Array(Math.max(0, ...walls) + 1)
     for (const request of choices) {
-      for (const [preferred] of [request.source, request.target]) this.wallPorts[preferred!.wall]! += 1
+      for (const [preferred] of [request.source, request.target])
+        this.adjust(this.wallPorts, requireValue(preferred).wall, 1)
     }
     const states = graph.x.length * STATES
     this.scores = new Float64Array(states)
@@ -121,15 +123,19 @@ export class RoutePaths {
 
   /** The route's path from its source guard to its target guard. */
   points(index: number): Point[] {
-    return this.paths.get(index)!.nodes.map(node => ({ x: this.graph.x[node]!, y: this.graph.y[node]! }))
+    return requireValue(this.paths.get(index)).nodes.map(node => ({
+      x: itemAt(this.graph.x, node),
+      y: itemAt(this.graph.y, node),
+    }))
   }
 
   /** The ports the route's path leaves and enters by. */
   ports(index: number): PortPair {
-    const path = this.paths.get(index)!
+    const path = requireValue(this.paths.get(index))
+    const request = itemAt(this.choices, index)
     return {
-      source: this.choices[index]!.source[path.source]!.port,
-      target: this.choices[index]!.target[path.target]!.port,
+      source: itemAt(request.source, path.source).port,
+      target: itemAt(request.target, path.target).port,
     }
   }
 
@@ -148,7 +154,7 @@ export class RoutePaths {
 
   /** Reroutes one path with every other path in place, keeping it unless a cheaper one exists. */
   improve(index: number): void {
-    const original = this.paths.get(index)!
+    const original = requireValue(this.paths.get(index))
     this.take(index, original, -1)
     const better = this.search(index, this.cost(original, index))
     this.take(index, better ?? original, 1)
@@ -160,18 +166,23 @@ export class RoutePaths {
     this.occupy(path.nodes, change)
     if (change > 0) this.placed.add(index, this.runsOf(path.nodes))
     else this.placed.remove(index, this.runsOf(path.nodes))
-    for (const choice of [this.choices[index]!.source[path.source]!, this.choices[index]!.target[path.target]!]) {
-      if (!choice.preferred) this.wallPorts[choice.wall]! += change
+    const request = itemAt(this.choices, index)
+    for (const choice of [itemAt(request.source, path.source), itemAt(request.target, path.target)]) {
+      if (!choice.preferred) this.adjust(this.wallPorts, choice.wall, change)
     }
+  }
+
+  private adjust(counts: Uint16Array, index: number, change: number): void {
+    counts[index] = itemAt(counts, index) + change
   }
 
   /** A preferred port is always open; another wall only while it has room for one more port. */
   private allowed(choice: PortChoice): boolean {
-    return choice.preferred || this.wallPorts[choice.wall]! < choice.room
+    return choice.preferred || itemAt(this.wallPorts, choice.wall) < choice.room
   }
 
   private edge(from: number, direction: number): number {
-    const to = this.graph.next[from * 4 + direction]!
+    const to = itemAt(this.graph.next, from * 4 + direction)
     return (forward(direction) ? from : to) * 2 + axisOf(direction)
   }
 
@@ -184,22 +195,26 @@ export class RoutePaths {
   private occupy(nodes: readonly number[], change: number): void {
     let previous = -1
     for (let index = 1; index < nodes.length; index += 1) {
-      const direction = this.directionBetween(nodes[index - 1]!, nodes[index]!)
-      this.loads[this.edge(nodes[index - 1]!, direction)]! += change
-      if (direction === previous) this.straight[nodes[index - 1]! * 2 + axisOf(direction)]! += change
+      const from = itemAt(nodes, index - 1)
+      const direction = this.directionBetween(from, itemAt(nodes, index))
+      this.adjust(this.loads, this.edge(from, direction), change)
+      if (direction === previous) this.adjust(this.straight, from * 2 + axisOf(direction), change)
       previous = direction
     }
   }
 
   private step(from: number, to: number): number {
-    return Math.abs(this.graph.x[to]! - this.graph.x[from]!) + Math.abs(this.graph.y[to]! - this.graph.y[from]!)
+    return (
+      Math.abs(itemAt(this.graph.x, to) - itemAt(this.graph.x, from)) +
+      Math.abs(itemAt(this.graph.y, to) - itemAt(this.graph.y, from))
+    )
   }
 
   /** Routes along an edge with one more, counting parallel lines in the same channel. */
   private load(edge: number): number {
-    let load = this.loads[edge]! + 1
+    let load = itemAt(this.loads, edge) + 1
     const beside = this.graph.beside[edge]
-    if (beside) for (const other of beside) load += this.loads[other]!
+    if (beside) for (const other of beside) load += itemAt(this.loads, other)
     return load
   }
 
@@ -209,10 +224,10 @@ export class RoutePaths {
    */
   private crowding(from: number, direction: number, load = this.load(this.edge(from, direction))): number {
     const edge = this.edge(from, direction)
-    const length = this.step(from, this.graph.next[from * 4 + direction]!)
+    const length = this.step(from, itemAt(this.graph.next, from * 4 + direction))
     return (
-      CROWDING * length * Math.max(0, load - this.graph.comfort[edge]!) +
-      OVERFLOW * Math.max(0, load - this.graph.capacity[edge]!)
+      CROWDING * length * Math.max(0, load - itemAt(this.graph.comfort, edge)) +
+      OVERFLOW * Math.max(0, load - itemAt(this.graph.capacity, edge))
     )
   }
 
@@ -232,9 +247,9 @@ export class RoutePaths {
     const start = before < 0 ? 0 : -signOf(before)
     const end = after < 0 ? 0 : signOf(after)
     const ahead = forward(direction)
-    run.line = this.graph.line[this.edge(from, direction)]!
-    run.low = along[ahead ? from : to]!
-    run.high = along[ahead ? to : from]!
+    run.line = itemAt(this.graph.line, this.edge(from, direction))
+    run.low = itemAt(along, ahead ? from : to)
+    run.high = itemAt(along, ahead ? to : from)
     run.lowSide = ahead ? start : end
     run.highSide = ahead ? end : start
     return run
@@ -246,10 +261,10 @@ export class RoutePaths {
     let start = 0
     let before = -1
     for (let at = 1; at < nodes.length; at += 1) {
-      const direction = this.directionBetween(nodes[at - 1]!, nodes[at]!)
-      const after = at + 1 < nodes.length ? this.directionBetween(nodes[at]!, nodes[at + 1]!) : -1
+      const direction = this.directionBetween(itemAt(nodes, at - 1), itemAt(nodes, at))
+      const after = at + 1 < nodes.length ? this.directionBetween(itemAt(nodes, at), itemAt(nodes, at + 1)) : -1
       if (after === direction) continue
-      runs.push(this.lineRun(nodes[start]!, nodes[at]!, direction, before, after))
+      runs.push(this.lineRun(itemAt(nodes, start), itemAt(nodes, at), direction, before, after))
       start = at
       before = direction
     }
@@ -269,7 +284,11 @@ export class RoutePaths {
     after: number,
     carried: ReadonlyMap<number, number> | undefined,
   ): number {
-    return this.placed.crossings(this.lineRun(join, end, heading, before, after, this.stretch), ENDS[heading]!, carried)
+    return this.placed.crossings(
+      this.lineRun(join, end, heading, before, after, this.stretch),
+      itemAt(ENDS, heading),
+      carried,
+    )
   }
 
   /**
@@ -289,7 +308,7 @@ export class RoutePaths {
   ): number {
     const base = this.step(node, to) + this.crowding(node, direction, load)
     // Going straight crosses the routes that run straight through the node on the other axis.
-    if (direction === heading) return base + CROSSING * this.straight[node * 2 + (axisOf(heading) ^ 1)]!
+    if (direction === heading) return base + CROSSING * itemAt(this.straight, node * 2 + (axisOf(heading) ^ 1))
     return base + BEND + CROSSING * this.stretchCrossings(join, node, heading, before, direction, carried)
   }
 
@@ -302,34 +321,36 @@ export class RoutePaths {
     carried: ReadonlyMap<number, number> | undefined,
   ): number {
     return (
-      this.goals[this.goalAt[to]!]!.cost + CROSSING * this.stretchCrossings(join, to, direction, before, -1, carried)
+      itemAt(this.goals, itemAt(this.goalAt, to)).cost +
+      CROSSING * this.stretchCrossings(join, to, direction, before, -1, carried)
     )
   }
 
   private cost(path: Path, index: number): number {
     const { nodes } = path
-    const source = this.choices[index]!.source[path.source]!
+    const request = itemAt(this.choices, index)
+    const source = itemAt(request.source, path.source)
     let heading = exitDirection[source.port.side]
     let total =
       wallCost(source) +
-      wallCost(this.choices[index]!.target[path.target]!) +
-      this.step(nodes[0]!, nodes[1]!) +
-      this.crowding(nodes[0]!, heading)
-    let join = nodes[0]!
+      wallCost(itemAt(request.target, path.target)) +
+      this.step(itemAt(nodes, 0), itemAt(nodes, 1)) +
+      this.crowding(itemAt(nodes, 0), heading)
+    let join = itemAt(nodes, 0)
     let before = -1
     let carried: ReadonlyMap<number, number> | undefined
     for (let at = 2; at < nodes.length; at += 1) {
-      const direction = this.directionBetween(nodes[at - 1]!, nodes[at]!)
-      total += this.moveCost(nodes[at - 1]!, heading, join, before, carried, direction, nodes[at]!)
+      const direction = this.directionBetween(itemAt(nodes, at - 1), itemAt(nodes, at))
+      total += this.moveCost(itemAt(nodes, at - 1), heading, join, before, carried, direction, itemAt(nodes, at))
       if (direction !== heading) {
-        join = nodes[at - 1]!
+        join = itemAt(nodes, at - 1)
         before = heading
         // moveCost has just counted the stretch that ended at this corner, which left its orders in `carry`.
         carried = this.placed.carry
       }
       heading = direction
     }
-    return total + CROSSING * this.stretchCrossings(join, nodes.at(-1)!, heading, before, -1, carried)
+    return total + CROSSING * this.stretchCrossings(join, requireValue(nodes.at(-1)), heading, before, -1, carried)
   }
 
   private isGoal(node: number): boolean {
@@ -344,10 +365,10 @@ export class RoutePaths {
     if (this.isGoal(node)) return 0
     let best = Number.POSITIVE_INFINITY
     for (const goal of this.goals) {
-      const dx = this.graph.x[goal.node]! - this.graph.x[node]!
-      const dy = this.graph.y[goal.node]! - this.graph.y[node]!
-      const ahead = dx * STEP_X[heading]! + dy * STEP_Y[heading]!
-      const aside = dy * STEP_X[heading]! - dx * STEP_Y[heading]!
+      const dx = itemAt(this.graph.x, goal.node) - itemAt(this.graph.x, node)
+      const dy = itemAt(this.graph.y, goal.node) - itemAt(this.graph.y, node)
+      const ahead = dx * itemAt(STEP_X, heading) + dy * itemAt(STEP_Y, heading)
+      const aside = dy * itemAt(STEP_X, heading) - dx * itemAt(STEP_Y, heading)
       best = Math.min(
         best,
         Math.abs(dx) + Math.abs(dy) + BEND * fewestBends(heading, goal.entry, ahead, aside) + goal.cost,
@@ -361,25 +382,30 @@ export class RoutePaths {
    * another route's port track, a full channel, or a target guard entered other than along its track.
    */
   private open(node: number, direction: number, index: number): number {
-    const to = this.graph.next[node * 4 + direction]!
-    if (to < 0 || (this.isGoal(to) && direction !== this.goals[this.goalAt[to]!]!.entry)) return -1
+    const to = itemAt(this.graph.next, node * 4 + direction)
+    if (to < 0 || (this.isGoal(to) && direction !== itemAt(this.goals, itemAt(this.goalAt, to)).entry)) return -1
     const edge = this.edge(node, direction)
     const owners = this.graph.owners[edge]
     if (owners && !owners.includes(index)) return -1
     const load = this.load(edge)
-    return this.overfill || load <= this.graph.capacity[edge]! ? load : -1
+    return this.overfill || load <= itemAt(this.graph.capacity, edge) ? load : -1
   }
 
   /** Marks the guards of the target ports the route may take as the goals of a new search run. */
   private markGoals(index: number): void {
     this.run += 1
     this.goals = []
-    for (const [choice, target] of this.choices[index]!.target.entries()) {
+    for (const [choice, target] of itemAt(this.choices, index).target.entries()) {
       if (!this.allowed(target)) continue
-      const node = this.graph.ends[index]!.target[choice]!
+      const node = itemAt(itemAt(this.graph.ends, index).target, choice)
       this.goalRun[node] = this.run
       this.goalAt[node] = this.goals.length
-      this.goals.push({ node, entry: OPPOSITE[exitDirection[target.port.side]]!, cost: wallCost(target), choice })
+      this.goals.push({
+        node,
+        entry: itemAt(OPPOSITE, exitDirection[target.port.side]),
+        cost: wallCost(target),
+        choice,
+      })
     }
   }
 
@@ -387,7 +413,7 @@ export class RoutePaths {
   private search(index: number, limit: number): Path | undefined {
     this.markGoals(index)
     this.queue.size = 0
-    for (const [choice, source] of this.choices[index]!.source.entries())
+    for (const [choice, source] of itemAt(this.choices, index).source.entries())
       if (this.allowed(source)) this.start(index, choice, limit)
     while (this.queue.size > 0) {
       const state = this.queue.pop()
@@ -401,12 +427,12 @@ export class RoutePaths {
 
   /** Queues the first move out of a source guard, straight out along its track. */
   private start(index: number, choice: number, limit: number): void {
-    const source = this.choices[index]!.source[choice]!
-    const start = this.graph.ends[index]!.source[choice]!
+    const source = itemAt(itemAt(this.choices, index).source, choice)
+    const start = itemAt(itemAt(this.graph.ends, index).source, choice)
     const exit = exitDirection[source.port.side]
     const load = this.open(start, exit, index)
     if (load < 0) return
-    const first = this.graph.next[start * 4 + exit]!
+    const first = itemAt(this.graph.next, start * 4 + exit)
     const cost =
       wallCost(source) +
       this.step(start, first) +
@@ -414,7 +440,7 @@ export class RoutePaths {
       (this.isGoal(first) ? this.arrival(first, exit, start, -1, undefined) : 0)
     const state = stateOf(first, exit, 0)
     const estimate = this.estimate(first, exit)
-    if (cost + estimate >= limit || (this.seen[state] === this.run && cost >= this.scores[state]!)) return
+    if (cost + estimate >= limit || (this.seen[state] === this.run && cost >= itemAt(this.scores, state))) return
     this.scores[state] = cost
     this.seen[state] = this.run
     this.parents[state] = -1 - start
@@ -430,13 +456,13 @@ export class RoutePaths {
     if (direction === OPPOSITE[heading]) return
     const load = this.open(node, direction, index)
     if (load < 0) return
-    const to = this.graph.next[node * 4 + direction]!
+    const to = itemAt(this.graph.next, node * 4 + direction)
     const next = stateOf(to, direction, direction === heading ? joined : 1 + heading)
     if (this.closed[next] === this.run) return
-    const join = this.joins[state]!
+    const join = itemAt(this.joins, state)
     const before = joined - 1
     const carried = this.carried[state]
-    let cost = this.scores[state]! + this.moveCost(node, heading, join, before, carried, direction, to, load)
+    let cost = itemAt(this.scores, state) + this.moveCost(node, heading, join, before, carried, direction, to, load)
     const turned = direction !== heading
     const nextJoin = turned ? node : join
     const nextBefore = turned ? heading : before
@@ -444,7 +470,7 @@ export class RoutePaths {
     const nextCarried = turned ? this.placed.carry : carried
     if (this.isGoal(to)) cost += this.arrival(to, direction, nextJoin, nextBefore, nextCarried)
     const estimate = this.estimate(to, direction)
-    if (cost + estimate >= limit || (this.seen[next] === this.run && cost >= this.scores[next]!)) return
+    if (cost + estimate >= limit || (this.seen[next] === this.run && cost >= itemAt(this.scores, next))) return
     this.scores[next] = cost
     this.seen[next] = this.run
     this.parents[next] = state
@@ -456,11 +482,11 @@ export class RoutePaths {
   private pathTo(finish: number, index: number): Path {
     const nodes: number[] = []
     let state = finish
-    for (; state >= 0; state = this.parents[state]!) nodes.push(nodeOf(state))
+    for (; state >= 0; state = itemAt(this.parents, state)) nodes.push(nodeOf(state))
     const start = -1 - state
     nodes.push(start)
     nodes.reverse()
-    const target = this.goals[this.goalAt[nodes.at(-1)!]!]!.choice
-    return { nodes, source: this.graph.ends[index]!.source.indexOf(start), target }
+    const target = itemAt(this.goals, itemAt(this.goalAt, requireValue(nodes.at(-1)))).choice
+    return { nodes, source: itemAt(this.graph.ends, index).source.indexOf(start), target }
   }
 }

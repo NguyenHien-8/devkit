@@ -3,10 +3,10 @@ import { cp, mkdtemp, readdir, rename, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { HttpEndpointSegment, HttpRequestSegment, ScanObservation } from '@groma/scanner'
-
 import manifest from '../../plugins/scanners/typescript/package.json'
 import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands the TypeScript scanner with its package defaults. */
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -30,7 +30,7 @@ async function scanFixture(
   }
   const scan = await scanTypeScriptSource(root, await typescriptFiles(root))
   expect(scan).toBeDefined()
-  return { scan: scan!, clean: () => rm(root, { recursive: true, force: true }) }
+  return { scan: requireValue(scan), clean: () => rm(root, { recursive: true, force: true }) }
 }
 
 /** `?`, `*` and `+` mark an optional parameter and a catch-all; `!` marks a constrained segment. */
@@ -276,7 +276,7 @@ function requestsIn(scan: ScanObservation, file: string): string[] {
   const operations = new Map(scan.operations?.map(operation => [operation.id, operation]))
   return (scan.httpRequests ?? [])
     .flatMap(request => {
-      const operation = operations.get(request.operation)!
+      const operation = requireValue(operations.get(request.operation))
       if (operation.file !== file) return []
       const url = `${request.configured ? 'configured:' : ''}/${request.path.map(segment => (segment.kind === 'literal' ? segment.value : `<${segment.kind}>`)).join('/')}`
       return [`${operation.name} ${request.method ?? 'no-method'} ${url}`]

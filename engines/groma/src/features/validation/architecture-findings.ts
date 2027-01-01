@@ -1,3 +1,5 @@
+import { itemAt } from '../../shared/require-value.ts'
+
 declare const DEVKIT_JS_BUNDLE: boolean
 
 import { cpus } from 'node:os'
@@ -176,19 +178,19 @@ function lcsRatio(left: readonly string[], right: readonly string[], adjacent = 
     for (let j = 1; j <= m; j++) {
       current[j] =
         left[i - 1] === right[j - 1] && (!adjacent || left[i] === right[j])
-          ? previous[j - 1]! + 1
-          : Math.max(previous[j]!, current[j - 1]!)
+          ? itemAt(previous, j - 1) + 1
+          : Math.max(itemAt(previous, j), itemAt(current, j - 1))
     }
     ;[previous, current] = [current, previous]
     current.fill(0)
   }
-  return (2 * previous[m]!) / (n + m)
+  return (2 * itemAt(previous, m)) / (n + m)
 }
 
 function unionFind(size: number): { find(index: number): number; union(left: number, right: number): void } {
   const parent = Array.from({ length: size }, (_, index) => index)
   function find(index: number): number {
-    const current = parent[index]!
+    const current = itemAt(parent, index)
     if (current === index) return index
     const root = find(current)
     parent[index] = root
@@ -231,7 +233,7 @@ function laterSharing(
   index: ReadonlyMap<string, number[]>,
 ): number[] {
   const later = new Set<number>()
-  for (const gram of gramSets[itemIndex]!) {
+  for (const gram of itemAt(gramSets, itemIndex)) {
     for (const other of index.get(gram) ?? []) if (other > itemIndex) later.add(other)
   }
   return [...later]
@@ -256,7 +258,7 @@ function nearPair(left: Candidate, right: Candidate, leftCounts: Uint32Array, ri
   let remaining = right.tokens.length
   let shared = 0
   for (const [token, count] of rightBag) {
-    shared += Math.min(count, leftCounts[token]!)
+    shared += Math.min(count, itemAt(leftCounts, token))
     remaining -= count
     if ((2 * (shared + remaining)) / total < NEAR_LCS) return false
     if ((2 * shared) / total >= NEAR_LCS) break
@@ -285,24 +287,29 @@ function clusters(items: readonly Candidate[], first = 0, step = 1): number[][] 
   const groups = bodyGroups(items)
   for (const group of groups) {
     group.slice(1).forEach(index => {
-      sets.union(group[0]!, index)
+      sets.union(itemAt(group, 0), index)
     })
   }
   // Identical bodies have the same similarity to other bodies; compare their tokens once.
-  const bodies = groups.map(group => items[group[0]!]!)
+  const bodies = groups.map(group => itemAt(items, itemAt(group, 0)))
   const { bags, counts } = indexedBags(bodies)
   const { gramSets, index } = gramIndex(bodies)
   for (let i = first; i < bodies.length; i += step) {
-    for (const [token, count] of bags[i]!) counts[token] = count
+    for (const [token, count] of itemAt(bags, i)) counts[token] = count
     for (const j of laterSharing(i, gramSets, index)) {
       // Findings expose connected clusters, so an internal edge cannot change the result.
-      const left = groups[i]!
-      const right = groups[j]!
-      if (sets.find(left[0]!) === sets.find(right[0]!) || !nearPair(bodies[i]!, bodies[j]!, counts, bags[j]!)) continue
+      const left = itemAt(groups, i)
+      const right = itemAt(groups, j)
+      if (
+        sets.find(itemAt(left, 0)) === sets.find(itemAt(right, 0)) ||
+        !nearPair(itemAt(bodies, i), itemAt(bodies, j), counts, itemAt(bags, j))
+      )
+        continue
       // A copy elsewhere can match even when the first instance contains the other body.
-      if (left.some(a => right.some(b => !nested(items[a]!, items[b]!)))) sets.union(left[0]!, right[0]!)
+      if (left.some(a => right.some(b => !nested(itemAt(items, a), itemAt(items, b)))))
+        sets.union(itemAt(left, 0), itemAt(right, 0))
     }
-    for (const [token] of bags[i]!) counts[token] = 0
+    for (const [token] of itemAt(bags, i)) counts[token] = 0
   }
   return connectedGroups(items.length, sets)
 }
@@ -349,9 +356,9 @@ function pairDifferences(left: Candidate, right: Candidate): string[] {
 }
 
 function clusterDifferences(members: readonly Candidate[]): string[] {
-  if (members.every(member => member.fingerprint === members[0]!.fingerprint)) return []
-  if (members.length === 2) return pairDifferences(members[0]!, members[1]!)
-  const first = members[0]!
+  if (members.every(member => member.fingerprint === itemAt(members, 0).fingerprint)) return []
+  if (members.length === 2) return pairDifferences(itemAt(members, 0), itemAt(members, 1))
+  const first = itemAt(members, 0)
   return members.slice(1).flatMap(member => {
     if (member.fingerprint === first.fingerprint) return []
     return pairDifferences(first, member)
@@ -384,7 +391,7 @@ function findingOf(members: readonly Candidate[]): ArchitectureFinding {
   const ordered = [...members].sort((left, right) => {
     return `${left.file}:${left.startLine}`.localeCompare(`${right.file}:${right.startLine}`)
   })
-  const exact = ordered.every(member => member.fingerprint === ordered[0]!.fingerprint)
+  const exact = ordered.every(member => member.fingerprint === itemAt(ordered, 0).fingerprint)
   return {
     id: findingId(ordered),
     kind: 'duplicated-logic',
@@ -406,7 +413,7 @@ export function detectDuplicatedLogic(
 
 function findingsIn(items: readonly Candidate[], groups: number[][]): ArchitectureFinding[] {
   return groups
-    .map(group => findingOf(group.map(index => items[index]!)))
+    .map(group => findingOf(group.map(index => itemAt(items, index))))
     .sort((left, right) => left.id.localeCompare(right.id))
 }
 
@@ -461,7 +468,7 @@ export function prepareArchitectureFindings(observations: readonly ScanObservati
         if (result.status === 'rejected') throw result.reason
         for (const group of result.value) {
           group.slice(1).forEach(index => {
-            sets.union(group[0]!, index)
+            sets.union(itemAt(group, 0), index)
           })
         }
       }

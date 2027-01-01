@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test'
-
 import { emptyDraft, newPart, plannedPart } from '../../src/features/drafts/edit.ts'
 import { withPlannedParts } from '../../src/features/drafts/graph.ts'
 import { intoGroup } from '../../src/features/drafts/web/drawing/grouping.ts'
@@ -18,6 +17,7 @@ import type {
 } from '../../src/features/model/types.ts'
 import { measuredSheetScene } from '../../src/features/visualization/layout/scene.ts'
 import type { CellRect, RoutePoint } from '../../src/features/visualization/layout/types.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box } from '../../tests/support/helpers.ts'
 
 function part(id: string, kind: C4Kind, parent: string | null, title = id): AnnotatedElement {
@@ -52,7 +52,7 @@ function drawingOn(world: AnnotatedArchitectureModel, opened?: ArchitectureDraft
       const hand = takeInHand(newPart(session.nextId(), kind, null), session.now, session.nextId)
       const { step, arrival } = hand.over(cell)
       session.take(step, arrival)
-      return planned(hand.part.id)!
+      return requireValue(planned(hand.part.id))
     },
   }
 }
@@ -73,17 +73,20 @@ test.concurrent('a part stands on what is below the pointer, and brings the surf
   const { gx, gy, w, d } = rectOf('shop')
   const beside: RoutePoint = { gx: gx + w + 40, gy: gy + d / 2 }
   const onSheet = putDown(NEW_PARTS.component, beside)
-  const container = planned(onSheet.parentId)!
-  const system = planned(container.parentId)!
+  const container = requireValue(planned(onSheet.parentId))
+  const system = requireValue(planned(container.parentId))
   expect([container.kind, system.kind, system.parentId]).toEqual(['container', 'system', null])
   expect(covers(rectOf(onSheet.id), beside)).toBe(true)
 
   // On the ground of a system only the container is missing.
   const onSystem = putDown(NEW_PARTS.component, { gx: gx + w / 2, gy: gy + d - 1 })
-  expect([planned(onSystem.parentId)!.kind, planned(onSystem.parentId)!.parentId]).toEqual(['container', 'shop'])
+  expect([requireValue(planned(onSystem.parentId)).kind, requireValue(planned(onSystem.parentId)).parentId]).toEqual([
+    'container',
+    'shop',
+  ])
 
   const person = putDown(NEW_PARTS.person, inContainer)
-  expect(session.now.sheet.buildings.find(({ id }) => id === person.id)!.surface).toBe(PEOPLE_ISLAND)
+  expect(requireValue(session.now.sheet.buildings.find(({ id }) => id === person.id)).surface).toBe(PEOPLE_ISLAND)
 })
 
 test.concurrent('a new group surrounds a component where it stands, and takes what is put down on it', () => {
@@ -96,8 +99,8 @@ test.concurrent('a new group surrounds a component where it stands, and takes wh
   }
   const { session, planned, putDown, rectOf } = drawingOn(shop(stored), stored)
   const before = rectOf('container')
-  session.take(intoGroup(planned('container')!, 'Vouchers', session.now, session.nextId))
-  const group = planned(planned('container')!.group!)!
+  session.take(intoGroup(requireValue(planned('container')), 'Vouchers', session.now, session.nextId))
+  const group = requireValue(planned(requireValue(requireValue(planned('container')).group)))
   expect([group.kind, group.title, group.parentId]).toEqual(['group', 'Vouchers', 'api'])
   expect(rectOf('container')).toEqual(before)
 

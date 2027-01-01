@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { GAP } from '../../src/features/visualization/layout/forces.ts'
 import type { Partnered, Shelf } from '../../src/features/visualization/layout/pack.ts'
 import { balance } from '../../src/features/visualization/layout/pack-forces.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const item = (key: string, partners: [string, number][] = []): Partnered => ({
   key,
@@ -33,7 +34,7 @@ test.concurrent('siblings packed at the sibling gap spread further apart', () =>
 
   const placed = balance(items, start)
 
-  const gap = placed.at.get('d')!.gx - (placed.at.get('c')!.gx + 2)
+  const gap = requireValue(placed.at.get('d')).gx - (requireValue(placed.at.get('c')).gx + 2)
   expect(gap).toBeGreaterThan(GAP)
 })
 
@@ -46,5 +47,5 @@ test.concurrent('partners side by side move to face each other so their route ca
 
   const placed = balance(items, start)
 
-  expect(placed.at.get('a')!.gy).toBe(placed.at.get('b')!.gy)
+  expect(requireValue(placed.at.get('a')).gy).toBe(requireValue(placed.at.get('b')).gy)
 })

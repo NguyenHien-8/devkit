@@ -1,6 +1,7 @@
 import { type ChangeSpec, EditorSelection, type EditorState, type TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { markdownTableLines } from '../../../../../../../shared/markdown.ts'
+import { itemAt } from '../../../../shared/require-value.ts'
 
 export type BlockStyle = 'p' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
 export type ListKind = 'bullet' | 'ordered' | 'task' | 'quote'
@@ -47,7 +48,7 @@ export function currentBlockStyleLabel(state: EditorState): string {
   const line = state.doc.lineAt(state.selection.main.head).text
   const match = line.match(/^ {0,3}(#{1,6})\s+/)
   if (!match) return 'Normal text'
-  return HEADING_LABELS[match[1]!.length] ?? 'Normal text'
+  return HEADING_LABELS[itemAt(match, 1).length] ?? 'Normal text'
 }
 
 export function cursorPosition(state: EditorState): { line: number; col: number } {

@@ -6,6 +6,7 @@ import { placeholder as cmPlaceholder, Decoration, type DecorationSet, EditorVie
 import { tags } from '@lezer/highlight'
 import { GFM } from '@lezer/markdown'
 import { viewportDecorations } from '../../../../../../../shared/editor-decorations.ts'
+import { itemAt } from '../../../../shared/require-value.ts'
 
 import { insertSnippetSpec, toggleInlineMarkSpec } from './commands.ts'
 import { type MarkdownRecordTarget, RECORD_TOKEN, resolveRecordToken } from './context.ts'
@@ -85,7 +86,7 @@ const HR_LINE = Decoration.line({ class: 'cm-md-hr' })
 function lineDecorationFor(text: string, inFence: boolean): Decoration | undefined {
   if (inFence) return CODE_LINE
   const heading = text.match(/^ {0,3}(#{1,6})\s+/)
-  if (heading) return HEADING_DECORATIONS[heading[1]!.length - 1]
+  if (heading) return HEADING_DECORATIONS[itemAt(heading, 1).length - 1]
   if (/^ {0,3}>\s?/.test(text)) return QUOTE_LINE
   if (/^ {0,3}(?:---|\*\*\*|___)\s*$/.test(text)) return HR_LINE
   if (/^ {0,3}\|.*\|/.test(text)) return TABLE_LINE
@@ -100,7 +101,7 @@ function decorateRecordTokensOnLine(
 ): void {
   if (lookup.size === 0) return
   for (const match of text.matchAll(RECORD_TOKEN)) {
-    const token = match[1]!
+    const token = itemAt(match, 1)
     const record = resolveRecordToken(token, lookup)
     if (record === undefined) continue
     const from = lineFrom + (match.index ?? 0)
@@ -120,7 +121,7 @@ function decorateRecordTokensOnLine(
 
 function nextFenceState(currentFence: string, fenceMatch: RegExpMatchArray | null): string {
   if (!fenceMatch) return currentFence
-  const delim = fenceMatch[1]!
+  const delim = itemAt(fenceMatch, 1)
   if (currentFence === '') return delim
   return delim[0] === currentFence[0] && delim.length >= currentFence.length ? '' : currentFence
 }

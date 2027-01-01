@@ -1,5 +1,6 @@
 import type { ScanInvocation } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { body, callName, lineOf } from './syntax.ts'
 
 /*
@@ -45,7 +46,9 @@ function callFact(node: Node): { member?: string } | undefined {
   if (member?.type !== 'identifier') return undefined
   // Without parentheses, `value.name` reads a field unless the receiver is a module.
   const written = node.namedChildren.some(child => child.type === 'arguments')
-  return written || target!.childForFieldName('left')?.type === 'alias' ? { member: member.text } : undefined
+  return written || requireValue(target).childForFieldName('left')?.type === 'alias'
+    ? { member: member.text }
+    : undefined
 }
 
 function collect(node: Node, source: string, found: ScanInvocation[]): void {

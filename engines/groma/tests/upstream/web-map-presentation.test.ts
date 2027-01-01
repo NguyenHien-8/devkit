@@ -8,6 +8,7 @@ import {
   PLAN_DURATION_MS,
 } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
 import { createMapMotion, presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box, uses, worldOf } from '../../tests/support/helpers.ts'
 
 function fixture() {
@@ -46,8 +47,8 @@ test.concurrent('overhead flattens floors into one footprint without changing ar
   const before = structuredClone(world)
   const iso = presentScene(world.sheet, undefined, NESTED_POSE)
   const plan = presentScene(world.sheet, undefined, OVERHEAD_POSE)
-  const source = world.sheet.buildings.find(item => item.id === 'part')!
-  const flat = plan.buildings.find(item => item.building.id === 'part')!
+  const source = requireValue(world.sheet.buildings.find(item => item.id === 'part'))
+  const flat = requireValue(plan.buildings.find(item => item.building.id === 'part'))
   assert.ok(source.floors.length > 1)
   assert.equal(flat.floors.length, 1)
   assert.equal(flat.floors[0].length, 1)
@@ -81,7 +82,7 @@ test.concurrent('view switches keep projected geometry usable by shared fitting,
     motion.choose(view, 0, false)
     const scene = presentScene(world.sheet, undefined, motion.pose)
     const fit = fitCamera(scene.bounds, viewport)
-    const selected = fitArchitecture(scene, world, ['observed:part', 'draft:next'], viewport)!
+    const selected = requireValue(fitArchitecture(scene, world, ['observed:part', 'draft:next'], viewport))
     assert.ok(selected.k >= fit.k)
     const centre = { x: viewport.width / 2, y: viewport.height / 2 }
     const zoom = zoomAbout(fit, 1.25, centre, fit)
@@ -101,8 +102,8 @@ test.concurrent('intermediate plan geometry settles continuously without changin
   assert.deepEqual(presentScene(world.sheet, undefined, motion.pose), spatial)
   motion.step(PLAN_DURATION_MS / 2)
   const midway = presentScene(world.sheet, undefined, motion.pose)
-  const source = world.sheet.buildings.find(item => item.id === 'part')!
-  const middle = midway.buildings.find(item => item.building.id === 'part')!
+  const source = requireValue(world.sheet.buildings.find(item => item.id === 'part'))
+  const middle = requireValue(midway.buildings.find(item => item.building.id === 'part'))
   assert.ok(middle.building.heightUnits > 0 && middle.building.heightUnits < source.heightUnits)
   assert.equal(middle.floors.length, source.floors.length)
   assert.deepEqual(
@@ -113,11 +114,12 @@ test.concurrent('intermediate plan geometry settles continuously without changin
   const almost = presentScene(world.sheet, undefined, motion.pose)
   motion.step(PLAN_DURATION_MS)
   const plan = presentScene(world.sheet, undefined, motion.pose)
-  const lastRoof = almost.buildings
-    .find(item => item.building.id === 'part')!
-    .floors.at(-1)!
-    .find(face => face.side === 'top')!
-  const planRoof = plan.buildings.find(item => item.building.id === 'part')!.floors[0][0]
+  const lastRoof = requireValue(
+    requireValue(requireValue(almost.buildings.find(item => item.building.id === 'part')).floors.at(-1)).find(
+      face => face.side === 'top',
+    ),
+  )
+  const planRoof = requireValue(plan.buildings.find(item => item.building.id === 'part')).floors[0][0]
   lastRoof.points.forEach((point, index) => {
     assert.ok(Math.hypot(point.x - planRoof.points[index].x, point.y - planRoof.points[index].y) < 0.01)
   })
@@ -135,7 +137,7 @@ test.concurrent('intermediate plan geometry settles continuously without changin
 test.concurrent('flattening settles back-wall ports through the existing bends without endpoint staircases', () => {
   const world = fixture()
   const sheet = world.sheet
-  const target = sheet.buildings.find(building => building.id === 'part')!
+  const target = requireValue(sheet.buildings.find(building => building.id === 'part'))
   const shadow = target.heightUnits / 2
   const x = target.rect.gx - shadow
   const y = target.rect.gy - shadow + target.rect.d / 2
@@ -172,7 +174,7 @@ for (const vertical of [false, true])
     test.concurrent(`flattening removes overtaken bends at a ${vertical ? 'north' : 'west'} ${fromStart ? 'source' : 'target'} port`, () => {
       const sheet = fixture().sheet
       const target = {
-        ...sheet.buildings.find(building => building.id === 'part')!,
+        ...requireValue(sheet.buildings.find(building => building.id === 'part')),
         rect: { gx: 20, gy: 20, w: 6, d: 6 },
         heightUnits: 4,
         floors: [],
@@ -207,7 +209,7 @@ for (const vertical of [false, true])
             0,
           )
         const first = displayed[0]
-        const last = displayed.at(-1)!
+        const last = requireValue(displayed.at(-1))
         assert.ok(
           Math.abs(length - Math.abs(last.x - first.x) - Math.abs(last.y - first.y)) < 1e-6,
           'the route must not double back after its port settles',

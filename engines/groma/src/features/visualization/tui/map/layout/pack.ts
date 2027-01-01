@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../../shared/require-value.ts'
 import type { Bounds } from '../../../../model/types.ts'
 import { around, type Size } from '../bounds.ts'
 import { type Arrangement, worthKeeping } from './arrangement.ts'
@@ -38,7 +39,7 @@ export function pack(boxes: readonly PackedBox[], packing: Packing): Arrangement
   const known = new Map<string, Arrangement[]>()
 
   function arrange(members: readonly number[]): Arrangement[] {
-    if (members.length === 1) return worthKeeping(boxes[members[0]!]!.arrangements)
+    if (members.length === 1) return worthKeeping(itemAt(boxes, itemAt(members, 0)).arrangements)
     const name = [...members].sort((a, b) => a - b).join()
     const before = known.get(name)
     if (before !== undefined) return before
@@ -54,7 +55,7 @@ export function pack(boxes: readonly PackedBox[], packing: Packing): Arrangement
 
   /** The boxes on one side of a cut, in every arrangement worth having. */
   function sidesOf(members: readonly number[]): Side[] {
-    const web = around(members.map(index => boxes[index]!.web))
+    const web = around(members.map(index => itemAt(boxes, index).web))
     return arrange(members).map(arrangement => ({ web, arrangement }))
   }
 
@@ -129,7 +130,7 @@ function placeSides(
   const areas = split(area, axis, area[axis] + first, gap[axis])
   const web = around(sides.map(side => side.web))
   for (const [index, side] of sides.entries()) {
-    side.arrangement.place(fills ? areas[index]! : standing(side, web, areas[index]!, axis), placed)
+    side.arrangement.place(fills ? itemAt(areas, index) : standing(side, web, itemAt(areas, index), axis), placed)
   }
 }
 

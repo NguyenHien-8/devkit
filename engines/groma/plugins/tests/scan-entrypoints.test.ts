@@ -10,6 +10,7 @@ import type { AnnotatedArchitectureModel } from '../../src/features/model/types.
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { addFlow } from '../../src/features/relationships/flow-authoring.ts'
 import { addRelation } from '../../src/features/relationships/relation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 function observation(id = 'compiler') {
   return createScanObservation({
@@ -47,18 +48,20 @@ function owner(model: AnnotatedArchitectureModel, file: string) {
 test.concurrent('execution facts survive parsing and nested, overlapping compiler contexts', () => {
   const scan = observation()
   const shifted = relocateObservation(parseScanObservation(JSON.stringify(scan)), 'nested')
-  const combined = combineObservations([
-    { key: 'one', observation: shifted },
-    { key: 'two', observation: shifted },
-  ])!
+  const combined = requireValue(
+    combineObservations([
+      { key: 'one', observation: shifted },
+      { key: 'two', observation: shifted },
+    ]),
+  )
   expect(combined.entryPoints).toHaveLength(2)
-  expect(combined.entryPoints![0]).toMatchObject({ file: 'nested/a/main', declaration: 'nested/build' })
-  expect(combined.entryPoints![0].files).toContain('nested/a/handler')
+  expect(requireValue(combined.entryPoints)[0]).toMatchObject({ file: 'nested/a/main', declaration: 'nested/build' })
+  expect(requireValue(combined.entryPoints)[0].files).toContain('nested/a/handler')
   expect(() =>
-    createScanObservation({ ...scan, entryPoints: [{ ...scan.entryPoints![0], files: ['missing'] }] }),
+    createScanObservation({ ...scan, entryPoints: [{ ...requireValue(scan.entryPoints)[0], files: ['missing'] }] }),
   ).toThrow('unknown file')
   expect(() =>
-    createScanObservation({ ...scan, entryPoints: [{ ...scan.entryPoints![0], files: ['a/handler'] }] }),
+    createScanObservation({ ...scan, entryPoints: [{ ...requireValue(scan.entryPoints)[0], files: ['a/handler'] }] }),
   ).toThrow('own source file')
 })
 
@@ -68,7 +71,9 @@ test.concurrent('execution entries establish distinct containers across scanners
     try {
       const first = observation('language')
       const second = observation('framework')
-      second.entryPoints = [{ ...first.entryPoints![0], declaration: 'another-build', files: ['a/main', 'a/handler'] }]
+      second.entryPoints = [
+        { ...requireValue(first.entryPoints)[0], declaration: 'another-build', files: ['a/main', 'a/handler'] },
+      ]
       const unknown = { ...observation('other'), entryPoints: undefined }
       const scans = [first, second, unknown]
       await reconcileScanObservations(root, reverse ? scans.reverse() : scans)
@@ -76,10 +81,10 @@ test.concurrent('execution entries establish distinct containers across scanners
       const containers = model.elements.filter(element => element.kind === 'container')
       expect(containers).toHaveLength(2)
       const containerIds = new Set(containers.map(element => element.id))
-      expect(containerIds.has(owner(model, 'a/main').parent!)).toBe(true)
+      expect(containerIds.has(requireValue(owner(model, 'a/main').parent))).toBe(true)
       expect(owner(model, 'a/main').parent).toBe(owner(model, 'a/handler').parent)
       expect(owner(model, 'a/main').parent).not.toBe(owner(model, 'b/main').parent)
-      expect(containerIds.has(owner(model, 'b/main').parent!)).toBe(true)
+      expect(containerIds.has(requireValue(owner(model, 'b/main').parent))).toBe(true)
       for (const file of ['shared', 'library']) {
         expect(model.elements.find(element => element.id === owner(model, file).parent)?.kind).toBe('system')
       }
@@ -100,9 +105,11 @@ test.concurrent('a rescan completes unknown placement with meaning, links, flows
     const a = owner(before, 'a/main')
     const b = owner(before, 'b/main')
     const filename = async (id: string) =>
-      (await loadArchitecture(root)).documents.find(
-        document => (document.frontmatter.groma as { id?: string })?.id === id,
-      )!.sourceFilename
+      requireValue(
+        (await loadArchitecture(root)).documents.find(
+          document => (document.frontmatter.groma as { id?: string })?.id === id,
+        ),
+      ).sourceFilename
     const oldA = await filename(a.id)
     const oldB = await filename(b.id)
     const guide = path.posix.relative(path.posix.dirname(oldA), 'docs/Guide Notes.md').replaceAll(' ', '%20')
@@ -161,7 +168,7 @@ test.concurrent('a rescan completes unknown placement with meaning, links, flows
     expect(await readFile(path.join(root, newB), 'utf8')).toContain(
       `(${path.posix.relative(path.posix.dirname(newB), newA)})`,
     )
-    await editArchitecture(root, { id: owner(after, 'a/main').parent!, newId: 'curated-runtime' })
+    await editArchitecture(root, { id: requireValue(owner(after, 'a/main').parent), newId: 'curated-runtime' })
     await reconcileScanObservations(root, [scan])
     expect(owner(await loadAnnotatedArchitecture(root), 'a/main').parent).toBe('curated-runtime')
   } finally {
@@ -181,7 +188,7 @@ test.concurrent('distinct entries in one compilation unit stay distinct from an 
           entryPoints: [{ file: 'library', declaration: 'build', name: 'Existing', files: ['library'] }],
         },
       ])
-      scan.entryPoints = scan.entryPoints!.map(entry => ({
+      scan.entryPoints = requireValue(scan.entryPoints).map(entry => ({
         ...entry,
         files: ['a/main', 'b/main', 'shared', 'library'],
       }))

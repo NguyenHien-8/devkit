@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { MOBILE_MAP, MOBILE_MAP_WIDTH } from '../atoms/chrome.ts'
 import { bindPopover } from '../atoms/popover.ts'
 import type { Selection } from '../selection.ts'
@@ -13,7 +14,8 @@ export function cameraActions(camera: {
   zoomBy(factor: number): void
   refit(): void
 }): Pick<ShortcutActions, 'zoomIn' | 'zoomOut' | 'fit'> {
-  const press = (id: string, kind: 'fit' | 'zoom'): void => animateControl(document.getElementById(id)!, kind)
+  const press = (id: string, kind: 'fit' | 'zoom'): void =>
+    animateControl(requireValue(document.getElementById(id)), kind)
   return {
     zoomIn: () => {
       press('zoom-in', 'zoom')
@@ -33,12 +35,12 @@ export function cameraActions(camera: {
 /** Buttons and keys use the same actions; shell events stay outside map orchestration. */
 export function bindChromeActions(actions: ShortcutActions): void {
   bindShortcuts(actions)
-  document.getElementById('zoom-in')!.addEventListener('click', actions.zoomIn)
-  document.getElementById('zoom-out')!.addEventListener('click', actions.zoomOut)
-  document.getElementById('fit')!.addEventListener('click', actions.fit)
-  document.getElementById('details-close')!.addEventListener('click', actions.deselect)
-  bindPopover(document.getElementById('help')!)
-  bindPopover(document.getElementById('credits')!)
+  requireValue(document.getElementById('zoom-in')).addEventListener('click', actions.zoomIn)
+  requireValue(document.getElementById('zoom-out')).addEventListener('click', actions.zoomOut)
+  requireValue(document.getElementById('fit')).addEventListener('click', actions.fit)
+  requireValue(document.getElementById('details-close')).addEventListener('click', actions.deselect)
+  bindPopover(requireValue(document.getElementById('help')))
+  bindPopover(requireValue(document.getElementById('credits')))
   // Only a workspace map outside DevKit has a project switcher.
   const switcher = document.getElementById('project-switcher')
   if (switcher !== null) bindPopover(switcher)
@@ -46,7 +48,7 @@ export function bindChromeActions(actions: ShortcutActions): void {
 
 /** The page elements map orchestration paints into, looked up once. */
 export function pageHosts() {
-  const byId = (id: string) => document.getElementById(id)!
+  const byId = (id: string) => requireValue(document.getElementById(id))
   return {
     host: byId('map'),
     mapToolbar: byId('map-toolbar'),
@@ -103,7 +105,7 @@ export function createWebShell(
   let desktopHierarchyOpen = true
   let previousSelection: Selection = { kind: 'none' }
   const expansion = createDetailsExpansion()
-  const expand = details.querySelector<HTMLButtonElement>('#details-expand')!
+  const expand = requireValue(details.querySelector<HTMLButtonElement>('#details-expand'))
 
   const paintExpansion = (): void => {
     const expanded = expansion.expanded(details.classList.contains('file-open'))

@@ -4,13 +4,13 @@ import { cp, mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createScanObservation } from '@groma/scanner'
-
 import { writes } from '../../src/features/authoring/authoring.ts'
 import { editArchitecture } from '../../src/features/authoring/edit.ts'
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { componentNames } from '../../src/features/scanning/reconciliation/scan-component-naming.ts'
 import { reconcileScanObservations } from '../../src/features/scanning/reconciliation/scan-reconciler.ts'
 import { isArchitectureId } from '../../src/shared/naming.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { repositoryRoot, withFixture } from '../../tests/support/helpers.ts'
 
 function names(files: string[], occupied: string[] = []) {
@@ -180,7 +180,7 @@ test.concurrent('overlapping fresh roots share unknown placement and an existing
   try {
     const first = observation(['first/build.ts'])
     const overlap = observation(['first/build.ts'], 'other')
-    overlap.roots.find(root => root.parent === 'root')!.name = 'Other scanner'
+    requireValue(overlap.roots.find(root => root.parent === 'root')).name = 'Other scanner'
     await reconcileScanObservations(root, [first, overlap])
     const records = await loadArchitecture(root)
     expect(records.documents.filter(document => document.frontmatter.type === 'C4 Container')).toHaveLength(0)

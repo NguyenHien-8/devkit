@@ -1,3 +1,4 @@
+import { itemAt } from '../../../shared/require-value.ts'
 import type { AnnotatedElement, CodeReference } from '../../model/types.ts'
 import { NESTED_CONTENT_PAD } from './forces.ts'
 import { PAD } from './grid.ts'
@@ -248,7 +249,7 @@ export function floorsOf(
   if (measured.length === 0) return []
   const floors = grouped(measured, visibleFloorCount(measured.length, ranges.filesPerComponent)).map(group => ({
     files: group.map(file => file.file),
-    facadeFileType: group[0]!.fileType,
+    facadeFileType: itemAt(group, 0).fileType,
     heightUnits: Math.max(...group.map(file => file.heightUnits)),
     footprint: {
       w: Math.max(...group.map(file => file.footprint.w)),
@@ -256,8 +257,14 @@ export function floorsOf(
     },
   }))
   for (let index = floors.length - 2; index >= 0; index -= 1) {
-    floors[index]!.footprint.w = Math.max(floors[index]!.footprint.w, floors[index + 1]!.footprint.w)
-    floors[index]!.footprint.d = Math.max(floors[index]!.footprint.d, floors[index + 1]!.footprint.d)
+    itemAt(floors, index).footprint.w = Math.max(
+      itemAt(floors, index).footprint.w,
+      itemAt(floors, index + 1).footprint.w,
+    )
+    itemAt(floors, index).footprint.d = Math.max(
+      itemAt(floors, index).footprint.d,
+      itemAt(floors, index + 1).footprint.d,
+    )
   }
   return floors
 }

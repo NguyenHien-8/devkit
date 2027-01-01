@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import { textWidth } from '../../atoms/text.ts'
 import type { Arrangement } from './arrangement.ts'
 import { type Density, GROUP_GAP, GROUP_INSET, type ZoomLayout } from './densities.ts'
@@ -72,7 +73,10 @@ class Arranger {
 
   /** The actors, or the external systems: all cards get the width that the longest title needs. */
   private open(cards: readonly MapCard[]): Arrangement[] {
-    const width = Math.max(this.density.widths.at(-1)!, ...cards.map(card => textWidth(card.title) + CARD_ROOM))
+    const width = Math.max(
+      requireValue(this.density.widths.at(-1)),
+      ...cards.map(card => textWidth(card.title) + CARD_ROOM),
+    )
     return pack(
       cards.map(card => ({ web: card.web, arrangements: this.card(card, [width]) })),
       this.together,

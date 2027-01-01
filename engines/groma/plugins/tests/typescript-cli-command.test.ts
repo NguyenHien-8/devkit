@@ -7,6 +7,7 @@ import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan
 import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
 import { editArchitecture } from '../../src/features/authoring/edit.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands the TypeScript scanner with its package defaults. */
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -33,20 +34,22 @@ for (const scenario of fixture.cases) {
       }
       const git = Bun.spawn(['git', 'init', '--quiet', root], { stderr: 'pipe' })
       expect(await git.exited).toBe(0)
-      await reconcileScanObservations(root, [(await scanTypeScriptSource(root, await typescriptFiles(root)))!])
+      await reconcileScanObservations(root, [
+        requireValue(await scanTypeScriptSource(root, await typescriptFiles(root))),
+      ])
       const initial = await loadAnnotatedArchitecture(root)
-      const entry = initial.elements.find(element => element.code.some(code => code.file === 'main.ts'))!
+      const entry = requireValue(initial.elements.find(element => element.code.some(code => code.file === 'main.ts')))
       await editArchitecture(root, { id: entry.id, overview: 'Runs the selected operation.' })
       const curated = await loadAnnotatedArchitecture(root)
 
       for (const [file, source] of Object.entries(fixture.added)) await writeFile(path.join(root, file), source)
-      const scan = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+      const scan = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
       const modules = scan.roots.filter(candidate => candidate.kind === 'module')
       expect(modules.map(candidate => candidate.file).sort()).toEqual(
         scenario.independent ? ['main.ts', 'worker.ts'] : ['main.ts'],
       )
-      const mainRoot = modules.find(candidate => candidate.file === 'main.ts')!.id
-      expect(scan.files.find(file => file.file === 'command.ts')!.roots).toEqual([mainRoot])
+      const mainRoot = requireValue(modules.find(candidate => candidate.file === 'main.ts')).id
+      expect(requireValue(scan.files.find(file => file.file === 'command.ts')).roots).toEqual([mainRoot])
       expect((await reconcileScanObservations(root, [scan])).created).toBe(1)
       const updated = await loadAnnotatedArchitecture(root)
       const commands = updated.elements.filter(element => element.code.some(code => code.file === 'command.ts'))
@@ -67,8 +70,11 @@ for (const scenario of fixture.cases) {
 
       for (let pass = 0; pass < 2; pass++) {
         expect(
-          (await reconcileScanObservations(root, [(await scanTypeScriptSource(root, await typescriptFiles(root)))!]))
-            .created,
+          (
+            await reconcileScanObservations(root, [
+              requireValue(await scanTypeScriptSource(root, await typescriptFiles(root))),
+            ])
+          ).created,
         ).toBe(0)
         expect(await loadAnnotatedArchitecture(root)).toEqual(updated)
       }

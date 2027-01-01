@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../shared/require-value.ts'
 import type { ArchitectureFlow } from '../../model/types.ts'
 import { closeWork } from '../../work/tui/work/model.ts'
 import type { TerminalViewModel } from './model.ts'
@@ -82,6 +83,6 @@ function inspectEndpoint(
   endpointSide: 'source' | 'target',
 ): ViewerState {
   const actionStep = state.actionStep ?? 0
-  const endpoint = elementsById(world).get(flow.steps[actionStep]![endpointSide])!
+  const endpoint = requireValue(elementsById(world).get(itemAt(flow.steps, actionStep)[endpointSide]))
   return goToChoice(world, state, endpoint, { actionStep, actionCursor: undefined })
 }

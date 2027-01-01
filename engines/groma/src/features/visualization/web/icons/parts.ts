@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../shared/require-value.ts'
 /**
  * The parts an icon object is built from. An object lies on a 1 × 1 footprint like a small relief: x runs along
  * the map's gx (to the right when north is up), y along gy (to the south, down the page), and z is up, all in one
@@ -95,7 +96,7 @@ export function line(on: MarkFace, ...pairs: number[]): IconMark {
 
 /** A closed outline as a line, such as a picture frame or a ring. */
 export function frame(on: MarkFace, outline: readonly Spot[]): IconMark {
-  return line(on, ...outline.flat(), ...outline[0]!)
+  return line(on, ...outline.flat(), ...itemAt(outline, 0))
 }
 
 /** A small shape filled with the line color, such as a light or a key. */

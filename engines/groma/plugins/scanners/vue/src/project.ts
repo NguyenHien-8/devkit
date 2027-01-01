@@ -12,6 +12,7 @@ import {
 } from '@vue/language-core'
 import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { failDiagnostics, hasDependency, nearestTsConfig } from '../../typescript-project.ts'
 
 // Hoisted tooling declarations see the host SDK; the bundled runtime uses the package's pinned TypeScript.
@@ -36,7 +37,7 @@ function readConfig(configFile: string) {
     {},
     configFile,
     undefined,
-    plugin.typescript!.extraFileExtensions,
+    requireValue(plugin.typescript).extraFileExtensions,
   )
   return { configFile, vueOptions: vue.vueOptions, plugin, parsed }
 }
@@ -62,7 +63,7 @@ function inferredConfig(root: string, sources: readonly string[]) {
     {},
     undefined,
     undefined,
-    plugin.typescript!.extraFileExtensions,
+    requireValue(plugin.typescript).extraFileExtensions,
   )
   return { configFile: path.join(root, 'package.json'), vueOptions: vue.vueOptions, plugin, parsed }
 }
@@ -262,14 +263,14 @@ export class VueProject {
         code: 'vue-template-codegen',
         file: relative(this.root, file),
         message: error.message,
-        ...(error.loc ? { line: this.line(file, template!.startTagEnd + error.loc.start.offset) } : {}),
+        ...(error.loc ? { line: this.line(file, requireValue(template).startTagEnd + error.loc.start.offset) } : {}),
       })
     }
   }
 
   private mapping(file: string) {
     const sfc = this.sfc(file)
-    const service = sfc && this.plugin.typescript!.getServiceScript(sfc)
+    const service = sfc && requireValue(this.plugin.typescript).getServiceScript(sfc)
     return (
       service && {
         map: new SourceMap(service.code.mappings),
@@ -297,7 +298,7 @@ export class VueProject {
   }
 
   text(file: string): string {
-    return this.sfc(file)?.ir.content ?? this.program.getSourceFile(file)!.text
+    return this.sfc(file)?.ir.content ?? requireValue(this.program.getSourceFile(file)).text
   }
 
   line(file: string, position: number): number {

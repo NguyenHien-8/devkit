@@ -4,6 +4,7 @@ import { watchArchitecture } from '../../../infrastructure/architecture-watch.ts
 import { readGromaConfig } from '../../../infrastructure/config.ts'
 import { GromaBusyError, GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
 import { assetGetResponse, assetUploadResponse } from '../../../shared/assets.ts'
+import { itemAt } from '../../../shared/require-value.ts'
 import { writes } from '../../authoring/authoring.ts'
 import { EditConflict } from '../../authoring/authoring-conflict.ts'
 import type { StructuralResult } from '../../authoring/curate.ts'
@@ -520,7 +521,7 @@ export async function createWebMapSession(
     const route = routes.get(path)
     if (route !== undefined) return route(request, url)
     const cover = path.match(/^\/cover-(.+)\.png$/)
-    return cover === null ? pageResponse(url) : coverResponse(cover[1]!)
+    return cover === null ? pageResponse(url) : coverResponse(itemAt(cover, 1))
   }
 
   publishWork()

@@ -6,6 +6,7 @@ import { scanSource } from '../../../../../../shared/external-storage.ts'
 import { architectureElementPath, isExternalPath } from '../../../infrastructure/architecture-path.ts'
 import { GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
 import { isReservedId, kebabCase } from '../../../shared/naming.ts'
+import { requireValue } from '../../../shared/require-value.ts'
 import { completeContainerPlacement } from '../../authoring/curate.ts'
 import { buildPlannedSystem } from '../../drafts/accept.ts'
 import type {
@@ -269,7 +270,7 @@ async function createInitialSystem(
     return
   }
   // loadArchitecture has already validated the required project profile.
-  const project = (await loadProjectProfile(repositoryRoot))!
+  const project = requireValue(await loadProjectProfile(repositoryRoot))
   await createRecord(repositoryRoot, world, { kind: 'system', name: project.title })
 }
 
@@ -294,10 +295,15 @@ function associateCandidates(candidates: Map<string, FileCandidate>, observation
   for (const { unit, owner } of units) {
     const members = unit.files.map(file => candidates.get(file))
     const primary = candidates.get(unit.primary)
-    if (!primary || members.some(member => member === undefined)) continue
-    const references = members.flatMap(member => member!.references)
+    if (!primary || !members.every(member => member !== undefined)) continue
+    const references = members.flatMap(member => member.references)
     for (const file of unit.files) candidates.delete(file)
-    candidates.set(unit.primary, { ...primary, parents: members.flatMap(member => member!.parents), references, owner })
+    candidates.set(unit.primary, {
+      ...primary,
+      parents: members.flatMap(member => member.parents),
+      references,
+      owner,
+    })
   }
   return diagnostics
 }
@@ -364,7 +370,7 @@ async function reconcileFiles(
   return unowned.map(candidate =>
     reserveRecord(repositoryRoot, world, {
       kind: 'component',
-      ...names.get(candidate.file)!,
+      ...requireValue(names.get(candidate.file)),
       parent: candidate.parent,
       code: candidate.references.sort((a, b) => a.scanner.localeCompare(b.scanner)),
     }),
@@ -393,7 +399,7 @@ function sourceRootGroups(observation: ScanObservation): Map<ScanRoot, ScanRoot[
   const groups = new Map<ScanRoot, ScanRoot[]>()
   for (const root of observation.roots.filter(root => memberships.has(root.id))) {
     let top = root
-    while (top.parent !== undefined) top = byId.get(top.parent)!
+    while (top.parent !== undefined) top = requireValue(byId.get(top.parent))
     const members = groups.get(top) ?? []
     members.push(root)
     groups.set(top, members)
@@ -417,7 +423,7 @@ function observationPlacements(world: World, observation: ScanObservation): Map<
         : (existingChild(world, 'system', top.name) ?? onlyRecord(internalSystems(world)))
     for (const root of roots) {
       // Source groups can reuse an established boundary, but cannot establish a new one.
-      const known = parents.get(root.id)!
+      const known = requireValue(parents.get(root.id))
       placements.set(root.id, known.length > 0 ? known : namedPlacement(world, root, system))
     }
   }

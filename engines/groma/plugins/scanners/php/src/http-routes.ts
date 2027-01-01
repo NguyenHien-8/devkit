@@ -1,4 +1,5 @@
 import type { HttpEndpointSegment } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { pathSegment } from './http-url.ts'
 
 /**
@@ -38,7 +39,7 @@ function routePieces(route: string, colonPattern: boolean): Piece[][] {
     const [before, tail] = value.split(/\[(.*)/s)
     for (const [index, part] of before.split('/').entries()) {
       if (index > 0) segments.push([])
-      if (part !== '') segments.at(-1)!.push(part)
+      if (part !== '') requireValue(segments.at(-1)).push(part)
     }
     if (tail !== undefined) segments.push([{ tail: true }])
     return tail !== undefined
@@ -46,7 +47,7 @@ function routePieces(route: string, colonPattern: boolean): Piece[][] {
   let at = 0
   for (const match of route.matchAll(placeholder)) {
     if (text(route.slice(at, match.index))) return segments.filter(pieces => pieces.length > 0)
-    segments.at(-1)!.push({
+    requireValue(segments.at(-1)).push({
       name: match[1] ?? match[5],
       pattern: match[2] ?? (colonPattern ? match[4] : undefined) ?? match[6],
       optional: match[3] !== undefined,

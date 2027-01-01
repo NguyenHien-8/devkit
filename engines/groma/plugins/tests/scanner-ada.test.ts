@@ -5,6 +5,7 @@ import path from 'node:path'
 import manifest from '../../plugins/scanners/ada/package.json'
 import scanner from '../../plugins/scanners/ada/src/index.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/ada-source')
 const files = ['interface.ads', 'implementation.adb', 'main.adb']
@@ -23,14 +24,14 @@ async function project(run: (root: string) => Promise<void>) {
 test.concurrent('Ada associates selected package specifications and bodies by declaration, preserving uncertain calls', async () => {
   await project(async root => {
     await writeFile(path.join(root, 'unselected.adb'), 'broken source')
-    const observation = (await scanner.scan(root, {}, files))!
+    const observation = requireValue(await scanner.scan(root, {}, files))
     expect(observation.files.map(file => file.file)).toEqual(['implementation.adb', 'interface.ads', 'main.adb'])
     expect(observation.sourceUnits).toEqual([
       { primary: 'interface.ads', files: ['implementation.adb', 'interface.ads'] },
     ])
-    expect(observation.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBe(true)
-    const calls = observation.invocations!.map(call => ({
-      caller: observation.operations!.find(operation => operation.id === call.source)!.name,
+    expect(requireValue(observation.invocations).every(call => call.unresolved && call.targets.length === 0)).toBe(true)
+    const calls = requireValue(observation.invocations).map(call => ({
+      caller: requireValue(requireValue(observation.operations).find(operation => operation.id === call.source)).name,
       member: call.member,
     }))
     expect(calls).toEqual([
@@ -42,14 +43,14 @@ test.concurrent('Ada associates selected package specifications and bodies by de
       { caller: 'Main', member: 'Engine.Run' },
     ])
     const source = await readFile(path.join(root, 'main.adb'), 'utf8')
-    expect(observation.operations!.find(operation => operation.name === 'Main')!.position).toBe(
-      source.indexOf('procedure Main'),
-    )
-    expect(observation.invocations!.find(call => call.member === 'Engine.Run')!.position).toBe(
-      source.indexOf('Engine.Run'),
-    )
+    expect(
+      requireValue(requireValue(observation.operations).find(operation => operation.name === 'Main')).position,
+    ).toBe(source.indexOf('procedure Main'))
+    expect(
+      requireValue(requireValue(observation.invocations).find(call => call.member === 'Engine.Run')).position,
+    ).toBe(source.indexOf('Engine.Run'))
     expect(await scanner.scan(root, {}, files)).toEqual(observation)
-    const subset = (await scanner.scan(root, {}, ['implementation.adb']))!
+    const subset = requireValue(await scanner.scan(root, {}, ['implementation.adb']))
     expect(subset.sourceUnits).toEqual([])
   })
 })
@@ -81,7 +82,7 @@ test.concurrent('Ada does not choose duplicate build variants or uncertain compl
       path.join(root, 'variant.ads'),
       'package Engine is procedure Run (Count : Long_Integer); end Engine;',
     )
-    const observation = (await scanner.scan(root, {}, [...files, 'variant.ads']))!
+    const observation = requireValue(await scanner.scan(root, {}, [...files, 'variant.ads']))
     expect(observation.sourceUnits).toEqual([])
     expect(
       await scanner.readCodeStructure(root, [{ file: 'implementation.adb', symbols: [] }], {}, [
@@ -147,7 +148,7 @@ test.concurrent('Ada preserves declarations and source positions around GNAT fix
     const source =
       '-- 📻 Radio buffers\npackage Radio is\n   type TX_RX_Data\n     is array (Payload_Length range 1 .. <>) of UInt8;\n   procedure Send is null;\nend Radio;\n'
     await writeFile(path.join(root, 'radio.ads'), source)
-    const observation = (await scanner.scan(root, {}, ['radio.ads']))!
+    const observation = requireValue(await scanner.scan(root, {}, ['radio.ads']))
     expect(Object.fromEntries(observation.files[0].symbols.map(item => [item.name, item.id]))).toEqual({
       TX_RX_Data: `radio.ads:${source.indexOf('type TX_RX_Data')}`,
       Send: `radio.ads:${source.indexOf('procedure Send')}`,

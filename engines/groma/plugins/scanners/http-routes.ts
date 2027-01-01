@@ -1,4 +1,5 @@
 import type { ScanHttpEndpoint } from '@groma/scanner'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { below, type Placed, type Placement } from './http-order.ts'
 import { blockedPath, endpointPath, readablePrefix } from './http-paths.ts'
 import {
@@ -148,7 +149,7 @@ async function readMount(reading: Reading, registration: Registration): Promise<
   const foreign =
     children.length === 0 &&
     (await Promise.all(registration.call.arguments.map(argument => foreignRouter(reading, argument)))).some(Boolean)
-  const hidden = children.some(child => reading.registrars.get(child)!.prefix === undefined)
+  const hidden = children.some(child => requireValue(reading.registrars.get(child)).prefix === undefined)
   const unfollowed = prefix === undefined ? children.length > 0 : !pathless && children.length === 0
   return { children, blocks: foreign || hidden || unfollowed, ...(prefix === undefined ? {} : { prefix }) }
 }
@@ -225,7 +226,7 @@ function withPrefix(placement: Placement, registrar: Registrar): Placement {
  */
 function underMount(routing: Routing, mount: Registration, entry: Node, child: Node): 'yes' | 'no' | 'unknown' {
   const { ts } = routing.context
-  const parent = routing.registrars.get(mount.declaration)!
+  const parent = requireValue(routing.registrars.get(mount.declaration))
   const copies =
     (parent.framework === 'hono' && mount.member === 'route') ||
     (parent.framework === 'koa' && parent.kind === 'router' && mount.member === 'use')
@@ -254,7 +255,7 @@ function placements(
   entry: Node,
   seen: ReadonlySet<Node> = new Set(),
 ): Placement[] {
-  const registrar = routing.registrars.get(declaration)!
+  const registrar = requireValue(routing.registrars.get(declaration))
   if (seen.has(declaration) || registrar.prefix === undefined) return []
   const entries = routing.mounts.get(declaration) ?? []
   if (entries.length === 0) {
@@ -269,7 +270,7 @@ function placements(
     if (under === 'no') return []
     return placements(routing, registration.declaration, registration.call, new Set([...seen, declaration])).map(
       parent => {
-        const at = below(parent, prefix!, routing.indices.get(registration.call), position)
+        const at = below(parent, requireValue(prefix), routing.indices.get(registration.call), position)
         return { ...withPrefix(at, registrar), certain: parent.certain && under === 'yes' }
       },
     )
@@ -307,7 +308,10 @@ function served(
   if (!placement.certain)
     return methods.flatMap(method => blocked(routing, placement, route, method, registration.call))
   const at = below(placement, route, routing.indices.get(registration.call))
-  const path = endpointPath(at.prefix, routing.registrars.get(registration.declaration)!.framework === 'hono')
+  const path = endpointPath(
+    at.prefix,
+    requireValue(routing.registrars.get(registration.declaration)).framework === 'hono',
+  )
   return methods.map(method => ({ endpoint: { operation, method, path }, placement: at }))
 }
 
@@ -368,7 +372,7 @@ async function pathArgument(routing: Routing, registration: Registration): Promi
   const named =
     registration.member !== 'redirect' &&
     registration.call.arguments.length > 2 &&
-    routing.registrars.get(registration.declaration)!.framework === 'koa'
+    requireValue(routing.registrars.get(registration.declaration)).framework === 'koa'
   const name = named ? await literalText(routing.context, first) : undefined
   return name !== undefined && !name.startsWith('/') ? second : first
 }
@@ -379,7 +383,7 @@ async function pathArgument(routing: Routing, registration: Registration): Promi
  */
 async function routeCall(routing: Routing, registration: Registration, placement: Placement): Promise<Placed[]> {
   const { call, member } = registration
-  const framework = routing.registrars.get(registration.declaration)!.framework
+  const framework = requireValue(routing.registrars.get(registration.declaration)).framework
   if (unreadHonoMembers.has(member)) return unreadCall(routing, registration, placement)
   if (member === 'register') return registerCall(routing, registration, placement)
   if (member === 'route' && call.arguments.length === 1) return routeOptions(routing, registration, placement)
@@ -404,7 +408,7 @@ async function routeCall(routing: Routing, registration: Registration, placement
 /** A mount the scan cannot follow may serve anything below its prefix, so it blocks that path in its place. */
 async function mountCall(routing: Routing, registration: Registration, placement: Placement): Promise<Placed[]> {
   const { call } = registration
-  const mount = routing.calls.get(registration)!
+  const mount = requireValue(routing.calls.get(registration))
   if (!mount.blocks) return []
   const parts = await urlParts(routing.context, call.arguments[0])
   return blocked(routing, placement, mount.prefix ?? readablePrefix(parts), '*', call)

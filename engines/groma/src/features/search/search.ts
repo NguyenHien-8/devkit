@@ -1,4 +1,5 @@
 import Fuse from 'fuse.js/basic'
+import { requireValue } from '../../shared/require-value.ts'
 
 import { compareSemanticElements } from '../model/element-order.ts'
 import type { AnnotatedElement, AnnotatedGroup, ArchitectureGraph } from '../model/types.ts'
@@ -59,7 +60,7 @@ export function createArchitectureSearch(elements: readonly AnnotatedElement[]):
       return fuse.search(pattern).map(({ item, score }) => ({
         element: item.element,
         path: item.path,
-        score: score!,
+        score: requireValue(score),
       }))
     },
   }
@@ -95,7 +96,9 @@ export function createGroupSearch(
   return {
     find(query) {
       const pattern = query.trim()
-      return pattern.length === 0 ? [] : fuse.search(pattern).map(({ item, score }) => ({ ...item, score: score! }))
+      return pattern.length === 0
+        ? []
+        : fuse.search(pattern).map(({ item, score }) => ({ ...item, score: requireValue(score) }))
     },
   }
 }

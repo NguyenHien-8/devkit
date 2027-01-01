@@ -1,7 +1,6 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
-
 import type { Point } from '../../src/features/model/types.ts'
 import { type MapView, nextCamera, stopInTheMiddle } from '../../src/features/visualization/tui/map/camera.ts'
 import { nearestInDirection } from '../../src/features/visualization/tui/map/stops.ts'
@@ -11,6 +10,7 @@ import { initialState, reduceViewer, type ViewerState } from '../../src/features
 import { litOf } from '../../src/features/visualization/tui/navigation-lit.ts'
 import { clickMap, mapViewOf, shownMap, zoomTo } from '../../src/features/visualization/tui/navigation-map.ts'
 import { createMapSearch, reduceSearch } from '../../src/features/visualization/tui/navigation-search.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import {
   box,
   largeWorldFixtureRoot,
@@ -101,7 +101,7 @@ function chosenByArrows(model: TerminalViewModel, start: ViewerState): Set<strin
   const states = new Map<string, ViewerState>()
   const waiting = [start]
   while (waiting.length > 0) {
-    const state = waiting.pop()!
+    const state = requireValue(waiting.pop())
     for (const direction of ['up', 'down', 'left', 'right'] as const) {
       const next = reduceViewer(model, state, direction)
       assert.deepEqual(
@@ -197,7 +197,7 @@ test.concurrent('a click chooses the innermost element or group under it, and no
     const start: ViewerState = { ...initialState(model, SCREEN), zoom }
     const { places } = shownMap(model, start).layout
     for (const id of ['observed:first', group, 'observed:container', 'observed:system']) {
-      const { x, y } = places.get(id)!.bounds
+      const { x, y } = requireValue(places.get(id)).bounds
       assert.equal(clickMap(model, start, { x: x + 1, y }).currentId, id, zoom)
     }
     assert.equal(clickMap(model, { ...start, currentId: group }, { x: 0, y: 0 }).currentId, undefined)
@@ -217,13 +217,13 @@ function show(
 }
 
 function cellOnTerminal({ layout, window, camera }: MapView, id: string): Point {
-  const { x, y } = layout.places.get(id)!.bounds
+  const { x, y } = requireValue(layout.places.get(id)).bounds
   return { x: x - camera.x + window.x, y: y - camera.y + window.y }
 }
 
 function isInWindow(view: MapView, id: string): boolean {
   const { x, y } = cellOnTerminal(view, id)
-  const { width, height } = view.layout.places.get(id)!.bounds
+  const { width, height } = requireValue(view.layout.places.get(id)).bounds
   const { window } = view
   return (
     x >= window.x && y >= window.y && x + width <= window.x + window.width && y + height <= window.y + window.height
@@ -269,7 +269,10 @@ test.concurrent('the window follows the chosen element at every zoom and never l
   ] as const
   for (const action of walk) {
     ;({ state, view } = show(model, reduceViewer(model, state, action), view))
-    assert.ok(isInWindow(view, state.currentId!), `${state.currentId} is out of view at ${state.zoom} after ${action}`)
+    assert.ok(
+      isInWindow(view, requireValue(state.currentId)),
+      `${state.currentId} is out of view at ${state.zoom} after ${action}`,
+    )
     assert.ok(fillsWindow(view), `the window leaves the map at ${state.zoom} after ${action}`)
   }
 })
@@ -303,7 +306,7 @@ test.concurrent('the window shows both ends of a step of a flow, and only the se
 test.concurrent('the element under the mouse stays under it while the wheel zooms', async () => {
   const model = await largeWorld
   const before = show(model, { ...initialState(model, SCREEN), zoom: 'components' })
-  const pointed = stopInTheMiddle(before.view)!
+  const pointed = requireValue(stopInTheMiddle(before.view))
   const after = show(model, zoomTo(model, before.state, 'close-up'), before.view, pointed)
   assert.deepEqual(cellOnTerminal(after.view, pointed), cellOnTerminal(before.view, pointed))
 })

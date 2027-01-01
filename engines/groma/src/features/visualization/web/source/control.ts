@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { ComponentChange } from '../../../history/comparison.ts'
 import type { AnnotatedElement } from '../../../model/types.ts'
 import type { SourcePayload } from '../../shared/source/read.ts'
@@ -149,7 +150,7 @@ export function createSourceControl(options: SourceControlOptions): SourceContro
       return button
     }
     navigation.append(step(-1, 'Previous changed file', '←'), position, step(1, 'Next changed file', '→'))
-    options.host.querySelector('.tabs')!.append(navigation)
+    requireValue(options.host.querySelector('.tabs')).append(navigation)
   }
 
   async function loadStructure(element: AnnotatedElement, revision: string | undefined): Promise<void> {

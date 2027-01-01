@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type {
   AnnotatedElement,
   ArchitectureFlow,
@@ -66,7 +67,7 @@ function section(body: Element, key: string, label: string, rows: HTMLElement[])
   list.dataset.taskKey = key
   const occurrences = new Map<string, number>()
   for (const row of rows) {
-    const identity = row.dataset.taskKey!
+    const identity = requireValue(row.dataset.taskKey)
     const occurrence = occurrences.get(identity) ?? 0
     occurrences.set(identity, occurrence + 1)
     row.dataset.taskKey = `${identity}:${occurrence}`
@@ -161,9 +162,13 @@ export function paintTaskSummary(
 ): void {
   leaveFileDiff(host)
   const continuing = host.querySelector<HTMLElement>('.task-summary')?.dataset.taskId === item.id
-  updateTaskText(host.querySelector('h1')!, item.title, continuing)
-  updateTaskText(host.querySelector('.meta')!, [item.id, item.status, ...item.assignees].join(' · '), continuing)
-  host.querySelector('.tabs')!.replaceChildren()
+  updateTaskText(requireValue(host.querySelector('h1')), item.title, continuing)
+  updateTaskText(
+    requireValue(host.querySelector('.meta')),
+    [item.id, item.status, ...item.assignees].join(' · '),
+    continuing,
+  )
+  requireValue(host.querySelector('.tabs')).replaceChildren()
   const body = document.createElement('div')
   body.className = 'task-summary'
   body.dataset.taskId = item.id

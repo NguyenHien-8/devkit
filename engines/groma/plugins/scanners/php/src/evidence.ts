@@ -1,4 +1,5 @@
 import type { ScanInvocation, ScanOperation, ScanSymbol } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { callables, children, nameOf, operationId, type Syntax, symbolName, typeKinds } from './syntax.ts'
 import { operationTokens } from './tokens.ts'
 
@@ -15,17 +16,21 @@ export function phpEvidence(file: string, tree: Syntax) {
   const invocations: ScanInvocation[] = []
 
   function declaration(node: Syntax, scope: Scope): Scope {
-    const position = node.loc!.start.offset
+    const position = requireValue(node.loc).start.offset
     const id = operationId(file, node)
     const local = nameOf(node.name)
     const type = node.kind === 'method' ? scope.type : undefined
-    const name = local ? symbolName(scope.namespace, local, type) : `callback at ${node.loc!.start.line}`
+    const name = local ? symbolName(scope.namespace, local, type) : `callback at ${requireValue(node.loc).start.line}`
     if (local) symbols.push({ id, name, kind: node.kind })
     if (typeKinds.has(node.kind)) return { namespace: scope.namespace, type: name }
     if (!node.body) return { ...scope, operation: undefined }
     // Only named functions and methods, constructors included, are compared; closures and arrow functions are not.
     const comparable = local
-      ? { startLine: node.loc!.start.line, endLine: node.loc!.end.line, tokens: operationTokens(node) }
+      ? {
+          startLine: requireValue(node.loc).start.line,
+          endLine: requireValue(node.loc).end.line,
+          tokens: operationTokens(node),
+        }
       : {}
     operations.push({ id, file, name, position, ...comparable })
     return { ...scope, operation: id }
@@ -40,8 +45,8 @@ export function phpEvidence(file: string, tree: Syntax) {
         source: current.operation,
         targets: [],
         unresolved: true,
-        line: node.loc!.start.line,
-        position: node.loc!.start.offset,
+        line: requireValue(node.loc).start.line,
+        position: requireValue(node.loc).start.offset,
       })
     }
     for (const child of children(node)) visit(child, current)

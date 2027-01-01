@@ -12,6 +12,7 @@ import type { AnnotatedArchitectureModel } from '../../src/features/model/types.
 import { NESTED_POSE } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
 import { presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
 import { readView, writeView } from '../../src/features/visualization/web/url.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box, sheetScene, uses, worldOf } from '../support/helpers.ts'
 
 async function fixture(): Promise<{
@@ -51,7 +52,7 @@ test.concurrent('comparison retains removed context, matches stable IDs, and kee
 
 test.concurrent('comparison source links retain former ownership without exposing it in the individual destination', async () => {
   const { before, after, oldSources, newSources } = await fixture()
-  after.elements.find(item => item.id === 'checkout')!.code = []
+  requireValue(after.elements.find(item => item.id === 'checkout')).code = []
   const compared = compareArchitecture(before, after, oldSources, newSources)
   const comparison = { from: null, components: compared.components, relationships: compared.relationships }
   const url = new URL('https://example.test/?component=checkout&file=src/checkout.ts')
@@ -66,9 +67,9 @@ test.concurrent('comparison source links retain former ownership without exposin
 test.concurrent('source-only and own-content changes modify only their owner; flows and layout measures do not', async () => {
   const { before, oldSources } = await fixture()
   const next = structuredClone(before)
-  next.elements.find(item => item.id === 'checkout')!.title = 'Checkout service'
-  next.elements.find(item => item.id === 'checkout')!.parent = 'mail'
-  const payment = next.elements.find(item => item.id === 'payment')!
+  requireValue(next.elements.find(item => item.id === 'checkout')).title = 'Checkout service'
+  requireValue(next.elements.find(item => item.id === 'checkout')).parent = 'mail'
+  const payment = requireValue(next.elements.find(item => item.id === 'payment'))
   payment.codeLines = 999
   payment.code[0].dependencies = 15
   next.flows = [{ id: 'purchase', title: 'Buy', overview: '', sourceFilename: 'flow.md', steps: [] }]

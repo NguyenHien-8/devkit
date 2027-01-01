@@ -10,6 +10,7 @@ import {
   PLAN_DURATION_MS,
 } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
 import { createMapMotion } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box, uses, worldOf } from '../support/helpers.ts'
 
 function sourceScene() {
@@ -102,12 +103,12 @@ test.concurrent('exploded projection separates the three levels without changing
   const source = sourceScene()
   const snapshot = structuredClone(source)
   const exploded = sceneAtSeparation(source, 1)
-  const sourceIsland = source.islands.find(item => item.island.kind === 'system')!
-  const liftedIsland = exploded.islands.find(item => item.island.kind === 'system')!
+  const sourceIsland = requireValue(source.islands.find(item => item.island.kind === 'system'))
+  const liftedIsland = requireValue(exploded.islands.find(item => item.island.kind === 'system'))
   const sourceSlab = source.slabs[0]
   const liftedSlab = exploded.slabs[0]
-  const sourceComponent = source.buildings.find(item => item.building.kind === 'component')!
-  const liftedComponent = exploded.buildings.find(item => item.building.kind === 'component')!
+  const sourceComponent = requireValue(source.buildings.find(item => item.building.kind === 'component'))
+  const liftedComponent = requireValue(exploded.buildings.find(item => item.building.kind === 'component'))
   const slabPoint = sourceSlab.faces[0].points[0]
   const liftedSlabPoint = liftedSlab.faces[0].points[0]
   const componentPoint = sourceComponent.floors[0][0].points[0]

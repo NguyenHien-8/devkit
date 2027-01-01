@@ -1,4 +1,5 @@
 import type { CodeVisibility, ScanInvocation, ScanOperation } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { storageIsStatic } from '../../c-storage.ts'
 import {
   type CppMacros,
@@ -73,7 +74,7 @@ function visibility(all: Collector, node: Syntax, scope: Scope): CodeVisibility 
   const effect = declarationMacroEffect(node, all.macros)
   if (effect === 'unknown') return undefined
   if (scope.owner) return scope.visibility
-  const declaration = node.type === 'init_declarator' ? node.parent! : node
+  const declaration = node.type === 'init_declarator' ? requireValue(node.parent) : node
   const local = node.type === 'init_declarator' && constantBinding(declaration)
   return scope.privateNamespace || effect === 'private' || storageIsStatic(declaration) || local ? 'private' : 'public'
 }
@@ -94,7 +95,7 @@ function parameterCount(parameters: Syntax | undefined, macros: CppMacros): numb
 function addFunction(all: Collector, scope: Scope, node: Syntax, name: Syntax, body?: Syntax): void {
   if (scope.unknownOwner) return
   const parts = nameParts(name)
-  const parameters = field(name.parent!, 'parameters')
+  const parameters = field(requireValue(name.parent), 'parameters')
   const prefix = scope.owner ? [scope.owner.qualified] : scope.namespace
   const qualified = [...prefix, ...parts.qualifier, parts.name].join('::')
   const knownScope = declarationMacros(node, all.macros).every(macro => macroKeepsScope(macro, all.macros))
@@ -177,7 +178,7 @@ function namespace(all: Collector, scope: Scope, node: Syntax): void {
 function conditionalFunctions(all: Collector, scope: Scope, node: Syntax): void {
   all.conditional = true
   for (const header of node.descendantsOfType('function_header')) {
-    const name = functionName(field(header, 'declarator')!)
+    const name = functionName(requireValue(field(header, 'declarator')))
     if (name) addFunction(all, { ...scope, conditional: true }, header, name, field(node, 'body'))
   }
 }
@@ -245,7 +246,7 @@ function changesOwner(node: Syntax, macros: CppMacros): boolean {
 
 function writtenBody(node: Syntax): Syntax | undefined {
   let current = node
-  while (current.type === 'template_declaration') current = current.namedChildren.at(-1)!
+  while (current.type === 'template_declaration') current = requireValue(current.namedChildren.at(-1))
   return ['function_definition', 'conditional_function_definition'].includes(current.type)
     ? field(current, 'body')
     : undefined
@@ -394,7 +395,7 @@ const namedCasts = new Set(['static_cast', 'dynamic_cast', 'reinterpret_cast', '
 function namedCast(node: Syntax): boolean {
   const callee = field(node, 'function')
   if (callee && ['primitive_type', 'sized_type_specifier'].includes(callee.type)) return true
-  return callee?.type === 'template_function' && namedCasts.has(field(callee, 'name')!.text)
+  return callee?.type === 'template_function' && namedCasts.has(requireValue(field(callee, 'name')).text)
 }
 
 function macroBlockCalls(all: Collector, source: string, node: Syntax, state: { certain: boolean }): void {
@@ -410,17 +411,17 @@ function macroBlockCalls(all: Collector, source: string, node: Syntax, state: { 
     uncertain(all, macroNode, name, 'The macro does not prove the caller of its following written block.')
     return
   }
-  const bodies = node.type === 'macro_block' ? node.namedChildren.slice(1) : [field(node, 'body')!]
+  const bodies = node.type === 'macro_block' ? node.namedChildren.slice(1) : [requireValue(field(node, 'body'))]
   for (const child of bodies) collectCalls(all, source, child, state)
 }
 
 function opaqueCallable(all: Collector, node: Syntax, state: { certain: boolean }): boolean {
-  const callable = field(node, 'function')!
+  const callable = requireValue(field(node, 'function'))
   const nodes = [callable, ...callable.descendantsOfType('call_expression')].filter(child =>
     macroCall(child, all.macros),
   )
   if (!nodes.length) return false
-  const names = [...new Set(nodes.map(child => macroCall(child, all.macros)!))]
+  const names = [...new Set(nodes.map(child => requireValue(macroCall(child, all.macros))))]
   all.macroUses.push(...names)
   if (nodes.some(child => !macroKeepsScope(child, all.macros))) state.certain = false
   uncertain(

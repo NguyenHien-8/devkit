@@ -1,4 +1,5 @@
 import type { ScanDiagnostic, ScanInvocation, ScanObservation, ScanOperation } from '@groma/scanner'
+import { itemAt, requireValue } from '../../../shared/require-value.ts'
 
 export interface InvocationEvidence {
   invocation: ScanInvocation
@@ -33,12 +34,12 @@ function claimKey(evidence: InvocationEvidence): string | undefined {
 }
 
 function conflictFor(claims: InvocationEvidence[]): ScanDiagnostic {
-  const first = claims[0]!
-  const source = first.operations.get(first.invocation.source)!
+  const first = itemAt(claims, 0)
+  const source = requireValue(first.operations.get(first.invocation.source))
   const providers = claims.map(claim => {
     const targets = claim.invocation.targets
       .map(id => {
-        const target = claim.operations.get(id)!
+        const target = requireValue(claim.operations.get(id))
         return `${target.file}:${target.position}`
       })
       .sort()
@@ -63,7 +64,7 @@ function combineGroup(group: InvocationEvidence[], claims: InvocationEvidence[],
     return
   }
   claims.push({
-    ...certain[0]!,
+    ...itemAt(certain, 0),
     scanners: [...new Set(certain.flatMap(evidence => evidence.scanners))].sort(),
   })
 }

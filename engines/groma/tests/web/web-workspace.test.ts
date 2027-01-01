@@ -27,6 +27,7 @@ import {
 import { architectureElementPath } from '../../src/infrastructure/architecture-path.ts'
 import { readGromaConfig } from '../../src/infrastructure/config.ts'
 import { GromaFileSystem } from '../../src/infrastructure/groma-filesystem.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { mountProjects, withRegistry } from '../support/helpers.ts'
 
 async function withWorkspaceFolder<T>(read: (folder: string) => Promise<T>): Promise<T> {
@@ -548,7 +549,7 @@ test.concurrent("the outer map writes a nested superproject's flow and row in it
       expect(await readFile(path.join(commerce, 'groma/relationships.md'), 'utf8')).toContain('Submits paid orders')
       expect(existsSync(path.join(folder, 'groma/relationships.md'))).toBe(false)
 
-      const events = (await map.fetch(new Request('http://localhost/events'))).body!.getReader()
+      const events = requireValue((await map.fetch(new Request('http://localhost/events'))).body).getReader()
       try {
         await writeFile(
           commerceFlowFile,

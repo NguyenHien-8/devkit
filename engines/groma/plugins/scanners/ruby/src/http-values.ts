@@ -1,5 +1,6 @@
 import type { HttpRequestSegment } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { argumentsOf, literal, parameterNames } from './syntax.ts'
 
 export type Bindings = Map<string, Node[]>
@@ -119,14 +120,14 @@ function singletonContext(node: Node): boolean {
 export function resolveValue(node: Node, bindings: Bindings, depth = 0): Node | undefined {
   if (depth >= 8) return undefined
   if (!bindings.has(node.text)) return node
-  const values = bindings.get(node.text)!
+  const values = requireValue(bindings.get(node.text))
   return values.length === 1 ? resolveValue(values[0], bindings, depth + 1) : undefined
 }
 
 export function urlValue(node: Node | undefined | null, bindings: Bindings, depth = 0): UrlPart[] {
   if (!node || depth >= 8) return unknown()
   if (bindings.has(node.text)) {
-    const values = bindings.get(node.text)!
+    const values = requireValue(bindings.get(node.text))
     return values.length === 1 ? urlValue(values[0], bindings, depth + 1) : unknown()
   }
   const text = literal(node)

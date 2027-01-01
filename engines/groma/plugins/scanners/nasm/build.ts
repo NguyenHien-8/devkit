@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { requireValue } from '../../../src/shared/require-value.ts'
 import { verifiedArchive } from '../verified-archive.ts'
 import { reservedWords } from './src/reserved-words.ts'
 
@@ -34,7 +35,10 @@ async function compile(directory: string): Promise<void> {
         '#define WIN32_LEAN_AND_MEAN\n#include <windows.h>',
       ),
     )
-    const vswhere = path.join(process.env['ProgramFiles(x86)']!, 'Microsoft Visual Studio/Installer/vswhere.exe')
+    const vswhere = path.join(
+      requireValue(process.env['ProgramFiles(x86)']),
+      'Microsoft Visual Studio/Installer/vswhere.exe',
+    )
     const { stdout } = await execute(vswhere, ['-latest', '-products', '*', '-property', 'installationPath'])
     const setup = path.join(stdout.trim(), 'Common7/Tools/VsDevCmd.bat')
     const arch = process.arch === 'arm64' ? 'arm64' : 'amd64'
@@ -72,7 +76,8 @@ export async function buildPackage(destination: string): Promise<void> {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-nasm-build-'))
   try {
     // Git Bash tar interprets a Windows drive prefix as a remote archive host.
-    const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot!, 'System32/tar.exe') : 'tar'
+    const tar =
+      process.platform === 'win32' ? path.join(requireValue(process.env.SystemRoot), 'System32/tar.exe') : 'tar'
     await execute(tar, ['--no-same-owner', '-xf', await archive(), '-C', temporary])
     const source = path.join(temporary, `nasm-${version}`)
     await checkReservedWords(source)

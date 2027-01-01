@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { CodeDeclaration, CodeFile, CodeSymbol, CodeVisibility, SourceReference } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import {
   calledFunction,
   type Fields,
@@ -21,7 +22,7 @@ interface OutlineScope {
 }
 
 function lineOf(node: Syntax): number {
-  return node.loc!.start.line
+  return requireValue(node.loc).start.line
 }
 
 function memberVisibility(method: Fields): CodeVisibility {
@@ -33,10 +34,10 @@ function members(scope: OutlineScope, type: Fields, typeSymbol: string): CodeSym
   return list(type, 'body')
     .filter(member => member.kind === 'method')
     .map(method => {
-      const name = nameOf(method.name)!
+      const name = requireValue(nameOf(method.name))
       return {
         name,
-        line: lineOf(field(method, 'name')!),
+        line: lineOf(requireValue(field(method, 'name'))),
         visibility: memberVisibility(method),
         entry: scope.symbols.includes(symbolName(scope.namespace, name, typeSymbol)),
       }
@@ -47,8 +48,8 @@ function members(scope: OutlineScope, type: Fields, typeSymbol: string): CodeSym
 function closureVariable(statement: Fields): Fields | undefined {
   const assignment = statement.kind === 'expressionstatement' ? field(statement, 'expression') : undefined
   if (assignment?.kind !== 'assign' || assignment.operator !== '=') return undefined
-  const variable = field(assignment, 'left')!
-  const value = field(assignment, 'right')!
+  const variable = requireValue(field(assignment, 'left'))
+  const value = requireValue(field(assignment, 'right'))
   if (value.kind !== 'closure' && value.kind !== 'arrowfunc') return undefined
   return variable.kind === 'variable' && typeof variable.name === 'string' ? variable : undefined
 }
@@ -70,8 +71,8 @@ function guardedName(statement: Fields): string | undefined {
 function guardedFunctions(scope: OutlineScope, statement: Fields): Fields[] {
   const name = guardedName(statement)
   if (name === undefined) return []
-  return list(field(statement, 'body')!, 'children').filter(
-    child => child.kind === 'function' && symbolName(scope.namespace, nameOf(child.name)!) === name,
+  return list(field(statement, 'body'), 'children').filter(
+    child => child.kind === 'function' && symbolName(scope.namespace, requireValue(nameOf(child.name))) === name,
   )
 }
 
@@ -83,11 +84,11 @@ function declarationsOf(scope: OutlineScope, statement: Fields): CodeDeclaration
   if (variable)
     return [{ kind: 'function', name: `$${variable.name}`, line: lineOf(variable), visibility: 'public', entry: false }]
   if (statement.kind !== 'function' && !typeKinds.has(statement.kind)) return []
-  const name = nameOf(statement.name)!
+  const name = requireValue(nameOf(statement.name))
   const qualified = symbolName(scope.namespace, name)
   const symbol = {
     name,
-    line: lineOf(field(statement, 'name')!),
+    line: lineOf(requireValue(field(statement, 'name'))),
     visibility: 'public' as const,
     entry: scope.symbols.includes(qualified),
   }

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import { mixColour } from '../../../../settings/themes/mix.ts'
 import type { WorkStage } from '../../../../work/pins.ts'
 import type { MapColors } from '../../atoms/colors.ts'
@@ -63,5 +64,10 @@ export function drawTask({ taskId, others, stage, selected }: TaskMark, { bounds
 
 /** Marks one end of a flow's step in front of a box's title. Names carry these marks themselves. */
 export function drawStepEnd({ bounds }: MapBox, end: 'source' | 'target', pen: Pen): void {
-  pen.put(bounds, ROLE_MARKS[end === 'source' ? 'step source' : 'step target']!.glyph, pen.colors.accent, true)
+  pen.put(
+    bounds,
+    requireValue(ROLE_MARKS[end === 'source' ? 'step source' : 'step target']).glyph,
+    pen.colors.accent,
+    true,
+  )
 }

@@ -24,7 +24,7 @@ export function sourceUnitGroups<Owner extends { id: string }>(
   const diagnostics: ScanDiagnostic[] = []
   const units: { unit: ScanSourceUnit; owner?: Owner }[] = []
   for (const unit of unique.values()) {
-    if (unit.files.some(file => memberships.get(file)! > 1)) {
+    if (unit.files.some(file => (memberships.get(file) ?? 0) > 1)) {
       diagnostics.push(
         conflict(
           'shared-source-unit-file',

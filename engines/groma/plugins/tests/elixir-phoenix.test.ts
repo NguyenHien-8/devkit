@@ -4,6 +4,7 @@ import { buildPackage as buildJavaScript } from '../../plugins/scanners/javascri
 import { httpRelationships } from '../../src/features/relationships/http-relationships.ts'
 import { discoverScanners } from '../../src/features/scanning/runtime/modules/discovery.ts'
 import { officialScannerCatalog } from '../../src/features/scanning/runtime/modules/official-catalog.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { blocked, endpointRows, observe, withFixture } from './elixir-fixture.ts'
 
 test.concurrent('Phoenix routes become endpoints with their scope prefixes, handlers and registration order', async () => {
@@ -38,7 +39,9 @@ test.concurrent('Phoenix routes become endpoints with their scope prefixes, hand
       [18, '*', blocked('/backoffice'), '(module)'],
     ])
     expect(
-      observation.httpEndpoints!.every(endpoint => endpoint.order!.application === 'lib/portal_web/router.ex'),
+      requireValue(observation.httpEndpoints).every(
+        endpoint => requireValue(endpoint.order).application === 'lib/portal_web/router.ex',
+      ),
     ).toBeTrue()
   })
 }, 60000)

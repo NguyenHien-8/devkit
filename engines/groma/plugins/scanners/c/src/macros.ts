@@ -1,4 +1,5 @@
 import type { Node, Parser } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 
 export interface MacroEvidence {
   names: ReadonlySet<string>
@@ -56,7 +57,7 @@ function neutralReplacement(parser: Parser, replacement: string, aliases: Readon
 function neutralTypeReplacement(parser: Parser, definition: Node, modifiers: ReadonlySet<string>): boolean {
   const parameters = definition.childForFieldName('parameters')
   if (parameters?.namedChildCount !== 1 || parameters.children.some(node => node.type === '...')) return false
-  const formal = parameters.namedChild(0)!.text
+  const formal = requireValue(parameters.namedChild(0)).text
   const replacement = definition.childForFieldName('value')?.text ?? ''
   const tree = parser.parse(`void ${probeName}(${replacement});`)
   try {
@@ -212,10 +213,10 @@ function scopeNeutralMacros(definitions: ReadonlyMap<string, readonly Node[]>): 
   const results = new Map<string, boolean>()
   const visiting = new Set<string>()
   function prove(name: string): boolean {
-    if (results.has(name)) return results.get(name)!
+    if (results.has(name)) return requireValue(results.get(name))
     if (visiting.has(name)) return false
     visiting.add(name)
-    const safe = replacements.get(name)!.every(
+    const safe = requireValue(replacements.get(name)).every(
       replacement =>
         replacement.tokens &&
         balancedBraces(replacement.tokens) &&
@@ -224,8 +225,8 @@ function scopeNeutralMacros(definitions: ReadonlyMap<string, readonly Node[]>): 
           replacement.formals,
           (reference, index) => {
             if (replacement.formals.has(reference) || !definitions.has(reference)) return true
-            const called = replacement.tokens![index + 1] === '('
-            return (!called || !macroArgumentBraces(replacement.tokens!, index)) && prove(reference)
+            const called = requireValue(replacement.tokens)[index + 1] === '('
+            return (!called || !macroArgumentBraces(requireValue(replacement.tokens), index)) && prove(reference)
           },
           (prefix, suffix) =>
             [...definitions.keys()]
@@ -250,7 +251,7 @@ export function collectMacros(roots: readonly Node[], parser: Parser): MacroEvid
   const definitions = new Map<string, Node[]>()
   const pending = [...roots]
   while (pending.length) {
-    const node = pending.pop()!
+    const node = requireValue(pending.pop())
     if (node.type === 'preproc_def' || node.type === 'preproc_function_def') {
       const name = node.childForFieldName('name')?.text
       if (name) definitions.set(name, [...(definitions.get(name) ?? []), node])

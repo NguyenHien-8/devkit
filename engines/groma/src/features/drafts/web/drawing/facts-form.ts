@@ -1,4 +1,5 @@
 import { oneLine } from '../../../../shared/naming.ts'
+import { requireValue } from '../../../../shared/require-value.ts'
 import { chromeButton } from '../../../visualization/web/atoms/button.ts'
 import { node } from '../../../visualization/web/atoms/text.ts'
 
@@ -53,7 +54,7 @@ export function createFactsForm() {
   form.addEventListener('change', event => {
     const control = controls.find(other => other === event.target)
     if (control === undefined) return
-    const { size, change } = factOf(control)!
+    const { size, change } = requireValue(factOf(control))
     change(size === 'text' ? control.value.trim() : oneLine(control.value))
     // The drawing may have refused it, such as a name without a letter.
     control.value = factOf(control)?.value ?? ''
@@ -73,7 +74,7 @@ export function createFactsForm() {
         form.replaceChildren(...fields.map(({ row }) => row), ...(onDelete === undefined ? [] : [remove]))
       }
       for (const control of controls) {
-        if (control !== document.activeElement) control.value = factOf(control)!.value
+        if (control !== document.activeElement) control.value = requireValue(factOf(control)).value
       }
     },
   }

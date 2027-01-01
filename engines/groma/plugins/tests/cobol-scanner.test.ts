@@ -8,6 +8,7 @@ import type { ScannerPlugin } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/cobol/build.ts'
 import manifest from '../../plugins/scanners/cobol/package.json'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/cobol-source')
 
@@ -51,17 +52,17 @@ test.concurrent('COBOL keeps original program locations, declaration candidates 
     await writeFile(path.join(root, 'excluded.cbl'), '       INVALID COBOL\n')
     const selected = await scannerFiles(root, { ...manifest.groma.scanner, exclude: ['excluded.cbl'] })
     expect(selected.sort()).toEqual(['Fields.CPY', 'caller.cbl', 'providers.cob'])
-    expect(await scanner.listSourceFiles!(root, {}, selected)).toEqual(selected)
-    await scanner.checkReadiness!(root, {}, selected)
+    expect(await requireValue(scanner.listSourceFiles).call(scanner, root, {}, selected)).toEqual(selected)
+    await requireValue(scanner.checkReadiness).call(scanner, root, {}, selected)
     const original = await readFile(path.join(root, 'caller.cbl'), 'utf8')
     const source = original.replace('A comment', 'A 🚀 comment').replace(/\r?\n/g, '\r\n')
     await writeFile(path.join(root, 'caller.cbl'), source)
-    const observation = (await scanner.scan(root, {}, selected))!
-    const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))
-    const calls = observation.invocations!.map(call => ({
+    const observation = requireValue(await scanner.scan(root, {}, selected))
+    const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation]))
+    const calls = requireValue(observation.invocations).map(call => ({
       ...call,
-      caller: operations.get(call.source)!.name,
-      providers: call.targets.map(target => operations.get(target)!.name),
+      caller: requireValue(operations.get(call.source)).name,
+      providers: call.targets.map(target => requireValue(operations.get(target)).name),
     }))
     expect(calls).toHaveLength(4)
     expect(calls.find(call => call.caller === 'MAIN' && call.member === 'WORKER')).toMatchObject({
@@ -75,10 +76,10 @@ test.concurrent('COBOL keeps original program locations, declaration candidates 
     expect(observation.diagnostics.filter(item => item.severity === 'warning')).toEqual([])
     expect(observation.sourceUnits).toBeUndefined()
     expect(observation.entryPoints).toBeUndefined()
-    expect(observation.files.find(file => file.file === 'Fields.CPY')!.symbols).toEqual([])
+    expect(requireValue(observation.files.find(file => file.file === 'Fields.CPY')).symbols).toEqual([])
     expect(await scanner.scan(root, {}, selected)).toEqual(observation)
 
-    const outlines = await scanner.readCodeStructure!(root, [
+    const outlines = await requireValue(scanner.readCodeStructure).call(scanner, root, [
       { file: 'caller.cbl', symbols: ['MAIN'] },
       { file: 'providers.cob', symbols: ['WORKER'] },
       { file: 'Fields.CPY', symbols: [] },
@@ -95,19 +96,23 @@ test.concurrent('COBOL keeps original program locations, declaration candidates 
         ],
       ],
     ])
-    expect(observation.operations!.find(operation => operation.name === 'MAIN')!.position).toBe(source.indexOf('MAIN.'))
+    expect(
+      requireValue(requireValue(observation.operations).find(operation => operation.name === 'MAIN')).position,
+    ).toBe(source.indexOf('MAIN.'))
     // In providers.cob a line that ends before column 8 separates PROGRAM-ID. from SECOND; the position is the offset of the name.
     const providers = await readFile(path.join(root, 'providers.cob'), 'utf8')
-    expect(observation.operations!.find(operation => operation.name === 'SECOND')!.position).toBe(
-      providers.indexOf('SECOND.'),
-    )
+    expect(
+      requireValue(requireValue(observation.operations).find(operation => operation.name === 'SECOND')).position,
+    ).toBe(providers.indexOf('SECOND.'))
 
     // Excluded copybooks cannot be read as hidden context, even when they exist on disk.
-    const missing = (await scanner.scan(
-      root,
-      {},
-      selected.filter(file => file !== 'Fields.CPY'),
-    ))!
+    const missing = requireValue(
+      await scanner.scan(
+        root,
+        {},
+        selected.filter(file => file !== 'Fields.CPY'),
+      ),
+    )
     expect(missing.diagnostics.some(item => item.code === 'missing copybook')).toBeTrue()
     expect(await scanner.scan(root, {}, selected)).toEqual(observation)
     await writeFile(path.join(root, 'Fields.CPY'), '       01 OLD-NAME PIC ???.\n')
@@ -138,10 +143,10 @@ test.concurrent('consecutive copybooks preserve the physical locations of calls 
     await writeFile(path.join(root, 'LABELS.cpy'), "       01 INFO PIC X(16) VALUE 'COPY A. COPY B.'.\n")
     await writeFile(path.join(root, 'MORE.cpy'), '       01 MORE-FIELD PIC X.\n')
     const selected = ['caller.cbl', 'Fields.CPY', 'AUX.cpy', 'SIZE.cpy', 'LABELS.cpy', 'MORE.cpy']
-    const observation = (await scanner.scan(root, {}, selected))!
+    const observation = requireValue(await scanner.scan(root, {}, selected))
     const warnings = observation.diagnostics.filter(item => item.severity === 'warning')
     expect(warnings).toMatchObject([{ code: 'missing copybook', file: 'AUX.cpy', line: 2 }])
-    const call = observation.invocations!.find(item => item.member === 'WORKER')
+    const call = requireValue(observation.invocations).find(item => item.member === 'WORKER')
     expect(call).toMatchObject({ line: 10, position: source.indexOf("CALL 'WORKER'") })
     expect(await readFile(caller, 'utf8')).toBe(source)
     await writeFile(path.join(root, 'MORE.cpy'), '       01 BROKEN PIC ???.\n')

@@ -7,6 +7,7 @@ import { routeAll } from '../../src/features/visualization/layout/route/route.ts
 import { ROUTE_UNIT } from '../../src/features/visualization/layout/route/space.ts'
 import type { Building, SheetScene } from '../../src/features/visualization/layout/types.ts'
 import { projectScene } from '../../src/features/visualization/web/iso/projection/project.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 function tower(): Building {
   return {
@@ -49,7 +50,7 @@ function portsFor(building: Endpoint, count: number) {
     })),
   )
   const endpoints = new Map([building, ...destinations].map(value => [value.key, value]))
-  return [...assignFixedPorts(endpoints, requests).values()].map(pair => pair.source!)
+  return [...assignFixedPorts(endpoints, requests).values()].map(pair => requireValue(pair.source))
 }
 
 function distanceToEdge(point: Point, from: Point, to: Point): number {
@@ -113,8 +114,8 @@ test.concurrent('parallel connections approach their walls directly without a fi
   assert.equal(routes.length, requests.length)
   for (const route of routes) {
     const [start, next] = route.points
-    const end = route.points.at(-1)!
-    const previous = route.points.at(-2)!
+    const end = requireValue(route.points.at(-1))
+    const previous = requireValue(route.points.at(-2))
     assert.ok(Math.abs(start.gy - next.gy) < 1e-8, `${route.id} leaves along the source wall`)
     assert.ok(next.gx > start.gx)
     assert.ok(Math.abs(end.gy - previous.gy) < 1e-8, `${route.id} arrives along the target wall`)
@@ -168,9 +169,9 @@ test.concurrent('shortcuts leave and enter a stepped roof away from its visible 
     const route = scene.routes[0]
     for (const [id, tip] of [
       [from.id, route.points[0]],
-      [to.id, route.points.at(-1)!],
+      [to.id, requireValue(route.points.at(-1))],
     ] as const) {
-      const faces = scene.buildings.find(item => item.building.id === id)!.floors.flat()
+      const faces = requireValue(scene.buildings.find(item => item.building.id === id)).floors.flat()
       assert.ok(
         faces.every(face => face.points.every(corner => Math.hypot(corner.x - tip.x, corner.y - tip.y) >= 4)),
         `${id} port meets a visible corner`,

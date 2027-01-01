@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { ScanObservation } from '@groma/scanner'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { examples, prepareFiles } from './scanner-examples.ts'
 
 const packages = process.env.GROMA_TEST_PACKAGES
@@ -62,13 +63,13 @@ for (const [id, fixture] of Object.entries(examples)) {
       const temporary = await mkdtemp(path.join(os.tmpdir(), `groma-packaged-${id}-`))
       try {
         const root = path.join(temporary, 'project')
-        const staged = path.join(path.resolve(packages!), id)
+        const staged = path.join(path.resolve(requireValue(packages)), id)
         const artifact =
           id === 'csharp' ? await installCSharpPackage(staged, temporary) : path.join(temporary, 'scanner')
         await cp(path.resolve(import.meta.dir, '../../test/fixtures', fixture), root, { recursive: true })
         await prepareFiles(root)
         if (id !== 'csharp') await cp(staged, artifact, { recursive: true })
-        const git = Bun.which('git')!
+        const git = requireValue(Bun.which('git'))
         const init = Bun.spawn([git, 'init', '--quiet', root], { stderr: 'pipe' })
         expect(await init.exited, await new Response(init.stderr).text()).toBe(0)
         const before = await snapshot(root)
@@ -122,8 +123,8 @@ for (const [id, fixture] of Object.entries(examples)) {
         expect(code, error).toBe(0)
         const observation: ScanObservation = JSON.parse(output)
         expect(observation.files.length).toBeGreaterThan(0)
-        expect(observation.operations!.length).toBeGreaterThan(0)
-        expect(observation.invocations!.length).toBeGreaterThan(0)
+        expect(requireValue(observation.operations).length).toBeGreaterThan(0)
+        expect(requireValue(observation.invocations).length).toBeGreaterThan(0)
         if (
           ![
             'c',
@@ -144,7 +145,9 @@ for (const [id, fixture] of Object.entries(examples)) {
             'dart',
           ].includes(id)
         )
-          expect(observation.invocations!.some(call => !call.unresolved && call.targets.length > 0)).toBe(true)
+          expect(requireValue(observation.invocations).some(call => !call.unresolved && call.targets.length > 0)).toBe(
+            true,
+          )
         expect(new Set(observation.files.map(file => file.file)).size).toBe(observation.files.length)
         expect(await snapshot(root)).toEqual(before)
       } finally {

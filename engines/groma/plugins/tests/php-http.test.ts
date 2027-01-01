@@ -7,6 +7,7 @@ import { buildPackage } from '../../plugins/scanners/php/build.ts'
 import manifest from '../../plugins/scanners/php/package.json'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 async function scanFixture(
   fixture = 'php-http',
@@ -23,7 +24,10 @@ async function scanFixture(
   expect(await git.exited).toBe(0)
   await buildPackage(artifact)
   const scanner: ScannerPlugin = (await import(path.join(artifact, 'dist/index.js'))).default
-  return { temporary, scan: (await scanner.scan(root, {}, await scannerFiles(root, manifest.groma.scanner)))! }
+  return {
+    temporary,
+    scan: requireValue(await scanner.scan(root, {}, await scannerFiles(root, manifest.groma.scanner))),
+  }
 }
 
 test.concurrent('Slim routes to an inherited invokable handler in another file, and to none through a class name declared twice', async () => {
@@ -51,7 +55,7 @@ class PlainAction {}
     // extends a class. Neither name has one parent to inherit from, so each route is a blocker named after the
     // code that registers it.
     expect(
-      scan.httpEndpoints!.map(endpoint => [
+      requireValue(scan.httpEndpoints).map(endpoint => [
         endpoint.method,
         endpointPath(endpoint.path),
         fileOf(scan, endpoint.operation),
@@ -82,7 +86,7 @@ class DrupalHandler { public function __invoke() {} }
 `,
   )
   try {
-    expect(scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path)])).toEqual([
+    expect(requireValue(scan.httpEndpoints).map(endpoint => [endpoint.method, endpointPath(endpoint.path)])).toEqual([
       ['GET', '/posts/:slug'],
       ['POST', '/admin'],
     ])
@@ -110,7 +114,7 @@ namespace Second {
 `,
   )
   try {
-    expect(scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path)])).toEqual([
+    expect(requireValue(scan.httpEndpoints).map(endpoint => [endpoint.method, endpointPath(endpoint.path)])).toEqual([
       ['GET', '/first'],
       ['POST', '/second'],
     ])
@@ -133,7 +137,7 @@ register_rest_route('shop/v1', '/default', ['callback' => 'list_items']);
 `,
   )
   try {
-    expect(scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path)])).toEqual([
+    expect(requireValue(scan.httpEndpoints).map(endpoint => [endpoint.method, endpointPath(endpoint.path)])).toEqual([
       ['GET', '/shop/v1/items'],
       ['GET', '/shop/v1/default'],
     ])
@@ -163,19 +167,14 @@ function requestPath(segments: readonly HttpRequestSegment[]): string {
 }
 
 function fileOf(scan: ScanObservation, operation: string): string {
-  return scan.operations!.find(candidate => candidate.id === operation)!.file
+  return requireValue(requireValue(scan.operations).find(candidate => candidate.id === operation)).file
 }
 
 test.concurrent('PHP routing declarations report the endpoints their handlers serve', async () => {
   const { temporary, scan } = await scanFixture()
   try {
-    const endpoints = scan
-      .httpEndpoints!.map(endpoint => [
-        endpoint.method,
-        endpointPath(endpoint.path),
-        fileOf(scan, endpoint.operation),
-        endpoint.order,
-      ])
+    const endpoints = requireValue(scan.httpEndpoints)
+      .map(endpoint => [endpoint.method, endpointPath(endpoint.path), fileOf(scan, endpoint.operation), endpoint.order])
       .sort()
     const order = (application: string) => ({ application, position: 0 })
     // Routes on receivers not proved to be routers report nothing. Pattern-restricted and partly literal
@@ -241,8 +240,8 @@ test.concurrent('PHP routing declarations report the endpoints their handlers se
 test.concurrent('PHP client calls report the method and the path parts the source proves', async () => {
   const { temporary, scan } = await scanFixture()
   try {
-    const requests = scan
-      .httpRequests!.map(request => [
+    const requests = requireValue(scan.httpRequests)
+      .map(request => [
         request.method ?? '-',
         request.configured === true ? `configured ${requestPath(request.path)}` : requestPath(request.path),
         fileOf(scan, request.operation),
@@ -278,8 +277,8 @@ test.concurrent('PHP client calls report the method and the path parts the sourc
       ['PUT', 'configured /shop/v1/orders/{}', 'plugin/client.php'],
     ])
     // Top-level code is an operation only in files where a request or a blocker names it.
-    const modules = scan
-      .operations!.filter(operation => operation.name === '(module)')
+    const modules = requireValue(scan.operations)
+      .filter(operation => operation.name === '(module)')
       .map(operation => operation.file)
       .sort()
     expect(modules).toEqual(['plugin/client.php', 'routes/partners.php', 'routes/web.php'])
@@ -318,7 +317,9 @@ test.concurrent('core derives rows from the PHP facts of one scan', async () => 
 test.concurrent('a Laravel global pattern whose parameter name is unreadable constrains every Laravel route parameter', async () => {
   const { temporary, scan } = await scanFixture('php-http-patterns')
   try {
-    const endpoints = scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path)]).sort()
+    const endpoints = requireValue(scan.httpEndpoints)
+      .map(endpoint => [endpoint.method, endpointPath(endpoint.path)])
+      .sort()
     // A route's own pattern still decides its parameter, and files that disagree on a name's pattern
     // leave it unreadable, as does a route pattern whose parameter name the scanner cannot read.
     expect(endpoints).toEqual([
@@ -335,8 +336,8 @@ test.concurrent('a Laravel global pattern whose parameter name is unreadable con
 test.concurrent('routes on a receiver whose prefix is not proved, or in a file nothing loads, are blockers', async () => {
   const { temporary, scan } = await scanFixture('php-http-routers')
   try {
-    const endpoints = scan
-      .httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path), fileOf(scan, endpoint.operation)])
+    const endpoints = requireValue(scan.httpEndpoints)
+      .map(endpoint => [endpoint.method, endpointPath(endpoint.path), fileOf(scan, endpoint.operation)])
       .sort()
     // A Slim group object outside the group whose closure receives it, a closure passed to `group` on an
     // unproved receiver, a Laravel routes file that no loader reaches, and a `base_path` load with two
@@ -374,8 +375,8 @@ test.concurrent('routes on a receiver whose prefix is not proved, or in a file n
 test.concurrent('a typed Slim application serves under the project base path, and a Laravel package under its manifest', async () => {
   const { temporary, scan } = await scanFixture('php-http-projects')
   try {
-    const endpoints = scan
-      .httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path), endpoint.order!.application])
+    const endpoints = requireValue(scan.httpEndpoints)
+      .map(endpoint => [endpoint.method, endpointPath(endpoint.path), requireValue(endpoint.order).application])
       .sort()
     // The one `setBasePath` call prefixes every route a typed application registers. A Laravel project
     // without `bootstrap/app.php` shares the application of its nearest `composer.json`.

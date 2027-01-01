@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { type ConfiguredTheme, isPluginId, readGromaConfig, updateGromaConfig } from '../../../infrastructure/config.ts'
 import { GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
+import { itemAt } from '../../../shared/require-value.ts'
 import { bundledTheme } from './bundled.ts'
 import { loadTheme, themeEntries } from './configured.ts'
 import { AUTO_THEME } from './definition.ts'
@@ -57,7 +58,7 @@ export async function cloneTheme(root: string, from: string, id: string): Promis
   const source = await loadTheme(root, original)
   const filesystem = GromaFileSystem.open(root)
   const filename = `${id}.theme.json`
-  const title = `${id[0]!.toUpperCase()}${id.slice(1).replaceAll('-', ' ')}`
+  const title = `${itemAt(id, 0).toUpperCase()}${id.slice(1).replaceAll('-', ' ')}`
   const definition = { title, scheme: source.scheme, chromeOpacity: source.chromeOpacity, palette: source.palette }
   await filesystem.withAccess(async () => {
     // A theme taken out of the picker keeps its file, so an existing file may hold someone's palette.

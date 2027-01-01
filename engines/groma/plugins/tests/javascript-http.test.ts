@@ -8,6 +8,7 @@ import manifest from '../../plugins/scanners/javascript/package.json'
 import javascript from '../../plugins/scanners/javascript/src/index.ts'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands the JavaScript scanner with its package defaults. */
 const javascriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -21,7 +22,7 @@ async function scanFixture(): Promise<{ temporary: string; scan: ScanObservation
   expect(await git.exited).toBe(0)
   await buildPackage(artifact)
   const scanner: ScannerPlugin = (await import(path.join(artifact, 'dist/index.js'))).default
-  return { temporary, scan: (await scanner.scan(root, {}, await javascriptFiles(root)))! }
+  return { temporary, scan: requireValue(await scanner.scan(root, {}, await javascriptFiles(root))) }
 }
 
 /** `?`, `*` and `+` mark an optional parameter and a catch-all; `!` marks a constrained segment. */
@@ -46,7 +47,7 @@ function requestPath(segments: readonly HttpRequestSegment[]): string {
 }
 
 function fileOf(scan: ScanObservation, operation: string): string {
-  return scan.operations!.find(candidate => candidate.id === operation)!.file
+  return requireValue(requireValue(scan.operations).find(candidate => candidate.id === operation)).file
 }
 
 /**
@@ -54,9 +55,9 @@ function fileOf(scan: ScanObservation, operation: string): string {
  * endpoint of a router that states no order has no `application@position`.
  */
 function endpointTable(scan: ScanObservation): string[] {
-  const operations = new Map(scan.operations!.map(operation => [operation.id, operation]))
-  const rows = scan.httpEndpoints!.map(endpoint => {
-    const operation = operations.get(endpoint.operation)!
+  const operations = new Map(requireValue(scan.operations).map(operation => [operation.id, operation]))
+  const rows = requireValue(scan.httpEndpoints).map(endpoint => {
+    const operation = requireValue(operations.get(endpoint.operation))
     return {
       application: endpoint.order?.application ?? '',
       position: endpoint.order?.position ?? -1,
@@ -168,9 +169,9 @@ function second() { const app = express(); app.get('/second', () => {}) }
 `,
     )
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-    const endpoints = (await javascript.scan(root, {}, await javascriptFiles(root)))!.httpEndpoints!.filter(
-      endpoint => endpoint.method === 'GET',
-    )
+    const endpoints = requireValue(
+      requireValue(await javascript.scan(root, {}, await javascriptFiles(root))).httpEndpoints,
+    ).filter(endpoint => endpoint.method === 'GET')
     expect(endpoints).toHaveLength(2)
     expect(new Set(endpoints.map(endpoint => endpoint.order?.application)).size).toBe(2)
     expect(endpoints.map(endpoint => endpoint.order?.position)).toEqual([0, 0])
@@ -187,7 +188,9 @@ test.concurrent('a named undici fetch import reports the request it sends', asyn
       "import { fetch as send } from 'undici'\nexport function load() { return send('/items', { method: 'POST' }) }\n",
     )
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-    const requests = (await javascript.scan(root, {}, await javascriptFiles(root)))!.httpRequests!
+    const requests = requireValue(
+      requireValue(await javascript.scan(root, {}, await javascriptFiles(root))).httpRequests,
+    )
     expect(requests).toHaveLength(1)
     expect(requests[0]).toMatchObject({ method: 'POST', path: [{ kind: 'literal', value: 'items' }] })
   } finally {
@@ -207,7 +210,9 @@ client.patchForm('/third', {})
 `,
     )
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-    const requests = (await javascript.scan(root, {}, await javascriptFiles(root)))!.httpRequests!
+    const requests = requireValue(
+      requireValue(await javascript.scan(root, {}, await javascriptFiles(root))).httpRequests,
+    )
     expect(
       requests.map(request => [
         request.method,
@@ -227,10 +232,12 @@ test.concurrent('an endpoint names the handler the route states, and its registr
   const { temporary, scan } = await scanFixture()
   try {
     const named = (method: string, route: string) => {
-      const endpoint = scan.httpEndpoints!.find(
-        candidate => candidate.method === method && endpointPath(candidate.path) === route,
-      )!
-      return scan.operations!.find(operation => operation.id === endpoint.operation)!.name
+      const endpoint = requireValue(
+        requireValue(scan.httpEndpoints).find(
+          candidate => candidate.method === method && endpointPath(candidate.path) === route,
+        ),
+      )
+      return requireValue(requireValue(scan.operations).find(operation => operation.id === endpoint.operation)).name
     }
     expect(named('POST', '/submissions')).toBe('submit')
     expect(named('GET', '/orders/:id')).toBe('readOrder')
@@ -244,8 +251,8 @@ test.concurrent('an endpoint names the handler the route states, and its registr
 test.concurrent('JavaScript client calls report the method and the path parts the source proves', async () => {
   const { temporary, scan } = await scanFixture()
   try {
-    const requests = scan
-      .httpRequests!.map(request => [
+    const requests = requireValue(scan.httpRequests)
+      .map(request => [
         request.method ?? '-',
         request.configured === true ? `configured ${requestPath(request.path)}` : requestPath(request.path),
         fileOf(scan, request.operation),

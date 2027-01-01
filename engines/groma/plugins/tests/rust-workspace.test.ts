@@ -6,6 +6,7 @@ import rustPackage from '../../plugins/scanners/rust/package.json'
 import rust, { readRustCodeStructure, scanRustSource } from '../../plugins/scanners/rust/src/index.ts'
 import { execute, readRustProject, rustProjects } from '../../plugins/scanners/rust/src/project.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const { include, exclude } = rustPackage.groma.scanner
 /** The files Groma hands the Rust scanner in this repository, under the package's default lists. */
@@ -79,7 +80,7 @@ test.concurrent('a workspace root that is also a package is a project', async ()
 test.concurrent('selecting a workspace member keeps its inherited edition and local dependency', async () => {
   await fixture(async root => {
     const input = await readRustProject(root, { manifest: 'app/Cargo.toml' }, await rustFiles(root))
-    const app = input.crates.find(crate => crate.display_name === 'app')!
+    const app = requireValue(input.crates.find(crate => crate.display_name === 'app'))
     expect(app.edition).toBe('2024')
     expect(app.deps.map(dependency => input.crates[dependency.crate].display_name)).toContain('service')
   })
@@ -127,7 +128,7 @@ nativeTest(
   'Rust reads shared path modules and resolves calls across inherited workspace members',
   async () => {
     await fixture(async root => {
-      const observation = (await rust.scan(root, {}, await rustFiles(root)))!
+      const observation = requireValue(await rust.scan(root, {}, await rustFiles(root)))
       expect(observation.files).toHaveLength(4)
       expect(await rust.listSourceFiles(root, {}, await candidates(root))).toEqual(
         observation.files.map(file => file.file).sort(),
@@ -138,8 +139,8 @@ nativeTest(
           item => item.code === 'rust-unsupported-compilation-contexts' && item.file === 'shared.rs',
         ),
       ).toBe(true)
-      const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))
-      const calls = observation.invocations!.map(call => ({
+      const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation]))
+      const calls = requireValue(observation.invocations).map(call => ({
         caller: operations.get(call.source)?.name,
         targets: call.targets.map(target => operations.get(target)?.file),
         unresolved: call.unresolved,
@@ -177,7 +178,11 @@ nativeTest(
         include,
         exclude: ['*_generated.rs', ...exclude, '!service/src/routes_generated.rs'],
       })
-      expect((await rust.scan(root, {}, selected))!.files.map(file => file.file).sort()).toEqual([
+      expect(
+        requireValue(await rust.scan(root, {}, selected))
+          .files.map(file => file.file)
+          .sort(),
+      ).toEqual([
         'app/src/lib.rs',
         'service/src/lib.rs',
         'service/src/routes_generated.rs',
@@ -203,7 +208,7 @@ nativeTest(
       )
       await writeFile(path.join(root, 'service/src/lib.rs'), 'pub fn run() {}\n#[cfg(feature = "extra")] mod extra;\n')
       await writeFile(path.join(root, 'service/src/extra.rs'), 'pub fn enabled() {}\n')
-      const observation = (await rust.scan(root, {}, await rustFiles(root)))!
+      const observation = requireValue(await rust.scan(root, {}, await rustFiles(root)))
       expect(observation.files.map(file => file.file)).toContain('service/src/extra.rs')
     })
   },

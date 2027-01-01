@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../../shared/require-value.ts'
 import {
   BASELINE,
   CAPITAL_MIDDLE,
@@ -39,7 +40,7 @@ export function surfaceLabelLayout(
   view: ProjectionView,
   icon = false,
 ) {
-  const step = TITLE_STEPS[surfaceLabelStep(zoom)]!
+  const step = itemAt(TITLE_STEPS, surfaceLabelStep(zoom))
   const length = (x: number, y: number) => {
     const axis = project(x / PLANE, y / PLANE, 0, view)
     // Match the rounded axes actually used by planeMatrix.
@@ -124,7 +125,7 @@ export function surfaceLabel(
         'letter-spacing': `${spacing}em`,
       },
       'text',
-      text.lines[0]!,
+      text.lines[0],
     ),
   ])
 }

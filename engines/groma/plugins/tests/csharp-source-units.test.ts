@@ -8,6 +8,7 @@ import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/
 import { editArchitecture } from '../../src/features/authoring/edit.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { approveLiveScan } from './scan-review.ts'
 
 const artifact = process.env.GROMA_TEST_CSHARP_PACKAGE
@@ -32,10 +33,10 @@ describe.skipIf(!artifact)('packaged C# partial classes', () => {
 
   // Capture the worker's evidence once. Each scenario reconciles it into its own clean checkout.
   beforeAll(async () => {
-    scanner = (await import(path.join(artifact!, 'dist/index.js'))).default
+    scanner = (await import(path.join(requireValue(artifact), 'dist/index.js'))).default
     await withProject(async root => {
       const inputs = await scannerFiles(root, manifest.groma.scanner)
-      initialScan = (await scanner.scan(root, {}, inputs))!
+      initialScan = requireValue(await scanner.scan(root, {}, inputs))
     })
   }, 20000)
 
@@ -58,7 +59,9 @@ describe.skipIf(!artifact)('packaged C# partial classes', () => {
         await curate(root)
         const inputs = await scannerFiles(root, manifest.groma.scanner)
         const curated = await loadAnnotatedArchitecture(root)
-        expect((await reconcileScanObservations(root, [(await scanner.scan(root, {}, inputs))!])).created).toBe(0)
+        expect(
+          (await reconcileScanObservations(root, [requireValue(await scanner.scan(root, {}, inputs))])).created,
+        ).toBe(0)
         expect(await loadAnnotatedArchitecture(root)).toEqual(curated)
       }),
     20000,
@@ -77,7 +80,7 @@ describe.skipIf(!artifact)('packaged C# partial classes', () => {
           },
         })
         try {
-          await session.change({ action: 'add', source: artifact! })
+          await session.change({ action: 'add', source: requireValue(artifact) })
           expect(session.state.plugins.find(scanner => scanner.id === 'csharp')?.status).toBe('ready')
           expect(await loadAnnotatedArchitecture(root)).toEqual(curated)
           const changed = Promise.withResolvers<void>()

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createScanObservation, type ScanDiagnostic, type ScannerPlugin } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { sourceOutline } from '../../observations.ts'
 import { ashMounts, ashRoutingWrappers, readAsh } from './ash/index.ts'
 import { compiledSources, type MixProject, mixProject, projectEntries, projectRoots } from './mix.ts'
@@ -117,7 +118,7 @@ export default {
       roots: projectRoots(projects, root),
       files: parsed.map(source => ({
         file: source.file,
-        roots: sources.get(source.file)!.map(project => project.file),
+        roots: requireValue(sources.get(source.file)).map(project => project.file),
         symbols: source.symbols,
       })),
       entryPoints: projectEntries(projects, sources, root, module => moduleNamed(module)?.file),

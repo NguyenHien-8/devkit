@@ -1,5 +1,6 @@
 import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
 import { isArchitectureId } from '../../shared/naming.ts'
+import { itemAt } from '../../shared/require-value.ts'
 import { ArchitectureModelError, tagsOf } from '../model/architecture-model.ts'
 import type {
   ArchitectureDocument,
@@ -63,9 +64,9 @@ function stepRows(document: ArchitectureDocument): MarkdownElement[] {
 function endpoint(document: ArchitectureDocument, cell: MarkdownNode | undefined, model: FlowResolutionModel): string {
   const links = collectNodes(cell, 'a')
   if (links.length !== 1) invalid(document, 'each step endpoint requires exactly one Markdown link')
-  const filename = relationshipTargetFilename(document.sourceFilename, links[0]![1].href)
+  const filename = relationshipTargetFilename(document.sourceFilename, itemAt(links, 0)[1].href)
   const element = model.elements.find(candidate => candidate.sourceFilename === filename)
-  if (!element) invalid(document, `step endpoint does not resolve to an element: ${String(links[0]![1].href)}`)
+  if (!element) invalid(document, `step endpoint does not resolve to an element: ${String(itemAt(links, 0)[1].href)}`)
   return element.id
 }
 

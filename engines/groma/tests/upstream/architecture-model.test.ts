@@ -1,9 +1,9 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
-
 import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { elementDocument, repositoryRoot, withRelationships } from './architecture-model-helpers.ts'
 
 const validateRoot = path.join(repositoryRoot, 'test', 'fixtures', 'validate')
@@ -66,8 +66,8 @@ test.concurrent('reads OKF tags from the top-level list and leaves an untagged e
 
   const elements = buildArchitectureModel([tagged, untagged]).elements
 
-  assert.deepEqual(elements.find(element => element.id === 'orders')!.tags, ['payments', 'legacy'])
-  assert.equal('tags' in elements.find(element => element.id === 'buyer')!, false)
+  assert.deepEqual(requireValue(elements.find(element => element.id === 'orders')).tags, ['payments', 'legacy'])
+  assert.equal('tags' in requireValue(elements.find(element => element.id === 'buyer')), false)
 })
 
 test.concurrent('reads OKF fields that are empty, absent or a single value', () => {
@@ -81,7 +81,7 @@ test.concurrent('reads OKF fields that are empty, absent or a single value', () 
     actor('no-status', { status: null }),
   ]).elements
 
-  const read = (id: string) => elements.find(element => element.id === id)!
+  const read = (id: string) => requireValue(elements.find(element => element.id === id))
   assert.deepEqual(read('one-tag').tags, ['late, unpaid'])
   assert.equal('tags' in read('empty-fields'), false)
   // OKF reads a missing status as stable, so an actor without one exists like any other.

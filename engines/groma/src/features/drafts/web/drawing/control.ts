@@ -1,4 +1,5 @@
 import { givesId } from '../../../../shared/naming.ts'
+import { requireValue } from '../../../../shared/require-value.ts'
 import type {
   AnnotatedArchitectureModel,
   AnnotatedRelationship,
@@ -77,7 +78,7 @@ export function createDrawing(page: DrawingPage) {
   let opener: HTMLElement | null = null
   const nameTag = createNameTag(page.host)
   const pane = createDrawingPane(page.detailsHost, { take, rename })
-  const bar = createDrawBar(page.host.parentElement!, {
+  const bar = createDrawBar(requireValue(page.host.parentElement), {
     choose: tool => open?.gestures.choose(tool),
     undo: () => goTo(session => session.undo()),
     redo: () => goTo(session => session.redo()),
@@ -130,7 +131,7 @@ export function createDrawing(page: DrawingPage) {
   }
 
   async function save(): Promise<void> {
-    const { now, opened } = open!.session
+    const { now, opened } = requireValue(open).session
     const id = await page.store({ draft: now.draft, ...(opened === undefined ? {} : { opened }) })
     // The stored map looks exactly like the drawing, but its new parts have other ids. Nothing on it moves.
     page.motion.jump(page.stored().sheet)
@@ -138,7 +139,7 @@ export function createDrawing(page: DrawingPage) {
   }
 
   function paintBar(): void {
-    const { session, gestures } = open!
+    const { session, gestures } = requireValue(open)
     const { draft } = session.now
     // A new draft asks for something. One that was opened can also lose its last part.
     const canBeStored = session.opened !== undefined || draft.parts.length + draft.connections.length > 0
@@ -153,13 +154,13 @@ export function createDrawing(page: DrawingPage) {
 
   /** What is selected while nothing on the map is: the draft itself, once there is something of it. */
   function resting(): Selection {
-    const { draft, world } = open!.session.now
+    const { draft, world } = requireValue(open).session.now
     return page.isPhone() || draftWithId(draft.id, world) === undefined ? noSelection : { kind: 'draft', id: draft.id }
   }
 
   /** Shows the drawing as it is now. */
   function show(selection: Selection): void {
-    const { world, sheet } = open!.session.now
+    const { world, sheet } = requireValue(open).session.now
     const stored = page.stored()
     const kept = retainLiveSelection(selection, world, sheet.zones, stored.work.items)
     page.show({ ...stored, world, sheet }, kept.kind === 'none' ? resting() : kept)
@@ -169,7 +170,7 @@ export function createDrawing(page: DrawingPage) {
   /** The selection on another version of the map. The id of a connection is its position, so its ends find it again. */
   function followed(before: AnnotatedArchitectureModel): Selection {
     const selection = page.selection()
-    const { relationships } = open!.session.now.world
+    const { relationships } = requireValue(open).session.now.world
     if (selection.kind !== 'architecture') return selection
     const ids = selection.ids.flatMap(id => {
       const connection = before.relationships.find(relationship => relationship.id === id)
@@ -214,14 +215,14 @@ export function createDrawing(page: DrawingPage) {
 
   /** Where the anchor of a part will be once the map has settled. */
   function settledAnchor(id: string): Point {
-    const anchor = page.map.anchorOf(id)!
-    const way = difference(rectOf(open!.session.now.sheet, id), rectOf(page.motion.sheet, id))
+    const anchor = requireValue(page.map.anchorOf(id))
+    const way = difference(rectOf(requireValue(open).session.now.sheet, id), rectOf(page.motion.sheet, id))
     const { x, y } = project(way.gx, way.gy, 0, page.motion.pose)
     return { x: anchor.x + x, y: anchor.y + y }
   }
 
   function putDown({ part, isNew }: Hand, { step, arrival, pieces }: Landing): void {
-    open!.session.take(step, arrival)
+    requireValue(open).session.take(step, arrival)
     // The part moves on from where the person let go of it.
     page.motion.jump(withPieces(page.motion.sheet, pieces))
     show(page.isPhone() ? noSelection : selectOne(part.id))
@@ -235,13 +236,14 @@ export function createDrawing(page: DrawingPage) {
   }
 
   function connectionOnMap(ends: Ends): AnnotatedRelationship | undefined {
-    return open!.session.now.world.relationships.find(isBetween(ends))
+    return requireValue(open).session.now.world.relationships.find(isBetween(ends))
   }
 
   function connect(ends: Ends, at: Point): void {
     const known = connectionOnMap(ends)
-    if (known === undefined) open!.session.take(draft => withConnection(draft, ends, { description: 'Uses' }))
-    show(page.isPhone() ? noSelection : selectOne(connectionOnMap(ends)!.id))
+    if (known === undefined)
+      requireValue(open).session.take(draft => withConnection(draft, ends, { description: 'Uses' }))
+    show(page.isPhone() ? noSelection : selectOne(requireValue(connectionOnMap(ends)).id))
     if (known !== undefined) return
     const point = fromPane(at, page.camera.current)
     ask(
@@ -254,7 +256,7 @@ export function createDrawing(page: DrawingPage) {
 
   /** Takes away what is selected, as far as this draft plans it. */
   function removeSelected(): void {
-    const { draft, world } = open!.session.now
+    const { draft, world } = requireValue(open).session.now
     const ids = selectedArchitecture(page.selection())
     const parts = ids.filter(id => plannedPart(draft, id) !== undefined)
     const connections = world.relationships.filter(
@@ -266,7 +268,7 @@ export function createDrawing(page: DrawingPage) {
 
   /** Lets go step by step. Answers false when there is nothing left to let go of. */
   function letGo(target: EventTarget | null): boolean {
-    const { gestures } = open!
+    const { gestures } = requireValue(open)
     if (nameTag.isOpen) nameTag.close()
     else if (gestures.isBusy && !isTextField(target)) gestures.choose('select')
     else return false
@@ -279,7 +281,7 @@ export function createDrawing(page: DrawingPage) {
     if (action === 'undo') goTo(session => session.undo())
     else if (action === 'redo') goTo(session => session.redo())
     else if (action === 'remove') removeSelected()
-    else open!.gestures.choose(action)
+    else requireValue(open).gestures.choose(action)
     return true
   }
 

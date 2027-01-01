@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { pasteBoundary, pasteChains } from '../../token-paste.ts'
 import { cppTree, field, functionName, nameParts, type Syntax, typeKinds } from './syntax.ts'
 
@@ -41,7 +42,7 @@ function selectedDefinitions(roots: readonly Syntax[]) {
   const parameters = new Map<string, Set<string>[]>()
   for (const root of roots) {
     for (const node of root.descendantsOfType(['preproc_def', 'preproc_function_def'])) {
-      const name = field(node, 'name')!.text
+      const name = requireValue(field(node, 'name')).text
       if (node.type === 'preproc_function_def') functions.add(name)
       const variants = parameters.get(name) ?? []
       variants.push(new Set((field(node, 'parameters')?.namedChildren ?? []).map(parameter => parameter.text)))
@@ -58,11 +59,11 @@ async function macroEffects(definitions: ReadonlyMap<string, readonly string[]>)
   const effects = new Map<string, MacroEffect>()
   const resolving = new Set<string>()
   async function effect(name: string): Promise<MacroEffect> {
-    if (effects.has(name)) return effects.get(name)!
+    if (effects.has(name)) return requireValue(effects.get(name))
     if (resolving.has(name) || !definitions.has(name)) return 'unknown'
     resolving.add(name)
     const variants = new Set<MacroEffect>()
-    for (const value of definitions.get(name)!) variants.add(await replacementEffect(value, effect))
+    for (const value of requireValue(definitions.get(name))) variants.add(await replacementEffect(value, effect))
     resolving.delete(name)
     const result = variants.size === 1 ? [...variants][0] : 'unknown'
     effects.set(name, result)
@@ -91,7 +92,7 @@ export async function cppMacros(roots: readonly Syntax[]): Promise<CppMacros> {
     const references: string[] = []
     let knownPastes = true
     for (const [index, value] of values.entries()) {
-      const formals = parameters.get(name)![index]
+      const formals = requireValue(parameters.get(name))[index]
       references.push(
         ...(await replacementNames(value)).filter(reference => definitions.has(reference) && !formals.has(reference)),
       )
@@ -109,7 +110,9 @@ export async function cppMacros(roots: readonly Syntax[]): Promise<CppMacros> {
   }
   removeOpaqueDependencies(balancedNames, dependencies)
   const provenEscapes = new Map(
-    [...escapes].filter(([name]) => dependencies.get(name)!.every(dependency => balancedNames.has(dependency))),
+    [...escapes].filter(([name]) =>
+      requireValue(dependencies.get(name)).every(dependency => balancedNames.has(dependency)),
+    ),
   )
   const provenCallers = new Set([...sameCallers].filter(name => balancedNames.has(name)))
   return {
@@ -128,7 +131,7 @@ function removeOpaqueDependencies(names: Set<string>, dependencies: ReadonlyMap<
   function contained(name: string, seen: Set<string>): boolean {
     if (seen.has(name) || !names.has(name)) return false
     const next = new Set([...seen, name])
-    return dependencies.get(name)!.every(dependency => contained(dependency, next))
+    return requireValue(dependencies.get(name)).every(dependency => contained(dependency, next))
   }
   for (const name of names) if (!contained(name, new Set())) names.delete(name)
 }
@@ -352,7 +355,7 @@ function boundary(values: readonly string[]): MacroBoundary | undefined {
   const nonempty = values.filter(value => value.trim())
   const shapes = nonempty.map(literalBoundary)
   if (!shapes.length || shapes.some(shape => !shape)) return undefined
-  const first = shapes[0]!
+  const first = requireValue(shapes[0])
   if (!shapes.every(shape => JSON.stringify(shape) === JSON.stringify(first))) return undefined
   if (nonempty.length === values.length) return first
   if (first.kind === 'export' || (first.kind === 'close' && first.count === 1)) return { ...first, optional: true }

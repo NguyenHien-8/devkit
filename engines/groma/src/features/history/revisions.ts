@@ -6,6 +6,7 @@ import path from 'node:path'
 import { externalAggregate, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
 import { gromaDirectories, singleDirectory } from '../../infrastructure/architecture-location.ts'
 import { gitEnvironment } from '../../infrastructure/git-environment.ts'
+import { itemAt, requireValue } from '../../shared/require-value.ts'
 import { directoryIdentity, inProjectSnapshot, type ProjectTree } from '../workspaces/project-discovery.ts'
 import { superprojectTreeIfConfigured } from '../workspaces/supergraph.ts'
 
@@ -66,8 +67,8 @@ export async function findGitCommitBySubject(
   const output = await runGit(['log', '--format=%H%x00%s%x00'], repositoryRoot, isolateGitEnv)
   const fields = output.split('\0')
   for (let index = 0; index + 1 < fields.length; index += 2) {
-    const title = fields[index + 1]!
-    if (title === subject || title.replace(/ \(#\d+\)$/, '') === subject) return fields[index]!.trimStart()
+    const title = itemAt(fields, index + 1)
+    if (title === subject || title.replace(/ \(#\d+\)$/, '') === subject) return itemAt(fields, index).trimStart()
   }
   return undefined
 }
@@ -99,7 +100,7 @@ export async function changedGitFiles(root: string, from: string, to?: string): 
   const changes: GitFileChanges = new Map()
   const fields = tracked.split('\0')
   for (let i = 0; i + 1 < fields.length; i += 2) {
-    changes.set(fields[i + 1]!, fields[i] === 'A' ? 'added' : fields[i] === 'D' ? 'removed' : 'modified')
+    changes.set(itemAt(fields, i + 1), fields[i] === 'A' ? 'added' : fields[i] === 'D' ? 'removed' : 'modified')
   }
   for (const file of untracked.split('\0').filter(Boolean)) changes.set(file, 'added')
   return changes
@@ -170,7 +171,7 @@ export async function readGitRevision(
     repositoryRoot,
     isolateGitEnv,
   )
-  return parseRevisions(output)[0]!
+  return itemAt(parseRevisions(output), 0)
 }
 
 async function readRevisionLog(repositoryRoot: string, paths: string[], isolate = false): Promise<GitRevision[]> {
@@ -187,18 +188,19 @@ function parseRevisions(output: string): GitRevision[] {
   const fields = output.split('\0')
   const revisions: GitRevision[] = []
   for (let index = 0; index + 5 < fields.length; index += 6) {
-    const id = fields[index]!.trimStart()
+    const id = itemAt(fields, index).trimStart()
     if (id === '') continue
-    const tags = fields[index + 5]!.split('\x1f')
+    const tags = itemAt(fields, index + 5)
+      .split('\x1f')
       .filter(ref => ref.startsWith(TAG_PREFIX))
       .map(ref => ref.slice(TAG_PREFIX.length))
       .sort()
     revisions.push({
       id,
-      shortId: fields[index + 1]!,
-      date: fields[index + 2]!,
-      subject: fields[index + 3]!,
-      body: fields[index + 4]!.trim(),
+      shortId: itemAt(fields, index + 1),
+      date: itemAt(fields, index + 2),
+      subject: itemAt(fields, index + 3),
+      body: itemAt(fields, index + 4).trim(),
       ...(tags[0] === undefined ? {} : { tag: tags[0] }),
     })
   }
@@ -281,8 +283,8 @@ async function listGitTreeEntries(
     const tab = entry.indexOf('\t')
     const [, type, objectId, size] = entry.slice(0, tab).split(/ +/)
     const entryPath = entry.slice(tab + 1)
-    if (type === 'blob') blobs.push({ path: entryPath, objectId: objectId!, size: Number(size) })
-    else if (type === 'commit') gitlinks.push({ path: entryPath, commitId: objectId! })
+    if (type === 'blob') blobs.push({ path: entryPath, objectId: requireValue(objectId), size: Number(size) })
+    else if (type === 'commit') gitlinks.push({ path: entryPath, commitId: requireValue(objectId) })
   }
   return { blobs, gitlinks }
 }
@@ -322,7 +324,7 @@ async function resolveSubmoduleGitTarget(
 async function* splitByLength(stream: AsyncIterable<Uint8Array>, lengths: number[]): AsyncGenerator<Buffer> {
   if (lengths.length === 0) return
   let index = 0
-  let block = Buffer.alloc(lengths[index]!)
+  let block = Buffer.alloc(itemAt(lengths, index))
   let filled = 0
   for await (const chunk of stream) {
     let offset = 0
@@ -335,7 +337,7 @@ async function* splitByLength(stream: AsyncIterable<Uint8Array>, lengths: number
         yield block
         index += 1
         if (index === lengths.length) return
-        block = Buffer.alloc(lengths[index]!)
+        block = Buffer.alloc(itemAt(lengths, index))
         filled = 0
       }
     }
@@ -402,7 +404,7 @@ async function readBlobs(
   try {
     let written = 0
     for await (const answer of splitByLength(child.stdout, answerLengths)) {
-      const file = files[written]!
+      const file = itemAt(files, written)
       const expected = header(file)
       if (answer.toString('latin1', 0, expected.length) !== expected) {
         throw new Error(`Git has no content for ${file.path}`)

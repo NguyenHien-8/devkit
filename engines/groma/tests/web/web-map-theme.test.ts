@@ -11,6 +11,7 @@ import {
 } from '../../src/features/visualization/web/atoms/theme.ts'
 import { savedTheme } from '../../src/features/visualization/web/chrome/theme-control.ts'
 import { readView, writeView } from '../../src/features/visualization/web/url.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const themes = [...bundledThemes, ...devkitThemes, { ...nativeDark, id: 'midnight' }]
 
@@ -41,7 +42,7 @@ test('new pages and the embedded shell use the same native dark palette, includi
   expect(paint('/', undefined, true)).toBe('dark')
   expect(coverTheme(undefined, themes).id).toBe('dark')
   expect(coverTheme(new URL('https://example.test/architecture/auto/'), themes).id).toBe('light')
-  expect(devkitThemes.find(theme => theme.id === 'devkit-dark')!.palette).toBe(nativeDark.palette)
+  expect(requireValue(devkitThemes.find(theme => theme.id === 'devkit-dark')).palette).toBe(nativeDark.palette)
   expect(themeCss(themes)).toContain('--paper: #111315')
 })
 

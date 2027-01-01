@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { FileDiff } from '../../shared/source/diff-lines.ts'
 import { chromeButton } from '../atoms/button.ts'
 import { highlightedLine } from './highlight.ts'
@@ -72,8 +73,8 @@ export function paintFileDiff(
   identity?: HTMLElement,
 ): void {
   host.classList.add('file-open', 'diff-open')
-  host.querySelector('h1')!.textContent = file.file
-  const toolbar = host.querySelector<HTMLElement>('.tabs')!
+  requireValue(host.querySelector('h1')).textContent = file.file
+  const toolbar = requireValue(host.querySelector<HTMLElement>('.tabs'))
   toolbar.hidden = false
   toolbar.classList.remove('controls')
   toolbar.classList.add('file-toolbar', 'diff-toolbar')
@@ -86,7 +87,7 @@ export function paintFileDiff(
   facts.className = 'file-facts'
   facts.textContent = `+${file.additions} −${file.deletions}`
   toolbar.replaceChildren(back, context, facts)
-  const body = host.querySelector<HTMLElement>('.body')!
+  const body = requireValue(host.querySelector<HTMLElement>('.body'))
   const content = document.createElement('div')
   content.className = 'diff-code'
   if (identity !== undefined) content.append(identity)
@@ -107,8 +108,8 @@ export function paintFileDiff(
 
 export function leaveFileDiff(host: HTMLElement): void {
   host.classList.remove('file-open', 'diff-open')
-  host.querySelector('.tabs')!.classList.remove('file-toolbar', 'diff-toolbar')
-  host.querySelector('.tabs')!.classList.add('controls')
+  requireValue(host.querySelector('.tabs')).classList.remove('file-toolbar', 'diff-toolbar')
+  requireValue(host.querySelector('.tabs')).classList.add('controls')
 }
 
 export const fileDiffCss = `

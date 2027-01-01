@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../../shared/require-value.ts'
 import type { Bounds, Point } from '../../../../model/types.ts'
 import { SearchQueue } from '../../../layout/route/queue.ts'
 import { holds } from '../bounds.ts'
@@ -100,7 +101,7 @@ export class WayFinder {
     let total = Number.POSITIVE_INFINITY
     while (search.queue.size > 0) {
       const step = search.queue.pop()
-      const [cost, point] = [this.costs[step]!, this.obstacles.pointAt(step >> 2)]
+      const [cost, point] = [itemAt(this.costs, step), this.obstacles.pointAt(step >> 2)]
       if (cost + straightTo(wire.target, point) >= total) break
       const ending = cost + (ends.get(step) ?? Number.POSITIVE_INFINITY)
       if (ending < total) [total, last] = [ending, step]
@@ -133,7 +134,7 @@ export class WayFinder {
         search,
         next,
         direction,
-        this.costs[step]! + turn + this.enter(this.obstacles.cellAt(next), direction, search.wire),
+        itemAt(this.costs, step) + turn + this.enter(this.obstacles.cellAt(next), direction, search.wire),
         step,
       )
     }
@@ -142,7 +143,7 @@ export class WayFinder {
   /** Notes the way to a cell when it is the cheapest one so far. */
   private reach({ wire, queue }: Search, point: Point, direction: number, cost: number, before: number): void {
     const step = this.obstacles.cellAt(point) * 4 + direction
-    const known = this.written[step] === this.searches ? this.costs[step]! : Number.POSITIVE_INFINITY
+    const known = this.written[step] === this.searches ? itemAt(this.costs, step) : Number.POSITIVE_INFINITY
     if (cost >= known) return
     this.costs[step] = cost
     this.previous[step] = before
@@ -200,10 +201,12 @@ export class WayFinder {
   /** Every cell on the way to the last step of a search. */
   private wayTo(last: number, { target }: Wire): Way {
     const steps: number[] = []
-    for (let step = last; step !== -1; step = this.previous[step]!) steps.unshift(step)
+    for (let step = last; step !== -1; step = itemAt(this.previous, step)) steps.unshift(step)
     const cells = steps.map(step => this.obstacles.pointAt(step >> 2))
-    const arrives = DIRECTIONS.map(way => stepFrom(cells.at(-1)!, way)).find(cell => holds(target.bounds, cell))!
-    return { cells, leaves: stepFrom(cells[0]!, opposite(steps[0]! & 3)), arrives }
+    const arrives = requireValue(
+      DIRECTIONS.map(way => stepFrom(requireValue(cells.at(-1)), way)).find(cell => holds(target.bounds, cell)),
+    )
+    return { cells, leaves: stepFrom(itemAt(cells, 0), opposite(itemAt(steps, 0) & 3)), arrives }
   }
 }
 

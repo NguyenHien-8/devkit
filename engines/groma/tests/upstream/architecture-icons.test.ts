@@ -23,6 +23,7 @@ import type { SvgNode } from '../../src/features/visualization/web/iso/painting/
 import { surfaceLabelLayout } from '../../src/features/visualization/web/iso/painting/text.ts'
 import { DEFAULT_PROJECTION, projectScene } from '../../src/features/visualization/web/iso/projection/project.ts'
 import type { IconName } from '../../src/shared/icons.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { sheetScene } from '../../tests/support/helpers.ts'
 
 function element(
@@ -77,7 +78,7 @@ test.concurrent('a roof name starts after its icon slot, and the building grows 
   expect(iconOf(building)).toBeDefined()
   expect(iconOf(buildingsSvg(projectScene(sheetScene(world())))[0])).toBeUndefined()
 
-  const name = childrenOf(childrenOf(building).find(child => child.attributes.class === 'label')!)[0]
+  const name = childrenOf(requireValue(childrenOf(building).find(child => child.attributes.class === 'label')))[0]
   const slot = roofIconSlot(['orders'], COMPONENT_FONT, false)
   expect(Number(name.attributes.x)).toBeGreaterThanOrEqual(slot.x + slot.side)
   expect(scene.buildings[0].building.rect.w).toBeGreaterThan(plain.rect.w)
@@ -92,7 +93,9 @@ test.concurrent('on a round roof the icon lies above the name, centred over it',
   const actor = scene.buildings.findIndex(({ building }) => building.kind === 'actor')
   const { building } = scene.buildings[actor]
   const font = buildingFont(building)
-  const name = childrenOf(childrenOf(buildingsSvg(scene)[actor]).find(child => child.attributes.class === 'label')!)[0]
+  const name = childrenOf(
+    requireValue(childrenOf(buildingsSvg(scene)[actor]).find(child => child.attributes.class === 'label')),
+  )[0]
   const slot = roofIconSlot(building.lines, font, iconAbove(building.shape))
 
   // The top of the name's line, BASELINE font sizes above its baseline, is below the icon's box.

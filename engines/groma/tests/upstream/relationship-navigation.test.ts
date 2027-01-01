@@ -1,6 +1,5 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-
 import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
 import {
   clickTreeRow,
@@ -10,6 +9,7 @@ import {
   type ViewerState,
 } from '../../src/features/visualization/tui/navigation.ts'
 import { litOf } from '../../src/features/visualization/tui/navigation-lit.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box, relationshipPairsFixtureRoot, SCREEN, terminalModel, uses, worldOf } from '../../tests/support/helpers.ts'
 
 const CELL = { x: 0, y: 0, width: 1, height: 1 }
@@ -27,7 +27,7 @@ function linkedWorld(): TerminalViewModel {
 
 /** The lit relationships, by their two ends. */
 function litEnds(model: TerminalViewModel, state: ViewerState): string[] {
-  const ids = litOf(model, state)!.relationshipIds
+  const ids = requireValue(litOf(model, state)).relationshipIds
   return model.relationships
     .filter(({ id }) => ids.has(id))
     .map(({ source, target }) => `${source}>${target}`.replaceAll('observed:', ''))
@@ -64,9 +64,9 @@ test.concurrent('a combined relationship pair is one details command and lights 
 
 test.concurrent('a lit pair stays the same pair when the map zooms out to its system, and the details open on it', async () => {
   const model = await terminalModel(relationshipPairsFixtureRoot)
-  const talksToSessions = model.relationships.find(
-    ({ source, target }) => source === 'talks' && target === 'sessions',
-  )!.id
+  const talksToSessions = requireValue(
+    model.relationships.find(({ source, target }) => source === 'talks' && target === 'sessions'),
+  ).id
   let state: ViewerState = {
     ...initialState(model, SCREEN),
     zoom: 'components',

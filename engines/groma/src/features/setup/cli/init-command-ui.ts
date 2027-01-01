@@ -212,7 +212,7 @@ export function createClackInitUi(): InitCommandUi {
       selected<string[]>(
         await multiselect({
           message: 'Install selected scanner packages',
-          options: candidates.map(item => ({ value: item.id, label: item.installSource! })),
+          options: candidates.map(item => ({ value: item.id, label: item.installSource })),
           initialValues: candidates.map(item => item.id),
           required: false,
         }),

@@ -15,6 +15,7 @@ import { addScanner } from '../../src/features/scanning/runtime/modules/inventor
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { scanRepository } from '../../src/features/scanning/scanner.ts'
 import { renderPlainRecord } from '../../src/features/visualization/cli/plain-world.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { assignOwners } from './scan-review.ts'
 
 /** The files Groma hands the TypeScript scanner with its package defaults. */
@@ -63,8 +64,8 @@ export function run(actions) {
 }
 `,
     )
-    const observation = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    const reversed = { ...observation, invocations: [...observation.invocations!].reverse() }
+    const observation = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
+    const reversed = { ...observation, invocations: [...requireValue(observation.invocations)].reverse() }
     const owners = new Map(observation.files.map(file => [file.file, file.file]))
     const rows = inferRelationships([observation, reversed], owners)
     expect(rows).toHaveLength(1)
@@ -86,12 +87,12 @@ export function run(actions) {
 test.concurrent('operation resolution follows aliases but preserves executable wrappers and concrete callback bindings', async () => {
   const root = await repository()
   try {
-    const observation = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))
-    const resolved = observation.invocations!.map(invocation => ({
+    const observation = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
+    const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation]))
+    const resolved = requireValue(observation.invocations).map(invocation => ({
       ...invocation,
-      source: operations.get(invocation.source)!.file,
-      targets: invocation.targets.map(id => operations.get(id)!.file),
+      source: requireValue(operations.get(invocation.source)).file,
+      targets: invocation.targets.map(id => requireValue(operations.get(id)).file),
     }))
     expect(resolved).toContainEqual(
       expect.objectContaining({ source: 'src/caller.ts', targets: ['src/provider.ts'], unresolved: false }),
@@ -117,13 +118,13 @@ test.concurrent('operation resolution follows aliases but preserves executable w
     expect(inferRelationships([observation], owners).map(row => [row.source, row.target])).toEqual([
       [ends.source, ends.target],
     ])
-    owners.set(ends.target, owners.get(ends.source)!)
+    owners.set(ends.target, requireValue(owners.get(ends.source)))
     expect(inferRelationships([observation], owners)).toEqual([])
     await writeFile(path.join(root, 'src/api.ts'), "export { wrap as send } from './wrapper.ts'\n")
-    const wrapped = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    const wrappedFiles = new Map(wrapped.operations!.map(operation => [operation.id, operation.file]))
-    const callerTargets = wrapped
-      .invocations!.filter(invocation => wrappedFiles.get(invocation.source) === 'src/caller.ts')
+    const wrapped = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
+    const wrappedFiles = new Map(requireValue(wrapped.operations).map(operation => [operation.id, operation.file]))
+    const callerTargets = requireValue(wrapped.invocations)
+      .filter(invocation => wrappedFiles.get(invocation.source) === 'src/caller.ts')
       .flatMap(invocation => invocation.targets.map(id => wrappedFiles.get(id)))
     expect(callerTargets).toContain('src/wrapper.ts')
     expect(callerTargets).not.toContain('src/provider.ts')
@@ -145,9 +146,11 @@ export function run(actions: { deliver(value: string): string }): string {
 }
 `,
     )
-    const observation = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    const operations = new Map(observation.operations!.map(operation => [operation.id, operation.file]))
-    const callback = observation.invocations!.find(invocation => invocation.member === 'deliver')!
+    const observation = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
+    const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation.file]))
+    const callback = requireValue(
+      requireValue(observation.invocations).find(invocation => invocation.member === 'deliver'),
+    )
     expect(callback.targets.map(id => operations.get(id))).toEqual(['src/provider.ts'])
     expect(callback.binding?.file).toBe('src/caller.ts')
   } finally {
@@ -168,8 +171,10 @@ declare const choose: boolean
 run({ deliver: choose ? send : unknown })
 `,
     )
-    const observation = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    const callback = observation.invocations!.find(invocation => invocation.member === 'deliver')!
+    const observation = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
+    const callback = requireValue(
+      requireValue(observation.invocations).find(invocation => invocation.member === 'deliver'),
+    )
     expect(callback.targets).toHaveLength(1)
     expect(callback.unresolved).toBeTrue()
     expect(inferRelationships([observation], new Map(observation.files.map(file => [file.file, file.file])))).toEqual(
@@ -200,9 +205,9 @@ forward5({ deliver: wrap })
 forward5({ deliver: unknown })
 `,
     )
-    const observation = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    const operations = new Map(observation.operations!.map(operation => [operation.id, operation.file]))
-    const callbacks = observation.invocations!.filter(invocation => invocation.member === 'deliver')
+    const observation = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
+    const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation.file]))
+    const callbacks = requireValue(observation.invocations).filter(invocation => invocation.member === 'deliver')
     expect(callbacks).toHaveLength(3)
     expect(callbacks.map(callback => callback.targets.map(id => operations.get(id)))).toEqual([
       ['src/provider.ts'],
@@ -268,7 +273,9 @@ for (const destination of ['stored', 'literal'] as const) {
       expect(connections).toEqual([expect.objectContaining({ source: ends.source, target: 'src/(tabs)/index.tsx' })])
       if (destination === 'literal') {
         const records = await loadArchitecture(root)
-        const document = records.documents.find(item => (item.frontmatter.groma as { id: string }).id === source.id)!
+        const document = requireValue(
+          records.documents.find(item => (item.frontmatter.groma as { id: string }).id === source.id),
+        )
         const filename = path.join(root, document.sourceFilename)
         const stored = await readFile(filename, 'utf8')
         await writeFile(filename, stored.replaceAll('%28', '(').replaceAll('%29', ')'))
@@ -296,7 +303,9 @@ test.concurrent('editing a derived interaction takes authorship and preserves it
     const message = { description: 'Sends success | failure', technology: 'Callback | event' }
     await editRelation(root, { ...ends, ...message })
     const records = await loadArchitecture(root)
-    const document = records.documents.find(item => (item.frontmatter.groma as { id: string }).id === source.id)!
+    const document = requireValue(
+      records.documents.find(item => (item.frontmatter.groma as { id: string }).id === source.id),
+    )
     expect(document.body).toContain(example)
     await scanRepository(root)
     const after = await loadAnnotatedArchitecture(root)
@@ -338,8 +347,10 @@ export function run(actions: { deliver(value: string): string }): string {
 }
 `,
     )
-    const observation = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    expect(observation.invocations!.find(invocation => invocation.member === 'deliver')?.unresolved).toBeTrue()
+    const observation = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
+    expect(
+      requireValue(observation.invocations).find(invocation => invocation.member === 'deliver')?.unresolved,
+    ).toBeTrue()
     expect(inferRelationships([observation], new Map(observation.files.map(file => [file.file, file.file])))).toEqual(
       [],
     )
@@ -361,8 +372,10 @@ actions.deliver = value => value
 run(actions)
 `,
     )
-    const observation = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    expect(observation.invocations!.find(invocation => invocation.member === 'deliver')?.unresolved).toBeTrue()
+    const observation = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
+    expect(
+      requireValue(observation.invocations).find(invocation => invocation.member === 'deliver')?.unresolved,
+    ).toBeTrue()
     expect(inferRelationships([observation], new Map(observation.files.map(file => [file.file, file.file])))).toEqual(
       [],
     )
@@ -384,8 +397,10 @@ declare const choose: boolean
 run({ deliver: choose ? send : wrap })
 `,
     )
-    const observation = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    const callback = observation.invocations!.find(invocation => invocation.member === 'deliver')!
+    const observation = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
+    const callback = requireValue(
+      requireValue(observation.invocations).find(invocation => invocation.member === 'deliver'),
+    )
     expect(callback.targets).toHaveLength(2)
     expect(callback.unresolved).toBeFalse()
     const owners = new Map(observation.files.map(file => [file.file, file.file]))
@@ -420,8 +435,12 @@ test.concurrent('authored relationships survive angle-bracket generics, :: lines
       ].join('\n'),
     })
     const records = await loadArchitecture(root)
-    const callerDoc = records.documents.find(doc => (doc.frontmatter.groma as { id: string }).id === caller.id)!
-    const wrapperDoc = records.documents.find(doc => (doc.frontmatter.groma as { id: string }).id === wrapper.id)!
+    const callerDoc = requireValue(
+      records.documents.find(doc => (doc.frontmatter.groma as { id: string }).id === caller.id),
+    )
+    const wrapperDoc = requireValue(
+      records.documents.find(doc => (doc.frontmatter.groma as { id: string }).id === wrapper.id),
+    )
     const callerDiskPath = path.join(root, callerDoc.sourceFilename)
     await writeFile(callerDiskPath, (await readFile(callerDiskPath, 'utf8')).replaceAll('\n', '\r\n'))
 
@@ -437,8 +456,8 @@ test.concurrent('authored relationships survive angle-bracket generics, :: lines
     const world = await loadAnnotatedArchitecture(root)
     const rel = world.relationships.find(item => item.source === caller.id && item.target === wrapper.id)
     expect(rel).toBeDefined()
-    expect(rel!.description).toBe('Forwards Task<Result> requests')
-    expect(rel!.technology).toBe('ICoreHandle<Req>')
+    expect(requireValue(rel).description).toBe('Forwards Task<Result> requests')
+    expect(requireValue(rel).technology).toBe('ICoreHandle<Req>')
 
     const plainView = await renderPlainRecord(root, caller.id, true, {
       skip: 0,
@@ -480,7 +499,9 @@ test.concurrent('Windows backslash file inputs normalize to POSIX paths and out-
       technology: 'IPC',
     })
     const afterAdd = await loadAnnotatedArchitecture(root)
-    const rel = afterAdd.relationships.find(item => item.source === caller.id && item.target === wrapper.id)!
+    const rel = requireValue(
+      afterAdd.relationships.find(item => item.source === caller.id && item.target === wrapper.id),
+    )
     expect(rel.connections).toEqual([
       expect.objectContaining({ source: 'src/caller.ts', target: 'src/wrapper.ts', authored: true }),
     ])
@@ -498,7 +519,9 @@ test.concurrent('Windows backslash file inputs normalize to POSIX paths and out-
     }
 
     const records = await loadArchitecture(root)
-    const callerDoc = records.documents.find(doc => (doc.frontmatter.groma as { id: string }).id === caller.id)!
+    const callerDoc = requireValue(
+      records.documents.find(doc => (doc.frontmatter.groma as { id: string }).id === caller.id),
+    )
     const callerDiskPath = path.join(root, callerDoc.sourceFilename)
     const cleanSource = await readFile(callerDiskPath, 'utf8')
 

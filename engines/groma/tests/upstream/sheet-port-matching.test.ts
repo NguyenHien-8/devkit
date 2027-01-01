@@ -1,6 +1,5 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-
 import {
   type Endpoint,
   type Point,
@@ -9,6 +8,7 @@ import {
 } from '../../src/features/visualization/layout/route/geometry.ts'
 import { routeAll } from '../../src/features/visualization/layout/route/route.ts'
 import { ROUTE_UNIT } from '../../src/features/visualization/layout/route/space.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 type BuildingSpec = readonly [key: string, gx: number, gy: number, w: number, d: number, roof: number]
 
@@ -77,10 +77,13 @@ test.concurrent('nudged busy-building endpoints stay attached to visible boundar
 
   assert.equal(routes.length, requests.length)
   for (const route of routes) {
-    const source = endpoints.get(route.source)!
-    const target = endpoints.get(route.target)!
+    const source = requireValue(endpoints.get(route.source))
+    const target = requireValue(endpoints.get(route.target))
     const start = { x: route.points[0].gx * ROUTE_UNIT, y: route.points[0].gy * ROUTE_UNIT }
-    const end = { x: route.points.at(-1)!.gx * ROUTE_UNIT, y: route.points.at(-1)!.gy * ROUTE_UNIT }
+    const end = {
+      x: requireValue(route.points.at(-1)).gx * ROUTE_UNIT,
+      y: requireValue(route.points.at(-1)).gy * ROUTE_UNIT,
+    }
     assert.equal(onVisibleBoundary(start, source), true, `${route.id} source`)
     assert.equal(onVisibleBoundary(end, target), true, `${route.id} target`)
   }

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { C4Kind } from '../../../model/types.ts'
 import { kindLabel } from '../../shared/atoms/kind.ts'
 import { connectionMark, kindMarks } from '../atoms/kind-marks.ts'
@@ -58,11 +59,14 @@ export function bindC4Filter(host: HTMLElement, initial: ReadonlySet<MapFilter>,
   let hidden = new Set(initial)
   function paint(): void {
     for (const { filter } of filters) {
-      host.querySelector(`[data-filter="${filter}"]`)!.setAttribute('aria-pressed', String(!hidden.has(filter)))
+      requireValue(host.querySelector(`[data-filter="${filter}"]`)).setAttribute(
+        'aria-pressed',
+        String(!hidden.has(filter)),
+      )
     }
   }
   for (const { filter } of filters) {
-    const button = host.querySelector<HTMLButtonElement>(`button[data-filter="${filter}"]`)!
+    const button = requireValue(host.querySelector<HTMLButtonElement>(`button[data-filter="${filter}"]`))
     button.addEventListener('click', () => {
       if (hidden.has(filter)) hidden.delete(filter)
       else hidden.add(filter)

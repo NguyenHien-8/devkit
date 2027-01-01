@@ -1,6 +1,5 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-
 import type { WorkSnapshot } from '../../src/features/model/types.ts'
 import { viewerTheme } from '../../src/features/visualization/tui/atoms/theme.ts'
 import { detailsContentWidth } from '../../src/features/visualization/tui/layout.ts'
@@ -9,6 +8,7 @@ import { outlineStopKeys } from '../../src/features/visualization/tui/navigation
 import { detailsLines, taskRecordView } from '../../src/features/visualization/tui/panes/details.ts'
 import { detailsScrollOffset } from '../../src/features/visualization/tui/panes/screen.ts'
 import { openWorkTask } from '../../src/features/work/tui/work/navigation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { navigationWorld, SCREEN } from '../../tests/support/helpers.ts'
 
 const emptyRecord = {
@@ -43,7 +43,7 @@ function workWithModifiedFile(): WorkSnapshot {
 
 test.concurrent('details declarations open source at their exact line and Escape returns', () => {
   const model = navigationWorld()
-  const owner = model.elements.find(element => element.id === 'pleft')!
+  const owner = requireValue(model.elements.find(element => element.id === 'pleft'))
   const file = 'src/accounting/operations/order-book.ts'
   owner.code = [{ scanner: 'typescript', file, lines: 120 }]
   let state: ViewerState = {
@@ -172,16 +172,16 @@ test.concurrent('a task modified file opens its diff and Escape returns to the r
   const work = workWithModifiedFile()
   const model = { ...navigationWorld(), work }
   const task = work.items[0]
-  const owner = model.elements.find(element => element.id === 'pmid')!
+  const owner = requireValue(model.elements.find(element => element.id === 'pmid'))
   owner.code = [{ scanner: 'typescript', file: 'src/orders.ts' }]
   task.references = ['src/orders.ts']
   const opened = openWorkTask(model, { ...initialState(model, SCREEN), currentId: 'observed:ann' }, 'TASK-1')
-  let state: ViewerState = { ...opened, taskRecord: { ...opened.taskRecord!, details: emptyRecord } }
+  let state: ViewerState = { ...opened, taskRecord: { ...requireValue(opened.taskRecord), details: emptyRecord } }
 
   const rows = taskRecordView(viewerTheme(), task, emptyRecord, detailsContentWidth(state), undefined)
   const fileRow = rows.links.findIndex(link => link && 'file' in link && link.file === 'src/orders.ts')
   for (let count = 0; count < fileRow; count++) state = reduceViewer(model, state, 'down')
-  const readingRow = state.taskRecord!.row
+  const readingRow = requireValue(state.taskRecord).row
   state = reduceViewer(model, state, 'enter')
   assert.deepEqual(state.diffView, { file: 'src/orders.ts' })
   state = reduceViewer(model, state, 'dismiss')

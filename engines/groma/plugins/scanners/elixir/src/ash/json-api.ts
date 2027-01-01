@@ -99,15 +99,15 @@ function kindRoute(entity: Node, kind: RouteKind, context: RouteContext): JsonAp
   const { resource, rest } = entityArguments(entity, context)
   const names = rest.map(atomLiteral)
   const expected = Number(kind.relationship) + Number(kind.action)
-  if (!resource || names.length !== expected || names.some(name => name === undefined)) return undefined
+  if (!resource || names.length !== expected || !names.every(name => name !== undefined)) return undefined
   const stated = entityOption(entity, 'route')
-  const own = pathSegments(stated ? stringLiteral(stated) : kind.path(names[0]!))
+  const own = pathSegments(stated ? stringLiteral(stated) : kind.path(names[0]))
   return (
     own && {
       method: kind.method,
       path: [...context.base, ...own],
       resource,
-      ...(kind.action ? { action: names.at(-1)! } : {}),
+      ...(kind.action ? { action: names.at(-1) } : {}),
     }
   )
 }
@@ -119,8 +119,8 @@ function genericRoute(entity: Node, context: RouteContext): JsonApiRoute | undef
   const own = pathSegments(stringLiteral(pattern))
   const verb = atomLiteral(method)
   const name = atomLiteral(action)
-  if (!resource || !own || rest.length !== 3 || name === undefined || !/^[a-z]+$/.test(verb ?? '')) return undefined
-  return { method: verb!.toUpperCase(), path: [...context.base, ...own], resource, action: name }
+  if (!resource || !own || rest.length !== 3 || name === undefined || !verb || !/^[a-z]+$/.test(verb)) return undefined
+  return { method: verb.toUpperCase(), path: [...context.base, ...own], resource, action: name }
 }
 
 /** `base_route "/tickets", Ticket do ... end` on a domain: a path and default resource for the routes inside. */

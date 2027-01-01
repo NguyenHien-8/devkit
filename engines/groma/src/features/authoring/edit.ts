@@ -1,4 +1,5 @@
 import { requireText } from '../../shared/naming.ts'
+import { requireValue } from '../../shared/require-value.ts'
 import { buildArchitectureModel } from '../model/architecture-model.ts'
 import type { ArchitectureElement, ArchitectureModel, ArchitectureRecords } from '../model/types.ts'
 import { leadingSectionSource } from '../okf/architecture-markdown.ts'
@@ -305,7 +306,7 @@ async function editElement(
     return { ...result, changed: [...result.changed, ...relinked] }
   }
 
-  await writeDocument(repositoryRoot, element.sourceFilename, source!)
+  await writeDocument(repositoryRoot, element.sourceFilename, requireValue(source))
   const relinked = input.title === undefined ? [] : await relinkElement(repositoryRoot, element.id)
   if (relinked.length === 0) return element.id
   return { id: element.id, created: [], changed: relinked, removed: [], affectedIds: [element.id], replacements: [] }

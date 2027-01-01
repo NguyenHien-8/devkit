@@ -1,4 +1,5 @@
 import type { IconName } from '../../../../shared/icons.ts'
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { C4Kind } from '../../../model/types.ts'
 import { showIdOnHover } from '../atoms/text.ts'
 import { animateDisclosure } from '../chrome/motion.ts'
@@ -22,7 +23,7 @@ export function replaceTreeChildren(host: HTMLElement, ...children: HTMLElement[
     const before = previous.get(row.dataset.id)
     const after = row.getAttribute('aria-expanded')
     if (before !== undefined && before !== after) {
-      animateDisclosure(row.querySelector<HTMLElement>('.chevron')!, after === 'true')
+      animateDisclosure(requireValue(row.querySelector<HTMLElement>('.chevron')), after === 'true')
     }
   }
 }

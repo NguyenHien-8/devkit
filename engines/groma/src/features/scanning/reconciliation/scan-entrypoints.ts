@@ -1,4 +1,5 @@
 import type { ScanObservation } from '@groma/scanner'
+import { requireValue } from '../../../shared/require-value.ts'
 import type { World, WorldRecord } from './scan-reconciler.ts'
 
 interface Entry {
@@ -94,7 +95,7 @@ export function entryPointPlacements(world: World, observations: readonly ScanOb
     if (components.length === 0) continue
     const container = anchor.kind === 'container' ? anchor : parent(world, anchor)
     placements.push({
-      name: [...entry.names].sort()[0]!,
+      name: requireValue([...entry.names].sort()[0]),
       system: boundary,
       ...(container?.kind === 'container' ? { container } : {}),
       components,

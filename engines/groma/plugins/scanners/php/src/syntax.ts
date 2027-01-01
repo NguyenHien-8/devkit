@@ -1,4 +1,5 @@
 import { Engine, type Node, type Program } from 'php-parser'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 
 export type Syntax = Node & { name?: unknown; body?: unknown }
 
@@ -34,7 +35,7 @@ export const callables = new Set(['function', 'method', 'closure', 'arrowfunc'])
 
 /** The receiver of a member call, such as `Route` in `Route::get(...)` or `$app` in `$app->get(...)`. */
 export function receiverOf(call: Fields): Fields | undefined {
-  return field(field(call, 'what')!, 'what')
+  return field(requireValue(field(call, 'what')), 'what')
 }
 
 /** The member a call names, such as `get` in `Route::get(...)` or `$app->get(...)`. */
@@ -46,7 +47,7 @@ export function memberOf(call: Fields): string | undefined {
 
 /** A declaration's operation and symbol id: its file and its zero-based start offset. */
 export function operationId(file: string, node: Syntax): string {
-  return `${file}#${node.loc!.start.offset}`
+  return `${file}#${requireValue(node.loc).start.offset}`
 }
 
 /** The operation of the code outside every function, class and method: the file's own top-level code. */

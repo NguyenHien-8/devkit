@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { Bounds, Point } from '../../../model/types.ts'
 import { holds } from './bounds.ts'
 import type { MapLayout } from './layout/layout.ts'
@@ -14,7 +15,7 @@ function stopsOf({ boxes, names }: MapLayout): Map<string, Bounds> {
 export function firstInside(layout: MapLayout, chosen: string): string | undefined {
   const stops = stopsOf(layout)
   if (stops.has(chosen)) return undefined
-  const { bounds: around } = layout.places.get(chosen)!
+  const { bounds: around } = requireValue(layout.places.get(chosen))
   const inside = [...stops].filter(([, bounds]) => holds(around, bounds))
   return inside.sort(([, a], [, b]) => a.y - b.y || a.x - b.x)[0]?.[0]
 }

@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../shared/require-value.ts'
 import type { CellRect } from '../types.ts'
 import { type Box, groundOf } from './boxes.ts'
 import { type Axis, axesOf, EPSILON, end, inTheWay, LEAST_ROOM, moveAlong, ROOM } from './seam.ts'
@@ -69,7 +70,7 @@ export function settle(surface: Box): void {
   const cost = ({ mover, by }: Separation): number => (mover === undefined ? by : by * PLACE_WORTH)
   let index = 0
   while (index < placed.length) {
-    const box = placed[index]!
+    const box = itemAt(placed, index)
     const others = inTheWay(
       groundOf(box),
       boxes.filter(other => other !== box),

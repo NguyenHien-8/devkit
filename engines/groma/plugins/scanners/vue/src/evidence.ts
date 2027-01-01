@@ -3,6 +3,7 @@ import { type DirectiveNode, type ElementNode, ElementTypes, NodeTypes } from '@
 import { forEachElementNode, parseScriptSetupRanges, type VueVirtualCode } from '@vue/language-core'
 import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { type VueProject, vueTypeScript } from './project.ts'
 
 /** A function or method whose source position an operation can name; the Options API declares methods. */
@@ -197,7 +198,7 @@ export class VueEvidence {
     if (!range) return false
     let declared = false
     function visit(node: ts.Node): void {
-      if (node.getStart(setup!.ast) === range!.start) {
+      if (node.getStart(requireValue(setup).ast) === requireValue(range).start) {
         if (ts.isArrayLiteralExpression(node)) {
           declared = node.elements.some(item => ts.isStringLiteral(item) && item.text === event)
         }

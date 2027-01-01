@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../shared/require-value.ts'
 /*
  * The order of routes that share a line, one rule for both routing stages: routes sharing a stretch keep one order
  * along all of it, and round a corner they take together, so they cross only where they meet or part, and only when
@@ -58,7 +59,7 @@ export class LineRuns {
 
   remove(route: number, runs: readonly LineRun[]): void {
     for (const line of new Set(runs.map(run => run.line)))
-      this.runs[line] = this.runs[line]!.filter(run => run.route !== route)
+      this.runs[line] = itemAt(this.runs, line).filter(run => run.route !== route)
   }
 
   /** Placed routes a new run must cross along its line, given the orders carried round the corner it joined at. */
@@ -111,8 +112,8 @@ export interface Run {
 }
 
 function runAt(points: readonly Point[], route: number, index: number): Run {
-  const a = points[index]!
-  const b = points[index + 1]!
+  const a = itemAt(points, index)
+  const b = itemAt(points, index + 1)
   const horizontal = Math.abs(a.y - b.y) < EPSILON
   const [from, to] = horizontal ? [a.x, b.x] : [a.y, b.y]
   const ends = [
@@ -145,16 +146,16 @@ interface Walker {
 
 /** Where the walker leaves its run, measured along its heading. */
 function exitAlong(walker: Walker): number {
-  const a = walker.points[walker.index]!
-  const b = walker.points[walker.index + 1]!
+  const a = itemAt(walker.points, walker.index)
+  const b = itemAt(walker.points, walker.index + 1)
   const end = forwardEnd(walker) === walker.index + 1 ? b : a
   return (walker.horizontal ? end.x : end.y) * walker.sign
 }
 
 /** Index of the run's point the walker reaches last. */
 function forwardEnd(walker: Walker): number {
-  const a = walker.points[walker.index]!
-  const b = walker.points[walker.index + 1]!
+  const a = itemAt(walker.points, walker.index)
+  const b = itemAt(walker.points, walker.index + 1)
   const delta = walker.horizontal ? b.x - a.x : b.y - a.y
   return Math.sign(delta) === walker.sign ? walker.index + 1 : walker.index
 }
@@ -164,8 +165,8 @@ function turn(walker: Walker): { side: number; next?: Walker } {
   const end = forwardEnd(walker)
   const nextIndex = end === walker.index + 1 ? walker.index + 1 : walker.index - 1
   if (nextIndex < 0 || nextIndex + 1 >= walker.points.length) return { side: 0 }
-  const corner = walker.points[end]!
-  const beyond = walker.points[end === walker.index + 1 ? end + 1 : end - 1]!
+  const corner = itemAt(walker.points, end)
+  const beyond = itemAt(walker.points, end === walker.index + 1 ? end + 1 : end - 1)
   const heading = walker.horizontal ? { x: walker.sign, y: 0 } : { x: 0, y: walker.sign }
   const along = walker.horizontal ? Math.sign(beyond.y - corner.y) : Math.sign(beyond.x - corner.x)
   const direction = walker.horizontal ? { x: 0, y: along } : { x: along, y: 0 }
@@ -201,8 +202,8 @@ function sideOf(a: Walker, b: Walker): number {
 export function compareOnLine(routes: readonly (readonly Point[])[], p: Run, q: Run): number {
   for (const sign of [1, -1]) {
     const side = sideOf(
-      { points: routes[p.route]!, index: p.index, horizontal: p.horizontal, sign },
-      { points: routes[q.route]!, index: q.index, horizontal: q.horizontal, sign },
+      { points: itemAt(routes, p.route), index: p.index, horizontal: p.horizontal, sign },
+      { points: itemAt(routes, q.route), index: q.index, horizontal: q.horizontal, sign },
     )
     // Left of east is north (smaller y); left of south is east (larger x). Walking backward mirrors both.
     if (side !== 0) return (p.horizontal ? side : -side) * sign

@@ -3,6 +3,7 @@ import type { CodeDeclaration } from '@groma/scanner'
 import { buildPackage as buildElixir } from '../../plugins/scanners/elixir/build.ts'
 import { buildPackage as buildJavaScript } from '../../plugins/scanners/javascript/build.ts'
 import { httpRelationships } from '../../src/features/relationships/http-relationships.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { blocked, endpointRows, observe, withFixture } from './elixir-fixture.ts'
 
 const domain = 'lib/desk/support.ex'
@@ -11,8 +12,8 @@ const ticket = 'lib/desk/support/ticket.ex'
 test.concurrent('Ash actions are operations and code interfaces are functions of the module that hosts them', async () => {
   await withFixture('elixir-ash', { elixir: buildElixir }, async (root, { elixir }) => {
     const observation = await observe(root, elixir)
-    const actions = observation
-      .operations!.filter(operation => operation.file === ticket && operation.name.endsWith('(action)'))
+    const actions = requireValue(observation.operations)
+      .filter(operation => operation.file === ticket && operation.name.endsWith('(action)'))
       .map(operation => operation.name)
     // The names in `defaults` and each action entity; `summary/1` is a plain function, not an action.
     expect(actions.sort()).toEqual(
@@ -26,7 +27,7 @@ test.concurrent('Ash actions are operations and code interfaces are functions of
           ? declaration.members.map(member => [member.name, member.visibility, member.entry])
           : [],
       ])
-    const outline = await elixir.scanner.readCodeStructure!(root, [
+    const outline = await requireValue(elixir.scanner.readCodeStructure).call(elixir.scanner, root, [
       { file: domain, symbols: ['Desk.Support.open_ticket'] },
       { file: ticket, symbols: [] },
     ])
@@ -53,7 +54,7 @@ test.concurrent('Ash actions are operations and code interfaces are functions of
     ])
     // An interface function is a declaration only: it has no operation of its own.
     expect(
-      observation.operations!.some(
+      requireValue(observation.operations).some(
         operation => operation.name.includes('open_ticket') || operation.name.includes('close'),
       ),
     ).toBeFalse()

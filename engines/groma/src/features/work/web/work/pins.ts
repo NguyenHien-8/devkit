@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { Point } from '../../../model/types.ts'
 import { type Camera, pan } from '../../../visualization/web/iso/camera/camera.ts'
 import type { MapFocus } from '../../../visualization/web/iso/painting/map.ts'
@@ -188,7 +189,7 @@ export function createPins(
     const node = document.createElement('div')
     node.className = painted ? 'pin arriving' : 'pin'
     node.innerHTML = PIN
-    const head = node.querySelector<HTMLElement>('.head')!
+    const head = requireValue(node.querySelector<HTMLElement>('.head'))
     head.addEventListener('click', () => onToggle(taskId))
     tip.attach(head)
     layer.append(node)
@@ -198,8 +199,8 @@ export function createPins(
     const previous = pinned.get(pin.key)
     const node = previous?.node ?? newPin(pin.taskId)
     const travel = travelTo(previous, pin.elementId, anchor, camera, reducedMotion.matches)
-    const head = previous?.head ?? node.querySelector<HTMLElement>('.head')!
-    const label = head.querySelector('.task')!
+    const head = previous?.head ?? requireValue(node.querySelector<HTMLElement>('.head'))
+    const label = requireValue(head.querySelector('.task'))
     const sameSize = label.textContent === pin.taskLabel && node.classList.contains('work-draft') === pin.draft
     const size = sameSize ? previous?.size : undefined
     pinned.set(pin.key, { node, anchor, elementId: pin.elementId, head, size, travel })
@@ -253,7 +254,7 @@ export function createPins(
     cameraForBadge(key, target) {
       const pin = pinned.get(key)
       if (!camera || !pin || pin.node.hidden) return undefined
-      const badge = pin.node.querySelector('.badge')!.getBoundingClientRect()
+      const badge = requireValue(pin.node.querySelector('.badge')).getBoundingClientRect()
       return pan(camera, target.x - (badge.left + badge.width / 2), target.y - (badge.top + badge.height / 2))
     },
     show(statuses, shown) {

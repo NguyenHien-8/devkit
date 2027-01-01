@@ -9,6 +9,7 @@ import type { AsyncSubscription } from '@parcel/watcher'
 import { subscribe } from '@parcel/watcher'
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
 import { OKF_VERSION } from '../features/okf/okf-profile.ts'
+import { itemAt } from '../shared/require-value.ts'
 import { gromaDirectories, singleDirectory } from './architecture-location.ts'
 
 type AccessMode = 'read' | 'write'
@@ -316,8 +317,7 @@ export class GromaFileSystem {
 
   async write(relative: string, source: string): Promise<void> {
     await this.withAccess(async () => {
-      const addsIndexEntry =
-        relative !== 'index.md' && relative.endsWith('.md') && !this.exists(relative.split('/')[0]!)
+      const addsIndexEntry = relative !== 'index.md' && relative.endsWith('.md') && !this.exists(relative.split('/')[0])
       const filename = this.absolute(relative)
       await mkdir(path.dirname(filename), { recursive: true })
       await replaceFile(filename, source)
@@ -332,7 +332,7 @@ export class GromaFileSystem {
   async removeSource(sourceFilename: string): Promise<void> {
     await this.withAccess(async () => {
       const relative = this.relative(sourceFilename)
-      const topLevel = relative.split('/')[0]!
+      const topLevel = itemAt(relative.split('/'), 0)
       await unlink(this.absolute(relative))
       // A hidden file, such as the one macOS leaves in a folder that was looked at, keeps the folder.
       const leavesEmptyFolder = topLevel !== relative && (await readdir(this.absolute(topLevel))).length === 0

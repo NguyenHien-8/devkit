@@ -1,4 +1,5 @@
 import type { CodeDeclaration, CodeSymbol, CodeVisibility, ScanDiagnostic, ScanSymbol } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import type { ScopeChange } from './preprocessing.ts'
 import { children, field, type Source, type Syntax, touches, typeKinds } from './syntax.ts'
 
@@ -206,7 +207,10 @@ function symbol(fn: Callable, visibility: CodeVisibility, selected: readonly str
 /** Every row points to its physical declaration, including separate method definitions. */
 export function outline(file: Declarations, context: Declarations[], selected: readonly string[]): CodeDeclaration[] {
   const result: CodeDeclaration[] = file.functions.map(fn => ({ kind: 'function', ...symbol(fn, 'public', selected) }))
-  const owners = new Set([...file.types.map(type => type.name.text), ...file.methods.map(method => method.owner!)])
+  const owners = new Set([
+    ...file.types.map(type => type.name.text),
+    ...file.methods.map(method => requireValue(method.owner)),
+  ])
   for (const owner of owners) {
     const declarations = file.types.filter(type => type.name.text === owner)
     const declared = declarations.find(type => type.name.parent && field(type.name.parent, 'body')) ?? declarations[0]

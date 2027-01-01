@@ -1,4 +1,5 @@
 import type { ScanHttpEndpoint } from '@groma/scanner'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /*
  * The registration order of routers that take the first registered match, numbered without a compiler
@@ -85,7 +86,7 @@ export function withOrder(placed: readonly Placed[]): ScanHttpEndpoint[] {
   return placed.map(({ endpoint, placement }) => {
     const list = ranks.get(placement.application)
     if (!placement.ordered || list === undefined) return endpoint
-    const position = positions.get(placement.application)!.indexOf(cut(placement.rank, list).join('.'))
+    const position = requireValue(positions.get(placement.application)).indexOf(cut(placement.rank, list).join('.'))
     return { ...endpoint, order: { application: placement.application, position } }
   })
 }

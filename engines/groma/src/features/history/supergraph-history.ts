@@ -8,6 +8,7 @@ import { commaValues } from '../../../../../shared/text.ts'
 import { readGromaConfig } from '../../infrastructure/config.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { repositoryListing } from '../../infrastructure/repository-listing.ts'
+import { itemAt, requireValue } from '../../shared/require-value.ts'
 import type { AnnotatedArchitectureModel, ArchitectureGraph } from '../model/types.ts'
 import { type CodeFile, readSnapshotCodeStructure } from '../visualization/shared/source/structure.ts'
 import {
@@ -218,8 +219,8 @@ function splitSpecTokens(raw: RevisionOptionInput | undefined): string[] {
 function parseRevisionSpec(raw: RevisionOptionInput | undefined): ParsedRevisionSpec | undefined {
   const tokens = splitSpecTokens(raw)
   if (tokens.length === 0) return undefined
-  if (tokens.length === 1 && !tokens[0]!.includes('=')) {
-    return { bare: tokens[0]!, labels: [tokens[0]!] }
+  if (tokens.length === 1 && !itemAt(tokens, 0).includes('=')) {
+    return { bare: itemAt(tokens, 0), labels: [itemAt(tokens, 0)] }
   }
   const entries = new Map<string, string>()
   const labels: string[] = []
@@ -241,7 +242,7 @@ function parseRevisionSpec(raw: RevisionOptionInput | undefined): ParsedRevision
 
 function commonAncestorDirectory(directories: readonly string[]): string {
   const splitParts = directories.map(dir => path.resolve(dir).split(path.sep))
-  const first = splitParts[0]!
+  const first = itemAt(splitParts, 0)
   let shared = first.length
   for (const parts of splitParts.slice(1)) {
     let index = 0
@@ -452,7 +453,7 @@ export async function planExportRevisions(
     if (usesProjectEntries) {
       throw new Error('Per-project <project>=<commit> revisions require a superproject with configured projects')
     }
-    return planBareCommitExport(repositoryRoot, toSpec.bare!, fromSpec?.bare)
+    return planBareCommitExport(repositoryRoot, requireValue(toSpec.bare), fromSpec?.bare)
   }
 
   if (!usesProjectEntries) {
@@ -462,7 +463,7 @@ export async function planExportRevisions(
         'This superproject mounts independent repositories; specify commits per project with <project>=<commit>',
       )
     }
-    return planBareCommitExport(repositoryRoot, toSpec.bare!, fromSpec?.bare)
+    return planBareCommitExport(repositoryRoot, requireValue(toSpec.bare), fromSpec?.bare)
   }
 
   const [toTuple, fromTuple] = await Promise.all([

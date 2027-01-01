@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import type { Bounds, Point } from '../../../../model/types.ts'
 import { startOf } from '../../atoms/text.ts'
 import { around } from '../bounds.ts'
@@ -89,7 +90,7 @@ class Origins {
     let holder = this.around.get(box.parent ?? '')
     while (holder !== undefined && !this.boxes.has(holder.key)) holder = this.around.get(holder.parent ?? '')
     if (holder === undefined) return undefined
-    const before = this.boxes.get(holder.key)!
+    const before = requireValue(this.boxes.get(holder.key))
     const [across, down] = [before.width / holder.bounds.width, before.height / holder.bounds.height]
     return {
       x: before.x + (box.bounds.x - holder.bounds.x) * across,

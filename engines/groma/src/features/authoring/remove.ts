@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { itemAt, requireValue } from '../../shared/require-value.ts'
 import { draftsAfterRemoval } from '../drafts/part-ids.ts'
 import { writeDraft } from '../drafts/store.ts'
 import { storedDrafts } from '../drafts/stored-drafts.ts'
@@ -28,7 +29,7 @@ function waitingRelationshipBlocker(
   if (waiting.some(row => existsSync(path.join(repositoryRoot, row.source)))) {
     return `cannot remove ${element.id}: detached source relationships are waiting here; run devkit architecture scan first`
   }
-  const stale = waiting[0]!
+  const stale = itemAt(waiting, 0)
   return `cannot remove ${element.id}: stale relationship ${stale.source} -> ${stale.target} is stored here; repoint it with devkit architecture edit relation or remove it with devkit architecture remove relation`
 }
 
@@ -40,7 +41,7 @@ export interface RemoveInput {
 
 async function removeElement(context: GroupContext, element: ArchitectureElement): Promise<void> {
   const { repositoryRoot, records, model } = context
-  const document = records.documents.find(record => record.sourceFilename === element.sourceFilename)!
+  const document = requireValue(records.documents.find(record => record.sourceFilename === element.sourceFilename))
   const rows = storedRelationships([document], model.elements, (_code, filename, message) => {
     throw new Error(`${filename}: ${message}`)
   })

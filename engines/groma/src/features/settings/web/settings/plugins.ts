@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { isNpmPackageName } from '../../../scanning/runtime/modules/package-name.ts'
 import { scannerName } from '../../../scanning/web/scanners/name.ts'
 import { escaped } from '../../../visualization/web/atoms/escape.ts'
@@ -157,11 +158,11 @@ function settingRow(plugin: PluginSetting, upgrades: PluginSettings['upgrades'],
 }
 
 function filterEvidence(input: HTMLInputElement): void {
-  const body = input.closest('.scanner-body')!
+  const body = requireValue(input.closest('.scanner-body'))
   const query = input.value.trim().toLocaleLowerCase()
   const items = [...body.querySelectorAll<HTMLElement>('.scanner-evidence li')]
   for (const item of items) item.hidden = !item.textContent.toLocaleLowerCase().includes(query)
-  body.querySelector<HTMLElement>('[data-no-matches]')!.hidden = items.some(item => !item.hidden)
+  requireValue(body.querySelector<HTMLElement>('[data-no-matches]')).hidden = items.some(item => !item.hidden)
 }
 
 function settingGroup(
@@ -204,19 +205,19 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
     '<p class="scanner-notice" hidden></p><label class="scanner-updates"><input type="checkbox" data-automatic-updates>Automatic updates</label><div class="scanner-tools"><input type="search" aria-label="Search plugins" placeholder="Search plugins"><button class="chrome-button" type="button" data-add>Add plugin</button></div>' +
     '<form class="write-form" hidden><label>Plugin source<input name="source" placeholder="package name, package@version, Git URL, or local path" required></label></form>' +
     '<details class="scanner-error" hidden><summary></summary><pre></pre></details><button class="chrome-button" type="button" data-retry hidden>Retry installation</button><div data-rows></div>'
-  const rows = host.querySelector<HTMLElement>('[data-rows]')!
-  const error = host.querySelector<HTMLDetailsElement>('.scanner-error')!
-  const form = host.querySelector('form')!
-  const source = form.querySelector('input')!
+  const rows = requireValue(host.querySelector<HTMLElement>('[data-rows]'))
+  const error = requireValue(host.querySelector<HTMLDetailsElement>('.scanner-error'))
+  const form = requireValue(host.querySelector('form'))
+  const source = requireValue(form.querySelector('input'))
   // The plugin source form is a write form: Cancel and its approving button come from the shared approval bar. The bar
   // does not run this write. The submit handler below hands it to change(), which runs every plugin action of this
   // screen and shows a failed one above the rows.
   const approval = approvalBar('Add')
   form.append(approval.bar)
-  const search = host.querySelector<HTMLInputElement>('input[type="search"]')!
-  const notice = host.querySelector<HTMLElement>('.scanner-notice')!
-  const retry = host.querySelector<HTMLButtonElement>('[data-retry]')!
-  const automatic = host.querySelector<HTMLInputElement>('[data-automatic-updates]')!
+  const search = requireValue(host.querySelector<HTMLInputElement>('input[type="search"]'))
+  const notice = requireValue(host.querySelector<HTMLElement>('.scanner-notice'))
+  const retry = requireValue(host.querySelector<HTMLButtonElement>('[data-retry]'))
+  const automatic = requireValue(host.querySelector<HTMLInputElement>('[data-automatic-updates]'))
   let updateId: string | undefined
   let state: PluginSettings | undefined
   let upgrades: PluginSettings['upgrades']
@@ -226,8 +227,8 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
 
   function showError(title: string, message: string) {
     error.hidden = !message
-    error.querySelector('summary')!.textContent = title
-    error.querySelector('pre')!.textContent = message
+    requireValue(error.querySelector('summary')).textContent = title
+    requireValue(error.querySelector('pre')).textContent = message
   }
   function paintRows(next: PluginSettings): void {
     const expanded = new Set(
@@ -241,7 +242,7 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
       : 'button'
     const filters = new Map(
       [...rows.querySelectorAll<HTMLInputElement>('[data-evidence-search]')].map(input => [
-        input.closest<HTMLElement>('[data-scanner-id]')!.dataset.scannerId,
+        requireValue(input.closest<HTMLElement>('[data-scanner-id]')).dataset.scannerId,
         input.value,
       ]),
     )
@@ -249,7 +250,7 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
     for (const detail of rows.querySelectorAll('details'))
       detail.open = expanded.has(detail.closest<HTMLElement>('[data-scanner-id]')?.dataset.scannerId)
     for (const input of rows.querySelectorAll<HTMLInputElement>('[data-evidence-search]')) {
-      input.value = filters.get(input.closest<HTMLElement>('[data-scanner-id]')!.dataset.scannerId) ?? ''
+      input.value = filters.get(requireValue(input.closest<HTMLElement>('[data-scanner-id]')).dataset.scannerId) ?? ''
       filterEvidence(input)
     }
     if (focused)
@@ -285,7 +286,7 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
   }
   async function read(checkUpdates = false) {
     try {
-      const next = await data.readPluginSettings!(checkUpdates)
+      const next = await requireValue(data.readPluginSettings).call(data, checkUpdates)
       if (checkUpdates) upgrades = next.upgrades
       paint(checkUpdates ? (state ?? next) : next)
     } catch (cause) {
@@ -317,7 +318,7 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
     retry.hidden = true
     if (state) paint(state)
     try {
-      paint(await data.changePluginSettings!(action))
+      paint(await requireValue(data.changePluginSettings).call(data, action))
     } catch (cause) {
       showError('Plugin action failed', cause instanceof Error ? cause.message : String(cause))
       failedAction = action
@@ -339,7 +340,7 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
   automatic.addEventListener('change', () => {
     void change({ action: 'automatic-updates', enabled: automatic.checked })
   })
-  host.querySelector('[data-add]')!.addEventListener('click', () => sourceForm())
+  requireValue(host.querySelector('[data-add]')).addEventListener('click', () => sourceForm())
   approval.cancel.addEventListener('click', () => {
     form.hidden = true
   })
@@ -362,7 +363,7 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
       void change({ action: button.dataset.group as 'install-recommended' | 'install-missing' })
       return
     }
-    const id = button.dataset.id!
+    const id = requireValue(button.dataset.id)
     const action = button.dataset.action
     switch (action) {
       case 'retry':
@@ -411,9 +412,9 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
         search.focus()
         return
       }
-      row.querySelector('details')!.open = true
+      requireValue(row.querySelector('details')).open = true
       row.scrollIntoView({ block: 'nearest' })
-      row.querySelector<HTMLElement>('summary')!.focus()
+      requireValue(row.querySelector<HTMLElement>('summary')).focus()
     },
   }
 }

@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../../shared/require-value.ts'
 import type { LayeredScene } from '../projection/separation.ts'
 import { node, pointsAttribute, type SvgNode } from './svg.ts'
 
@@ -5,11 +6,11 @@ import { node, pointsAttribute, type SvgNode } from './svg.ts'
 export function layerPlanesSvg(scene: LayeredScene): SvgNode[] {
   if (scene.layerPlanes.length === 0) return []
   const risers = scene.layerPlanes.slice(1).flatMap((plane, index) => {
-    const below = scene.layerPlanes[index]!
+    const below = itemAt(scene.layerPlanes, index)
     return plane.polygon.map((point, corner) =>
       node('line', {
-        x1: below.polygon[corner]!.x,
-        y1: below.polygon[corner]!.y,
+        x1: itemAt(below.polygon, corner).x,
+        y1: itemAt(below.polygon, corner).y,
         x2: point.x,
         y2: point.y,
       }),

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import type { Point } from '../../../../model/types.ts'
 import { escaped } from '../../atoms/escape.ts'
 
@@ -108,7 +109,7 @@ function writeAttributes(
     element.classList.add(...tokens(after.class))
   }
   for (const name in after) {
-    if (name !== 'class' && after[name] !== before[name]) element.setAttribute(name, after[name]!)
+    if (name !== 'class' && after[name] !== before[name]) element.setAttribute(name, requireValue(after[name]))
   }
   for (const name in before) {
     if (name !== 'class' && !(name in after)) element.removeAttribute(name)
@@ -116,7 +117,7 @@ function writeAttributes(
 }
 
 function update(element: Element, item: SvgNode): boolean {
-  const before = drawn.get(element)!
+  const before = requireValue(drawn.get(element))
   writeAttributes(element, before.attributes, item.attributes)
   drawn.set(element, item)
   if (typeof item.children === 'string') {

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { AddInput } from '../../../authoring/authoring.ts'
 import { approvalBar } from '../atoms/write-form.ts'
 import { readSavedEditorMode } from '../markdown/context.ts'
@@ -40,11 +41,11 @@ export function createAddControl(button: HTMLElement, add: (input: AddInput) => 
     '<label class="technology" hidden>Technology<input name="technology"></label></form>'
   document.body.append(dialog)
 
-  const form = dialog.querySelector('form')!
+  const form = requireValue(dialog.querySelector('form'))
   const thing = form.elements.namedItem('thing') as HTMLSelectElement
   const name = form.elements.namedItem('name') as HTMLInputElement
   const technology = form.elements.namedItem('technology') as HTMLInputElement
-  const technologyField = form.querySelector<HTMLElement>('.technology')!
+  const technologyField = requireValue(form.querySelector<HTMLElement>('.technology'))
   const overviewEditor = createMarkdownEditorField({ name: 'overview', label: 'Overview', required: true })
   form.append(overviewEditor.element)
   const approval = approvalBar('Add')

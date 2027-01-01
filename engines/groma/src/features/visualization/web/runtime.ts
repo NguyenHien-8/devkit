@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { loadAnnotatedArchitecture } from '../../../app/core.ts'
 import { compiledAsset } from '../../../infrastructure/compiled-asset.ts'
+import { itemAt } from '../../../shared/require-value.ts'
 import { subsetByTags, type TagFocus } from '../../authoring/tag-selection.ts'
 import { loadEffectiveProjectProfile } from '../../workspaces/project-profile.ts'
 import { measuredSheetScene } from '../layout/scene.ts'
@@ -19,7 +20,7 @@ export async function bundleRenderer(): Promise<string> {
     entrypoints: [fileURLToPath(new URL(`../../../../${renderer.entry}`, import.meta.url))],
     target: 'browser',
   })
-  return build.outputs[0]!.text()
+  return itemAt(build.outputs, 0).text()
 }
 
 /** Loads and composes the current architecture map without optional work data. A tag filter keeps only its subset, before layout. */

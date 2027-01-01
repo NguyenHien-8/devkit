@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { node } from '../../../visualization/web/atoms/text.ts'
 import { replaceTreeChildren, sidebarBranches, treeRow } from '../../../visualization/web/organisms/sidebar-row.ts'
 import { miniature } from './miniature.ts'
@@ -31,7 +32,7 @@ function partRow(part: TreePart, isOpen: boolean, onToggle: () => void, onSelect
     part.inside.length === 0 ? undefined : { expanded: isOpen, toggle: onToggle },
   )
   row.dataset.id = part.id
-  const name = row.querySelector('.name')!
+  const name = requireValue(row.querySelector('.name'))
   if (part.mark === 'goes') name.replaceChildren(node('s', part.title))
   if (part.note !== undefined) name.append(node('span', part.note, 'note'))
   row.append(...rowEnd(part, isOpen))

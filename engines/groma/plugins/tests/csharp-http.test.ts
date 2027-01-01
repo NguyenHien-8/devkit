@@ -6,6 +6,7 @@ import type { ScannerPlugin } from '@groma/scanner'
 import manifest from '../../plugins/scanners/csharp/package.json'
 import { httpRelationships } from '../../src/features/relationships/http-relationships.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const artifact = process.env.GROMA_TEST_CSHARP_PACKAGE
 const packaged = artifact ? test.concurrent : test.skip
@@ -18,12 +19,12 @@ packaged(
       await cp(path.resolve(import.meta.dir, '../../test/fixtures/csharp-http'), root, { recursive: true })
       const git = Bun.spawn(['git', 'init', '--quiet', root], { stdout: 'ignore', stderr: 'pipe' })
       expect(await git.exited).toBe(0)
-      const scanner: ScannerPlugin = (await import(path.join(artifact!, 'dist/index.js'))).default
+      const scanner: ScannerPlugin = (await import(path.join(requireValue(artifact), 'dist/index.js'))).default
       // The contract validates the facts while parsing.
-      const scan = (await scanner.scan(root, {}, await scannerFiles(root, manifest.groma.scanner)))!
-      const operations = new Map(scan.operations!.map(operation => [operation.id, operation.file]))
-      expect(scan.httpEndpoints!.every(endpoint => operations.has(endpoint.operation))).toBe(true)
-      expect(scan.httpRequests!.every(request => operations.has(request.operation))).toBe(true)
+      const scan = requireValue(await scanner.scan(root, {}, await scannerFiles(root, manifest.groma.scanner)))
+      const operations = new Map(requireValue(scan.operations).map(operation => [operation.id, operation.file]))
+      expect(requireValue(scan.httpEndpoints).every(endpoint => operations.has(endpoint.operation))).toBe(true)
+      expect(requireValue(scan.httpRequests).every(request => operations.has(request.operation))).toBe(true)
 
       const owners = new Map(scan.files.map(file => [file.file, file.file]))
       const rows = httpRelationships([scan], owners).map(row => [

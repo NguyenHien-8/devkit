@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import type { ScannerPlugin } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/mojo/build.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/mojo-source')
 
@@ -18,19 +19,22 @@ test.concurrent('packaged Mojo scanner preserves source declarations, call owner
     const manifest = JSON.parse(await readFile(path.join(artifact, 'package.json'), 'utf8'))
     const selected = await scannerFiles(fixture, manifest.groma.scanner)
     expect(selected.sort()).toEqual(['library.🔥', 'main.mojo', 'modern.mojo'])
-    await scanner.checkReadiness!(fixture, {}, selected)
-    expect(await scanner.listSourceFiles!(fixture, {}, [...selected, 'ignored.txt'])).toEqual(selected)
-    const observation = (await scanner.scan(fixture, {}, selected))!
+    await requireValue(scanner.checkReadiness).call(scanner, fixture, {}, selected)
+    expect(
+      await requireValue(scanner.listSourceFiles).call(scanner, fixture, {}, [...selected, 'ignored.txt']),
+    ).toEqual(selected)
+    const observation = requireValue(await scanner.scan(fixture, {}, selected))
     expect(await scanner.scan(fixture, {}, [...selected].reverse())).toEqual(observation)
     expect(observation.files.map(file => file.file)).toEqual(selected)
     expect(observation.entryPoints).toEqual([
       { file: 'main.mojo', declaration: 'main.mojo', name: 'main', files: ['main.mojo'] },
     ])
-    const operations = observation.operations!
+    const operations = requireValue(observation.operations)
     expect(operations.some(operation => operation.name === 'Writable.write')).toBeFalse()
     expect(operations.some(operation => operation.name === 'Writable.describe')).toBeTrue()
-    const byName = (name: string) => operations.find(operation => operation.name === name)!
-    const calls = (name: string) => observation.invocations!.filter(call => call.source === byName(name).id)
+    const byName = (name: string) => requireValue(operations.find(operation => operation.name === name))
+    const calls = (name: string) =>
+      requireValue(observation.invocations).filter(call => call.source === byName(name).id)
     // Nested definitions own their calls; lambdas, defaults and compile-time work do not leak into _run.
     expect(calls('Service._run').map(call => call.member)).toEqual(['write', 'schedule', 'finish'])
     expect(calls('Service._run.nested').map(call => call.member)).toEqual(['nested_work'])
@@ -50,11 +54,11 @@ test.concurrent('packaged Mojo scanner preserves source declarations, call owner
     expect(calls('message').map(call => call.member)).toEqual(['format'])
     expect(calls('choose').map(call => call.member)).toEqual(['print'])
     expect(calls('checked').map(call => call.member)).toEqual(['print'])
-    expect(observation.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
+    expect(requireValue(observation.invocations).every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
     const source = await readFile(path.join(fixture, 'main.mojo'), 'utf8')
     expect(byName('Service._run').position).toBe(source.indexOf('def _run'))
     expect(calls('Service._run')[0]).toMatchObject({ line: 21, position: source.indexOf('self.store.write') })
-    const files = await scanner.readCodeStructure!(fixture, [
+    const files = await requireValue(scanner.readCodeStructure).call(scanner, fixture, [
       { file: 'main.mojo', symbols: ['Service', '_run', 'quoted name'] },
     ])
     expect(files).toHaveLength(1)
@@ -67,7 +71,7 @@ test.concurrent('packaged Mojo scanner preserves source declarations, call owner
       ['_helper', 44],
       ['main', 47],
     ])
-    const service = declarations.find(item => item.name === 'Service')!
+    const service = requireValue(declarations.find(item => item.name === 'Service'))
     expect(service.kind).toBe('type')
     if (service.kind !== 'type') throw new Error('Expected Service type')
     expect(service.members.map(item => [item.name, item.line, item.entry])).toEqual([
@@ -77,18 +81,18 @@ test.concurrent('packaged Mojo scanner preserves source declarations, call owner
     ])
     expect(service.entry).toBeTrue()
     expect(service.members.every(item => item.visibility === 'public')).toBeTrue()
-    expect(declarations.find(item => item.name === '_helper')!.visibility).toBe('public')
-    expect(declarations.find(item => item.name === 'quoted name')!.entry).toBeTrue()
+    expect(requireValue(declarations.find(item => item.name === '_helper')).visibility).toBe('public')
+    expect(requireValue(declarations.find(item => item.name === 'quoted name')).entry).toBeTrue()
     await expect(scanner.scan(fixture, {}, [...selected, 'tests/broken.mojo'])).rejects.toThrow('tests/broken.mojo:1:')
 
     const project = path.join(temporary, 'project')
     await cp(fixture, project, { recursive: true })
     const physical = '# 🔥\r\ndef main(argument: Int):\r\n    send(argument)\r\n'
     await writeFile(path.join(project, 'physical.mojo'), physical)
-    const second = (await scanner.scan(project, {}, ['physical.mojo']))!
+    const second = requireValue(await scanner.scan(project, {}, ['physical.mojo']))
     expect(second.entryPoints).toEqual([])
-    expect(second.operations![0].position).toBe(physical.indexOf('def main'))
-    expect(second.invocations![0]).toMatchObject({ position: physical.indexOf('send'), line: 3 })
+    expect(requireValue(second.operations)[0].position).toBe(physical.indexOf('def main'))
+    expect(requireValue(second.invocations)[0]).toMatchObject({ position: physical.indexOf('send'), line: 3 })
     expect(await readFile(path.join(project, 'physical.mojo'), 'utf8')).toBe(physical)
   } finally {
     await rm(temporary, { recursive: true, force: true })

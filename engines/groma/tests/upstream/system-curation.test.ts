@@ -13,6 +13,7 @@ import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { requireGromaMapping } from '../../src/features/okf/okf-profile.ts'
 import { addFlow } from '../../src/features/relationships/flow-authoring.ts'
 import { addRelation } from '../../src/features/relationships/relation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** Source evidence for two explicitly declared systems and application containers. */
 function observation() {
@@ -58,7 +59,7 @@ function parentOf(model: AnnotatedArchitectureModel, id: string): string | null 
 async function documentOf(root: string, id: string): Promise<string> {
   const records = await loadArchitecture(root)
   const document = records.documents.find(item => requireGromaMapping(item.frontmatter, item.sourceFilename).id === id)
-  return document!.sourceFilename
+  return requireValue(document).sourceFilename
 }
 
 test.concurrent('combining two systems moves their containers and components, and later scans create nothing', async () => {
@@ -95,7 +96,7 @@ test.concurrent('a described container keeps its meaning and children when moved
   try {
     const initial = await loadAnnotatedArchitecture(root)
     const [destination, origin] = ids(initial, 'system')
-    const container = ids(initial, 'container').find(id => parentOf(initial, id) === origin)!
+    const container = requireValue(ids(initial, 'container').find(id => parentOf(initial, id) === origin))
     await editArchitecture(root, {
       id: container,
       description: 'Processes requests.',
@@ -116,7 +117,7 @@ test.concurrent('a described container keeps its meaning and children when moved
     )
     expect(owners(after)).toEqual(owners(before))
     expect(after.elements.find(element => element.id === container)).toMatchObject({
-      ...before.elements.find(element => element.id === container)!,
+      ...before.elements.find(element => element.id === container),
       parent: destination,
     })
     // Moving retains the old system until the curator explicitly removes it.
@@ -163,7 +164,7 @@ test.concurrent('an authored concept row naming a moved or absorbed record refus
     const actor = (await addThing(root, { thing: 'actor', name: 'Clerk', overview: 'Counts stock.' })) as string
     const before = await loadAnnotatedArchitecture(root)
     const [absorbed, survivor] = ids(before, 'system')
-    const container = ids(before, 'container').find(id => parentOf(before, id) === absorbed)!
+    const container = requireValue(ids(before, 'container').find(id => parentOf(before, id) === absorbed))
     await addRelation(root, { source: actor, target: container, description: 'Counts stock', technology: 'Browser' })
     const related = await loadAnnotatedArchitecture(root)
 
@@ -199,12 +200,12 @@ test.concurrent('a move that would leave a flow step unresolvable is refused and
       ].join('\n'),
     })
     const before = await loadAnnotatedArchitecture(root)
-    const container = parentOf(before, 'a')!
-    const destination = ids(before, 'system').find(id => id !== parentOf(before, container))!
+    const container = requireValue(parentOf(before, 'a'))
+    const destination = requireValue(ids(before, 'system').find(id => id !== parentOf(before, container)))
     // The web pane offers no new parent for a flow endpoint, whose move the write refuses.
     const movable = (id: string) => before.elements.find(element => element.id === id)?.movable
     expect([movable('a'), movable('b')]).toEqual([false, true])
-    await expect(editArchitecture(root, { id: 'a', parent: parentOf(before, 'c')! })).rejects.toThrow()
+    await expect(editArchitecture(root, { id: 'a', parent: requireValue(parentOf(before, 'c')) })).rejects.toThrow()
 
     await expect(editArchitecture(root, { id: container, parent: destination })).rejects.toThrow('would not resolve')
     expect((await loadAnnotatedArchitecture(root)).elements).toEqual(before.elements)

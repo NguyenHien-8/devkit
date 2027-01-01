@@ -172,8 +172,9 @@ export async function importOrigin(context: UrlContext, node: Node): Promise<Imp
   if (!ts.isIdentifier(node) || !moduleNames(ts, node.getSourceFile()).has(node.text)) return undefined
   const [symbol] = await checker.symbolsAt([node])
   const declaration = symbol === undefined ? undefined : await checker.declaration(symbol)
-  const origin = declaration === undefined ? undefined : boundExport(ts, declaration)
-  if (origin === undefined || (!ts.isVariableDeclaration(declaration!) && !ts.isBindingElement(declaration!)))
+  if (declaration === undefined) return undefined
+  const origin = boundExport(ts, declaration)
+  if (origin === undefined || (!ts.isVariableDeclaration(declaration) && !ts.isBindingElement(declaration)))
     return origin
   return (await unassigned(context, declaration)) ? origin : undefined
 }

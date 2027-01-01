@@ -7,6 +7,7 @@ import {
   RGBA,
 } from '@opentui/core'
 import { watchArchitecture } from '../../../infrastructure/architecture-watch.ts'
+import { requireValue } from '../../../shared/require-value.ts'
 import { createScannerSession, type ScannerSession } from '../../scanning/runtime/session.ts'
 import { loadWelcomeModel, welcomeSheet } from '../../setup/welcome/model.ts'
 import { paintShell } from '../../setup/welcome/view.ts'
@@ -183,7 +184,7 @@ export async function mountPluginSettings(renderer: CliRenderer, session: Scanne
       const action: PluginSettingsAction =
         input.action === 'add'
           ? { action: 'add', source: input.value }
-          : { action: 'update', id: input.id!, source: input.value }
+          : { action: 'update', id: requireValue(input.id), source: input.value }
       input = undefined
       void change(action)
     } else if (!key.ctrl && !key.meta && key.sequence && !key.sequence.includes('\x1b')) input.value += key.sequence

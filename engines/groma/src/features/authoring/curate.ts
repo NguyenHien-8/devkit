@@ -1,6 +1,7 @@
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
 import { architectureElementPath } from '../../infrastructure/architecture-path.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
+import { requireValue } from '../../shared/require-value.ts'
 import { draftsIn, storedDrafts } from '../drafts/stored-drafts.ts'
 import { buildArchitectureModel, expectedParentKinds } from '../model/architecture-model.ts'
 import { resolveGroups } from '../model/group-model.ts'
@@ -442,6 +443,6 @@ export async function completeContainerPlacement(
   }
   const writes = await linkWrites(context, rewrites)
   validateDestinations(filesystem, writes)
-  await requireLoadableResult(context, requireElement(byId, parents.keys().next().value!), writes, [])
+  await requireLoadableResult(context, requireElement(byId, requireValue(parents.keys().next().value)), writes, [])
   await applyRewrites(repositoryRoot, writes, [])
 }

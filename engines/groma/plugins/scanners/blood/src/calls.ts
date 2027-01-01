@@ -1,18 +1,19 @@
 import type { ScanInvocation } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 
 function member(callee: Node): string | undefined {
   switch (callee.type) {
     case 'primary':
     case 'applied_head':
-      return member(callee.firstNamedChild!)
+      return member(requireValue(callee.firstNamedChild))
     case 'path':
-      return callee.lastNamedChild!.childForFieldName('name')!.text
+      return requireValue(requireValue(callee.lastNamedChild).childForFieldName('name')).text
     case 'implicit_variant':
-      return callee.lastNamedChild!.text
+      return requireValue(callee.lastNamedChild).text
     case 'member_expr':
     case 'applied_member_expr':
-      return callee.childForFieldName('property')!.text
+      return requireValue(callee.childForFieldName('property')).text
   }
 }
 
@@ -51,12 +52,12 @@ export function callsIn(body: Node, source: string): ScanInvocation[] {
     if (deferred(node)) return
     if (node.type === 'call_block_expr') {
       // f(args) { ... } wraps a complete call. A bare f { ... } supplies the call itself.
-      const callee = node.childForFieldName('function')!
+      const callee = requireValue(node.childForFieldName('function'))
       if (!call(callee)) record(node, callee)
       visit(callee)
       return
     }
-    if (call(node)) record(node, node.childForFieldName('function')!)
+    if (call(node)) record(node, requireValue(node.childForFieldName('function')))
     const skip = pattern(node)
     for (const child of node.namedChildren) {
       if (child.id !== skip?.id) visit(child)

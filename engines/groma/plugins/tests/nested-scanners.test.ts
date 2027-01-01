@@ -17,6 +17,7 @@ import vueManifest from '../../plugins/scanners/vue/package.json'
 import vueScanner, { scanVue } from '../../plugins/scanners/vue/src/index.ts'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands each scanner with its package defaults. */
 const reactFiles = (root: string) => scannerFiles(root, reactManifest.groma.scanner)
@@ -78,7 +79,7 @@ for (const [id, fixture, build, manifest, emitter, receiver] of [
       const scanner: ScannerPlugin = (await import(path.join(artifact, 'dist/index.js'))).default
       const files = () => scannerFiles(root, manifest.groma.scanner)
       await scanner.checkReadiness?.(root, {}, await files())
-      const observation = (await scanner.scan(root, {}, await files()))!
+      const observation = requireValue(await scanner.scan(root, {}, await files()))
       const owners = new Map(observation.files.map(file => [file.file, file.file]))
       const relationships = inferRelationships([observation], owners)
       for (const app of ['apps/one', 'apps/two']) {
@@ -89,12 +90,12 @@ for (const [id, fixture, build, manifest, emitter, receiver] of [
       expect(relationships.every(relation => relation.source.split('/')[1] === relation.target.split('/')[1])).toBe(
         true,
       )
-      expect(observation.invocations!.every(call => call.binding?.file.startsWith('apps/'))).toBe(true)
+      expect(requireValue(observation.invocations).every(call => call.binding?.file.startsWith('apps/'))).toBe(true)
       expect(observation.files.every(file => file.file.startsWith('apps/'))).toBe(true)
       // A nested project's config is one of the scanner's files, so changing it triggers the scanner.
       expect(await files()).toContain('apps/two/tsconfig.json')
       await writeFile(path.join(root, 'apps/two/tsconfig.json'), '{ invalid')
-      await expect(scanner.checkReadiness!(root, {}, await files())).rejects.toThrow()
+      await expect(requireValue(scanner.checkReadiness).call(scanner, root, {}, await files())).rejects.toThrow()
       await expect(scanner.scan(root, {}, await files())).rejects.toThrow()
       await rm(path.join(root, 'apps'), { recursive: true })
       await scanner.checkReadiness?.(root, {}, await files())
@@ -185,7 +186,7 @@ test.concurrent('a nested Vue package owns its components once when the parent c
       path.join(child, 'Child.vue'),
       '<script setup lang="ts">function wave() { return 42 }</script><template>Child</template>',
     )
-    const observation = (await scanVue(root, {}, await vueFiles(root)))!
+    const observation = requireValue(await scanVue(root, {}, await vueFiles(root)))
     expect(observation.files.find(file => file.file === 'packages/child/Child.vue')?.roots).toHaveLength(1)
     expect(
       observation.operations?.filter(
@@ -227,14 +228,16 @@ test.concurrent('TypeScript uses nested config aliases and refreshes resolution 
     }
     const graph = await buildImportGraph(root, await typescriptFiles(root))
     for (const app of ['one', 'two'])
-      expect(graph.files.find(file => file.file === `apps/${app}/entry.ts`)!.imports).toEqual([`apps/${app}/target.ts`])
+      expect(requireValue(graph.files.find(file => file.file === `apps/${app}/entry.ts`)).imports).toEqual([
+        `apps/${app}/target.ts`,
+      ])
     const operations = new Map(graph.operations.map(operation => [operation.id, operation]))
     const calls = graph.invocations.filter(call => operations.get(call.source)?.name === 'run')
     expect(calls).toHaveLength(2)
     for (const call of calls) {
       expect(call.unresolved).toBe(false)
       expect(operations.get(call.targets[0])?.file).toBe(
-        operations.get(call.source)!.file.replace('entry.ts', 'target.ts'),
+        requireValue(operations.get(call.source)).file.replace('entry.ts', 'target.ts'),
       )
     }
     await writeFile(
@@ -249,8 +252,12 @@ test.concurrent('TypeScript uses nested config aliases and refreshes resolution 
     )
     const files = await typescriptFiles(root)
     const after = await buildImportGraph(root, files)
-    expect(after.files.find(file => file.file === 'apps/one/entry.ts')!.imports).toEqual(['apps/one/other.ts'])
-    expect(after.files.find(file => file.file === 'apps/two/entry.ts')!.imports).toEqual(['apps/two/target.ts'])
+    expect(requireValue(after.files.find(file => file.file === 'apps/one/entry.ts')).imports).toEqual([
+      'apps/one/other.ts',
+    ])
+    expect(requireValue(after.files.find(file => file.file === 'apps/two/entry.ts')).imports).toEqual([
+      'apps/two/target.ts',
+    ])
     // A nested config is one of the scanner's files, so changing it triggers the scanner.
     expect(files).toContain('apps/one/tsconfig.json')
   } finally {
@@ -286,7 +293,7 @@ test.concurrent('the config whose directory contains a file owns it, not a deepe
     )
     await writeFile(path.join(root, 'app/target.ts'), 'export function work() { return 1 }')
     const graph = await buildImportGraph(root, await typescriptFiles(root))
-    expect(graph.files.find(file => file.file === 'app/entry.ts')!.imports).toEqual(['app/target.ts'])
+    expect(requireValue(graph.files.find(file => file.file === 'app/entry.ts')).imports).toEqual(['app/target.ts'])
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -322,7 +329,7 @@ test.concurrent('TypeScript configs with no inputs or an absent base keep valid 
     await writeFile(path.join(root, 'test/fixture/view.tsx.fixture'), 'export const view = <div />')
     const graph = await buildImportGraph(root, await includedFiles(root))
     expect(graph.files.map(file => file.file).sort()).toEqual(['app/entry.ts', 'app/target.ts'])
-    expect(graph.files.find(file => file.file === 'app/entry.ts')!.imports).toEqual(['app/target.ts'])
+    expect(requireValue(graph.files.find(file => file.file === 'app/entry.ts')).imports).toEqual(['app/target.ts'])
     expect(graph.operations.some(operation => operation.file === 'app/entry.ts' && operation.name === 'run')).toBe(true)
     expect(graph.diagnostics.map(item => [item.severity, item.file])).toEqual([
       ['warning', 'app/tsconfig.json'],
@@ -351,7 +358,7 @@ test.concurrent('a TypeScript scan keeps source when a referenced generated conf
     await writeFile(path.join(root, 'app/target.ts'), 'export function work() { return 1 }')
     const graph = await buildImportGraph(root, await typescriptFiles(root))
     expect(graph.files.map(file => file.file).sort()).toEqual(['app/entry.ts', 'app/target.ts'])
-    expect(graph.files.find(file => file.file === 'app/entry.ts')!.imports).toEqual(['app/target.ts'])
+    expect(requireValue(graph.files.find(file => file.file === 'app/entry.ts')).imports).toEqual(['app/target.ts'])
     expect(graph.diagnostics.map(item => [item.code, item.file])).toEqual([
       ['typescript-missing-config-reference', 'tsconfig.json'],
     ])
@@ -394,9 +401,9 @@ test.concurrent('shared TypeScript operations keep one physical identity and all
     const claims = graph.invocations.filter(call => call.source === shared[0].id)
     expect(claims).toHaveLength(2)
     expect(claims.every(call => !call.unresolved)).toBe(true)
-    expect(new Set(claims.flatMap(call => call.targets.map(target => operations.get(target)!.file)))).toEqual(
-      new Set(['apps/one/target.ts', 'apps/two/target.ts']),
-    )
+    expect(
+      new Set(claims.flatMap(call => call.targets.map(target => requireValue(operations.get(target)).file))),
+    ).toEqual(new Set(['apps/one/target.ts', 'apps/two/target.ts']))
   } finally {
     await rm(root, { recursive: true, force: true })
   }

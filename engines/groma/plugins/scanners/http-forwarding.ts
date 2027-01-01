@@ -1,3 +1,4 @@
+import { requireValue } from '../../src/shared/require-value.ts'
 import { type Call, type Node, propertyKey, unwrapped } from './http-syntax.ts'
 import { declarationOf, type FunctionBody, functionOf, type UrlContext } from './http-values.ts'
 
@@ -32,7 +33,7 @@ async function parameterAt(context: UrlContext, fn: FunctionBody, name: Node): P
     context.ts.isIdentifier(fn.parameters[position].name) &&
     fn.parameters[position].dotDotDotToken === undefined &&
     fn.parameters[position].initializer === undefined
-  return plain && !(await context.bindings.reassigned(declaration!)) ? position : -1
+  return plain && !(await context.bindings.reassigned(requireValue(declaration))) ? position : -1
 }
 
 /** The caller's method reaches fetch only while the wrapper leaves that option unchanged. */

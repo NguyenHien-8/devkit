@@ -8,6 +8,7 @@ import type {
 } from '../../src/features/model/types.ts'
 import { pairDescriptions } from '../../src/features/visualization/shared/relationship-text.ts'
 import { inspectDetails } from '../../src/features/visualization/web/organisms/details.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { relationshipPairsFixtureRoot, terminalModel } from '../../tests/support/helpers.ts'
 
 function element(
@@ -99,11 +100,11 @@ test.concurrent('details list children, promoted peers, and files', () => {
 
 test.concurrent('details list a combined pair once with its exact relationships and distinct descriptions', async () => {
   const model = await terminalModel(relationshipPairsFixtureRoot)
-  const site = inspectDetails(model.elements.find(element => element.id === 'site')!, model)
+  const site = inspectDetails(requireValue(model.elements.find(element => element.id === 'site')), model)
   const ends = (item: { source: { representationId: string }; target: { representationId: string } }) =>
     `${item.source.representationId}>${item.target.representationId}`
   expect(site.relationships.map(ends).sort()).toEqual(['backend>site', 'site>backend'])
-  const toBackend = site.relationships.find(pair => ends(pair) === 'site>backend')!
+  const toBackend = requireValue(site.relationships.find(pair => ends(pair) === 'site>backend'))
   expect(toBackend.relationships.map(ends).sort()).toEqual(['speakers>people', 'talks>people', 'talks>sessions'])
   expect(pairDescriptions(toBackend)).toHaveLength(2)
 })
@@ -150,7 +151,7 @@ test.concurrent('the details pane offers Remove only where the verb would succee
     ],
   }
   const removable = (id: string) =>
-    inspectDetails(fixture.elements.find(element => element.id === id)!, fixture).removable
+    inspectDetails(requireValue(fixture.elements.find(element => element.id === id)), fixture).removable
   expect(removable('ann')).toBe(true)
   // The draft wants the bins to go. It needs both ends of the connection it plans.
   expect(removable('bins')).toBe(true)

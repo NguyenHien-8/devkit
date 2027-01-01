@@ -1,4 +1,5 @@
 import type { CodeDeclaration, CodeFile, CodeSymbol, CodeType, CodeVisibility, SourceReference } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import type { CppDeclarations, CppFunction, CppType } from './declarations.ts'
 
 export interface CppFile extends CppDeclarations {
@@ -22,10 +23,10 @@ function symbol(
 function typeOutline(type: CppType, names: readonly string[]): CodeType {
   return {
     kind: 'type',
-    ...symbol(type, type.visibility!, names),
+    ...symbol(type, requireValue(type.visibility), names),
     members: type.members
       .filter(member => member.visibility !== undefined)
-      .map(member => symbol(member, member.visibility!, names, type.name)),
+      .map(member => symbol(member, requireValue(member.visibility), names, type.name)),
   }
 }
 

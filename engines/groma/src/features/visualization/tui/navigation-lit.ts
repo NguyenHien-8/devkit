@@ -1,3 +1,4 @@
+import { requireValue } from '../../../shared/require-value.ts'
 import type { ArchitectureFlow } from '../../model/types.ts'
 import { touchedElements } from '../../work/pins.ts'
 import { selectedWorkItem } from '../../work/tui/work/model.ts'
@@ -59,9 +60,9 @@ function litRelationships(chosen: string, pairs: readonly RelationshipPair[]): L
   )
   return {
     chosen,
-    relationshipIds: new Set([...used!, ...using!].map(({ id }) => id)),
-    uses: new Set(used!.map(({ target }) => target)),
-    usedBy: new Set(using!.map(({ source }) => source)),
+    relationshipIds: new Set([...requireValue(used), ...requireValue(using)].map(({ id }) => id)),
+    uses: new Set(requireValue(used).map(({ target }) => target)),
+    usedBy: new Set(requireValue(using).map(({ source }) => source)),
     involved: NOTHING,
     isFlow: false,
   }

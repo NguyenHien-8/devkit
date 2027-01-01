@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { isEmptyWorld } from '../../../model/empty-world.ts'
 import { selectedWorkItem, shownStatuses, workRows } from '../../../work/tui/work/model.ts'
 import type { MapColors } from '../atoms/colors.ts'
@@ -24,7 +25,7 @@ function overlayView(theme: ViewerTheme, world: TerminalViewModel, state: Viewer
   const [title, lines] =
     state.overlay.shows === 'keys'
       ? ['Keys', keysLines(theme, width)]
-      : [world.project!.title, profileLines(theme, world.project!, width)]
+      : [requireValue(world.project).title, profileLines(theme, requireValue(world.project), width)]
   return { title, titleColor: theme.foreground, lines: { lines }, scroll: state.detailsScroll }
 }
 

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import { isPlanned } from '../../../../drafts/marks.ts'
 import { buildingFont, iconAbove } from '../../../layout/measure.ts'
 import type { BuildingFloor } from '../../../layout/types.ts'
@@ -44,7 +45,7 @@ function floorSvg(
     const points = pointsAttribute(face.points)
     const shape = node('polygon', { points }, `face ${face.side}`)
     if (face.side === 'top') return [shape]
-    const pattern = floorPattern(projected, floor, face.plane!)
+    const pattern = floorPattern(projected, floor, requireValue(face.plane))
     return [shape, node('polygon', { points, style: `fill:url(#${pattern})` }, `pattern ${face.side}`)]
   })
   return floor === undefined

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 /** One choice of a choice field. */
 export interface Choice {
   /** The value the form sends; '' is the choice that clears the field. */
@@ -47,7 +48,7 @@ export function choiceField(
     list.className = 'choice-list'
     list.append(filterBox(list, label))
     appendRows(list, name, listed, value)
-    field.append(listSwitch(name, label, choices.find(choice => choice.value === '')!, value, list), list)
+    field.append(listSwitch(name, label, requireValue(choices.find(choice => choice.value === '')), value, list), list)
   }
   const namePick = (): void => {
     pick.textContent = pickedLabel(field, value)
@@ -65,15 +66,19 @@ export function choiceField(
 function pickedLabel(field: HTMLElement, value: string | undefined): string {
   const picked = field.querySelector<HTMLInputElement>('input[type="radio"]:checked')
   if (picked === null) return value === undefined ? 'mixed' : ''
-  return picked.value === '' ? '' : picked.getAttribute('aria-label')!
+  return picked.value === '' ? '' : requireValue(picked.getAttribute('aria-label'))
 }
 
 /** Adds the choices to `host`: one row per heading, in the order the headings first appear. The choices without a heading share one row. */
 function appendRows(host: HTMLElement, name: string, choices: readonly Choice[], value: string | undefined): void {
   const rows = new Map<string | undefined, HTMLElement>()
   for (const choice of choices) {
-    if (!rows.has(choice.heading)) rows.set(choice.heading, choiceRow(host, choice.heading))
-    rows.get(choice.heading)!.append(choiceOption(name, choice, value))
+    let row = rows.get(choice.heading)
+    if (!row) {
+      row = choiceRow(host, choice.heading)
+      rows.set(choice.heading, row)
+    }
+    row.append(choiceOption(name, choice, value))
   }
 }
 
@@ -170,7 +175,9 @@ function filterBox(list: HTMLElement, label: string): HTMLInputElement {
   filter.addEventListener('input', () => {
     const typed = filter.value.trim().toLowerCase()
     for (const option of list.querySelectorAll<HTMLElement>('.choices label')) {
-      option.hidden = ![option.title, option.dataset.heading!].some(text => text.toLowerCase().includes(typed))
+      option.hidden = ![option.title, requireValue(option.dataset.heading)].some(text =>
+        text.toLowerCase().includes(typed),
+      )
     }
   })
   // Enter in a box of a form presses Save. While text is typed here the person is still looking for a

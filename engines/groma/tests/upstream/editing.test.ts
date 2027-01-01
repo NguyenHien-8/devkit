@@ -13,6 +13,7 @@ import { scanRepository } from '../../src/features/scanning/scanner.ts'
 import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
 import { inspectDetails } from '../../src/features/visualization/web/organisms/details.ts'
 import { GromaFileSystem } from '../../src/infrastructure/groma-filesystem.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { okfFixtureRoot, repositoryRoot, withFixture } from '../../tests/support/helpers.ts'
 
 async function fixture(): Promise<string> {
@@ -81,7 +82,7 @@ test.concurrent('a file links to a virtual component through its source owner un
     await writes.add(root, link)
 
     const world = await loadAnnotatedArchitecture(root)
-    const relationship = world.relationships.find(row => row.source === 'stock' && row.target === id)!
+    const relationship = requireValue(world.relationships.find(row => row.source === 'stock' && row.target === id))
     assert.deepEqual(
       relationship.connections?.map(row => [row.source, row.target]),
       [[link.name, id]],
@@ -126,9 +127,10 @@ test.concurrent('web edits reject conflicting fields as one request and accept u
         },
       },
     })
-    const read = async () => (await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock')!
+    const read = async () =>
+      requireValue((await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock'))
     const send = (input: object) =>
-      session!.fetch(
+      requireValue(session).fetch(
         new Request('http://localhost/edit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -168,12 +170,12 @@ test.concurrent('web edits reject conflicting fields as one request and accept u
     const profile = await import('../../src/features/workspaces/project-profile.ts').then(module =>
       module.loadProjectProfile(root),
     )
-    const project = { id: 'project', title: ' Inventory service ', original: { title: profile!.title } }
+    const project = { id: 'project', title: ' Inventory service ', original: { title: requireValue(profile).title } }
     assert.equal((await send(project)).status, 200)
     assert.equal((await send(project)).status, 200)
     await writes.edit(root, { id: 'stock', technology: 'TypeScript,Bun' })
     const world = await loadAnnotatedArchitecture(root)
-    const inspected = inspectDetails(world.elements.find(element => element.id === 'stock')!, world)
+    const inspected = inspectDetails(requireValue(world.elements.find(element => element.id === 'stock')), world)
     const technology = changedEdit({ technology: inspected.technology }, { technology: 'TypeScript' })
     assert.equal((await send(technology)).status, 200)
     assert.equal((await read()).technology, 'TypeScript')
@@ -268,7 +270,8 @@ test.concurrent('a refused edit of several elements leaves every document unchan
 test.concurrent('color edits set and clear the name, refuse an unknown one, and other edits and scans keep it', async () => {
   const root = await fixture()
   try {
-    const read = async () => (await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'api')!
+    const read = async () =>
+      requireValue((await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'api'))
     await writes.edit(root, { id: 'api', color: 'violet' })
     await writes.edit(root, { id: 'api', title: 'Order API' })
     await scanRepository(root)
@@ -290,7 +293,8 @@ test.concurrent('color edits set and clear the name, refuse an unknown one, and 
 test.concurrent('icon edits set and clear the name, refuse an unknown one and the project record, and other edits and scans keep it', async () => {
   const root = await fixture()
   try {
-    const read = async () => (await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'api')!
+    const read = async () =>
+      requireValue((await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'api'))
     await writes.edit(root, { id: 'api', icon: 'database' })
     await writes.edit(root, { id: 'api', title: 'Order API' })
     await scanRepository(root)

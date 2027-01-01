@@ -1,6 +1,5 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import type { AnnotatedArchitectureModel, WorldElement } from '../../src/features/model/types.ts'
 import { GAP, ISLAND_GAP, NESTED_CONTENT_PAD } from '../../src/features/visualization/layout/forces.ts'
@@ -27,6 +26,7 @@ import {
   textWidth,
 } from '../../src/features/visualization/layout/measure.ts'
 import type { CellRect, SheetScene } from '../../src/features/visualization/layout/types.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box, sheetScene, uses, viewerFixtureRoot, worldOf } from '../../tests/support/helpers.ts'
 
 const unit = { x: 0, y: 0, width: 1, height: 1 }
@@ -112,7 +112,7 @@ test.concurrent('a building keeps the ground its roof hides clear of its north a
       [uses('relationship:0', 'tall', 'short'), uses('relationship:1', 'middling', 'tall')],
     ),
   )
-  assert.ok(shadeOf(scene.buildings.find(building => building.id === 'tall')!.heightUnits) > 0)
+  assert.ok(shadeOf(requireValue(scene.buildings.find(building => building.id === 'tall')).heightUnits) > 0)
   let pairs = 0
   for (const near of scene.buildings.filter(building => shadeOf(building.heightUnits) > 0)) {
     /** The ground the roof hides, plus the one cell an arrow needs to run out of one building and into the next. */
@@ -197,7 +197,7 @@ test.concurrent('actors and external islands centre their buildings above their 
     ]),
   )
   for (const kind of ['actors', 'external'] as const) {
-    const island = scene.islands.find(item => item.kind === kind)!
+    const island = requireValue(scene.islands.find(item => item.kind === kind))
     assert.notEqual(island.rect.w, island.rect.d)
     const rects = scene.buildings.filter(building => building.surface === island.key).map(building => building.rect)
     const west = Math.min(...rects.map(rect => rect.gx)) - island.rect.gx
@@ -325,10 +325,10 @@ test.concurrent('file measurements control building height and area while actor 
     ]),
   )
   for (const building of scene.buildings) assert.equal(building.heightUnits, 1)
-  const ann = scene.buildings.find(building => building.id === 'ann')!
+  const ann = requireValue(scene.buildings.find(building => building.id === 'ann'))
   assert.equal(ann.shape.kind, 'round')
   assert.ok(ann.rect.w === ann.rect.d && ann.rect.w > 2 && ann.lines.length === 2)
-  const bank = scene.buildings.find(building => building.id === 'bank')!
+  const bank = requireValue(scene.buildings.find(building => building.id === 'bank'))
   assert.equal(bank.shape.kind, 'pill')
   assert.ok(bank.rect.d * PLANE >= ISLAND_FONT + 2 * textPadding(ISLAND_FONT))
   assert.equal(bank.lines.length, 1)
@@ -361,11 +361,11 @@ test.concurrent('source files compress into nested project-relative floors witho
       }),
     ]),
   )
-  const single = scene.buildings.find(building => building.id === 'single')!
-  const plate = scene.buildings.find(building => building.id === 'review')!
+  const single = requireValue(scene.buildings.find(building => building.id === 'single'))
+  const plate = requireValue(scene.buildings.find(building => building.id === 'review'))
   assert.ok(plate.heightUnits > 0 && plate.heightUnits < single.heightUnits)
-  const middle = scene.buildings.find(building => building.id === 'middle')!
-  const tower = scene.buildings.find(building => building.id === 'tower')!
+  const middle = requireValue(scene.buildings.find(building => building.id === 'middle'))
+  const tower = requireValue(scene.buildings.find(building => building.id === 'tower'))
   assert.equal(single.floors.length, 1)
   assert.equal(middle.floors.length, 3)
   assert.equal(middle.floors.flatMap(floor => floor.files).length, 4)
@@ -391,9 +391,9 @@ test.concurrent('a surface is at least as wide as its own name', () => {
       box('api', 'container', unit, { parent: 'observed:shop', title: 'An application programming interface' }),
     ]),
   )
-  const external = scene.islands.find(island => island.kind === 'external')!
+  const external = requireValue(scene.islands.find(island => island.kind === 'external'))
   assert.ok(external.rect.w * PLANE >= textWidth('EXTERNAL SYSTEMS', ISLAND_FONT, ISLAND_SPACING) + 2 * SURFACE_PAD)
-  const shop = scene.islands.find(island => island.kind === 'system')!
+  const shop = requireValue(scene.islands.find(island => island.kind === 'system'))
   assert.ok(shop.rect.w * PLANE >= textWidth(shop.name.toUpperCase(), ISLAND_FONT, ISLAND_SPACING) + 2 * SURFACE_PAD)
   const api = scene.slabs[0]
   assert.ok(api.rect.w * PLANE >= textWidth(api.title, CONTAINER_FONT) + 2 * SURFACE_PAD)

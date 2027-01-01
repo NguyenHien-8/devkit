@@ -6,6 +6,7 @@ import {
   type TechnologyFinding,
 } from '../../src/features/scanning/runtime/modules/catalog.ts'
 import { selectPublishedScanner } from '../../src/features/scanning/runtime/modules/published.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const catalog: OfficialScanner[] = [
   {
@@ -70,7 +71,7 @@ test.concurrent('installation chooses the newest published stable release for Gr
       const releases = packages[name]
       return Response.json({
         name,
-        'dist-tags': { latest: releases.at(-1)!.version },
+        'dist-tags': { latest: requireValue(releases.at(-1)).version },
         versions: Object.fromEntries(releases.map(item => [item.version, item])),
       })
     },

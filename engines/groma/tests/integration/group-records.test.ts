@@ -7,6 +7,7 @@ import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/
 import { writes } from '../../src/features/authoring/authoring.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { repositoryRoot, storeElement } from '../support/helpers.ts'
 
 /** One system, its api container, and the components orders and stock, which both carry authored meaning. */
@@ -187,7 +188,7 @@ test.concurrent('a scan never gives a new component the id of a group', async ()
       element.code.some(code => code.file === file),
     )
     expect(owner).toBeDefined()
-    expect(owner!.id).not.toBe(group.id)
+    expect(requireValue(owner).id).not.toBe(group.id)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

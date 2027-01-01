@@ -8,6 +8,7 @@ import { buildPackage } from '../../plugins/scanners/nasm/build.ts'
 import manifest from '../../plugins/scanners/nasm/package.json'
 import { evidence } from '../../plugins/scanners/nasm/src/evidence.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/nasm-source')
 
@@ -81,20 +82,20 @@ test.concurrent('NASM retains macro call-site origins, include scope and uncerta
     await writeFile(path.join(root, 'excluded.asm'), '%error excluded input\n')
     const selected = await scannerFiles(root, { ...manifest.groma.scanner, exclude: ['excluded.asm'] })
     expect(selected).toEqual(['helpers.asm', 'macros.inc', 'main.asm'])
-    expect(await scanner.listSourceFiles!(root, {}, selected)).toEqual(selected)
-    await scanner.checkReadiness!(root, {}, selected)
+    expect(await requireValue(scanner.listSourceFiles).call(scanner, root, {}, selected)).toEqual(selected)
+    await requireValue(scanner.checkReadiness).call(scanner, root, {}, selected)
     const text = (await readFile(path.join(root, 'main.asm'), 'utf8'))
       .replace('A source', 'A 🚀 source')
       .replace(/\r?\n/g, '\r\n')
     expect(text).not.toContain('\r\r\n')
     await writeFile(path.join(root, 'main.asm'), text)
-    const observation = (await scanner.scan(root, {}, selected))!
-    const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))
+    const observation = requireValue(await scanner.scan(root, {}, selected))
+    const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation]))
     expect([...operations.values()].map(operation => operation.name).sort()).toEqual(['helper', 'main', 'main.local'])
-    const calls = observation.invocations!.map(call => ({
+    const calls = requireValue(observation.invocations).map(call => ({
       ...call,
-      caller: operations.get(call.source)!.name,
-      providers: call.targets.map(id => operations.get(id)!.name),
+      caller: requireValue(operations.get(call.source)).name,
+      providers: call.targets.map(id => requireValue(operations.get(id)).name),
     }))
     expect(calls).toHaveLength(4)
     expect(calls.find(call => call.member === 'helper')).toMatchObject({
@@ -117,7 +118,8 @@ test.concurrent('NASM retains macro call-site origins, include scope and uncerta
     })
     expect(observation.sourceUnits).toBeUndefined()
     expect(observation.entryPoints).toBeUndefined()
-    const outline = await scanner.readCodeStructure!(
+    const outline = await requireValue(scanner.readCodeStructure).call(
+      scanner,
       root,
       [
         { file: 'helpers.asm', symbols: ['helper'] },
@@ -136,7 +138,7 @@ test.concurrent('NASM retains macro call-site origins, include scope and uncerta
       ['helpers.asm', [['helper', 4, 'internal', true]]],
       ['main.asm', [['main', 10, 'public', true]]],
     ])
-    expect(operations.get('main.asm:main')!.position).toBe(text.indexOf('ROUTINE main'))
+    expect(requireValue(operations.get('main.asm:main')).position).toBe(text.indexOf('ROUTINE main'))
     // The include is still on disk: only the selected snapshot may supply its contents.
     await expect(
       scanner.scan(

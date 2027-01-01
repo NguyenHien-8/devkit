@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import scanner from '../../plugins/scanners/cpp/src/index.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 async function fixture(run: (root: string, files: string[]) => Promise<void>): Promise<void> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-cpp-'))
@@ -35,7 +36,7 @@ test.concurrent('C++ outlines declarations in source order with language access 
       'helper',
       'forward',
     ])
-    const service = outline.declarations.find(value => value.name === 'Service')!
+    const service = requireValue(outline.declarations.find(value => value.name === 'Service'))
     expect(service.kind).toBe('type')
     if (service.kind !== 'type') throw new Error('Expected Service type')
     expect(service.entry).toBe(true)
@@ -48,8 +49,8 @@ test.concurrent('C++ outlines declarations in source order with language access 
       ['secret', 'private', false],
     ])
     expect(service.members.map(value => value.line)).toEqual([6, 7, 8, 9, 11, 14])
-    expect(outline.declarations.find(value => value.name === 'helper')!.visibility).toBe('private')
-    const record = outline.declarations.find(value => value.name === 'Record')!
+    expect(requireValue(outline.declarations.find(value => value.name === 'helper')).visibility).toBe('private')
+    const record = requireValue(outline.declarations.find(value => value.name === 'Record'))
     expect(record.kind === 'type' && record.members.map(value => value.visibility)).toEqual(['public', 'private'])
   }))
 
@@ -57,7 +58,7 @@ test.concurrent('C++ separate definitions use selected declaration access, witho
   fixture(async (root, files) => {
     const references = [{ file: 'api.cpp', symbols: ['Service', 'stop'] }]
     const [outline] = await scanner.readCodeStructure(root, references, {}, files)
-    const service = outline.declarations.find(value => value.name === 'Service')!
+    const service = requireValue(outline.declarations.find(value => value.name === 'Service'))
     expect(service.kind === 'type' && service.members.map(value => [value.name, value.visibility, value.line])).toEqual(
       [
         ['Service', 'public', 3],
@@ -71,7 +72,7 @@ test.concurrent('C++ separate definitions use selected declaration access, witho
     expect(
       service.kind === 'type' && service.members.filter(member => member.entry).map(member => member.name),
     ).toEqual(['stop'])
-    expect(outline.declarations.find(value => value.name === 'fileOnly')!.visibility).toBe('private')
+    expect(requireValue(outline.declarations.find(value => value.name === 'fileOnly')).visibility).toBe('private')
     expect(outline.declarations.some(value => value.name === 'topLambda' && value.kind === 'function')).toBe(true)
     const [withoutHeader] = await scanner.readCodeStructure(root, references)
     expect(withoutHeader.declarations.some(value => value.name === 'Service')).toBe(false)
@@ -80,18 +81,20 @@ test.concurrent('C++ separate definitions use selected declaration access, witho
 test.concurrent('C++ evidence keeps real caller ownership and UTF-16 positions, without guessed overload targets', () =>
   fixture(async (root, files) => {
     const before = await Promise.all(files.map(file => readFile(path.join(root, file), 'utf8')))
-    const scan = (await scanner.scan(root, {}, files))!
-    const run = scan.operations!.find(operation => operation.name === 'app::Service::run')!
+    const scan = requireValue(await scanner.scan(root, {}, files))
+    const run = requireValue(requireValue(scan.operations).find(operation => operation.name === 'app::Service::run'))
     expect(run.position).toBe(before[1].indexOf('void app::Service::run'))
-    const calls = scan.invocations!.filter(call => call.source === run.id)
+    const calls = requireValue(scan.invocations).filter(call => call.source === run.id)
     expect(calls.map(call => call.member)).toEqual(['emit', 'captureValue', 'record.save'])
     expect(calls[0].position).toBe(before[1].indexOf('emit(value)'))
-    expect(scan.operations!.some(operation => operation.name.endsWith('Local::own'))).toBe(true)
-    expect(scan.invocations!.find(call => call.member === 'localCall')!.source).not.toBe(run.id)
-    expect(scan.invocations!.some(call => call.member === 'makeCounter')).toBe(true)
-    expect(scan.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBe(true)
-    expect(scan.operations!.some(operation => operation.name === 'app::forward')).toBe(false)
-    expect(scan.operations!.every(operation => operation.tokens === undefined)).toBe(true)
+    expect(requireValue(scan.operations).some(operation => operation.name.endsWith('Local::own'))).toBe(true)
+    expect(requireValue(requireValue(scan.invocations).find(call => call.member === 'localCall')).source).not.toBe(
+      run.id,
+    )
+    expect(requireValue(scan.invocations).some(call => call.member === 'makeCounter')).toBe(true)
+    expect(requireValue(scan.invocations).every(call => call.unresolved && call.targets.length === 0)).toBe(true)
+    expect(requireValue(scan.operations).some(operation => operation.name === 'app::forward')).toBe(false)
+    expect(requireValue(scan.operations).every(operation => operation.tokens === undefined)).toBe(true)
     expect(scan.entryPoints).toBeUndefined()
     expect(scan.diagnostics.some(diagnostic => diagnostic.code === 'CPP_CONDITIONAL_SOURCE')).toBe(true)
     expect(await scanner.scan(root, {}, [...files].reverse())).toEqual(scan)
@@ -102,7 +105,7 @@ test.concurrent('C++ checks only selected sources and reports concrete parser fa
   fixture(async root => {
     await writeFile(path.join(root, 'invalid.cpp'), 'void broken( {')
     expect(await scanner.listSourceFiles(root, {}, ['api.hpp', 'other.txt', 'api.hpp'])).toEqual(['api.hpp'])
-    expect((await scanner.scan(root, {}, ['api.hpp']))!.files.map(file => file.file)).toEqual(['api.hpp'])
+    expect(requireValue(await scanner.scan(root, {}, ['api.hpp'])).files.map(file => file.file)).toEqual(['api.hpp'])
     await expect(scanner.scan(root, {}, ['invalid.cpp'])).rejects.toThrow('invalid.cpp:1:')
     await expect(scanner.checkReadiness(root, {}, ['invalid.cpp'])).rejects.toThrow('invalid.cpp:1:')
   }))
@@ -139,8 +142,8 @@ void run() {
       ['second', 'private'],
       ['last', 'protected'],
     ])
-    const scan = (await scanner.scan(root, {}, ['access.hpp']))!
-    expect(scan.invocations!.map(call => call.member)).toEqual(['work', 'other'])
+    const scan = requireValue(await scanner.scan(root, {}, ['access.hpp']))
+    expect(requireValue(scan.invocations).map(call => call.member)).toEqual(['work', 'other'])
   }))
 
 test.concurrent('C++ friend functions are not class members and static named lambdas remain file-local', () =>
@@ -166,8 +169,8 @@ inline constexpr auto shared = [] { call(); };
       ['constant', 'private'],
       ['shared', 'public'],
     ])
-    const scan = (await scanner.scan(root, {}, ['friends.cpp']))!
-    expect(scan.operations!.find(operation => operation.name === 'friendBody')).toBeDefined()
+    const scan = requireValue(await scanner.scan(root, {}, ['friends.cpp']))
+    expect(requireValue(scan.operations).find(operation => operation.name === 'friendBody')).toBeDefined()
   }))
 
 test.concurrent('C++ out-of-line conversion operators retain implementation evidence and their type outline', () =>
@@ -179,14 +182,17 @@ Value::operator bool() const { return probe(); }
 Value::operator const std::string & () const noexcept { return text; }
 `,
     )
-    const scan = (await scanner.scan(root, {}, ['conversion.cpp']))!
-    const operation = scan.operations!.find(value => value.name === 'Value::operator bool')
+    const scan = requireValue(await scanner.scan(root, {}, ['conversion.cpp']))
+    const operation = requireValue(scan.operations).find(value => value.name === 'Value::operator bool')
     expect(operation).toBeDefined()
-    expect(scan.invocations!.find(call => call.member === 'probe')!.source).toBe(operation!.id)
-    expect(scan.operations!.map(value => value.name).sort()).toEqual([
-      'Value::operator bool',
-      'Value::operator const std::string&',
-    ])
+    expect(requireValue(requireValue(scan.invocations).find(call => call.member === 'probe')).source).toBe(
+      requireValue(operation).id,
+    )
+    expect(
+      requireValue(scan.operations)
+        .map(value => value.name)
+        .sort(),
+    ).toEqual(['Value::operator bool', 'Value::operator const std::string&'])
     const [outline] = await scanner.readCodeStructure(root, [{ file: 'conversion.cpp', symbols: [] }])
     const type = outline.declarations[0]
     expect(type.kind === 'type' && type.members.map(member => [member.name, member.line])).toEqual([
@@ -291,9 +297,9 @@ void run(bool condition, int count) {
 }
 `,
     )
-    const scan = (await scanner.scan(root, {}, ['standard.cpp']))!
-    expect(scan.operations!.map(operation => operation.name)).toEqual(['run'])
-    expect(scan.invocations!.map(call => [call.member, call.line])).toEqual([
+    const scan = requireValue(await scanner.scan(root, {}, ['standard.cpp']))
+    expect(requireValue(scan.operations).map(operation => operation.name)).toEqual(['run'])
+    expect(requireValue(scan.invocations).map(call => [call.member, call.line])).toEqual([
       ['consume', 7],
       ['int', 8],
     ])
@@ -335,9 +341,9 @@ void Parser::same(double value) {}
       ['parse', 13, 'public'],
       ['parse', 14, 'private'],
     ])
-    const scan = (await scanner.scan(root, {}, ['overloads.cpp']))!
-    expect(scan.operations!.length).toBe(6)
-    expect(scan.operations!.find(operation => operation.name === 'Parser::parse')!.position).toBe(
-      source.indexOf('void Parser::parse'),
-    )
+    const scan = requireValue(await scanner.scan(root, {}, ['overloads.cpp']))
+    expect(requireValue(scan.operations).length).toBe(6)
+    expect(
+      requireValue(requireValue(scan.operations).find(operation => operation.name === 'Parser::parse')).position,
+    ).toBe(source.indexOf('void Parser::parse'))
   }))

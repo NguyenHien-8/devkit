@@ -1,3 +1,5 @@
+import { requireValue } from '../../../../shared/require-value.ts'
+
 /** Local motion and DOM updates for the task summary, never the whole details pane. */
 function animateChange(node: HTMLElement, added: boolean, offset = 0, changed = true): void {
   for (const animation of node.getAnimations()) animation.cancel()
@@ -60,7 +62,7 @@ function updateChildren(current: HTMLElement, next: HTMLElement): void {
 
 /** Preserve the same task's summary and animate only changed rows and their layout movement. */
 export function updateTaskSummary(host: HTMLElement, next: HTMLElement): void {
-  const body = host.querySelector<HTMLElement>('.body')!
+  const body = requireValue(host.querySelector<HTMLElement>('.body'))
   const current = body.firstElementChild as HTMLElement | null
   if (current === null || current.dataset.taskId !== next.dataset.taskId) {
     body.replaceChildren(next)

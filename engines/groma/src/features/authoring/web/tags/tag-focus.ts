@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { tagCounts } from '../../../model/tags.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
 import { chromeButton } from '../../../visualization/web/atoms/button.ts'
@@ -77,7 +78,7 @@ export function bindTagFocus(
   let world = initialWorld
   let focus = initial
   let committed: TagSelection | undefined
-  const host = document.getElementById('tag-control')!
+  const host = requireValue(document.getElementById('tag-control'))
   const bar = document.createElement('div')
   bar.className = 'floating-map-bar menu-bar'
   const button = tagsButton()

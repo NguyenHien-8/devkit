@@ -21,6 +21,7 @@ import {
   routeReach,
 } from '../../src/features/visualization/layout/route/space.ts'
 import type { SheetScene } from '../../src/features/visualization/layout/types.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box, sheetScene, uses } from '../../tests/support/helpers.ts'
 
 const unit = { x: 0, y: 0, width: 1, height: 1 }
@@ -92,10 +93,13 @@ test.concurrent('connection demand grows port capacity and clear routing envelop
   const counts = connectionCounts(world.relationships)
   const endpoints = endpointsOf(scene)
   const envelopes = scene.buildings.map(building => {
-    const count = counts.get(building.representationId)!
+    const count = requireValue(counts.get(building.representationId))
     // Ports occupy the middle half of a wall, with a turning margin on either side.
     assert.ok((Math.min(building.rect.w, building.rect.d) * ROUTE_UNIT) / 2 >= 2 * (count - 1) * ROUTE_SPACING)
-    const polygon = visibleObstacle(endpoints.get(building.representationId)!, routeReach(count) * ROUTE_UNIT)
+    const polygon = visibleObstacle(
+      requireValue(endpoints.get(building.representationId)),
+      routeReach(count) * ROUTE_UNIT,
+    )
     const xs = polygon.map(point => point.x)
     const ys = polygon.map(point => point.y)
     return {
@@ -179,7 +183,8 @@ test.concurrent('direct system and container endpoints grow enough wall space fo
       relationships: Array.from({ length: 64 }, (_, index) => uses(`r${index}`, 'actor', target)),
     }
     const scene = sheetScene(world)
-    const surface = target === 'system' ? scene.islands.find(island => island.kind === 'system')! : scene.slabs[0]
+    const surface =
+      target === 'system' ? requireValue(scene.islands.find(island => island.kind === 'system')) : scene.slabs[0]
     assert.ok((Math.min(surface.rect.w, surface.rect.d) * ROUTE_UNIT) / 2 >= 2 * 63 * ROUTE_SPACING)
     checkRoutes(scene, world)
   }

@@ -43,8 +43,8 @@ function routerRoutes(
   for (const name of router.domains) {
     const domain = domains.get(name)
     const routes = domainRoutes(domain, resources)
-    if (!routes) return undefined
-    if (domain!.servesSchema)
+    if (!domain || !routes) return undefined
+    if (domain.servesSchema)
       served.push({ method: '*', path: [literal('schema')] }, { method: '*', path: [literal('schema.json')] })
     served.push(
       ...routes.map(route => ({

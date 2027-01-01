@@ -6,13 +6,13 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ScannerPlugin } from '@groma/scanner'
 import { API, Program } from 'typescript/async'
-
 import { buildPackage } from '../../plugins/scanners/typescript/build.ts'
 import manifest from '../../plugins/scanners/typescript/package.json'
 import { buildImportGraph } from '../../plugins/scanners/typescript/src/graph.ts'
 import typescript from '../../plugins/scanners/typescript/src/index.ts'
 import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** A monorepo as a fresh checkout has it: no node_modules and no build output. */
 async function monorepo(files: Record<string, string>): Promise<string> {
@@ -130,14 +130,14 @@ test.concurrent('the scan reads no source, config or manifest its exclusions nam
       include: manifest.groma.scanner.include,
       exclude: [...manifest.groma.scanner.exclude, '!page.test.ts'],
     }
-    const scan = (await typescript.scan(root, {}, await scannerFiles(root, restored)))!
+    const scan = requireValue(await typescript.scan(root, {}, await scannerFiles(root, restored)))
     expect(scan.files.map(file => file.file)).toEqual([
       'apps/web/src/page.test.ts',
       'apps/web/src/page.ts',
       'packages/api/src/index.ts',
     ])
-    const files = new Map(scan.operations!.map(operation => [operation.id, operation.file]))
-    expect(scan.invocations!.flatMap(call => call.targets.map(target => files.get(target)))).toEqual([
+    const files = new Map(requireValue(scan.operations).map(operation => [operation.id, operation.file]))
+    expect(requireValue(scan.invocations).flatMap(call => call.targets.map(target => files.get(target)))).toEqual([
       'packages/api/src/index.ts',
     ])
   } finally {
@@ -158,7 +158,7 @@ test.concurrent('a package bin and a script that run build output become entries
     'packages/cli/src/run.ts': 'export function run(): void {}\n',
   })
   try {
-    const scan = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+    const scan = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
     expect(scan.entryPoints?.map(entry => entry.file).sort()).toEqual([
       'packages/cli/src/cli.ts',
       'packages/cli/src/main.ts',

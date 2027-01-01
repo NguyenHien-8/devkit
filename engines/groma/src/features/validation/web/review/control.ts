@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
 import { chromeButton } from '../../../visualization/web/atoms/button.ts'
 import { createSettingsDialog } from '../../../visualization/web/atoms/settings-dialog.ts'
@@ -32,7 +33,7 @@ interface Options {
 
 /** Project review owns findings; plugin configuration lives in Settings. */
 export function createProjectReview(options: Options) {
-  const toggle = document.getElementById('duplicates-toggle')!
+  const toggle = requireValue(document.getElementById('duplicates-toggle'))
   const popup = createSettingsDialog(
     'project-review',
     'Project review',
@@ -41,14 +42,14 @@ export function createProjectReview(options: Options) {
       '<section id="duplicates-panel" aria-labelledby="duplicates-title" hidden></section>',
     { onClose: () => duplicates.hide() },
   )
-  const pages = popup.dialog.querySelector<HTMLElement>('#review-pages')!
-  const links = popup.dialog.querySelector<HTMLElement>('#link-issues')!
+  const pages = requireValue(popup.dialog.querySelector<HTMLElement>('#review-pages'))
+  const links = requireValue(popup.dialog.querySelector<HTMLElement>('#link-issues'))
   const duplicates = createDuplicatesControl({
     world: options.world,
     revision: options.revision,
     navigate: options.navigate,
     readSource: options.data.readSource,
-    host: popup.dialog.querySelector<HTMLElement>('#duplicates-panel')!,
+    host: requireValue(popup.dialog.querySelector<HTMLElement>('#duplicates-panel')),
     close: popup.close,
   })
   const linkButton = chromeButton('Broken links')

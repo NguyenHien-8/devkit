@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test'
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-
 import { readCodeStructure as readReferenceOutline } from '../../plugins/scanners/typescript/src/structure.ts'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import {
@@ -13,6 +12,7 @@ import {
 import { outlineStopKeys } from '../../src/features/visualization/tui/navigation-details.ts'
 import { outlineRowKey } from '../../src/features/visualization/tui/panes/details.ts'
 import { createSourceControl } from '../../src/features/visualization/web/source/control.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const mixedFixture = path.resolve(import.meta.dir, '../../test/fixtures/mixed-scanner-outline')
 const typescriptFixture = path.resolve(import.meta.dir, '../../test/fixtures/typescript-outline')
@@ -20,7 +20,7 @@ const solutionFixture = path.resolve(import.meta.dir, '../../test/fixtures/types
 
 async function mixedComponent() {
   const world = await loadAnnotatedArchitecture(mixedFixture)
-  return { world, component: world.elements.find(element => element.kind === 'component')! }
+  return { world, component: requireValue(world.elements.find(element => element.kind === 'component')) }
 }
 
 test.concurrent('snapshot outlines use installed repository scanners without loading them from the source snapshot', async () => {
@@ -197,7 +197,7 @@ export default {
     const revision = await git('rev-parse', 'HEAD')
     await writeFile(path.join(root, 'settings.alpha'), 'current setting')
     const world = await loadAnnotatedArchitecture(root)
-    const component = world.elements.find(element => element.kind === 'component')!
+    const component = requireValue(world.elements.find(element => element.kind === 'component'))
     const before = structuredClone(world)
     const current = await readCodeStructure(root, world, null, component.representationId)
     const historical = await readCodeStructure(root, world, revision, component.representationId)

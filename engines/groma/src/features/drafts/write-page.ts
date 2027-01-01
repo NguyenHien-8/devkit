@@ -1,5 +1,6 @@
 import { renderFrontmatter } from 'comark/render'
 import { oneLine } from '../../shared/naming.ts'
+import { requireValue } from '../../shared/require-value.ts'
 import { elementLink, escapedTitle } from '../model/element-links.ts'
 import type { ArchitectureDraft, DraftConnection, DraftPart, ExistingPart, PlannedPart } from '../model/types.ts'
 import { DRAFT_TYPE } from '../okf/okf-profile.ts'
@@ -67,8 +68,8 @@ class PageWriter {
   }
 
   link(id: string): string {
-    const { title, sourceFilename } = this.current.byId.get(id)!
-    return elementLink(this.draft.sourceFilename, { id, title, sourceFilename: sourceFilename! })
+    const { title, sourceFilename } = requireValue(this.current.byId.get(id))
+    return elementLink(this.draft.sourceFilename, { id, title, sourceFilename: requireValue(sourceFilename) })
   }
 
   /** A bold name can refer to both planned and already built parts on this page. */
@@ -77,7 +78,7 @@ class PageWriter {
     const part = planned.find(candidate => candidate.id === id)
     if (part === undefined) return this.link(id)
     const isOnly = this.draft.parts.every(other => {
-      if (other.state === 'built') return !sameName(this.current.byId.get(other.id)!.title, part.title)
+      if (other.state === 'built') return !sameName(requireValue(this.current.byId.get(other.id)).title, part.title)
       return other.state !== 'planned' || other === part || !sameName(other.title, part.title)
     })
     return isOnly ? `**${escapedTitle(part.title)}**` : `\`${id}\``

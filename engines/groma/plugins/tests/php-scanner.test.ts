@@ -13,6 +13,7 @@ import { addScanner } from '../../src/features/scanning/runtime/modules/inventor
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { approveLiveScan } from './scan-review.ts'
 
 const fixtures = path.resolve(import.meta.dir, '../../test/fixtures')
@@ -39,29 +40,35 @@ test.concurrent('packaged PHP discovers source without Composer and reports exac
     expect((await discoverScanners(root)).recommendations.some(scanner => scanner.id === 'php')).toBe(true)
     const files = await phpFiles(root)
     await scanner.checkReadiness?.(root, {}, files)
-    const scan = (await scanner.scan(root, {}, files))!
+    const scan = requireValue(await scanner.scan(root, {}, files))
     expect(await scanner.scan(root, {}, files)).toEqual(scan)
     expect(scan.files.map(file => file.file)).toEqual(['plugin.php', 'view.php'])
     expect(
       scan.files.flatMap(file => file.symbols).some(symbol => symbol.name === 'Example\\ProposalService::send'),
     ).toBe(true)
     const source = await readFile(path.join(root, 'plugin.php'), 'utf8')
-    const normalize = scan.operations!.find(operation => operation.name === 'Example\\normalize')!
+    const normalize = requireValue(
+      requireValue(scan.operations).find(operation => operation.name === 'Example\\normalize'),
+    )
     expect(normalize.position).toBe(source.indexOf('function normalize'))
     // Small named bodies still carry tokens: core, not the scanner, applies the minimum sizes.
     expect(normalize.tokens?.length).toBeGreaterThan(0)
     const view = await readFile(path.join(root, 'view.php'), 'utf8')
-    const nested = scan.operations!.find(
-      operation => operation.file === 'view.php' && operation.position === view.indexOf('fn('),
-    )!
-    const call = scan.invocations!.find(call => call.position === view.indexOf('strtoupper'))!
+    const nested = requireValue(
+      requireValue(scan.operations).find(
+        operation => operation.file === 'view.php' && operation.position === view.indexOf('fn('),
+      ),
+    )
+    const call = requireValue(requireValue(scan.invocations).find(call => call.position === view.indexOf('strtoupper')))
     expect(call.source).toBe(nested.id)
     expect(nested.tokens).toBeUndefined()
-    expect(scan.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBe(true)
+    expect(requireValue(scan.invocations).every(call => call.unresolved && call.targets.length === 0)).toBe(true)
     expect(await Bun.file(path.join(root, 'executed')).exists()).toBe(false)
     await reconcileScanObservations(root, [scan])
     const before = await loadAnnotatedArchitecture(root)
-    const component = before.elements.find(element => element.code.some(code => code.file === 'plugin.php'))!
+    const component = requireValue(
+      before.elements.find(element => element.code.some(code => code.file === 'plugin.php')),
+    )
     await editArchitecture(root, { id: component.id, title: 'Proposal submission' })
     const curated = await loadAnnotatedArchitecture(root)
     expect((await reconcileScanObservations(root, [scan])).created).toBe(0)
@@ -81,12 +88,14 @@ test.concurrent('a PHP view alone discovers the scanner and keeps its embedded c
     const discovery = await discoverScanners(root)
     expect(discovery.findings.some(finding => finding.file === file && finding.technology === 'php')).toBeTrue()
     const files = await phpFiles(root)
-    expect(await scanner.listSourceFiles!(root, {}, files)).toEqual([file])
-    const scan = (await scanner.scan(root, {}, files))!
-    const call = scan.invocations!.find(call => call.position === source.indexOf('strtoupper'))!
-    expect(scan.operations!.find(operation => operation.id === call.source)?.file).toBe(file)
+    expect(await requireValue(scanner.listSourceFiles).call(scanner, root, {}, files)).toEqual([file])
+    const scan = requireValue(await scanner.scan(root, {}, files))
+    const call = requireValue(
+      requireValue(scan.invocations).find(call => call.position === source.indexOf('strtoupper')),
+    )
+    expect(requireValue(scan.operations).find(operation => operation.id === call.source)?.file).toBe(file)
     expect(scan.entryPoints ?? []).toHaveLength(0)
-    const outline = await scanner.readCodeStructure!(root, [{ file, symbols: [] }])
+    const outline = await requireValue(scanner.readCodeStructure).call(scanner, root, [{ file, symbols: [] }])
     expect(outline[0].declarations).toMatchObject([{ name: 'renderItems', line: 3 }])
   } finally {
     await rm(temporary, { recursive: true, force: true })
@@ -109,7 +118,7 @@ test.concurrent('PHP reads the Composer commands its include list names, with an
         scripts: { inspect: '@php tools/console' },
       }),
     )
-    const scan = (await scanner.scan(root, {}, await phpFiles(root)))!
+    const scan = requireValue(await scanner.scan(root, {}, await phpFiles(root)))
     expect(scan.files.some(file => file.file === 'bin/command.php')).toBe(true)
     expect(scan.entryPoints).toContainEqual({
       file: 'bin/command.php',
@@ -128,7 +137,7 @@ test.concurrent('PHP reads the Composer commands its include list names, with an
     expect(scan.files.some(file => file.file === 'tools/console')).toBe(false)
     const { include, exclude } = manifest.groma.scanner
     const added = await scannerFiles(root, { include: [...include, 'tools/console'], exclude })
-    expect((await scanner.scan(root, {}, added))!.entryPoints).toContainEqual({
+    expect(requireValue(await scanner.scan(root, {}, added)).entryPoints).toContainEqual({
       file: 'tools/console',
       declaration: 'composer.json',
       name: 'console',
@@ -181,9 +190,9 @@ test.concurrent('a component outlines its PHP files beside a TypeScript file und
     await addScanner(root, artifact)
     await addScanner(root, path.resolve(import.meta.dir, '../../plugins/scanners/typescript'))
     const world = await loadAnnotatedArchitecture(root)
-    const component = world.elements.find(element => element.kind === 'component')!
+    const component = requireValue(world.elements.find(element => element.kind === 'component'))
     // The fixture's Code symbols are names the scan reports, so entries follow the scan's naming.
-    const scanned = (await scanner.scan(root, {}, await phpFiles(root)))!.files.flatMap(file =>
+    const scanned = requireValue(await scanner.scan(root, {}, await phpFiles(root))).files.flatMap(file =>
       file.symbols.map(symbol => symbol.name),
     )
     const named = component.code.flatMap(reference =>
@@ -242,7 +251,7 @@ test.concurrent('PHP syntax failures cannot publish a partial observation and ig
   try {
     await writeFile(path.join(root, '.gitignore'), 'ignored.php\n')
     await writeFile(path.join(root, 'ignored.php'), '<?php function broken(')
-    const before = (await scanner.scan(root, {}, await phpFiles(root)))!
+    const before = requireValue(await scanner.scan(root, {}, await phpFiles(root)))
     expect(before.files.some(file => file.file === 'ignored.php')).toBe(false)
     await reconcileScanObservations(root, [before])
     const saved = await loadArchitecture(root)
@@ -260,7 +269,9 @@ test.concurrent('PHP accepts named arguments after unpacking but rejects positio
     const file = path.join(root, 'unpacked.php')
     await writeFile(file, '<?php function send($call, $args) { return $call(...$args, named: true); }')
     expect(
-      (await scanner.scan(root, {}, await phpFiles(root)))!.files.some(source => source.file === 'unpacked.php'),
+      requireValue(await scanner.scan(root, {}, await phpFiles(root))).files.some(
+        source => source.file === 'unpacked.php',
+      ),
     ).toBe(true)
     await writeFile(file, '<?php function send($call, $args) { return $call(...$args, true); }')
     await expect(scanner.scan(root, {}, await phpFiles(root))).rejects.toThrow()
@@ -278,8 +289,10 @@ test.concurrent('the PHP scan reads nothing the default exclusions name', async 
     await writeFile(path.join(root, 'vendor/acme/tool/broken.php'), '<?php function broken(')
     // The host lists before exclusions, so the listing names the vendored source instead of failing on its manifest.
     const candidates = await scannerFiles(root, { include: manifest.groma.scanner.include })
-    expect(await scanner.listSourceFiles!(root, {}, candidates)).toContain('vendor/acme/tool/broken.php')
-    expect((await scanner.scan(root, {}, await phpFiles(root)))!.files.map(file => file.file)).toEqual([
+    expect(await requireValue(scanner.listSourceFiles).call(scanner, root, {}, candidates)).toContain(
+      'vendor/acme/tool/broken.php',
+    )
+    expect(requireValue(await scanner.scan(root, {}, await phpFiles(root))).files.map(file => file.file)).toEqual([
       'plugin.php',
       'view.php',
     ])
@@ -301,7 +314,7 @@ test.concurrent('PHP source edits and new files refresh through the installed li
     expect(session.state.plugins.find(scanner => scanner.id === 'php')?.status).toBe('ready')
     await approveLiveScan(session, 'plugin.php')
     const before = await loadAnnotatedArchitecture(root)
-    const id = before.elements.find(element => element.code.some(code => code.file === 'plugin.php'))!.id
+    const id = requireValue(before.elements.find(element => element.code.some(code => code.file === 'plugin.php'))).id
     for (const file of ['plugin.php', 'new.php']) {
       const changed = Promise.withResolvers<void>()
       completed = () => changed.resolve()
@@ -314,7 +327,9 @@ test.concurrent('PHP source edits and new files refresh through the installed li
       await approveLiveScan(session, file)
       const model = await loadAnnotatedArchitecture(root)
       expect(model.elements.filter(element => element.code.some(code => code.file === file))).toHaveLength(1)
-      expect(model.elements.find(element => element.code.some(code => code.file === 'plugin.php'))!.id).toBe(id)
+      expect(
+        requireValue(model.elements.find(element => element.code.some(code => code.file === 'plugin.php'))).id,
+      ).toBe(id)
     }
   } finally {
     await session.close()

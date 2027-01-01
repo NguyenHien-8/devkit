@@ -7,6 +7,7 @@ import { writes } from '../../src/features/authoring/authoring.ts'
 import { exportWebViewer, type WebExportOptions } from '../../src/features/export/web/export.ts'
 import { createWebDataSource, openWebBoot } from '../../src/features/visualization/web/data.ts'
 import type { WebBootPayload } from '../../src/features/visualization/web/payload.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { mountProjects, withRegistry } from '../support/helpers.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/source-view')
@@ -298,11 +299,18 @@ test.each(['working tree', 'multi-repo <project>=<commit> comparison'])(
 
         const comparedData = createWebDataSource(boot)
         expect(
-          (await comparedData.readSource('first::orders', 'first/src/orders.ts', boot.comparison!.from!.id)).source,
+          (
+            await comparedData.readSource(
+              'first::orders',
+              'first/src/orders.ts',
+              requireValue(requireValue(boot.comparison).from).id,
+            )
+          ).source,
         ).toBe(firstBeforeSource)
-        expect((await comparedData.readSource('first::orders', 'first/src/orders.ts', boot.revision!.id)).source).toBe(
-          firstAfterSource,
-        )
+        expect(
+          (await comparedData.readSource('first::orders', 'first/src/orders.ts', requireValue(boot.revision).id))
+            .source,
+        ).toBe(firstAfterSource)
       } finally {
         await rm(workspace, { recursive: true, force: true })
       }

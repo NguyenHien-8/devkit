@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { bindPopover } from '../../../visualization/web/atoms/popover.ts'
 import { createSettingsDialog } from '../../../visualization/web/atoms/settings-dialog.ts'
 import type { WebDataSource } from '../../../visualization/web/data.ts'
@@ -45,7 +46,7 @@ export const settingsCss = `
 `
 
 function showRecommendations(control: HTMLElement, name: string, count: number): void {
-  const badge = control.querySelector<HTMLElement>('.scanner-recommendations')!
+  const badge = requireValue(control.querySelector<HTMLElement>('.scanner-recommendations'))
   badge.hidden = count === 0
   badge.textContent = String(count)
   const label = count ? `${name}, ${count} matching scanner recommendation${count === 1 ? '' : 's'}` : name
@@ -54,10 +55,10 @@ function showRecommendations(control: HTMLElement, name: string, count: number):
 }
 
 export function createProjectSettings(data: WebDataSource) {
-  const toggle = document.getElementById('settings-toggle')!
+  const toggle = requireValue(document.getElementById('settings-toggle'))
   const menu = document.getElementById('settings-menu') as HTMLDetailsElement
   const theme = document.getElementById('theme') as HTMLDetailsElement
-  const plugins = document.getElementById('plugins-settings')!
+  const plugins = requireValue(document.getElementById('plugins-settings'))
   const dismiss = () => {
     menu.open = false
     theme.open = false
@@ -72,14 +73,14 @@ export function createProjectSettings(data: WebDataSource) {
     event.preventDefault()
     if (theme.open) {
       theme.open = false
-      theme.querySelector('summary')!.focus()
+      requireValue(theme.querySelector('summary')).focus()
     } else {
       dismiss()
       toggle.focus()
     }
   })
   if (!data.readPluginSettings || !data.changePluginSettings) return
-  const warning = document.getElementById('scanner-warning')!
+  const warning = requireValue(document.getElementById('scanner-warning'))
   plugins.hidden = false
   let target: ReturnType<typeof scannerWarning>
   const popup = createSettingsDialog(
@@ -87,16 +88,20 @@ export function createProjectSettings(data: WebDataSource) {
     'Settings',
     '<h2 id="plugins-title">Plugins</h2><section id="scanner-settings" aria-labelledby="plugins-title"></section>',
   )
-  const settings = bindPluginSettings(data, popup.dialog.querySelector<HTMLElement>('#scanner-settings')!, state => {
-    const count = scannerRecommendationCount(state)
-    showRecommendations(toggle, 'Settings', count)
-    showRecommendations(plugins, 'Plugins', count)
-    target = scannerWarning(state)
-    warning.hidden = !target
-    const label = target?.scannerId ? `${target.scannerId} needs attention` : 'Scanning needs attention'
-    warning.title = label
-    warning.setAttribute('aria-label', label)
-  })
+  const settings = bindPluginSettings(
+    data,
+    requireValue(popup.dialog.querySelector<HTMLElement>('#scanner-settings')),
+    state => {
+      const count = scannerRecommendationCount(state)
+      showRecommendations(toggle, 'Settings', count)
+      showRecommendations(plugins, 'Plugins', count)
+      target = scannerWarning(state)
+      warning.hidden = !target
+      const label = target?.scannerId ? `${target.scannerId} needs attention` : 'Scanning needs attention'
+      warning.title = label
+      warning.setAttribute('aria-label', label)
+    },
+  )
   function openPlugins(opener: HTMLElement, scannerId?: string) {
     dismiss()
     popup.open(opener)
@@ -105,7 +110,7 @@ export function createProjectSettings(data: WebDataSource) {
   }
   plugins.addEventListener('click', () => openPlugins(toggle))
   warning.addEventListener('click', () => openPlugins(warning, target?.scannerId))
-  const emptySetup = document.getElementById('empty-scanners')!
+  const emptySetup = requireValue(document.getElementById('empty-scanners'))
   emptySetup.hidden = false
   emptySetup.addEventListener('click', () => openPlugins(emptySetup))
 }

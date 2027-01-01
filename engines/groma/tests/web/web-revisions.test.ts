@@ -9,6 +9,7 @@ import { listGromaRevisions, readGitRevision } from '../../src/features/history/
 import { addRelation } from '../../src/features/relationships/relation.ts'
 import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
 import type { WebPayload, WebRevision } from '../../src/features/visualization/web/payload.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { mountProjects, withRegistry } from '../support/helpers.ts'
 
 test('a shallow Pages checkout labels only actual tags as releases', async () => {
@@ -78,12 +79,12 @@ test.concurrent('web history includes source-only commits and reads the selected
         },
       },
     })
-    const request = (url: string) => session!.fetch(new Request(`http://localhost${url}`))
+    const request = (url: string) => requireValue(session).fetch(new Request(`http://localhost${url}`))
     const revisions = (await (await request('/revisions.json')).json()) as WebRevision[]
     expect(revisions.map(revision => revision.id)).toEqual([after, before, unsupported])
     expect(revisions[0]?.body).toBe('The architecture is unchanged.')
     const selected = (await (await request(`/world.json?revision=${before}`)).json()) as WebPayload
-    const component = selected.world.elements.find(element => element.kind === 'component')!
+    const component = requireValue(selected.world.elements.find(element => element.kind === 'component'))
     expect(selected.revision?.id).toBe(before)
     expect(selected.work.items).toEqual([])
     const query = new URLSearchParams({ element: component.representationId, file: 'src/orders.ts' })
@@ -104,7 +105,7 @@ test.concurrent('web history includes source-only commits and reads the selected
     expect((await request(`/world.json?from=${after}&revision=${after}`)).status).toBe(400)
     expect(git('rev-parse', 'HEAD')).toBe(after)
     expect(git('status', '--porcelain')).toBe('')
-    const reader = (await request('/events')).body!.getReader()
+    const reader = requireValue((await request('/events')).body).getReader()
     try {
       await reader.read()
       await writeFile(path.join(root, 'src/orders.ts'), 'export const receipt = "live change"\n')
@@ -187,7 +188,7 @@ test.concurrent('superproject history expands submodule gitlinks and stays disab
       expect(tuiRevisions.map(item => item.id)).toEqual([secondSuper, firstSuper])
 
       subSession = await createWebMapSession(superRoot, { scan: false, workSource: stubWork })
-      const request = (url: string) => subSession!.fetch(new Request(`http://localhost${url}`))
+      const request = (url: string) => requireValue(subSession).fetch(new Request(`http://localhost${url}`))
       const revisions = (await (await request('/revisions.json')).json()) as WebRevision[]
       expect(revisions.map(item => item.id)).toEqual([secondSuper, firstSuper])
 

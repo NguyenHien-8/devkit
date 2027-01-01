@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { AnnotatedElement } from '../../../model/types.ts'
 import type { SourcePayload } from '../../shared/source/read.ts'
 import { chromeButton } from '../atoms/button.ts'
@@ -17,8 +18,8 @@ export function paintSource(
   leaveFileDiff(host)
   host.classList.add('file-open')
   host.classList.add('source-open')
-  host.querySelector('h1')!.textContent = file
-  const toolbar = host.querySelector<HTMLElement>('.tabs')!
+  requireValue(host.querySelector('h1')).textContent = file
+  const toolbar = requireValue(host.querySelector<HTMLElement>('.tabs'))
   toolbar.hidden = false
   toolbar.classList.remove('controls')
   toolbar.classList.add('file-toolbar', 'source-toolbar')
@@ -35,7 +36,7 @@ export function paintSource(
   facts.textContent = sourceLines === undefined ? '' : `${sourceLines.length} lines`
   toolbar.replaceChildren(back, context, facts)
 
-  const body = host.querySelector<HTMLElement>('.body')!
+  const body = requireValue(host.querySelector<HTMLElement>('.body'))
   if (payload === undefined) {
     const status = document.createElement('p')
     status.className = 'source-status'
@@ -47,7 +48,7 @@ export function paintSource(
   lines.className = 'source-lines'
   lines.setAttribute('aria-label', file)
   let selected: HTMLElement | undefined
-  for (const [index, source] of sourceLines!.entries()) {
+  for (const [index, source] of requireValue(sourceLines).entries()) {
     const row = document.createElement('li')
     row.className = 'source-line'
     if (index + 1 === line) {
@@ -72,8 +73,8 @@ export function leaveSource(host: HTMLElement): void {
   leaveFileDiff(host)
   host.classList.remove('file-open')
   host.classList.remove('source-open')
-  host.querySelector('.tabs')!.classList.remove('file-toolbar', 'source-toolbar')
-  host.querySelector('.tabs')!.classList.add('controls')
+  requireValue(host.querySelector('.tabs')).classList.remove('file-toolbar', 'source-toolbar')
+  requireValue(host.querySelector('.tabs')).classList.add('controls')
 }
 
 export const sourceCss = `

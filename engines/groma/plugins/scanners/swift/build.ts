@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { requireValue } from '../../../src/shared/require-value.ts'
 import { scannerRepository } from '../package-metadata.ts'
 
 const execute = promisify(execFile)
@@ -14,7 +15,7 @@ const libraries = ['SwiftSyntax', 'SwiftParser', 'SwiftDiagnostics', 'SwiftBasic
 /** Ship the compiler's source parser libraries; installed scanners never invoke swiftc. */
 export async function buildPackage(destination: string): Promise<void> {
   const target = JSON.parse((await execute('swiftc', ['-print-target-info'])).stdout)
-  const compilerBin = path.dirname(Bun.which('swiftc')!)
+  const compilerBin = path.dirname(requireValue(Bun.which('swiftc')))
   const host = path.join(target.paths.runtimeResourcePath, 'host')
   const platform = `${process.platform}-${process.arch}`
   const assets = path.join(destination, 'dist', platform)
@@ -159,7 +160,7 @@ async function copyLinuxLibraries(worker: string, runtime: string, destination: 
 
 /** Follow PE imports so the package carries only the DLLs its worker needs. */
 async function copyWindowsLibraries(worker: string, compilerBin: string, destination: string): Promise<void> {
-  const system = path.join(process.env.SystemRoot!, 'System32')
+  const system = path.join(requireValue(process.env.SystemRoot), 'System32')
   const search = [compilerBin, ...(process.env.PATH ?? '').split(path.delimiter), system]
   const pending = [worker]
   const copied = new Set<string>()

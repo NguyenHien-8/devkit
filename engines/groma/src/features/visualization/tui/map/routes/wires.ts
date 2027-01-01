@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import type { AnnotatedRelationship, Bounds } from '../../../../model/types.ts'
 import type { MapLayout, MapPlace } from '../layout/layout.ts'
 
@@ -37,7 +38,7 @@ export function wiresOf(relationships: readonly AnnotatedRelationship[], layout:
     const { y } = place.bounds
     return {
       key: `${place.parent} row ${y}`,
-      bounds: { ...boxes.get(place.parent)!.bounds, y, height: 1 },
+      bounds: { ...requireValue(boxes.get(place.parent)).bounds, y, height: 1 },
       isRow: true,
     }
   }

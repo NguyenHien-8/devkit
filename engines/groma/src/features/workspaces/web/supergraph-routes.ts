@@ -1,3 +1,4 @@
+import { requireValue } from '../../../shared/require-value.ts'
 import type { StructuralResult } from '../../authoring/curate.ts'
 import { hasDraftPage } from '../../drafts/store.ts'
 import {
@@ -44,7 +45,7 @@ function applyComparisonCodeSelection(
   if (change === undefined) return
   const useBefore =
     reads === 'code' ? change.after === undefined : change.files.find(item => item.file === file)?.status === 'removed'
-  if (useBefore) selected.revision = selected.comparison!.from
+  if (useBefore) selected.revision = requireValue(selected.comparison).from
   selected.world = {
     ...selected.world,
     elements: selected.world.elements.map(item =>

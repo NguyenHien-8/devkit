@@ -14,6 +14,7 @@ import { shownFlow } from '../../src/features/visualization/tui/navigation-selec
 import { taskRecordView } from '../../src/features/visualization/tui/panes/details.ts'
 import { pinsOf } from '../../src/features/work/pins.ts'
 import { openWorkTask } from '../../src/features/work/tui/work/navigation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { SCREEN, withFixture } from '../../tests/support/helpers.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
@@ -25,7 +26,7 @@ test.concurrent('flow reading, endpoint inspection and return retain the authore
   state = reduceViewer(model, state, 'down')
   state = reduceViewer(model, state, 'down')
   expect(state.actionStep).toBe(1)
-  const { relationshipIds } = litOf(model, state)!
+  const { relationshipIds } = requireValue(litOf(model, state))
   state = reduceViewer(model, state, 'enter')
   expect(state.currentId).toBe('worker')
   expect(state.flowReading).toBe(false)
@@ -33,7 +34,7 @@ test.concurrent('flow reading, endpoint inspection and return retain the authore
   state = reduceViewer(model, state, 'dismiss')
   expect(state.flowReading).toBe(true)
   expect(state.actionStep).toBe(1)
-  expect(litOf(model, state)!.relationshipIds).toEqual(relationshipIds)
+  expect(requireValue(litOf(model, state)).relationshipIds).toEqual(relationshipIds)
   state = reduceViewer(model, state, 'left')
   expect(state.currentId).toBe('entry')
   state = reduceViewer(model, state, 'dismiss')
@@ -54,11 +55,11 @@ test.concurrent('stepping a flow moves nothing on the map and marks each end of 
     expect({ zoom, camera, currentId }).toEqual({ zoom: before.zoom, camera: before.camera, currentId: 'journal' })
   }
   const step = model.flows[0].steps[1]
-  expect([...litOf(model, second)!.relationshipIds]).toEqual([step.relationshipId])
+  expect([...requireValue(litOf(model, second)).relationshipIds]).toEqual([step.relationshipId])
   const rolesAt = (zoom: Zoom) => {
     const { layout } = shownMap(model, { ...second, zoom })
     const roleOf = rolesOf(litOf(model, second), layout)
-    return [step.source, step.target].map(id => roleOf(layout.places.get(id)!))
+    return [step.source, step.target].map(id => roleOf(requireValue(layout.places.get(id))))
   }
   expect(rolesAt('close-up')).toEqual(['step source', 'step target'])
   expect(rolesAt('components')).toEqual(['step source', 'step target'])
@@ -103,11 +104,11 @@ test.concurrent("a flow reference in a task record lights the flow of the task's
       comments: [],
     }
     const opened = openWorkTask(model, state, item.id)
-    let record: ViewerState = { ...opened, taskRecord: { ...opened.taskRecord!, details } }
+    let record: ViewerState = { ...opened, taskRecord: { ...requireValue(opened.taskRecord), details } }
     const row = taskRecordView(viewerTheme(), item, details, detailsContentWidth(record), undefined).links.findIndex(
       link => link !== undefined && 'reference' in link,
     )
-    while (record.taskRecord!.row < row) record = reduceViewer(model, record, 'down')
+    while (requireValue(record.taskRecord).row < row) record = reduceViewer(model, record, 'down')
     return reduceViewer(model, record, 'enter')
   }
   for (const [item, flowId] of [

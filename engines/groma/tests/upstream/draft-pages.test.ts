@@ -7,6 +7,7 @@ import { writes } from '../../src/features/authoring/authoring.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import {
   mountProjects,
   okfFixtureRoot,
@@ -120,7 +121,7 @@ test.concurrent('a page puts its parts, connections and flows on the map, and st
       ['buyer', 'reviews', 'Writes it'],
       ['reviews', 'spam-check', 'Asks'],
     ])
-    const draft = world.drafts.find(candidate => candidate.id === id)!
+    const draft = requireValue(world.drafts.find(candidate => candidate.id === id))
     expect(draft.outcome).toContain('Who deletes a review?')
     expect(draft.parts).toContainEqual({ state: 'current', id: 'api', change: 'Answers for reviews too' })
     expect(draft.parts).toContainEqual({ state: 'leaving', id: 'orders' })
@@ -198,7 +199,7 @@ test.concurrent('two pages that plan a part of the same name keep the ids the ma
     expect(await planned()).toEqual(ids)
     for (const id of names) {
       await store(root, await draftPage(root, id))
-      const { plan } = (await loadAnnotatedArchitecture(root)).drafts.find(draft => draft.id === id)!
+      const { plan } = requireValue((await loadAnnotatedArchitecture(root)).drafts.find(draft => draft.id === id))
       await writes.approve(root, { id, plan })
       expect(await planned()).toEqual(ids)
     }
@@ -261,7 +262,8 @@ test.concurrent('a page with lines that cannot be read stores nothing and names 
 test.concurrent('an approval holds for the plan a person saw: a moved part keeps it, a changed plan and a sent status do not have it', async () => {
   await withFixture(okfFixtureRoot, async root => {
     const { id } = await store(root, reviews.replace('---\n', '---\nstatus: stable\n'))
-    const loaded = async () => (await loadAnnotatedArchitecture(root)).drafts.find(draft => draft.id === id)!
+    const loaded = async () =>
+      requireValue((await loadAnnotatedArchitecture(root)).drafts.find(draft => draft.id === id))
     const read = await loaded()
     expect(read.approved).toBe(false)
 
@@ -294,7 +296,7 @@ test.concurrent('an agent that sends a page again moves nothing that a person pl
     await store(root, placed)
     // Discounts leaves its group and stands on the container now, so its old place in the group means nothing.
     await store(root, reviews.replace('    - **Discounts** (component)\n', '  - **Discounts** (component)\n'))
-    const draft = (await loadAnnotatedArchitecture(root)).drafts.find(candidate => candidate.id === id)!
+    const draft = requireValue((await loadAnnotatedArchitecture(root)).drafts.find(candidate => candidate.id === id))
     expect(draft.places).toEqual({ 'island:external': [40, 2], 'api-community': [6, 1], badges: [1, 1] })
   })
 })
@@ -341,7 +343,7 @@ test.concurrent('a page that no longer fits says so and plans nothing, while the
     // Someone deletes a record in Git without looking at the drafts.
     await rm(path.join(root, 'groma/actors/buyer.md'))
     const world = await loadAnnotatedArchitecture(root)
-    const draft = world.drafts.find(candidate => candidate.id === id)!
+    const draft = requireValue(world.drafts.find(candidate => candidate.id === id))
     expect(draft.problem).toContain('Buyer')
     expect(world.elements.filter(element => element.draft === id)).toEqual([])
     expect(part(world, 'stock')?.draft).toBe('next')
@@ -382,7 +384,7 @@ test.concurrent('a draft follows what changes under it: a renamed surface, and a
     await writes.edit(root, { id: 'orders', detach: ['src/core.ts'] })
     await expect(writes.remove(root, { id: 'buyer' })).rejects.toThrow(id)
     await writes.remove(root, { id: 'orders' })
-    const draft = (await loadAnnotatedArchitecture(root)).drafts.find(candidate => candidate.id === id)!
+    const draft = requireValue((await loadAnnotatedArchitecture(root)).drafts.find(candidate => candidate.id === id))
     expect(draft.problem).toBeUndefined()
     expect(draft.parts).toContainEqual({ state: 'gone', title: 'Orders' })
   })
@@ -434,7 +436,7 @@ test.concurrent('text that looks like Markdown in names and descriptions reads b
       ].join('\n'),
     )
     const world = await loadAnnotatedArchitecture(root)
-    const planned = world.elements.find(element => element.draft === id)!
+    const planned = requireValue(world.elements.find(element => element.draft === id))
     expect(planned).toMatchObject({
       title: 'Search: fast (beta)',
       technology: 'C# (.NET 9)',

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import type { Bounds } from '../../../../model/types.ts'
 import { mixColour } from '../../../../settings/themes/mix.ts'
 import type { MapColors } from '../../atoms/colors.ts'
@@ -85,9 +86,9 @@ function drawOutline({ x, y, width, height }: Bounds, ink: string, draft: boolea
   const [across, down] = draft ? '┄┆' : '─│'
   const [right, bottom] = [x + width - 1, y + height - 1]
   for (let column = x + 1; column < right; column += 1)
-    for (const row of [y, bottom]) pen.put({ x: column, y: row }, across!, ink)
+    for (const row of [y, bottom]) pen.put({ x: column, y: row }, requireValue(across), ink)
   for (let row = y + 1; row < bottom; row += 1)
-    for (const column of [x, right]) pen.put({ x: column, y: row }, down!, ink)
+    for (const column of [x, right]) pen.put({ x: column, y: row }, requireValue(down), ink)
   pen.put({ x, y }, '╭', ink)
   pen.put({ x: right, y }, '╮', ink)
   pen.put({ x, y: bottom }, '╰', ink)

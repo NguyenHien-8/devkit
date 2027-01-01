@@ -18,6 +18,7 @@ import { inferRelationships } from '../../src/features/relationships/relationshi
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { approveLiveScan } from './scan-review.ts'
 
 /** The files Groma hands each scanner with its package defaults. */
@@ -62,12 +63,12 @@ async function storedArchitecture(root: string) {
 test.concurrent('Vue resolves SFC events and original UTF-16 positions beyond TypeScript', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const vue = (await scanner.scan(root, {}, await vueFiles(root)))!
+    const vue = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
     expect(await scanner.scan(root, {}, await vueFiles(root))).toEqual(vue)
     expect(vue.diagnostics.some(item => item.file === 'Emitter.vue' && item.code === 'unsupported-vue-binding')).toBe(
       false,
     )
-    const typescript = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+    const typescript = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
     const owners = new Map(vue.files.map(file => [file.file, file.file]))
     expect(inferRelationships([typescript], owners)).toEqual([])
     expect(inferRelationships([typescript, vue], owners)).toEqual(
@@ -79,18 +80,22 @@ test.concurrent('Vue resolves SFC events and original UTF-16 positions beyond Ty
     expect(vue.invocations).toHaveLength(2)
     const source = await readFile(path.join(root, 'Emitter.vue'), 'utf8')
     const host = await readFile(path.join(root, 'Host.vue'), 'utf8')
-    const invocation = vue.invocations!.find(item => item.binding?.position === host.indexOf('@saved'))!
-    expect(vue.operations!.find(item => item.id === invocation.source)?.position).toBe(
+    const invocation = requireValue(
+      requireValue(vue.invocations).find(item => item.binding?.position === host.indexOf('@saved')),
+    )
+    expect(requireValue(vue.operations).find(item => item.id === invocation.source)?.position).toBe(
       source.indexOf('(value: string) =>'),
     )
-    expect(vue.operations!.find(item => item.id === invocation.targets[0])?.position).toBe(
+    expect(requireValue(vue.operations).find(item => item.id === invocation.targets[0])?.position).toBe(
       host.indexOf('(value: string) =>'),
     )
     expect(invocation.position).toBe(source.indexOf("emit('saved'"))
     expect(invocation.binding).toEqual({ file: 'Host.vue', line: 7, position: host.indexOf('@saved') })
-    const receiver = vue.operations!.find(item => item.file === 'receiver.ts')!
+    const receiver = requireValue(requireValue(vue.operations).find(item => item.file === 'receiver.ts'))
     expect(
-      typescript.operations!.some(item => item.file === receiver.file && item.position === receiver.position),
+      requireValue(typescript.operations).some(
+        item => item.file === receiver.file && item.position === receiver.position,
+      ),
     ).toBe(true)
     await writeFile(
       path.join(root, 'Emitter.vue'),
@@ -99,19 +104,19 @@ test.concurrent('Vue resolves SFC events and original UTF-16 positions beyond Ty
         "defineEmits<(event: 'saved', value: string) => void>()",
       ),
     )
-    expect((await scanner.scan(root, {}, await vueFiles(root)))!.invocations).toHaveLength(2)
+    expect(requireValue(await scanner.scan(root, {}, await vueFiles(root))).invocations).toHaveLength(2)
     await writeFile(
       path.join(root, 'Emitter.vue'),
       source.replace('defineEmits<{ saved: [value: string] }>()', "defineEmits(['saved'])"),
     )
-    expect((await scanner.scan(root, {}, await vueFiles(root)))!.invocations).toHaveLength(2)
+    expect(requireValue(await scanner.scan(root, {}, await vueFiles(root))).invocations).toHaveLength(2)
     await writeFile(
       path.join(root, 'Host.vue'),
       host
         .replaceAll('@saved="onSaved"', '@saved="onSaved($event)"')
         .replaceAll('@saved="receive"', '@saved="receive($event)"'),
     )
-    const unsupported = (await scanner.scan(root, {}, await vueFiles(root)))!
+    const unsupported = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
     expect(unsupported.invocations).toEqual([])
     expect(
       unsupported.diagnostics.some(
@@ -126,12 +131,12 @@ test.concurrent('Vue resolves SFC events and original UTF-16 positions beyond Ty
 test.concurrent('Vue overlap retains one curated physical owner and authored interaction', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const typescript = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+    const typescript = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
     await reconcileScanObservations(root, [typescript])
     const before = await loadAnnotatedArchitecture(root)
     const receiver = owner(before, 'receiver.ts')
     await editArchitecture(root, { id: receiver.id, overview: 'Accepts completed values.' })
-    const vue = (await scanner.scan(root, {}, await vueFiles(root)))!
+    const vue = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
     await reconcileScanObservations(root, [typescript, vue])
     await addRelation(root, {
       source: 'Emitter.vue',
@@ -158,8 +163,8 @@ test.concurrent('Vue overlap retains one curated physical owner and authored int
 test.concurrent('Vue external blocks share one component while imports and transitive styles stay separate', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const vue = (await scanner.scan(root, {}, await vueFiles(root)))!
-    const typescript = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+    const vue = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
+    const typescript = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
     expect(vue.files.some(file => file.file === 'shared.css')).toBe(false)
     await reconcileScanObservations(root, [vue, typescript])
     const model = await loadAnnotatedArchitecture(root)
@@ -182,7 +187,7 @@ test.concurrent('Vue binds a declared emit called directly from a child template
     const child =
       '<script setup lang="ts">const emit = defineEmits<{ saved: [] }>()</script>\n<template><button @click="emit(\'saved\')">Save</button></template>'
     await writeFile(path.join(root, 'Emitter.vue'), child)
-    const observation = (await scanner.scan(root, {}, await vueFiles(root)))!
+    const observation = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
     expect(observation.invocations).toHaveLength(2)
     expect(observation.invocations?.every(call => call.position === child.indexOf("emit('saved')"))).toBe(true)
     expect(observation.operations?.find(operation => operation.id === observation.invocations?.[0]?.source)?.name).toBe(
@@ -225,8 +230,10 @@ test.concurrent('Vue reads no source its exclusions name, even one its config in
     await mkdir(path.join(root, 'dist/ui'), { recursive: true })
     await writeFile(path.join(root, 'dist/ui/Button.vue'), '<template><button>Save</template>\n')
     const files = await vueFiles(root)
-    await scanner.checkReadiness!(root, {}, files)
-    expect((await scanner.scan(root, {}, files))!.files.map(file => file.file)).not.toContain('dist/ui/Button.vue')
+    await requireValue(scanner.checkReadiness).call(scanner, root, {}, files)
+    expect(requireValue(await scanner.scan(root, {}, files)).files.map(file => file.file)).not.toContain(
+      'dist/ui/Button.vue',
+    )
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }
@@ -240,7 +247,7 @@ test.concurrent('Vue excludes imported callback endpoints without rejecting the 
         ...manifest.groma.scanner,
         exclude: [...manifest.groma.scanner.exclude, excluded],
       })
-      const observation = (await scanner.scan(root, {}, files))!
+      const observation = requireValue(await scanner.scan(root, {}, files))
       expect(observation.files.some(file => file.file === excluded)).toBe(false)
       expect(observation.operations?.some(operation => operation.file === excluded)).toBe(false)
       const owners = new Map(observation.files.map(file => [file.file, file.file]))
@@ -260,7 +267,7 @@ test.concurrent('Vue names a package whose manifest has no name after its direct
   try {
     // An application's package.json may omit the name, which only publishing requires.
     await writeFile(path.join(root, 'package.json'), JSON.stringify({ dependencies: { vue: '*' } }))
-    const observation = (await scanner.scan(root, {}, await vueFiles(root)))!
+    const observation = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
     expect(observation.roots.map(item => item.name)).toEqual([path.basename(root)])
   } finally {
     await rm(temporary, { recursive: true, force: true })
@@ -280,7 +287,7 @@ test.concurrent('Vue reads tracked components and Nuxt routes without generated 
     )
     await mkdir(path.join(root, 'server/api'), { recursive: true })
     await writeFile(path.join(root, 'server/api/hello.ts'), 'export default function hello() {}')
-    const observation = (await scanner.scan(root, {}, await vueFiles(root)))!
+    const observation = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
     expect(observation.files.map(file => file.file)).toContain('Emitter.vue')
     expect(observation.files.map(file => file.file)).toContain('server/api/hello.ts')
     expect(
@@ -329,7 +336,7 @@ test.concurrent('Vue binds events on components that a prepared Nuxt 4 project r
         .replace('<Emitter @saved="onSaved" />', '<SaveEmitter @saved="onSaved" />')
         .replace('<Emitter @saved="receive" />', '<save-emitter @saved="receive" />'),
     )
-    const observation = (await scanner.scan(root, {}, await vueFiles(root)))!
+    const observation = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
     expect(observation.diagnostics.filter(item => item.code === 'unsupported-vue-binding')).toEqual([])
     const owners = new Map(observation.files.map(file => [file.file, file.file]))
     expect(inferRelationships([observation], owners)).toEqual(
@@ -347,7 +354,7 @@ test.concurrent('Vue scans local components when an extended generated config is
   const { temporary, root, scanner } = await setup()
   try {
     await writeFile(path.join(root, 'tsconfig.json'), JSON.stringify({ extends: './.generated/tsconfig.json' }))
-    const observation = (await scanner.scan(root, {}, await vueFiles(root)))!
+    const observation = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
     expect(observation.files.map(file => file.file)).toContain('Emitter.vue')
     expect(observation.diagnostics.some(item => item.code === 'vue-missing-config-base')).toBe(true)
   } finally {
@@ -359,7 +366,7 @@ test.concurrent('Vue reports a missing declared TypeScript root while scanning l
   const { temporary, root, scanner } = await setup()
   try {
     await writeFile(path.join(root, 'tsconfig.json'), JSON.stringify({ files: ['src/**/*.ts'] }))
-    const observation = (await scanner.scan(root, {}, await vueFiles(root)))!
+    const observation = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
     expect(observation.files.map(file => file.file)).toContain('Emitter.vue')
     expect(observation.diagnostics.some(item => item.code === 'vue-missing-config-source')).toBe(true)
   } finally {
@@ -398,7 +405,9 @@ test.concurrent('the live Vue session refreshes after external script, template,
 test.concurrent('the built Vue package outlines single-file component scripts at their file lines', async () => {
   const { temporary, root, scanner } = await outlineSetup()
   try {
-    const files = await scanner.readCodeStructure!(root, [{ file: 'Profile.vue', symbols: ['Members'] }])
+    const files = await requireValue(scanner.readCodeStructure).call(scanner, root, [
+      { file: 'Profile.vue', symbols: ['Members'] },
+    ])
     const summary = files.map(file => [
       file.file,
       file.declarations.map(declaration => [
@@ -451,7 +460,7 @@ test.concurrent('the built Vue package and the TypeScript scanner outline a scri
       ],
     ]
     for (const [sourceRoot, reference] of sources) {
-      const outline = await scanner.readCodeStructure!(sourceRoot, [reference])
+      const outline = await requireValue(scanner.readCodeStructure).call(scanner, sourceRoot, [reference])
       expect(outline).toHaveLength(1)
       expect(outline).toEqual(await readReferenceOutline(sourceRoot, [reference]))
     }
@@ -479,13 +488,17 @@ test.concurrent('a script Vue and TypeScript both own shows one outline', async 
       }),
     )
     const world = await loadAnnotatedArchitecture(root)
-    const component = world.elements.find(element => element.kind === 'component')!
+    const component = requireValue(world.elements.find(element => element.kind === 'component'))
     const files = (await readCodeStructure(root, world, null, component.representationId)) ?? []
 
     // Only the Vue link names greeting, whichever scanner outlines the shared script.
     expect(files.map(file => file.file)).toEqual(['Profile.vue', 'greeting.ts'])
     expect(files[1]).toEqual(
-      (await scanner.readCodeStructure!(root, [{ file: 'greeting.ts', symbols: ['greeting'] }]))[0],
+      (
+        await requireValue(scanner.readCodeStructure).call(scanner, root, [
+          { file: 'greeting.ts', symbols: ['greeting'] },
+        ])
+      )[0],
     )
     expect(files[1]?.declarations.find(declaration => declaration.name === 'greeting')?.entry).toBe(true)
   } finally {

@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import scanner from '../../plugins/scanners/cpp/src/index.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 async function sources(
   files: Record<string, string>,
@@ -63,14 +64,17 @@ public:
         ],
         ['Service', 1, [['read', 1, 'public']]],
       ])
-      const scan = (await scanner.scan(root, {}, files))!
-      expect(scan.operations!.map(operation => operation.name)).toEqual(['Service::read', 'Service::Service'])
-      const read = scan.operations!.find(operation => operation.name === 'Service::read')!
-      expect(scan.invocations!.map(call => [call.source, call.member])).toEqual([[read.id, 'observe']])
+      const scan = requireValue(await scanner.scan(root, {}, files))
+      expect(requireValue(scan.operations).map(operation => operation.name)).toEqual([
+        'Service::read',
+        'Service::Service',
+      ])
+      const read = requireValue(requireValue(scan.operations).find(operation => operation.name === 'Service::read'))
+      expect(requireValue(scan.invocations).map(call => [call.source, call.member])).toEqual([[read.id, 'observe']])
       const header = await readFile(path.join(root, 'api.hpp'), 'utf8')
-      expect(scan.operations!.find(operation => operation.name === 'Service::Service')!.position).toBe(
-        header.indexOf('INLINE Service'),
-      )
+      expect(
+        requireValue(requireValue(scan.operations).find(operation => operation.name === 'Service::Service')).position,
+      ).toBe(header.indexOf('INLINE Service'))
       await expect(scanner.scan(root, {}, ['api.hpp'])).rejects.toThrow('API')
     },
   ))
@@ -115,14 +119,19 @@ class Client { public: int CloseConnection(int); static bool GameLoop(); };
       expect(type.kind === 'type' && type.members.map(member => [member.name, member.visibility])).toEqual([
         ['certain', 'public'],
       ])
-      const scan = (await scanner.scan(root, {}, [files[0]]))!
-      expect(scan.operations!.map(operation => operation.name)).toEqual([
+      const scan = requireValue(await scanner.scan(root, {}, [files[0]]))
+      expect(requireValue(scan.operations).map(operation => operation.name)).toEqual([
         'uncertain',
         'Access::branchMember',
         'Access::uncertainMember',
         'Access::certain',
       ])
-      expect(scan.invocations!.map(call => call.member)).toEqual(['work', 'branchCall', 'memberCall', 'certainCall'])
+      expect(requireValue(scan.invocations).map(call => call.member)).toEqual([
+        'work',
+        'branchCall',
+        'memberCall',
+        'certainCall',
+      ])
       expect(scan.diagnostics.some(diagnostic => diagnostic.code === 'CPP_MACRO_SOURCE')).toBe(true)
       const [alias] = await scanner.readCodeStructure(root, [{ file: 'alias.cpp', symbols: [] }], {}, ['alias.cpp'])
       const client = alias.declarations[0]
@@ -132,8 +141,8 @@ class Client { public: int CloseConnection(int); static bool GameLoop(); };
         ['GameLoop', 5, 'public'],
         ['GameLoop', 7, 'public'],
       ])
-      const aliased = (await scanner.scan(root, {}, ['alias.cpp']))!
-      expect(aliased.invocations!.map(call => [call.member, call.line])).toEqual([['work', 7]])
+      const aliased = requireValue(await scanner.scan(root, {}, ['alias.cpp']))
+      expect(requireValue(aliased.invocations).map(call => [call.member, call.line])).toEqual([['work', 7]])
       expect(
         aliased.diagnostics.some(diagnostic => diagnostic.code === 'CPP_MACRO_SCOPE' && diagnostic.line === 4),
       ).toBe(true)
@@ -161,12 +170,12 @@ void run() {
       'unknown.hpp': 'UNKNOWN class Missing {};\n',
     },
     async root => {
-      const scan = (await scanner.scan(root, {}, ['calls.cpp']))!
-      expect(scan.invocations!.map(call => [call.member, call.line])).toEqual([
+      const scan = requireValue(await scanner.scan(root, {}, ['calls.cpp']))
+      expect(requireValue(scan.invocations).map(call => [call.member, call.line])).toEqual([
         ['ordinary', 8],
         ['argument', 8],
       ])
-      expect(scan.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBe(true)
+      expect(requireValue(scan.invocations).every(call => call.unresolved && call.targets.length === 0)).toBe(true)
       await expect(scanner.scan(root, {}, ['unknown.hpp'])).rejects.toThrow('unknown.hpp:1:')
     },
   ))
@@ -209,9 +218,9 @@ void run() {
 `,
     },
     async (root, files) => {
-      const scan = (await scanner.scan(root, {}, files))!
-      const names = new Map(scan.operations!.map(operation => [operation.id, operation.name]))
-      expect(scan.invocations!.map(call => [names.get(call.source), call.member, call.line])).toEqual([
+      const scan = requireValue(await scanner.scan(root, {}, files))
+      const names = new Map(requireValue(scan.operations).map(operation => [operation.id, operation.name]))
+      expect(requireValue(scan.invocations).map(call => [names.get(call.source), call.member, call.line])).toEqual([
         ['external', 'externalCall', 4],
         ['Value::Value', 'first', 12],
         ['Value::Value', 'second', 14],
@@ -247,9 +256,9 @@ using Count = decltype(first(), second());
 `,
     },
     async (root, files) => {
-      const scan = (await scanner.scan(root, {}, files))!
-      expect(scan.operations!.map(operation => operation.name)).toEqual(['Value::run'])
-      expect(scan.invocations!.map(call => [call.member, call.line])).toEqual([
+      const scan = requireValue(await scanner.scan(root, {}, files))
+      expect(requireValue(scan.operations).map(operation => operation.name)).toEqual(['Value::run'])
+      expect(requireValue(scan.invocations).map(call => [call.member, call.line])).toEqual([
         ['typename T::value_type', 7],
         ['make', 7],
         ['make', 8],
@@ -279,10 +288,18 @@ void B::run(int x)
 { work(); }
 `,
     async root => {
-      const scan = (await scanner.scan(root, {}, ['case.cpp']))!
-      expect(scan.operations!.map(op => op.name).sort()).toEqual(['A::run', 'B::run'])
-      const names = new Map(scan.operations!.map(op => [op.id, op.name]))
-      expect(scan.invocations!.map(call => [names.get(call.source), call.member, call.line]).sort()).toEqual([
+      const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
+      expect(
+        requireValue(scan.operations)
+          .map(op => op.name)
+          .sort(),
+      ).toEqual(['A::run', 'B::run'])
+      const names = new Map(requireValue(scan.operations).map(op => [op.id, op.name]))
+      expect(
+        requireValue(scan.invocations)
+          .map(call => [names.get(call.source), call.member, call.line])
+          .sort(),
+      ).toEqual([
         ['A::run', 'work', 10],
         ['B::run', 'work', 10],
       ])
@@ -315,9 +332,9 @@ test.concurrent('C++ member pointers, casts, braced variables and deleted templa
 template class Store<Item>;
 `,
     async root => {
-      const scan = (await scanner.scan(root, {}, ['case.cpp']))!
-      expect(scan.operations!.map(op => op.name)).toEqual(['Item::run'])
-      expect(scan.invocations!.map(call => call.member)).toEqual([
+      const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
+      expect(requireValue(scan.operations).map(op => op.name)).toEqual(['Item::run'])
+      expect(requireValue(scan.invocations).map(call => call.member)).toEqual([
         'obj.AddConstructor<void(Item::*)()>',
         'setup',
         '(obj->*member)',
@@ -355,16 +372,16 @@ test.concurrent('C++ opaque macro callees and deferred bodies do not acquire the
   ] as const
   for (const [definitions, body, calls] of cases)
     await source(`${definitions}void hidden(); void after();\nvoid outer(){${body}}\n`, async root => {
-      const scan = (await scanner.scan(root, {}, ['case.cpp']))!
-      expect(scan.operations!.map(op => op.name)).toEqual(['outer'])
-      expect(scan.invocations!.map(call => call.member)).toEqual([...calls])
+      const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
+      expect(requireValue(scan.operations).map(op => op.name)).toEqual(['outer'])
+      expect(requireValue(scan.invocations).map(call => call.member)).toEqual([...calls])
     })
   await source(
     '#if USE_ALIAS\n#define adapted platform\n#else\nstatic int adapted(){ return actual(); }\n#endif\n',
     async root => {
-      const scan = (await scanner.scan(root, {}, ['case.cpp']))!
-      expect(scan.operations!.map(operation => operation.name)).toEqual(['adapted'])
-      expect(scan.invocations!.map(call => [call.member, call.line])).toEqual([['actual', 4]])
+      const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
+      expect(requireValue(scan.operations).map(operation => operation.name)).toEqual(['adapted'])
+      expect(requireValue(scan.invocations).map(call => [call.member, call.line])).toEqual([['actual', 4]])
     },
   )
 })
@@ -376,9 +393,13 @@ test.concurrent('C++ macro closing depth preserves only proven class members and
     await source(
       `#define ESCAPE() ${replacement}\nclass Written { public:\nvoid first(){ESCAPE();hidden();}\nvoid second(){hidden();}\n};\n`,
       async root => {
-        const scan = (await scanner.scan(root, {}, ['case.cpp']))!
-        expect(scan.operations!.map(op => op.name).sort()).toEqual([...names])
-        expect(scan.invocations!.map(call => call.member)).toEqual([...calls])
+        const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
+        expect(
+          requireValue(scan.operations)
+            .map(op => op.name)
+            .sort(),
+        ).toEqual([...names])
+        expect(requireValue(scan.invocations).map(call => call.member)).toEqual([...calls])
         const outlines = await scanner.readCodeStructure(root, [{ file: 'case.cpp', symbols: [] }])
         expect(
           outlines[0].declarations.flatMap(decl =>
@@ -390,7 +411,7 @@ test.concurrent('C++ macro closing depth preserves only proven class members and
   await source(
     '#define SHIFT() }; class Generated {\nclass Written { SHIFT(); public: void run(){hidden();} };\n',
     async root => {
-      const scan = (await scanner.scan(root, {}, ['case.cpp']))!
+      const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
       expect(scan.operations).toEqual([])
       expect(scan.invocations).toEqual([])
     },
@@ -398,9 +419,9 @@ test.concurrent('C++ macro closing depth preserves only proven class members and
 })
 test.concurrent('C++ bounded fixed paste names preserve following source and reject unsafe selected alternatives', async () => {
   await source('#define DECL(name) struct name ## Pool {};\nDECL(Any)\nvoid after(){work();}\n', async root => {
-    const scan = (await scanner.scan(root, {}, ['case.cpp']))!
-    expect(scan.operations!.map(op => op.name)).toEqual(['after'])
-    expect(scan.invocations!.map(call => [call.member, call.line])).toEqual([['work', 3]])
+    const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
+    expect(requireValue(scan.operations).map(op => op.name)).toEqual(['after'])
+    expect(requireValue(scan.invocations).map(call => [call.member, call.line])).toEqual([['work', 3]])
   })
   for (const sourceText of [
     '#define BadPool }\n#define DECL(name) struct name ## Pool {};\nDECL(Any)\nvoid after(){}',
@@ -425,13 +446,19 @@ test.concurrent('C++ quoted directives and real comments preserve following phys
     await source(
       `void before(){}\n#define STRINGMARK ${replacement}\nvoid middle(){before();}\n/* real comment */\nvoid after(){before();}\n`,
       async root => {
-        const scan = (await scanner.scan(root, {}, ['case.cpp']))!
+        const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
         const code = await readFile(path.join(root, 'case.cpp'), 'utf8')
-        const middle = scan.operations!.find(op => op.name === 'middle')!
+        const middle = requireValue(requireValue(scan.operations).find(op => op.name === 'middle'))
         expect(middle.position).toBe(code.indexOf('void middle'))
-        expect(scan.operations!.map(op => op.name).sort()).toEqual(['after', 'before', 'middle'])
         expect(
-          scan.invocations!.filter(call => call.source === middle.id).map(call => [call.member, call.position]),
+          requireValue(scan.operations)
+            .map(op => op.name)
+            .sort(),
+        ).toEqual(['after', 'before', 'middle'])
+        expect(
+          requireValue(scan.invocations)
+            .filter(call => call.source === middle.id)
+            .map(call => [call.member, call.position]),
         ).toEqual([['before', code.indexOf('before();')]])
       },
     )
@@ -450,10 +477,18 @@ test.concurrent('C++ literal namespace and transparent export boundaries keep la
   await source(
     `${definitions}BEGIN\nEXPORT_BEGIN\nvoid inside(){work();}\nEXPORT_END\nvoid after(){work();}\nEND\nvoid outside(){work();}\n`,
     async root => {
-      const scan = (await scanner.scan(root, {}, ['case.cpp']))!
-      expect(scan.operations!.map(op => op.name).sort()).toEqual(['api::v1::after', 'api::v1::inside', 'outside'])
-      const names = new Map(scan.operations!.map(op => [op.id, op.name]))
-      expect(scan.invocations!.map(call => [names.get(call.source), call.line]).sort()).toEqual([
+      const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
+      expect(
+        requireValue(scan.operations)
+          .map(op => op.name)
+          .sort(),
+      ).toEqual(['api::v1::after', 'api::v1::inside', 'outside'])
+      const names = new Map(requireValue(scan.operations).map(op => [op.id, op.name]))
+      expect(
+        requireValue(scan.invocations)
+          .map(call => [names.get(call.source), call.line])
+          .sort(),
+      ).toEqual([
         ['api::v1::after', 14],
         ['api::v1::inside', 12],
         ['outside', 16],
@@ -472,15 +507,15 @@ test.concurrent('C++ opaque external declaration modifiers and typed macro argum
   await source(
     '#define DEFINE(type) type Generated\nstruct Generated { void run(); };\nDEFINE(inline void)::run(){hidden();}\nvoid after(){known();}\n',
     async root => {
-      const scan = (await scanner.scan(root, {}, ['case.cpp']))!
-      expect(scan.operations!.map(operation => operation.name)).toEqual(['after'])
-      expect(scan.invocations!.map(call => [call.member, call.line])).toEqual([['known', 4]])
+      const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
+      expect(requireValue(scan.operations).map(operation => operation.name)).toEqual(['after'])
+      expect(requireValue(scan.invocations).map(call => [call.member, call.line])).toEqual([['known', 4]])
     },
   )
   await source('void WINAPI sdk(IN int value){}\nvoid run(){va_arg(ap,const char*); after();}\n', async root => {
-    const scan = (await scanner.scan(root, {}, ['case.cpp']))!
+    const scan = requireValue(await scanner.scan(root, {}, ['case.cpp']))
     expect(scan.files.map(file => file.file)).toEqual(['case.cpp'])
-    expect(scan.operations!.map(op => op.name)).toEqual(['run'])
+    expect(requireValue(scan.operations).map(op => op.name)).toEqual(['run'])
     expect(scan.invocations).toEqual([])
     expect(scan.diagnostics.some(issue => issue.code === 'CPP_MACRO_SCOPE' && issue.line === 1)).toBe(true)
     const outline = await scanner.readCodeStructure(root, [{ file: 'case.cpp', symbols: [] }])

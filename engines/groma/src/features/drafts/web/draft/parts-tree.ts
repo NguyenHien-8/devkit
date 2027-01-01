@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { AnnotatedArchitectureModel, ArchitectureDraft, PartKind } from '../../../model/types.ts'
 import { type DraftMark, marksOf } from '../../marks.ts'
 import { isOnlySurface } from '../../names.ts'
@@ -78,7 +79,10 @@ function partsBySurface(draft: ArchitectureDraft, world: AnnotatedArchitectureMo
   }
   const position = new Map([...onMap.keys()].map((id, index) => [id, index]))
   for (const siblings of [top, ...[...tree.values()].map(part => part.inside)]) {
-    siblings.sort((left, right) => rankOf(left) - rankOf(right) || position.get(left.id)! - position.get(right.id)!)
+    siblings.sort(
+      (left, right) =>
+        rankOf(left) - rankOf(right) || requireValue(position.get(left.id)) - requireValue(position.get(right.id)),
+    )
   }
   return top
 }

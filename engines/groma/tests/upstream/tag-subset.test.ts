@@ -6,6 +6,7 @@ import type {
   AnnotatedRelationship,
   C4Kind,
 } from '../../src/features/model/types.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 function element(
   id: string,
@@ -76,7 +77,7 @@ const ids = (subset: AnnotatedArchitectureModel) => subset.elements.map(item => 
 test.concurrent('include keeps what the tags select with its parents, and drops relationships and flows that lose an end', () => {
   const subset = subsetByTags(shop(), { focused: ['payments'], match: 'any', excluded: [] })
   expect(ids(subset)).toEqual(['api', 'billing', 'orders', 'shop'])
-  expect(subset.elements.find(item => item.id === 'shop')!.children).toEqual(['api'])
+  expect(requireValue(subset.elements.find(item => item.id === 'shop')).children).toEqual(['api'])
   expect(subset.relationships.map(item => item.id)).toEqual(['orders>billing'])
   expect(subset.flows.map(flow => flow.id)).toEqual(['pay'])
 })

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { WebMapPayload } from '../payload.ts'
 
 const SAMPLE_MS = 500
@@ -128,7 +129,7 @@ export function createMapDebugPanel(
     </dl>`
   host.append(panel)
 
-  const value = (key: string): HTMLElement => panel.querySelector(`[data-value="${key}"]`)!
+  const value = (key: string): HTMLElement => requireValue(panel.querySelector(`[data-value="${key}"]`))
   const fps = value('fps')
   const client = { projectionMilliseconds: 0, paintMilliseconds: 0 }
   let animation: number | undefined

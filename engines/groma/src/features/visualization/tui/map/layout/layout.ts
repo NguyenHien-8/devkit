@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../../shared/require-value.ts'
 import type { Bounds } from '../../../../model/types.ts'
 import { ancestorIds } from '../../../shared/relationship-text.ts'
 import { choicesById, parentsOnMap } from '../../choices.ts'
@@ -75,7 +76,9 @@ export function layoutOf(model: TerminalViewModel, zoom: Zoom, room: Size): MapL
     })
   const inPlace = setOut(false)
   const { density, arrangement } =
-    bestFitting(inPlace, boxRoom) ?? (style.folds ? bestFitting(setOut(true), boxRoom) : undefined) ?? inPlace.at(-1)!
+    bestFitting(inPlace, boxRoom) ??
+    (style.folds ? bestFitting(setOut(true), boxRoom) : undefined) ??
+    requireValue(inPlace.at(-1))
   const { width, height } = arrangement
   const around = { x: groundBeside(width, room.width), y: groundBeside(height, room.height) }
   const placed = new Map<string, Bounds>()
@@ -104,7 +107,7 @@ function placesOf(model: TerminalViewModel, { boxes, names }: Drawn): Map<string
   return new Map(
     [...choicesById(model).keys()].flatMap(id => {
       const nearest = ancestorIds(id, parentOf).find(holder => drawn.has(holder))
-      return nearest === undefined ? [] : [[id, drawn.get(nearest)!] as const]
+      return nearest === undefined ? [] : [[id, requireValue(drawn.get(nearest))] as const]
     }),
   )
 }
@@ -122,7 +125,7 @@ function add(
     return
   }
   const { key, kind, title, members, color, draft, look } = part
-  const bounds = placed.get(key)!
+  const bounds = requireValue(placed.get(key))
   const textRoom = bounds.width - CARD_ROOM
   const text = look === 'card' ? cardLines(part.text, textRoom, linesFor(part, density)) : []
   drawn.boxes.push({ key, kind, title, members, color, draft, look, bounds, parent, text })
@@ -135,17 +138,19 @@ function add(
 /** The names of a list at their cells, in as few columns as fit it. */
 function namesOf(list: MapList, bounds: Bounds, about: number): MapName[] {
   // The list got its size from one of these, so at least that one fits.
-  const { columns } = listings(
-    list.title,
-    list.names.map(name => name.title),
-    about,
-  ).find(size => fits(size, bounds))!
+  const { columns } = requireValue(
+    listings(
+      list.title,
+      list.names.map(name => name.title),
+      about,
+    ).find(size => fits(size, bounds)),
+  )
   const height = linesPerName(about)
   const names: MapName[] = []
   let x = bounds.x + 1
   for (const { width, indexes } of columns) {
     for (const [row, index] of indexes.entries()) {
-      const { description, ...name } = list.names[index]!
+      const { description, ...name } = itemAt(list.names, index)
       const line = about === 0 ? {} : { about: paragraph(description, width - NAME_ROOM, 1)[0] ?? '' }
       names.push({ ...name, parent: list.key, bounds: { x, y: bounds.y + 1 + row * height, width, height }, ...line })
     }

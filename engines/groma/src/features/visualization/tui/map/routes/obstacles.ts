@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../../shared/require-value.ts'
 import type { Bounds, Point } from '../../../../model/types.ts'
 import { textWidth } from '../../atoms/text.ts'
 import type { MapBox, MapLayout } from '../layout/layout.ts'
@@ -24,7 +25,7 @@ export class Obstacles {
   }
 
   kindOf(cell: number): CellKind {
-    return KINDS[this.kinds[cell]!]!
+    return itemAt(KINDS, requireValue(this.kinds[cell]))
   }
 
   holds({ x, y }: Point): boolean {

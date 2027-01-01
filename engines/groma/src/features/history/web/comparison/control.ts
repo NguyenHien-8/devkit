@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
 import { chromeButton } from '../../../visualization/web/atoms/button.ts'
 import { animateContent } from '../../../visualization/web/chrome/motion.ts'
@@ -25,7 +26,7 @@ export function filterComparisonScene(
   const removed = new Set(
     Object.values(comparison.components)
       .filter(change => change.status === 'removed')
-      .map(change => change.before!.representationId),
+      .map(change => requireValue(change.before).representationId),
   )
   for (const id of comparisonTree(world, comparison).former) removed.add(id)
   return {
@@ -111,7 +112,7 @@ export function createComparisonControl(host: HTMLElement, select: (id: string) 
     prepareDetails(pane: HTMLElement, selectedId: string | undefined, tab: DetailsTab, file: string | undefined): void {
       const detail = `${selectedId}:${tab}:${file}`
       if (comparison !== undefined && detail !== paintedDetail)
-        animateContent(pane.querySelector<HTMLElement>('.body')!)
+        animateContent(requireValue(pane.querySelector<HTMLElement>('.body')))
       paintedDetail = detail
       pane.querySelector('.comparison-reasons')?.remove()
     },
@@ -119,7 +120,7 @@ export function createComparisonControl(host: HTMLElement, select: (id: string) 
       if (comparison === undefined) return []
       return Object.values(comparison.components)
         .filter(change => isChange(change.status) && enabled.has(change.status))
-        .map(change => (change.after ?? change.before)!.representationId)
+        .map(change => requireValue(change.after ?? change.before).representationId)
     },
     get enabled(): ReadonlySet<VisibleStatus> {
       return enabled
@@ -168,7 +169,7 @@ export function createComparisonControl(host: HTMLElement, select: (id: string) 
       bar.hidden = !statuses.some(isChange)
       order = comparison === undefined ? [] : comparisonTree(world, comparison, enabled).order
       buttons.forEach((button, index) => {
-        const status = changeStatuses[index]!
+        const status = itemAt(changeStatuses, index)
         const count = statuses.filter(item => item === status).length
         button.hidden = count === 0
         button.setAttribute('aria-pressed', String(enabled.has(status)))

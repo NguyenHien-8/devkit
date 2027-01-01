@@ -1,4 +1,5 @@
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
+import { itemAt, requireValue } from '../../shared/require-value.ts'
 import { isMapping } from '../../shared/values.ts'
 
 import { inlineLinkTarget, sectionOfEachLine } from '../okf/architecture-markdown.ts'
@@ -174,10 +175,10 @@ function listItems(lines: readonly SourceLine[], problems: PageProblem[], form: 
     const marked = /^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$/.exec(text.replaceAll('\t', '    '))
     const quoted = /^\s*> ?(.*)$/.exec(text)
     if (quoted !== null && item !== undefined) {
-      item.quote.push(quoted[1]!)
+      item.quote.push(itemAt(quoted, 1))
       continues = 'quote'
     } else if (marked !== null) {
-      items.push({ line, indent: marked[1]!.length, text: marked[2]!.trim(), quote: [] })
+      items.push({ line, indent: itemAt(marked, 1).length, text: itemAt(marked, 2).trim(), quote: [] })
       continues = 'text'
     } else if (item !== undefined && continues === 'quote') item.quote.push(text.trim())
     else if (item !== undefined && continues === 'text') item.text += ` ${text.trim()}`
@@ -199,11 +200,15 @@ function unescaped(text: string): string {
 function readName(text: string, plain: RegExp): { name: PartName; rest: string } | undefined {
   const link = linkName.exec(text)
   if (link !== null)
-    return { name: { form: 'link', text: unescaped(link[1]!), href: link[2]! }, rest: text.slice(link[0].length) }
+    return {
+      name: { form: 'link', text: unescaped(itemAt(link, 1)), href: itemAt(link, 2) },
+      rest: text.slice(link[0].length),
+    }
   const bold = boldName.exec(text)
-  if (bold !== null) return { name: { form: 'bold', text: unescaped(bold[1]!) }, rest: text.slice(bold[0].length) }
+  if (bold !== null)
+    return { name: { form: 'bold', text: unescaped(itemAt(bold, 1)) }, rest: text.slice(bold[0].length) }
   const id = idName.exec(text)
-  if (id !== null) return { name: { form: 'id', text: id[1]!.trim() }, rest: text.slice(id[0].length) }
+  if (id !== null) return { name: { form: 'id', text: itemAt(id, 1).trim() }, rest: text.slice(id[0].length) }
   const name = plain.exec(text)
   if (name === null || name[0].trim() === '') return undefined
   return { name: { form: 'plain', text: unescaped(name[0]) }, rest: text.slice(name[0].length) }
@@ -224,7 +229,7 @@ function readFacts(text: string): Pick<PartLine, 'facts' | 'progress'> & { rest:
   const facts: string[] = []
   let progress: PartLine['progress']
   for (let inside = parentheses.exec(rest); inside !== null; inside = parentheses.exec(rest)) {
-    const content = inside[1]!.trim()
+    const content = itemAt(inside, 1).trim()
     if (content === 'built' || content === 'gone') progress = content
     else
       facts.push(
@@ -266,7 +271,7 @@ function readPartLine(item: ListItem, problems: PageProblem[]): PartLine {
     indent,
     name: read.name,
     struck: struck !== undefined,
-    ...(id === null ? {} : { id: id[1]!.trim() }),
+    ...(id === null ? {} : { id: itemAt(id, 1).trim() }),
     facts,
     ...(progress === undefined ? {} : { progress }),
     text,
@@ -278,10 +283,10 @@ function readPartLine(item: ListItem, problems: PageProblem[]): PartLine {
 function readArrowLine(item: ListItem, problems: PageProblem[]): ArrowLine | undefined {
   const source = readName(item.text, /^.+?(?=\s*(?:→|->))/)
   const arrow = source === undefined ? null : /^\s*(?:→|->)\s*/.exec(source.rest)
-  const target = arrow === null ? undefined : readName(source!.rest.slice(arrow[0].length), /^[^(:]+/)
+  const target = source && arrow ? readName(source.rest.slice(arrow[0].length), /^[^(:]+/) : undefined
   const technology = target === undefined ? null : parentheses.exec(target.rest)
   const text = target === undefined ? undefined : textBehind(target.rest.slice(technology?.[0].length ?? 0))
-  if (text === undefined) {
+  if (!source || !target || text === undefined) {
     problems.push({
       line: item.line,
       message:
@@ -291,8 +296,8 @@ function readArrowLine(item: ListItem, problems: PageProblem[]): ArrowLine | und
   }
   return {
     line: item.line,
-    source: source!.name,
-    target: target!.name,
+    source: source.name,
+    target: target.name,
     technology: unescaped(technology?.[1] ?? ''),
     text,
   }
@@ -309,12 +314,12 @@ function readFlow(title: string, [heading, ...lines]: readonly SourceLine[], pro
   const firstStep = lines.findIndex(({ text }) => /^\s*\d+[.)]\s/.test(text))
   if (firstStep === -1)
     problems.push({
-      line: heading!.line,
+      line: requireValue(heading).line,
       message: 'a flow has numbered steps, such as 1. Catalogue → Reviews: Shows the stars',
     })
   const above = firstStep === -1 ? lines : lines.slice(0, firstStep)
   return {
-    line: heading!.line,
+    line: requireValue(heading).line,
     title,
     overview: above
       .map(({ text }) => text)
@@ -362,7 +367,7 @@ function sectionsOf(content: string, lineBefore: number, problems: PageProblem[]
   const sections: SourceLine[][] = [[]]
   lines.forEach((text, index) => {
     if (text.startsWith('## ') && text.trimEnd() === headings[index]) sections.push([])
-    sections.at(-1)!.push({ line: lineBefore + index + 1, text })
+    requireValue(sections.at(-1)).push({ line: lineBefore + index + 1, text })
   })
   return sections
 }
@@ -391,7 +396,7 @@ export function readDraftPage(markdown: string): { page: DraftPage; problems: Pa
     if (/^parts$/i.test(heading)) {
       page.parts.push(...listItems(section.slice(1), problems, PART_FORMS).map(item => readPartLine(item, problems)))
     } else if (/^connections$/i.test(heading)) page.connections.push(...readArrowLines(section.slice(1), problems))
-    else if (flow !== null) page.flows.push(readFlow(flow[1]!, section, problems))
+    else if (flow !== null) page.flows.push(readFlow(itemAt(flow, 1), section, problems))
     else prose.push(readText(section, problems))
   }
   page.outcome = prose.filter(text => text !== '').join('\n\n')

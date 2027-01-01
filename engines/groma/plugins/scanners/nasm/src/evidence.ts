@@ -1,4 +1,5 @@
 import type { ScanInvocation, ScanOperation } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import type { AssemblySource, Preprocessed } from './preprocess.ts'
 import { reservedWords } from './reserved-words.ts'
 
@@ -35,7 +36,7 @@ function location(sources: Map<string, AssemblySource>, file: string, line: numb
   const source = sources.get(file)
   const original = source?.lines[line - 1]
   if (original === undefined) throw new Error(`nasm: source location is outside selected files: ${file}:${line}`)
-  return { file, line, position: source!.offsets[line - 1] + original.search(/\S|$/) }
+  return { file, line, position: requireValue(source).offsets[line - 1] + original.search(/\S|$/) }
 }
 
 /**
@@ -123,10 +124,10 @@ function defineLabel(written: string, instruction: string, at: Location, state: 
  * source line, and the line's own position stands.
  */
 function afterLabel(at: Location, label: string, sources: Map<string, AssemblySource>): Location {
-  const original = sources.get(at.file)!.lines[at.line - 1]
+  const original = requireValue(sources.get(at.file)).lines[at.line - 1]
   const start = original.search(/\S|$/)
   if (!original.startsWith(label, start)) return at
-  const separator = /^\s*:?\s*/.exec(original.slice(start + label.length))![0]
+  const separator = requireValue(/^\s*:?\s*/.exec(original.slice(start + label.length)))[0]
   return { ...at, position: at.position + label.length + separator.length }
 }
 

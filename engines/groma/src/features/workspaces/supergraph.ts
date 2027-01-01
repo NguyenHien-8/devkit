@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { itemAt, requireValue } from '../../shared/require-value.ts'
 import { annotateCurrentArchitecture, attachCodeLines } from '../authoring/annotate.ts'
 import { withPlannedParts } from '../drafts/graph.ts'
 import { buildArchitectureModel } from '../model/architecture-model.ts'
@@ -238,7 +239,7 @@ function composeSupergraphElements(
 function summarizeConnections(
   connections: readonly RelationshipConnection[],
 ): Pick<AnnotatedRelationship, 'description' | 'technology'> {
-  const { description, technology } = connections.find(connection => connection.authored) ?? connections[0]!
+  const { description, technology } = connections.find(connection => connection.authored) ?? itemAt(connections, 0)
   return { description, technology }
 }
 
@@ -329,7 +330,7 @@ function composeSliceFlowsAndGroups(
             source: st.source,
             target: st.target,
             action: st.action,
-            relationshipId: st.relationshipId!,
+            relationshipId: requireValue(st.relationshipId),
           })),
         }),
       )
@@ -415,15 +416,15 @@ export async function composeSupergraph(
     superprojects.map(superproject => superprojectRecords(superproject, slices, onFilesystemAccess)),
   )
   const stored = superprojects.map((superproject, index) =>
-    superprojectStoredDrafts(superproject, records[index]!, slices, relationships),
+    superprojectStoredDrafts(superproject, itemAt(records, index), slices, relationships),
   )
   const drafts = [
-    ...superprojects.flatMap((superproject, index) => superprojectDrafts(superproject, slices, stored[index]!)),
+    ...superprojects.flatMap((superproject, index) => superprojectDrafts(superproject, slices, itemAt(stored, index))),
     ...slices.flatMap(sliceDrafts),
   ]
   const flowsBySuperproject = await Promise.all(
     superprojects.map((superproject, index) =>
-      loadSuperprojectFlows(superproject, records[index]!.flows, relationships, {
+      loadSuperprojectFlows(superproject, itemAt(records, index).flows, relationships, {
         skipBroken: options.skipBrokenFlows,
         review: reviewLinks,
       }),
@@ -454,7 +455,7 @@ export async function composeSupergraph(
     openedRoot,
     superprojects,
     superprojectFlows,
-    rootDrafts: stored[0]!,
+    rootDrafts: itemAt(stored, 0),
   }
 }
 

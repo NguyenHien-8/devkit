@@ -1,5 +1,6 @@
 import type { OptimizedBuffer } from '@opentui/core'
 import { RGBA, TextAttributes } from '@opentui/core'
+import { itemAt } from '../../../shared/require-value.ts'
 
 import { fitted, text } from '../../visualization/tui/atoms/text.ts'
 import type { WelcomeModel, WelcomeRow, WelcomeSheet } from './model.ts'
@@ -227,12 +228,12 @@ function markdownLineRows(rawLine: string, width: number, code: boolean): Painte
   if (rawLine.trim() === '') return [[]]
   const heading = rawLine.match(/^#{1,6}\s+(.+)$/)
   if (heading !== null) {
-    return formattedRows(heading[1]!, '', width, TextAttributes.BOLD)
+    return formattedRows(itemAt(heading, 1), '', width, TextAttributes.BOLD)
   }
   const item = rawLine.match(/^(\s*)([-*]|\d+\.)\s+(.+)$/)
   if (item !== null) {
-    const marker = item[2] === '-' || item[2] === '*' ? '•' : item[2]!
-    return formattedRows(item[3]!, `${item[1]}${marker} `, width)
+    const marker = item[2] === '-' || item[2] === '*' ? '•' : itemAt(item, 2)
+    return formattedRows(itemAt(item, 3), `${item[1]}${marker} `, width)
   }
   const indentation = rawLine.match(/^\s*/)?.[0] ?? ''
   return formattedRows(rawLine.trim(), indentation, width)
@@ -425,7 +426,7 @@ export function paintInstructions(
   const tableY = shell.contentY + 2
   drawTable(buffer, shell.sheet, rows, arrowVisible && !reading, shell.x, tableY)
   const contentY = tableY + rows.length * 2 + 2
-  const guide = instructionViews[guideIndex] ?? instructionViews[0]!
+  const guide = instructionViews[guideIndex] ?? itemAt(instructionViews, 0)
   const contentPaint = drawMarkdownViewport(
     buffer,
     guide.content,

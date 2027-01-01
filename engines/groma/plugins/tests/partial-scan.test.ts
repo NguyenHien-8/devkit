@@ -6,6 +6,7 @@ import manifest from '../../plugins/scanners/typescript/package.json'
 import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
 import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands the TypeScript scanner with its package defaults. */
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -22,7 +23,7 @@ for (const mixed of [false, true]) {
       await writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'fixture', bin: 'src/caller.ts' }))
       const git = Bun.spawn(['git', 'init', '--quiet', root], { stdout: 'ignore', stderr: 'pipe' })
       expect(await git.exited).toBe(0)
-      const observation = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+      const observation = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
       const second = { ...observation, scanner: { ...observation.scanner, id: 'second' } }
       await reconcileScanObservations(root, mixed ? [observation, second] : [second])
       const before = await loadAnnotatedArchitecture(root)
@@ -37,7 +38,9 @@ for (const mixed of [false, true]) {
       await reconcileScanObservations(root, [changed])
       const partial = await loadAnnotatedArchitecture(root)
       expect(partial.relationships).toEqual(before.relationships)
-      const owner = partial.elements.find(element => element.code.some(code => code.file === 'src/worker.ts'))!
+      const owner = requireValue(
+        partial.elements.find(element => element.code.some(code => code.file === 'src/worker.ts')),
+      )
       expect(owner.code.some(code => code.scanner === 'second')).toBe(true)
       if (mixed) expect(owner.code.some(code => code.scanner === observation.scanner.id)).toBe(true)
       await reconcileScanObservations(root, [changed, { ...changed, scanner: second.scanner }])

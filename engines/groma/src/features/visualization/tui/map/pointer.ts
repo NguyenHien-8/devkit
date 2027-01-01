@@ -1,4 +1,5 @@
 import { MouseButton, type MouseEvent, type RenderableOptions } from '@opentui/core'
+import { requireValue } from '../../../../shared/require-value.ts'
 
 import type { Point } from '../../../model/types.ts'
 
@@ -38,7 +39,7 @@ export function pointerOptions(handlers: PointerHandlers, origin: () => Point): 
   }
 
   function wheel(event: MouseEvent): void {
-    const direction = event.scroll!.direction
+    const direction = requireValue(event.scroll).direction
     const step = direction === 'up' || direction === 'left' ? -1 : 1
     if (event.modifiers.ctrl) {
       if (performance.now() - lastZoom < WHEEL_ZOOM_MS) return

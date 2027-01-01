@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import {
   awaitsCuration,
   firstScanHint,
@@ -47,7 +48,7 @@ const STEP = ' › '
 export function pathLine(theme: ViewerTheme, { world, lit }: Pick<BandFacts, 'world' | 'lit'>, width: number): Line {
   const names = pathOf(world, lit?.chosen)
   while (names.length > 1 && textWidth(names.join(STEP)) > width) names.shift()
-  const name = names.pop()!
+  const name = requireValue(names.pop())
   return [...names.map(around => quietText(theme, `${around}${STEP}`)), bold(theme, fitted(name, width))]
 }
 
@@ -56,21 +57,21 @@ function pathOf(world: TerminalViewModel, chosen: string | undefined): string[] 
   if (chosen === undefined) return [mapTitle(world)]
   const choices = choicesById(world)
   return ancestorIds(chosen, parentsOnMap(world))
-    .map(id => choices.get(id)!.title)
+    .map(id => requireValue(choices.get(id)).title)
     .reverse()
 }
 
 /** The one system of the project, or the project when it has several. */
 function mapTitle({ elements, project }: TerminalViewModel): string {
   const systems = elements.filter(element => element.kind === 'system' && !element.external)
-  return (systems.length === 1 ? systems[0]!.title : project?.title) ?? ''
+  return (systems.length === 1 ? itemAt(systems, 0).title : project?.title) ?? ''
 }
 
 /** The flow, the task or the choice that is lit; else how much the map shows. */
 export function aboutLine(theme: ViewerTheme, { world, state, lit }: BandFacts, width: number): Line {
   if (isEmptyWorld(world)) return []
   const [title, ...facts] = aboutLit(world, state, lit) ?? ['', sizeOf(world)]
-  const name = title === '' ? '' : `${fitted(title!, width)}  `
+  const name = title === '' ? '' : `${fitted(requireValue(title), width)}  `
   const about = facts.filter(fact => fact !== undefined && fact !== '').join('  ')
   return [bold(theme, name), quietText(theme, fitted(about, Math.max(0, width - textWidth(name))))]
 }
@@ -137,12 +138,12 @@ function namesLine(theme: ViewerTheme, label: string, names: readonly string[], 
 }
 
 function stepLine(theme: ViewerTheme, { world, state }: BandFacts, width: number): Line {
-  const { steps } = shownFlow(world, state)!
+  const { steps } = requireValue(shownFlow(world, state))
   if (state.actionStep === undefined) return [quietText(theme, countOf(steps.length, 'step'))]
-  const { source, target, action } = steps[state.actionStep]!
+  const { source, target, action } = itemAt(steps, state.actionStep)
   const elements = elementsById(world)
   const place = `${state.actionStep + 1}/${steps.length}  `
-  const ends = `${elements.get(source)!.title} → ${elements.get(target)!.title}`
+  const ends = `${requireValue(elements.get(source)).title} → ${requireValue(elements.get(target)).title}`
   const left = width - textWidth(place) - textWidth(ends) - 2
   return [quietText(theme, place), accent(theme, ends), quietText(theme, left > 0 ? `  ${fitted(action, left)}` : '')]
 }
@@ -179,7 +180,10 @@ function tasksLine(theme: ViewerTheme, { work }: TerminalViewModel, width: numbe
   const counts = ` DevKit · ${groups.map(group => `${group.items.length} ${group.status}`).join(' · ')}`
   return [
     bold(theme, 'w'),
-    quietText(theme, textWidth(counts) < width ? counts : ` DevKit · ${countOf(work!.items.length, 'task')}`),
+    quietText(
+      theme,
+      textWidth(counts) < width ? counts : ` DevKit · ${countOf(requireValue(work).items.length, 'task')}`,
+    ),
   ]
 }
 

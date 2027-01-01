@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import path from 'node:path'
-
 import { displayName, isReservedId, kebabCase } from '../../../shared/naming.ts'
+import { itemAt } from '../../../shared/require-value.ts'
 
 interface ComponentSource {
   file: string
@@ -58,7 +58,7 @@ export function componentNames(
     hash: createHash('sha256').update(source.file).digest('hex'),
   }))
   const idFor = (candidate: (typeof candidates)[number]) => {
-    const name = candidate.names[candidate.position]!
+    const name = itemAt(candidate.names, candidate.position)
     const sourceHash = candidate.hashLength === 0 ? undefined : candidate.hash.slice(0, candidate.hashLength)
     return fitComponentId(name, sourceHash)
   }
@@ -70,7 +70,7 @@ export function componentNames(
     }
     const collisions = candidates.filter(candidate => {
       const id = idFor(candidate)
-      return occupied.has(id) || isReservedId(id) || counts.get(id)! > 1
+      return occupied.has(id) || isReservedId(id) || (counts.get(id) ?? 0) > 1
     })
     if (collisions.length === 0) break
     for (const candidate of collisions) advance(candidate)

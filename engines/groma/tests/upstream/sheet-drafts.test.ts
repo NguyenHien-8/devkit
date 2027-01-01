@@ -1,6 +1,5 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-
 import { withPlannedParts } from '../../src/features/drafts/graph.ts'
 import { withDirectChildren } from '../../src/features/model/element-children.ts'
 import type {
@@ -14,6 +13,7 @@ import { settledPlaces } from '../../src/features/visualization/layout/drafts/pl
 import { overlaps, shadeOf } from '../../src/features/visualization/layout/grid.ts'
 import { placeWorld } from '../../src/features/visualization/layout/place.ts'
 import type { CellRect, SheetScene } from '../../src/features/visualization/layout/types.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box, sheetScene } from '../../tests/support/helpers.ts'
 
 type Ends = [source: string, target: string]
@@ -104,7 +104,7 @@ function rectsOf({
 }: Pick<SheetScene, 'islands' | 'slabs' | 'zones' | 'buildings'>): Map<string, CellRect> {
   return new Map([
     ...islands.map(({ key, element, rect }) => [element?.id ?? key, rect] as const),
-    ...zones.map(({ groupId, rect }) => [groupId!, rect] as const),
+    ...zones.map(({ groupId, rect }) => [requireValue(groupId), rect] as const),
     ...[...slabs, ...buildings].map(({ id, rect }) => [id, rect] as const),
   ])
 }
@@ -146,7 +146,7 @@ test.concurrent('a draft takes free room and moves nothing that stands today', (
   const scene = sceneOf(shop(), plan)
   const now = rectsOf(scene)
   for (const [id, rect] of rectsOf(sceneOf(shop()))) assert.deepEqual(now.get(id), rect, id)
-  assert.ok(inside(now.get('reviews')!, now.get('api')!))
+  assert.ok(inside(requireValue(now.get('reviews')), requireValue(now.get('api'))))
   checkStanding(scene)
 })
 
@@ -163,9 +163,9 @@ test.concurrent('without free room, everything beyond one line moves aside in on
     crowd.slice(1).map((id, index) => [crowd[index], id]),
   )
   const before = rectsOf(sceneOf(world))
-  const { gx, gy, w, d } = before.get('api')!
+  const { gx, gy, w, d } = requireValue(before.get('api'))
   const fromMiddle = (id: string): number =>
-    Math.hypot(before.get(id)!.gx - gx - w / 2, before.get(id)!.gy - gy - d / 2)
+    Math.hypot(requireValue(before.get(id)).gx - gx - w / 2, requireValue(before.get(id)).gy - gy - d / 2)
   // The new part connects to the innermost ones, so it belongs between them.
   const inner = crowd.toSorted((one, other) => fromMiddle(one) - fromMiddle(other)).slice(0, 4)
   const scene = sceneOf(
@@ -177,9 +177,9 @@ test.concurrent('without free room, everything beyond one line moves aside in on
   )
   const after = rectsOf(scene)
   const moves = crowd.map(id => ({
-    from: before.get(id)!,
-    dx: after.get(id)!.gx - before.get(id)!.gx,
-    dy: after.get(id)!.gy - before.get(id)!.gy,
+    from: requireValue(before.get(id)),
+    dx: requireValue(after.get(id)).gx - requireValue(before.get(id)).gx,
+    dy: requireValue(after.get(id)).gy - requireValue(before.get(id)).gy,
   }))
   const aside = moves.filter(({ dx, dy }) => dx !== 0 || dy !== 0)
   assert.ok(aside.length > 0 && aside.length < crowd.length)
@@ -192,7 +192,7 @@ test.concurrent('without free room, everything beyond one line moves aside in on
 })
 
 test.concurrent('a part stands where its page places it, and the same page gives the same map', () => {
-  const free = rectsOf(sceneOf(shop())).get('api')!.w
+  const free = requireValue(rectsOf(sceneOf(shop())).get('api')).w
   const surfaces = {
     support: 'shop',
     tickets: 'support',
@@ -227,11 +227,11 @@ test.concurrent('a part stands where its page places it, and the same page gives
   const scene = sceneOf(shop(), plan)
   const now = rectsOf(scene)
   for (const [id, surface] of Object.entries(surfaces)) {
-    const corner = now.get(surface)!
-    const { gx, gy } = now.get(id)!
+    const corner = requireValue(now.get(surface))
+    const { gx, gy } = requireValue(now.get(id))
     assert.deepEqual([gx - corner.gx, gy - corner.gy], places[id as keyof typeof places], id)
   }
-  assert.ok(inside(now.get('replies')!, now.get('opinions')!))
+  assert.ok(inside(requireValue(now.get('replies')), requireValue(now.get('opinions'))))
   checkStanding(scene)
   assert.deepEqual(sceneOf(shop(), plan), scene)
 })
@@ -299,10 +299,10 @@ test.concurrent('a component in another draft leaves its container at the saved 
   ]) {
     const scene = sceneOf(shop(), ...drafts)
     const rects = rectsOf(scene)
-    const corner = rects.get('shop')!
-    const api = rects.get('api')!
+    const corner = requireValue(rects.get('shop'))
+    const api = requireValue(rects.get('api'))
     assert.deepEqual([api.gx - corner.gx, api.gy - corner.gy], [118, 18])
-    assert.ok(inside(rects.get('pricing')!, api))
+    assert.ok(inside(requireValue(rects.get('pricing')), api))
     checkStanding(scene)
   }
 })
@@ -324,9 +324,9 @@ test.concurrent('a part without a place makes no placed part move', () => {
   const scene = sceneOf(shop(), plan)
   checkStanding(scene)
   const now = rectsOf(scene)
-  const corner = now.get('support')!
+  const corner = requireValue(now.get('support'))
   for (const [id, place] of grid)
-    assert.deepEqual([now.get(id)!.gx - corner.gx, now.get(id)!.gy - corner.gy], place, id)
+    assert.deepEqual([requireValue(now.get(id)).gx - corner.gx, requireValue(now.get(id)).gy - corner.gy], place, id)
 })
 
 test.concurrent('a planned connection between two parts of today moves nothing', () => {

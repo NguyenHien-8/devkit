@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../../shared/require-value.ts'
 import type { Point } from '../../../../model/types.ts'
 import type { ProjectedRoute, ProjectedScene, SurfaceText } from './project.ts'
 import { boundsOf } from './project.ts'
@@ -114,9 +115,9 @@ export function sceneAtSeparation(scene: ProjectedScene, separation: number): La
     const routeLayer = ownLayers.reduce((deepest, layer) => (layerIndex(layer) > layerIndex(deepest) ? layer : deepest))
     const routeLift = liftOf(routeLayer)
     const points = item.points.map(point => shift(point, routeLift))
-    const endpoints = [item.points[0]!, item.points.at(-1)!]
+    const endpoints = [itemAt(item.points, 0), requireValue(item.points.at(-1))]
     const lifts = endpoints.flatMap((point, index) => {
-      const ownLift = liftOf(ownLayers[index]!)
+      const ownLift = liftOf(itemAt(ownLayers, index))
       return ownLift === routeLift ? [] : [{ from: shift(point, ownLift), to: shift(point, routeLift) }]
     })
     return {

@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../../shared/require-value.ts'
 import { fitted, textWidth, wrap } from '../../atoms/text.ts'
 import type { Size } from '../bounds.ts'
 import type { CardText } from './parts.ts'
@@ -63,7 +64,7 @@ export function listings(title: string, names: readonly string[], about: number)
       .filter(indexes => indexes.length > 0)
       .map(indexes => ({
         indexes,
-        width: NAME_ROOM + Math.max(about, ...indexes.map(index => textWidth(names[index]!))),
+        width: NAME_ROOM + Math.max(about, ...indexes.map(index => textWidth(itemAt(names, index)))),
       }))
     const width = columns.reduce((sum, column) => sum + column.width + 1, 0)
     return { columns, width: Math.max(width, textWidth(title) + LIST_ROOM), height: 1 + rows * linesPerName(about) }

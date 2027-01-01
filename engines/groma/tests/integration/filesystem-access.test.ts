@@ -9,6 +9,7 @@ import { writes } from '../../src/features/authoring/authoring.ts'
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { loadProjectProfile } from '../../src/features/workspaces/project-profile.ts'
 import { GromaFileSystem } from '../../src/infrastructure/groma-filesystem.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const repository = path.resolve(import.meta.dir, '../..')
 const stock = 'systems/shop/containers/api/components/stock.md'
@@ -103,7 +104,9 @@ test.concurrent('separate CLI processes preserve independent field updates in on
     release.resolve()
     await holding
     expect(await Promise.all(processes.map(process => process.exited))).toEqual([0, 0])
-    const element = (await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock')!
+    const element = requireValue(
+      (await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock'),
+    )
     expect(element.title).toBe('Inventory')
     expect(element.overview).toBe('Reserves available items.')
   } finally {
@@ -136,9 +139,9 @@ test.concurrent('a separate process times out without entering the protected wri
       expect(await filesystem.read(stock)).toBe(before)
     })
     await writes.edit(root, { id: 'stock', title: 'After release' })
-    expect((await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock')!.title).toBe(
-      'After release',
-    )
+    expect(
+      requireValue((await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock')).title,
+    ).toBe('After release')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -182,7 +185,9 @@ test.concurrent('replacing a document preserves the complete previous file', asy
     await link(filesystem.absolute(stock), previous)
     await writes.edit(root, { id: 'stock', title: 'Replacement' })
     expect(await readFile(previous, 'utf8')).toBe(before)
-    const element = (await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock')!
+    const element = requireValue(
+      (await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock'),
+    )
     expect(element.title).toBe('Replacement')
   } finally {
     await rm(root, { recursive: true, force: true })

@@ -1,5 +1,6 @@
 import type { CliRenderer, RGBA } from '@opentui/core'
 import { BoxRenderable, FrameBufferRenderable, ScrollBoxRenderable, TextRenderable } from '@opentui/core'
+import { requireValue } from '../../../../shared/require-value.ts'
 
 import { fitted } from '../atoms/text.ts'
 import type { ViewerTheme } from '../atoms/theme.ts'
@@ -265,7 +266,12 @@ export function mountScreen(renderer: CliRenderer, handlers: ScreenHandlers): Sc
       if (view.hierarchy !== undefined) {
         hierarchy.text.content = styledLines(view.hierarchy.lines)
         hierarchy.show(() => {
-          hierarchyOffset = detailsScrollOffset(view.hierarchy!, 0, hierarchy.box.viewport.height, hierarchyOffset)
+          hierarchyOffset = detailsScrollOffset(
+            requireValue(view.hierarchy),
+            0,
+            hierarchy.box.viewport.height,
+            hierarchyOffset,
+          )
           return hierarchyOffset
         })
       }

@@ -16,6 +16,7 @@ import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { addRelation } from '../../src/features/relationships/relation.ts'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const client = 'src/client.ts'
 const talks = 'src/talks.ts'
@@ -659,11 +660,13 @@ test.concurrent('scans store derived HTTP rows, keep them while a contributing s
         technology: 'client, server',
       }),
     ])
-    const filename = derived.elements.find(element => element.code.some(reference => reference.file === client))!.id
+    const filename = requireValue(
+      derived.elements.find(element => element.code.some(reference => reference.file === client)),
+    ).id
     const records = await loadArchitecture(root)
-    const source = records.documents.find(
-      document => (document.frontmatter.groma as { id: string }).id === filename,
-    )!.sourceFilename
+    const source = requireValue(
+      records.documents.find(document => (document.frontmatter.groma as { id: string }).id === filename),
+    ).sourceFilename
     const stored = await readFile(path.join(root, source), 'utf8')
     await reconcileScanObservations(root, [browser])
     expect(await readFile(path.join(root, source), 'utf8')).toBe(stored)

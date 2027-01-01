@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import scanner from '../../plugins/scanners/mql5/src/index.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 async function project(files: Record<string, string>, inspect: (root: string) => Promise<void>): Promise<void> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-mql5-preprocessing-'))
@@ -41,12 +42,12 @@ Real();
     async root => {
       const selected = ['Macros.h', 'Store.mqh']
       expect(await scanner.listSourceFiles(root, {}, selected)).toEqual(selected)
-      const result = (await scanner.scan(root, {}, selected))!
+      const result = requireValue(await scanner.scan(root, {}, selected))
       expect(result.operations?.map(item => item.name)).toEqual(['Store::Save'])
       expect(result.invocations?.map(item => item.position)).toEqual([text.indexOf('Real()')])
       expect(result.diagnostics.some(item => item.code === 'MQL5_OPAQUE_MACRO')).toBe(true)
       const [file] = await scanner.readCodeStructure(root, [{ file: 'Store.mqh', symbols: [] }], {}, selected)
-      const store = file.declarations.find(item => item.name === 'Store')!
+      const store = requireValue(file.declarations.find(item => item.name === 'Store'))
       expect(store.kind === 'type' && store.members.map(item => item.name)).toEqual(['Save'])
       expect(await readFile(path.join(root, 'Store.mqh'), 'utf8')).toBe(text)
       await expect(scanner.scan(root, {}, ['Store.mqh'])).rejects.toThrow('MQL5')
@@ -58,7 +59,7 @@ test.concurrent('macro-valued input labels preserve the literal function and phy
   const text =
     '#define GROUP "Group"\n#define LABEL "Label"\ninput group GROUP\ninput(name=LABEL) bool Enabled=true;\nvoid OnTick() { Print(Enabled); }\n'
   await project({ 'Main.mq5': text }, async root => {
-    const result = (await scanner.scan(root, {}, ['Main.mq5']))!
+    const result = requireValue(await scanner.scan(root, {}, ['Main.mq5']))
     expect(result.operations?.map(item => [item.name, item.position])).toEqual([
       ['OnTick', text.indexOf('void OnTick')],
     ])
@@ -75,7 +76,7 @@ EVENT_MAP_END(CAppDialog)
 void Work() { Print("work"); }
 `
   await project({ 'Panel.mqh': text }, async root => {
-    const result = (await scanner.scan(root, {}, ['Panel.mqh']))!
+    const result = requireValue(await scanner.scan(root, {}, ['Panel.mqh']))
     expect(result.operations?.map(item => item.name).sort()).toEqual(['Panel::Click', 'Work'])
     expect(result.invocations).toHaveLength(2)
     expect(result.diagnostics.some(item => item.code === 'MQL5_OPAQUE_EVENT_MAP' && item.line === 3)).toBe(true)
@@ -109,7 +110,7 @@ Print("run");
 };
 `
   await project({ 'Database.mqh': text }, async root => {
-    const result = (await scanner.scan(root, {}, ['Database.mqh']))!
+    const result = requireValue(await scanner.scan(root, {}, ['Database.mqh']))
     expect(result.operations?.map(item => item.name)).toEqual(['Database::Flush', 'Database::Run'])
     expect(result.invocations?.map(item => item.position)).toEqual([
       text.indexOf('Print("flush")'),
@@ -128,7 +129,7 @@ test.concurrent('forward declarations before an include guard do not hide the ac
     },
     async root => {
       const [file] = await scanner.readCodeStructure(root, [{ file: 'Trade.mqh', symbols: [] }])
-      const trade = file.declarations.find(item => item.name === 'Trade')!
+      const trade = requireValue(file.declarations.find(item => item.name === 'Trade'))
       expect(trade.kind === 'type' && trade.members.map(item => [item.name, item.line])).toEqual([['Send', 4]])
     },
   )
@@ -153,7 +154,7 @@ void Uncertain(KIND(State,Enum) value) { Hidden(); }
 void Work() { EACH(5) { Hidden(); } Visible(); }
 `
   await project({ 'Macros.mqh': text }, async root => {
-    const result = (await scanner.scan(root, {}, ['Macros.mqh']))!
+    const result = requireValue(await scanner.scan(root, {}, ['Macros.mqh']))
     expect(result.operations?.map(item => item.name)).toEqual(['Work'])
     expect(result.invocations?.map(item => item.position)).toEqual([text.indexOf('Visible()')])
   })
@@ -178,9 +179,9 @@ static const T Get() { return 0; }
 void Work() { color(Read()); datetime(Read()); }
 `
   await project({ 'Shared.h': text }, async root => {
-    const result = (await scanner.scan(root, {}, ['Shared.h']))!
+    const result = requireValue(await scanner.scan(root, {}, ['Shared.h']))
     expect(result.operations?.map(item => item.name).sort()).toEqual(['Candle::Candle', 'Candle::Get', 'Work'])
-    expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([
+    expect(result.invocations?.map(item => requireValue(item.position)).sort((a, b) => a - b)).toEqual([
       text.indexOf('Save(value)'),
       text.indexOf('Read()'),
       text.lastIndexOf('Read()'),
@@ -198,7 +199,7 @@ test.concurrent('continued macro comments and final directives do not absorb the
 void Visible() { Print("visible"); }
 #define LAST 1`
   await project({ 'Continued.h': text }, async root => {
-    const result = (await scanner.scan(root, {}, ['Continued.h']))!
+    const result = requireValue(await scanner.scan(root, {}, ['Continued.h']))
     expect(result.operations?.map(item => item.name)).toEqual(['Visible'])
     expect(result.invocations?.map(item => item.position)).toEqual([text.indexOf('Print("visible")')])
   })
@@ -243,7 +244,7 @@ void after() { Keep(); }
 };
 `
   await project({ 'Access.mqh': text }, async root => {
-    const result = (await scanner.scan(root, {}, ['Access.mqh']))!
+    const result = requireValue(await scanner.scan(root, {}, ['Access.mqh']))
     expect(result.operations?.map(item => item.name).sort()).toEqual([
       'Boundary::before',
       'Conditional::after',
@@ -299,7 +300,7 @@ test.concurrent('parseable macro handlers remain opaque when their definition is
       'Main.mq5': '#include "Defines.h"\nvoid OnTick() { Hidden(); }\nvoid Visible() { Print("visible"); }\n',
     },
     async root => {
-      const result = (await scanner.scan(root, {}, ['Defines.h', 'Main.mq5']))!
+      const result = requireValue(await scanner.scan(root, {}, ['Defines.h', 'Main.mq5']))
       expect(result.operations?.map(item => item.name)).toEqual(['Visible'])
       expect(result.entryPoints).toEqual([])
       expect(
@@ -319,7 +320,7 @@ test.concurrent('unrelated version metadata preserves a proven owning-file event
       'Panel.mqh': 'void Refresh() {}\n',
     },
     async root => {
-      const result = (await scanner.scan(root, {}, ['Main.mq5', 'Panel.mqh']))!
+      const result = requireValue(await scanner.scan(root, {}, ['Main.mq5', 'Panel.mqh']))
       expect(result.entryPoints?.map(entry => [entry.file, entry.files])).toEqual([['Main.mq5', ['Main.mq5']]])
     },
   )
@@ -344,9 +345,9 @@ after();
 void certain() { after(); }
 `
     await project({ 'Boundary.mqh': text }, async root => {
-      const result = (await scanner.scan(root, {}, ['Boundary.mqh']))!
+      const result = requireValue(await scanner.scan(root, {}, ['Boundary.mqh']))
       expect(result.operations?.map(item => item.name).sort()).toEqual(['after', 'certain', 'hidden', 'outer'])
-      const certain = result.operations!.find(item => item.name === 'certain')!
+      const certain = requireValue(requireValue(result.operations).find(item => item.name === 'certain'))
       expect(result.invocations?.map(call => [call.source, call.position])).toEqual([
         [certain.id, text.lastIndexOf('after()')],
       ])
@@ -376,7 +377,7 @@ void Visible() { Print("visible"); }
 void After() { Print("after"); }
 `.replaceAll('\n', '\r\n')
   await project({ 'Continued.mqh': text }, async root => {
-    const result = (await scanner.scan(root, {}, ['Continued.mqh']))!
+    const result = requireValue(await scanner.scan(root, {}, ['Continued.mqh']))
     expect(result.operations?.map(item => [item.name, item.position])).toEqual([
       ['Visible', text.indexOf('void Visible')],
       ['After', text.indexOf('void After')],
@@ -424,7 +425,7 @@ test.concurrent('selected shared DLL signature wrappers stay opaque without choo
   const text = 'API(void) Dependent(string OUT(buffer)) { Hidden(); }\nvoid Visible() { Print("visible"); }\n'
   await project({ 'Defs.h': definitions, 'Public.h': text }, async root => {
     const selected = ['Defs.h', 'Public.h']
-    const result = (await scanner.scan(root, {}, selected))!
+    const result = requireValue(await scanner.scan(root, {}, selected))
     expect(result.operations?.map(item => [item.name, item.position])).toEqual([
       ['Visible', text.indexOf('void Visible')],
     ])
@@ -447,14 +448,16 @@ test.concurrent('selected pasted callable headers preserve adjacent literal memb
     'class Suite {\npublic:\nvoid Before() { Print("before"); }\nHEADER(1) { Hidden(); return true; }\npublic:\nvoid Visible() { Print("visible"); }\n};\n'
   await project({ 'Defs.h': definition, 'Suite.mqh': text }, async root => {
     const selected = ['Defs.h', 'Suite.mqh']
-    const result = (await scanner.scan(root, {}, selected))!
+    const result = requireValue(await scanner.scan(root, {}, selected))
     expect(
-      result.operations?.sort((a, b) => a.position! - b.position!).map(item => [item.name, item.position]),
+      result.operations
+        ?.sort((a, b) => requireValue(a.position) - requireValue(b.position))
+        .map(item => [item.name, item.position]),
     ).toEqual([
       ['Suite::Before', text.indexOf('void Before')],
       ['Suite::Visible', text.indexOf('void Visible')],
     ])
-    expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([
+    expect(result.invocations?.map(item => requireValue(item.position)).sort((a, b) => a - b)).toEqual([
       text.indexOf('Print'),
       text.lastIndexOf('Print'),
     ])
@@ -491,10 +494,10 @@ void second() { Keep(); }
 };
 `
     await project({ 'Escape.mqh': text }, async root => {
-      const result = (await scanner.scan(root, {}, ['Escape.mqh']))!
+      const result = requireValue(await scanner.scan(root, {}, ['Escape.mqh']))
       const names = ['Written::before', 'Written::first', ...(siblingKnown ? ['Written::second'] : [])]
       expect(result.operations?.map(item => item.name).sort()).toEqual([...names].sort())
-      expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([
+      expect(result.invocations?.map(item => requireValue(item.position)).sort((a, b) => a - b)).toEqual([
         text.indexOf('Keep()'),
         ...(siblingKnown ? [text.lastIndexOf('Keep()')] : []),
       ])
@@ -531,10 +534,10 @@ void after() { Keep(); }
 };
 `
     await project({ 'Paste.mqh': text }, async root => {
-      const result = (await scanner.scan(root, {}, ['Paste.mqh']))!
+      const result = requireValue(await scanner.scan(root, {}, ['Paste.mqh']))
       const names = ['Written::before', 'Written::first', ...(contained ? ['Written::after'] : [])]
       expect(result.operations?.map(item => item.name).sort()).toEqual([...names].sort())
-      expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([
+      expect(result.invocations?.map(item => requireValue(item.position)).sort((a, b) => a - b)).toEqual([
         text.indexOf('Keep()'),
         ...(contained ? [text.indexOf('Visible()'), text.lastIndexOf('Keep()')] : []),
       ])
@@ -568,15 +571,17 @@ void middle() { before(); }
 void after() { before(); }
 `
     await project({ 'Quoted.mqh': text }, async root => {
-      const result = (await scanner.scan(root, {}, ['Quoted.mqh']))!
+      const result = requireValue(await scanner.scan(root, {}, ['Quoted.mqh']))
       expect(
-        result.operations?.sort((a, b) => a.position! - b.position!).map(item => [item.name, item.position]),
+        result.operations
+          ?.sort((a, b) => requireValue(a.position) - requireValue(b.position))
+          .map(item => [item.name, item.position]),
       ).toEqual([
         ['before', text.indexOf('void before')],
         ['middle', text.indexOf('void middle')],
         ['after', text.indexOf('void after')],
       ])
-      expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([
+      expect(result.invocations?.map(item => requireValue(item.position)).sort((a, b) => a - b)).toEqual([
         text.indexOf('before();'),
         text.lastIndexOf('before();'),
       ])

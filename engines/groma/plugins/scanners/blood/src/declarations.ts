@@ -1,5 +1,6 @@
 import type { CodeDeclaration, CodeSymbol, CodeType, CodeVisibility } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 
 const types = new Set(['struct_item', 'enum_item', 'trait_item', 'service_item', 'layer_item'])
 
@@ -24,11 +25,11 @@ function declaredName(node: Node): string {
 }
 
 function implementationName(node: Node): string {
-  const target = node.childForFieldName('type')!
+  const target = requireValue(node.childForFieldName('type'))
   if (target.type !== 'type_path') return target.text
   return target.namedChildren
     .filter(child => child.type === 'type_segment')
-    .map(segment => segment.firstNamedChild!.text)
+    .map(segment => requireValue(segment.firstNamedChild).text)
     .join('.')
 }
 
@@ -46,7 +47,7 @@ function items(root: Node): Item[] {
     } else if (node.type === 'fn_item' || types.has(node.type)) {
       if (node.childForFieldName('bundle')) continue
       const name = declaredName(node)
-      const line = node.childrenForFieldName('name').at(-1)!.startPosition.row + 1
+      const line = requireValue(node.childrenForFieldName('name').at(-1)).startPosition.row + 1
       result.push({ node, namespace, name, line })
     }
   }
@@ -62,7 +63,7 @@ function visibility(node: Node, member = false): CodeVisibility {
 function isProgram(node: Node, symbol: CodeSymbol): boolean {
   if (symbol.name !== 'main' || symbol.visibility !== 'public') return false
   if (node.namedChildren.some(child => child.type === 'type_parameters')) return false
-  const parameters = node.childForFieldName('parameters')!
+  const parameters = requireValue(node.childForFieldName('parameters'))
   if (parameters.namedChildren.some(child => child.type === 'parameter')) return false
   const result = node.childForFieldName('return')
   return !result || result.text === 'u8' || result.text === '()'
@@ -138,7 +139,7 @@ export function declarations(root: Node, entries: readonly string[] = []) {
     const external = node.children.some(child => child.type === 'extern')
     for (const child of node.namedChildren) {
       if (child.type !== 'fn_item') continue
-      const line = child.childForFieldName('name')!.startPosition.row + 1
+      const line = requireValue(child.childForFieldName('name')).startPosition.row + 1
       addFunction({ node: child, namespace, name: declaredName(child), line }, type, external)
     }
   }

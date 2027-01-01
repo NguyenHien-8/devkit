@@ -1,3 +1,4 @@
+import { itemAt } from '../../../shared/require-value.ts'
 import type { AnnotatedElement, ArchitectureFlow } from '../../model/types.ts'
 import { type RelationshipPair, relationshipPairs } from '../shared/relationship-text.ts'
 import { type Choice, choicesById, parentsFor } from './choices.ts'
@@ -48,7 +49,7 @@ export function pickedCommandId(
   state: Pick<ViewerState, 'currentId' | 'activeActionId'>,
 ): string | undefined {
   const pair = pickedPair(world, state)
-  return pair === undefined ? state.activeActionId : pair.relationships[0]!.id
+  return pair === undefined ? state.activeActionId : itemAt(pair.relationships, 0).id
 }
 
 /**

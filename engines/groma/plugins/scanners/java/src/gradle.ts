@@ -3,6 +3,7 @@ import path from 'node:path'
 import { createScanObservation, type ScanDiagnostic, type ScanObservation } from '@groma/scanner'
 import { lang, type lexer, type parser } from 'good-enough-parser'
 import parserPackage from 'good-enough-parser/package.json'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 
 type Node = parser.Node
 
@@ -156,7 +157,7 @@ function elements(nodes: Node[]): Node[][] {
   const found: Node[][] = [[]]
   for (const node of significant(nodes)) {
     if (isOperator(node, ',')) found.push([])
-    else found.at(-1)!.push(node)
+    else requireValue(found.at(-1)).push(node)
   }
   return found.filter(element => element.length > 0)
 }
@@ -258,7 +259,13 @@ function unnamedSourceSet(path: string[]): boolean {
  * and `java`.
  */
 function mainSources(path: string[]): boolean {
-  return sourceSetters.has(path.at(-1)!) && path.includes('java') && (path.includes('main') || unnamedSourceSet(path))
+  const setter = path.at(-1)
+  return (
+    setter !== undefined &&
+    sourceSetters.has(setter) &&
+    path.includes('java') &&
+    (path.includes('main') || unnamedSourceSet(path))
+  )
 }
 
 const buildReaders: Readers = [

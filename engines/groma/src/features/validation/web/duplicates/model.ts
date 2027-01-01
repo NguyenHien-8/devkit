@@ -35,14 +35,14 @@ export function compareOperations(
   starts: [number, number],
 ): [ComparedLine[], ComparedLine[]] {
   const result: [ComparedLine[], ComparedLine[]] = [[], []]
-  const numbers = [...starts]
+  const numbers: [number, number] = [...starts]
   for (const change of diffLines(left, right)) {
     const lines = change.value.split('\n')
     if (lines.at(-1) === '') lines.pop()
     for (const side of [0, 1] as const) {
       if ((side === 0 && change.added) || (side === 1 && change.removed)) continue
       for (const text of lines)
-        result[side].push({ number: numbers[side]!++, text, changed: !!(change.added || change.removed) })
+        result[side].push({ number: numbers[side]++, text, changed: !!(change.added || change.removed) })
     }
   }
   return result

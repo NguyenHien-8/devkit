@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { changedEdit, type EditValues } from '../../../authoring/authoring-conflict.ts'
 import { approvalBar } from '../../../visualization/web/atoms/write-form.ts'
 import type { WebDataSource } from '../../../visualization/web/data.ts'
@@ -75,9 +76,9 @@ function createProjectEditor(save: (input: EditValues & { original: EditValues }
     '<span class="anchor-line" aria-hidden="true"></span><form class="write-form"><h1></h1><label>Title<input name="title" required></label><label>Description<input name="description"></label></form>'
   document.body.append(dialog)
 
-  const line = dialog.querySelector<HTMLElement>('.anchor-line')!
-  const form = dialog.querySelector('form')!
-  const heading = form.querySelector('h1')!
+  const line = requireValue(dialog.querySelector<HTMLElement>('.anchor-line'))
+  const form = requireValue(dialog.querySelector('form'))
+  const heading = requireValue(form.querySelector('h1'))
   const title = form.elements.namedItem('title') as HTMLInputElement
   const description = form.elements.namedItem('description') as HTMLInputElement
   let anchor: Element | undefined
@@ -118,7 +119,7 @@ function createProjectEditor(save: (input: EditValues & { original: EditValues }
 
   return {
     open(profile: ProjectProfile) {
-      anchor = document.querySelector('[data-project-edit]')!
+      anchor = requireValue(document.querySelector('[data-project-edit]'))
       heading.textContent = `Edit ${profile.title}`
       title.value = profile.title
       description.value = profile.description ?? ''

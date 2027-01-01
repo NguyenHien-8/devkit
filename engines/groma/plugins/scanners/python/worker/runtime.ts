@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { parentPort, workerData } from 'node:worker_threads'
 import type { SourceReference } from '@groma/scanner'
 import type { loadPyodide } from 'pyodide'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { workerModules } from './modules.ts'
 
 const runtime = fileURLToPath(new URL('../runtime/pyodide.mjs', import.meta.url))
@@ -21,7 +22,7 @@ const {
   files: scanned,
   references,
 }: { root: string; files?: string[]; references?: SourceReference[] } = workerData
-const files = references?.map(reference => reference.file) ?? scanned!
+const files = references?.map(reference => reference.file) ?? requireValue(scanned)
 const directory = `/checkout/${path.basename(root)}`
 python.FS.mkdirTree(directory)
 python.FS.chdir(directory)
@@ -35,7 +36,7 @@ try {
     python.runPython(await readFile(new URL(`./${module}`, import.meta.url), 'utf8'), { globals })
   }
   const call = references === undefined ? 'scan(files)' : 'outline(references)'
-  parentPort!.postMessage(python.runPython(`json.dumps(${call})`, { globals }))
+  requireValue(parentPort).postMessage(python.runPython(`json.dumps(${call})`, { globals }))
 } finally {
   globals.destroy()
 }

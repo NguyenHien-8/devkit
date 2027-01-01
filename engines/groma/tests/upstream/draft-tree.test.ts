@@ -3,6 +3,7 @@ import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { writes } from '../../src/features/authoring/authoring.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
 import { draftTree, type TreePart } from '../../src/features/drafts/web/draft/parts-tree.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { okfFixtureRoot, withFixture } from '../../tests/support/helpers.ts'
 
 const page = `---
@@ -40,7 +41,7 @@ test.concurrent('the tree of a draft has each part once with its text, on its su
     const { id } = (await writes.draft(root, page)) as StructuralResult
     const read = async () => {
       const world = await loadAnnotatedArchitecture(root)
-      return rows(draftTree(world.drafts.find(draft => draft.id === id)!, world))
+      return rows(draftTree(requireValue(world.drafts.find(draft => draft.id === id)), world))
     }
     expect(await read()).toEqual([
       'api: Takes ratings',

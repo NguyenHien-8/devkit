@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { type CodeFile, createScanObservation, type ScannerPlugin } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { rubyRequests } from './clients.ts'
 import { launchEvidence, rubyEntries } from './entries.ts'
 import { embeddedRuby } from './erb.ts'
@@ -63,7 +64,11 @@ export default {
     return createScanObservation({
       scanner: { id: 'ruby', technology: 'ruby/rails', engine: 'tree-sitter-ruby', engineVersion: '0.23.1' },
       roots: projects.roots,
-      files: parsed.map(({ file, symbols }) => ({ file, roots: [projects.memberships.get(file)!], symbols })),
+      files: parsed.map(({ file, symbols }) => ({
+        file,
+        roots: [requireValue(projects.memberships.get(file))],
+        symbols,
+      })),
       entryPoints: rubyEntries(parsed, declarations, projects.memberships),
       operations: [...parsed.flatMap(source => source.operations), ...modules],
       invocations: parsed.flatMap(source => source.invocations),

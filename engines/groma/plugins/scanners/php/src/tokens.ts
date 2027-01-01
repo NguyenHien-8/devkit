@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { children, type Fields, isSyntax, nameOf, type Syntax } from './syntax.ts'
 
 interface Scope {
@@ -53,7 +54,7 @@ export function operationTokens(operation: Syntax): string[] {
 
   function signatureAndBody(node: Fields): void {
     for (const parameter of node.arguments as Fields[]) {
-      bind(nameOf(parameter.name)!)
+      bind(requireValue(nameOf(parameter.name)))
       walk(parameter.value)
     }
     walk(node.body)
@@ -68,7 +69,7 @@ export function operationTokens(operation: Syntax): string[] {
     const uses = (node.uses ?? []) as Fields[]
     walk(uses)
     // PHP rejects `$this` and superglobals as imports, so every imported name has a slot in the enclosing scope.
-    const imports = uses.map(used => [String(used.name), find(outer, String(used.name))!] as const)
+    const imports = uses.map(used => [String(used.name), requireValue(find(outer, String(used.name)))] as const)
     scope = { parent: node.kind === 'arrowfunc' ? outer : undefined, names: new Map(imports) }
     signatureAndBody(node)
     scope = outer

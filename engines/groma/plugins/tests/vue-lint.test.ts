@@ -13,6 +13,7 @@ import { addComparedOperations } from '../../plugins/scanners/vue/src/operations
 import { vueProject } from '../../plugins/scanners/vue/src/project.ts'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands each scanner with its package defaults. */
 const vueFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -71,18 +72,18 @@ test.concurrent('devkit architecture lint reports identical and near-duplicate V
 test.concurrent('the Vue scanner and the TypeScript scanner report the same tokens for one body', async () => {
   const { temporary, root } = await fixture()
   try {
-    const vue = (await scanVue(root, {}, await vueFiles(root)))!
-    const typescript = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+    const vue = requireValue(await scanVue(root, {}, await vueFiles(root)))
+    const typescript = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
     const compared = (operations: ScanOperation[], file: string) =>
       operations
         .filter(operation => operation.file === file && operation.tokens)
-        .sort((left, right) => left.startLine! - right.startLine!)
+        .sort((left, right) => requireValue(left.startLine) - requireValue(right.startLine))
 
     // The fixture repeats a function and a constructor in a script and in a module. The bodies use an `as`
     // assertion, postfix `++`, parentheses, `typeof`, `else` and an index.
-    const component = compared(vue.operations!, 'Totals.vue')
+    const component = compared(requireValue(vue.operations), 'Totals.vue')
     expect(component.map(operation => operation.tokens)).toEqual(
-      compared(typescript.operations!, 'totals.ts').map(operation => operation.tokens),
+      compared(requireValue(typescript.operations), 'totals.ts').map(operation => operation.tokens),
     )
     expect(component.map(operation => operation.name)).toEqual(['total', 'constructor'])
     expect(component[0].startLine).toBe(4)
@@ -101,7 +102,7 @@ test.concurrent('a template binding keeps the compared body of the function it n
     await rename(path.join(root, 'logic.ts.fixture'), path.join(root, 'logic.ts'))
     const git = Bun.spawn(['git', 'init', '--quiet'], { cwd: root, stdout: 'ignore', stderr: 'pipe' })
     expect(await git.exited, await new Response(git.stderr).text()).toBe(0)
-    const { project } = vueProject(root, root, await vueFiles(root))!
+    const { project } = requireValue(vueProject(root, root, await vueFiles(root)))
     const evidence = new VueEvidence(project)
     // The compared bodies are recorded before the template bindings name the same functions.
     addComparedOperations(project, evidence.operations)

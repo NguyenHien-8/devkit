@@ -1,4 +1,5 @@
 import { readGromaConfig } from '../../../../infrastructure/config.ts'
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { ScannerRecommendation } from './catalog.ts'
 import { discoverScanners, formatDiscovery, type ScannerDiscovery } from './discovery.ts'
 import { addScanner, type ScannerInstallOptions } from './inventory.ts'
@@ -27,7 +28,7 @@ export async function installSelectedScanners(
     .map(id => {
       const candidate = candidates.find(item => item.id === id)
       if (candidate === undefined) throw new Error(`Scanner ${id} is not an installable recommendation.`)
-      return candidate.installSource!
+      return requireValue(candidate.installSource)
     })
   for (const source of sources) await addScanner(root, source, options)
 }

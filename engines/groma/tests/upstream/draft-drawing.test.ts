@@ -19,6 +19,7 @@ import {
 } from '../../src/features/drafts/edit.ts'
 import type { StoreDrawingInput } from '../../src/features/drafts/store.ts'
 import type { ArchitectureDraft, PartKind } from '../../src/features/model/types.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { okfFixtureRoot, repositoryRoot, withFixture } from '../../tests/support/helpers.ts'
 
 const [container, first, second, group, person] = [1, 2, 3, 4, 5].map(drawnId) as [
@@ -66,7 +67,7 @@ async function save(root: string, input: StoreDrawingInput): Promise<string> {
 }
 
 async function stored(root: string, id: string): Promise<ArchitectureDraft> {
-  return (await loadAnnotatedArchitecture(root)).drafts.find(draft => draft.id === id)!
+  return requireValue((await loadAnnotatedArchitecture(root)).drafts.find(draft => draft.id === id))
 }
 
 async function page(root: string, id: string): Promise<string> {

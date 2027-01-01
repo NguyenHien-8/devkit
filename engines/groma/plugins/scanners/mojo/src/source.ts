@@ -1,5 +1,6 @@
 import type { CodeDeclaration, CodeSymbol, ScanInvocation, ScanOperation, ScanSymbol } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 
 export interface MojoSource {
   symbols: ScanSymbol[]
@@ -20,7 +21,7 @@ const deferred = new Set([
 ])
 
 function declaration(node: Node): Node {
-  return node.type === 'decorated_definition' ? node.childForFieldName('definition')! : node
+  return node.type === 'decorated_definition' ? requireValue(node.childForFieldName('definition')) : node
 }
 
 function nameNode(node: Node): Node | null {
@@ -96,7 +97,7 @@ function operations(node: Node, file: string, result: MojoSource, owners: string
   const ownScope = name && (node.type === 'function_definition' || typeDeclarations.has(node.type))
   const names = ownScope ? [...owners, sourceName(name)] : owners
   if (node.type === 'function_definition') {
-    const body = node.childForFieldName('body')!
+    const body = requireValue(node.childForFieldName('body'))
     if (implemented(body)) {
       const id = `${file}:${node.startIndex}`
       result.operations.push({ id, file, name: names.join('.'), position: node.startIndex })
@@ -115,7 +116,7 @@ export function analyzeMojo(root: Node, file: string, entries: readonly string[]
     result.declarations.push(item)
     result.symbols.push({ id: `${file}:${node.startIndex}`, name: item.name, kind: item.kind })
     if (node.type === 'function_definition' && item.name === 'main') {
-      const args = node.childForFieldName('parameters')!
+      const args = requireValue(node.childForFieldName('parameters'))
       result.main ||= args.namedChildCount === 0 && !node.childForFieldName('type_parameters')
     }
   }

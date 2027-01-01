@@ -5,7 +5,6 @@ import path from 'node:path'
 import type { CodeSymbol, ScanObservation } from '@groma/scanner'
 import rustPackage from '../../plugins/scanners/rust/package.json'
 import rustScanner, { checkRustReadiness, scanRustSource } from '../../plugins/scanners/rust/src/index.ts'
-
 import { execute } from '../../plugins/scanners/rust/src/project.ts'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
@@ -14,6 +13,7 @@ import { addScanner } from '../../src/features/scanning/runtime/modules/inventor
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { scanRepository } from '../../src/features/scanning/scanner.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { assignOwners } from './scan-review.ts'
 
 const worker = process.env.GROMA_TEST_RUST
@@ -36,11 +36,11 @@ async function fixture(name: string, action: (root: string) => Promise<void>) {
 const rustFiles = (root: string) => scannerFiles(root, rustPackage.groma.scanner)
 
 function evidence(observation: ScanObservation) {
-  const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))
-  return observation.invocations!.map(call => ({
+  const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation]))
+  return requireValue(observation.invocations).map(call => ({
     ...call,
-    caller: operations.get(call.source)!,
-    providers: call.targets.map(id => operations.get(id)!),
+    caller: requireValue(operations.get(call.source)),
+    providers: call.targets.map(id => requireValue(operations.get(id))),
   }))
 }
 
@@ -49,16 +49,16 @@ rustTest(
   async () => {
     await fixture('rust-semantic', async root => {
       const first = await scanRustSource(root, {}, await rustFiles(root), worker)
-      const manifest = first.roots.find(item => item.file === 'Cargo.toml')!
+      const manifest = requireValue(first.roots.find(item => item.file === 'Cargo.toml'))
       expect(manifest).toBeDefined()
       expect(first.files.every(file => file.roots.includes(manifest.id))).toBeTrue()
       expect(await scanRustSource(root, {}, await rustFiles(root), worker)).toEqual(first)
       expect(first.files.map(file => file.file)).not.toContain('src/unreferenced.rs')
       const calls = evidence(first)
-      const alias = calls.find(call => call.caller.name === 'entry')!
+      const alias = requireValue(calls.find(call => call.caller.name === 'entry'))
       expect(alias.providers.map(provider => provider.file)).toEqual(['src/provider.rs'])
       expect(alias.unresolved).toBeFalse()
-      expect(calls.find(call => call.caller.name === 'through_method')!.unresolved).toBeFalse()
+      expect(requireValue(calls.find(call => call.caller.name === 'through_method')).unresolved).toBeFalse()
       const chained = calls.filter(call => call.caller.name === 'chained')
       expect(chained.flatMap(call => call.providers.map(provider => provider.name)).sort()).toEqual(['create', 'work'])
       expect(new Set(chained.map(call => call.position)).size).toBe(1)
@@ -66,7 +66,7 @@ rustTest(
         expect(calls.find(call => call.caller.name === name)).toMatchObject({ providers: [], unresolved: true })
       }
       expect(calls.some(call => call.caller.name === 'later')).toBeFalse()
-      expect(first.operations!.every(operation => Number.isInteger(operation.position))).toBeTrue()
+      expect(requireValue(first.operations).every(operation => Number.isInteger(operation.position))).toBeTrue()
     })
   },
   60000,
@@ -82,10 +82,12 @@ rustTest(
         '\npub fn conditional() {\n    #[cfg(feature = "optional")] provider::Worker::create().work();\n    #[cfg(not(feature = "optional"))] provider::run();\n}\n#[test]\nfn test_only() { provider::run(); }\n',
       )
       const observation = await scanRustSource(root, {}, await rustFiles(root), worker)
-      const conditional = observation.operations!.find(operation => operation.name === 'conditional')!
-      expect(observation.invocations!.filter(call => call.source === conditional.id)).toHaveLength(1)
+      const conditional = requireValue(
+        requireValue(observation.operations).find(operation => operation.name === 'conditional'),
+      )
+      expect(requireValue(observation.invocations).filter(call => call.source === conditional.id)).toHaveLength(1)
       expect(conditional.tokens).not.toContain('create')
-      expect(observation.operations!.some(operation => operation.name === 'test_only')).toBeFalse()
+      expect(requireValue(observation.operations).some(operation => operation.name === 'test_only')).toBeFalse()
     })
   },
   60000,
@@ -110,7 +112,7 @@ rustTest(
       // An observation orders them by offset, so they are sorted here.
       const facts = (observation: ScanObservation) =>
         [
-          ...observation.operations!.map(({ file, name, startLine, endLine, tokens }) =>
+          ...requireValue(observation.operations).map(({ file, name, startLine, endLine, tokens }) =>
             JSON.stringify({ file, name, startLine, endLine, tokens }),
           ),
           ...evidence(observation).map(call =>
@@ -126,9 +128,9 @@ rustTest(
       const expected = facts(await scan(unix))
       const observation = await scan(windows)
       expect(facts(observation)).toEqual(expected)
-      const after = observation.operations!.find(operation => operation.name === 'after')!
+      const after = requireValue(requireValue(observation.operations).find(operation => operation.name === 'after'))
       expect(after.position).toBe(windows.indexOf('pub fn after'))
-      expect(observation.invocations!.find(call => call.source === after.id)!.position).toBe(
+      expect(requireValue(requireValue(observation.invocations).find(call => call.source === after.id)).position).toBe(
         windows.lastIndexOf('run()'),
       )
       // An escape Rust does not have still fails the scan, at its byte offset in the file on disk.
@@ -155,7 +157,7 @@ symlinkTest(
       await symlink('../../src/provider.rs', path.join(root, 'mirror/src/provider.rs'))
       const observation = await scanRustSource(root, {}, await rustFiles(root), worker)
       expect(observation.files.filter(file => file.file.endsWith('provider.rs'))).toHaveLength(1)
-      expect(observation.operations!.some(operation => operation.file === 'src/provider.rs')).toBeFalse()
+      expect(requireValue(observation.operations).some(operation => operation.file === 'src/provider.rs')).toBeFalse()
       expect(
         observation.diagnostics.some(
           item => item.code === 'rust-unsupported-compilation-contexts' && item.file === 'src/provider.rs',
@@ -171,7 +173,7 @@ rustTest(
   async () => {
     await fixture('rust-collision', async root => {
       const observation = await scanRustSource(root, {}, await rustFiles(root), worker)
-      const call = evidence(observation).find(call => call.caller.name === 'main')!
+      const call = requireValue(evidence(observation).find(call => call.caller.name === 'main'))
       expect(call.unresolved).toBeFalse()
       expect(call.providers.map(provider => provider.file)).toEqual(['app/src/local.rs'])
     })
@@ -186,7 +188,7 @@ rustTest(
       const observation = await scanRustSource(root, {}, await rustFiles(root), worker)
       expect(observation.files.filter(file => file.file === 'src/shared.rs')).toHaveLength(1)
       expect(observation.files.find(file => file.file === 'src/shared.rs')?.roots).toHaveLength(1)
-      expect(observation.operations!.some(operation => operation.file === 'src/shared.rs')).toBeFalse()
+      expect(requireValue(observation.operations).some(operation => operation.file === 'src/shared.rs')).toBeFalse()
       expect(
         observation.diagnostics.some(diagnostic => diagnostic.code === 'rust-unsupported-compilation-contexts'),
       ).toBeTrue()
@@ -203,7 +205,9 @@ rustTest(
     await fixture('rust-duplicates', async root => {
       // Every function body carries tokens; core, not the scanner, skips small bodies.
       const observation = await scanRustSource(root, {}, await rustFiles(root), worker)
-      expect(observation.operations!.every(operation => operation.tokens!.length > 0)).toBeTrue()
+      expect(
+        requireValue(observation.operations).every(operation => requireValue(operation.tokens).length > 0),
+      ).toBeTrue()
       await cp(path.resolve(import.meta.dir, '../../test/fixtures/empty-project'), root, { recursive: true })
       await addScanner(root, packagePath)
       const lint = Bun.spawn([process.execPath, cli, 'architecture', 'lint'], {
@@ -250,17 +254,15 @@ rustTest(
       await addScanner(root, packagePath)
       await addScanner(root, path.resolve(import.meta.dir, '../../plugins/scanners/typescript'))
       const world = await loadAnnotatedArchitecture(root)
-      const component = world.elements.find(element => element.kind === 'component')!
+      const component = requireValue(world.elements.find(element => element.kind === 'component'))
       const files = (await readCodeStructure(root, world, null, component.representationId)) ?? []
       expect(files.map(file => file.file)).toEqual([...new Set(component.code.map(reference => reference.file))])
       const symbol = ({ name, line, visibility, entry }: CodeSymbol) => [name, line, visibility, entry]
-      const rust = files
-        .find(file => file.file.endsWith('.rs'))!
-        .declarations.map(declaration => [
-          declaration.kind,
-          ...symbol(declaration),
-          declaration.kind === 'type' ? declaration.members.map(symbol) : [],
-        ])
+      const rust = requireValue(files.find(file => file.file.endsWith('.rs'))).declarations.map(declaration => [
+        declaration.kind,
+        ...symbol(declaration),
+        declaration.kind === 'type' ? declaration.members.map(symbol) : [],
+      ])
       // Nested fns, plain constants, aliases, associated constants, blanket impls, macro bodies and
       // cfg(test) items are absent. Inline modules are transparent. Code links name place_order and load.
       expect(rust).toEqual([
@@ -369,9 +371,9 @@ rustTest(
   async () => {
     await fixture('rust-http', async root => {
       const observation = await scanRustSource(root, {}, await rustFiles(root), worker)
-      const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))
+      const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation]))
       const where = (id: string) => {
-        const operation = operations.get(id)!
+        const operation = requireValue(operations.get(id))
         return `${operation.file.replace('src/', '')} ${operation.name}`
       }
       // The nested router, a router bound to a local, the scope, the service configuration and the
@@ -383,8 +385,8 @@ rustTest(
       const order = (fact: { order?: { application: string; position: number } }) =>
         fact.order ? ` @${fact.order.application.replace('src/', '')}:${fact.order.position}` : ''
       expect(
-        observation
-          .httpEndpoints!.map(fact => `${where(fact.operation)} ${fact.method} /${segments(fact.path)}${order(fact)}`)
+        requireValue(observation.httpEndpoints)
+          .map(fact => `${where(fact.operation)} ${fact.method} /${segments(fact.path)}${order(fact)}`)
           .sort(),
       ).toEqual([
         // The file whose App::new() chain serves a route is its application.
@@ -429,8 +431,8 @@ rustTest(
       // is a `get(..).send()` chain on something other than a reqwest client: a local type, a value a
       // client method returns, or a module's own `Client`.
       expect(
-        observation
-          .httpRequests!.map(fact => {
+        requireValue(observation.httpRequests)
+          .map(fact => {
             return `${where(fact.operation)} ${fact.method} /${segments(fact.path)}${fact.configured ? ' configured' : ''}`
           })
           .sort(),
@@ -464,7 +466,7 @@ rustTest(
         '\nmod unrelated {\n    #[get("/unused")]\n    fn index() -> &\'static str { "" }\n}\n',
       )
       const observation = await scanRustSource(root, {}, await rustFiles(root), worker)
-      const routes = observation.httpEndpoints!.map(fact => `${fact.method} /${segments(fact.path)}`)
+      const routes = requireValue(observation.httpEndpoints).map(fact => `${fact.method} /${segments(fact.path)}`)
       expect(routes).toContain('GET /v1/speakers')
     })
   },
@@ -480,8 +482,8 @@ rustTest(
         '\npub async fn extracted(axum::extract::State(client): axum::extract::State<Client>) {\n    client.get("/stream").send().await;\n}\n',
       )
       const observation = await scanRustSource(root, {}, await rustFiles(root), worker)
-      const operation = observation.operations!.find(item => item.name === 'extracted')!
-      const request = observation.httpRequests!.find(item => item.operation === operation.id)
+      const operation = requireValue(requireValue(observation.operations).find(item => item.name === 'extracted'))
+      const request = requireValue(observation.httpRequests).find(item => item.operation === operation.id)
       expect(request?.method).toBe('GET')
       expect(request && `/${segments(request.path)}`).toBe('/stream')
     })
@@ -502,7 +504,8 @@ rustTest(
       })
       await scanRepository(root)
       const world = await loadAnnotatedArchitecture(root)
-      const files = (id: string) => world.elements.find(element => element.id === id)!.code.map(code => code.file)
+      const files = (id: string) =>
+        requireValue(world.elements.find(element => element.id === id)).code.map(code => code.file)
       const rows = world.relationships.filter(row => row.description?.startsWith('Calls HTTP endpoint'))
       expect(rows.map(row => `${files(row.source)} -> ${files(row.target)}: ${row.description}`).sort()).toEqual(
         [
@@ -525,8 +528,10 @@ rustTest(
       await assignOwners(root, { 'src/provider.rs': 'Provider', 'src/api.rs': 'API' })
       await scanRepository(root)
       const world = await loadAnnotatedArchitecture(root)
-      const provider = world.elements.find(element => element.code.some(code => code.file === 'src/provider.rs'))!
-      const api = world.elements.find(element => element.code.some(code => code.file === 'src/api.rs'))!
+      const provider = requireValue(
+        world.elements.find(element => element.code.some(code => code.file === 'src/provider.rs')),
+      )
+      const api = requireValue(world.elements.find(element => element.code.some(code => code.file === 'src/api.rs')))
       await execute(process.execPath, [cli, 'architecture', 'edit', provider.id, '--combine', api.id], { cwd: root })
       await execute(process.execPath, [cli, 'architecture', 'edit', provider.id, '--overview', 'Owns execution.'], {
         cwd: root,
@@ -536,7 +541,9 @@ rustTest(
       const before = await architecture()
       await scanRepository(root)
       expect(await architecture()).toEqual(before)
-      const curated = (await loadAnnotatedArchitecture(root)).elements.find(element => element.id === provider.id)!
+      const curated = requireValue(
+        (await loadAnnotatedArchitecture(root)).elements.find(element => element.id === provider.id),
+      )
       expect(curated.code.map(code => code.file).sort()).toEqual(['src/api.rs', 'src/provider.rs'])
       await writeFile(path.join(root, 'src/provider.rs'), 'pub fn broken(')
       expect((await scanRepository(root)).scannerFailures?.map(error => error.scanner)).toEqual(['rust'])
@@ -570,7 +577,7 @@ async function scanCpuTime(functionCount: number): Promise<number> {
     // The input `scanRustSource` gives the worker. The worker is started here because only the process that starts
     // it can read its CPU time.
     const project = await checkRustReadiness(root, {}, ['Cargo.toml', 'src/lib.rs'], worker)
-    const scan = Bun.spawn([worker!], {
+    const scan = Bun.spawn([requireValue(worker)], {
       cwd: root,
       stdin: new TextEncoder().encode(JSON.stringify({ ...project, files: ['src/lib.rs'] })),
       stdout: 'pipe',
@@ -584,7 +591,7 @@ async function scanCpuTime(functionCount: number): Promise<number> {
     expect(code, error).toBe(0)
     // Every function is reported, so the time is that of a scan of the whole file.
     expect((JSON.parse(output) as ScanObservation).operations).toHaveLength(functionCount)
-    return Number(scan.resourceUsage()!.cpuTime.total) / 1000
+    return Number(requireValue(scan.resourceUsage()).cpuTime.total) / 1000
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../../shared/require-value.ts'
 import { isPlanned } from '../../../../drafts/marks.ts'
 import type { Point } from '../../../../model/types.ts'
 import type { Palette } from '../../../../settings/themes/definition.ts'
@@ -55,11 +56,11 @@ function upperEdgeOf(points: readonly Point[]): Point[] {
 
 /** The walls that are seen of a planned body, which has one floor. From above there are none. */
 function wallsOf({ floors }: ProjectedBuilding): Face[] {
-  return floors[0]!.filter(face => face.side !== 'top')
+  return itemAt(floors, 0).filter(face => face.side !== 'top')
 }
 
 function roofOf({ floors }: ProjectedBuilding): Point[] {
-  return floors.at(-1)!.find(face => face.side === 'top')!.points
+  return requireValue(requireValue(floors.at(-1)).find(face => face.side === 'top')).points
 }
 
 /** The line around a body on screen. Every body is convex there, so it is the convex hull of all its corners. */
@@ -73,7 +74,7 @@ function outlineOf({ floors }: ProjectedBuilding): Point[] {
   const half = (ordered: readonly Point[]): Point[] => {
     const chain: Point[] = []
     for (const point of ordered) {
-      while (chain.length > 1 && !isLeftTurn(chain.at(-2)!, chain.at(-1)!, point)) chain.pop()
+      while (chain.length > 1 && !isLeftTurn(requireValue(chain.at(-2)), requireValue(chain.at(-1)), point)) chain.pop()
       chain.push(point)
     }
     return chain.slice(0, -1)
@@ -84,11 +85,10 @@ function outlineOf({ floors }: ProjectedBuilding): Point[] {
 /** The lines inside the outline of a hollow body: where its walls meet its roof and each other. */
 function innerEdges(walls: readonly Face[]): Point[][] {
   const [one, other] = walls
-  const isShared = ({ x, y }: Point): boolean => other!.points.some(point => point.x === x && point.y === y)
-  return [
-    ...walls.map(wall => upperEdgeOf(wall.points)),
-    ...(one === undefined || other === undefined ? [] : [one.points.filter(isShared)]),
-  ]
+  const edges = walls.map(wall => upperEdgeOf(wall.points))
+  if (one && other)
+    edges.push(one.points.filter(({ x, y }) => other.points.some(point => point.x === x && point.y === y)))
+  return edges
 }
 
 /** The lowest share of a roof seen from above, as a line that is open at its upper end, so that none crosses the name. */
@@ -97,10 +97,14 @@ function lowestPart(roof: readonly Point[], share: number): Point[] {
   const bottom = Math.max(...heights)
   const level = bottom - (bottom - Math.min(...heights)) * share
   const atLevel = (one: Point, other: Point): Point => between(one, other, (level - one.y) / (other.y - one.y))
-  const first = roof.findIndex((point, index) => point.y > level && roof.at(index - 1)!.y <= level)
+  const first = roof.findIndex((point, index) => point.y > level && requireValue(roof.at(index - 1)).y <= level)
   const ring = [...roof.slice(first), ...roof.slice(0, first)]
   const count = ring.findIndex(point => point.y <= level)
-  return [atLevel(ring.at(-1)!, ring[0]!), ...ring.slice(0, count), atLevel(ring[count - 1]!, ring[count]!)]
+  return [
+    atLevel(requireValue(ring.at(-1)), itemAt(ring, 0)),
+    ...ring.slice(0, count),
+    atLevel(itemAt(ring, count - 1), itemAt(ring, count)),
+  ]
 }
 
 function foundation({ building, ...projected }: ProjectedBuilding, walls: readonly Face[]): SvgNode[] {
@@ -115,7 +119,7 @@ function foundation({ building, ...projected }: ProjectedBuilding, walls: readon
   }
   const share = Math.min(1, FOUNDATION_HEIGHT / building.heightUnits)
   return walls.map(({ side, points }) => {
-    const top = footOf(points).map((point, index) => between(point, points.at(-1 - index)!, share))
+    const top = footOf(points).map((point, index) => between(point, requireValue(points.at(-1 - index)), share))
     return node(
       'polygon',
       { points: pointsAttribute([...footOf(points), ...top.reverse()]) },
@@ -126,7 +130,7 @@ function foundation({ building, ...projected }: ProjectedBuilding, walls: readon
 
 /** Two lines across a roof, from corner to corner. On a round one they run between the points where corners would be. */
 function crossOver(roof: readonly Point[]): Point[][] {
-  const at = (share: number): Point => roof[Math.floor(roof.length * share)]!
+  const at = (share: number): Point => itemAt(roof, Math.floor(roof.length * share))
   return [
     [at(1 / 8), at(5 / 8)],
     [at(3 / 8), at(7 / 8)],
@@ -179,9 +183,9 @@ export function stakes({ draftMark }: Drafted, surface: readonly Point[]): SvgNo
     return between(from, to, Math.min(Math.max(length * 0.1, 12), 44, length / 2) / length)
   }
   const corners = surface.map((corner, index) => [
-    towards(corner, surface.at(index - 1)!),
+    towards(corner, requireValue(surface.at(index - 1))),
     corner,
-    towards(corner, surface[(index + 1) % surface.length]!),
+    towards(corner, itemAt(surface, (index + 1) % surface.length)),
   ])
   return [node('path', { d: lines(corners) }, 'stakes')]
 }

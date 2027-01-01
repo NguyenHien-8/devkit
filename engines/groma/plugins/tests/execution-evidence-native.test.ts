@@ -15,6 +15,7 @@ import { scanRustSource } from '../../plugins/scanners/rust/src/index.ts'
 import { buildPackage as buildSwift } from '../../plugins/scanners/swift/build.ts'
 import swift from '../../plugins/scanners/swift/package.json'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 async function example(files: Record<string, string>, action: (root: string, artifact: string) => Promise<void>) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'groma-native-entry-'))
@@ -59,8 +60,14 @@ test.concurrent('Python execution guards and console scripts identify entries wi
         {},
         await scannerFiles(root, python.groma.scanner),
       )
-      expect(scan!.entryPoints!.map(entry => entry.file).sort()).toEqual(['service.py', 'worker.py'])
-      expect(scan!.entryPoints!.find(entry => entry.file === 'service.py')!.files).toEqual(['helper.py', 'service.py'])
+      expect(
+        requireValue(requireValue(scan).entryPoints)
+          .map(entry => entry.file)
+          .sort(),
+      ).toEqual(['service.py', 'worker.py'])
+      expect(
+        requireValue(requireValue(requireValue(scan).entryPoints).find(entry => entry.file === 'service.py')).files,
+      ).toEqual(['helper.py', 'service.py'])
     },
   )
 }, 60000)
@@ -74,7 +81,7 @@ test.concurrent('Swift reports the main attribute without treating source files 
         {},
         await scannerFiles(root, swift.groma.scanner),
       )
-      expect(scan!.entryPoints).toEqual([
+      expect(requireValue(scan).entryPoints).toEqual([
         { file: 'App.swift', declaration: 'App.swift', name: 'App', files: ['App.swift'] },
       ])
     },
@@ -99,8 +106,12 @@ test.concurrent('Java reports executable main signatures and their compilation i
           'Service.java\nWorker.java\nHelper.java\n',
         ),
       )
-      expect(scan.entryPoints!.map(entry => entry.file).sort()).toEqual(['Service.java', 'Worker.java'])
-      expect(scan.entryPoints!.every(entry => entry.files.includes('Helper.java'))).toBe(true)
+      expect(
+        requireValue(scan.entryPoints)
+          .map(entry => entry.file)
+          .sort(),
+      ).toEqual(['Service.java', 'Worker.java'])
+      expect(requireValue(scan.entryPoints).every(entry => entry.files.includes('Helper.java'))).toBe(true)
     },
   )
 }, 60000)
@@ -125,7 +136,8 @@ goTest(
         const worker = path.join(artifact, process.platform === 'win32' ? 'worker.exe' : 'worker')
         await buildGo(worker, process.env.GROMA_TEST_GO)
         const scan = await scanGoSource(root, { worker }, await scannerFiles(root, go.groma.scanner))
-        const files = (file: string) => scan.entryPoints!.find(entry => entry.file === file)!.files
+        const files = (file: string) =>
+          requireValue(requireValue(scan.entryPoints).find(entry => entry.file === file)).files
         // Blank imports are compiled into the binary too.
         expect(files('cmd/api/main.go')).toEqual([
           'cmd/api/helper.go',
@@ -156,8 +168,12 @@ rustTest(
       },
       async root => {
         const scan = await scanRustSource(root, {}, await scannerFiles(root, rust.groma.scanner))
-        expect(scan.entryPoints!.map(entry => entry.file).sort()).toEqual(['src/bin/worker.rs', 'src/main.rs'])
-        expect(scan.entryPoints!.find(entry => entry.file === 'src/main.rs')!.files).toEqual([
+        expect(
+          requireValue(scan.entryPoints)
+            .map(entry => entry.file)
+            .sort(),
+        ).toEqual(['src/bin/worker.rs', 'src/main.rs'])
+        expect(requireValue(requireValue(scan.entryPoints).find(entry => entry.file === 'src/main.rs')).files).toEqual([
           'src/helper.rs',
           'src/main.rs',
         ])

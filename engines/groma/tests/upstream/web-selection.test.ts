@@ -15,11 +15,12 @@ import {
   selectTask,
 } from '../../src/features/visualization/web/selection.ts'
 import { readView, writeView } from '../../src/features/visualization/web/url.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 test.concurrent('a system map click clears a selected component before a second click selects the system', async () => {
   const world = await loadAnnotatedArchitecture(path.resolve(import.meta.dir, '../../test/fixtures/relationship-pairs'))
-  const component = world.elements.find(element => element.kind === 'component')!
-  const system = world.elements.find(element => element.kind === 'system' && !element.external)!
+  const component = requireValue(world.elements.find(element => element.kind === 'component'))
+  const system = requireValue(world.elements.find(element => element.kind === 'system' && !element.external))
   const selected = selectArchitecture(noSelection, component.representationId, false, world.groups)
 
   const cleared = selectMapArchitecture(selected, system.representationId, false, world)

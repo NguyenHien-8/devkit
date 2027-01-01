@@ -7,6 +7,7 @@ import { buildPackage } from '../../plugins/scanners/java/build.ts'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 test.concurrent('a component outlines its Java file beside a TypeScript file under the Java visibility rules', async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-java-outline-'))
@@ -22,18 +23,16 @@ test.concurrent('a component outlines its Java file beside a TypeScript file und
     await addScanner(root, artifact)
     await addScanner(root, path.resolve(import.meta.dir, '../../plugins/scanners/typescript'))
     const world = await loadAnnotatedArchitecture(root)
-    const component = world.elements.find(element => element.kind === 'component')!
+    const component = requireValue(world.elements.find(element => element.kind === 'component'))
     const files = (await readCodeStructure(root, world, null, component.representationId)) ?? []
     expect(files.map(file => file.file)).toEqual([...new Set(component.code.map(reference => reference.file))])
     const symbol = ({ name, line, visibility, entry }: CodeSymbol) => [name, line, visibility, entry]
     const outline = (file: string) =>
-      files
-        .find(candidate => candidate.file.endsWith(file))!
-        .declarations.map(declaration => [
-          declaration.kind,
-          ...symbol(declaration),
-          declaration.kind === 'type' ? declaration.members.map(symbol) : [],
-        ])
+      requireValue(files.find(candidate => candidate.file.endsWith(file))).declarations.map(declaration => [
+        declaration.kind,
+        ...symbol(declaration),
+        declaration.kind === 'type' ? declaration.members.map(symbol) : [],
+      ])
     // Fields, initializers, nested and anonymous types, and enum constant bodies are absent.
     // Code links name the type as Orders and a method as Orders.place; constructors share the type's name.
     // The first place has a comment naming it after its return type; the name's own line still counts.

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ScannerPlugin } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/ruby/build.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/ruby-rails-constructs')
 const files = [
@@ -28,15 +29,15 @@ async function packaged(run: (scanner: ScannerPlugin) => Promise<void>): Promise
 
 test.concurrent('Rails resource contexts preserve parent actions, nested paths and custom action targets', async () => {
   await packaged(async scanner => {
-    const observation = (await scanner.scan(fixture, {}, files))!
-    const actions = new Map(observation.operations!.map(operation => [operation.id, operation.name]))
-    const endpoints = observation
-      .httpEndpoints!.filter(endpoint => actions.get(endpoint.operation) !== '(module)')
+    const observation = requireValue(await scanner.scan(fixture, {}, files))
+    const actions = new Map(requireValue(observation.operations).map(operation => [operation.id, operation.name]))
+    const endpoints = requireValue(observation.httpEndpoints)
+      .filter(endpoint => actions.get(endpoint.operation) !== '(module)')
       .map(endpoint => ({
         method: endpoint.method,
         path: `/${endpoint.path.map(segment => (segment.kind === 'literal' ? segment.value : `:${segment.name}`)).join('/')}`,
         action: actions.get(endpoint.operation),
-        position: endpoint.order!.position,
+        position: requireValue(endpoint.order).position,
       }))
     const target = (method: string, route: string) =>
       endpoints.find(endpoint => endpoint.method === method && endpoint.path === route)
@@ -53,15 +54,17 @@ test.concurrent('Rails resource contexts preserve parent actions, nested paths a
     expect(target('PATCH', '/api/people/:person_id/profile')?.action).toBe('Api::ProfilesController#update')
     expect(target('PUT', '/api/people/:person_id/profile')?.action).toBe('Api::ProfilesController#update')
     // A collection route is registered before the parent's parameter route can capture its name.
-    expect(target('GET', '/api/people/search')!.position).toBeLessThan(target('GET', '/api/people/:id')!.position)
+    expect(requireValue(target('GET', '/api/people/search')).position).toBeLessThan(
+      requireValue(target('GET', '/api/people/:id')).position,
+    )
     expect(endpoints).toHaveLength(11)
   })
 }, 60000)
 
 test.concurrent('Ruby method scopes keep singleton, concern and nested operations owned by their declaring types', async () => {
   await packaged(async scanner => {
-    const observation = (await scanner.scan(fixture, {}, ['constructs.rb']))!
-    const operations = observation.operations!
+    const observation = requireValue(await scanner.scan(fixture, {}, ['constructs.rb']))
+    const operations = requireValue(observation.operations)
     expect(operations.map(operation => operation.name).sort()).toEqual(
       [
         'Configurable::ClassMethods#configure',
@@ -74,13 +77,15 @@ test.concurrent('Ruby method scopes keep singleton, concern and nested operation
       ].sort(),
     )
     const source = await readFile(path.join(fixture, 'constructs.rb'), 'utf8')
-    const nested = operations.find(operation => operation.name === 'Worker::Failure#initialize')!
+    const nested = requireValue(operations.find(operation => operation.name === 'Worker::Failure#initialize'))
     expect(nested.position).toBe(source.indexOf('def initialize'))
-    expect(observation.invocations!.filter(call => call.source === nested.id).map(call => call.member)).toEqual([
-      'record_failure',
-    ])
+    expect(
+      requireValue(observation.invocations)
+        .filter(call => call.source === nested.id)
+        .map(call => call.member),
+    ).toEqual(['record_failure'])
     const outline = (
-      await scanner.readCodeStructure!(fixture, [
+      await requireValue(scanner.readCodeStructure).call(scanner, fixture, [
         {
           file: 'constructs.rb',
           symbols: ['Worker.key', 'Configurable::ClassMethods#configure', 'Worker::Failure#initialize'],

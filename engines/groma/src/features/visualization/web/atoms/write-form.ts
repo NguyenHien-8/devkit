@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { markdownCss } from '../markdown/styles.ts'
 
 /*
@@ -113,7 +114,7 @@ export function approvalBar(approveLabel: string, onWriting: (writing: boolean) 
   bar.append(error, buttons)
 
   const writes = oneWriteAtATime(writing => {
-    bar.closest('form')!.inert = writing
+    requireValue(bar.closest('form')).inert = writing
     onWriting(writing)
   })
   return {

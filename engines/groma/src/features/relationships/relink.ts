@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../shared/require-value.ts'
 import { membersSection } from '../authoring/group.ts'
 import { openDrafts } from '../drafts/store.ts'
 import { draftsIn } from '../drafts/stored-drafts.ts'
@@ -17,7 +18,7 @@ async function relinkDrafts(repositoryRoot: string): Promise<string[]> {
   for (const [index, draft] of draftsIn(stored).entries()) {
     if (draft.problem !== undefined) continue
     const text = draftPageText(draft, stored.current)
-    if (text === stored.records[index]!.markdown) continue
+    if (text === itemAt(stored.records, index).markdown) continue
     await writeDocument(repositoryRoot, draft.sourceFilename, text)
     written.push(draft.sourceFilename)
   }
@@ -32,7 +33,9 @@ async function relinkDrafts(repositoryRoot: string): Promise<string[]> {
  */
 export async function relinkElement(repositoryRoot: string, elementId: string): Promise<string[]> {
   const records = await loadArchitecture(repositoryRoot)
-  const element = buildArchitectureModel(records.documents).elements.find(candidate => candidate.id === elementId)!
+  const element = requireValue(
+    buildArchitectureModel(records.documents).elements.find(candidate => candidate.id === elementId),
+  )
   const kept: [readonly ArchitectureDocument[], ReadonlySet<string>][] = [
     [records.documents, relationshipSections],
     [records.flows, stepsSection],

@@ -1,4 +1,5 @@
 import { TextAttributes } from '@opentui/core'
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import type {
   AnnotatedElement,
   ArchitectureFinding,
@@ -177,7 +178,7 @@ function relationshipLines(
   lit: boolean,
   atCursor: boolean,
 ): Line[] {
-  const { kind, external, title } = byId.get(row.peerId)!
+  const { kind, external, title } = requireValue(byId.get(row.peerId))
   const mark = [dim(theme, row.outgoing ? '→ ' : '← '), kindMark(theme, kind, external), plain(theme, ' ')]
   const description = pairDescriptions(row).join('; ')
   const beside = description === '' ? '' : ` · ${description}`
@@ -199,7 +200,7 @@ function childRows(theme: ViewerTheme, { kind, children }: Choice, byId: Element
     [],
     heading(theme, kind === 'group' ? 'Members' : 'Children', width),
     ...children.flatMap(id => {
-      const child = byId.get(id)!
+      const child = requireValue(byId.get(id))
       return markedLines(theme, [kindMark(theme, child.kind, child.external), plain(theme, ' ')], child.title, width)
     }),
   ]
@@ -248,7 +249,7 @@ function whatLines(
   const rows = selectionPairs(world, choice.representationId)
   if (rows.length > 0) lines.push([], heading(theme, 'Relationships', width))
   for (const row of rows) {
-    const { id } = row.relationships[0]!
+    const { id } = itemAt(row.relationships, 0)
     const atCursor = id === actionCursor
     addRow(pane, relationshipLines(theme, row, byId, width, id === pickedId, atCursor), atCursor)
   }

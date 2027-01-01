@@ -7,6 +7,7 @@ import type {
   ScanSymbol,
 } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { statements } from './syntax.ts'
 import { comparedMethod } from './tokens.ts'
 
@@ -38,7 +39,7 @@ function qualified(owner: string, name: string, separator = '::'): string {
 function codeSymbol(node: Node, name: string, visibility: CodeVisibility, entries: readonly string[]): CodeSymbol {
   return {
     name,
-    line: node.childForFieldName('name')!.startPosition.row + 1,
+    line: requireValue(node.childForFieldName('name')).startPosition.row + 1,
     visibility,
     entry: entries.includes(name),
   }
@@ -100,7 +101,7 @@ function addMethod(
     result.publicInstanceMethods.push(id)
   const methodBody = node.childForFieldName('body')
   if (methodBody) calls(methodBody, id, result.invocations)
-  if (scope.members) scope.members.push({ ...symbol, name: node.childForFieldName('name')!.text })
+  if (scope.members) scope.members.push({ ...symbol, name: requireValue(node.childForFieldName('name')).text })
   else if (!scope.owner) result.declarations.push({ ...symbol, kind: 'function' })
 }
 

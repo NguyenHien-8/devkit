@@ -10,6 +10,7 @@ import { findStoredRelationship } from '../../src/features/relationships/relatio
 import { superprojectTreeIfConfigured } from '../../src/features/workspaces/supergraph.ts'
 import { createWebSiteRouter } from '../../src/features/workspaces/web/workspace/server.ts'
 import { inWorkspace } from '../../src/features/workspaces/workspace-context.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { mountProjects, withRegistry } from '../support/helpers.ts'
 
 test('task IDs win over filenames, explicit edits still resolve owners and snapshots refresh', async () => {
@@ -96,7 +97,7 @@ for (const scan of [undefined, true, false])
         router = await createWebSiteRouter(root, { scan })
         await router.open()
         const ready = async (path: string) =>
-          expect((await router!.fetch(new Request(`http://localhost/${path}ready`))).status).toBe(204)
+          expect((await requireValue(router).fetch(new Request(`http://localhost/${path}ready`))).status).toBe(204)
         await ready('')
         const calls = () => readFile(join(first, 'calls.txt'), 'utf8').catch(() => '')
         expect(await calls()).toBe('')
@@ -145,7 +146,8 @@ test('linked routes and combined maps enforce canonical project permissions, inc
         canManagePlugins: async () => false,
       })
       await router.open()
-      const get = (path: string, method = 'GET') => router!.fetch(new Request(`http://localhost/${path}`, { method }))
+      const get = (path: string, method = 'GET') =>
+        requireValue(router).fetch(new Request(`http://localhost/${path}`, { method }))
       const linked = 'projects/first/linked/partner/'
       expect((await get('projects/first/ready')).status).toBe(204)
       expect(await (await get('projects/first/world.json')).text()).not.toContain('linked/partner/')

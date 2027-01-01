@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import { type Endpoint, EPSILON, type FlatRoute, inside, type Point, visibleObstacle } from './geometry.ts'
 import { type Run, runsOf } from './order.ts'
 import { LANE_GAP, ROUTE_SPACING, ROUTE_UNIT } from './space.ts'
@@ -26,8 +27,8 @@ export function sharedPathMeasure(
     for (const a of changed) for (const b of unchanged) length += closeLength(a, b, spacing)
     for (let left = 0; left < changed.length; left += 1) {
       for (let right = left + 1; right < changed.length; right += 1) {
-        if (changed[left]!.route !== changed[right]!.route)
-          length += closeLength(changed[left]!, changed[right]!, spacing)
+        if (itemAt(changed, left).route !== itemAt(changed, right).route)
+          length += closeLength(itemAt(changed, left), itemAt(changed, right), spacing)
       }
     }
     return length
@@ -39,7 +40,7 @@ export function orthogonal(points: readonly Point[]): boolean {
     .slice(1)
     .every(
       (point, index) =>
-        Math.abs(point.x - points[index]!.x) < EPSILON || Math.abs(point.y - points[index]!.y) < EPSILON,
+        Math.abs(point.x - itemAt(points, index).x) < EPSILON || Math.abs(point.y - itemAt(points, index).y) < EPSILON,
     )
 }
 
@@ -48,7 +49,7 @@ export function artifactRouteIds(routes: readonly FlatRoute[]): string[] {
   const artifacts = new Set<string>()
   for (const route of routes) {
     const runs = route.points.slice(1).flatMap((to, index) => {
-      const from = route.points[index]!
+      const from = itemAt(route.points, index)
       const dx = to.x - from.x
       const dy = to.y - from.y
       const length = Math.abs(dx) + Math.abs(dy)
@@ -81,8 +82,8 @@ export function artifactRouteIds(routes: readonly FlatRoute[]): string[] {
   const fans = new Map<string, string[]>()
   for (const route of routes) {
     for (const [role, from, to] of [
-      ['source', route.points[0]!, route.points[1]!],
-      ['target', route.points.at(-1)!, route.points.at(-2)!],
+      ['source', itemAt(route.points, 0), itemAt(route.points, 1)],
+      ['target', requireValue(route.points.at(-1)), requireValue(route.points.at(-2))],
     ] as const) {
       const key = `${role}:${route[role]}:${Math.sign(to.x - from.x)},${Math.sign(to.y - from.y)}`
       const group = fans.get(key) ?? []
@@ -139,8 +140,8 @@ function segmentCrossesObstacle(
 
 function routeCrosses(route: FlatRoute, obstacles: readonly RouteObstacle[]): boolean {
   for (let index = 1; index < route.points.length; index += 1) {
-    const from = route.points[index - 1]!
-    const to = route.points[index]!
+    const from = itemAt(route.points, index - 1)
+    const to = itemAt(route.points, index)
     if (obstacles.some(obstacle => segmentCrossesObstacle(route, index, from, to, obstacle))) return true
   }
   return false
@@ -160,7 +161,15 @@ function segmentsCross(a0: Point, a1: Point, b0: Point, b1: Point): boolean {
 export function routesCross(a: FlatRoute, b: FlatRoute): boolean {
   for (let left = 1; left < a.points.length; left += 1) {
     for (let right = 1; right < b.points.length; right += 1) {
-      if (segmentsCross(a.points[left - 1]!, a.points[left]!, b.points[right - 1]!, b.points[right]!)) return true
+      if (
+        segmentsCross(
+          itemAt(a.points, left - 1),
+          itemAt(a.points, left),
+          itemAt(b.points, right - 1),
+          itemAt(b.points, right),
+        )
+      )
+        return true
     }
   }
   return false

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../shared/require-value.ts'
 import { resolveTaskFlow, resolveTaskReference } from '../../work/pins.ts'
 import { closeWork } from '../../work/tui/work/model.ts'
 import type { CodeFile } from '../shared/source/structure.ts'
@@ -125,13 +126,13 @@ function recordContent(world: TerminalViewModel, current: ViewerState) {
 function moveRecordCursor(world: TerminalViewModel, current: ViewerState, step: 1 | -1): ViewerState {
   const content = recordContent(world, current)
   if (content === undefined) return current
-  const row = Math.max(0, Math.min(content.lines.length - 1, current.taskRecord!.row + step))
-  return { ...current, taskRecord: { ...current.taskRecord!, row } }
+  const row = Math.max(0, Math.min(content.lines.length - 1, requireValue(current.taskRecord).row + step))
+  return { ...current, taskRecord: { ...requireValue(current.taskRecord), row } }
 }
 
 /** The reading row is the only authority for which task file or reference Enter opens. */
 function openTaskRow(world: TerminalViewModel, current: ViewerState): ViewerState {
-  const record = current.taskRecord!
+  const record = requireValue(current.taskRecord)
   const link = recordContent(world, current)?.links[record.row]
   if (link === undefined) return current
   if ('file' in link) return { ...current, diffView: { file: link.file }, detailsScroll: 0 }

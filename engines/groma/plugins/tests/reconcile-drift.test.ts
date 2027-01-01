@@ -17,6 +17,7 @@ import { createWebMapSession } from '../../src/features/visualization/web/map-se
 import type { WebPayload } from '../../src/features/visualization/web/payload.ts'
 import { resolveProjectTree } from '../../src/features/workspaces/project-discovery.ts'
 import { inWorkspace } from '../../src/features/workspaces/workspace-context.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
 
@@ -103,9 +104,9 @@ test.concurrent.each(['.', 'shop'])('scan follows staged and committed Git renam
 
     await scanTs(root)
     const initial = await loadAnnotatedArchitecture(root)
-    const caller = ownerOf(initial, 'src/caller.ts')!
-    const order = ownerOf(initial, 'src/old-order.ts')!
-    const store = ownerOf(initial, 'src/store.ts')!
+    const caller = requireValue(ownerOf(initial, 'src/caller.ts'))
+    const order = requireValue(ownerOf(initial, 'src/old-order.ts'))
+    const store = requireValue(ownerOf(initial, 'src/store.ts'))
 
     await writes.edit(root, {
       id: order.id,
@@ -146,7 +147,7 @@ test.concurrent.each(['.', 'shop'])('scan follows staged and committed Git renam
     expect(stagedSummary.created).toBe(0)
 
     const afterStaged = await loadAnnotatedArchitecture(root)
-    const preservedOrder = afterStaged.elements.find(el => el.id === order.id)!
+    const preservedOrder = requireValue(afterStaged.elements.find(el => el.id === order.id))
     expect(preservedOrder.code.map(ref => ref.file)).toEqual(['src/order-service.ts'])
     expect(preservedOrder.overview).toBe('Owns order validation rules.')
     expect(preservedOrder.tags).toEqual(['orders'])
@@ -179,7 +180,7 @@ test.concurrent.each(['.', 'shop'])('scan follows staged and committed Git renam
     expect(committedSummary.created).toBe(0)
 
     const afterCommitted = await loadAnnotatedArchitecture(root)
-    const preservedStore = afterCommitted.elements.find(el => el.id === store.id)!
+    const preservedStore = requireValue(afterCommitted.elements.find(el => el.id === store.id))
     expect(preservedStore.code.map(ref => ref.file)).toEqual(['src/order-repository.ts'])
     expect(afterCommitted.flows).toHaveLength(1)
     const records = await loadArchitecture(root)
@@ -255,9 +256,9 @@ test.concurrent('deleted files with authored relationships leave groma.code on s
 
     await scanTs(root)
     const initial = await loadAnnotatedArchitecture(root)
-    const checkout = ownerOf(initial, 'src/checkout.ts')!
-    const legacy = ownerOf(initial, 'src/legacy-billing.ts')!
-    const modern = ownerOf(initial, 'src/modern-billing.ts')!
+    const checkout = requireValue(ownerOf(initial, 'src/checkout.ts'))
+    const legacy = requireValue(ownerOf(initial, 'src/legacy-billing.ts'))
+    const modern = requireValue(ownerOf(initial, 'src/modern-billing.ts'))
 
     await writes.add(root, {
       thing: 'relation',
@@ -279,7 +280,7 @@ test.concurrent('deleted files with authored relationships leave groma.code on s
     await scanTs(root)
 
     const afterDelete = await loadAnnotatedArchitecture(root)
-    const emptyLegacy = afterDelete.elements.find(el => el.id === legacy.id)!
+    const emptyLegacy = requireValue(afterDelete.elements.find(el => el.id === legacy.id))
     expect(emptyLegacy.code).toEqual([])
 
     // Authored rows stay preserved in Markdown and are reported by lint drift
@@ -337,7 +338,7 @@ test.concurrent('deleted files with authored relationships leave groma.code on s
     await writeFile(path.join(root, 'src/temp-hook.ts'), 'export function runHook() { return 6 }\n')
     await scanTs(root)
     const withExtras = await loadAnnotatedArchitecture(root)
-    const redundantOwner = ownerOf(withExtras, 'src/redundant-billing.ts')!
+    const redundantOwner = requireValue(ownerOf(withExtras, 'src/redundant-billing.ts'))
     await writes.edit(root, { id: modern.id, combine: [redundantOwner.id] })
     await writes.add(root, {
       thing: 'relation',
@@ -372,9 +373,9 @@ test.concurrent('deleted files with authored relationships leave groma.code on s
     await rm(path.join(root, 'src/redundant-billing.ts'))
     await scanTs(root)
     const afterRedundantScan = await loadAnnotatedArchitecture(root)
-    expect(afterRedundantScan.elements.find(el => el.id === modern.id)!.code.map(ref => ref.file)).toEqual([
-      'src/modern-billing.ts',
-    ])
+    expect(requireValue(afterRedundantScan.elements.find(el => el.id === modern.id)).code.map(ref => ref.file)).toEqual(
+      ['src/modern-billing.ts'],
+    )
     expect(afterRedundantScan.flows).toHaveLength(1)
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -512,7 +513,7 @@ async function checkSuperprojectDrift(root: string, secondRoot: string): Promise
       }),
     )
     expect(world.unresolvedFlowSteps?.map(step => step.flow).sort()).toEqual(['load-profile', 'second::report-traffic'])
-    const local = world.staleRelationships!.find(row => row.projectKey === 'second')!
+    const local = requireValue(requireValue(world.staleRelationships).find(row => row.projectKey === 'second'))
     expect(
       (
         await map.post('edit', {

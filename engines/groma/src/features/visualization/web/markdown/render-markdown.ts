@@ -2,6 +2,7 @@ import { createHtmlRenderer } from '@comark/html'
 import type { ComarkPlugin, ElementNode, Node } from 'comark'
 import security from 'comark/plugins/security'
 import taskList from 'comark/plugins/task-list'
+import { itemAt } from '../../../../shared/require-value.ts'
 import { isElement as isElementNode } from '../../../../shared/values.ts'
 
 import {
@@ -74,13 +75,13 @@ function extractPlainCallout(element: ElementNode): string {
     const match = first.match(pattern)
     if (!match) return ''
     element[2] = first.slice(match[0].length)
-    return match[1]!.toLowerCase()
+    return itemAt(match, 1).toLowerCase()
   }
   if (Array.isArray(first) && first[0] === 'p' && typeof first[2] === 'string') {
     const match = first[2].match(pattern)
     if (!match) return ''
     first[2] = first[2].slice(match[0].length)
-    return match[1]!.toLowerCase()
+    return itemAt(match, 1).toLowerCase()
   }
   return ''
 }
@@ -117,7 +118,7 @@ export function autolinkTextNodes(text: string, lookup: ReadonlyMap<string, Mark
   const out: Node[] = []
   let cursor = 0
   for (const match of text.matchAll(RECORD_TOKEN)) {
-    const token = match[1]!
+    const token = itemAt(match, 1)
     const index = match.index ?? 0
     const record = resolveRecordToken(token, lookup)
     if (record === undefined) continue

@@ -1,4 +1,5 @@
 import { isArchitectureId, kebabCase } from '../../shared/naming.ts'
+import { itemAt, requireValue } from '../../shared/require-value.ts'
 import { EXTERNAL_ISLAND, PEOPLE_ISLAND } from '../model/shared-islands.ts'
 import type { ArchitectureDraft, DraftConnection, DraftFlow, DraftRecord, PlannedPart } from '../model/types.ts'
 import {
@@ -172,7 +173,7 @@ function readPart(reading: Reading, line: PartLine, surface: Surface): Surface {
 function readParts(reading: Reading): void {
   const above: { indent: number; part: Surface }[] = []
   for (const line of reading.page.parts) {
-    while (above.length > 0 && above.at(-1)!.indent >= line.indent) above.pop()
+    while (above.length > 0 && requireValue(above.at(-1)).indent >= line.indent) above.pop()
     const part = readPart(reading, line, above.at(-1)?.part)
     if (part === 'unreadable') reading.namesAtFault.add(kebabCase(line.name.text))
     above.push({ indent: line.indent, part })
@@ -246,7 +247,7 @@ function readFlows(reading: Reading): DraftFlow[] {
   return reading.page.flows.map((flow, index, flows) => {
     const first = flows.findIndex(other => sameName(other.title, flow.title))
     if (first !== index)
-      refuse(reading, flow.line, `line ${flows[first]!.line} already starts a flow called ${flow.title}`)
+      refuse(reading, flow.line, `line ${itemAt(flows, first).line} already starts a flow called ${flow.title}`)
     return readFlow(reading, flow, planned)
   })
 }

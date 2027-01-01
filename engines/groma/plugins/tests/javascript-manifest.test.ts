@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import javascript from '../../plugins/scanners/javascript/src/index.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 test.concurrent('one malformed manifest is skipped with a diagnostic while a sibling still declares its entry', async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-manifest-'))
@@ -18,7 +19,7 @@ test.concurrent('one malformed manifest is skipped with a diagnostic while a sib
   await writeFile(path.join(root, 'broken/index.js'), 'export const index = 1\n')
   const files = ['good/package.json', 'good/src/app.js', 'broken/package.json', 'broken/index.js']
   try {
-    const scan = (await javascript.scan(root, {}, files))!
+    const scan = requireValue(await javascript.scan(root, {}, files))
     expect(scan.entryPoints?.map(entry => ({ declaration: entry.declaration, files: entry.files }))).toEqual([
       { declaration: 'good/package.json', files: ['good/src/app.js'] },
     ])

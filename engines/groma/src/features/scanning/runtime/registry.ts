@@ -1,8 +1,8 @@
 import type { ScannerPlugin, ScannerSettings, ScanObservation } from '@groma/scanner'
 import { scanSource } from '../../../../../../shared/external-storage.ts'
 import { exclusion, readGromaConfig } from '../../../infrastructure/config.ts'
-
 import { repositoryListing } from '../../../infrastructure/repository-listing.ts'
+import { itemAt, requireValue } from '../../../shared/require-value.ts'
 import { currentGitRevision } from '../../history/revisions.ts'
 import { importScanner } from './import-scanner.ts'
 import { discoverScanners } from './modules/discovery.ts'
@@ -172,7 +172,7 @@ export async function loadScannerRegistry(
 }
 
 function firstLine(error: unknown): string {
-  return (error instanceof Error ? error.message : String(error)).split('\n')[0]!
+  return itemAt((error instanceof Error ? error.message : String(error)).split('\n'), 0)
 }
 
 async function runSelectedScanner(
@@ -210,7 +210,7 @@ function collectScanFailures(
   const failures: ScannerFailure[] = []
   for (const [index, result] of results.entries()) {
     if (result.status !== 'rejected') continue
-    const scanner = selected[index]!
+    const scanner = itemAt(selected, index)
     observations.delete(scanner)
     failures.push(new ScannerFailure(scanner.plugin.id, result.reason))
   }
@@ -238,7 +238,7 @@ export function createScannerRegistry(scanners: readonly ConfiguredPlugin[], use
         ),
       )
       for (const [index, result] of listings.entries()) {
-        const scanner = byId[index]!.plugin.id
+        const scanner = requireValue(byId[index]).plugin.id
         if (result.status === 'rejected') {
           answer.failures.push({ scanner, message: firstLine(result.reason) })
           continue

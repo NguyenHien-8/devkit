@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { WorkItem, WorkSnapshot } from '../../../model/types.ts'
 import type { Tip } from '../../../visualization/web/organisms/tip.ts'
 import type { WorkPin } from '../../pins.ts'
@@ -103,9 +104,9 @@ export function createWorkSummary(tip: Tip) {
   element.setAttribute('role', 'img')
   element.innerHTML = `${DEVKIT_MARK}<span class="badge"><span class="card"><span class="face front"><span class="count"></span></span><span class="face back">✓</span></span></span>`
   tip.attach(element)
-  const badge = element.querySelector<HTMLElement>('.badge')!
-  const card = element.querySelector<HTMLElement>('.card')!
-  const count = element.querySelector<HTMLElement>('.count')!
+  const badge = requireValue(element.querySelector<HTMLElement>('.badge'))
+  const card = requireValue(element.querySelector<HTMLElement>('.card'))
+  const count = requireValue(element.querySelector<HTMLElement>('.count'))
   let previous: WorkSummary | undefined
   let latest: WorkChange | undefined
 

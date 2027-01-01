@@ -1,4 +1,5 @@
 import type { ICON_KINDS } from '../../../../../shared/icons.ts'
+import { itemAt } from '../../../../../shared/require-value.ts'
 import type { IconMark, IconPart, Spot } from '../parts.ts'
 import { accent, arc, box, circle, cylinder, line, prism, rectangle, rounded, screen } from '../parts.ts'
 import { C, ellipse } from './shared-outlines.ts'
@@ -8,7 +9,7 @@ function globeMarks(x: number, y: number, r: number): IconMark[] {
   const chord = (dy: number): number => Math.sqrt(r * r - dy * dy)
   const parallel = (dy: number): IconMark => line('top', x - chord(dy), y + dy, x + chord(dy), y + dy)
   const meridian = ellipse(x, y, r * 0.45, r)
-  return [parallel(0), parallel(-r * 0.52), parallel(r * 0.52), line('top', ...meridian.flat(), ...meridian[0]!)]
+  return [parallel(0), parallel(-r * 0.52), parallel(r * 0.52), line('top', ...meridian.flat(), ...itemAt(meridian, 0))]
 }
 
 /** The edge of a gate's arched opening seen from above, as x, y pairs; it is the gate's accent. */

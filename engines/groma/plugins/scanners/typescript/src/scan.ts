@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createScanObservation, type ScanContext, type ScanObservation } from '@groma/scanner'
 import { version as typescriptVersion } from 'typescript'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { withJavaScriptEntries } from '../../entry-points/javascript.ts'
 import { buildImportGraph, fileLabel, fileStem, type ImportGraph, type ImportGraphNode, packageName } from './graph.ts'
 import { displayName, kebabCase } from './naming.ts'
@@ -132,7 +133,7 @@ export async function scanTypeScriptSource(
       ],
       files: graph.files.map(node => ({
         file: node.file,
-        roots: [scopeId(placements.get(node.file)!)],
+        roots: [scopeId(requireValue(placements.get(node.file)))],
         symbols: node.symbols,
       })),
       operations: graph.operations,

@@ -8,6 +8,7 @@ import { readJavaInput } from '../../plugins/scanners/java/src/java-input.ts'
 import { reconcileScanObservations } from '../../src/app/core.ts'
 import { scannerFiles, scannerSelection } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { formatScanReport } from '../../src/features/scanning/scanner.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 async function repository(fixture: string): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-gradle-'))
@@ -82,7 +83,9 @@ test.concurrent('Gradle warnings reach the scan report when no project produced 
   try {
     const found = await gradleProjects(root, await javaFiles(root))
     expect(await input(root)).toBeUndefined()
-    const summary = await reconcileScanObservations(root, [withGradleDiagnostics(undefined, found.diagnostics)!])
+    const summary = await reconcileScanObservations(root, [
+      requireValue(withGradleDiagnostics(undefined, found.diagnostics)),
+    ])
     expect(summary.scannerDiagnostics?.map(({ diagnostic }) => [diagnostic.code, diagnostic.file])).toEqual([
       ['JAVA_GRADLE_UNRESOLVED', 'build.gradle'],
     ])

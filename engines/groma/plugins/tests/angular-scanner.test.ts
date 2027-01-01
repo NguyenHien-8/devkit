@@ -18,6 +18,7 @@ import { scannerFiles, scannerSelection } from '../../src/features/scanning/runt
 import { createScannerRegistry } from '../../src/features/scanning/runtime/registry.ts'
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { approveLiveScan } from './scan-review.ts'
 
 /** The files Groma hands each scanner with its package defaults, and the Angular candidates a listing selects from. */
@@ -74,32 +75,34 @@ async function storedArchitecture(root: string) {
 test.concurrent('Angular resolves an output callback beyond TypeScript and preserves source positions', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const angular = (await scanner.scan(root, {}, await angularFiles(root)))!
+    const angular = requireValue(await scanner.scan(root, {}, await angularFiles(root)))
     expect(await scanner.scan(root, {}, await angularFiles(root))).toEqual(angular)
-    const typescript = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+    const typescript = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
     const owners = new Map(angular.files.map(file => [file.file, file.file]))
     expect(inferRelationships([typescript], owners)).toEqual([])
     expect(inferRelationships([typescript, angular], owners)).toEqual([
       expect.objectContaining({ source: 'emitter.ts', target: 'host.ts', technology: 'angular' }),
     ])
-    const invocation = angular.invocations![0]
+    const invocation = requireValue(angular.invocations)[0]
     const source = await readFile(path.join(root, 'emitter.ts'), 'utf8')
     const host = await readFile(path.join(root, 'host.ts'), 'utf8')
     const template = await readFile(path.join(root, 'host.html'), 'utf8')
-    const caller = angular.operations!.find(operation => operation.id === invocation.source)!
-    const target = angular.operations!.find(operation => operation.id === invocation.targets[0])!
+    const caller = requireValue(requireValue(angular.operations).find(operation => operation.id === invocation.source))
+    const target = requireValue(
+      requireValue(angular.operations).find(operation => operation.id === invocation.targets[0]),
+    )
     expect(caller.position).toBe(source.indexOf('(value: string) =>'))
     expect(target.position).toBe(host.indexOf('receive(value: string)'))
     expect(invocation.position).toBe(source.indexOf('this.saved.emit'))
     expect(invocation.binding).toEqual({ file: 'host.html', line: 1, position: template.indexOf('(saved)') })
     expect(
-      typescript.operations!.some(
+      requireValue(typescript.operations).some(
         operation => operation.file === caller.file && operation.position === caller.position,
       ),
     ).toBe(true)
     expect(angular.diagnostics.some(item => item.code === 'unsupported-angular-binding')).toBe(true)
     await writeFile(path.join(root, 'host.html'), '<sample-editor (saved)="receive($event); receive($event)" />\n')
-    const unsupported = (await scanner.scan(root, {}, await angularFiles(root)))!
+    const unsupported = requireValue(await scanner.scan(root, {}, await angularFiles(root)))
     expect(unsupported.invocations).toEqual([])
     expect(
       unsupported.diagnostics.some(
@@ -137,12 +140,12 @@ test.concurrent('Angular omits imported output providers outside its include lis
 test.concurrent('Angular overlap and repeat scans retain a curated source owner', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const typescript = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+    const typescript = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
     await reconcileScanObservations(root, [typescript])
     const before = await loadAnnotatedArchitecture(root)
     const source = owner(before, 'emitter.ts')
     await editArchitecture(root, { id: source.id, overview: 'Publishes the completed result.' })
-    const angular = (await scanner.scan(root, {}, await angularFiles(root)))!
+    const angular = requireValue(await scanner.scan(root, {}, await angularFiles(root)))
     await reconcileScanObservations(root, [typescript, angular])
     const snapshot = await storedArchitecture(root)
     await reconcileScanObservations(root, [angular, typescript])
@@ -160,15 +163,17 @@ test.concurrent('Angular overlap and repeat scans retain a curated source owner'
 test.concurrent('Angular preserves external parent bindings to an output provider with an inline template', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const before = (await scanner.scan(root, {}, await angularFiles(root)))!
+    const before = requireValue(await scanner.scan(root, {}, await angularFiles(root)))
     const file = path.join(root, 'emitter.ts')
     await writeFile(file, (await readFile(file, 'utf8')).replace("templateUrl: './emitter.html'", "template: ''"))
     await rm(path.join(root, 'emitter.html'))
-    const after = (await scanner.scan(root, {}, await angularFiles(root)))!
+    const after = requireValue(await scanner.scan(root, {}, await angularFiles(root)))
     const targets = (observation: typeof before) =>
-      observation.invocations!.map(call => ({
+      requireValue(observation.invocations).map(call => ({
         member: call.member,
-        files: call.targets.map(id => observation.operations!.find(operation => operation.id === id)!.file),
+        files: call.targets.map(
+          id => requireValue(requireValue(observation.operations).find(operation => operation.id === id)).file,
+        ),
         unresolved: call.unresolved,
       }))
     expect(targets(after)).toEqual(targets(before))
@@ -182,8 +187,8 @@ test.concurrent('Angular preserves external parent bindings to an output provide
 test.concurrent('Angular packages class, template and declared styles as one source unit without dependencies', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const angular = (await scanner.scan(root, {}, await angularFiles(root)))!
-    const typescript = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+    const angular = requireValue(await scanner.scan(root, {}, await angularFiles(root)))
+    const typescript = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
     expect(angular.files.some(file => file.file === 'shared.css')).toBe(false)
     await reconcileScanObservations(root, [typescript, angular])
     const model = await loadAnnotatedArchitecture(root)
@@ -232,7 +237,7 @@ test.concurrent('the live scanner session refreshes a component when its externa
 test.concurrent('the built Angular package outlines component sources', async () => {
   const { temporary, root, scanner } = await outlineSetup()
   try {
-    const files = await scanner.readCodeStructure!(root, [
+    const files = await requireValue(scanner.readCodeStructure).call(scanner, root, [
       { file: 'profile.component.ts', symbols: ['ProfileComponent'] },
     ])
     const summary = files.map(file => [
@@ -288,7 +293,7 @@ test.concurrent('the built Angular package and the TypeScript scanner outline a 
       [root, { file: 'profile.component.ts', symbols: ['ProfileComponent'] }],
     ]
     for (const [sourceRoot, reference] of sources) {
-      const outline = await scanner.readCodeStructure!(sourceRoot, [reference])
+      const outline = await requireValue(scanner.readCodeStructure).call(scanner, sourceRoot, [reference])
       expect(outline).toHaveLength(1)
       expect(outline).toEqual(await readReferenceOutline(sourceRoot, [reference]))
     }
@@ -314,12 +319,14 @@ test.concurrent('a file Angular and TypeScript both own shows one outline', asyn
       }),
     )
     const world = await loadAnnotatedArchitecture(root)
-    const component = world.elements.find(element => element.kind === 'component')!
+    const component = requireValue(world.elements.find(element => element.kind === 'component'))
     const files = await readCodeStructure(root, world, null, component.representationId)
 
     // The component's Code lists this source under both scanners; only the TypeScript link names ProfileComponent.
     expect(files).toEqual(
-      await scanner.readCodeStructure!(root, [{ file: 'profile.component.ts', symbols: ['ProfileComponent'] }]),
+      await requireValue(scanner.readCodeStructure).call(scanner, root, [
+        { file: 'profile.component.ts', symbols: ['ProfileComponent'] },
+      ]),
     )
     expect(files?.[0]?.declarations.find(declaration => declaration.name === 'ProfileComponent')?.entry).toBe(true)
   } finally {
@@ -367,8 +374,8 @@ test.concurrent('Angular scans an Nx application through its solution config wit
   })
   try {
     const files = await angularFiles(root)
-    await scanner.checkReadiness!(root, {}, files)
-    const observation = (await scanner.scan(root, {}, files))!
+    await requireValue(scanner.checkReadiness).call(scanner, root, {}, files)
+    const observation = requireValue(await scanner.scan(root, {}, files))
     const observed = observation.files.map(file => file.file)
     // The absent stylesheet is left out of the component's source unit.
     expect(observation.sourceUnits?.find(unit => unit.primary === `${shop}/shop.ts`)?.files.toSorted()).toEqual([
@@ -377,7 +384,9 @@ test.concurrent('Angular scans an Nx application through its solution config wit
     ])
     for (const file of [`${shop}/shop.spec.ts`, `${shop}/data.json`]) expect(observed).not.toContain(file)
     // The listing comes before exclusions, so it names the spec the defaults leave out.
-    expect(await scanner.listSourceFiles!(root, {}, await angularCandidates(root))).toContain(`${shop}/shop.spec.ts`)
+    expect(
+      await requireValue(scanner.listSourceFiles).call(scanner, root, {}, await angularCandidates(root)),
+    ).toContain(`${shop}/shop.spec.ts`)
     expect(observation.diagnostics.map(item => item.code)).toEqual(
       expect.arrayContaining(['angular-unreadable-config', 'angular-missing-resource']),
     )
@@ -402,7 +411,7 @@ test.concurrent('Angular names a package whose manifest has no name after its di
       "import { Component } from '@angular/core'\n\n@Component({ template: '<p>App</p>' })\nexport class App {}\n",
   })
   try {
-    const observation = (await scanner.scan(root, {}, await angularFiles(root)))!
+    const observation = requireValue(await scanner.scan(root, {}, await angularFiles(root)))
     expect(observation.roots.map(item => item.name)).toEqual([path.basename(root)])
   } finally {
     await rm(temporary, { recursive: true, force: true })
@@ -430,7 +439,7 @@ test.concurrent('Angular binds directive outputs and template emits from inline 
       '  <app-remove (removed)="remove()" />` })\nexport class List {\n  sort(key: string) { return key }\n  remove() { return true }\n}\n',
   })
   try {
-    const observation = (await scanner.scan(root, {}, await angularFiles(root)))!
+    const observation = requireValue(await scanner.scan(root, {}, await angularFiles(root)))
     const owners = new Map(observation.files.map(file => [file.file, file.file]))
     expect(
       inferRelationships([observation], owners)
@@ -443,7 +452,7 @@ test.concurrent('Angular binds directive outputs and template emits from inline 
     // An inline template's binding keeps its position in the class file.
     const list = await readFile(path.join(root, 'list.ts'), 'utf8')
     const position = list.indexOf('(removed)')
-    expect(observation.invocations!.map(call => call.binding)).toContainEqual({
+    expect(requireValue(observation.invocations).map(call => call.binding)).toContainEqual({
       file: 'list.ts',
       line: list.slice(0, position).split('\n').length,
       position,
@@ -484,11 +493,13 @@ test.concurrent('Angular reports a source once when the listing names it by two 
     const git = Bun.spawn(['git', 'update-index', '--add', ...entries], { cwd: root, stdout: 'ignore', stderr: 'pipe' })
     expect(await git.exited, await new Response(git.stderr).text()).toBe(0)
     const files = await angularFiles(root)
-    const named = (await scanner.scan(
-      root,
-      {},
-      files.filter(file => !second.includes(file)),
-    ))!
+    const named = requireValue(
+      await scanner.scan(
+        root,
+        {},
+        files.filter(file => !second.includes(file)),
+      ),
+    )
     expect(named.invocations).toHaveLength(1)
     expect(await scanner.scan(root, {}, files)).toEqual(named)
   } finally {
@@ -514,18 +525,19 @@ test.concurrent('Angular reads no project, config, source or entry declaration i
   })
   try {
     // The listing comes before exclusions: it names installed source, and a package.json that is not JSON names no project.
-    expect(await scanner.listSourceFiles!(root, {}, await angularCandidates(root))).toContain(
-      'node_modules/lib/broken.ts',
-    )
+    expect(
+      await requireValue(scanner.listSourceFiles).call(scanner, root, {}, await angularCandidates(root)),
+    ).toContain('node_modules/lib/broken.ts')
     const files = await scannerFiles(root, {
       include: manifest.groma.scanner.include,
       exclude: [...manifest.groma.scanner.exclude, '!src/app.spec.ts'],
     })
-    await scanner.checkReadiness!(root, {}, files)
-    expect((await scanner.scan(root, {}, files))!.files.map(file => file.file).toSorted()).toEqual([
-      'src/app.spec.ts',
-      'src/app.ts',
-    ])
+    await requireValue(scanner.checkReadiness).call(scanner, root, {}, files)
+    expect(
+      requireValue(await scanner.scan(root, {}, files))
+        .files.map(file => file.file)
+        .toSorted(),
+    ).toEqual(['src/app.spec.ts', 'src/app.ts'])
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }

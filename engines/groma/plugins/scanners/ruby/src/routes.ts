@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { HttpEndpointSegment, ScanHttpEndpoint, ScanOperation } from '@groma/scanner'
 import { pluralize, singularize } from 'inflection'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import type { RubySource } from './source.ts'
 import { argumentsOf, literal, literalList, statements } from './syntax.ts'
 
@@ -40,13 +41,16 @@ const resourceActions = [
   ['DELETE', '/:id', 'destroy'],
 ] as const
 
-function options(args: Node[]): Map<string, Node> | undefined {
-  const result = new Map<string, Node>()
+// Ruby keyword shorthand keeps the key but has no explicit value node.
+type Options = Map<string, Node | undefined>
+
+function options(args: Node[]): Options | undefined {
+  const result: Options = new Map()
   for (const arg of args) {
     if (arg.type !== 'pair') return undefined
     const key = arg.childForFieldName('key')
     if (key?.type !== 'hash_key_symbol' || result.has(key.text)) return undefined
-    result.set(key.text, arg.childForFieldName('value')!)
+    result.set(key.text, arg.childForFieldName('value') ?? undefined)
   }
   return result
 }
@@ -109,7 +113,7 @@ function resourceDefinition(args: Node[], scope: RoutingScope, singular: boolean
 }
 
 function resourceRoutes(node: Node, scope: RoutingScope): Route[] {
-  const singular = node.childForFieldName('method')!.text === 'resource'
+  const singular = requireValue(node.childForFieldName('method')).text === 'resource'
   const resource = resourceDefinition(argumentsOf(node), scope, singular)
   if (!resource) return [unreadableRoute(undefined, scope, node.startIndex)]
   const block = node.childForFieldName('block')
@@ -138,7 +142,7 @@ function resourceRoutes(node: Node, scope: RoutingScope): Route[] {
 }
 
 function routeTarget(
-  config: Map<string, Node>,
+  config: Options,
   first: Node | undefined,
   isRoot: boolean,
   scope: RoutingScope,
@@ -300,7 +304,7 @@ export function resolveRailsRoutes(file: string, routes: Route[], sources: RubyS
 
 function publicTargets(route: Route, project: string, sources: RubySource[]) {
   const file = path.posix.join(project, 'app/controllers', `${route.controller}_controller.rb`)
-  const name = `${controllerName(route.controller!)}#${route.action}`
+  const name = `${controllerName(requireValue(route.controller))}#${route.action}`
   return sources
     .filter(source => source.file === file)
     .flatMap(source => {

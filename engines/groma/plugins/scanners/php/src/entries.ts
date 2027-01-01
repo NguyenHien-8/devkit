@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { ScanEntryPoint } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { nearestProject } from '../../projects.ts'
 import type { PhpHttpFacts } from './http.ts'
 
@@ -32,7 +33,7 @@ function includedFiles(
   const pending = [entry]
   const found = new Set<string>()
   while (pending.length) {
-    const member = pending.pop()!
+    const member = requireValue(pending.pop())
     const source = sources.get(member)
     if (!source || found.has(member) || owner(member) !== owner(entry)) continue
     found.add(member)

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { relationshipRemovalBlocker } from '../../../authoring/removable.ts'
 import type {
   AnnotatedArchitectureModel,
@@ -37,11 +38,11 @@ export function paintRelationship(
       (row.source === relationship.target && row.target === relationship.source),
   )
   const byId = new Map(world.elements.map(item => [item.representationId, item]))
-  const body = host.querySelector('.body')!
+  const body = requireValue(host.querySelector('.body'))
   body.replaceChildren()
-  host.querySelector('h1')!.textContent = 'Relationship'
-  host.querySelector('.meta')!.textContent = ''
-  host.querySelector('.tabs')!.replaceChildren()
+  requireValue(host.querySelector('h1')).textContent = 'Relationship'
+  requireValue(host.querySelector('.meta')).textContent = ''
+  requireValue(host.querySelector('.tabs')).replaceChildren()
   for (const row of related) {
     const count = new Set(
       (row.connections ?? [])
@@ -52,11 +53,14 @@ export function paintRelationship(
       body.append(
         paragraph(
           'relationship-count',
-          `${byId.get(row.source)!.title} → ${byId.get(row.target)!.title}: ${derivedInteractions(count)}`,
+          `${requireValue(byId.get(row.source)).title} → ${requireValue(byId.get(row.target)).title}: ${derivedInteractions(count)}`,
         ),
       )
   }
-  const ends = { source: byId.get(relationship.source)!, target: byId.get(relationship.target)! }
+  const ends = {
+    source: requireValue(byId.get(relationship.source)),
+    target: requireValue(byId.get(relationship.target)),
+  }
   body.append(
     relationshipCard({ ...relationship, ...ends }, onSelect),
     ...planRow(relationship.draft, world.drafts, onSelect),

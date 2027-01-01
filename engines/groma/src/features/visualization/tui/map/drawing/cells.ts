@@ -1,4 +1,5 @@
 import { type OptimizedBuffer, RGBA, TextAttributes } from '@opentui/core'
+import { itemAt } from '../../../../../shared/require-value.ts'
 
 import type { Point } from '../../../../model/types.ts'
 import type { MapColors } from '../../atoms/colors.ts'
@@ -40,10 +41,10 @@ export class CellGrid implements Size {
       let start = 0
       while (start < row.length) {
         // Cells that look alike are written together: that is faster, and keeps characters of two cells whole.
-        const first = row[start]!
+        const first = itemAt(row, start)
         let text = ''
         let x = start
-        for (; x < row.length && looksLike(row[x]!, first); x += 1) text += row[x]!.character
+        for (; x < row.length && looksLike(itemAt(row, x), first); x += 1) text += itemAt(row, x).character
         const ground = first.ground === paper ? open : screenColor(first.ground)
         buffer.drawText(
           text,

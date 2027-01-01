@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { askedParts } from '../../../drafts/progress.ts'
 import type { AnnotatedArchitectureModel, ArchitectureDraft } from '../../../model/types.ts'
 import { type Box, type Boxes, placeKey } from './boxes.ts'
@@ -17,24 +18,24 @@ const isDraftedIsland = (box: Box): boolean => box.kind === 'island' && box.item
 function placesOn(map: Boxes, { parts }: ArchitectureDraft): Places {
   const boxes = new Map([...map.values()].map(box => [placeKey(box), box]))
   const own = askedParts(parts).flatMap(part => boxes.get(part.id) ?? [])
-  const islands = new Set(own.map(box => box.holder!).filter(isDraftedIsland))
+  const islands = new Set(own.map(box => requireValue(box.holder)).filter(isDraftedIsland))
   return Object.fromEntries(
     [...islands, ...own].map(box => {
-      const { gx, gy } = box.holder!.item.rect
+      const { gx, gy } = requireValue(box.holder).item.rect
       return [placeKey(box), [cellsBetween(gx, box.item.rect.gx), cellsBetween(gy, box.item.rect.gy)]]
     }),
   )
 }
 
 const isSame = (one: Places, other: Places): boolean =>
-  Object.keys(other).every(id => one[id]?.join() === other[id]!.join())
+  Object.keys(other).every(id => one[id]?.join() === requireValue(other[id]).join())
 
 /**
  * The places of all parts of a draft on the map, for its page. Laying the map with them gives the same map again.
  * `arrival` is a part that a person puts down right now: its place in the draft is a wish, and the draft makes room for it.
  */
 export function settledPlaces(world: AnnotatedArchitectureModel, draftId: string, arrival?: string): Places {
-  const draft = world.drafts.find(candidate => candidate.id === draftId)!
+  const draft = requireValue(world.drafts.find(candidate => candidate.id === draftId))
   const laidWith = (places: Places, part?: string): Places => {
     const drafts = world.drafts.map(other => (other === draft ? { ...draft, places } : other))
     return placesOn(layMap({ ...world, drafts }, part === undefined ? undefined : { draft: draftId, part }), draft)

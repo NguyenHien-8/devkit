@@ -18,6 +18,7 @@ import { scannerFiles } from '../../src/features/scanning/runtime/modules/select
 import { loadScannerRegistry } from '../../src/features/scanning/runtime/registry.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
 import { readGromaConfig, writeGromaConfig } from '../../src/infrastructure/config.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixtures = path.resolve(import.meta.dir, '../../test/fixtures')
 const cli = path.resolve(import.meta.dir, '../../../../src/app/cli.ts')
@@ -49,23 +50,28 @@ test.concurrent('Python keeps function ownership, nested projects and exact sour
     const source = (await readFile(file, 'utf8')).replace('🐍', '🐍\u2028text').replace(/\r?\n/g, '\r\n')
     await writeFile(file, source)
     const files = await pythonFiles(root)
-    await scanner.checkReadiness!(root, {}, files)
-    const first = (await scanner.scan(root, {}, files))!
+    await requireValue(scanner.checkReadiness).call(scanner, root, {}, files)
+    const first = requireValue(await scanner.scan(root, {}, files))
     expect(await scanner.scan(root, {}, files)).toEqual(first)
     const roots = new Map(first.roots.map(item => [item.id, item]))
-    const owner = first.files.find(item => item.file === 'nested/worker.py')!.roots[0]
-    expect(roots.get(owner)?.parent).toBe(first.files.find(item => item.file === 'service.py')!.roots[0])
+    const owner = requireValue(first.files.find(item => item.file === 'nested/worker.py')).roots[0]
+    expect(roots.get(owner)?.parent).toBe(requireValue(first.files.find(item => item.file === 'service.py')).roots[0])
     expect(new Set(first.files.map(item => item.file)).size).toBe(first.files.length)
-    const operations = new Map(first.operations!.map(item => [item.id, item]))
-    const calls = first.invocations!.filter(call => operations.get(call.source)!.file === 'service.py')
-    const at = (text: string) => calls.find(call => call.position === source.indexOf(text))!
-    expect(operations.get(at('self.port.send(value)').source)?.position).toBe(source.indexOf('async def run'))
-    expect(operations.get(at('inner()').source)?.position).toBe(source.indexOf('def nested'))
-    expect(operations.get(at('local_work()').source)?.position).toBe(source.indexOf('def work'))
+    const operations = new Map(requireValue(first.operations).map(item => [item.id, item]))
+    const calls = requireValue(first.invocations).filter(
+      call => requireValue(operations.get(call.source)).file === 'service.py',
+    )
+    const at = (text: string) => calls.find(call => call.position === source.indexOf(text))
+    const ownerPosition = (text: string) => operations.get(requireValue(at(text)).source)?.position
+    expect(ownerPosition('self.port.send(value)')).toBe(source.indexOf('async def run'))
+    expect(ownerPosition('inner()')).toBe(source.indexOf('def nested'))
+    expect(ownerPosition('local_work()')).toBe(source.indexOf('def work'))
     expect(at('self.port.send(value)')).toMatchObject({ member: 'send', line: 6, targets: [], unresolved: true })
     for (const text of ['factory()', 'default()', 'anonymous()', 'deferred()', 'class_body()'])
       expect(at(text)).toBeUndefined()
-    expect(first.invocations!.every(call => call.unresolved && call.targets.length === 0 && !call.binding)).toBe(true)
+    expect(
+      requireValue(first.invocations).every(call => call.unresolved && call.targets.length === 0 && !call.binding),
+    ).toBe(true)
     expect(first.diagnostics.some(item => item.code === 'PYTHON_SYNTAX_ONLY')).toBe(true)
   } finally {
     await rm(temporary, { recursive: true, force: true })
@@ -88,15 +94,15 @@ function route(path: readonly (HttpEndpointSegment | HttpRequestSegment)[]): str
 test.concurrent('Python reports Flask, FastAPI and Django endpoints and requests, and nothing it cannot resolve', async () => {
   const { root, temporary, scanner } = await fixture('python-http')
   try {
-    const observation = (await scanner.scan(root, {}, await pythonFiles(root)))!
-    const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))
+    const observation = requireValue(await scanner.scan(root, {}, await pythonFiles(root)))
+    const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation]))
     const at = (operation: string) => {
-      const found = operations.get(operation)!
+      const found = requireValue(operations.get(operation))
       return `${found.file.replace('shop/', '')}#${found.name}`
     }
     const order = (fact: ScanHttpEndpoint) =>
       fact.order ? ` @${fact.order.application.replace('shop/', '')}:${fact.order.position}` : ''
-    const endpoints = observation.httpEndpoints!.map(
+    const endpoints = requireValue(observation.httpEndpoints).map(
       fact => `${fact.method} ${route(fact.path)} ${at(fact.operation)}${order(fact)}`,
     )
     // Absent: a Flask route with a computed path or methods list, and a blueprint registered on an application
@@ -142,7 +148,7 @@ test.concurrent('Python reports Flask, FastAPI and Django endpoints and requests
       'POST /api flaskapp/talks.py#create',
       'PUT /api/:talk_id! flaskapp/talks.py#talk',
     ])
-    const requests = observation.httpRequests!.map(fact =>
+    const requests = requireValue(observation.httpRequests).map(fact =>
       [fact.method ?? '', `${fact.configured ? '<base>' : ''}${route(fact.path)}`, at(fact.operation)].join(' '),
     )
     // Absent: a call outside an operation, a client rebound by assignment or a for loop, and a parameter named
@@ -194,7 +200,7 @@ test.concurrent('a Django URL table the scanner cannot read keeps every Django e
   const { root, temporary, scanner } = await fixture('python-http-hidden')
   try {
     // The root table is built by addition, so the prefix above the included table is unknown.
-    expect((await scanner.scan(root, {}, await pythonFiles(root)))!.httpEndpoints).toEqual([])
+    expect(requireValue(await scanner.scan(root, {}, await pythonFiles(root))).httpEndpoints).toEqual([])
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }
@@ -203,7 +209,7 @@ test.concurrent('a Django URL table the scanner cannot read keeps every Django e
 test.concurrent('a request that an earlier Django entry the scanner cannot read could capture derives no row', async () => {
   const { root, temporary, scanner } = await fixture('python-http-blocked')
   try {
-    const scan = (await scanner.scan(root, {}, await pythonFiles(root)))!
+    const scan = requireValue(await scanner.scan(root, {}, await pythonFiles(root)))
     const owners = new Map(scan.files.map(file => [file.file, file.file]))
     // Django tries boards/<slug>/ first, and its class-based view is unknown, so only /talks/ derives a row.
     expect(httpRelationships([scan], owners).map(row => [row.source, row.target, row.description])).toEqual([
@@ -217,8 +223,10 @@ test.concurrent('a request that an earlier Django entry the scanner cannot read 
 test.concurrent('a base_url set on any client outside a class leaves every class base_url configured', async () => {
   const { root, temporary, scanner } = await fixture('python-http-base-store')
   try {
-    const scan = (await scanner.scan(root, {}, await pythonFiles(root)))!
-    expect(scan.httpRequests!.map(fact => [fact.configured ?? false, route(fact.path)])).toEqual([[true, '/repos']])
+    const scan = requireValue(await scanner.scan(root, {}, await pythonFiles(root)))
+    expect(requireValue(scan.httpRequests).map(fact => [fact.configured ?? false, route(fact.path)])).toEqual([
+      [true, '/repos'],
+    ])
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }
@@ -244,12 +252,12 @@ test.concurrent('Python skips Git-ignored and excluded inputs, project declarati
     // The package's defaults as adding the scanner writes them, then a restore appended to its list.
     const { include, exclude } = manifest.groma.scanner
     const selected = await scannerFiles(root, { include, exclude: [...exclude, '!test_restored.py'] })
-    const files = (await scanner.scan(root, {}, selected))!.files.map(item => item.file)
+    const files = requireValue(await scanner.scan(root, {}, selected)).files.map(item => item.file)
     expect(files).toEqual(['nested/worker.py', 'service.py', 'test_restored.py', 'tracked.py'])
     // Groma explains a file without an owner from this listing, so it names every source before exclusions.
-    expect(await scanner.listSourceFiles!(root, {}, await scannerFiles(root, { include }))).toEqual(
-      expect.arrayContaining([...files, 'tests/bad.py']),
-    )
+    expect(
+      await requireValue(scanner.listSourceFiles).call(scanner, root, {}, await scannerFiles(root, { include })),
+    ).toEqual(expect.arrayContaining([...files, 'tests/bad.py']))
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }
@@ -297,17 +305,15 @@ test.concurrent('a component outlines its Python file beside a TypeScript file u
     await addScanner(root, artifact)
     await addScanner(root, path.resolve(import.meta.dir, '../../plugins/scanners/typescript'))
     const world = await loadAnnotatedArchitecture(root)
-    const component = world.elements.find(element => element.kind === 'component')!
+    const component = requireValue(world.elements.find(element => element.kind === 'component'))
     const files = (await readCodeStructure(root, world, null, component.representationId)) ?? []
     expect(files.map(file => file.file)).toEqual([...new Set(component.code.map(reference => reference.file))])
     const symbol = ({ name, line, visibility, entry }: CodeSymbol) => [name, line, visibility, entry]
-    const python = files
-      .find(file => file.file.endsWith('.py'))!
-      .declarations.map(declaration => [
-        declaration.kind,
-        ...symbol(declaration),
-        declaration.kind === 'type' ? declaration.members.map(symbol) : [],
-      ])
+    const python = requireValue(files.find(file => file.file.endsWith('.py'))).declarations.map(declaration => [
+      declaration.kind,
+      ...symbol(declaration),
+      declaration.kind === 'type' ? declaration.members.map(symbol) : [],
+    ])
     // Type aliases, wrapped values, nested declarations, class attributes and properties are absent.
     // Code links name a function as place_order and a method as OrderService.fetch.
     expect(python).toEqual([
@@ -360,9 +366,9 @@ test.concurrent('Python scans a lazy import and module-level await without execu
   try {
     const source = 'lazy import missing_module\nasync def main(): pass\nawait main()\n'
     await writeFile(path.join(root, 'await.py'), source)
-    const observation = (await scanner.scan(root, {}, await pythonFiles(root)))!
+    const observation = requireValue(await scanner.scan(root, {}, await pythonFiles(root)))
     expect(observation.files.some(file => file.file === 'await.py')).toBe(true)
-    const main = observation.operations!.find(operation => operation.file === 'await.py')
+    const main = requireValue(observation.operations).find(operation => operation.file === 'await.py')
     expect(main?.position).toBe(source.indexOf('async def main'))
   } finally {
     await rm(temporary, { recursive: true, force: true })
@@ -378,7 +384,7 @@ test.concurrent('a declared Python script selects its own project module despite
     )
     await writeFile(path.join(root, 'nested/termui.py'), 'def cli(): pass\n')
     await writeFile(path.join(root, 'termui.py'), 'def other(): pass\n')
-    expect((await scanner.scan(root, {}, await pythonFiles(root)))!.entryPoints).toContainEqual({
+    expect(requireValue(await scanner.scan(root, {}, await pythonFiles(root))).entryPoints).toContainEqual({
       file: 'nested/termui.py',
       declaration: 'nested/pyproject.toml',
       name: 'termui',
@@ -400,7 +406,7 @@ test.concurrent('a Python entry includes repeated star imports and imports in a 
     for (const name of ['first', 'second', 'third'])
       await writeFile(path.join(root, `pkg/${name}.py`), 'def run(): pass\n')
     expect(
-      (await scanner.scan(root, {}, await pythonFiles(root)))!.entryPoints?.find(
+      requireValue(await scanner.scan(root, {}, await pythonFiles(root))).entryPoints?.find(
         entry => entry.file === 'pkg/__main__.py',
       )?.files,
     ).toEqual(['pkg/__main__.py', 'pkg/first.py', 'pkg/second.py', 'pkg/third.py'])
@@ -449,10 +455,10 @@ test.concurrent('Python recognizes a Flask route registered with a view function
         '',
       ].join('\n'),
     )
-    const scan = (await scanner.scan(root, {}, await pythonFiles(root)))!
-    const handler = scan.operations!.find(
-      operation => operation.file === 'flask_case.py' && operation.name === 'hello',
-    )!
+    const scan = requireValue(await scanner.scan(root, {}, await pythonFiles(root)))
+    const handler = requireValue(
+      requireValue(scan.operations).find(operation => operation.file === 'flask_case.py' && operation.name === 'hello'),
+    )
     // The module declares `hello` once; the method that shares the name is another name. `view` is declared twice
     // in sequence, so which one a reference means depends on where the reference stands, which the scanner does
     // not follow, and `page` again in a branch, so it depends on the code that runs. Their routes name neither
@@ -476,10 +482,12 @@ test.concurrent('Python recognizes a Flask route on an app created inside a fact
       path.join(root, 'factory.py'),
       'from flask import Flask\ndef create_app():\n    app = Flask(__name__)\n    @app.route("/inside")\n    def inside(): pass\n    def unrelated(app):\n        @app.route("/wrong")\n        def wrong(): pass\n    return app\n',
     )
-    const scan = (await scanner.scan(root, {}, await pythonFiles(root)))!
-    const handler = scan.operations!.find(
-      operation => operation.file === 'factory.py' && operation.name.endsWith('inside'),
-    )!
+    const scan = requireValue(await scanner.scan(root, {}, await pythonFiles(root)))
+    const handler = requireValue(
+      requireValue(scan.operations).find(
+        operation => operation.file === 'factory.py' && operation.name.endsWith('inside'),
+      ),
+    )
     expect(scan.httpEndpoints).toContainEqual({
       operation: handler.id,
       method: 'GET',
@@ -496,7 +504,7 @@ test.concurrent('Python supports source without packaging metadata and returns n
   try {
     await rm(path.join(root, 'pyproject.toml'))
     await rm(path.join(root, 'nested'), { recursive: true })
-    const result = (await scanner.scan(root, {}, await pythonFiles(root)))!
+    const result = requireValue(await scanner.scan(root, {}, await pythonFiles(root)))
     expect(result.roots).toHaveLength(1)
     expect(result.roots[0]?.kind).toBe('source-group')
     expect(result.files[0]?.roots).toEqual([result.roots[0].id])

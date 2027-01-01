@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 /** Shared chrome for the independent Settings and Project review dialogs. */
 export const settingsDialogCss = `
   .settings-dialog { box-sizing: border-box; width: min(1000px, calc(100vw - 48px)); height: min(720px, calc(100dvh - 64px)); max-width: none; max-height: none; padding: 22px 24px; color: var(--ink); background: var(--paper); border: 1px solid var(--hairline); border-radius: var(--chrome-radius); box-shadow: 0 16px 48px #0005; }
@@ -36,7 +37,7 @@ export function createSettingsDialog(
     close()
   })
   dialog.addEventListener('keydown', event => event.stopPropagation())
-  dialog.querySelector('[data-close]')!.addEventListener('click', close)
+  requireValue(dialog.querySelector('[data-close]')).addEventListener('click', close)
   return {
     dialog,
     close,

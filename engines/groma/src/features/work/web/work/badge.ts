@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { MARKS } from '../../../visualization/web/atoms/marks.ts'
 import type { WorkPin } from '../../pins.ts'
 import { monogram } from '../../pins.ts'
@@ -59,8 +60,8 @@ export function fillWorkBadge(host: HTMLElement, pin: WorkPin, finishingAt?: num
   }
   host.classList.toggle('work-done', pin.terminal)
   host.classList.toggle('work-finishing', finishing)
-  host.querySelector<HTMLElement>('.face.front')!.innerHTML =
+  requireValue(host.querySelector<HTMLElement>('.face.front')).innerHTML =
     pin.assignee === null ? DEVKIT_MARK : (MARKS[pin.assignee.replace(/^@/, '')] ?? monogram(pin.assignee))
-  host.querySelector<SVGCircleElement>('.ring .done')!.style.strokeDasharray =
+  requireValue(host.querySelector<SVGCircleElement>('.ring .done')).style.strokeDasharray =
     `${(pin.total === 0 ? 0 : pin.done / pin.total) * RING_LENGTH} ${RING_LENGTH}`
 }

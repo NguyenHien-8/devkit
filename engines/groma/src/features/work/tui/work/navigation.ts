@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { TerminalViewModel } from '../../../visualization/tui/model.ts'
 import type { ViewerAction, ViewerState } from '../../../visualization/tui/navigation.ts'
 import { reduceDetailsNavigation } from '../../../visualization/tui/navigation-details.ts'
@@ -29,7 +30,7 @@ export function openWorkTask(world: TerminalViewModel, current: ViewerState, tas
 
 /** Enter folds a status or opens a task; Space alone controls map visibility. */
 function reduceWorkList(world: TerminalViewModel, current: ViewerState, action: ViewerAction): ViewerState {
-  const work = current.work!
+  const work = requireValue(current.work)
   if (action === 'up' || action === 'down') {
     return {
       ...current,
@@ -76,7 +77,7 @@ export function reduceComponentTasks(
       ? { ...current, work: moveWorkFocus(world, work, action === 'down' ? 1 : -1, current.currentId) }
       : reduceWorkList(world, { ...current, work }, action)
   if (next.taskRecord !== undefined) return next
-  const selection = next.work!.selection
+  const selection = requireValue(next.work).selection
   const cursor =
     selection.state === 'selected'
       ? selection.taskId
@@ -86,7 +87,7 @@ export function reduceComponentTasks(
   return {
     ...next,
     work: undefined,
-    workList: { shown: next.work!.shown, expanded: next.work!.expanded },
+    workList: { shown: requireValue(next.work).shown, expanded: requireValue(next.work).expanded },
     actionCursor: cursor,
     detailsScroll: 0,
   }
@@ -104,7 +105,7 @@ export function reduceWorkFocus(
 }
 
 function reduceWorkDetails(world: TerminalViewModel, current: ViewerState, action: ViewerAction): ViewerState {
-  const work = current.work!
+  const work = requireValue(current.work)
   if (current.taskRecord !== undefined) {
     const handled = reduceDetailsNavigation(world, current, action, [])
     return handled ?? current

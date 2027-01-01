@@ -1,4 +1,5 @@
 import type { ColorName } from '../../../../../shared/colors.ts'
+import { requireValue } from '../../../../../shared/require-value.ts'
 import type { AnnotatedElement, Bounds } from '../../../../model/types.ts'
 import type { Building, CellRect, Island, Placement, SheetItem, Slab, Zone } from '../../../layout/types.ts'
 import { countOf } from '../../atoms/text.ts'
@@ -146,7 +147,7 @@ class SheetReader {
         ...inReadingOrder(groups).map(zone => zone.name),
         ...inReadingOrder(ungrouped).map(building => building.title),
       ]
-      const { technology } = this.elements.get(slab.representationId)!
+      const { technology } = requireValue(this.elements.get(slab.representationId))
       return {
         ...item,
         look: 'card',
@@ -217,7 +218,7 @@ class SheetReader {
   }
 
   private describe(element: SheetItem): string {
-    return this.elements.get(element.representationId)!.description ?? ''
+    return requireValue(this.elements.get(element.representationId)).description ?? ''
   }
 
   private buildingsOn(surface: string): Building[] {

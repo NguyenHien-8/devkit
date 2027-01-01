@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { PlannedPart } from '../../../model/types.ts'
 import { placeMap } from '../../../visualization/layout/drafts/lay.ts'
 import { translate } from '../../../visualization/layout/grid.ts'
@@ -19,10 +20,12 @@ export function isUsable({ world, draft }: Version, id: string): boolean {
 /** The rectangle of a part, or of a shared island by its key. */
 export function rectOf({ islands, slabs, zones, buildings }: Placement, id: string): CellRect {
   const isIt = ({ representationId }: { representationId: string }): boolean => representationId === id
-  return (islands.find(({ key }) => key === id) ??
-    slabs.find(isIt) ??
-    zones.find(({ groupId }) => groupId === id) ??
-    buildings.find(isIt))!.rect
+  return requireValue(
+    islands.find(({ key }) => key === id) ??
+      slabs.find(isIt) ??
+      zones.find(({ groupId }) => groupId === id) ??
+      buildings.find(isIt),
+  ).rect
 }
 
 export function difference(one: RoutePoint, other: RoutePoint): RoutePoint {

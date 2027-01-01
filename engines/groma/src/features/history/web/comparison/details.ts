@@ -1,4 +1,5 @@
 import { diffWordsWithSpace } from 'diff'
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import { formatTags } from '../../../model/tags.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
 import { heading, paragraph } from '../../../visualization/web/atoms/text.ts'
@@ -10,7 +11,7 @@ export function changeBadge(status: ChangeStatus): HTMLElement {
   const badge = document.createElement('span')
   badge.className = 'change-badge'
   badge.dataset.change = status
-  badge.textContent = status[0]!.toUpperCase() + status.slice(1)
+  badge.textContent = itemAt(status, 0).toUpperCase() + status.slice(1)
   return badge
 }
 
@@ -131,7 +132,7 @@ export function comparisonReasons(
 ): HTMLElement | undefined {
   if (change.status !== 'modified') return undefined
   const reasons = componentReasons(change)
-  const id = (change.after ?? change.before)!.representationId
+  const id = requireValue(change.after ?? change.before).representationId
   const count = world.relationships.filter(
     item => (item.source === id || item.target === id) && isChange(comparison.relationships[item.id]),
   ).length

@@ -6,6 +6,7 @@ import { relativeDisplayPath } from '../../../../../shared/text.ts'
 import { gromaDirectories } from '../../infrastructure/architecture-location.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { kebabCase } from '../../shared/naming.ts'
+import { itemAt, requireValue } from '../../shared/require-value.ts'
 import { loadProjectProfile } from './project-profile.ts'
 import { hasArchitectureBundle } from './project-state.ts'
 import { inSnapshot, projectReads, type WorkspaceMember, workspaceChildren } from './workspace-context.ts'
@@ -245,7 +246,7 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
       return guarded
     }
 
-    const { canonicalRoot, identity } = dirInfo!
+    const { canonicalRoot, identity } = requireValue(dirInfo)
     const profile = await loadProjectProfile(canonicalRoot).catch(() => undefined)
     const hasBundle = hasArchitectureBundle(GromaFileSystem.find(canonicalRoot))
     const children = workspaceChildren(canonicalRoot) ?? []
@@ -312,7 +313,7 @@ export function selectMountedProject(tree: ProjectTree, selector: string): Mount
   if (exact !== undefined) return exact
 
   const byBasename = tree.allProjects.filter(project => path.basename(project.root) === trimmed)
-  if (byBasename.length === 1) return byBasename[0]!
+  if (byBasename.length === 1) return itemAt(byBasename, 0)
   if (byBasename.length > 1) {
     throw new Error(
       `Ambiguous project "${selector}". Choose one of: ${byBasename.map(item => item.treePath).join(', ')}`,

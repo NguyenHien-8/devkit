@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { pasteBoundary, pasteChains } from '../../token-paste.ts'
 
 interface Token {
@@ -311,7 +312,7 @@ export function normalize(
       const semicolon = kind === 'statement-or-declaration' && item.after?.text === ';'
       const span: Span = {
         start: token.start,
-        end: semicolon ? item.after!.end : item.last.end,
+        end: semicolon ? requireValue(item.after).end : item.last.end,
         line: token.line,
         name: token.text,
         role: kind,

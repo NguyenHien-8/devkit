@@ -8,6 +8,7 @@ import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan
 import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
 import { editArchitecture } from '../../src/features/authoring/edit.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands the TypeScript scanner with its package defaults. */
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -42,9 +43,9 @@ function membership(scan: ScanObservation, normalize: (text: string) => string) 
   return scan.files
     .map(file => ({
       file: normalize(file.file),
-      scopes: file.roots.map(root => normalize(roots.get(root)!)).sort(),
+      scopes: file.roots.map(root => normalize(requireValue(roots.get(root)))).sort(),
       declarations: file.symbols.length,
-      operations: scan.operations!.filter(operation => operation.file === file.file).length,
+      operations: requireValue(scan.operations).filter(operation => operation.file === file.file).length,
     }))
     .sort((left, right) => left.file.localeCompare(right.file))
 }
@@ -57,22 +58,27 @@ for (const [neutral, special] of variants) {
     try {
       const baselineRoot = await project(temporary, 'neutral', text => text)
       const root = await project(temporary, 'renamed', rename)
-      const baseline = (await scanTypeScriptSource(baselineRoot, await typescriptFiles(baselineRoot)))!
-      const scan = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+      const baseline = requireValue(await scanTypeScriptSource(baselineRoot, await typescriptFiles(baselineRoot)))
+      const scan = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
       expect(membership(scan, normalize)).toEqual(membership(baseline, text => text))
       expect(scan.files).toHaveLength(3)
       expect(scan.files.every(file => file.symbols.length > 0)).toBe(true)
       expect(scan.operations).toHaveLength(3)
-      const service = scan.files.find(file => file.file === rename('domain/service.ts'))!
+      const service = requireValue(scan.files.find(file => file.file === rename('domain/service.ts')))
       expect(scan.roots.find(root => root.id === service.roots[0])?.file).toBe('main.ts')
       await reconcileScanObservations(root, [scan])
       const before = await loadAnnotatedArchitecture(root)
-      const component = before.elements.find(element => element.code.some(code => code.file === service.file))!
+      const component = requireValue(
+        before.elements.find(element => element.code.some(code => code.file === service.file)),
+      )
       await editArchitecture(root, { id: component.id, title: 'Curated responsibility' })
       const curated = await loadAnnotatedArchitecture(root)
       expect(
-        (await reconcileScanObservations(root, [(await scanTypeScriptSource(root, await typescriptFiles(root)))!]))
-          .created,
+        (
+          await reconcileScanObservations(root, [
+            requireValue(await scanTypeScriptSource(root, await typescriptFiles(root))),
+          ])
+        ).created,
       ).toBe(0)
       expect(await loadAnnotatedArchitecture(root)).toEqual(curated)
     } finally {

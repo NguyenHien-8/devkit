@@ -3,6 +3,7 @@ import { cp, mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const artifact = process.env.GROMA_TEST_CSHARP_PACKAGE
 const packaged = artifact ? test.concurrent : test.skip
@@ -22,7 +23,7 @@ packaged(
       await cp(path.resolve(import.meta.dir, '../../test/fixtures/csharp-duplicates'), root, { recursive: true })
       const git = Bun.spawn(['git', 'init', '--quiet', root], { stdout: 'ignore', stderr: 'pipe' })
       expect(await git.exited).toBe(0)
-      await addScanner(root, artifact!)
+      await addScanner(root, requireValue(artifact))
       const lint = Bun.spawn([process.execPath, cli, 'architecture', 'lint'], {
         cwd: root,
         stdout: 'pipe',

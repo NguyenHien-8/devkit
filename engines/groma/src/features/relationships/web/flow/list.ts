@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../shared/require-value.ts'
 import type { ArchitectureFlow, ArchitectureGraph } from '../../../model/types.ts'
 import type { FlowRef } from '../../../visualization/shared/flows.ts'
 import { replaceTreeChildren, sidebarBranches, sidebarRow } from '../../../visualization/web/organisms/sidebar-row.ts'
@@ -54,7 +55,7 @@ export function createFlowList() {
     const list = document.createElement('div')
     list.hidden = !unfolded
     const actorIds = new Set(actors.map(actor => actor.id))
-    const ungrouped = flows.filter(flow => !actorIds.has(flow.steps[0]!.source))
+    const ungrouped = flows.filter(flow => !actorIds.has(itemAt(flow.steps, 0).source))
     function listedFlowRow({ id, draft }: ArchitectureFlow, title: string): HTMLButtonElement {
       const row = flowRow({ flow: { id }, title }, active, onToggle)
       row.classList.add('row')
@@ -106,7 +107,7 @@ export function createFlowList() {
     }
     for (const [index, flow] of ungrouped.entries()) {
       const title =
-        contextActor?.id === flow.steps[0]!.source ? groupedTitle(flow.title, contextActor.title) : flow.title
+        contextActor?.id === itemAt(flow.steps, 0).source ? groupedTitle(flow.title, contextActor.title) : flow.title
       const row = listedFlowRow(flow, title)
       row.prepend(...sidebarBranches([index < ungrouped.length - 1]))
       list.append(row)

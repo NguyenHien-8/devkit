@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { WorkSnapshot } from '../../../model/types.ts'
 import type { Tip } from '../../../visualization/web/organisms/tip.ts'
 import type { WorkPin } from '../../pins.ts'
@@ -160,7 +161,7 @@ export function createWorkIsland(host: HTMLElement, map: WorkIslandMap, tip: Tip
   const toggle = (status: string): HTMLButtonElement => {
     const pressed = statusFilters?.enabled.includes(status) ?? false
     const node = button('toggle', `${EYE_MARK}${status}`, () => {
-      statusFilters = toggleWorkStatus(statusFilters!, status)
+      statusFilters = toggleWorkStatus(requireValue(statusFilters), status)
       showOnMap()
       rebuild()
     })
@@ -211,7 +212,7 @@ export function createWorkIsland(host: HTMLElement, map: WorkIslandMap, tip: Tip
     const order = new Map(work.statuses.map((status, index) => [status, index]))
     const statuses = shownStatuses()
     const shown = pins.filter(hasChip)
-    shown.sort((left, right) => order.get(left.status)! - order.get(right.status)!)
+    shown.sort((left, right) => requireValue(order.get(left.status)) - requireValue(order.get(right.status)))
     strip.append(
       ...shown.map(pin => {
         const node = chip(pin, finishing.get(pin.key), map.toggleTask, tip)
@@ -221,18 +222,18 @@ export function createWorkIsland(host: HTMLElement, map: WorkIslandMap, tip: Tip
     )
     const filters = document.createElement('div')
     filters.className = 'filters'
-    filters.append(openLabel(), ...statusFilters!.available.map(toggle))
+    filters.append(openLabel(), ...requireValue(statusFilters).available.map(toggle))
     return [filters, strip]
   }
   /** Colours the active tasks' chips, marks the selected task's and scrolls the strip to centre the first of those when it lies outside the visible part. */
   const mark = (): void => {
     for (const chip of island.querySelectorAll<HTMLElement>('.chip')) {
-      chip.classList.toggle('active', active.includes(chip.dataset.task!))
+      chip.classList.toggle('active', active.includes(requireValue(chip.dataset.task)))
       chip.classList.toggle('selected', chip.dataset.task === selected)
     }
     const chip = island.querySelector<HTMLElement>('.chip.selected')
     if (chip === null) return
-    const strip = chip.parentElement!
+    const strip = requireValue(chip.parentElement)
     const box = strip.getBoundingClientRect()
     const { left, right } = chip.getBoundingClientRect()
     if (left >= box.left && right <= box.right) return

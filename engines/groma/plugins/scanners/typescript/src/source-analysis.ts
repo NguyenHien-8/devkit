@@ -10,6 +10,7 @@ import type {
 } from '@groma/scanner'
 import { type SourceFile, SyntaxKind } from 'typescript/ast'
 import { type API, type CompilerOptions, ModuleKind, ModuleResolutionKind } from 'typescript/async'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import type { SourceEntry } from '../../entry-points/javascript.ts'
 import { sourceBuildEntries } from '../../entry-points/source.ts'
 import { inBatches } from '../../http-checker.ts'
@@ -210,7 +211,7 @@ async function analyzeProject(
   const readsImports = ({ fileName }: SourceFile) =>
     owned.has(path.resolve(fileName)) || !configured.has(path.resolve(fileName))
   const files = await inBatches(selectedProgramSources.filter(readsImports), async source => {
-    const file = selectedFiles.get(source.path)!
+    const file = requireValue(selectedFiles.get(source.path))
     const imports = await resolvedImports(source, checker, selectedFiles)
     return { file, imports, symbols: exportSymbols(file, source) }
   })

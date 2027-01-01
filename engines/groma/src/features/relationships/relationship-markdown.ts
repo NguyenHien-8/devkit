@@ -1,4 +1,5 @@
 import { architectureRootOf } from '../../infrastructure/architecture-location.ts'
+import { requireValue } from '../../shared/require-value.ts'
 import { isVirtualComponent } from '../model/origin.ts'
 import type {
   ArchitectureDocument,
@@ -134,7 +135,7 @@ function rows(document: ArchitectureDocument, invalid: Invalid): { row: Markdown
     result.push(
       ...collectNodes(node, 'tbody')
         .flatMap(body => collectNodes(body, 'tr'))
-        .map(row => ({ row, authored: authored! })),
+        .map(row => ({ row, authored: requireValue(authored) })),
     )
   }
   return result

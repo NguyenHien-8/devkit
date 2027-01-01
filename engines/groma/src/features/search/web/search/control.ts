@@ -1,4 +1,5 @@
 import type { WorkItem } from '@devkit/work-source'
+import { requireValue } from '../../../../shared/require-value.ts'
 
 import type { AnnotatedElement, AnnotatedGroup } from '../../../model/types.ts'
 import { bindPopover } from '../../../visualization/web/atoms/popover.ts'
@@ -47,12 +48,12 @@ function isSlash(event: ShortcutEvent, hasEditableTarget: boolean): boolean {
 
 export function createSearchControl(options: SearchControlOptions) {
   const { root, onOpen, onPreview, onAccept, onCancel, openHostSearch } = options
-  const input = root.querySelector<HTMLInputElement>('input')!
-  const clear = root.querySelector<HTMLButtonElement>('.search-clear')!
-  const menu = root.querySelector<HTMLElement>('.search-menu')!
-  const resultsHost = root.querySelector<HTMLElement>('.search-results')!
-  const count = root.querySelector<HTMLElement>('.result-count')!
-  const shortcut = root.querySelector<HTMLElement>('.search-shortcut')!
+  const input = requireValue(root.querySelector<HTMLInputElement>('input'))
+  const clear = requireValue(root.querySelector<HTMLButtonElement>('.search-clear'))
+  const menu = requireValue(root.querySelector<HTMLElement>('.search-menu'))
+  const resultsHost = requireValue(root.querySelector<HTMLElement>('.search-results'))
+  const count = requireValue(root.querySelector<HTMLElement>('.result-count'))
+  const shortcut = requireValue(root.querySelector<HTMLElement>('.search-shortcut'))
   const applePlatform = /Mac|iPhone|iPad/.test(navigator.platform)
   // The field shows Cmd/Ctrl+K only while the key opens this search.
   if (openHostSearch) shortcut.remove()
@@ -124,7 +125,7 @@ export function createSearchControl(options: SearchControlOptions) {
   input.addEventListener('focus', open)
   input.addEventListener('input', query)
   // A narrow header folds the field to its icon; a click anywhere on the field still starts a search.
-  input.parentElement!.addEventListener('click', () => input.focus())
+  requireValue(input.parentElement).addEventListener('click', () => input.focus())
   clear.addEventListener('click', () => {
     input.value = ''
     query()

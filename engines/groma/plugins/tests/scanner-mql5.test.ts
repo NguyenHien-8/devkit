@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import scanner from '../../plugins/scanners/mql5/src/index.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 async function project(
   files: Record<string, string | Buffer>,
@@ -26,7 +27,7 @@ test.concurrent('MQL5 declarations preserve language access, source order and ex
     const [file] = await scanner.readCodeStructure(root, [
       { file: 'Example.mq5', symbols: ['CStrategy', 'State::Reset'] },
     ])
-    const strategy = file.declarations.find(item => item.name === 'CStrategy')!
+    const strategy = requireValue(file.declarations.find(item => item.name === 'CStrategy'))
     expect(strategy.kind).toBe('type')
     if (strategy.kind !== 'type') throw new Error('Missing type')
     expect(strategy.members.map(member => [member.name, member.visibility])).toEqual([
@@ -39,26 +40,26 @@ test.concurrent('MQL5 declarations preserve language access, source order and ex
     ])
     expect(strategy.entry).toBe(true)
     expect(strategy.members.every(member => !member.entry)).toBe(true)
-    const state = file.declarations.find(item => item.name === 'State')!
+    const state = requireValue(file.declarations.find(item => item.name === 'State'))
     expect(state.kind === 'type' && state.members[0]).toMatchObject({
       name: 'Reset',
       visibility: 'public',
       entry: true,
     })
-    const iface = file.declarations.find(item => item.name === 'ILogger')!
+    const iface = requireValue(file.declarations.find(item => item.name === 'ILogger'))
     expect(iface.kind === 'type' && iface.members[0]?.visibility).toBe('public')
     expect(file.declarations.map(item => item.line)).toEqual(
       [...file.declarations.map(item => item.line)].sort((a, b) => a - b),
     )
-    const onTick = observation!.operations!.find(item => item.name === 'OnTick')!
+    const onTick = requireValue(requireValue(requireValue(observation).operations).find(item => item.name === 'OnTick'))
     expect(onTick.position).toBe(text.indexOf('void OnTick'))
-    expect(observation!.invocations!.find(call => call.source === onTick.id)).toMatchObject({
+    expect(requireValue(requireValue(observation).invocations).find(call => call.source === onTick.id)).toMatchObject({
       targets: [],
       unresolved: true,
       position: text.indexOf('Helper(Length)'),
     })
-    expect(observation!.operations!.some(item => item.name === 'ILogger::Write')).toBe(false)
-    expect(observation!.entryPoints).toEqual([
+    expect(requireValue(requireValue(observation).operations).some(item => item.name === 'ILogger::Write')).toBe(false)
+    expect(requireValue(observation).entryPoints).toEqual([
       { file: 'Example.mq5', declaration: 'Example.mq5', name: 'Example', files: ['Example.mq5'] },
     ])
     expect(await scanner.scan(root, {}, ['Example.mq5'])).toEqual(observation)
@@ -94,8 +95,10 @@ test.concurrent('selected header declarations prove out-of-class access without 
       ])
       expect(await scanner.readCodeStructure(root, [{ file: 'Main.mq5', symbols: [] }])).toEqual([])
       const result = await scanner.scan(root, {}, ['Main.mq5', 'Types.mqh'])
-      expect(result!.files.map(file => file.file)).toEqual(['Main.mq5', 'Types.mqh'])
-      expect(result!.operations!.some(operation => operation.name === 'Unknown::Run')).toBe(true)
+      expect(requireValue(result).files.map(file => file.file)).toEqual(['Main.mq5', 'Types.mqh'])
+      expect(requireValue(requireValue(result).operations).some(operation => operation.name === 'Unknown::Run')).toBe(
+        true,
+      )
     },
   )
 })
@@ -104,11 +107,11 @@ test.concurrent('UTF-16 source and astral text keep physical names, operation of
   const text = '\ufeff// 😀\r\nvoid\r\nOnStart(void) { string x="😀"; Print(x); }\r\n'
   await project({ 'Unicode.mq5': Buffer.from(text, 'utf16le') }, async root => {
     const result = await scanner.scan(root, {}, ['Unicode.mq5'])
-    expect(result!.operations![0].position).toBe(text.indexOf('void'))
-    expect(result!.invocations![0].position).toBe(text.indexOf('Print'))
+    expect(requireValue(requireValue(result).operations)[0].position).toBe(text.indexOf('void'))
+    expect(requireValue(requireValue(result).invocations)[0].position).toBe(text.indexOf('Print'))
     const [file] = await scanner.readCodeStructure(root, [{ file: 'Unicode.mq5', symbols: ['OnStart'] }])
     expect(file.declarations[0]).toMatchObject({ name: 'OnStart', line: 3, entry: true })
-    expect(result!.entryPoints).toHaveLength(1)
+    expect(requireValue(result).entryPoints).toHaveLength(1)
   })
 })
 
@@ -136,14 +139,18 @@ test.concurrent('conditional declarations and calls are not fabricated and event
         'Template.mq5',
         'Macro.mq5',
       ])
-      expect(result!.entryPoints).toEqual([])
-      expect(result!.operations!.some(operation => operation.name === 'Conditional')).toBe(false)
+      expect(requireValue(result).entryPoints).toEqual([])
+      expect(requireValue(requireValue(result).operations).some(operation => operation.name === 'Conditional')).toBe(
+        false,
+      )
       // The selected Macro.mq5 can replace OnTick; inspect ordinary branch ownership without that definition.
-      const branch = (await scanner.scan(root, {}, ['Branch.mq5']))!
-      const caller = branch.operations!.find(operation => operation.file === 'Branch.mq5')!
-      expect(branch.invocations!.filter(call => call.source === caller.id)).toHaveLength(1)
+      const branch = requireValue(await scanner.scan(root, {}, ['Branch.mq5']))
+      const caller = requireValue(requireValue(branch.operations).find(operation => operation.file === 'Branch.mq5'))
+      expect(requireValue(branch.invocations).filter(call => call.source === caller.id)).toHaveLength(1)
       expect(
-        result!.diagnostics.filter(diagnostic => diagnostic.code === 'MQL5_CONDITIONAL_SOURCE').map(item => item.line),
+        requireValue(result)
+          .diagnostics.filter(diagnostic => diagnostic.code === 'MQL5_CONDITIONAL_SOURCE')
+          .map(item => item.line),
       ).toEqual([1, 5])
     },
   )
@@ -169,8 +176,11 @@ class Inner { public: void Nested() { Print("nested"); } };
       const outer = file.declarations[0]
       expect(outer.kind === 'type' && outer.members.map(member => member.name)).toEqual(['Certain'])
       const result = await scanner.scan(root, {}, ['Types.mqh'])
-      expect(result!.operations!.map(operation => operation.name)).toEqual(['Outer::Uncertain', 'Outer::Certain'])
-      expect(result!.invocations).toEqual([])
+      expect(requireValue(requireValue(result).operations).map(operation => operation.name)).toEqual([
+        'Outer::Uncertain',
+        'Outer::Certain',
+      ])
+      expect(requireValue(result).invocations).toEqual([])
     },
   )
 })
@@ -199,7 +209,7 @@ test.concurrent('ordinary MQL5 type expressions and named inputs parse in their 
         ['Input.mq5', 'OnTick'],
       ]) {
         const result = await scanner.scan(root, {}, [file])
-        expect(result!.operations!.map(operation => operation.name)).toEqual([name])
+        expect(requireValue(requireValue(result).operations).map(operation => operation.name)).toEqual([name])
       }
     },
   )
@@ -212,8 +222,10 @@ void OnStart() { Print(int(ReadValue()), bool(1), string(2), uchar(3)); }
 `
   await project({ 'Operators.mq5': text }, async root => {
     const result = await scanner.scan(root, {}, ['Operators.mq5'])
-    const caller = result!.operations!.find(operation => operation.name === 'OnStart')!
-    expect(result!.invocations!.map(call => [call.source, call.position])).toEqual([
+    const caller = requireValue(
+      requireValue(requireValue(result).operations).find(operation => operation.name === 'OnStart'),
+    )
+    expect(requireValue(requireValue(result).invocations).map(call => [call.source, call.position])).toEqual([
       [caller.id, text.indexOf('Print(')],
       [caller.id, text.lastIndexOf('ReadValue(')],
     ])
@@ -228,7 +240,7 @@ test.concurrent('comments in empty and void parameter lists preserve event entri
     },
     async root => {
       const result = await scanner.scan(root, {}, ['Start.mq5', 'Tick.mq5'])
-      expect(result!.entryPoints!.map(entry => entry.file)).toEqual(['Start.mq5', 'Tick.mq5'])
+      expect(requireValue(requireValue(result).entryPoints).map(entry => entry.file)).toEqual(['Start.mq5', 'Tick.mq5'])
     },
   )
 })
@@ -246,10 +258,12 @@ void Work() { Print("work"); }
 `
   await project({ 'Error.mqh': Buffer.from(text, 'utf16le') }, async root => {
     const result = await scanner.scan(root, {}, ['Error.mqh'])
-    expect(result!.operations!.map(operation => operation.name)).toEqual(['Work'])
-    expect(result!.invocations!.map(call => call.position)).toEqual([text.indexOf('Print(')])
+    expect(requireValue(requireValue(result).operations).map(operation => operation.name)).toEqual(['Work'])
+    expect(requireValue(requireValue(result).invocations).map(call => call.position)).toEqual([text.indexOf('Print(')])
     expect(
-      result!.diagnostics.filter(diagnostic => diagnostic.code === 'MQL5_CONDITIONAL_SOURCE').map(item => item.line),
+      requireValue(result)
+        .diagnostics.filter(diagnostic => diagnostic.code === 'MQL5_CONDITIONAL_SOURCE')
+        .map(item => item.line),
     ).toEqual([3])
   })
 })
@@ -258,12 +272,16 @@ test.concurrent('void-prefixed MQL5 constructors and destructors keep declaratio
   const text = 'struct Box {\n int value;\n void Box(int number): value(number) {}\n void ~Box() { Print(1); }\n};'
   await project({ 'Box.mqh': text }, async root => {
     const result = await scanner.scan(root, {}, ['Box.mqh'])
-    expect(result!.operations!.map(operation => [operation.name, operation.position])).toEqual([
+    expect(
+      requireValue(requireValue(result).operations).map(operation => [operation.name, operation.position]),
+    ).toEqual([
       ['Box::Box', text.indexOf('void Box')],
       ['Box::~Box', text.indexOf('void ~Box')],
     ])
-    const destructor = result!.operations!.find(operation => operation.name === 'Box::~Box')!
-    expect(result!.invocations!.map(call => [call.source, call.position])).toEqual([
+    const destructor = requireValue(
+      requireValue(requireValue(result).operations).find(operation => operation.name === 'Box::~Box'),
+    )
+    expect(requireValue(requireValue(result).invocations).map(call => [call.source, call.position])).toEqual([
       [destructor.id, text.indexOf('Print(')],
     ])
     const [file] = await scanner.readCodeStructure(root, [{ file: 'Box.mqh', symbols: ['Box::Box'] }])
@@ -280,8 +298,11 @@ test.concurrent('MQL5 this assignment preserves the owning constructor without i
     { 'Box.mqh': 'class Box { public: int value; Box() {} Box(const Box &other) { this = other; } };' },
     async root => {
       const result = await scanner.scan(root, {}, ['Box.mqh'])
-      expect(result!.operations!.map(operation => operation.name)).toEqual(['Box::Box', 'Box::Box'])
-      expect(result!.invocations).toEqual([])
+      expect(requireValue(requireValue(result).operations).map(operation => operation.name)).toEqual([
+        'Box::Box',
+        'Box::Box',
+      ])
+      expect(requireValue(result).invocations).toEqual([])
     },
   )
 })
@@ -309,14 +330,22 @@ void Work() { Print("work"); }
     },
     async root => {
       const result = await scanner.scan(root, {}, ['Value.mqh', 'Event.mq5'])
-      expect(result!.operations!.map(operation => operation.name)).toEqual(['OnTick', 'Value', 'Work'])
-      expect(result!.entryPoints).toEqual([])
+      expect(requireValue(requireValue(result).operations).map(operation => operation.name)).toEqual([
+        'OnTick',
+        'Value',
+        'Work',
+      ])
+      expect(requireValue(result).entryPoints).toEqual([])
       expect(
-        result!.invocations!.map(call => result!.operations!.find(operation => operation.id === call.source)!.name),
+        requireValue(requireValue(result).invocations).map(
+          call =>
+            requireValue(requireValue(requireValue(result).operations).find(operation => operation.id === call.source))
+              .name,
+        ),
       ).toEqual(['OnTick', 'Work'])
       expect(
-        result!.diagnostics
-          .filter(diagnostic => diagnostic.code === 'MQL5_CONDITIONAL_SOURCE')
+        requireValue(result)
+          .diagnostics.filter(diagnostic => diagnostic.code === 'MQL5_CONDITIONAL_SOURCE')
           .map(item => [item.file, item.line]),
       ).toEqual([
         ['Event.mq5', 2],

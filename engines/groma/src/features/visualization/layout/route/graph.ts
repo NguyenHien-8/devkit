@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import { type Endpoint, EPSILON, type Point, type PortSide, visibleObstacle } from './geometry.ts'
 import type { PortChoices } from './ports.ts'
 import { BUNDLE_SPACING, ROUTE_CLEARANCE, ROUTE_SPACING, USABLE_CLEARANCE } from './space.ts'
@@ -134,7 +135,7 @@ function channelLines(boxes: readonly Box[], bounds: Box): Line[] {
   }
   for (const box of boxes) {
     for (const [index, rightward] of [true, false].entries()) {
-      for (const channel of sideChannels(box, sides[index]!, bounds, rightward, freeBetween)) {
+      for (const channel of sideChannels(box, itemAt(sides, index), bounds, rightward, freeBetween)) {
         channels.set(`${channel.x0},${channel.x1},${channel.y0},${channel.y1}`, channel)
       }
     }
@@ -326,7 +327,7 @@ function guardsOf(choices: readonly PortChoices[]): Guard[] {
  */
 function stopOnTrack(ray: Line, guard: Guard, choices: readonly PortChoices[]): Point | undefined {
   return guard.owners
-    .flatMap(owner => [...choices[owner]!.source, ...choices[owner]!.target])
+    .flatMap(owner => [...itemAt(choices, owner).source, ...itemAt(choices, owner).target])
     .filter(({ port }) => isHorizontal(exitDirection[port.side]) !== ray.horizontal && contains(ray, port.guard))
     .map(({ port }) => port.guard)
     .sort((one, other) => distance(guard.point, one) - distance(guard.point, other))[0]
@@ -380,7 +381,7 @@ export function routeGraph(endpoints: ReadonlyMap<string, Endpoint>, choices: re
   const channels = [...vertical, ...horizontal]
   const rays = guards.map(guard => portRay(guard.point, exitDirection[guard.side], boxes, bounds, guard.owners))
   const connectors = rays.flatMap(
-    (ray, index) => trackConnector(ray, guards[index]!, choices, channels, boxes, bounds) ?? [],
+    (ray, index) => trackConnector(ray, itemAt(guards, index), choices, channels, boxes, bounds) ?? [],
   )
   const lines = merged([...channels, ...rays, ...connectors])
   const nodes = new Nodes()
@@ -435,13 +436,13 @@ function lineStops(lines: readonly Line[], guards: readonly Point[], nodes: Node
   for (const h of lines.filter(line => line.horizontal)) {
     for (const v of verticals.filter(v => crosses(h, v))) {
       const id = nodes.at(v.at, h.at)
-      stops.get(h)!.push(id)
-      stops.get(v)!.push(id)
+      requireValue(stops.get(h)).push(id)
+      requireValue(stops.get(v)).push(id)
     }
   }
   for (const guard of guards) {
     const id = nodes.at(guard.x, guard.y)
-    for (const line of lines.filter(line => contains(line, guard))) stops.get(line)!.push(id)
+    for (const line of lines.filter(line => contains(line, guard))) requireValue(stops.get(line)).push(id)
   }
   return stops
 }
@@ -482,16 +483,16 @@ function linkLine(
   const [ahead, back, axis] = line.horizontal ? [EAST, WEST, 0] : [SOUTH, NORTH, 1]
   // Each straight run keeps one position through all its edges. Walls at opposite ends
   // can limit the same bundle even where the middle of the line is wide open.
-  const [low, high] = strips[axis]!.freeAcross(line.at, line.from, line.to)
+  const [low, high] = itemAt(strips, axis).freeAcross(line.at, line.from, line.to)
   const lineCapacity = lanes([low - USABLE_CLEARANCE, high + USABLE_CLEARANCE])
-  const unique = [...new Set(ids)].sort((a, b) => along[a]! - along[b]!)
+  const unique = [...new Set(ids)].sort((a, b) => itemAt(along, a) - itemAt(along, b))
   const edges: Edge[] = []
   for (let index = 1; index < unique.length; index += 1) {
-    const from = unique[index - 1]!
-    const to = unique[index]!
+    const from = itemAt(unique, index - 1)
+    const to = itemAt(unique, index)
     links.next[from * 4 + ahead] = to
     links.next[to * 4 + back] = from
-    const free = strips[axis]!.freeAcross(line.at, along[from]!, along[to]!)
+    const free = itemAt(strips, axis).freeAcross(line.at, itemAt(along, from), itemAt(along, to))
     const slot = from * 2 + axis
     // A bundle is centred on its line and one run keeps one position along a whole line, so only the room on the
     // line's narrower side, mirrored, is sure to be free wherever the run goes.
@@ -500,7 +501,7 @@ function linkLine(
     links.comfort[slot] = lanes([line.at - half, line.at + half], BUNDLE_SPACING)
     links.owners[slot] = line.owners
     links.line[slot] = number
-    edges.push({ slot, horizontal: line.horizontal, from: along[from]!, to: along[to]!, free })
+    edges.push({ slot, horizontal: line.horizontal, from: itemAt(along, from), to: itemAt(along, to), free })
   }
   return edges
 }

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import type { Bounds, Point } from '../../../../model/types.ts'
 import type { MapColors } from '../../atoms/colors.ts'
 import { cellsOf } from '../../atoms/text.ts'
@@ -48,7 +49,7 @@ export class Pen {
     const bottom = Math.min(y + height, window.y + window.height)
     for (let row = Math.max(y, window.y); row < bottom; row += 1) {
       for (let column = Math.max(x, window.x); column < right; column += 1) {
-        Object.assign(this.cellAt({ x: column, y: row })!, { character: ' ', ground })
+        Object.assign(requireValue(this.cellAt({ x: column, y: row })), { character: ' ', ground })
       }
     }
   }

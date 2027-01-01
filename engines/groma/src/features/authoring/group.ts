@@ -1,6 +1,7 @@
 import { renderFrontmatter } from 'comark/render'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { kebabCase, requireText } from '../../shared/naming.ts'
+import { itemAt, requireValue } from '../../shared/require-value.ts'
 import { elementLink } from '../model/element-links.ts'
 import { resolveGroups } from '../model/group-model.ts'
 import type {
@@ -73,7 +74,7 @@ function withMembers(source: string, sourceFilename: string, members: readonly A
 }
 
 function membersOf(context: GroupContext, group: ArchitectureGroup): ArchitectureElement[] {
-  return group.memberIds.map(id => context.model.elements.find(element => element.id === id)!)
+  return group.memberIds.map(id => requireValue(context.model.elements.find(element => element.id === id)))
 }
 
 /** The rewritten document of each group that lists one of these components, now without them. */
@@ -86,7 +87,7 @@ export async function leavingWrites(context: GroupContext, componentIds: readonl
       source: withMembers(
         await recordText(
           context.repositoryRoot,
-          context.records.groups.find(record => record.sourceFilename === group.sourceFilename)!,
+          requireValue(context.records.groups.find(record => record.sourceFilename === group.sourceFilename)),
         ),
         group.sourceFilename,
         membersOf(context, group).filter(member => !leaving.has(member.id)),
@@ -224,7 +225,7 @@ async function groupingWrites(context: GroupContext, input: AddGroupInput): Prom
   if (kebabCase(title) === '') throw new Error('name must contain a letter or a digit')
   if (input.members.length === 0) throw new Error('a group takes at least one member id')
   const members = input.members.map(id => requireComponent(context.model, id))
-  const containerId = members[0]!.parentId
+  const containerId = itemAt(members, 0).parentId
   const existing = groupTitled(context, title, containerId)
   if (existing !== undefined) {
     if (input.description !== undefined || input.overview !== undefined) {

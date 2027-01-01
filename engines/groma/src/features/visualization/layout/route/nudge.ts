@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import { EPSILON, type Point } from './geometry.ts'
 import type { Box } from './graph.ts'
 import { compareOnLine, type Run, runsOf } from './order.ts'
@@ -66,7 +67,7 @@ function sidesOf(boxes: readonly Box[], horizontal: boolean): Item[] {
 function runOrder(routes: readonly (readonly Point[])[], a: Item, b: Item): [Item, Item] | undefined {
   if (!near(a, b)) return undefined
   if (b.at - a.at > EPSILON) return [a, b]
-  return compareOnLine(routes, a.run!, b.run!) < 0 ? [a, b] : [b, a]
+  return compareOnLine(routes, requireValue(a.run), requireValue(b.run)) < 0 ? [a, b] : [b, a]
 }
 
 /**
@@ -78,11 +79,12 @@ function sideOrder(
   side: Item,
   ends: readonly { source: RouteEnd; target: RouteEnd }[],
 ): [Item, Item] | undefined {
-  const { route } = run.run!
-  if (run.run!.ends.some(end => ends[route]![end].key === side.owner)) return undefined
+  const { route, ends: ports } = requireValue(run.run)
+  if (ports.some(end => itemAt(ends, route)[end].key === side.owner)) return undefined
   if (Math.min(run.to, side.to) - Math.max(run.from, side.from) <= EPSILON) return undefined
-  if (side.side! < 0 && run.at <= side.middle!) return [run, side]
-  if (side.side! > 0 && run.at >= side.middle!) return [side, run]
+  if (side.side === undefined || side.middle === undefined) return undefined
+  if (side.side < 0 && run.at <= side.middle) return [run, side]
+  if (side.side > 0 && run.at >= side.middle) return [side, run]
   return undefined
 }
 
@@ -128,37 +130,36 @@ function constraintsOf(
   const active: number[] = []
   const constraints = new Map<string, Constraint>()
   const link = (a: number, b: number): boolean => {
-    const pair = pairOrder(routes, items[a]!, items[b]!, ends)
+    const pair = pairOrder(routes, itemAt(items, a), itemAt(items, b), ends)
     if (!pair) return false
     const [left, right] = pair[0] === items[a] ? [a, b] : [b, a]
+    const [first, second] = pair
     constraints.set(`${left}:${right}`, {
       left,
       right,
-      spaced:
-        items[left]!.run !== undefined &&
-        items[right]!.run !== undefined &&
-        items[left]!.run.route !== items[right]!.run.route,
+      spaced: first.run !== undefined && second.run !== undefined && first.run.route !== second.run.route,
     })
     return true
   }
   /** Links `index` to the nearest items it must keep clear of among `active[..below]` and `active[above..]`. */
   const linkAround = (index: number, below: number, above: number): void => {
-    for (let before = below - 1; before >= 0 && !link(active[before]!, index); before -= 1) {
+    for (let before = below - 1; before >= 0 && !link(itemAt(active, before), index); before -= 1) {
       /* nearest linkable item before */
     }
-    for (let after = above; after < active.length && !link(index, active[after]!); after += 1) {
+    for (let after = above; after < active.length && !link(index, itemAt(active, after)); after += 1) {
       /* nearest linkable item after */
     }
   }
   for (const event of events) {
     if (event.open) {
       let at = 0
-      while (at < active.length && across(routes, items[active[at]!]!, items[event.index]!) <= 0) at += 1
+      while (at < active.length && across(routes, itemAt(items, itemAt(active, at)), itemAt(items, event.index)) <= 0)
+        at += 1
       // A previous pass can leave several runs inside a clearance box. The nearest neighbour
       // then lies farther from the wall, so its constraint cannot protect the inner runs.
-      const item = items[event.index]!
+      const item = itemAt(items, event.index)
       for (const other of active) {
-        const peer = items[other]!
+        const peer = itemAt(items, other)
         if (Math.abs(item.at - peer.at) > USABLE_CLEARANCE + EPSILON) continue
         const side = item.run ? peer : item
         const lane = item.run ? item : peer
@@ -171,8 +172,8 @@ function constraintsOf(
     const at = active.indexOf(event.index)
     active.splice(at, 1)
     // The items on both sides of the one that ended become neighbours.
-    if (at > 0) linkAround(active[at - 1]!, 0, at)
-    if (at < active.length) linkAround(active[at]!, at, active.length)
+    if (at > 0) linkAround(itemAt(active, at - 1), 0, at)
+    if (at < active.length) linkAround(itemAt(active, at), at, active.length)
   }
   return [...constraints.values()]
 }
@@ -184,8 +185,9 @@ function portLimits(
   ends: readonly { source: RouteEnd; target: RouteEnd }[],
 ): void {
   for (const [index, item] of [...items.entries()]) {
-    for (const end of item.run?.ends ?? []) {
-      const [low, high] = ends[item.run!.route]![end].span
+    if (!item.run) continue
+    for (const end of item.run.ends) {
+      const [low, high] = itemAt(ends, item.run.route)[end].span
       items.push(
         { at: Math.min(low, item.at), from: item.from, to: item.to },
         { at: Math.max(high, item.at), from: item.from, to: item.to },
@@ -208,8 +210,8 @@ function linksOf(count: number, constraints: readonly Constraint[]): Links {
   const incoming: number[][] = Array.from({ length: count }, () => [])
   const outgoing: number[][] = Array.from({ length: count }, () => [])
   for (const [index, constraint] of constraints.entries()) {
-    incoming[constraint.right]!.push(index)
-    outgoing[constraint.left]!.push(index)
+    itemAt(incoming, constraint.right).push(index)
+    itemAt(outgoing, constraint.left).push(index)
   }
   return { incoming, outgoing }
 }
@@ -219,11 +221,11 @@ function topologicalOrder(constraints: readonly Constraint[], links: Links): num
   const ready = waiting.flatMap((degree, index) => (degree === 0 ? [index] : []))
   const order: number[] = []
   while (ready.length > 0) {
-    const next = ready.pop()!
+    const next = requireValue(ready.pop())
     order.push(next)
-    for (const index of links.outgoing[next]!) {
-      const right = constraints[index]!.right
-      waiting[right]! -= 1
+    for (const index of itemAt(links.outgoing, next)) {
+      const right = itemAt(constraints, index).right
+      waiting[right] = itemAt(waiting, right) - 1
       if (waiting[right] === 0) ready.push(right)
     }
   }
@@ -247,8 +249,8 @@ function spacings(
   for (;;) {
     const { earliest, via } = earliestPositions(items, constraints, order, links.incoming, gaps)
     const tight = constraints.flatMap((constraint, index) =>
-      !movable(items[constraint.right]!) &&
-      earliest[constraint.left]! + gaps[index]! > items[constraint.right]!.at + EPSILON
+      !movable(itemAt(items, constraint.right)) &&
+      itemAt(earliest, constraint.left) + itemAt(gaps, index) > itemAt(items, constraint.right).at + EPSILON
         ? [index]
         : [],
     )
@@ -269,10 +271,10 @@ function earliestPositions(
   const earliest = items.map(item => (movable(item) ? Number.NEGATIVE_INFINITY : item.at))
   const via = items.map(() => -1)
   for (const variable of order) {
-    if (!movable(items[variable]!)) continue
-    for (const index of incoming[variable]!) {
-      const reach = earliest[constraints[index]!.left]! + gaps[index]!
-      if (reach > earliest[variable]!) {
+    if (!movable(itemAt(items, variable))) continue
+    for (const index of itemAt(incoming, variable)) {
+      const reach = itemAt(earliest, itemAt(constraints, index).left) + itemAt(gaps, index)
+      if (reach > itemAt(earliest, variable)) {
         earliest[variable] = reach
         via[variable] = index
       }
@@ -290,27 +292,30 @@ function shrink(
   last: number,
 ): boolean {
   const chain = [last]
-  for (let at = via[constraints[last]!.left]!; at >= 0; at = via[constraints[at]!.left]!) chain.push(at)
-  const start = constraints[chain.at(-1)!]!.left
-  if (movable(items[start]!)) return false
-  const room = items[constraints[last]!.right]!.at - items[start]!.at
-  const spaced = chain.filter(index => constraints[index]!.spaced)
-  const fixed = chain.filter(index => !constraints[index]!.spaced).reduce((sum, index) => sum + gaps[index]!, 0)
-  const total = spaced.reduce((sum, index) => sum + gaps[index]!, 0)
+  for (let at = itemAt(via, itemAt(constraints, last).left); at >= 0; at = itemAt(via, itemAt(constraints, at).left))
+    chain.push(at)
+  const start = itemAt(constraints, requireValue(chain.at(-1))).left
+  if (movable(itemAt(items, start))) return false
+  const room = itemAt(items, itemAt(constraints, last).right).at - itemAt(items, start).at
+  const spaced = chain.filter(index => itemAt(constraints, index).spaced)
+  const fixed = chain
+    .filter(index => !itemAt(constraints, index).spaced)
+    .reduce((sum, index) => sum + itemAt(gaps, index), 0)
+  const total = spaced.reduce((sum, index) => sum + itemAt(gaps, index), 0)
   const scale = total > 0 ? Math.max(0, room - fixed) / total : 1
   let changed = false
   for (const index of spaced) {
-    const next = Math.max(ROUTE_SPACING, gaps[index]! * scale)
-    if (next < gaps[index]! - EPSILON) changed = true
+    const next = Math.max(ROUTE_SPACING, itemAt(gaps, index) * scale)
+    if (next < itemAt(gaps, index) - EPSILON) changed = true
     gaps[index] = next
   }
   if (changed || fixed + spaced.length * ROUTE_SPACING <= room + EPSILON) return changed
   // Even the least spacing does not fit: runs may move into the clearance beside the buildings at the chain's ends,
   // keeping the least spacing from their walls.
   for (const index of chain) {
-    const { left, right } = constraints[index]!
-    if (items[left]!.side === undefined && items[right]!.side === undefined) continue
-    if (gaps[index]! > -USABLE_CLEARANCE + EPSILON) {
+    const { left, right } = itemAt(constraints, index)
+    if (itemAt(items, left).side === undefined && itemAt(items, right).side === undefined) continue
+    if (itemAt(gaps, index) > -USABLE_CLEARANCE + EPSILON) {
       gaps[index] = -USABLE_CLEARANCE
       changed = true
     }
@@ -331,36 +336,36 @@ class Blocks {
     this.offset = items.map(() => 0)
     this.block = items.map((_, index) => index)
     this.members = items.map((_, index) => [index])
-    this.weighted = items.map((item, index) => weight[index]! * item.at)
+    this.weighted = items.map((item, index) => itemAt(weight, index) * item.at)
     this.total = weight
   }
 
   position(index: number): number {
-    const block = this.block[index]!
-    return this.weighted[block]! / this.total[block]! + this.offset[index]!
+    const block = itemAt(this.block, index)
+    return itemAt(this.weighted, block) / itemAt(this.total, block) + itemAt(this.offset, index)
   }
 
   of(index: number): number {
-    return this.block[index]!
+    return itemAt(this.block, index)
   }
 
   membersOf(index: number): readonly number[] {
-    return this.members[this.block[index]!]!
+    return itemAt(this.members, itemAt(this.block, index))
   }
 
   /** Joins the block of `right` to the block of `left` so that `right` sits exactly `gap` after `left`. */
   merge(left: number, right: number, gap: number): void {
-    const into = this.block[left]!
-    const from = this.block[right]!
-    const shift = this.offset[left]! + gap - this.offset[right]!
-    for (const member of this.members[from]!) {
-      this.offset[member]! += shift
+    const into = itemAt(this.block, left)
+    const from = itemAt(this.block, right)
+    const shift = itemAt(this.offset, left) + gap - itemAt(this.offset, right)
+    for (const member of itemAt(this.members, from)) {
+      this.offset[member] = itemAt(this.offset, member) + shift
       this.block[member] = into
     }
-    this.members[into]!.push(...this.members[from]!)
+    itemAt(this.members, into).push(...itemAt(this.members, from))
     this.members[from] = []
-    this.weighted[into]! += this.weighted[from]! - shift * this.total[from]!
-    this.total[into]! += this.total[from]!
+    this.weighted[into] = itemAt(this.weighted, into) + (itemAt(this.weighted, from) - shift * itemAt(this.total, from))
+    this.total[into] = itemAt(this.total, into) + itemAt(this.total, from)
   }
 }
 
@@ -375,10 +380,10 @@ function worstIncoming(
   let worst = -1
   let violation = EPSILON
   for (const member of blocks.membersOf(variable)) {
-    for (const index of incoming[member]!) {
-      const constraint = constraints[index]!
+    for (const index of itemAt(incoming, member)) {
+      const constraint = itemAt(constraints, index)
       if (blocks.of(constraint.left) === blocks.of(member)) continue
-      const amount = blocks.position(constraint.left) + gaps[index]! - blocks.position(member)
+      const amount = blocks.position(constraint.left) + itemAt(gaps, index) - blocks.position(member)
       if (amount > violation) {
         violation = amount
         worst = index
@@ -407,7 +412,7 @@ function solve(
       worst >= 0;
       worst = worstIncoming(blocks, variable, constraints, links.incoming, gaps)
     ) {
-      blocks.merge(constraints[worst]!.left, constraints[worst]!.right, gaps[worst]!)
+      blocks.merge(itemAt(constraints, worst).left, itemAt(constraints, worst).right, itemAt(gaps, worst))
     }
   }
   return items.map((_, index) => blocks.position(index))
@@ -428,19 +433,24 @@ function settle(
   const { incoming, outgoing } = links
   const latest = items.map(item => (movable(item) ? Number.POSITIVE_INFINITY : item.at))
   for (const variable of [...order].reverse()) {
-    if (!movable(items[variable]!)) continue
-    for (const index of outgoing[variable]!) {
-      latest[variable] = Math.min(latest[variable]!, latest[constraints[index]!.right]! - gaps[index]!)
+    if (!movable(itemAt(items, variable))) continue
+    for (const index of itemAt(outgoing, variable)) {
+      latest[variable] = Math.min(
+        itemAt(latest, variable),
+        itemAt(latest, itemAt(constraints, index).right) - itemAt(gaps, index),
+      )
     }
   }
   const positions = items.map(item => item.at)
   for (const variable of order) {
-    if (!movable(items[variable]!)) continue
+    if (!movable(itemAt(items, variable))) continue
     const pushed = Math.max(
-      solved[variable]!,
-      ...incoming[variable]!.map(index => positions[constraints[index]!.left]! + gaps[index]!),
+      itemAt(solved, variable),
+      ...itemAt(incoming, variable).map(
+        index => itemAt(positions, itemAt(constraints, index).left) + itemAt(gaps, index),
+      ),
     )
-    positions[variable] = Math.min(pushed, latest[variable]!)
+    positions[variable] = Math.min(pushed, itemAt(latest, variable))
   }
   return positions
 }
@@ -449,10 +459,10 @@ function place(routes: Point[][], items: readonly Item[], positions: readonly nu
   for (const [index, item] of items.entries()) {
     const run = item.run
     if (!run) continue
-    const points = routes[run.route]!
-    for (const point of [points[run.index]!, points[run.index + 1]!]) {
-      if (run.horizontal) point.y = positions[index]!
-      else point.x = positions[index]!
+    const points = itemAt(routes, run.route)
+    for (const point of [itemAt(points, run.index), itemAt(points, run.index + 1)]) {
+      if (run.horizontal) point.y = itemAt(positions, index)
+      else point.x = itemAt(positions, index)
     }
   }
 }
@@ -469,10 +479,10 @@ function unseparated(
   const missing: Constraint[] = []
   for (const [position, a] of runs.entries()) {
     for (const b of runs.slice(position + 1)) {
-      const [first, second] = [items[a]!, items[b]!]
+      const [first, second] = [itemAt(items, a), itemAt(items, b)]
       if (
-        first.run!.route === second.run!.route ||
-        Math.abs(positions[a]! - positions[b]!) >= ROUTE_SPACING - EPSILON ||
+        requireValue(first.run).route === requireValue(second.run).route ||
+        Math.abs(itemAt(positions, a) - itemAt(positions, b)) >= ROUTE_SPACING - EPSILON ||
         !near(first, second) ||
         linked.has(`${a}:${b}`) ||
         linked.has(`${b}:${a}`)

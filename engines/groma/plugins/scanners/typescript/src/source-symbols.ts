@@ -16,6 +16,7 @@ import {
   SyntaxKind,
   type VariableDeclarationList,
 } from 'typescript/ast'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 
 import { listedExportNames } from '../../typescript-outline.ts'
 
@@ -67,7 +68,7 @@ export function exportSymbols(file: string, source: SourceFile): ScanSymbol[] {
     if (isVariableStatement(statement)) return variableSymbols(file, statement.declarationList, exported)
     if (!statement.name || !exported(statement.name.text)) return []
     const name = statement.name.text
-    const kind = declarationKinds[statement.kind]!
+    const kind = requireValue(declarationKinds[statement.kind])
     return [{ id: `${file}#${name}`, name, kind }]
   })
 }

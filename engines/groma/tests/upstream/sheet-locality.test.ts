@@ -2,6 +2,7 @@ import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import type { ArchitectureGraph } from '../../src/features/model/types.ts'
 import { placeWorld } from '../../src/features/visualization/layout/place.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box, uses } from '../../tests/support/helpers.ts'
 
 const unit = { x: 0, y: 0, width: 1, height: 1 }
@@ -31,8 +32,8 @@ test.concurrent('separate helpers serving one local region remain beside that re
   const world = localWorld()
   const original = structuredClone(world)
   const placement = placeWorld(world)
-  const region = placement.zones.find(zone => zone.name === 'b')!.rect
-  const helperRects = helpers.map(id => placement.slabs.find(slab => slab.id === id)!.rect)
+  const region = requireValue(placement.zones.find(zone => zone.name === 'b')).rect
+  const helperRects = helpers.map(id => requireValue(placement.slabs.find(slab => slab.id === id)).rect)
   for (const rect of helperRects) {
     const distance = Math.hypot(
       Math.max(0, region.gx - rect.gx - rect.w, rect.gx - region.gx - region.w),

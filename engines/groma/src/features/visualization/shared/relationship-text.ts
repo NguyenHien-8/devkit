@@ -1,3 +1,4 @@
+import { requireValue } from '../../../shared/require-value.ts'
 import type { AnnotatedRelationship } from '../../model/types.ts'
 
 /** One ordered pair of endpoints at the selection's depth, with every relationship it summarizes. */
@@ -79,5 +80,5 @@ export function promotedPeer(
   const other = outgoing ? ancestorIds(relationship.target, parentOf) : sourceChain
   const depthFromRoot = own.length - 1 - own.indexOf(selectedId)
   const peerIndex = Math.max(0, other.length - 1 - depthFromRoot)
-  return { outgoing, peerId: other[peerIndex]! }
+  return { outgoing, peerId: requireValue(other[peerIndex]) }
 }

@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import { knownTags } from '../../../model/tags.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
 import { kindLabel } from '../../shared/atoms/kind.ts'
@@ -12,7 +13,7 @@ export const selectionDetailsCss = `
 
 /** What the selected elements are called together: their kind when they share one. */
 function nounOf(kinds: readonly string[]): string {
-  return new Set(kinds).size === 1 ? `${kinds[0]!.toLowerCase()}s` : 'elements'
+  return new Set(kinds).size === 1 ? `${itemAt(kinds, 0).toLowerCase()}s` : 'elements'
 }
 
 /**
@@ -32,11 +33,11 @@ export function paintSelection(
   const key = ids.join(' ')
   // An open write view stays across repaints while the pane may write. On another revision it gives way to reading.
   if (writes !== undefined && isWriteViewOpen(host, key)) return true
-  host.querySelector('.meta')!.textContent = 'Selection'
-  host.querySelector('h1')!.textContent =
+  requireValue(host.querySelector('.meta')).textContent = 'Selection'
+  requireValue(host.querySelector('h1')).textContent =
     `${members.length} ${nounOf(members.map(member => kindLabel(member.kind, member.external)))}`
-  host.querySelector('.tabs')!.replaceChildren()
-  const body = host.querySelector('.body')!
+  requireValue(host.querySelector('.tabs')).replaceChildren()
+  const body = requireValue(host.querySelector('.body'))
   const groupOf = new Map(world.groups.map(group => [group.id, group]))
   body.replaceChildren(
     elementLinks(

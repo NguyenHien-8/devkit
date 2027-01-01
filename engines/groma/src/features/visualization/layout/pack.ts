@@ -1,3 +1,4 @@
+import { requireValue } from '../../../shared/require-value.ts'
 import { FOLD_ASPECT, GAP } from './forces.ts'
 import { centre, EMPTY, PAD, unionRects } from './grid.ts'
 import { PackingPaths } from './pack-paths.ts'
@@ -147,10 +148,10 @@ function spotCost(
 function chooseSpot(item: Partnered, state: PackingState): { gx: number; gy: number } {
   const partners: Partner[] = [...item.partners]
     .filter(([key]) => state.rects.has(key))
-    .map(([key, links]) => ({ rect: state.rects.get(key)!, links }))
+    .map(([key, links]) => ({ rect: requireValue(state.rects.get(key)), links }))
   let best = eastOfAll(state.rects)
   if (partners.length === 0) return best
-  const all = unionRects([...state.rects.values()])!
+  const all = requireValue(unionRects([...state.rects.values()]))
   let bestCost = Number.POSITIVE_INFINITY
   const seen = new Map<number, Set<number>>()
   for (const spot of spots(item, partners, all, [...state.rects.values()])) {
@@ -160,7 +161,7 @@ function chooseSpot(item: Partnered, state: PackingState): { gx: number; gy: num
     row.add(rect.gy)
     seen.set(rect.gx, row)
     if (!state.paths.apart(rect)) continue
-    const growth = longer(unionRects([all, rect])!) - longer(all)
+    const growth = longer(requireValue(unionRects([all, rect]))) - longer(all)
     const cost = spotCost(rect, partners, state.paths, growth, bestCost)
     if (cost < bestCost) {
       best = { gx: rect.gx, gy: rect.gy }
@@ -185,7 +186,7 @@ function placeLoose(loose: readonly Partnered[], rects: Map<string, CellRect>): 
   const block = shelf(loose)
   const start = eastOfAll(rects)
   for (const item of loose) {
-    const { gx, gy } = block.at.get(item.key)!
+    const { gx, gy } = requireValue(block.at.get(item.key))
     rects.set(item.key, { gx: start.gx + gx - PAD, gy: start.gy + gy - PAD, w: item.w, d: item.d })
   }
 }
@@ -206,13 +207,13 @@ export function grow(items: readonly Partnered[]): Shelf {
   const weights = new Map(items.map(item => [item.key, weightOf(item)]))
   const connected = items
     .filter(item => !item.entry && item.partners.size > 0)
-    .sort((a, b) => weights.get(b.key)! - weights.get(a.key)!)
+    .sort((a, b) => requireValue(weights.get(b.key)) - requireValue(weights.get(a.key)))
   const loose = items.filter(item => !item.entry && item.partners.size === 0)
   if (entries.length + connected.length === 0) return shelf(items)
   const column = shelf(entries, 1)
   const west = column.d > FOLD_ASPECT * column.w ? shelf(entries) : column
   const rects = new Map<string, CellRect>(
-    entries.map(item => [item.key, { ...west.at.get(item.key)!, w: item.w, d: item.d }]),
+    entries.map(item => [item.key, { ...requireValue(west.at.get(item.key)), w: item.w, d: item.d }]),
   )
   // Keep entries on the west boundary; other candidates slide east to it before scoring.
   const state = {
@@ -227,7 +228,7 @@ export function grow(items: readonly Partnered[]): Shelf {
 
 /** The shelf holding `rects`, moved so their union starts PAD cells inside the parent's edge. */
 export function shelfAround(rects: ReadonlyMap<string, CellRect>): Shelf {
-  const all = unionRects([...rects.values()])!
+  const all = requireValue(unionRects([...rects.values()]))
   const at = new Map([...rects].map(([key, rect]) => [key, { gx: rect.gx - all.gx + PAD, gy: rect.gy - all.gy + PAD }]))
   return { w: all.w + 2 * PAD, d: all.d + 2 * PAD, at }
 }

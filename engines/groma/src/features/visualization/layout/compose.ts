@@ -1,3 +1,4 @@
+import { requireValue } from '../../../shared/require-value.ts'
 import { PEOPLE_ISLAND } from '../../model/shared-islands.ts'
 import type { AnnotatedRelationship } from '../../model/types.ts'
 import { clamp, MARGIN, translate, unionRects } from './grid.ts'
@@ -53,7 +54,7 @@ function moveIsland(
   dy: number,
   membership: ReturnType<typeof islandMembership>,
 ): void {
-  const island = placement.islands.find(candidate => candidate.key === islandKey)!
+  const island = requireValue(placement.islands.find(candidate => candidate.key === islandKey))
   island.rect = translate(island.rect, dx, dy)
   for (const slab of placement.slabs) if (slab.island === islandKey) slab.rect = translate(slab.rect, dx, dy)
   for (const building of placement.buildings) {
@@ -90,8 +91,10 @@ function connections(
     const key = `${source}\0${target}`
     const connection = grouped.get(key) ?? { source, target, weight: 0, alignmentY: 0 }
     connection.weight += 1
-    const sourceOffset = centre(rects.get(relationship.source)!).y - centre(rects.get(source)!).y
-    const targetOffset = centre(rects.get(relationship.target)!).y - centre(rects.get(target)!).y
+    const sourceOffset =
+      centre(requireValue(rects.get(relationship.source))).y - centre(requireValue(rects.get(source))).y
+    const targetOffset =
+      centre(requireValue(rects.get(relationship.target))).y - centre(requireValue(rects.get(target))).y
     connection.alignmentY += targetOffset - sourceOffset
     grouped.set(key, connection)
   }
@@ -154,8 +157,8 @@ export function containerFlow(
       }),
     ),
   ].sort((a, b) => {
-    const left = units.find(unit => unit.representationId === a)!
-    const right = units.find(unit => unit.representationId === b)!
+    const left = requireValue(units.find(unit => unit.representationId === a))
+    const right = requireValue(units.find(unit => unit.representationId === b))
     return left.rect.gy - right.rect.gy || compareNames(a, b)
   })
   if (entries.length === 0) return null
@@ -180,8 +183,8 @@ export function containerFlow(
   const mediators = [...mediatorIds].sort(
     (a, b) =>
       mediatorScore(b, mediatorIds, flow) - mediatorScore(a, mediatorIds, flow) ||
-      units.find(unit => unit.representationId === a)!.rect.gy -
-        units.find(unit => unit.representationId === b)!.rect.gy ||
+      requireValue(units.find(unit => unit.representationId === a)).rect.gy -
+        requireValue(units.find(unit => unit.representationId === b)).rect.gy ||
       compareNames(a, b),
   )
   return {
@@ -220,7 +223,7 @@ function applyPositions(
   positions: ReadonlyMap<string, CellRect>,
 ): void {
   for (const [id, target] of positions) {
-    const slab = units.get(id)!
+    const slab = requireValue(units.get(id))
     const dx = target.gx - slab.rect.gx
     const dy = target.gy - slab.rect.gy
     slab.rect = target
@@ -240,7 +243,7 @@ function composeSystem(
 ): number {
   const flow = containerFlow(placement, systemIsland, relationships)
   if (!flow || flow.mediators.length === 0) return 0
-  const island = placement.islands.find(candidate => candidate.key === systemIsland)!
+  const island = requireValue(placement.islands.find(candidate => candidate.key === systemIsland))
   const originalWidth = island.rect.w
   const units = new Map(
     placement.slabs.filter(slab => slab.island === systemIsland).map(slab => [slab.representationId, slab]),
@@ -255,9 +258,9 @@ function composeSystem(
   const unitGap = Math.max(UNIT_GAP, 2 * reach)
   const minimumColumnGap = Math.max(MIN_COLUMN_GAP, 2 * reach)
   const positions = new Map([...units].map(([id, unit]) => [id, { ...unit.rect }]))
-  const entries = flow.entries.map(id => units.get(id)!)
-  const mediators = flow.mediators.map(id => units.get(id)!)
-  const core = units.get(flow.core)!
+  const entries = flow.entries.map(id => requireValue(units.get(id)))
+  const mediators = flow.mediators.map(id => requireValue(units.get(id)))
+  const core = requireValue(units.get(flow.core))
   const innerTop = island.rect.gy + inset
   const innerBottom = island.rect.gy + island.rect.d - inset - nameBand('island')
   const entryRight = Math.max(...entries.map(unit => unit.rect.gx + unit.rect.w))
@@ -303,7 +306,7 @@ function composeSystem(
     ),
   })
 
-  const occupied = unionRects([...positions.values()])!
+  const occupied = requireValue(unionRects([...positions.values()]))
   const dx = island.rect.gx + inset - occupied.gx
   const dy = island.rect.gy + inset - occupied.gy
   for (const [id, rect] of positions) positions.set(id, translate(rect, dx, dy))

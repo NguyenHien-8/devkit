@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { MARGIN, shadeOf, translate, unionRects } from '../grid.ts'
 import type { Building, CellRect, Island, Placement, Slab, Zone } from '../types.ts'
 
@@ -36,7 +37,7 @@ export function boxesOf(placement: Placement): Boxes {
   const boxes: Boxes = new Map()
   const add = (key: string, drawn: Drawn, holder?: string): void => {
     const box: Box = { ...drawn, key, contents: [] }
-    if (holder !== undefined) stand(box, boxes.get(holder)!)
+    if (holder !== undefined) stand(box, requireValue(boxes.get(holder)))
     boxes.set(key, box)
   }
   add(SHEET, { kind: 'sheet', item: { rect: placement.sheet } })

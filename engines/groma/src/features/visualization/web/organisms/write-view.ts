@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { type TagsField, tagsField } from '../../../authoring/web/tags/tags-field.ts'
 import { approvalBar } from '../atoms/write-form.ts'
 import { animateContent } from '../chrome/motion.ts'
@@ -217,7 +218,7 @@ export function paintWriteEntries(
   const row = entryRow(host, key, entries, read, () => true)
   row.classList.add('of-pane')
   // First in the body, so the keyboard reaches the entries before what the pane reads.
-  host.querySelector('.body')!.prepend(row)
+  requireValue(host.querySelector('.body')).prepend(row)
 }
 
 function errorLine(): HTMLElement {
@@ -317,8 +318,8 @@ function openWriteView(
     if (outcome === 'stored') close(created)
   })
 
-  host.querySelector('.tabs')!.replaceChildren()
-  host.querySelector('.body')!.replaceChildren(view)
+  requireValue(host.querySelector('.tabs')).replaceChildren()
+  requireValue(host.querySelector('.body')).replaceChildren(view)
   // The first field takes the focus. A write without fields puts it on the approving button, so Enter approves.
   const firstInput = view.querySelector<HTMLElement>(
     '.write-form :is(input:not([type="hidden"]):not([type="file"]):not(.md-popover-input), textarea, select)',

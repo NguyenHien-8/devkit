@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../../shared/require-value.ts'
 import { CONTAINER_FONT, GROUP_FONT, ISLAND_FONT, labelBand } from '../../../layout/measure.ts'
 import type { Building, CellRect, Route, RoutePoint, SheetScene } from '../../../layout/types.ts'
 
@@ -94,10 +95,10 @@ function blendBuilding(from: Building, to: Building, amount: number): Building {
     floors: sameFloors
       ? to.floors.map((floor, index) => ({
           ...floor,
-          heightUnits: mix(from.floors[index]!.heightUnits, floor.heightUnits, amount),
+          heightUnits: mix(itemAt(from.floors, index).heightUnits, floor.heightUnits, amount),
           footprint: {
-            w: mix(from.floors[index]!.footprint.w, floor.footprint.w, amount),
-            d: mix(from.floors[index]!.footprint.d, floor.footprint.d, amount),
+            w: mix(itemAt(from.floors, index).footprint.w, floor.footprint.w, amount),
+            d: mix(itemAt(from.floors, index).footprint.d, floor.footprint.d, amount),
           },
         }))
       : amount < 0.5
@@ -111,11 +112,11 @@ function blendBuilding(from: Building, to: Building, amount: number): Building {
 function fractionsOf(points: readonly RoutePoint[]): number[] {
   const distances = [0]
   for (let index = 1; index < points.length; index++) {
-    const previous = points[index - 1]!
-    const point = points[index]!
-    distances.push(distances[index - 1]! + Math.hypot(point.gx - previous.gx, point.gy - previous.gy))
+    const previous = itemAt(points, index - 1)
+    const point = itemAt(points, index)
+    distances.push(itemAt(distances, index - 1) + Math.hypot(point.gx - previous.gx, point.gy - previous.gy))
   }
-  const length = distances.at(-1)!
+  const length = requireValue(distances.at(-1))
   return length === 0
     ? points.map((_, index) => index / Math.max(1, points.length - 1))
     : distances.map(distance => distance / length)
@@ -124,11 +125,11 @@ function fractionsOf(points: readonly RoutePoint[]): number[] {
 /** The point a fraction of the way along the path, on the segment it falls in. */
 function pointAt(points: readonly RoutePoint[], fractions: readonly number[], fraction: number): RoutePoint {
   let index = 1
-  while (index < fractions.length - 1 && fractions[index]! < fraction) index++
-  const start = points[index - 1]!
-  const end = points[index]!
-  const span = fractions[index]! - fractions[index - 1]!
-  const along = span === 0 ? 0 : (fraction - fractions[index - 1]!) / span
+  while (index < fractions.length - 1 && itemAt(fractions, index) < fraction) index++
+  const start = itemAt(points, index - 1)
+  const end = itemAt(points, index)
+  const span = itemAt(fractions, index) - itemAt(fractions, index - 1)
+  const along = span === 0 ? 0 : (fraction - itemAt(fractions, index - 1)) / span
   return { gx: mix(start.gx, end.gx, along), gy: mix(start.gy, end.gy, along) }
 }
 
@@ -146,7 +147,7 @@ function matchPoints(from: readonly RoutePoint[], to: readonly RoutePoint[]): [R
 /** The first part of a path, cut at a fraction of its length. */
 function drawnPath(points: readonly RoutePoint[], fraction: number): RoutePoint[] {
   const fractions = fractionsOf(points)
-  const kept = points.filter((_, index) => index === 0 || fractions[index]! < fraction)
+  const kept = points.filter((_, index) => index === 0 || itemAt(fractions, index) < fraction)
   return [...kept, pointAt(points, fractions, fraction)]
 }
 
@@ -155,8 +156,8 @@ function blendRoute(from: Route, to: Route, amount: number): Route {
   return {
     ...to,
     points: start.map((point, index) => ({
-      gx: mix(point.gx, end[index]!.gx, amount),
-      gy: mix(point.gy, end[index]!.gy, amount),
+      gx: mix(point.gx, itemAt(end, index).gx, amount),
+      gy: mix(point.gy, itemAt(end, index).gy, amount),
     })),
   }
 }

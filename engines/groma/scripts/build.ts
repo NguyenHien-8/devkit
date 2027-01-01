@@ -38,7 +38,9 @@ async function prepareRendererAsset(root: string): Promise<string> {
   })
   const directory = path.join(root, renderer.asset)
   await mkdir(directory, { recursive: true })
-  await writeFile(path.join(directory, 'index.js'), await build.outputs[0]!.text())
+  const [output] = build.outputs
+  if (!output) throw new AggregateError(build.logs, 'Failed to build the architecture renderer')
+  await writeFile(path.join(directory, 'index.js'), await output.text())
   return directory
 }
 

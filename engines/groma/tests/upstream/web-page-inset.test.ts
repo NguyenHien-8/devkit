@@ -1,10 +1,10 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-
 import { bundledThemes } from '../../src/features/settings/themes/bundled.ts'
 import { renderPage } from '../../src/features/visualization/web/page.ts'
 import type { WebBootPayload } from '../../src/features/visualization/web/payload.ts'
 import { readView, writeView } from '../../src/features/visualization/web/url.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const payload = {
   project: { title: 'Shop' },
@@ -18,7 +18,7 @@ const payload = {
 } as unknown as WebBootPayload
 
 const body = (url?: string) =>
-  renderPage(payload, url === undefined ? undefined : new URL(url)).match(/<body[^>]*>/)![0]
+  requireValue(renderPage(payload, url === undefined ? undefined : new URL(url)).match(/<body[^>]*>/))[0]
 
 test.concurrent('an embedding page keeps its inset when a synchronized view is reloaded', () => {
   const url = new URL('http://localhost:4747/?inset=32')

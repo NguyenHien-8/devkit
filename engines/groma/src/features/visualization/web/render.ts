@@ -1,3 +1,4 @@
+import { requireValue } from '../../../shared/require-value.ts'
 import { createAuthoring } from '../../authoring/web/authoring.ts'
 import { createAppearancePreview } from '../../authoring/web/editing/appearance-preview.ts'
 import { bindTagFocus } from '../../authoring/web/tags/tag-focus.ts'
@@ -84,7 +85,10 @@ const embedded = isDevKitMap(window)
 if (embedded) document.body.dataset.embed = 'devkit'
 const reload = readDevKitReload(window)
 const initialUrl = reload?.url ?? location
-const boot = openWebBoot(JSON.parse(document.getElementById('world')!.textContent) as WebBootPayload, initialUrl)
+const boot = openWebBoot(
+  JSON.parse(requireValue(document.getElementById('world')).textContent) as WebBootPayload,
+  initialUrl,
+)
 const data = createWebDataSource(boot)
 let { world, work, sheet, pins: currentPins } = boot
 let project = boot.project ?? undefined
@@ -130,7 +134,7 @@ const changes = createComparisonControl(document.body, select, () => {
 changes.update(world, boot.comparison, boot.revision?.id, undefined)
 const mapMotion = createMapMotion(sheet)
 mapMotion.choose(opened.mapView, 0, false)
-const filterC4 = bindC4Filter(document.getElementById('c4-filter')!, opened.hiddenFilters, () => {
+const filterC4 = bindC4Filter(requireValue(document.getElementById('c4-filter')), opened.hiddenFilters, () => {
   repaintScene(false)
   rememberMapControls()
 })
@@ -138,7 +142,7 @@ const debug = createMapDebugPanel(document.body, () => ({ ...mapMeta, world, she
 /** A person's gesture changes it only after mayLeaveWriteView(detailsHost) agrees. */
 let selection = opened.selection
 const appearance = createAppearancePreview(
-  document.getElementById('details')!,
+  requireValue(document.getElementById('details')),
   () => selectedArchitecture(selection),
   () => repaintScene(false),
 )
@@ -170,7 +174,7 @@ const editProject = bindProjectPencil(map, data.edit, () =>
   revisionControl.live && !drawing?.isOpen ? project : undefined,
 )
 const emptyState = createEmptyState(hosts.emptyHost, data.storeDrawing && (() => draw()))
-if (data.add !== undefined) createAddControl(document.getElementById('add')!, data.add)
+if (data.add !== undefined) createAddControl(requireValue(document.getElementById('add')), data.add)
 const shell = createWebShell(document.body, hierarchyContent, hierarchyToggle, detailsHost, map.svg)
 const tip = createTip(host)
 const pins = createPins(
@@ -190,7 +194,7 @@ const island = createWorkIsland(
   tip,
 )
 const hierarchy = createHierarchy(treeHost, select)
-const draftList = bindDraftList(document.getElementById('draft-control')!, { open: openDraft, draw })
+const draftList = bindDraftList(requireValue(document.getElementById('draft-control')), { open: openDraft, draw })
 /** Tags in focus decide what stays clear on the map, and without them the open draft. While a person draws everything does. */
 function paintFocus(tags: MapFocus | undefined): void {
   const focus = drawing?.isOpen ? undefined : (tags ?? draftFocus(selection, world))
@@ -675,7 +679,7 @@ function repaintScene(fit: boolean): void {
 }
 
 const mapAnimator = createMapAnimator(mapMotion, repaintScene)
-const paintMapView = bindMapView(document.getElementById('map-view')!, view => {
+const paintMapView = bindMapView(requireValue(document.getElementById('map-view')), view => {
   mapAnimator.choose(view)
   rememberMapControls()
 })

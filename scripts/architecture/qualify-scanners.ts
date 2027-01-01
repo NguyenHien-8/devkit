@@ -28,6 +28,7 @@ export function affected(files: string[] | undefined, platform = `${process.plat
 		}
 		if (
 			file === "engines/groma/package.json" ||
+			file === "engines/groma/src/shared/require-value.ts" ||
 			file === "scripts/ci/test-suites.ts" ||
 			file.startsWith("engines/groma/src/features/settings/plugins/")
 		)

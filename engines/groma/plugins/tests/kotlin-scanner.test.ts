@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import type { CodeSymbol, HttpEndpointSegment, ScannerPlugin, ScanObservation } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/kotlin/build.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/kotlin-source')
 const spring = path.resolve(import.meta.dir, '../../test/fixtures/kotlin-spring')
@@ -29,7 +30,9 @@ async function verifyEvidence(observation: ScanObservation): Promise<void> {
   )
   const text = await readFile(path.join(fixture, orders), 'utf8')
   // Companion functions take the enclosing type; a bodiless interface method and a primary constructor do no work.
-  const positions = Object.fromEntries(observation.operations!.map(operation => [operation.name, operation.position]))
+  const positions = Object.fromEntries(
+    requireValue(observation.operations).map(operation => [operation.name, operation.position]),
+  )
   expect(positions).toEqual({
     'Orders.constructor': text.indexOf('constructor()'),
     'Orders.place': text.indexOf('fun place'),
@@ -44,31 +47,39 @@ async function verifyEvidence(observation: ScanObservation): Promise<void> {
     transform: text.indexOf('val transform'),
     'quoted name': text.indexOf('fun `quoted name`'),
   })
-  const place = observation.operations!.find(operation => operation.name === 'Orders.place')!
+  const place = requireValue(requireValue(observation.operations).find(operation => operation.name === 'Orders.place'))
   // Both calls of the chain start at its receiver.
   expect(
-    observation
-      .invocations!.filter(call => call.source === place.id)
+    requireValue(observation.invocations)
+      .filter(call => call.source === place.id)
       .map(call => [call.member, call.position, call.line])
       .sort(),
   ).toEqual([
     ['load', text.indexOf('store.load(id)'), 6],
     ['trim', text.indexOf('store.load(id)'), 6],
   ])
-  const create = observation.operations!.find(operation => operation.name === 'Orders.create')!
-  expect(observation.invocations!.find(call => call.source === create.id)).toMatchObject({
+  const create = requireValue(
+    requireValue(observation.operations).find(operation => operation.name === 'Orders.create'),
+  )
+  expect(requireValue(observation.invocations).find(call => call.source === create.id)).toMatchObject({
     member: 'Orders',
     position: text.indexOf('Orders()'),
     line: 11,
   })
   // A call in a parameter default runs with the function, as it does with a constructor.
-  const hidden = observation.operations!.find(operation => operation.name === 'hidden')!
-  expect(observation.invocations!.filter(call => call.source === hidden.id).map(call => call.member)).toEqual(['store'])
-  expect(observation.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
+  const hidden = requireValue(requireValue(observation.operations).find(operation => operation.name === 'hidden'))
+  expect(
+    requireValue(observation.invocations)
+      .filter(call => call.source === hidden.id)
+      .map(call => call.member),
+  ).toEqual(['store'])
+  expect(requireValue(observation.invocations).every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
 }
 
 async function verifyOutline(scanner: ScannerPlugin): Promise<void> {
-  const files = await scanner.readCodeStructure!(fixture, [{ file: orders, symbols: ['Orders', 'place', 'shout'] }])
+  const files = await requireValue(scanner.readCodeStructure).call(scanner, fixture, [
+    { file: orders, symbols: ['Orders', 'place', 'shout'] },
+  ])
   expect(
     files[0].declarations.map(declaration => [
       declaration.kind,
@@ -104,12 +115,12 @@ async function verifyOutline(scanner: ScannerPlugin): Promise<void> {
 }
 
 async function verifyOperationScopes(scanner: ScannerPlugin): Promise<void> {
-  const observation = (await scanner.scan(fixture, {}, ['scopes/Calls.kt']))!
+  const observation = requireValue(await scanner.scan(fixture, {}, ['scopes/Calls.kt']))
   const calls = Object.fromEntries(
-    observation.operations!.map(operation => [
+    requireValue(observation.operations).map(operation => [
       operation.name,
-      observation
-        .invocations!.filter(call => call.source === operation.id)
+      requireValue(observation.invocations)
+        .filter(call => call.source === operation.id)
         .map(call => call.member)
         .sort(),
     ]),
@@ -122,10 +133,13 @@ async function verifyOperationScopes(scanner: ScannerPlugin): Promise<void> {
 }
 
 async function verifyVisibility(scanner: ScannerPlugin): Promise<void> {
-  const files = await scanner.readCodeStructure!(fixture, [{ file: 'scopes/Visibility.kt', symbols: [] }], {}, [
-    'scopes/Visibility.kt',
-    'scopes/Base.kt',
-  ])
+  const files = await requireValue(scanner.readCodeStructure).call(
+    scanner,
+    fixture,
+    [{ file: 'scopes/Visibility.kt', symbols: [] }],
+    {},
+    ['scopes/Visibility.kt', 'scopes/Base.kt'],
+  )
   expect(files.map(file => file.file)).toEqual(['scopes/Visibility.kt'])
   const members = Object.fromEntries(
     files[0].declarations
@@ -149,8 +163,8 @@ async function verifyVisibility(scanner: ScannerPlugin): Promise<void> {
   ])
   expect(members.Ambiguous).toEqual([])
   expect(members.InheritedOverload).toEqual([])
-  const observation = (await scanner.scan(fixture, {}, ['scopes/Visibility.kt']))!
-  expect(observation.operations!.some(operation => operation.name === 'Unknown.unseen')).toBeTrue()
+  const observation = requireValue(await scanner.scan(fixture, {}, ['scopes/Visibility.kt']))
+  expect(requireValue(observation.operations).some(operation => operation.name === 'Unknown.unseen')).toBeTrue()
   expect(observation.files[0].symbols.some(item => item.name === 'Unknown')).toBeTrue()
 }
 
@@ -158,32 +172,35 @@ async function verifyEntriesAndEndpoints(scanner: ScannerPlugin): Promise<void> 
   const application = 'src/main/kotlin/shop/Application.kt'
   const controller = 'src/main/kotlin/shop/OrderController.kt'
   const invoices = ['src/main/kotlin/shop/InvoiceApi.kt', 'src/main/kotlin/shop/InvoiceController.kt']
-  const observation = (await scanner.scan(spring, {}, [
-    'pom.xml',
-    application,
-    controller,
-    ...invoices,
-    'worker/build.gradle.kts',
-    'worker/src/main/kotlin/jobs/Job.kt',
-  ]))!
+  const observation = requireValue(
+    await scanner.scan(spring, {}, [
+      'pom.xml',
+      application,
+      controller,
+      ...invoices,
+      'worker/build.gradle.kts',
+      'worker/src/main/kotlin/jobs/Job.kt',
+    ]),
+  )
   // The nested Gradle unit keeps its own file and declares no entry: its only main is private, which the JVM cannot start.
   expect(observation.entryPoints).toEqual([
     { file: application, declaration: application, name: 'Application', files: [application, ...invoices, controller] },
   ])
   expect(observation.diagnostics).toEqual([])
   // Without its build declaration nothing bounds the main's unit, and the scan says why no entry is reported.
-  const unbounded = (await scanner.scan(spring, {}, [application]))!
+  const unbounded = requireValue(await scanner.scan(spring, {}, [application]))
   expect(unbounded.entryPoints).toEqual([])
   expect(unbounded.diagnostics).toMatchObject([{ code: 'kotlin-main-without-build-declaration', file: application }])
   const segment = (part: HttpEndpointSegment) =>
     part.kind === 'literal'
       ? part.value
       : `${part.kind === 'catch-all' ? '*' : ':'}${part.name}${part.optional ? '?' : ''}${part.constrained ? '!' : ''}`
-  const handler = (id: string) => observation.operations!.find(operation => operation.id === id)!.name
+  const handler = (id: string) =>
+    requireValue(requireValue(observation.operations).find(operation => operation.id === id)).name
   // An unmapped function and a client interface report nothing. A computed route, a route held in a constant and an
   // unreadable method are blockers: the readable prefix, then a constrained optional catch-all.
   expect(
-    observation.httpEndpoints!.map(
+    requireValue(observation.httpEndpoints).map(
       endpoint => `${endpoint.method} ${handler(endpoint.operation)} /${endpoint.path.map(segment).join('/')}`,
     ),
   ).toEqual([
@@ -211,8 +228,8 @@ test.concurrent('packaged Kotlin scanner reads selected source, bounded calls an
       await cp(process.env.GROMA_TEST_KOTLIN_PACKAGE, artifact, { recursive: true })
     else await buildPackage(artifact)
     const scanner = (await import(pathToFileURL(path.join(artifact, 'src/index.js')).href)).default as ScannerPlugin
-    await scanner.checkReadiness!(fixture, {}, [orders])
-    const first = (await scanner.scan(fixture, {}, [orders]))!
+    await requireValue(scanner.checkReadiness).call(scanner, fixture, {}, [orders])
+    const first = requireValue(await scanner.scan(fixture, {}, [orders]))
     await verifyEvidence(first)
     expect(await scanner.scan(fixture, {}, [orders])).toEqual(first)
     await expect(scanner.scan(fixture, {}, [orders, broken])).rejects.toThrow('Broken.kt')
@@ -231,7 +248,7 @@ test.concurrent('packaged Kotlin scanner reads selected source, bounded calls an
     await rm(path.join(project, 'Latin.kt'))
     // Generated code chains thousands of terms; the walk over them must not exhaust the worker's stack.
     await writeFile(path.join(project, 'Deep.kt'), `fun deep() = ${Array(6000).fill('f()').join(' + ')}\n`)
-    expect((await scanner.scan(project, {}, ['Deep.kt']))!.invocations).toHaveLength(6000)
+    expect(requireValue(await scanner.scan(project, {}, ['Deep.kt'])).invocations).toHaveLength(6000)
     await rm(path.join(project, 'Deep.kt'))
     // Gradle writes output to `build/`, yet a package may carry the same name. Test source sets have variants.
     const tool = 'src/main/kotlin/shop/build/Tool.kt'
@@ -249,12 +266,14 @@ test.concurrent('packaged Kotlin scanner reads selected source, bounded calls an
     const manifest = JSON.parse(await readFile(path.join(artifact, 'package.json'), 'utf8'))
     const selected = await scannerFiles(project, manifest.groma.scanner, false)
     expect(selected).toEqual(['Ship.kt', 'scopes/Base.kt', 'scopes/Calls.kt', 'scopes/Visibility.kt', orders, tool])
-    expect(await scanner.listSourceFiles!(project, {}, [...selected, 'build.gradle.kts'])).toEqual(selected)
-    const observation = (await scanner.scan(project, {}, selected))!
-    expect(observation.operations!.find(operation => operation.name === 'ship')!.position).toBe(
-      windows.indexOf('fun ship'),
-    )
-    expect(observation.invocations!.find(call => call.member === 'pack')).toMatchObject({
+    expect(
+      await requireValue(scanner.listSourceFiles).call(scanner, project, {}, [...selected, 'build.gradle.kts']),
+    ).toEqual(selected)
+    const observation = requireValue(await scanner.scan(project, {}, selected))
+    expect(
+      requireValue(requireValue(observation.operations).find(operation => operation.name === 'ship')).position,
+    ).toBe(windows.indexOf('fun ship'))
+    expect(requireValue(observation.invocations).find(call => call.member === 'pack')).toMatchObject({
       position: windows.indexOf('pack()'),
       line: 3,
     })

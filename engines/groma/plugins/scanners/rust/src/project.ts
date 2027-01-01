@@ -4,6 +4,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import type { ScannerSettings } from '@groma/scanner'
 import { toPosixRelative as repositoryPath } from '../../../../src/shared/repository-path.ts'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { isUnder } from '../../projects.ts'
 import { optionalPositiveInteger } from '../../worker-process.ts'
 
@@ -150,12 +151,12 @@ function packageFeatures(packages: Package[], manifest: string, model: Manifest)
   while (changed) {
     changed = false
     for (const pkg of packages) {
-      for (const value of expandedFeatures(pkg.model, active.get(pkg.file)!)) {
+      for (const value of expandedFeatures(pkg.model, requireValue(active.get(pkg.file)))) {
         if (activateDependencyFeature(pkg, value, active, manifest, model)) changed = true
       }
     }
   }
-  return new Map(packages.map(pkg => [pkg.file, expandedFeatures(pkg.model, active.get(pkg.file)!)]))
+  return new Map(packages.map(pkg => [pkg.file, expandedFeatures(pkg.model, requireValue(active.get(pkg.file)))]))
 }
 
 function activateDependencyFeature(
@@ -186,7 +187,7 @@ type Package = { file: string; model: Manifest }
 function conventionalBins(directory: string, model: Manifest, files: Files): NonNullable<Manifest['bin']> {
   const prefix = directory === '' ? '' : `${directory}/`
   const bins = []
-  if (files.has(`${prefix}src/main.rs`)) bins.push({ name: model.package!.name, path: 'src/main.rs' })
+  if (files.has(`${prefix}src/main.rs`)) bins.push({ name: requireValue(model.package).name, path: 'src/main.rs' })
   for (const file of files) {
     const match = file.startsWith(prefix)
       ? /^src\/bin\/(?:([^/]+)\.rs|([^/]+)\/main\.rs)$/.exec(file.slice(prefix.length))
@@ -211,7 +212,11 @@ function targets(root: string, manifest: string, model: Manifest, enabled: Set<s
   const result: SourceTarget[] = []
   const library = path.resolve(directory, model.lib?.path ?? 'src/lib.rs')
   if (listed(library))
-    result.push({ file: library, name: model.lib?.name ?? model.package!.name.replaceAll('-', '_'), library: true })
+    result.push({
+      file: library,
+      name: model.lib?.name ?? requireValue(model.package).name.replaceAll('-', '_'),
+      library: true,
+    })
   const conventional = conventionalBins(repositoryPath(root, directory), model, files)
   for (const bin of binaryDeclarations(model, conventional)) {
     if (bin['required-features']?.some(feature => !enabled.has(feature))) continue
@@ -247,7 +252,7 @@ function sourceCrates(
   const owners: Package[] = []
   const executables: RustInput['executables'] = []
   for (const pkg of packages) {
-    const enabled = active.get(pkg.file)!
+    const enabled = requireValue(active.get(pkg.file))
     for (const target of targets(root, pkg.file, pkg.model, enabled, files)) {
       const declaredEdition = pkg.model.package?.edition
       const edition =

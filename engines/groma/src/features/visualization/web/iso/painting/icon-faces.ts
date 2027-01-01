@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../../shared/require-value.ts'
 import type { IconMark, IconPart, Prism, Spot } from '../../icons/parts.ts'
 import { ARC_STEP } from '../../icons/parts.ts'
 import type { ProjectionView } from '../projection/project.ts'
@@ -43,7 +44,7 @@ function wallTone(outward: IconPoint, view: ProjectionView): Tone {
 /** An outline without points that repeat their neighbour, so every edge has a length. */
 function distinct(outline: readonly Spot[]): Spot[] {
   return outline.filter(([a, b], index) => {
-    const [c, d] = outline[(index + outline.length - 1) % outline.length]!
+    const [c, d] = itemAt(outline, (index + outline.length - 1) % outline.length)
     return Math.hypot(a - c, b - d) > TOUCH
   })
 }
@@ -63,7 +64,7 @@ interface Wall {
 }
 
 function walls(outline: readonly Spot[], reader: IconPoint): Wall[] {
-  const next = (index: number): Spot => outline[(index + 1) % outline.length]!
+  const next = (index: number): Spot => itemAt(outline, (index + 1) % outline.length)
   // Twice the outline's area. Its sign is the way round the outline runs, which tells the outer side of an edge.
   const winding = Math.sign(outline.reduce((sum, [a, b], index) => sum + a * next(index)[1] - next(index)[0] * b, 0))
   const heading = outline.map(([a, b], index) => Math.atan2(next(index)[1] - b, next(index)[0] - a) / RAD)
@@ -71,8 +72,8 @@ function walls(outline: readonly Spot[], reader: IconPoint): Wall[] {
     const [c, d] = next(index)
     const length = Math.hypot(c - a, d - b)
     const outward: IconPoint = [(winding * (d - b)) / length, (-winding * (c - a)) / length, 0]
-    const before = heading[(index + outline.length - 1) % outline.length]!
-    return { outward, seen: dot(outward, reader) > SEEN, creased: turnBetween(heading[index]!, before) > CREASE }
+    const before = itemAt(heading, (index + outline.length - 1) % outline.length)
+    return { outward, seen: dot(outward, reader) > SEEN, creased: turnBetween(itemAt(heading, index), before) > CREASE }
   })
 }
 
@@ -80,15 +81,15 @@ function walls(outline: readonly Spot[], reader: IconPoint): Wall[] {
 function wallRuns(all: readonly Wall[]): number[][] {
   const count = all.length
   const startsRun = (index: number): boolean =>
-    all[index]!.seen && (!all[(index + count - 1) % count]!.seen || all[index]!.creased)
+    itemAt(all, index).seen && (!itemAt(all, (index + count - 1) % count).seen || itemAt(all, index).creased)
   const first = all.findIndex((_, index) => startsRun(index))
   if (first < 0) return []
   const runs: number[][] = []
   for (let step = 0; step < count; step++) {
     const index = (first + step) % count
-    if (!all[index]!.seen) continue
+    if (!itemAt(all, index).seen) continue
     if (startsRun(index)) runs.push([])
-    runs.at(-1)!.push(index)
+    requireValue(runs.at(-1)).push(index)
   }
   return runs
 }
@@ -107,10 +108,10 @@ export function prismFaces(prism: Prism, view: ProjectionView): IconFace[] {
     face.points.reduce((sum, point) => sum + dot(point, reader), 0) / face.points.length
   const seenWalls = wallRuns(all)
     .map((run): IconFace => {
-      const spots = [...run, (run.at(-1)! + 1) % outline.length].map(index => outline[index]!)
+      const spots = [...run, (requireValue(run.at(-1)) + 1) % outline.length].map(index => itemAt(outline, index))
       const facing = run.reduce<IconPoint>(
         (sum, index) => {
-          const [x, y] = all[index]!.outward
+          const [x, y] = itemAt(all, index).outward
           return [sum[0] + x, sum[1] + y, 0]
         },
         [0, 0, 0],
@@ -165,7 +166,7 @@ export function markPoints(part: Prism, mark: IconMark, view: ProjectionView): I
   const { max } = boundsOf(part)
   const pairs = Array.from(
     { length: mark.line.length / 2 },
-    (_, index) => [mark.line[2 * index]!, mark.line[2 * index + 1]!] as const,
+    (_, index) => [itemAt(mark.line, 2 * index), itemAt(mark.line, 2 * index + 1)] as const,
   )
   if (mark.on === 'top') return pairs.map(([x, y]) => [x, y, max[2]])
   if (mark.on === 'south') return reader[1] > SEEN ? pairs.map(([x, z]) => [x, max[1], z]) : undefined
@@ -203,7 +204,7 @@ export function backToFront(parts: readonly IconPart[], view: ProjectionView): I
       candidate => !waiting.some(other => other !== candidate && hides(candidate.bounds, other.bounds, reader)),
     )
     // Parts that hide each other in a circle (two, or three in a ring) cannot be ordered; draw the first of the list and go on.
-    drawn.push(waiting.splice(Math.max(next, 0), 1)[0]!.part)
+    drawn.push(itemAt(waiting.splice(Math.max(next, 0), 1), 0).part)
   }
   return drawn
 }

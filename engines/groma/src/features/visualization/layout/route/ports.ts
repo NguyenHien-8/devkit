@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import { EXTERNAL_ISLAND } from '../../../model/shared-islands.ts'
 import { ROOF_SHADOW } from '../grid.ts'
 import { compareNames, compareNumbered } from '../name-order.ts'
@@ -41,7 +42,7 @@ function sidesTowards(from: Endpoint, to: Endpoint): PortSide[] {
   const vertical: PortSide = dy >= 0 ? 'south' : 'north'
   const preferred = Math.abs(dx) >= Math.abs(dy) ? [horizontal, vertical] : [vertical, horizontal]
   const opposite: Record<PortSide, PortSide> = { north: 'south', east: 'west', south: 'north', west: 'east' }
-  return [...preferred, opposite[preferred[1]!], opposite[preferred[0]!]]
+  return [...preferred, opposite[itemAt(preferred, 1)], opposite[itemAt(preferred, 0)]]
 }
 
 function portAt(endpoint: Endpoint, side: PortSide, share: number): RoutePort {
@@ -71,7 +72,7 @@ export function portSpan(endpoint: Endpoint, side: PortSide): [number, number] {
   const [from, to] = PORT_SPAN.map(share => portAt(endpoint, side, share)).map(port =>
     side === 'north' || side === 'south' ? port.wall.x : port.wall.y,
   )
-  return [from!, to!]
+  return [requireValue(from), requireValue(to)]
 }
 
 interface PortObstacle {
@@ -172,7 +173,7 @@ function routeCandidates(
       const sides = sidesTowards(endpoint, other)
       const sideIndex = sides.findIndex(side => portClear(endpoint, other, buildings, side, 0.5))
       if (sideIndex < 0) throw new Error(`No clear port side for ${request.id} at ${endpoint.key}`)
-      candidates.push({ request, endpoint, other, role, sides, sideIndex, side: sides[sideIndex]! })
+      candidates.push({ request, endpoint, other, role, sides, sideIndex, side: itemAt(sides, sideIndex) })
     }
   }
   return candidates.sort(
@@ -201,15 +202,18 @@ function moveToQuieterSide(
   if (!selected) return
   candidate.side = selected.side
   candidate.sideIndex = selected.index
-  loads.set(side, loads.get(side)! - 1)
+  loads.set(side, requireValue(loads.get(side)) - 1)
   loads.set(selected.side, (loads.get(selected.side) ?? 0) + 1)
 }
 
 function balanceEndpointSides(group: EndpointCandidate[], buildings: PortObstacles): void {
   // Parallel connections share the facing wall and use separate positions along it.
-  if (group[0]!.endpoint.kind === 'building' && group.every(candidate => candidate.other.key === group[0]!.other.key))
+  if (
+    itemAt(group, 0).endpoint.kind === 'building' &&
+    group.every(candidate => candidate.other.key === itemAt(group, 0).other.key)
+  )
     return
-  const capacity = portCapacity(group[0]!)
+  const capacity = portCapacity(itemAt(group, 0))
   const bySide = Map.groupBy(group, candidate => candidate.side)
   const loads = new Map([...bySide].map(([side, sideGroup]) => [side, sideGroup.length]))
   for (const [side, sideGroup] of bySide) {
@@ -336,7 +340,7 @@ function endChoices(
   const wall = (side: PortSide): number => {
     const key = `${endpoint.key}\0${side}`
     if (!walls.has(key)) walls.set(key, walls.size)
-    return walls.get(key)!
+    return requireValue(walls.get(key))
   }
   const choice = (port: RoutePort, isPreferred: boolean): PortChoice => ({
     port,
@@ -369,11 +373,11 @@ export function portChoices(
   const buildings = new PortObstacles([...endpoints.values()].filter(endpoint => endpoint.kind === 'building'))
   const walls = new Map<string, number>()
   return requests.map((request, index) => {
-    const source = endpoints.get(request.source)!
-    const target = endpoints.get(request.target)!
+    const source = requireValue(endpoints.get(request.source))
+    const target = requireValue(endpoints.get(request.target))
     return {
-      source: endChoices(source, target, pairs[index]!.source, 'source', buildings, walls),
-      target: endChoices(target, source, pairs[index]!.target, 'target', buildings, walls),
+      source: endChoices(source, target, itemAt(pairs, index).source, 'source', buildings, walls),
+      target: endChoices(target, source, itemAt(pairs, index).target, 'target', buildings, walls),
     }
   })
 }

@@ -15,6 +15,7 @@ import {
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
 import { addPlugin, restorePlugin } from '../../src/features/settings/plugins/management.ts'
 import { readGromaConfig, writeGromaConfig } from '../../src/infrastructure/config.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-update-'))
@@ -280,7 +281,7 @@ test('CLI and Browser restore the same exact package atomically while readers se
     await expect(updateScanner(f.root, 'sample', `${f.name}@1.1.0`, options)).rejects.toThrow()
     expect(await readGromaConfig(f.root)).toEqual(f.config)
     expect(await resolveScannerPackage(source, options.cacheRoot)).toEqual(pkg)
-    await writeFile(pkg!.entry, 'corrupt')
+    await writeFile(requireValue(pkg).entry, 'corrupt')
     await expect(resolveScannerPackage(source, options.cacheRoot)).rejects.toThrow('integrity mismatch')
   } finally {
     gate.release()

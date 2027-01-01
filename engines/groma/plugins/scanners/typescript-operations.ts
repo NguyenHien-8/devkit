@@ -1,4 +1,5 @@
 import type { ScanOperation } from '@groma/scanner'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { is } from './typescript-kinds.ts'
 
 /*
@@ -417,11 +418,11 @@ function tokenize(k: Kinds, words: Vocabulary, operation: FunctionLike): string[
       tokens.push(node.operatorToken.getText())
       walk(node.right)
     } else if (is<Unary>(node, k.PrefixUnaryExpression)) {
-      tokens.push(words.unary.get(node.operator)!)
+      tokens.push(requireValue(words.unary.get(node.operator)))
       walk(node.operand)
     } else if (is<Unary>(node, k.PostfixUnaryExpression)) {
       walk(node.operand)
-      tokens.push(words.unary.get(node.operator)!)
+      tokens.push(requireValue(words.unary.get(node.operator)))
     } else if (is<Conditional>(node, k.ConditionalExpression)) {
       walk(node.condition)
       tokens.push('?')

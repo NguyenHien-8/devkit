@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import type { MapView } from '../iso/view-motion/presentation.ts'
 import { type MapFilter, readHiddenFilters } from './c4-filter.ts'
 
@@ -32,9 +33,10 @@ const views: { value: MapView; label: string; title: string; icon: string }[] = 
 /** Each explicit URL value wins; omitted controls retain the supplied saved or current choice. */
 export function readMapControls(params: URLSearchParams, defaults?: MapControls): MapControls {
   const requested = params.get('view')
+  const hidden = params.get('hide')
   return {
     mapView: views.find(view => view.value === requested)?.value ?? defaults?.mapView ?? 'iso',
-    hiddenFilters: params.has('hide') ? readHiddenFilters(params.get('hide')!) : new Set(defaults?.hiddenFilters),
+    hiddenFilters: hidden === null ? new Set(defaults?.hiddenFilters) : readHiddenFilters(hidden),
   }
 }
 
@@ -67,10 +69,10 @@ export function mapViewControl(): string {
 /** Clicks and arrow keys use the same presentation action as F2. */
 export function bindMapView(host: HTMLElement, choose: (view: MapView) => void): (view: MapView) => void {
   const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
-  const indicator = host.querySelector<HTMLElement>('.view-indicator')!
+  const indicator = requireValue(host.querySelector<HTMLElement>('.view-indicator'))
   let selectedView: MapView | undefined
   function placeIndicator() {
-    const tab = tabs.find(tab => tab.getAttribute('aria-selected') === 'true')!
+    const tab = requireValue(tabs.find(tab => tab.getAttribute('aria-selected') === 'true'))
     if (!tab.offsetWidth) return
     indicator.style.transform = `translateX(${tab.offsetLeft}px)`
     indicator.style.width = `${tab.offsetWidth}px`
@@ -88,8 +90,8 @@ export function bindMapView(host: HTMLElement, choose: (view: MapView) => void):
       if (next === undefined) return
       event.preventDefault()
       event.stopPropagation()
-      tabs[next]!.focus()
-      tabs[next]!.click()
+      itemAt(tabs, next).focus()
+      itemAt(tabs, next).click()
     })
   }
   return view => {

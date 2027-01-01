@@ -13,6 +13,7 @@ import {
   workRows,
 } from '../../src/features/work/tui/work/model.ts'
 import { openWorkTask } from '../../src/features/work/tui/work/navigation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { navigationWorld, SCREEN } from '../support/helpers.ts'
 
 function model() {
@@ -50,7 +51,7 @@ test.concurrent('status folding preserves map filters and keeps future work visi
     workRows(world, foldWorkStatus(world, folded, 'To Do', true)).filter(row => row.kind === 'task').length,
     1,
   )
-  const delayed = reconcileWorkFocus(world.work, initialWorkFocus(undefined, initialState(world, SCREEN)))!
+  const delayed = requireValue(reconcileWorkFocus(world.work, initialWorkFocus(undefined, initialState(world, SCREEN))))
   assert.deepEqual(delayed.shown, ['To Do', 'In Progress'])
 })
 
@@ -95,14 +96,14 @@ test.concurrent('a long record reads every row before and after links and return
     comments: [],
   }
   const record = openWorkTask(world, initialState(world, SCREEN), item.id)
-  let state: ViewerState = { ...record, taskRecord: { ...record.taskRecord!, details } }
+  let state: ViewerState = { ...record, taskRecord: { ...requireValue(record.taskRecord), details } }
   const content = taskRecordView(viewerTheme(), item, details, READING_CONTENT_WIDTH, undefined)
   const lines = content.lines
   const opened = new Set<string>()
   for (let index = 1; index < lines.length; index++) {
     state = reduceViewer(world, state, 'down')
-    assert.equal(state.taskRecord!.row, index)
-    const pane = taskRecordView(viewerTheme(), item, details, READING_CONTENT_WIDTH, state.taskRecord!.row)
+    assert.equal(requireValue(state.taskRecord).row, index)
+    const pane = taskRecordView(viewerTheme(), item, details, READING_CONTENT_WIDTH, requireValue(state.taskRecord).row)
     const top = detailsScrollOffset(pane, 0, 28)
     assert.ok(index >= top && index < top + 28)
     const link = content.links[index]
@@ -111,13 +112,13 @@ test.concurrent('a long record reads every row before and after links and return
       assert.equal(diff.diffView?.file, link.file)
       opened.add(diff.diffView.file)
       const restored = reduceViewer(world, diff, 'dismiss')
-      assert.equal(restored.taskRecord!.row, index)
+      assert.equal(requireValue(restored.taskRecord).row, index)
     }
   }
   assert.deepEqual([...opened], files)
   for (let index = lines.length - 2; index >= 0; index--) {
     state = reduceViewer(world, state, 'up')
-    assert.equal(state.taskRecord!.row, index)
+    assert.equal(requireValue(state.taskRecord).row, index)
   }
   assert.equal(state.actionCursor, undefined)
 })

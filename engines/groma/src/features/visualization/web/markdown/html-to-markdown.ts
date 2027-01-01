@@ -1,3 +1,5 @@
+import { itemAt } from '../../../../shared/require-value.ts'
+
 interface HtmlElementNode {
   kind: 'element'
   tag: string
@@ -46,7 +48,7 @@ function parseAttributes(raw: string): Record<string, string> {
   const attrs: Record<string, string> = {}
   const pattern = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
   for (const match of raw.matchAll(pattern)) {
-    const name = match[1]!.toLowerCase()
+    const name = itemAt(match, 1).toLowerCase()
     const value = match[2] ?? match[3] ?? match[4] ?? ''
     attrs[name] = decodeEntities(value)
   }
@@ -55,7 +57,7 @@ function parseAttributes(raw: string): Record<string, string> {
 
 function closeTagOnStack(stack: HtmlElementNode[], tag: string): void {
   for (let index = stack.length - 1; index > 0; index -= 1) {
-    if (stack[index]!.tag === tag) {
+    if (itemAt(stack, index).tag === tag) {
       stack.length = index
       return
     }
@@ -68,13 +70,13 @@ function parseHtmlTree(html: string): HtmlElementNode {
   const cleaned = html.replace(/<!--[\s\S]*?-->/g, '')
   const tokenPattern = /<\/?([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>|([^<]+)/g
   for (const match of cleaned.matchAll(tokenPattern)) {
-    const current = stack[stack.length - 1]!
+    const current = itemAt(stack, stack.length - 1)
     if (match[3] !== undefined) {
       current.children.push({ kind: 'text', value: decodeEntities(match[3]) })
       continue
     }
     const rawTag = match[0]
-    const tag = match[1]!.toLowerCase()
+    const tag = itemAt(match, 1).toLowerCase()
     if (rawTag.startsWith('</')) {
       closeTagOnStack(stack, tag)
       continue
@@ -126,7 +128,7 @@ function serializeTable(node: HtmlElementNode, minHeading: number): string {
   if (cols === 0) return ''
   const padRow = (row: string[]) => `| ${Array.from({ length: cols }, (_, col) => row[col] ?? '').join(' | ')} |`
   const divider = `| ${Array.from({ length: cols }, () => '---').join(' | ')} |`
-  return `\n\n${[padRow(matrix[0]!), divider, ...matrix.slice(1).map(padRow)].join('\n')}\n\n`
+  return `\n\n${[padRow(itemAt(matrix, 0)), divider, ...matrix.slice(1).map(padRow)].join('\n')}\n\n`
 }
 
 function serializeList(node: HtmlElementNode, ordered: boolean, minHeading: number): string {

@@ -6,12 +6,13 @@ import { pathToFileURL } from 'node:url'
 import type { CodeSymbol, CodeType, ScannerPlugin, ScanObservation } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/scala/build.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixtures = path.resolve(import.meta.dir, '../../test/fixtures')
 const symbol = ({ name, line, visibility, entry }: CodeSymbol) => [name, line, visibility, entry]
 
 function verifyInventory(observation: ScanObservation): void {
-  const inventory = observation.files.find(file => file.file === 'Inventory.scala')!
+  const inventory = requireValue(observation.files.find(file => file.file === 'Inventory.scala'))
   expect(inventory.symbols.map(item => [item.name, item.kind]).sort()).toEqual(
     [
       ['Nested', 'class'],
@@ -23,25 +24,31 @@ function verifyInventory(observation: ScanObservation): void {
       ['ship', 'def'],
     ].sort(),
   )
-  expect(observation.files.find(file => file.file === 'PackageObject.scala')!.symbols.map(item => item.name)).toEqual([
-    'route',
-  ])
   expect(
-    observation
-      .operations!.filter(operation => operation.file === 'Operations.scala')
+    requireValue(observation.files.find(file => file.file === 'PackageObject.scala')).symbols.map(item => item.name),
+  ).toEqual(['route'])
+  expect(
+    requireValue(observation.operations)
+      .filter(operation => operation.file === 'Operations.scala')
       .map(operation => operation.name)
       .sort(),
   ).toEqual(['Demo.helper', 'Demo.noop', 'Worker.fn', 'Worker.ord', 'Worker.run', 'Worker.this', 'Worker.twin'])
   expect(
-    observation.operations!.some(operation => operation.file === 'Indent.scala' && operation.name === 'Orders.place'),
+    requireValue(observation.operations).some(
+      operation => operation.file === 'Indent.scala' && operation.name === 'Orders.place',
+    ),
   ).toBeTrue()
 }
 
 async function verifyCalls(observation: ScanObservation, root: string): Promise<void> {
-  const operation = observation.operations!.find(item => item.file === 'Rules.scala' && item.name === 'check.place')!
+  const operation = requireValue(
+    requireValue(observation.operations).find(item => item.file === 'Rules.scala' && item.name === 'check.place'),
+  )
   const text = await readFile(path.join(root, 'Rules.scala'), 'utf8')
   expect(operation.position).toBe(text.indexOf('def place'))
-  const shadowed = observation.invocations!.find(call => call.source === operation.id && call.member === 'price')!
+  const shadowed = requireValue(
+    requireValue(observation.invocations).find(call => call.source === operation.id && call.member === 'price'),
+  )
   expect(shadowed).toMatchObject({ position: text.lastIndexOf('price()'), line: 5, targets: [], unresolved: true })
   for (const [file, member] of [
     ['Calls.scala', 'price'],
@@ -51,16 +58,22 @@ async function verifyCalls(observation: ScanObservation, root: string): Promise<
     ['ApplyInfix.scala', 'Box'],
     ['ApplyInfix.scala', '+'],
   ]) {
-    const callers = new Set(observation.operations!.filter(item => item.file === file).map(item => item.id))
+    const callers = new Set(
+      requireValue(observation.operations)
+        .filter(item => item.file === file)
+        .map(item => item.id),
+    )
     expect(
-      observation.invocations!.some(call => callers.has(call.source) && call.member === member && call.unresolved),
+      requireValue(observation.invocations).some(
+        call => callers.has(call.source) && call.member === member && call.unresolved,
+      ),
     ).toBeTrue()
   }
-  expect(observation.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
+  expect(requireValue(observation.invocations).every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
 }
 
 async function verifyOutline(scanner: ScannerPlugin): Promise<void> {
-  const files = await scanner.readCodeStructure!(path.join(fixtures, 'scala-outline'), [
+  const files = await requireValue(scanner.readCodeStructure).call(scanner, path.join(fixtures, 'scala-outline'), [
     { file: 'Orders.scala', symbols: ['Orders', 'place'] },
   ])
   expect(
@@ -99,7 +112,7 @@ async function verifyOutline(scanner: ScannerPlugin): Promise<void> {
     ['type', 'Status', 15, 'public', false, [['label', 17, 'public', false]]],
     ['function', 'ship', 19, 'public', false, []],
   ])
-  const rules = await scanner.readCodeStructure!(path.join(fixtures, 'scala-parse'), [
+  const rules = await requireValue(scanner.readCodeStructure).call(scanner, path.join(fixtures, 'scala-parse'), [
     { file: 'Rules.scala', symbols: [] },
   ])
   expect(rules[0].declarations.map(item => [item.kind, item.name])).toEqual([
@@ -107,14 +120,14 @@ async function verifyOutline(scanner: ScannerPlugin): Promise<void> {
     ['type', 'Store'],
     ['function', 'transform'],
   ])
-  const store = rules[0].declarations.find(item => item.name === 'Store')! as CodeType
+  const store = rules[0].declarations.find(item => item.name === 'Store') as CodeType
   expect(store.members.map(item => [item.name, item.line])).toEqual([['load', 7]])
 }
 
 async function verifyRegressions(scanner: ScannerPlugin, root: string): Promise<void> {
   const files = ['Extensions.scala', 'Polymorphic.scala']
-  const observation = (await scanner.scan(root, {}, files))!
-  const extensions = observation.operations!.filter(item => item.file === files[0])
+  const observation = requireValue(await scanner.scan(root, {}, files))
+  const extensions = requireValue(observation.operations).filter(item => item.file === files[0])
   expect(extensions.map(item => item.name).sort()).toEqual([
     'TextOps.repeated',
     'TextOps.trimmed',
@@ -124,48 +137,56 @@ async function verifyRegressions(scanner: ScannerPlugin, root: string): Promise<
   ])
   const text = await readFile(path.join(root, files[0]), 'utf8')
   for (const operation of extensions) {
-    const name = operation.name.split('.').at(-1)!
+    const name = requireValue(operation.name.split('.').at(-1))
     const modifier = name === 'counted' ? 'private ' : name === 'repeated' ? 'private[extensions] ' : ''
     expect(operation.position).toBe(text.indexOf(`${modifier}def ${name}`))
   }
   expect(
-    observation.files
-      .find(item => item.file === files[0])!
+    requireValue(observation.files.find(item => item.file === files[0]))
       .symbols.map(item => item.name)
       .sort(),
   ).toEqual(['TextOps', 'counted', 'doubled', 'mapped'])
-  const doubled = extensions.find(item => item.name === 'doubled')!
+  const doubled = requireValue(extensions.find(item => item.name === 'doubled'))
   expect(
-    observation.invocations!.find(call => call.source === doubled.id && call.member === 'multiplyExact'),
+    requireValue(observation.invocations).find(call => call.source === doubled.id && call.member === 'multiplyExact'),
   ).toMatchObject({ position: text.indexOf('Math.multiplyExact'), targets: [], unresolved: true })
 
-  const outlines = await scanner.readCodeStructure!(
+  const outlines = await requireValue(scanner.readCodeStructure).call(
+    scanner,
     root,
     files.map(file => ({ file, symbols: ['mapped', 'trimmed'] })),
   )
-  const extensionOutline = outlines.find(item => item.file === files[0])!
+  const extensionOutline = requireValue(outlines.find(item => item.file === files[0]))
   expect(extensionOutline.declarations.map(item => [item.kind, ...symbol(item)])).toEqual([
     ['function', 'doubled', 3, 'public', false],
     ['function', 'mapped', 6, 'public', true],
     ['function', 'counted', 7, 'private', false],
     ['type', 'TextOps', 9, 'public', false],
   ])
-  const textOps = extensionOutline.declarations.find(item => item.name === 'TextOps')! as CodeType
+  const textOps = requireValue(extensionOutline.declarations.find(item => item.name === 'TextOps')) as CodeType
   expect(textOps.members.map(symbol)).toEqual([
     ['trimmed', 11, 'public', true],
     ['repeated', 12, 'internal', false],
   ])
 
-  const result = observation.operations!.find(item => item.file === files[1] && item.name === 'result')!
+  const result = requireValue(
+    requireValue(observation.operations).find(item => item.file === files[1] && item.name === 'result'),
+  )
   const polymorphic = await readFile(path.join(root, files[1]), 'utf8')
-  expect(observation.invocations!.find(call => call.source === result.id && call.member === 'identity')).toMatchObject({
+  expect(
+    requireValue(observation.invocations).find(call => call.source === result.id && call.member === 'identity'),
+  ).toMatchObject({
     position: polymorphic.indexOf('identity(value)'),
     line: 7,
     targets: [],
     unresolved: true,
   })
   expect(
-    outlines.find(item => item.file === files[1])!.declarations.map(item => [item.kind, item.name, item.line]),
+    requireValue(outlines.find(item => item.file === files[1])).declarations.map(item => [
+      item.kind,
+      item.name,
+      item.line,
+    ]),
   ).toEqual([
     ['function', 'applyToInt', 3],
     ['function', 'result', 5],
@@ -194,8 +215,8 @@ test.concurrent('packaged Scala scanner reads selected source, bounded calls and
       'api/Pricing.scala',
       'ApplyInfix.scala',
     ]
-    await scanner.checkReadiness!(root, {}, files)
-    const first = (await scanner.scan(root, {}, files))!
+    await requireValue(scanner.checkReadiness).call(scanner, root, {}, files)
+    const first = requireValue(await scanner.scan(root, {}, files))
     verifyInventory(first)
     await verifyCalls(first, root)
     expect(await scanner.scan(root, {}, files)).toEqual(first)
@@ -213,8 +234,10 @@ test.concurrent('packaged Scala scanner reads selected source, bounded calls and
     const manifest = JSON.parse(await readFile(path.join(artifact, 'package.json'), 'utf8'))
     const selected = await scannerFiles(project, manifest.groma.scanner, false)
     expect(selected).toEqual(['modules/Api.scala'])
-    expect(await scanner.listSourceFiles!(project, {}, [...selected, 'build.sbt'])).toEqual(selected)
-    expect((await scanner.scan(project, {}, selected))!.files.map(file => file.file)).toEqual(selected)
+    expect(await requireValue(scanner.listSourceFiles).call(scanner, project, {}, [...selected, 'build.sbt'])).toEqual(
+      selected,
+    )
+    expect(requireValue(await scanner.scan(project, {}, selected)).files.map(file => file.file)).toEqual(selected)
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }

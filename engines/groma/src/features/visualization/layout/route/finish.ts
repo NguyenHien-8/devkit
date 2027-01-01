@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import { crossingRouteIdsFor, routesCross, sharedPathMeasure } from './checks.ts'
 import { BEND } from './costs.ts'
 import { type Endpoint, EPSILON, type FlatRoute, type Point, visibleObstacle } from './geometry.ts'
@@ -17,14 +18,14 @@ function routeEndRun(route: FlatRoute, fromStart: boolean): RouteEndRun | undefi
   const indices = Array.from({ length: route.points.length }, (_, index) =>
     fromStart ? index : route.points.length - 1 - index,
   )
-  const end = route.points[indices[0]!]!
-  const next = route.points[indices[1]!]!
+  const end = itemAt(route.points, itemAt(indices, 0))
+  const next = itemAt(route.points, itemAt(indices, 1))
   const slotAxis = Math.abs(next.y - end.y) > EPSILON ? 'x' : 'y'
   const runAxis = slotAxis === 'x' ? 'y' : 'x'
-  const bend = indices.findIndex(index => Math.abs(route.points[index]![slotAxis] - end[slotAxis]) > EPSILON) - 1
+  const bend = indices.findIndex(index => Math.abs(itemAt(route.points, index)[slotAxis] - end[slotAxis]) > EPSILON) - 1
   if (bend < 1 || bend + 1 >= indices.length) return undefined
-  const bendPoint = route.points[indices[bend]!]!
-  const turnedPoint = route.points[indices[bend + 1]!]!
+  const bendPoint = itemAt(route.points, itemAt(indices, bend))
+  const turnedPoint = itemAt(route.points, itemAt(indices, bend + 1))
   return {
     route,
     indices,
@@ -37,8 +38,8 @@ function routeEndRun(route: FlatRoute, fromStart: boolean): RouteEndRun | undefi
 }
 
 function endDirection(end: RouteEndRun): number {
-  const first = end.route.points[end.indices[0]!]!
-  const next = end.route.points[end.indices[1]!]!
+  const first = itemAt(end.route.points, itemAt(end.indices, 0))
+  const next = itemAt(end.route.points, itemAt(end.indices, 1))
   const runAxis = end.slotAxis === 'x' ? 'y' : 'x'
   return Math.sign(next[runAxis] - first[runAxis])
 }
@@ -49,11 +50,11 @@ function wallSpan(endpoint: Endpoint, end: RouteEndRun): [number, number] {
   const edge =
     end.slotAxis === 'x'
       ? direction < 0
-        ? [polygon[0]!, polygon[1]!]
-        : [polygon[3]!, polygon[4]!]
+        ? [itemAt(polygon, 0), itemAt(polygon, 1)]
+        : [itemAt(polygon, 3), itemAt(polygon, 4)]
       : direction < 0
-        ? [polygon[5]!, polygon[0]!]
-        : [polygon[2]!, polygon[3]!]
+        ? [itemAt(polygon, 5), itemAt(polygon, 0)]
+        : [itemAt(polygon, 2), itemAt(polygon, 3)]
   const values = edge.map(point => point[end.slotAxis])
   return portStretch(Math.min(...values), Math.max(...values))
 }
@@ -74,8 +75,8 @@ function facingRoutePoints(endpoints: ReadonlyMap<string, Endpoint>, route: Flat
   )
     return undefined
   const runAxis = source.slotAxis === 'x' ? 'y' : 'x'
-  const start = route.points[0]!
-  const finish = route.points.at(-1)!
+  const start = itemAt(route.points, 0)
+  const finish = requireValue(route.points.at(-1))
   if (Math.sign(finish[runAxis] - start[runAxis]) !== endDirection(source)) return undefined
   const sourceSpan = wallSpan(sourceEndpoint, source)
   const targetSpan = wallSpan(targetEndpoint, target)
@@ -122,7 +123,7 @@ function orderFan(group: RouteEndRun[]): void {
   })
   for (const [position, end] of group.entries()) {
     for (let offset = 0; offset <= end.bend; offset += 1) {
-      end.route.points[end.indices[offset]!]![end.slotAxis] = slots[position]!
+      itemAt(end.route.points, itemAt(end.indices, offset))[end.slotAxis] = itemAt(slots, position)
     }
   }
 }
@@ -131,7 +132,7 @@ function fanCrossings(group: readonly RouteEndRun[]): number {
   let crossings = 0
   for (let left = 0; left < group.length; left += 1) {
     for (let right = left + 1; right < group.length; right += 1) {
-      if (routesCross(group[left]!.route, group[right]!.route)) crossings += 1
+      if (routesCross(itemAt(group, left).route, itemAt(group, right).route)) crossings += 1
     }
   }
   return crossings
@@ -215,8 +216,8 @@ function collinear(a: Point, b: Point, c: Point): boolean {
 export function compactPath(points: readonly Point[]): Point[] {
   const result: Point[] = []
   for (const point of points) {
-    if (result.length > 0 && same(result.at(-1)!, point)) continue
-    while (result.length > 1 && collinear(result.at(-2)!, result.at(-1)!, point)) result.pop()
+    if (result.length > 0 && same(requireValue(result.at(-1)), point)) continue
+    while (result.length > 1 && collinear(requireValue(result.at(-2)), requireValue(result.at(-1)), point)) result.pop()
     result.push({ ...point })
   }
   return result
@@ -226,7 +227,9 @@ export function compactPath(points: readonly Point[]): Point[] {
 function routeCost(points: readonly Point[]): number {
   let cost = (points.length - 2) * BEND
   for (let index = 1; index < points.length; index += 1) {
-    cost += Math.abs(points[index]!.x - points[index - 1]!.x) + Math.abs(points[index]!.y - points[index - 1]!.y)
+    cost +=
+      Math.abs(itemAt(points, index).x - itemAt(points, index - 1).x) +
+      Math.abs(itemAt(points, index).y - itemAt(points, index - 1).y)
   }
   return cost
 }
@@ -245,10 +248,10 @@ function walls(endpoint: Endpoint | undefined): Wall[] {
   const polygon = visibleObstacle(endpoint)
   return (
     [
-      [polygon[0]!, polygon[1]!, 'x', 'y', -1],
-      [polygon[2]!, polygon[3]!, 'y', 'x', 1],
-      [polygon[3]!, polygon[4]!, 'x', 'y', 1],
-      [polygon[5]!, polygon[0]!, 'y', 'x', -1],
+      [itemAt(polygon, 0), itemAt(polygon, 1), 'x', 'y', -1],
+      [itemAt(polygon, 2), itemAt(polygon, 3), 'y', 'x', 1],
+      [itemAt(polygon, 3), itemAt(polygon, 4), 'x', 'y', 1],
+      [itemAt(polygon, 5), itemAt(polygon, 0), 'y', 'x', -1],
     ] as const
   )
     .map(([from, to, along, run, sign]) => {
@@ -298,10 +301,10 @@ function endShortcuts(points: Point[], endpoint: Endpoint | undefined): Point[][
   const cost = routeCost(points)
   for (const join of [1, 2, 3]) {
     if (join >= points.length - 1) continue
-    const point = points[join]!
+    const point = itemAt(points, join)
     for (const wall of walls(endpoint)) {
       if ((point[wall.run] - wall.position) * wall.sign < ROUTE_CLEARANCE) continue
-      const start = wallPoint(wall, points[0]![wall.along])
+      const start = wallPoint(wall, itemAt(points, 0)[wall.along])
       const bend = { ...start, [wall.run]: point[wall.run] }
       const shortcut = compactPath([start, bend, ...points.slice(join)])
       if (routeCost(shortcut) < cost - EPSILON) candidates.push(shortcut)

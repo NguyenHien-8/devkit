@@ -3,11 +3,11 @@ import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createScanObservation } from '@groma/scanner'
-
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { reconcileScanObservations } from '../../src/features/scanning/reconciliation/scan-reconciler.ts'
 import { loadProjectProfile } from '../../src/features/workspaces/project-profile.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 function observation() {
   return createScanObservation({
@@ -61,11 +61,12 @@ test.concurrent('source roots do not invent containers and shared files retain t
     for (const file of scan.files) await writeFile(path.join(root, file.file), '')
     await reconcileScanObservations(root, [scan])
     const first = await loadAnnotatedArchitecture(root)
-    const owner = (file: string) => first.elements.find(element => element.code.some(code => code.file === file))!
+    const owner = (file: string) =>
+      requireValue(first.elements.find(element => element.code.some(code => code.file === file)))
     const byId = new Map(first.elements.map(element => [element.id, element]))
-    const system = (file: string) => byId.get(owner(file).parent!)!
+    const system = (file: string) => requireValue(byId.get(requireValue(owner(file).parent)))
     expect(first.elements.filter(element => element.kind === 'system')).toHaveLength(1)
-    expect(system('api.cs').title).toBe((await loadProjectProfile(root))!.title)
+    expect(system('api.cs').title).toBe(requireValue(await loadProjectProfile(root)).title)
     expect(first.elements.filter(element => element.kind === 'container')).toEqual([])
     expect(system('api.cs').id).toBe(system('worker.cs').id)
     expect(system('api.cs').id).toBe(system('tools.cs').id)
@@ -146,7 +147,9 @@ for (const [label, separateRoots, separateScanners] of [
       const scans = sharedSourceGroups(separateRoots, separateScanners)
       await reconcileScanObservations(root, scans)
       const after = await loadAnnotatedArchitecture(root)
-      const shared = after.elements.find(element => element.code.some(code => code.file === 'src/shared.ts'))!
+      const shared = requireValue(
+        after.elements.find(element => element.code.some(code => code.file === 'src/shared.ts')),
+      )
       expect(shared.parent).toBe('shop')
       for (const known of before.elements) {
         expect(after.elements.find(element => element.id === known.id)).toMatchObject({

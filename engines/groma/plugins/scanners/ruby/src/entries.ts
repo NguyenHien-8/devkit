@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { ScanEntryPoint } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import type { ProjectDeclaration } from './projects.ts'
 import { requiredLiteral } from './projects.ts'
 import { argumentsOf, literalList } from './syntax.ts'
@@ -61,11 +62,11 @@ export function rubyEntries(
 ): ScanEntryPoint[] {
   const byFile = new Map(sources.map(source => [source.file, source]))
   function closure(file: string): string[] {
-    const project = memberships.get(file)!
+    const project = requireValue(memberships.get(file))
     const pending = [file]
     const found = new Set<string>()
     while (pending.length) {
-      const current = pending.pop()!
+      const current = requireValue(pending.pop())
       if (found.has(current) || memberships.get(current) !== project) continue
       found.add(current)
       pending.push(...requiredTargets(current, project, byFile))
@@ -74,7 +75,7 @@ export function rubyEntries(
   }
   function entry(file: string, declaration: string, name: string): ScanEntryPoint {
     let files = closure(file)
-    if (byFile.get(file)!.launch.railsRun) files = railsMembers(files, sources, memberships)
+    if (requireValue(byFile.get(file)).launch.railsRun) files = railsMembers(files, sources, memberships)
     return { file, declaration, name, files }
   }
   const entries = sources.flatMap(source => {
@@ -100,7 +101,7 @@ export function rubyEntries(
 }
 
 function requiredTargets(file: string, project: string, sources: Map<string, EntrySource>): string[] {
-  return sources.get(file)!.launch.requires.flatMap(required => {
+  return requireValue(sources.get(file)).launch.requires.flatMap(required => {
     const bases = required.relative ? [path.posix.dirname(file)] : [project, path.posix.join(project, 'lib')]
     const candidates = bases.flatMap(base => [
       path.posix.join(base, required.target),
@@ -115,7 +116,7 @@ function requiredTargets(file: string, project: string, sources: Map<string, Ent
 function railsMembers(closure: string[], sources: EntrySource[], memberships: Map<string, string>): string[] {
   const application = sources.find(source => closure.includes(source.file) && source.launch.rails)
   if (!application) return closure
-  const project = memberships.get(application.file)!
+  const project = requireValue(memberships.get(application.file))
   const prefix = project === '.' ? '' : `${project}/`
   const ignore = application.launch.autoloadLib
   const files = sources

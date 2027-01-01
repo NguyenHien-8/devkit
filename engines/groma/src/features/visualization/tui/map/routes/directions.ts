@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../../shared/require-value.ts'
 import type { Point } from '../../../../model/types.ts'
 
 /** The four ways out of a cell. Their numbers let a search and the line glyphs count with them. */
@@ -23,7 +24,7 @@ export function runsAcross(direction: number): boolean {
 }
 
 export function stepFrom({ x, y }: Point, direction: number): Point {
-  const step = STEPS[direction]!
+  const step = itemAt(STEPS, direction)
   return { x: x + step.x, y: y + step.y }
 }
 

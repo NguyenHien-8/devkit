@@ -8,6 +8,7 @@ import { buildPackage } from '../../plugins/scanners/ruby/build.ts'
 import { discoverScanners } from '../../src/features/scanning/runtime/modules/discovery.ts'
 import { officialScannerCatalog } from '../../src/features/scanning/runtime/modules/official-catalog.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/ruby-rails')
 
@@ -31,24 +32,28 @@ test.concurrent('packaged Ruby scanner preserves declarations and resolves Rails
       'app/models/order.rb',
       'config/routes.rb',
     ])
-    const listed = await scanner.listSourceFiles!(root, {}, [...selected, 'README.md'])
+    const listed = await requireValue(scanner.listSourceFiles).call(scanner, root, {}, [...selected, 'README.md'])
     expect(listed.sort()).toEqual(selected.filter(file => file.endsWith('.rb')))
-    await scanner.checkReadiness!(root, {}, selected)
-    const observation = (await scanner.scan(root, {}, selected))!
+    await requireValue(scanner.checkReadiness).call(scanner, root, {}, selected)
+    const observation = requireValue(await scanner.scan(root, {}, selected))
     expect(await scanner.scan(root, {}, [...selected].reverse())).toEqual(observation)
     expect(observation.files.map(file => file.file)).toEqual(listed)
-    const operation = (name: string) => observation.operations!.find(item => item.name === name)!
+    const operation = (name: string) =>
+      requireValue(requireValue(observation.operations).find(item => item.name === name))
     const source = await readFile(path.join(root, 'app/models/order.rb'), 'utf8')
     const total = operation('Order#total')
     expect(total.position).toBe(source.indexOf('def total'))
-    const calls = observation.invocations!.filter(call => call.source === total.id)
+    const calls = requireValue(observation.invocations).filter(call => call.source === total.id)
     expect(calls.map(call => call.member)).toEqual(['calculate', 'each'])
     expect(calls[0]).toMatchObject({ position: source.indexOf('calculate'), line: 8 })
-    expect(observation.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
+    expect(requireValue(observation.invocations).every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
 
-    const routeName = (id: string) => observation.operations!.find(item => item.id === id)!.name
+    const routeName = (id: string) =>
+      requireValue(requireValue(observation.operations).find(item => item.id === id)).name
     // Unresolved/private routes remain blockers, never resolved handlers.
-    const endpoints = observation.httpEndpoints!.filter(endpoint => routeName(endpoint.operation) !== '(module)')
+    const endpoints = requireValue(observation.httpEndpoints).filter(
+      endpoint => routeName(endpoint.operation) !== '(module)',
+    )
     expect(endpoints.map(endpoint => [endpoint.method, endpoint.path, routeName(endpoint.operation)])).toEqual([
       ['GET', [], 'OrdersController#index'],
       [
@@ -78,16 +83,16 @@ test.concurrent('packaged Ruby scanner preserves declarations and resolves Rails
       ],
     ])
     expect(endpoints.every(endpoint => endpoint.order?.application === 'config/routes.rb')).toBeTrue()
-    expect(endpoints.map(endpoint => endpoint.order!.position)).toEqual(
-      [...endpoints.map(endpoint => endpoint.order!.position)].sort((a, b) => a - b),
+    expect(endpoints.map(endpoint => requireValue(endpoint.order).position)).toEqual(
+      [...endpoints.map(endpoint => requireValue(endpoint.order).position)].sort((a, b) => a - b),
     )
 
-    const outline = await scanner.readCodeStructure!(root, [
+    const outline = await requireValue(scanner.readCodeStructure).call(scanner, root, [
       { file: 'app/controllers/orders_controller.rb', symbols: ['OrdersController', 'OrdersController#index'] },
       { file: 'app/models/order.rb', symbols: ['Order#initialize'] },
       { file: 'app/controllers/admin/orders_controller.rb', symbols: ['Admin::OrdersController#index'] },
     ])
-    const controller = outline[0].declarations.find(item => item.name === 'OrdersController')!
+    const controller = requireValue(outline[0].declarations.find(item => item.name === 'OrdersController'))
     if (controller.kind !== 'type') throw new Error('Expected a controller type')
     expect(controller.entry).toBeTrue()
     expect(controller.members.map(member => [member.name, member.visibility, member.entry])).toEqual([
@@ -100,7 +105,7 @@ test.concurrent('packaged Ruby scanner preserves declarations and resolves Rails
     const order = outline[1].declarations[0]
     if (order.kind !== 'type') throw new Error('Expected an Order type')
     expect(order.members[0]).toMatchObject({ name: 'initialize', visibility: 'private', entry: true, line: 3 })
-    const namespaced = outline[2].declarations.find(item => item.name === 'Admin::OrdersController')!
+    const namespaced = requireValue(outline[2].declarations.find(item => item.name === 'Admin::OrdersController'))
     if (namespaced.kind !== 'type') throw new Error('Expected a namespaced controller')
     expect(namespaced.members[0]).toMatchObject({ name: 'index', entry: true, line: 3 })
     await expect(scanner.scan(root, {}, [...selected, 'spec/broken_spec.rb'])).rejects.toThrow('spec/broken_spec.rb:')

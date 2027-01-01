@@ -3,6 +3,7 @@ import path from 'node:path'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { createMapHighlights } from '../../src/features/visualization/web/iso/highlights.ts'
 import { noSelection, selectArchitecture, selectTask } from '../../src/features/visualization/web/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { withFixture } from '../../tests/support/helpers.ts'
 
 async function session(fixture = 'relationship-pairs') {
@@ -70,7 +71,7 @@ test.concurrent('every selected component is focused, and their neighbors are th
 
 test.concurrent('task, relationship, container, and empty selections clear component emphasis', async () => {
   const s = await session()
-  const container = s.world.elements.find(element => element.kind === 'container')!
+  const container = requireValue(s.world.elements.find(element => element.kind === 'container'))
   for (const next of [
     selectTask('task'),
     noSelection,

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { node } from '../../../visualization/web/atoms/text.ts'
 import { approvalBar } from '../../../visualization/web/atoms/write-form.ts'
 import { bindBarNames } from './bar-names.ts'
@@ -58,7 +59,7 @@ export function createDrawBar(page: HTMLElement, actions: BarActions) {
   bar.setAttribute('aria-label', 'Drawing')
   const tools = TOOLS.map(item => ({ ...item, button: toolButton(item, () => actions.choose(item.tool)) }))
   const [select, ...others] = tools.map(({ button }) => button)
-  const connect = others.pop()!
+  const connect = requireValue(others.pop())
   const undo = toolButton({ name: 'Undo', label: 'Undo', key: 'Meta+Z', icon: undoIcon }, actions.undo)
   const redo = toolButton({ name: 'Redo', label: 'Redo', key: 'Shift+Meta+Z', icon: redoIcon }, actions.redo)
   const title = node('input', '', 'title')
@@ -67,7 +68,7 @@ export function createDrawBar(page: HTMLElement, actions: BarActions) {
   const approval = approvalBar('Save', actions.onSaving)
   const rule = (): HTMLElement => node('span', '', 'rule')
   const toolRow = node('div', '', 'tools')
-  toolRow.append(select!, rule(), ...others, rule(), connect)
+  toolRow.append(requireValue(select), rule(), ...others, rule(), connect)
   const steps = node('div', '', 'steps')
   steps.append(rule(), undo, redo, rule())
   bar.append(toolRow, steps, title, approval.bar)
@@ -98,7 +99,7 @@ export function createDrawBar(page: HTMLElement, actions: BarActions) {
       approval.clear()
       title.classList.remove('missing')
       bar.hidden = false
-      if (isFocused) select!.focus()
+      if (isFocused) requireValue(select).focus()
     },
     hide(): void {
       names.close()

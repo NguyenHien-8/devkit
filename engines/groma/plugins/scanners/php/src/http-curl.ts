@@ -1,4 +1,5 @@
 import type { ScanHttpRequest } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { methodToken, type SentRequest } from './http-clients.ts'
 import { type Constants, type RequestUrl, requestUrl } from './http-url.ts'
 import { receiverName } from './receivers.ts'
@@ -91,7 +92,7 @@ export function curlRequests() {
       } else if (role === 'init') {
         use.inits++
         if (args[0] !== undefined) use.urls.push(requestUrl(args[0], constants, false))
-      } else readOptions(use, calledFunction(node)!, args, constants)
+      } else readOptions(use, requireValue(calledFunction(node)), args, constants)
     },
     requests(): ScanHttpRequest[] {
       return [...uses].flatMap(([operation, use]) => {

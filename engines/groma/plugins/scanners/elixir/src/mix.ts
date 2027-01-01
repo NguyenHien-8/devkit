@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { ScanEntryPoint, ScanRoot } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { isUnder } from '../../projects.ts'
 import { moduleName } from './aliases.ts'
 import {
@@ -58,7 +59,7 @@ function keywordList(node: Node | undefined): Map<string, Node> | undefined {
 function declaredKeywords(node: Node | undefined, functions: Functions): Map<string, Node> | undefined {
   const name = node ? callName(node) : undefined
   if (name === undefined) return keywordList(node)
-  const returned = results(functions, name, positional(node!).length)
+  const returned = results(functions, name, positional(requireValue(node)).length)
   return returned.length === 1 ? keywordList(returned[0]) : undefined
 }
 
@@ -70,8 +71,8 @@ function declaredKeywords(node: Node | undefined, functions: Functions): Map<str
 function sourcePaths(node: Node, functions: Functions, reading: ReadonlySet<string>): string[] | undefined {
   if (node.type === 'list') return stringList(node)
   if (operator(node) === '++') {
-    const left = sourcePaths(node.childForFieldName('left')!, functions, reading)
-    const right = sourcePaths(node.childForFieldName('right')!, functions, reading)
+    const left = sourcePaths(requireValue(node.childForFieldName('left')), functions, reading)
+    const right = sourcePaths(requireValue(node.childForFieldName('right')), functions, reading)
     return left && right ? [...left, ...right] : undefined
   }
   const name = callName(node)

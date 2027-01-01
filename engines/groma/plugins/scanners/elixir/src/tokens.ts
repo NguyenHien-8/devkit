@@ -1,4 +1,5 @@
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { body, callName, lineOf, operator, positional } from './syntax.ts'
 
 /*
@@ -60,7 +61,8 @@ const isLiteral = (node: Node) => quoted.has(node.type) && node.descendantsOfTyp
 
 /** `cond` writes conditions and `after` a timeout, not patterns, before their arrows. */
 const declaresVariables = (clause: Node) =>
-  clause.parent!.type !== 'after_block' && callName(clause.parent!.parent!) !== 'cond'
+  requireValue(clause.parent).type !== 'after_block' &&
+  callName(requireValue(requireValue(clause.parent).parent)) !== 'cond'
 
 /** Inside a pattern, `^name` and what follows `::`, as the `n` of `size(n)`, read existing variables. */
 const readsVariables = (node: Node, child: Node) =>
@@ -141,5 +143,9 @@ export function comparedFunction(clauses: readonly Node[]): {
     if (statements) functionClause(clause, statements, reading)
   }
   if (reading.tokens.length === 0) return {}
-  return { startLine: lineOf(clauses[0]), endLine: clauses.at(-1)!.endPosition.row + 1, tokens: reading.tokens }
+  return {
+    startLine: lineOf(clauses[0]),
+    endLine: requireValue(clauses.at(-1)).endPosition.row + 1,
+    tokens: reading.tokens,
+  }
 }

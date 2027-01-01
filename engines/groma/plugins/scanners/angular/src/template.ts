@@ -20,6 +20,7 @@ import {
 import type { ScanSourceUnit } from '@groma/scanner'
 import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { directiveImports, EMITS, outputEmissions, type SourceDirective, sourceOutput } from './directives.ts'
 import { type Evidence, enclosingOperation } from './evidence.ts'
 
@@ -220,7 +221,7 @@ export class Templates {
       return
     }
     const binding = { file: view.file, line: event.sourceSpan.start.line + 1, position: event.sourceSpan.start.offset }
-    const handlerId = this.evidence.operationId(target!)
+    const handlerId = this.evidence.operationId(requireValue(target))
     for (const send of sends) {
       this.evidence.invocations.push({
         source: send.operation,

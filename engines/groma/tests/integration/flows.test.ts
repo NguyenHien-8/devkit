@@ -10,6 +10,7 @@ import type { MarkdownNode } from '../../src/features/model/types.ts'
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { elementOnPath, flowRouteIds, flowsThrough } from '../../src/features/visualization/shared/flows.ts'
 import { inspectDetails } from '../../src/features/visualization/web/organisms/details.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { sheetScene, withFixture } from '../support/helpers.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
@@ -21,7 +22,7 @@ test.concurrent('Markdown links resolve ordered steps, including a callback and 
   const byId = new Map(model.relationships.map(relationship => [relationship.id, relationship]))
   expect(
     flow.steps.map(step => {
-      const relationship = byId.get(step.relationshipId)!
+      const relationship = requireValue(byId.get(step.relationshipId))
       expect([step.source, step.target]).toEqual([relationship.source, relationship.target])
       return [relationship.source, relationship.target]
     }),
@@ -42,16 +43,16 @@ test.concurrent('membership omits outgoing connections not authored in the scena
   const model = await withFixture(fixture, loadAnnotatedArchitecture)
   const flow = model.flows[0]
   const all = flowRouteIds({ id: flow.id }, model)
-  const omitted = model.relationships.find(relationship => relationship.target === 'journal')!
+  const omitted = requireValue(model.relationships.find(relationship => relationship.target === 'journal'))
   expect(all.has(omitted.id)).toBe(false)
   expect(elementOnPath('journal', all, model)).toBe(false)
   expect(elementOnPath('api', all, model)).toBe(true)
   expect(flowsThrough('journal', model)).toEqual([])
   expect(flowsThrough('api', model).map(item => item.id)).toEqual([flow.id])
   expect(flowRouteIds({ id: flow.id, step: 2 }, model)).toEqual(new Set([flow.steps[2].relationshipId]))
-  const journal = model.elements.find(element => element.id === 'journal')!
+  const journal = requireValue(model.elements.find(element => element.id === 'journal'))
   expect(inspectDetails(journal, model).flows).toEqual([])
-  const entry = model.elements.find(element => element.id === 'entry')!
+  const entry = requireValue(model.elements.find(element => element.id === 'entry'))
   expect(
     inspectDetails(entry, model).relationships.some(relationship => relationship.target.representationId === 'journal'),
   ).toBe(true)
@@ -77,7 +78,9 @@ test.concurrent('a flow rejects a missing directed relationship', async () => {
 
 test.concurrent('duplicate file declarations fail before flow resolution', async () => {
   const records = await withFixture(fixture, loadArchitecture)
-  const document = records.documents.find(document => document.sourceFilename.endsWith('/components/entry.md'))!
+  const document = requireValue(
+    records.documents.find(document => document.sourceFilename.endsWith('/components/entry.md')),
+  )
   const row =
     '| [Entry](../../../../../../src/entry.ts) | [Worker](../../../../../../src/worker.ts) | Also dispatches | Function call |'
   const body = `${document.body.trimEnd()}\n${row}\n`

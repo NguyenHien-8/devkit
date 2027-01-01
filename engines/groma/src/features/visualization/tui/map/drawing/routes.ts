@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../../shared/require-value.ts'
 import type { Point } from '../../../../model/types.ts'
 import { mixColour } from '../../../../settings/themes/mix.ts'
 import { DOWN, directionTo, LEFT, RIGHT, UP } from '../routes/directions.ts'
@@ -72,20 +73,24 @@ function drawLine(at: Point, all: readonly Pass[], pen: Pen): void {
 function waysOf(passes: readonly Pass[]): number {
   const {
     route: { bundle },
-  } = passes.find(({ ways }) => (ways & UPRIGHT) !== 0) ?? passes[0]!
+  } = passes.find(({ ways }) => (ways & UPRIGHT) !== 0) ?? itemAt(passes, 0)
   return passes.filter(({ route }) => route.bundle === bundle).reduce((sum, { ways }) => sum | ways, 0)
 }
 
 function lineCharacter(ways: number, heavy: boolean, draft: boolean): string {
   if (draft && ways === UPRIGHT) return heavy ? '┇' : '┆'
   if (draft && ways === LEVEL) return heavy ? '┅' : '┄'
-  return (heavy ? HEAVY : THIN)[ways]!
+  return requireValue((heavy ? HEAVY : THIN)[ways])
 }
 
 /** An arrowhead where a route arrives. */
 function drawHead(route: Route, litIds: ReadonlySet<string>, pen: Pen): void {
-  const at = route.cells.at(-1)!
-  pen.put(at, HEADS[directionTo(at, route.arrives)]!, isRouteLit(route, litIds) ? pen.colors.accent : pen.colors.line)
+  const at = requireValue(route.cells.at(-1))
+  pen.put(
+    at,
+    requireValue(HEADS[directionTo(at, route.arrives)]),
+    isRouteLit(route, litIds) ? pen.colors.accent : pen.colors.line,
+  )
 }
 
 /** Dots that travel along the lit routes, one cell for each step of the clock. They show which way a flow goes. */
@@ -95,7 +100,7 @@ export function drawDots(routes: readonly Route[], litIds: ReadonlySet<string>, 
     // The first and the last cell keep their line and arrowhead.
     const last = route.cells.length - 1
     for (let index = 1 + (clock % DOT_SPACING); index < last; index += DOT_SPACING) {
-      pen.put(route.cells[index]!, '●', pen.colors.accent)
+      pen.put(itemAt(route.cells, index), '●', pen.colors.accent)
     }
   }
 }

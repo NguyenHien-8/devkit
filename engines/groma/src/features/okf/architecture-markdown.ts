@@ -3,6 +3,7 @@ import { createMarkdownParser } from 'comark'
 import frontmatter from 'comark/plugins/frontmatter'
 import taskList from 'comark/plugins/task-list'
 import { architectureRootOf } from '../../infrastructure/architecture-location.ts'
+import { itemAt } from '../../shared/require-value.ts'
 
 import type { ArchitectureDocument, MarkdownElement, MarkdownNode } from '../model/types.ts'
 
@@ -78,7 +79,7 @@ export function relationshipTargetFilename(sourceFilename: string, href: unknown
   if (typeof href !== 'string') return null
   let decodedHref: string
   try {
-    decodedHref = decodeURIComponent(href.split('#', 1)[0]!).replaceAll('\\', '/')
+    decodedHref = decodeURIComponent(itemAt(href.split('#', 1), 0)).replaceAll('\\', '/')
   } catch {
     return null
   }
@@ -105,9 +106,9 @@ export function sectionOfEachLine(lines: readonly string[]): (string | undefined
   return lines.map(line => {
     const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
     if (marker) {
-      const delimiter = marker[1]!
+      const delimiter = itemAt(marker, 1)
       if (fence === undefined) fence = delimiter
-      else if (delimiter[0] === fence[0] && delimiter.length >= fence.length && marker[2]!.trim() === '')
+      else if (delimiter[0] === fence[0] && delimiter.length >= fence.length && itemAt(marker, 2).trim() === '')
         fence = undefined
     } else if (fence === undefined && line.startsWith('## ')) {
       section = line.trimEnd()

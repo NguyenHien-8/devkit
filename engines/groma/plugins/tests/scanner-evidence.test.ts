@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-
 import os from 'node:os'
 import path from 'node:path'
 import { createScanObservation } from '@groma/scanner'
@@ -12,6 +11,7 @@ import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { upsertCode } from '../../src/features/okf/markdown-emitter.ts'
 import { requireGromaMapping } from '../../src/features/okf/okf-profile.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands the TypeScript scanner with its package defaults. */
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -191,13 +191,15 @@ test.concurrent('reconciliation drops unreferenced missing Code files without ch
   try {
     await cp(path.resolve(import.meta.dir, '../../test/fixtures/flows'), root, { recursive: true })
     const before = await loadAnnotatedArchitecture(root)
-    const element = before.elements.find(item => item.code.length > 0)!
+    const element = requireValue(before.elements.find(item => item.code.length > 0))
     const file = element.code[0].file
-    const record = (await loadArchitecture(root)).documents.find(
-      item =>
-        item.frontmatter.groma !== undefined &&
-        requireGromaMapping(item.frontmatter, item.sourceFilename).id === element.id,
-    )!
+    const record = requireValue(
+      (await loadArchitecture(root)).documents.find(
+        item =>
+          item.frontmatter.groma !== undefined &&
+          requireGromaMapping(item.frontmatter, item.sourceFilename).id === element.id,
+      ),
+    )
     await upsertCode(root, record.sourceFilename, [
       ...element.code.map(({ scanner, file, symbol }) => ({ scanner, file, symbol })),
       { scanner: 'typescript', file: 'src/moved.fixture' },

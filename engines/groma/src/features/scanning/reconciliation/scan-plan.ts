@@ -64,7 +64,10 @@ async function plan(
   const preview: ScanPreview = {
     id: randomUUID(),
     added: [...after.keys()].filter(file => !before.has(file)).sort(),
-    updated: [...after.keys()].filter(file => before.has(file) && !before.get(file)!.equals(after.get(file)!)).sort(),
+    updated: [...after]
+      .filter(([file, content]) => before.get(file)?.equals(content) === false)
+      .map(([file]) => file)
+      .sort(),
     removed: [...before.keys()]
       .filter(file => !after.has(file))
       .concat(review.removed)

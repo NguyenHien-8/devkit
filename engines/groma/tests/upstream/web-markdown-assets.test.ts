@@ -32,6 +32,7 @@ import { htmlToMarkdown } from '../../src/features/visualization/web/markdown/ht
 import { renderMarkdownHtml } from '../../src/features/visualization/web/markdown/render-markdown.ts'
 import { markdownCss } from '../../src/features/visualization/web/markdown/styles.ts'
 import { bundleRenderer } from '../../src/features/visualization/web/runtime.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 function memoryStorage() {
   const map = new Map<string, string>()
@@ -83,7 +84,7 @@ test.concurrent('rich Markdown overviews round-trip across edits while preservin
 
     await writes.edit(root, { id: 'orders', overview: richOverview })
     const afterFirst = await loadAnnotatedArchitecture(root)
-    const orders = afterFirst.elements.find(item => item.id === 'orders')!
+    const orders = requireValue(afterFirst.elements.find(item => item.id === 'orders'))
     expect(orders.overview).toBe(richOverview)
 
     const updatedOverview = richOverview.replace('Emit receipt', 'Send receipt notification')
@@ -93,7 +94,7 @@ test.concurrent('rich Markdown overviews round-trip across edits while preservin
 
     // Renaming a container moves its components' paths while preserving bundle-relative assets/... links
     await writes.edit(root, { id: 'api', newId: 'storefront-api' })
-    const moved = (await loadAnnotatedArchitecture(root)).elements.find(item => item.id === 'orders')!
+    const moved = requireValue((await loadAnnotatedArchitecture(root)).elements.find(item => item.id === 'orders'))
     expect(moved.overview).toContain('![flow](assets/order-flow.png)')
   } finally {
     await rm(root, { recursive: true, force: true })

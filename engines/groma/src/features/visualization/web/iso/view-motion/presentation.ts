@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../../shared/require-value.ts'
 import type { ProjectProfile } from '../../../../workspaces/project-profile.ts'
 import { ROOF_SHADOW } from '../../../layout/grid.ts'
 import type { Building, RoutePoint, SheetScene } from '../../../layout/types.ts'
@@ -73,9 +74,13 @@ function flattenRouteEnd(points: RoutePoint[], building: Building | undefined, a
   let join = 1
   // The settled port can overtake several short bends in the roof shadow.
   // Consume those bends instead of reversing their perpendicular runs.
-  while (join + 2 < points.length && points[join + 1]![along] > at[along] && points[join + 1]![along] <= end[along])
+  while (
+    join + 2 < points.length &&
+    itemAt(points, join + 1)[along] > at[along] &&
+    itemAt(points, join + 1)[along] <= end[along]
+  )
     join += 2
-  const bend = { ...points[join]!, [along]: end[along] }
+  const bend = { ...itemAt(points, join), [along]: end[along] }
   return [end, bend, ...points.slice(join + 1)]
 }
 
@@ -89,7 +94,10 @@ function flattenSheet(sheet: SheetScene, amount: number): SheetScene {
     routes: sheet.routes.map(route => {
       const points = [...route.points]
       if (points.length === 2) {
-        const middle = { gx: (points[0]!.gx + points[1]!.gx) / 2, gy: (points[0]!.gy + points[1]!.gy) / 2 }
+        const middle = {
+          gx: (itemAt(points, 0).gx + itemAt(points, 1).gx) / 2,
+          gy: (itemAt(points, 0).gy + itemAt(points, 1).gy) / 2,
+        }
         points.splice(1, 0, { ...middle }, { ...middle })
       }
       const fromSource = flattenRouteEnd(points, buildings.get(route.source), amount)
@@ -97,7 +105,8 @@ function flattenSheet(sheet: SheetScene, amount: number): SheetScene {
       return {
         ...route,
         points: settled.filter(
-          (point, index) => index === 0 || point.gx !== settled[index - 1]!.gx || point.gy !== settled[index - 1]!.gy,
+          (point, index) =>
+            index === 0 || point.gx !== itemAt(settled, index - 1).gx || point.gy !== itemAt(settled, index - 1).gy,
         ),
       }
     }),
@@ -132,7 +141,7 @@ function flattenSheet(sheet: SheetScene, amount: number): SheetScene {
 export function presentScene(sheet: SheetScene, profile: ProjectProfile | undefined, pose: LayerPose): LayeredScene {
   const projected = projectScene(flattenSheet(sheet, pose.flatten), profile, pose)
   projected.routes.forEach((item, index) => {
-    item.route = sheet.routes[index]!
+    item.route = itemAt(sheet.routes, index)
   })
   if (pose.flatten === 1) {
     projected.slabs = projected.slabs.map(item => ({ ...item, faces: item.faces.filter(face => face.side === 'top') }))

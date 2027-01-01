@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createScanObservation, type ScanDiagnostic, type ScanEntryPoint, type ScanObservation } from '@groma/scanner'
+import { requireValue } from '../../../src/shared/require-value.ts'
 import { type BuildOutput, sourceOf } from '../workspace-packages.ts'
 import type { EntrySources } from './source.ts'
 
@@ -153,7 +154,7 @@ function reachedFiles(
   const found = new Set<string>()
   const pending = [entry, ...compiled]
   while (pending.length) {
-    const file = pending.pop()!
+    const file = requireValue(pending.pop())
     if (found.has(file) || packageFor(file, packages) !== owner) continue
     found.add(file)
     pending.push(...(imports.get(file) ?? []))

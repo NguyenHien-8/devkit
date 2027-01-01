@@ -1,4 +1,5 @@
 import type { ScanDiagnostic, ScanInvocation, ScanObservation, ScanOperation } from '@groma/scanner'
+import { requireValue } from '../../shared/require-value.ts'
 import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { sourceIndex } from '../model/source-index.ts'
 import type { RelationshipConnection } from '../model/types.ts'
@@ -111,7 +112,7 @@ export async function refreshDerivedRelationships(
   const protectedPairs = new Set(retained.map(row => `${row.source}\0${row.target}`))
   const refreshed: StoredRelationship[] = derivedRows(claims, observations, index.byFile)
     .filter(row => !protectedPairs.has(`${row.source}\0${row.target}`))
-    .map(row => ({ ...row, document: index.owner(row.source)!.sourceFilename }))
+    .map(row => ({ ...row, document: requireValue(index.owner(row.source)).sourceFilename }))
   const next = placeRelationships([...stored.filter(row => row.authored), ...retained, ...refreshed], model.elements)
   await saveRelationships(repositoryRoot, records.documents, model.elements, stored, next)
   return conflicts

@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import type { ScannerPlugin } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/blood/build.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/blood-source')
 
@@ -26,13 +27,13 @@ test.concurrent('packaged Blood scanner keeps package membership, declarations a
     const files = await scannerFiles(root, manifest.groma.scanner)
     const main = 'app/src/main.blood'
     const order = 'app/src/order.blood'
-    expect((await scanner.listSourceFiles!(root, {}, files)).sort()).toEqual([
+    expect((await requireValue(scanner.listSourceFiles).call(scanner, root, {}, files)).sort()).toEqual([
       main,
       order,
       'change.blood',
       'helper.blood',
     ])
-    const scan = (await scanner.scan(root, {}, files))!
+    const scan = requireValue(await scanner.scan(root, {}, files))
     expect(await scanner.scan(root, {}, [...files].reverse())).toEqual(scan)
     expect(scan.roots).toContainEqual({ id: 'app', kind: 'blood-package', file: 'app/package.blood', name: 'cart' })
     expect(scan.files.map(file => [file.file, file.roots])).toEqual([
@@ -42,7 +43,7 @@ test.concurrent('packaged Blood scanner keeps package membership, declarations a
     ])
     expect(scan.entryPoints).toEqual([{ name: 'shop.main', declaration: main, file: main, files: [main] }])
 
-    const operations = scan.operations!.filter(operation => operation.file !== 'helper.blood')
+    const operations = requireValue(scan.operations).filter(operation => operation.file !== 'helper.blood')
     expect(operations.map(operation => operation.name)).toEqual([
       'main',
       'Order.total',
@@ -50,8 +51,8 @@ test.concurrent('packaged Blood scanner keeps package membership, declarations a
       'Store.Live.fetch',
     ])
     const calls = (name: string) => {
-      const owner = operations.find(operation => operation.name === name)!
-      return scan.invocations!.filter(call => call.source === owner.id)
+      const owner = requireValue(operations.find(operation => operation.name === name))
+      return requireValue(scan.invocations).filter(call => call.source === owner.id)
     }
     // A pattern, SQL text and deferred callbacks must not add calls to main.
     expect(calls('main').map(call => call.member)).toEqual([
@@ -68,12 +69,14 @@ test.concurrent('packaged Blood scanner keeps package membership, declarations a
     ])
     expect(calls('Order.cost').map(call => call.member)).toEqual(['total'])
     expect(calls('Store.Live.fetch').map(call => call.member)).toEqual(['read_price'])
-    expect(scan.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
+    expect(requireValue(scan.invocations).every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
     const source = await readFile(path.join(root, main), 'utf8')
     expect(operations[0].position).toBe(source.indexOf('pub fn main'))
     expect(calls('main')[0]).toMatchObject({ line: 5, position: source.indexOf('Store.fetch') })
 
-    const outline = await scanner.readCodeStructure!(root, [{ file: order, symbols: ['Order', 'Order.cost'] }])
+    const outline = await requireValue(scanner.readCodeStructure).call(scanner, root, [
+      { file: order, symbols: ['Order', 'Order.cost'] },
+    ])
     const declarations = outline[0].declarations
     expect(declarations.map(item => item.name)).toEqual(['Order', 'Price', 'Store', 'Store.Live'])
     expect(declarations[0]).toMatchObject({

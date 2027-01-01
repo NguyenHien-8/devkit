@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { NARROW_HEADER } from '../../../visualization/web/atoms/chrome.ts'
 import { bindPopover } from '../../../visualization/web/atoms/popover.ts'
 import type { WebDataSource } from '../../../visualization/web/data.ts'
@@ -78,17 +79,17 @@ function revisionTooltip(list: HTMLElement) {
 export function createRevisionControl(options: RevisionControlOptions) {
   const { box, body, boot, data, applyRevision, applyWorld, applyWork } = options
   // `box` is the text field that holds the revision fields; `root` also holds the commit list and the x.
-  const root = box.parentElement!
-  const fields = box.querySelector<HTMLElement>('.revision-fields')!
-  const search = box.querySelector<HTMLInputElement>('.revision-search')!
-  const compare = root.querySelector<HTMLElement>('.revision-compare')!
+  const root = requireValue(box.parentElement)
+  const fields = requireValue(box.querySelector<HTMLElement>('.revision-fields'))
+  const search = requireValue(box.querySelector<HTMLInputElement>('.revision-search'))
+  const compare = requireValue(root.querySelector<HTMLElement>('.revision-compare'))
   /** Measures text in the search's font without laying anything out. */
-  const measuring = document.createElement('canvas').getContext('2d')!
+  const measuring = requireValue(document.createElement('canvas').getContext('2d'))
   const narrowHeader = matchMedia(NARROW_HEADER)
-  const menu = root.querySelector<HTMLElement>('.revision-menu')!
-  const results = menu.querySelector<HTMLElement>('.revision-results')!
-  const error = menu.querySelector<HTMLElement>('.revision-error')!
-  const end = document.getElementById('end-comparison')!
+  const menu = requireValue(root.querySelector<HTMLElement>('.revision-menu'))
+  const results = requireValue(menu.querySelector<HTMLElement>('.revision-results'))
+  const error = requireValue(menu.querySelector<HTMLElement>('.revision-error'))
+  const end = requireValue(document.getElementById('end-comparison'))
   const { element: tooltip, hide: hideTooltip } = revisionTooltip(menu)
   let current: WebPayload = boot
   let revisions = boot.revisions
@@ -136,7 +137,7 @@ export function createRevisionControl(options: RevisionControlOptions) {
     const position = new Map(['', ...revisions.map(revision => revision.id)].map((id, index) => [id, index]))
     const other = position.get(otherEndpoint ?? '') ?? 0
     for (const option of results.querySelectorAll<HTMLButtonElement>('[data-revision]')) {
-      const here = position.get(option.dataset.revision!) ?? 0
+      const here = position.get(requireValue(option.dataset.revision)) ?? 0
       option.disabled = editing === 'from' ? here <= other : editing === 'to' && here >= other
     }
     localizeDates(results)
@@ -346,7 +347,7 @@ export function createRevisionControl(options: RevisionControlOptions) {
     }
     // Match the list row itself: the page body also carries data-revision.
     const option = event.target.closest<HTMLButtonElement>('.revision-option')
-    if (option !== null && !option.disabled) chooseRevision(option.dataset.revision!)
+    if (option !== null && !option.disabled) chooseRevision(requireValue(option.dataset.revision))
   })
   end.addEventListener('click', () => {
     if (starting()) close()

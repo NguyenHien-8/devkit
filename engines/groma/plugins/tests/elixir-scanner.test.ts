@@ -8,6 +8,7 @@ import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { upsertCode } from '../../src/features/okf/markdown-emitter.ts'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { observe, withFixture } from './elixir-fixture.ts'
 
 const orders = 'apps/shop/lib/shop/orders.ex'
@@ -29,21 +30,27 @@ test.concurrent('the Elixir scanner reads only the sources Mix compiles and give
     ]
     // Selected by the include list but compiled by no project: the umbrella root's lib and a template under priv.
     expect(selected).toEqual(expect.arrayContaining(['lib/stray.ex', 'apps/shop/priv/templates/report.ex']))
-    expect(await scanner.listSourceFiles!(root, {}, [...selected, 'README.md'])).toEqual(sources)
+    expect(await requireValue(scanner.listSourceFiles).call(scanner, root, {}, [...selected, 'README.md'])).toEqual(
+      sources,
+    )
     // A listing runs before exclusions, so it names a source in a directory only the test environment compiles.
     const excluded = 'apps/shop/test/support/broken.ex'
-    expect(await scanner.listSourceFiles!(root, {}, [...selected, excluded])).toContain(excluded)
+    expect(await requireValue(scanner.listSourceFiles).call(scanner, root, {}, [...selected, excluded])).toContain(
+      excluded,
+    )
 
-    await scanner.checkReadiness!(root, {}, selected)
+    await requireValue(scanner.checkReadiness).call(scanner, root, {}, selected)
     const observation = await observe(root, elixir)
     expect(await scanner.scan(root, {}, [...selected].reverse())).toEqual(observation)
     expect(observation.files.map(file => file.file)).toEqual(sources)
 
-    const rootOf = (file: string) => observation.roots.find(candidate => candidate.file === file)!
-    expect(observation.files.find(file => file.file === orders)!.roots).toEqual([rootOf('apps/shop/mix.exs').id])
+    const rootOf = (file: string) => requireValue(observation.roots.find(candidate => candidate.file === file))
+    expect(requireValue(observation.files.find(file => file.file === orders)).roots).toEqual([
+      rootOf('apps/shop/mix.exs').id,
+    ])
     expect(rootOf('apps/shop/mix.exs').parent).toBe(rootOf('mix.exs').id)
     // The shop's source directories reach into the nested proto project, so both projects compile that file.
-    expect(observation.files.find(file => file.file === wire)!.roots).toEqual([
+    expect(requireValue(observation.files.find(file => file.file === wire)).roots).toEqual([
       rootOf('apps/shop/mix.exs').id,
       rootOf('apps/shop/proto/mix.exs').id,
     ])
@@ -78,7 +85,7 @@ test.concurrent('Elixir functions are one operation per name and arity, and thei
   await withFixture('elixir-mix', { elixir: buildPackage }, async (root, { elixir }) => {
     const observation = await observe(root, elixir)
     const source = await readFile(path.join(root, orders), 'utf8')
-    const named = (name: string) => observation.operations!.filter(operation => operation.name === name)
+    const named = (name: string) => requireValue(observation.operations).filter(operation => operation.name === name)
     // Three clauses, declared at the first one.
     expect(named('Shop.Orders.total/2').map(operation => operation.position)).toEqual([
       source.indexOf('def total(lines, discount \\\\ 0)'),
@@ -97,14 +104,14 @@ test.concurrent('Elixir functions are one operation per name and arity, and thei
       expect(observation.files.flatMap(file => file.symbols).some(symbol => symbol.name === declaration)).toBeTrue()
     }
     const total = named('Shop.Orders.total/2')[0]
-    const calls = observation.invocations!.filter(call => call.source === total.id)
+    const calls = requireValue(observation.invocations).filter(call => call.source === total.id)
     // The guard's is_list and the call inside the anonymous function are not calls of total/2.
     expect(calls.map(call => [call.member, call.position])).toEqual([
       ['map', source.indexOf('Enum.map')],
       ['sum', source.indexOf('Enum.sum')],
       [undefined, source.indexOf('apply_discount(discount)')],
     ])
-    expect(observation.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
+    expect(requireValue(observation.invocations).every(call => call.unresolved && call.targets.length === 0)).toBeTrue()
   })
 }, 60000)
 
@@ -112,7 +119,9 @@ test.concurrent('Elixir functions are compared by all their clauses, whatever th
   await withFixture('elixir-mix', { elixir: buildPackage }, async (root, { elixir }) => {
     const observation = await observe(root, elixir)
     const compared = (name: string, arity = 2) =>
-      observation.operations!.find(operation => operation.name === `Tool.Copies.${name}/${arity}`)!
+      requireValue(
+        requireValue(observation.operations).find(operation => operation.name === `Tool.Copies.${name}/${arity}`),
+      )
     const first = compared('first')
     // Both clauses, from the first line of the first to the last line of the second.
     expect([first.startLine, first.endLine]).toEqual([2, 11])
@@ -139,7 +148,7 @@ test.concurrent('Elixir functions are compared by all their clauses, whatever th
 
 test.concurrent('an Elixir outline lists every module as a type with name/arity members and their visibility', async () => {
   await withFixture('elixir-mix', { elixir: buildPackage }, async (root, { elixir }) => {
-    const outline = await elixir.scanner.readCodeStructure!(root, [
+    const outline = await requireValue(elixir.scanner.readCodeStructure).call(elixir.scanner, root, [
       { file: orders, symbols: ['Shop.Orders.total/2', 'Shop.Orders.Line'] },
       { file: 'apps/tool/lib/tool/shape.ex', symbols: [] },
     ])
@@ -183,17 +192,19 @@ test.concurrent('a Module.name/arity Code symbol survives a scan through core an
     const observation = await observe(root, elixir)
     await reconcileScanObservations(root, [observation])
     const link = { scanner: 'elixir', file: orders, symbol: 'Shop.Orders.total/2' }
-    const created = (await loadAnnotatedArchitecture(root)).elements.find(element =>
-      element.code.some(code => code.file === orders),
-    )!
-    const document = (await loadArchitecture(root)).documents.find(
-      candidate => (candidate.frontmatter.groma as { id?: string }).id === created.id,
-    )!
+    const created = requireValue(
+      (await loadAnnotatedArchitecture(root)).elements.find(element => element.code.some(code => code.file === orders)),
+    )
+    const document = requireValue(
+      (await loadArchitecture(root)).documents.find(
+        candidate => (candidate.frontmatter.groma as { id?: string }).id === created.id,
+      ),
+    )
     await upsertCode(root, document.sourceFilename, [link])
     // A rescan keeps a curated symbol only when the scan reports a symbol of exactly that name.
     await reconcileScanObservations(root, [observation])
     const world = await loadAnnotatedArchitecture(root)
-    const owner = world.elements.find(element => element.id === created.id)!
+    const owner = requireValue(world.elements.find(element => element.id === created.id))
     expect(owner.code.map(({ scanner, file, symbol }) => ({ scanner, file, symbol }))).toEqual([link])
     const [file] = (await readCodeStructure(root, world, null, owner.representationId)) ?? []
     const members = file.declarations.flatMap(declaration => (declaration.kind === 'type' ? declaration.members : []))

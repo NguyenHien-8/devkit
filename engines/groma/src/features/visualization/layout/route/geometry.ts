@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../shared/require-value.ts'
 import type { AnnotatedRelationship } from '../../../model/types.ts'
 import { ROOF_SHADOW } from '../grid.ts'
 import type { CellRect, Route } from '../types.ts'
@@ -63,8 +64,8 @@ export function visibleObstacle(endpoint: Endpoint, clearance = 0): Point[] {
 export function inside(point: Point, polygon: readonly Point[]): boolean {
   let contained = false
   for (let index = 0, previous = polygon.length - 1; index < polygon.length; previous = index++) {
-    const a = polygon[index]!
-    const b = polygon[previous]!
+    const a = itemAt(polygon, index)
+    const b = itemAt(polygon, previous)
     if (a.y > point.y !== b.y > point.y && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x)
       contained = !contained
   }

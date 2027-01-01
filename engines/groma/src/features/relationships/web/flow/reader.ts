@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { tagRow } from '../../../authoring/web/tags/tag-row.ts'
 import type { AnnotatedArchitectureModel, ArchitectureFlow, ArchitectureGraph } from '../../../model/types.ts'
 import type { FlowRef } from '../../../visualization/shared/flows.ts'
@@ -61,10 +62,10 @@ export function paintFlowDetails(
 ): void {
   // An open Edit view stays across repaints while the pane may write. On another revision it gives way to reading.
   if (writes !== undefined && isWriteViewOpen(host, flow.id)) return
-  host.querySelector('h1')!.textContent = flow.title
-  host.querySelector('.meta')!.textContent = 'Flow'
-  host.querySelector('.tabs')!.replaceChildren()
-  const body = host.querySelector('.body')!
+  requireValue(host.querySelector('h1')).textContent = flow.title
+  requireValue(host.querySelector('.meta')).textContent = 'Flow'
+  requireValue(host.querySelector('.tabs')).replaceChildren()
+  const body = requireValue(host.querySelector('.body'))
   body.replaceChildren()
   if (flow.description) body.append(paragraph('description', flow.description))
   if (flow.overview) body.append(markdownBlock(flow.overview))
@@ -118,10 +119,12 @@ export function paintFlowReturn(
   host.querySelector('.flow-back')?.remove()
   const target = flowReturn(active, readingFlow, fileOpen)
   if (target === undefined) return
-  const origin = world.elements.find(element => element.representationId === active!.returnTo)
+  const origin = world.elements.find(element => element.representationId === requireValue(active).returnTo)
   if (target === 'origin' && origin === undefined) return
-  const back = chromeButton(target === 'origin' ? `Back to ${origin!.title}` : 'Back to flow', { glyph: '←' })
-  back.addEventListener('click', target === 'origin' ? () => onSelect(origin!.representationId) : onBack)
+  const back = chromeButton(target === 'origin' ? `Back to ${requireValue(origin).title}` : 'Back to flow', {
+    glyph: '←',
+  })
+  back.addEventListener('click', target === 'origin' ? () => onSelect(requireValue(origin).representationId) : onBack)
   back.classList.add('flow-back')
-  host.querySelector('.meta')!.before(back)
+  requireValue(host.querySelector('.meta')).before(back)
 }

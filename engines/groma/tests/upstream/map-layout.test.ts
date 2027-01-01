@@ -7,6 +7,7 @@ import { fits, type Size } from '../../src/features/visualization/tui/map/bounds
 import { layoutOf, type MapBox, type MapLayout } from '../../src/features/visualization/tui/map/layout/layout.ts'
 import { ZOOMS, type Zoom } from '../../src/features/visualization/tui/map/zoom.ts'
 import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import {
   box,
   largeWorldFixtureRoot,
@@ -112,7 +113,7 @@ function assertStandsApart({ layout, where }: SetOut): void {
   const everything = [...layout.boxes, ...layout.names]
   const map = { x: 0, y: 0, width: layout.width, height: layout.height }
   for (const [holder, held] of Map.groupBy(everything, ({ parent }) => parent)) {
-    const surface = holder === undefined ? map : layout.boxes.find(({ key }) => key === holder)!.bounds
+    const surface = holder === undefined ? map : requireValue(layout.boxes.find(({ key }) => key === holder)).bounds
     for (const [index, item] of held.entries()) {
       assert.ok(encloses(surface, item.bounds), `${item.title} leaves what holds it ${where}`)
       const other = held.slice(index + 1).find(({ bounds }) => overlap(bounds, item.bounds))
@@ -148,7 +149,7 @@ function neighboursOnWeb({ layout: { boxes }, webRects }: SetOut): Neighbours[] 
     boxes
       .filter(({ parent }) => parent === first.parent)
       .flatMap((second): Neighbours[] => {
-        const [a, b] = [webRects.get(first.key)!, webRects.get(second.key)!]
+        const [a, b] = [requireValue(webRects.get(first.key)), requireValue(webRects.get(second.key))]
         if (isLeftOnWeb(a, b)) return [{ first, second, axis: 'x' }]
         return isAboveOnWeb(a, b) ? [{ first, second, axis: 'y' }] : []
       }),
@@ -186,8 +187,8 @@ test.concurrent('a component stands in its group, and the group in its container
   const model = groupedWorld()
   for (const zoom of ['components', 'close-up'] as const) {
     const { boxes, places } = layoutOf(model, zoom, WINDOWS[0])
-    const read = places.get('observed:read')!
-    const group = boxes.find(({ key }) => key === read.parent)!
+    const read = requireValue(places.get('observed:read'))
+    const group = requireValue(boxes.find(({ key }) => key === read.parent))
     assert.deepEqual([group.kind, group.title, group.parent], ['group', 'Queries', 'observed:service'], zoom)
   }
 })

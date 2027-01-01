@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import type {
   AnnotatedElement,
   ArchitectureFinding,
@@ -61,13 +62,14 @@ export function createDuplicatesControl(options: Options) {
       selectors.append(
         choice(side === 0 ? 'Left occurrence' : 'Right occurrence', entries, String(pair[side]), value => {
           pair[side] = Number(value)
-          if (pair[0] === pair[1]) pair[1 - side] = Number(entries.find(([id]) => Number(id) !== pair[side])![0])
+          if (pair[0] === pair[1])
+            pair[1 - side] = Number(requireValue(entries.find(([id]) => Number(id) !== pair[side]))[0])
           showComparison(finding)
         }),
       )
     }
-    const left = finding.instances[pair[0]]!
-    const right = finding.instances[pair[1]]!
+    const left = itemAt(finding.instances, pair[0])
+    const right = itemAt(finding.instances, pair[1])
     const body = node('div', 'Loading source', 'duplicate-comparison')
     section.append(selectors, body)
     void reader.read(

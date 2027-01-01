@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../shared/require-value.ts'
 import type { TagCount } from '../../../model/tags.ts'
 import { bindPopover } from '../../../visualization/web/atoms/popover.ts'
 import type { TagFocus } from '../../tag-selection.ts'
@@ -165,7 +166,7 @@ export function bindTagList(host: HTMLElement, button: HTMLButtonElement, action
     let next = current + direction
     if (next < 0) next = visible.length - 1
     if (next >= visible.length) next = 0
-    const option = visible[next]!
+    const option = itemAt(visible, next)
     find.focus()
     highlight(option)
     option.row.scrollIntoView({ block: 'nearest' })

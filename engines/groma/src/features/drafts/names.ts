@@ -1,4 +1,5 @@
 import { kebabCase } from '../../shared/naming.ts'
+import { requireValue } from '../../shared/require-value.ts'
 import type {
   ArchitectureElement,
   ArchitectureGroup,
@@ -122,7 +123,8 @@ function existingNamed({ current, asked }: PageNames, title: string): NamedPart[
 export function partsNamed(names: PageNames, { form, text, href }: PartName): NamedPart[] {
   const asked = [...names.asked.values()].filter(part => sameName(part.title, text))
   if (form === 'bold') return asked
-  const one = form === 'link' ? linkedPart(names, href!) : (names.asked.get(text) ?? names.current.byId.get(text))
+  const one =
+    form === 'link' ? linkedPart(names, requireValue(href)) : (names.asked.get(text) ?? names.current.byId.get(text))
   if (one !== undefined) return [one]
   return form === 'plain' ? [...asked, ...existingNamed(names, text)] : []
 }
@@ -138,7 +140,7 @@ export function unknownPart(names: PageNames, name: PartName): string {
   if (name.form === 'bold' && existing.length > 0) {
     return `this page plans no part called ${name.text}; to name the one that exists, write ${existing.map(linkForm).join(' or ')}`
   }
-  const target = name.form === 'link' ? linkTarget(name.href!) : name.text
+  const target = name.form === 'link' ? linkTarget(requireValue(name.href)) : name.text
   const holder = names.taken.get(target)
   if (holder !== undefined) return `"${target}" is ${holder}; a draft names its own parts and parts that exist`
   return name.form === 'link' ? `[${name.text}](${target}) leads to no part` : `no part is called "${target}"`

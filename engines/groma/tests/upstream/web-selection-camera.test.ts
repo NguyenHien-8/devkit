@@ -11,6 +11,7 @@ import {
 } from '../../src/features/visualization/web/iso/camera/camera.ts'
 import { boundsOf, projectScene } from '../../src/features/visualization/web/iso/projection/project.ts'
 import { sceneAtSeparation } from '../../src/features/visualization/web/iso/projection/separation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { sheetScene, withFixture } from '../../tests/support/helpers.ts'
 
 const viewport = { width: 800, height: 600 }
@@ -41,8 +42,8 @@ function expectFramed(points: Point[], camera: Camera | undefined): void {
   expect(camera).toBeDefined()
   const bounds = boundsOf(
     points.map(point => ({
-      x: point.x * camera!.k + camera!.x,
-      y: point.y * camera!.k + camera!.y,
+      x: point.x * requireValue(camera).k + requireValue(camera).x,
+      y: point.y * requireValue(camera).k + requireValue(camera).y,
     })),
   )
   expect(bounds.x).toBeGreaterThanOrEqual(120 - 1e-8)
@@ -51,15 +52,15 @@ function expectFramed(points: Point[], camera: Camera | undefined): void {
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height - 120 + 1e-8)
   expect(bounds.x + bounds.width / 2).toBeCloseTo(viewport.width / 2)
   expect(bounds.y + bounds.height / 2).toBeCloseTo(viewport.height / 2)
-  expect(camera!.k).toBeGreaterThan(0)
-  expect(camera!.k).toBeLessThanOrEqual(1)
+  expect(requireValue(camera).k).toBeGreaterThan(0)
+  expect(requireValue(camera).k).toBeLessThanOrEqual(1)
 }
 
 test.concurrent('the map area between both panes at the minimum window width keeps a positive fit', async () => {
   const { world, scene } = await map(0)
   const frame = { width: 212, height: 614 }
   const ids = world.flows[0].steps.map(step => step.relationshipId)
-  const camera = fitArchitecture(scene, world, ids, frame)!
+  const camera = requireValue(fitArchitecture(scene, world, ids, frame))
   expect(camera.k).toBeGreaterThan(0)
   for (const route of scene.routes.filter(item => ids.includes(item.route.id))) {
     for (const point of route.points) {
@@ -88,14 +89,14 @@ for (const separation of [0, 1]) {
     expectFramed(points, camera)
     expect({ world, sheet, scene }).toEqual(original)
 
-    const outside = scene.routes.find(item => !ids.includes(item.route.id))!
+    const outside = requireValue(scene.routes.find(item => !ids.includes(item.route.id)))
     outside.points = [
       { x: 10000, y: 10000 },
       { x: 11000, y: 11000 },
     ]
     expect(fitArchitecture(scene, world, ids, viewport)).toEqual(camera)
-    const combined = fitArchitecture(scene, world, [...ids, outside.route.id], viewport)!
-    expect(combined.k).toBeLessThan(camera!.k)
+    const combined = requireValue(fitArchitecture(scene, world, [...ids, outside.route.id], viewport))
+    expect(combined.k).toBeLessThan(requireValue(camera).k)
     expect(fitArchitecture(scene, world, ids, viewport)).toEqual(camera)
   })
 
@@ -116,13 +117,13 @@ for (const separation of [0, 1]) {
     const container = fitArchitecture(scene, world, [slab.slab.representationId], viewport)
     expectFramed(points, container)
 
-    const building = scene.buildings.find(item => children.has(item.building.representationId))!
+    const building = requireValue(scene.buildings.find(item => children.has(item.building.representationId)))
     const component = fitArchitecture(scene, world, [building.building.representationId], viewport)
     expectFramed(
       building.floors.flatMap(floor => floor.flatMap(face => face.points)),
       component,
     )
-    expect(component!.k).toBeGreaterThanOrEqual(container!.k)
+    expect(requireValue(component).k).toBeGreaterThanOrEqual(requireValue(container).k)
   })
 }
 
@@ -130,13 +131,13 @@ test.concurrent('small selections stop at readable scale while manual zoom can g
   const { world, scene } = await map(0)
   const building = scene.buildings[0]
   const ids = [building.building.representationId]
-  const camera = fitArchitecture(scene, world, ids, viewport)!
+  const camera = requireValue(fitArchitecture(scene, world, ids, viewport))
   expectFramed(
     building.floors.flatMap(floor => floor.flatMap(face => face.points)),
     camera,
   )
   expect(camera.k).toBe(1)
-  const wider = fitArchitecture(scene, world, ids, { width: 1600, height: 1200 })!
+  const wider = requireValue(fitArchitecture(scene, world, ids, { width: 1600, height: 1200 }))
   expect(wider.k).toBe(camera.k)
   expect(wider.x - camera.x).toBeCloseTo(400)
   expect(wider.y - camera.y).toBeCloseTo(300)

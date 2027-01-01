@@ -21,6 +21,7 @@ import {
   workGroups,
 } from '../../src/features/work/tui/work/model.ts'
 import { resolveProjectTree } from '../../src/features/workspaces/project-discovery.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import {
   mountProjects,
   navigationWorld,
@@ -207,18 +208,18 @@ test.concurrent('a task marks and lights the containers of its modified files an
     mark('observed:cleft', true),
     mark('observed:cright', true),
   ])
-  assert.deepEqual([...litOf(model, inWork)!.involved], ['observed:cleft', 'observed:cright'])
+  assert.deepEqual([...requireValue(litOf(model, inWork)).involved], ['observed:cleft', 'observed:cright'])
 })
 
 test.concurrent('Work refresh preserves a valid task, initializes delayed work, and clears a removed task', () => {
   const work = snapshot([item('TASK-1', { title: 'Live' })])
 
   const waiting = initialWorkFocus(undefined, beforeWork())
-  const selected = reconcileWorkFocus(work, waiting)!
+  const selected = requireValue(reconcileWorkFocus(work, waiting))
   assert.equal(selectedWorkId(selected), 'TASK-1')
   assert.equal(reconcileWorkFocus(work, selected), selected)
 
-  const cleared = reconcileWorkFocus(snapshot(), selected)!
+  const cleared = requireValue(reconcileWorkFocus(snapshot(), selected))
   assert.equal(cleared.selection.state, 'cleared')
   assert.equal(reconcileWorkFocus(snapshot(), cleared), cleared)
 })

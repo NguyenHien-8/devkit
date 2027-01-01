@@ -16,6 +16,7 @@ import { addScanner } from '../../src/features/scanning/runtime/modules/inventor
 import { scannerFiles, scannerSelection } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { loadScannerRegistry } from '../../src/features/scanning/runtime/registry.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixtures = path.resolve(import.meta.dir, '../../test/fixtures')
 
@@ -41,7 +42,7 @@ test.concurrent('packaged JavaScript reads every module format without project t
     expect((await discoverScanners(root)).recommendations.some(scanner => scanner.id === 'javascript')).toBe(true)
     const files = await javascriptFiles(root)
     await scanner.checkReadiness?.(root, {}, files)
-    const scan = (await scanner.scan(root, {}, files))!
+    const scan = requireValue(await scanner.scan(root, {}, files))
     expect(await scanner.scan(root, {}, files)).toEqual(scan)
     // The `.min.js` name the defaults exclude and the TypeScript source next to it contribute nothing.
     expect(scan.files.map(file => file.file)).toEqual([
@@ -53,19 +54,21 @@ test.concurrent('packaged JavaScript reads every module format without project t
     const declared = scan.files.flatMap(file => file.symbols.map(symbol => symbol.name))
     expect(declared).toEqual(expect.arrayContaining(['CartPanel', 'subtotal', 'removeItem']))
     const commonjs = await readFile(path.join(root, 'src/totals.cjs'), 'utf8')
-    const subtotal = scan.operations!.find(operation => operation.name === 'subtotal')!
+    const subtotal = requireValue(requireValue(scan.operations).find(operation => operation.name === 'subtotal'))
     expect(subtotal.position).toBe(commonjs.indexOf('function subtotal'))
     // Small named bodies still carry tokens: core, not the scanner, applies the minimum sizes.
     expect(subtotal.tokens?.length).toBeGreaterThan(0)
     const script = await readFile(path.join(root, 'public/legacy.js'), 'utf8')
-    const callback = scan.operations!.find(operation => operation.position === script.indexOf('function (event)'))!
+    const callback = requireValue(
+      requireValue(scan.operations).find(operation => operation.position === script.indexOf('function (event)')),
+    )
     expect(callback.tokens).toBeUndefined()
-    const listen = scan.invocations!.find(call => call.member === 'addEventListener')!
-    const owner = scan.operations!.find(operation => operation.id === listen.source)!
+    const listen = requireValue(requireValue(scan.invocations).find(call => call.member === 'addEventListener'))
+    const owner = requireValue(requireValue(scan.operations).find(operation => operation.id === listen.source))
     // Top-level work belongs to the module itself, not to an invented function.
     expect(owner.file).toBe('public/legacy.js')
     expect(owner.tokens).toBeUndefined()
-    expect(scan.invocations!.every(call => call.unresolved && call.targets.length === 0)).toBe(true)
+    expect(requireValue(scan.invocations).every(call => call.unresolved && call.targets.length === 0)).toBe(true)
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }
@@ -74,12 +77,12 @@ test.concurrent('packaged JavaScript reads every module format without project t
 test.concurrent('a JavaScript file that does not parse contributes no evidence while the rest of the scan proceeds', async () => {
   const { temporary, root, scanner } = await setup('javascript-invalid')
   try {
-    const scan = (await scanner.scan(root, {}, await javascriptFiles(root)))!
+    const scan = requireValue(await scanner.scan(root, {}, await javascriptFiles(root)))
     // Parsing alone would recover and report the broken function as an ordinary operation.
-    expect(scan.operations!.filter(operation => operation.file === 'src/broken.js')).toEqual([])
+    expect(requireValue(scan.operations).filter(operation => operation.file === 'src/broken.js')).toEqual([])
     expect(scan.files.find(file => file.file === 'src/broken.js')?.symbols).toEqual([])
     // A legacy octal literal and a type annotation leave the other file's evidence in place.
-    expect(scan.operations!.some(operation => operation.file === 'src/valid.js')).toBe(true)
+    expect(requireValue(scan.operations).some(operation => operation.file === 'src/valid.js')).toBe(true)
     const warnings = scan.diagnostics.filter(diagnostic => diagnostic.code === 'JAVASCRIPT_SOURCE_INVALID')
     expect(warnings).toEqual([
       expect.objectContaining({ severity: 'warning', file: 'src/broken.js', line: expect.any(Number) }),
@@ -99,8 +102,8 @@ test.concurrent("a JavaScript file that exhausts the compiler's call stack contr
     await writeFile(path.join(root, 'bundle.js'), bundle.join('\n'))
     await writeFile(path.join(root, 'app.js'), 'export function run() { return 1 }\n')
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-    const scan = (await javascript.scan(root, {}, await javascriptFiles(root)))!
-    expect(scan.operations!.map(operation => operation.file)).toEqual(['app.js'])
+    const scan = requireValue(await javascript.scan(root, {}, await javascriptFiles(root)))
+    expect(requireValue(scan.operations).map(operation => operation.file)).toEqual(['app.js'])
     expect(scan.files.find(file => file.file === 'bundle.js')?.symbols).toEqual([])
     const warnings = scan.diagnostics.filter(diagnostic => diagnostic.severity === 'warning')
     expect(warnings).toEqual([expect.objectContaining({ code: 'JAVASCRIPT_SOURCE_TOO_DEEP', file: 'bundle.js' })])
@@ -112,10 +115,12 @@ test.concurrent("a JavaScript file that exhausts the compiler's call stack contr
 test.concurrent('a JavaScript scan keeps one owner per file across a rescan of curated architecture', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const scan = (await scanner.scan(root, {}, await javascriptFiles(root)))!
+    const scan = requireValue(await scanner.scan(root, {}, await javascriptFiles(root)))
     await reconcileScanObservations(root, [scan])
     const before = await loadAnnotatedArchitecture(root)
-    const component = before.elements.find(element => element.code.some(code => code.file === 'src/cart.mjs'))!
+    const component = requireValue(
+      before.elements.find(element => element.code.some(code => code.file === 'src/cart.mjs')),
+    )
     await editArchitecture(root, { id: component.id, title: 'Cart editing' })
     const curated = await loadAnnotatedArchitecture(root)
     expect((await reconcileScanObservations(root, [scan])).created).toBe(0)
@@ -162,9 +167,9 @@ test.concurrent('the scan reads a minified name a later pattern restores', async
       include: manifest.groma.scanner.include,
       exclude: [...manifest.groma.scanner.exclude, '!widget.min.js'],
     }
-    expect((await javascript.scan(root, {}, await scannerFiles(root, restored)))!.files.map(file => file.file)).toEqual(
-      ['app.js', 'widget.min.js'],
-    )
+    expect(
+      requireValue(await javascript.scan(root, {}, await scannerFiles(root, restored))).files.map(file => file.file),
+    ).toEqual(['app.js', 'widget.min.js'])
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -186,13 +191,13 @@ test
       await writeFile(path.join(root, 'c.js'), 'export const three = 3\n')
       await writeFile(path.join(root, 'package.json'), '{ "name": "listed", "bin": "a\\\\b.js" }')
       expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-      const scan = (await javascript.scan(root, {}, await javascriptFiles(root)))!
+      const scan = requireValue(await javascript.scan(root, {}, await javascriptFiles(root)))
       expect(Object.fromEntries(scan.files.map(file => [file.file, file.symbols.map(symbol => symbol.name)]))).toEqual({
         'a/b.js': ['one'],
         'a\\b.js': ['two'],
         'c.js': [],
       })
-      const two = scan.operations!.find(operation => operation.name === 'two')!
+      const two = requireValue(requireValue(scan.operations).find(operation => operation.name === 'two'))
       expect(two.file).toBe('a\\b.js')
       expect(scan.httpEndpoints).toEqual([
         expect.objectContaining({ operation: two.id, order: { application: 'a\\b.js#app', position: 0 } }),
@@ -210,10 +215,16 @@ test.concurrent('one body carries the same tokens whether it is written in JavaS
     const compared = (operations: ScanOperation[], file: string) =>
       operations
         .filter(operation => operation.file === file && operation.tokens)
-        .sort((left, right) => left.startLine! - right.startLine!)
-    const javascript = compared((await scanner.scan(root, {}, await javascriptFiles(root)))!.operations!, 'pick.js')
+        .sort((left, right) => requireValue(left.startLine) - requireValue(right.startLine))
+    const javascript = compared(
+      requireValue(requireValue(await scanner.scan(root, {}, await javascriptFiles(root))).operations),
+      'pick.js',
+    )
     const typescript = compared(
-      (await scanTypeScriptSource(root, await scannerFiles(root, typescriptManifest.groma.scanner)))!.operations!,
+      requireValue(
+        requireValue(await scanTypeScriptSource(root, await scannerFiles(root, typescriptManifest.groma.scanner)))
+          .operations,
+      ),
       'pick.ts',
     )
     // The bodies use postfix `++`, parentheses, `typeof`, `else`, an index and a constructor.
@@ -264,9 +275,9 @@ test.concurrent('a component outlines its JavaScript files with module, CommonJS
   try {
     await addScanner(root, artifact)
     const world = await loadAnnotatedArchitecture(root)
-    const component = world.elements.find(element => element.kind === 'component')!
+    const component = requireValue(world.elements.find(element => element.kind === 'component'))
     // The fixture's Code symbols are names the scan reports, so entries follow the scan's naming.
-    const scanned = (await scanner.scan(root, {}, await javascriptFiles(root)))!.files.flatMap(file =>
+    const scanned = requireValue(await scanner.scan(root, {}, await javascriptFiles(root))).files.flatMap(file =>
       file.symbols.map(symbol => symbol.name),
     )
     const named = component.code.flatMap(reference => (reference.symbol ? [reference.symbol] : []))
@@ -329,7 +340,7 @@ test.concurrent('CommonJS publication and module use give declarations their rea
     await writeFile(path.join(root, 'require.js'), "const fs = require('node:fs')\nfunction helper() {}\n")
     await writeFile(path.join(root, 'class.cjs'), 'module.exports = class Application { constructor() {} use() {} }\n')
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-    const scan = (await javascript.scan(root, {}, await javascriptFiles(root)))!
+    const scan = requireValue(await javascript.scan(root, {}, await javascriptFiles(root)))
     expect(scan.files.find(file => file.file === 'class.cjs')?.symbols.map(symbol => symbol.name)).toContain(
       'Application',
     )
@@ -337,7 +348,7 @@ test.concurrent('CommonJS publication and module use give declarations their rea
       root,
       ['chain.cjs', 'require.js', 'class.cjs'].map(file => ({ file, symbols: [] })),
     )
-    const declaration = (file: string) => files.find(item => item.file === file)!.declarations
+    const declaration = (file: string) => requireValue(files.find(item => item.file === file)).declarations
     expect(declaration('chain.cjs')).toEqual([expect.objectContaining({ name: 'create', visibility: 'public' })])
     expect(declaration('require.js')).toEqual([expect.objectContaining({ name: 'helper', visibility: 'private' })])
     expect(declaration('class.cjs')).toEqual([
@@ -359,9 +370,9 @@ test.concurrent('calls inside accessors belong to the accessor without entering 
     const source = 'class Request { get url() { return formatUrl() } }\nfunction formatUrl() { return "/" }\n'
     await writeFile(path.join(root, 'request.js'), source)
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-    const scan = (await javascript.scan(root, {}, await javascriptFiles(root)))!
-    const call = scan.invocations!.find(invocation => invocation.member === undefined)!
-    const owner = scan.operations!.find(operation => operation.id === call.source)!
+    const scan = requireValue(await javascript.scan(root, {}, await javascriptFiles(root)))
+    const call = requireValue(requireValue(scan.invocations).find(invocation => invocation.member === undefined))
+    const owner = requireValue(requireValue(scan.operations).find(operation => operation.id === call.source))
     expect(owner.position).toBe(source.indexOf('get url'))
     expect(owner.tokens).toBeUndefined()
   } finally {

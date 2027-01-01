@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import type { ScannerPlugin } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/dart/build.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const configured = process.env.GROMA_TEST_DART_PACKAGE
 const scannerTest = configured || Bun.which('dart') ? test.concurrent : test.skip
@@ -28,10 +29,10 @@ scannerTest(
       await writeFile(path.join(root, 'pubspec.yaml'), 'environment:\n  sdk: ">=3.13.0 <4.0.0"\n')
       await writeFile(path.join(root, pubspec), 'environment:\n  sdk: ^3.11.0\n')
       const selected = ['pubspec.yaml', pubspec, file]
-      const observation = (await scanner.scan(root, {}, selected))!
+      const observation = requireValue(await scanner.scan(root, {}, selected))
       expect(observation.files.map(item => item.file)).toEqual([file])
-      expect(await scanner.listSourceFiles!(root, {}, selected)).toEqual([file])
-      expect(observation.operations!.find(operation => operation.name === 'Message')).toMatchObject({
+      expect(await requireValue(scanner.listSourceFiles).call(scanner, root, {}, selected)).toEqual([file])
+      expect(requireValue(observation.operations).find(operation => operation.name === 'Message')).toMatchObject({
         position: source.indexOf('const Message'),
       })
       expect(observation.invocations).toEqual([
@@ -44,7 +45,7 @@ scannerTest(
         }),
       ])
       const references = [{ file, symbols: ['Message'] }]
-      const outline = await scanner.readCodeStructure!(root, references, {}, selected)
+      const outline = await requireValue(scanner.readCodeStructure).call(scanner, root, references, {}, selected)
       expect(outline[0].declarations[0]).toMatchObject({
         name: 'Message',
         line: 2,
@@ -55,9 +56,11 @@ scannerTest(
       })
       // An unselected nested manifest cannot override the selected parent or the parser default.
       await expect(scanner.scan(root, {}, ['pubspec.yaml', file])).rejects.toThrow(file)
-      await expect(scanner.readCodeStructure!(root, references, {}, [file])).rejects.toThrow(file)
+      await expect(requireValue(scanner.readCodeStructure).call(scanner, root, references, {}, [file])).rejects.toThrow(
+        file,
+      )
       await writeFile(path.join(root, file), `// @dart=3.11\n${source.slice(1)}`)
-      expect((await scanner.scan(root, {}, [file]))!.files.map(item => item.file)).toEqual([file])
+      expect(requireValue(await scanner.scan(root, {}, [file])).files.map(item => item.file)).toEqual([file])
       await writeFile(path.join(root, file), `// @dart=3.13\n${source.slice(1)}`)
       await expect(scanner.scan(root, {}, selected)).rejects.toThrow(file)
       await writeFile(path.join(root, file), source)

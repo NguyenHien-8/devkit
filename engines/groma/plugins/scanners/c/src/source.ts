@@ -1,5 +1,6 @@
 import type { CodeVisibility, ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { storageIsStatic } from '../../c-storage.ts'
 import type { MacroEvidence } from './macros.ts'
 
@@ -47,7 +48,7 @@ function conditionsOf(node: Node): Conditions {
 function uncertainMacroType(node: Node, macros: MacroEvidence): boolean {
   if (node.type === 'type_identifier' && macros.names.has(node.text)) return true
   if (node.type === 'macro_type_specifier') {
-    const name = node.childForFieldName('name')!.text
+    const name = requireValue(node.childForFieldName('name')).text
     if (!macros.neutralTypes.has(name)) return true
   }
   return node.namedChildren.some(child => uncertainMacroType(child, macros))
@@ -55,7 +56,8 @@ function uncertainMacroType(node: Node, macros: MacroEvidence): boolean {
 
 function uncertainModifier(node: Node, macros: MacroEvidence): boolean {
   if (node.type === 'macro_specifier') return !macros.neutralPrefixes.has(node.text)
-  if (node.type === 'macro_annotation') return !macros.neutralAnnotations.has(node.childForFieldName('name')!.text)
+  if (node.type === 'macro_annotation')
+    return !macros.neutralAnnotations.has(requireValue(node.childForFieldName('name')).text)
   const declarator = node.childForFieldName('declarator')
   if (declarator && uncertainModifier(declarator, macros)) return true
   return (
@@ -123,7 +125,7 @@ function addType(result: CSource, node: Node): void {
 }
 
 function callMember(node: Node): string | undefined {
-  const functionNode = node.childForFieldName('function')!
+  const functionNode = requireValue(node.childForFieldName('function'))
   if (functionNode.type === 'identifier') return functionNode.text
   if (functionNode.type === 'field_expression') return functionNode.childForFieldName('field')?.text
 }
@@ -137,9 +139,9 @@ function isMacroCall(node: Node, macros: MacroEvidence): boolean {
 function hasMacroCallee(node: Node, macros: MacroEvidence): boolean {
   if (node.type !== 'call_expression') return false
   if (isMacroCall(node, macros)) return true
-  const pending = [node.childForFieldName('function')!]
+  const pending = [node.childForFieldName('function')]
   while (pending.length) {
-    const callee = pending.pop()!
+    const callee = requireValue(pending.pop())
     if (['comment', 'string_literal', 'char_literal'].includes(callee.type)) continue
     if (isMacroCall(callee, macros) || (callee.childCount === 0 && macros.objectNames.has(callee.text))) return true
     pending.push(...callee.namedChildren)
@@ -156,9 +158,9 @@ function validateMacros(result: CSource, declaration: Node, macros: MacroEvidenc
   let valid = true
   const pending = [declaration]
   while (pending.length) {
-    const node = pending.pop()!
+    const node = requireValue(pending.pop())
     if (macroSyntax.has(node.type)) {
-      const name = node.type === 'macro_specifier' ? node.text : node.childForFieldName('name')!.text
+      const name = node.type === 'macro_specifier' ? node.text : requireValue(node.childForFieldName('name')).text
       if (!hasSelectedMacroDefinition(node, name, macros)) {
         addDiagnostic(
           result,
@@ -196,11 +198,12 @@ function uncertainMacroArgument(node: Node, macros: MacroEvidence): boolean {
 }
 
 function changesCallerScope(node: Node, macros: MacroEvidence): boolean {
-  if (node.type === 'macro_statement') return !macros.scopeNeutral.has(node.childForFieldName('name')!.text)
+  if (node.type === 'macro_statement')
+    return !macros.scopeNeutral.has(requireValue(node.childForFieldName('name')).text)
   if (isMacroCall(node, macros))
     return (
-      !macros.scopeNeutral.has(callMember(node)!) ||
-      uncertainMacroArgument(node.childForFieldName('arguments')!, macros)
+      !macros.scopeNeutral.has(requireValue(callMember(node))) ||
+      uncertainMacroArgument(requireValue(node.childForFieldName('arguments')), macros)
     )
   return node.childCount === 0 && macros.objectNames.has(node.text) && !macros.scopeNeutral.has(node.text)
 }
@@ -209,7 +212,7 @@ function changesCallerScope(node: Node, macros: MacroEvidence): boolean {
 function uncertainCallerScope(body: Node, macros: MacroEvidence): Node | undefined {
   const pending = [body]
   while (pending.length) {
-    const node = pending.pop()!
+    const node = requireValue(pending.pop())
     if (['comment', 'string_literal', 'char_literal', 'preproc_def', 'preproc_function_def'].includes(node.type))
       continue
     if (changesCallerScope(node, macros)) return node
@@ -247,7 +250,7 @@ function addFunctionBody(
     )
   const pending = [body]
   while (pending.length) {
-    const current = pending.pop()!
+    const current = requireValue(pending.pop())
     if (current.type === 'function_definition') {
       addNestedFunction(result, current, macros)
       continue
@@ -321,7 +324,7 @@ function declarationChildren(result: CSource, node: Node): Node[] | undefined {
 /** The pinned parser inserts only a semicolon when a conditional branch holds a function header. */
 function isConditionalSignature(node: Node): boolean {
   if (node.type !== 'declaration' || node.lastChild?.type !== ';' || !node.lastChild.isMissing) return false
-  if (node.children.some(child => child.hasError && child.id !== node.lastChild!.id)) return false
+  if (node.children.some(child => child.hasError && child.id !== requireValue(node.lastChild).id)) return false
   const declarators = node.childrenForFieldName('declarator')
   return declarators.length === 1 && !!functionName(declarators[0])
 }
@@ -394,7 +397,7 @@ function conditionalElseMarker(node: Node): boolean {
 function validFunctionBody(body: Node): boolean {
   const pending = [body]
   while (pending.length) {
-    const node = pending.pop()!
+    const node = requireValue(pending.pop())
     if (!node.hasError) continue
     if (node.isError || node.isMissing) {
       if (!conditionalIfMarker(node) && !conditionalElseMarker(node)) return false
@@ -432,7 +435,7 @@ export function analyzeTree(file: string, root: Node, macros: MacroEvidence): CS
   const prior: StaticDeclaration[] = []
   const pending = root.namedChildren.reverse()
   while (pending.length) {
-    const node = pending.pop()!
+    const node = requireValue(pending.pop())
     if (addConditionalFunction(result, node, pending.at(-1), prior, macros)) {
       pending.pop() // The shared body has been consumed by its possible function owners.
       continue

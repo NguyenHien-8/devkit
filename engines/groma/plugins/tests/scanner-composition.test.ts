@@ -16,6 +16,7 @@ import { composeInvocations } from '../../src/features/scanning/reconciliation/s
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { formatScanReport, scanRepository } from '../../src/features/scanning/scanner.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/scanner-composition')
 const ends = { source: 'src/emitter.ts', target: 'src/handler.ts' }
@@ -80,7 +81,7 @@ async function storedArchitecture(root: string) {
 test.concurrent('a complementary named binding survives unresolved observations from another compiler', async () => {
   const typescript = await observation('typescript', 'handler', true)
   const angular = await observation('angular')
-  typescript.invocations!.push({ ...typescript.invocations![0], binding: undefined })
+  requireValue(typescript.invocations).push({ ...requireValue(typescript.invocations)[0], binding: undefined })
   for (const scans of [
     [typescript, angular],
     [angular, typescript],
@@ -93,7 +94,7 @@ test.concurrent('a complementary named binding survives unresolved observations 
 test.concurrent('agreeing source providers combine across compiler IDs without multiplying interactions', async () => {
   const typescript = await observation('typescript')
   const angular = await observation('angular')
-  expect(typescript.operations![0].id).not.toBe(angular.operations![0].id)
+  expect(requireValue(typescript.operations)[0].id).not.toBe(requireValue(angular.operations)[0].id)
   const forward = inferRelationships([typescript, angular, typescript], owners(typescript))
   expect(forward).toEqual(inferRelationships([angular, typescript], owners(typescript)))
   expect(forward).toEqual([expect.objectContaining({ ...ends, technology: 'angular, typescript' })])
@@ -104,7 +105,7 @@ test.concurrent('incompatible certain providers are reported and cannot establis
   const typescript = await observation('typescript')
   const angular = await observation('angular', 'alternate')
   const ownership = owners(typescript)
-  ownership.set('src/alternate.ts', ownership.get('src/handler.ts')!)
+  ownership.set('src/alternate.ts', requireValue(ownership.get('src/handler.ts')))
   const forward = composeInvocations([typescript, angular])
   expect(forward.conflicts).toHaveLength(1)
   expect(forward.conflicts[0].code).toBe('conflicting-providers')
@@ -131,8 +132,8 @@ test.concurrent('overlapping observations preserve curated membership and author
       expect(owner(overlap, file.file).code.filter(reference => reference.file === file.file)).toHaveLength(2)
     }
     const conflict = await observation('angular', 'alternate')
-    conflict.roots.find(root => root.id === 'root')!.name = 'Framework'
-    conflict.roots.find(root => root.parent === 'root')!.name = 'Framework'
+    requireValue(conflict.roots.find(root => root.id === 'root')).name = 'Framework'
+    requireValue(conflict.roots.find(root => root.parent === 'root')).name = 'Framework'
     const summary = await reconcileScanObservations(root, [conflict, typescript])
     expect(summary.created).toBe(0)
     expect(summary.evidenceConflicts).toHaveLength(1)
@@ -226,12 +227,14 @@ test.concurrent('healthy scanners update overlapping evidence while failed scann
 test.concurrent('TypeScript locates declarations and invocations using source offsets', async () => {
   const root = await repository()
   try {
-    const scan = (await scanTypeScriptSource(root, await scannerFiles(root, typescriptManifest.groma.scanner)))!
+    const scan = requireValue(
+      await scanTypeScriptSource(root, await scannerFiles(root, typescriptManifest.groma.scanner)),
+    )
     const source = await readFile(path.join(root, 'src/emitter.ts'), 'utf8')
-    const call = scan.invocations!.find(invocation => invocation.member === 'emit')!
-    const operation = scan.operations!.find(operation => operation.id === call.source)!
-    expect(source.slice(operation.position, operation.position! + 15)).toBe('export function')
-    expect(source.slice(call.position, call.position! + 11)).toBe('output.emit')
+    const call = requireValue(requireValue(scan.invocations).find(invocation => invocation.member === 'emit'))
+    const operation = requireValue(requireValue(scan.operations).find(operation => operation.id === call.source))
+    expect(source.slice(operation.position, requireValue(operation.position) + 15)).toBe('export function')
+    expect(source.slice(call.position, requireValue(call.position) + 11)).toBe('output.emit')
     expect(call.unresolved).toBe(true)
   } finally {
     await rm(root, { recursive: true, force: true })

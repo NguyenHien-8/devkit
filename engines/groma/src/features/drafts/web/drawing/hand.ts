@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import { EXTERNAL_ISLAND, PEOPLE_ISLAND } from '../../../model/shared-islands.ts'
 import type { PlannedPart } from '../../../model/types.ts'
 import { type Box, boxesOf } from '../../../visualization/layout/drafts/boxes.ts'
@@ -37,7 +38,7 @@ export interface Hand {
 function placesIn(chain: readonly string[], wish: RoutePoint, source: Placement): Places {
   return Object.fromEntries(
     chain.map((id, index) => {
-      const { gx, gy } = index === 0 ? wish : difference(rectOf(source, id), rectOf(source, chain[index - 1]!))
+      const { gx, gy } = index === 0 ? wish : difference(rectOf(source, id), rectOf(source, itemAt(chain, index - 1)))
       return [id, [Math.round(gx), Math.round(gy)]]
     }),
   )
@@ -68,7 +69,7 @@ export function takeInHand(part: PlannedPart, version: Version, nextId: () => st
 
   /** What hangs at the pointer, with the corner of its outermost thing on a whole cell of the ground. */
   function hang(cell: RoutePoint, chain: readonly string[], source: Placement, { corner }: Ground) {
-    const outermost = rectOf(source, chain[0]!)
+    const outermost = rectOf(source, itemAt(chain, 0))
     const partCorner = difference(cell, grip)
     const outerCorner = difference(partCorner, difference(rectOf(source, part.id), outermost))
     const onGround = difference(outerCorner, corner)
@@ -79,7 +80,7 @@ export function takeInHand(part: PlannedPart, version: Version, nextId: () => st
 
   /** The step that puts the part, with the surfaces that come along, on the ground. */
   function putDown({ ground, missing }: Foundation, places: Places): Step {
-    const surface = missing.length === 0 ? ground.surface : { parentId: missing.at(-1)!.id }
+    const surface = missing.length === 0 ? ground.surface : { parentId: requireValue(missing.at(-1)).id }
     return before => {
       const next = withSurface(
         { ...before, parts: [...before.parts, ...missing, ...(isNew ? [part] : [])] },
@@ -106,7 +107,7 @@ export function takeInHand(part: PlannedPart, version: Version, nextId: () => st
       const { wish, pieces } = hang(cell, chain, source, SHEET_GROUND)
       return { pieces, takes: undefined, arrival: key, step: putDown(foundation, placesIn(chain, wish, source)) }
     }
-    const island = boxesOf(map).get(key)!
+    const island = requireValue(boxesOf(map).get(key))
     const { gx, gy } = island.item.rect
     const { wish, pieces } = hang(cell, [part.id], source, { ...SHEET_GROUND, corner: { gx, gy }, id: key })
     return {
@@ -124,7 +125,12 @@ export function takeInHand(part: PlannedPart, version: Version, nextId: () => st
     const source = isNew || missing.length > 0 ? onNewSurfaces() : map
     const chain = [...missing.map(({ id }) => id), part.id]
     const { wish, pieces } = hang(cell, chain, source, ground)
-    return { pieces, takes: ground.id, arrival: chain[0]!, step: putDown(foundation, placesIn(chain, wish, source)) }
+    return {
+      pieces,
+      takes: ground.id,
+      arrival: itemAt(chain, 0),
+      step: putDown(foundation, placesIn(chain, wish, source)),
+    }
   }
 
   return {

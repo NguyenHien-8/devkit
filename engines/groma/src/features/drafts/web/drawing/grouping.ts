@@ -1,4 +1,5 @@
 import { kebabCase } from '../../../../shared/naming.ts'
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { PlannedPart } from '../../../model/types.ts'
 import { newPart, withoutPlace, withSurface } from '../../edit.ts'
 import { partsOnMap } from '../draft/parts-tree.ts'
@@ -30,7 +31,7 @@ export function intoGroup(part: PlannedPart, name: string, version: Version, nex
   const alone = mapOfAlone(version, part, [system, container, group], { parentId: container.id, group: group.id })
   const inside = difference(rectOf(alone, part.id), rectOf(alone, group.id))
   const { sheet } = version
-  const corner = difference(difference(rectOf(sheet, part.id), inside), rectOf(sheet, parentId!))
+  const corner = difference(difference(rectOf(sheet, part.id), inside), rectOf(sheet, requireValue(parentId)))
   return draft => {
     const next = withSurface({ ...draft, parts: [...draft.parts, { ...group, parentId }] }, part.id, {
       parentId,

@@ -13,6 +13,7 @@ import {
   type ScanSymbol,
   type SourceReference,
 } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { bindAbortTeardown, terminateChildProcess } from '../../worker-process.ts'
 
 interface FileEvidence {
@@ -64,10 +65,10 @@ function readEvidence(root: string, files: string[], signal?: AbortSignal): Prom
     const unbindAbort = bindAbortTeardown(signal, () => {
       void terminateChildProcess(child, 0)
     })
-    child.stdin!.on('error', () => {
+    requireValue(child.stdin).on('error', () => {
       /* execFile reports worker exit. */
     })
-    child.stdin!.end(JSON.stringify({ root, files }))
+    requireValue(child.stdin).end(JSON.stringify({ root, files }))
   })
 }
 
@@ -94,7 +95,7 @@ function outline(file: FileEvidence, symbols: string[]): CodeFile {
         ...(declaration.kind === 'type'
           ? {
               kind: 'type',
-              members: declaration.members!.map(member => ({
+              members: requireValue(declaration.members).map(member => ({
                 ...member,
                 entry: symbols.includes(member.name) || symbols.includes(`${declaration.name}.${member.name}`),
               })),

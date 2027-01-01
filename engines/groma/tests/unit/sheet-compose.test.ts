@@ -6,6 +6,7 @@ import { contains, MARGIN, unionRects } from '../../src/features/visualization/l
 import { contentInset, ISLAND_FONT, labelBand } from '../../src/features/visualization/layout/measure.ts'
 import { placeWorld } from '../../src/features/visualization/layout/place.ts'
 import { ROUTE_SPACING, ROUTE_UNIT, routeReach } from '../../src/features/visualization/layout/route/space.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box, sheetScene, uses } from '../support/helpers.ts'
 
 const unit = { x: 0, y: 0, width: 1, height: 1 }
@@ -101,15 +102,15 @@ test.concurrent('a disconnected edge cannot turn a direct entry fan-out into col
 test.concurrent('the composed system reads west to east while complete subtrees remain together', () => {
   const placement = placeWorld(flowWorld())
   const slabs = new Map(placement.slabs.map(slab => [slab.id, slab]))
-  const right = (id: string): number => slabs.get(id)!.rect.gx + slabs.get(id)!.rect.w
+  const right = (id: string): number => requireValue(slabs.get(id)).rect.gx + requireValue(slabs.get(id)).rect.w
 
   for (const entry of ['entry-a', 'entry-b']) {
-    assert.ok(right(entry) < slabs.get('mid-a')!.rect.gx)
+    assert.ok(right(entry) < requireValue(slabs.get('mid-a')).rect.gx)
   }
-  assert.ok(right('mid-a') < slabs.get('core')!.rect.gx)
-  assert.ok(right('mid-b') < slabs.get('core')!.rect.gx)
-  assert.ok(slabs.get('mid-b')!.rect.gy > slabs.get('mid-a')!.rect.gy)
-  assert.ok(slabs.get('mid-b')!.rect.gy > slabs.get('core')!.rect.gy)
+  assert.ok(right('mid-a') < requireValue(slabs.get('core')).rect.gx)
+  assert.ok(right('mid-b') < requireValue(slabs.get('core')).rect.gx)
+  assert.ok(requireValue(slabs.get('mid-b')).rect.gy > requireValue(slabs.get('mid-a')).rect.gy)
+  assert.ok(requireValue(slabs.get('mid-b')).rect.gy > requireValue(slabs.get('core')).rect.gy)
 
   for (const building of placement.buildings.filter(item => item.kind === 'component')) {
     const slab =
@@ -131,14 +132,16 @@ test.concurrent('final container positions determine the system and sheet bounds
   const world = flowWorld()
   const original = structuredClone(world)
   const placement = placeWorld(world)
-  const island = placement.islands.find(item => item.kind === 'system')!
-  const occupied = unionRects(placement.slabs.filter(slab => slab.island === island.key).map(slab => slab.rect))!
+  const island = requireValue(placement.islands.find(item => item.kind === 'system'))
+  const occupied = requireValue(
+    unionRects(placement.slabs.filter(slab => slab.island === island.key).map(slab => slab.rect)),
+  )
 
   assert.ok(Math.abs(occupied.gx - island.rect.gx - 2) < 0.001)
   assert.ok(Math.abs(occupied.gy - island.rect.gy - 2) < 0.001)
   assert.ok(Math.abs(island.rect.w - occupied.w - 4) < 0.001)
   assert.ok(Math.abs(island.rect.d - occupied.d - 4 - labelBand(ISLAND_FONT)) < 0.001)
-  const islands = unionRects(placement.islands.map(item => item.rect))!
+  const islands = requireValue(unionRects(placement.islands.map(item => item.rect)))
   assert.equal(placement.sheet.w, islands.gx + islands.w + MARGIN)
   assert.equal(placement.sheet.d, islands.gy + islands.d + MARGIN)
   assert.deepEqual(placeWorld(world), placement)
@@ -152,14 +155,14 @@ test.concurrent('mediator composition preserves connection space as the same flo
   )
   const before = structuredClone(world)
   const scene = sheetScene(world)
-  const flow = containerFlow(scene, 'observed:service', world.relationships)!
+  const flow = requireValue(containerFlow(scene, 'observed:service', world.relationships))
   const slabs = new Map(scene.slabs.map(slab => [slab.representationId, slab]))
   const reach = routeReach(flow.connections.reduce((count, connection) => count + connection.weight, 0))
-  const right = (id: string) => slabs.get(id)!.rect.gx + slabs.get(id)!.rect.w
-  const mediatorLeft = Math.min(...flow.mediators.map(id => slabs.get(id)!.rect.gx))
+  const right = (id: string) => requireValue(slabs.get(id)).rect.gx + requireValue(slabs.get(id)).rect.w
+  const mediatorLeft = Math.min(...flow.mediators.map(id => requireValue(slabs.get(id)).rect.gx))
   const mediatorRight = Math.max(...flow.mediators.map(right))
   assert.ok(mediatorLeft - Math.max(...flow.entries.map(right)) >= 2 * reach)
-  assert.ok(slabs.get(flow.core)!.rect.gx - mediatorRight >= 2 * reach)
+  assert.ok(requireValue(slabs.get(flow.core)).rect.gx - mediatorRight >= 2 * reach)
   assert.equal(scene.routes.length, world.relationships.length)
   assert.deepEqual(world, before)
 })
@@ -168,7 +171,7 @@ test.concurrent('container composition retains the enclosing system port capacit
   const world = flowWorld()
   world.relationships.push(...Array.from({ length: 96 }, (_, index) => uses(`system:${index}`, 'architect', 'service')))
   const scene = sheetScene(world)
-  const island = scene.islands.find(item => item.kind === 'system')!
+  const island = requireValue(scene.islands.find(item => item.kind === 'system'))
   assert.ok((Math.min(island.rect.w, island.rect.d) * ROUTE_UNIT) / 2 >= 2 * 95 * ROUTE_SPACING)
   assert.equal(scene.routes.length, world.relationships.length)
 })

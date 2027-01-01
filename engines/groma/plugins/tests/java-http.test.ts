@@ -6,6 +6,7 @@ import { type HttpEndpointSegment, type HttpRequestSegment, parseScanObservation
 import { buildWorker } from '../../plugins/scanners/java/build.ts'
 import { javaCommand, run } from '../../plugins/scanners/java/src/process.ts'
 import { httpRelationships } from '../../src/features/relationships/http-relationships.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 function route(segments: readonly (HttpEndpointSegment | HttpRequestSegment)[]): string {
   return segments
@@ -31,10 +32,12 @@ test.concurrent('Java reports the endpoints its controllers serve and the reques
     const scan = parseScanObservation(
       await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, `${sources.join('\n')}\n`),
     )
-    const operations = new Map(scan.operations!.map(operation => [operation.id, operation]))
-    const owner = (id: string) => path.posix.basename(operations.get(id)!.file)
+    const operations = new Map(requireValue(scan.operations).map(operation => [operation.id, operation]))
+    const owner = (id: string) => path.posix.basename(requireValue(operations.get(id)).file)
     expect(
-      scan.httpEndpoints!.map(endpoint => `${endpoint.method} /${route(endpoint.path)} ${owner(endpoint.operation)}`),
+      requireValue(scan.httpEndpoints).map(
+        endpoint => `${endpoint.method} /${route(endpoint.path)} ${owner(endpoint.operation)}`,
+      ),
     ).toEqual([
       'POST /admin/talks AdminController.java',
       'POST /staff/talks AdminController.java',
@@ -72,7 +75,7 @@ test.concurrent('Java reports the endpoints its controllers serve and the reques
       'GET /api/:version(constrained)/archive TalksController.java',
     ])
     expect(
-      scan.httpRequests!.map(request =>
+      requireValue(scan.httpRequests).map(request =>
         [
           request.method ?? '(none)',
           `${request.configured ? '{base}' : ''}/${route(request.path)}`,
@@ -145,7 +148,9 @@ interface ExtensionsService {
       await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, 'src/main/java/ExtensionsService.java\n'),
     )
     expect(scan.httpEndpoints).toEqual([])
-    expect(scan.httpRequests!.map(request => [request.method, route(request.path), request.configured])).toEqual([
+    expect(
+      requireValue(scan.httpRequests).map(request => [request.method, route(request.path), request.configured]),
+    ).toEqual([
       ['GET', 'extensions', true],
       ['POST', 'extensions/dynamic', true],
     ])
@@ -173,7 +178,7 @@ class Gateway {
     const scan = parseScanObservation(
       await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, 'src/main/java/Gateway.java\n'),
     )
-    expect(scan.httpRequests!.map(request => [request.method, route(request.path)])).toEqual([
+    expect(requireValue(scan.httpRequests).map(request => [request.method, route(request.path)])).toEqual([
       ['GET', 'unknown/owners/dynamic'],
     ])
   } finally {
@@ -203,9 +208,9 @@ class Services {
     const scan = parseScanObservation(
       await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, 'src/main/java/Services.java\n'),
     )
-    expect(scan.httpRequests!.map(request => [request.method, route(request.path), request.configured])).toEqual([
-      ['GET', 'repos/dynamic/dynamic/contributors', true],
-    ])
+    expect(
+      requireValue(scan.httpRequests).map(request => [request.method, route(request.path), request.configured]),
+    ).toEqual([['GET', 'repos/dynamic/dynamic/contributors', true]])
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -247,16 +252,14 @@ interface Retrofit {
     const scan = parseScanObservation(
       await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, 'src/main/java/Clients.java\n'),
     )
-    const operations = new Map(scan.operations!.map(operation => [operation.id, operation.name]))
+    const operations = new Map(requireValue(scan.operations).map(operation => [operation.id, operation.name]))
     // Only Spring is known to send the request of an annotated default method. MicroProfile is not established,
     // so it reports none, and no client receives a static call.
-    expect(scan.httpRequests!.map(request => operations.get(request.operation)).sort()).toEqual([
-      'Exchange#defaulted()',
-      'Exchange#sent()',
-      'Feign#sent()',
-      'MicroProfile#sent()',
-      'Retrofit#sent()',
-    ])
+    expect(
+      requireValue(scan.httpRequests)
+        .map(request => operations.get(request.operation))
+        .sort(),
+    ).toEqual(['Exchange#defaulted()', 'Exchange#sent()', 'Feign#sent()', 'MicroProfile#sent()', 'Retrofit#sent()'])
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -305,7 +308,7 @@ class Client {
     const scan = parseScanObservation(
       await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, 'src/main/java/Client.java\n'),
     )
-    expect(scan.httpRequests!.map(request => [request.method, route(request.path)])).toEqual([
+    expect(requireValue(scan.httpRequests).map(request => [request.method, route(request.path)])).toEqual([
       ['GET', 'unknown/owners/7'],
       ['POST', 'unknown/owners'],
       ['PATCH', 'unknown/owners/7'],

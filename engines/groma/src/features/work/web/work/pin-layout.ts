@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { Point } from '../../../model/types.ts'
 
 /** Leave room for the badge's focus ring and selection marker. */
@@ -69,7 +70,7 @@ export function createPinLayout(area: PinArea) {
     // Keep an off-screen element's pin with the element. In a full frame, space the overflow out as usual.
     const inside = anchor.x >= area.left && anchor.x <= area.right && anchor.y >= area.top && anchor.y <= area.bottom
     const slot = inside ? closestHead(occupied, anchor, half, pitch, area) : undefined
-    const { x, y } = slot ?? closestHead(occupied, anchor, half, pitch, UNBOUNDED)!
+    const { x, y } = slot ?? requireValue(closestHead(occupied, anchor, half, pitch, UNBOUNDED))
     const box = { left: x - half, right: x + half, top: y - pitch, bottom: y }
     const index = occupied.findIndex(other => other.left > box.left)
     occupied.splice(index < 0 ? occupied.length : index, 0, box)

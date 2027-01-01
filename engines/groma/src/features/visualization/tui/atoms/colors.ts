@@ -1,6 +1,6 @@
 import { RGBA } from '@opentui/core'
-
 import { GROMA_ACCENT_ON_LIGHT, GROMA_ACCENT_ON_TINTS } from '../../../../shared/brand.ts'
+import { requireValue } from '../../../../shared/require-value.ts'
 import { bundledTheme } from '../../../settings/themes/bundled.ts'
 import type { Palette } from '../../../settings/themes/definition.ts'
 
@@ -26,7 +26,7 @@ function brightness(colour: string): number {
  */
 export function mapColors(background?: string): MapColors {
   const light = background !== undefined && brightness(background) > 0.5
-  const { paper, ink, muted, line, colors } = bundledTheme(light ? 'light' : 'dark')!.palette
+  const { paper, ink, muted, line, colors } = requireValue(bundledTheme(light ? 'light' : 'dark')).palette
   return {
     ink,
     muted,

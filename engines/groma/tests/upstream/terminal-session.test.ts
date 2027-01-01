@@ -2,12 +2,12 @@ import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { createTestRenderer } from '@opentui/core/testing'
-
 import { noComponentsTitle } from '../../src/features/model/empty-world.ts'
 import type { Point, WorldElement } from '../../src/features/model/types.ts'
 import { ZOOM_NAMES, ZOOMS, type Zoom } from '../../src/features/visualization/tui/map/zoom.ts'
 import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
 import { mountTerminalViewer, type TerminalViewer } from '../../src/features/visualization/tui/terminal-viewer.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import {
   navigationWorld,
   repositoryRoot,
@@ -80,12 +80,13 @@ class Session {
     await this.terminal.renderOnce()
     const { spans } = this.terminal.captureSpans().lines[0]
     const grounds = ZOOMS.map(zoom =>
-      spans
-        .find(({ text }) => text.includes(ZOOM_NAMES[zoom]))!
+      requireValue(spans.find(({ text }) => text.includes(ZOOM_NAMES[zoom])))
         .bg.toInts()
         .join(),
     )
-    const zoom = ZOOMS.find((_, index) => grounds.filter(ground => ground === grounds[index]).length === 1)!
+    const zoom = requireValue(
+      ZOOMS.find((_, index) => grounds.filter(ground => ground === grounds[index]).length === 1),
+    )
     return { path: this.terminal.captureCharFrame().split(/ {2,}/)[0].trim(), zoom }
   }
 }
@@ -165,7 +166,7 @@ test.concurrent('an open search goes on in an updated architecture', () =>
     keys.pressBackspace()
     const best = await chosen()
     keys.pressArrow('down')
-    without('pright', (await chosen())!)
+    without('pright', requireValue(await chosen()))
     assert.equal(await chosen(), best, 'the best match takes the place of the one that is gone')
   }))
 
@@ -298,7 +299,8 @@ test.concurrent('a commit given up while it opens leaves the shown one as it is,
       if (id === slow.id) await reading.promise
       return { ...model, revision: id === slow.id ? slow : revision }
     },
-    readStructure: async (...of) => (asked === slow.id ? [] : sourceHost.readStructure!(...of)),
+    readStructure: async (...of) =>
+      asked === slow.id ? [] : requireValue(sourceHost.readStructure).call(sourceHost, ...of),
   }
   await Session.run(
     model,

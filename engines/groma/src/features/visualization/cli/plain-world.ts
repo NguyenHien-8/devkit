@@ -1,6 +1,7 @@
 import { annotateArchitecture } from '../../../app/core.ts'
 import { GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
 import { type ListWindow, listPage, listWindowFooter } from '../../../shared/list-window.ts'
+import { requireValue } from '../../../shared/require-value.ts'
 import { compareStrings as compareIds } from '../../../shared/values.ts'
 import { draftState } from '../../drafts/progress.ts'
 import { draftIdOf } from '../../drafts/resolve.ts'
@@ -69,7 +70,7 @@ function plainRelationshipSection(title: string, relationships: readonly PlainRe
 /** Every relationship with both ends lifted to their root elements; a relationship inside one root disappears. */
 export function rootRelationships(world: ArchitectureGraph): PlainRelationship[] {
   const parentOf = parentOfElements(world.elements)
-  const rootOf = (id: string) => ancestorIds(id, parentOf).at(-1)!
+  const rootOf = (id: string) => requireValue(ancestorIds(id, parentOf).at(-1))
   return world.relationships
     .map(relationship => ({
       ...relationship,
@@ -276,7 +277,7 @@ export async function renderPlainChanges(
   const { components, unowned } = await readComponentChanges(root, from, to)
   const owners = Object.values(components)
     .filter(change => change.status !== 'unchanged')
-    .map(change => ({ ...change, element: change.after ?? change.before! }))
+    .map(change => ({ ...change, element: change.after ?? requireValue(change.before) }))
     .sort((a, b) => byId(a.element, b.element))
   const page = listPage([...owners, ...unowned], window)
   if (window.count) return String(page.items.length)
@@ -378,7 +379,8 @@ async function superprojectRecord(
   const draftId = draftPlanning(model, target) ?? target
   const draft = model.drafts.find(({ id }) => id === draftId)
   if (draft?.project !== undefined) return renderPlainRecord(repositoryRoot, draft.id, plain, window)
-  if (draft !== undefined) return { ok: true, text: draftPage((await openDrafts(repositoryRoot)).records, draft.id)! }
+  if (draft !== undefined)
+    return { ok: true, text: requireValue(draftPage((await openDrafts(repositoryRoot)).records, draft.id)) }
   const flow = projectKey === undefined ? model.flows.find(({ id }) => id === target) : undefined
   if (flow !== undefined) return { ok: true, text: await readDocument(repositoryRoot, flow.sourceFilename) }
   return fileAnswer(repositoryRoot, model, target, window)

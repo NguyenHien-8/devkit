@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import type { Point } from '../../../../model/types.ts'
 import type { MarkdownBlock, MarkdownSpan, MarkdownStyle } from '../../../../workspaces/project-markdown.ts'
 import type { ProjectProfile } from '../../../../workspaces/project-profile.ts'
@@ -64,7 +65,7 @@ export interface Blueprint {
   projectPlate?: ProjectPlate
 }
 
-export const projectedCorners = (rect: CellRect, project: Projector, z = 0): Point[] => [
+export const projectedCorners = (rect: CellRect, project: Projector, z = 0): [Point, Point, Point, Point] => [
   project(rect.gx, rect.gy, z),
   project(rect.gx + rect.w, rect.gy, z),
   project(rect.gx + rect.w, rect.gy + rect.d, z),
@@ -185,8 +186,9 @@ function wrapBlock(block: MarkdownBlock, width: number, size: number): PlateRun[
       lineText = ''
     }
     const text = `${lineText === '' ? '' : separator}${span.text}`
-    const line = lines.at(-1)!
-    if (sameStyle(line.at(-1), span)) line.at(-1)!.text += text
+    const line = requireValue(lines.at(-1))
+    const last = line.at(-1)
+    if (last && sameStyle(last, span)) last.text += text
     else line.push({ text, styles: [...span.styles] })
     lineText += text
     pendingSpace = false

@@ -3,6 +3,7 @@ import { parseFrontmatter } from 'comark/plugins/frontmatter'
 import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
 import { isReservedDocument } from '../../infrastructure/architecture-path.ts'
 import { GromaFileSystem, requireOkfIndex } from '../../infrastructure/groma-filesystem.ts'
+import { requireValue } from '../../shared/require-value.ts'
 import { deepFreeze } from '../../shared/values.ts'
 import type { ArchitectureDocument, ArchitectureRecords, DraftRecord, FilesystemAccessHandler } from '../model/types.ts'
 import { parseArchitectureMarkdown } from './architecture-markdown.ts'
@@ -184,7 +185,7 @@ export async function savedRecords(markdown: ReadonlyMap<string, string>): Promi
   if (markdown.size) {
     const index = [...markdown.keys()].find(file => relativeToGromaRoot(file) === 'index.md')
     if (!index) throw new Error('Missing OKF index in revision')
-    requireOkfIndex(markdown.get(index)!, index)
+    requireOkfIndex(requireValue(markdown.get(index)), index)
   }
   const documents: Promise<ArchitectureDocument>[] = []
   const drafts: DraftRecord[] = []

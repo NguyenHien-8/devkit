@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import { type DraftMark, draftMarks, isPlanned } from '../../../drafts/marks.ts'
 import type { AnnotatedArchitectureModel, AnnotatedRelationship, ArchitectureGraph } from '../../../model/types.ts'
 import { measuredBuilding } from '../building.ts'
@@ -56,7 +57,7 @@ function connectionsOf(
 /** Moves a box to its place on a surface. */
 function putAt(box: Box, surface: Box, places: Places): void {
   const { gx, gy } = surface.item.rect
-  const [east, south] = places[placeKey(box)]!
+  const [east, south] = requireValue(places[placeKey(box)])
   const cell = wholeCells(surface, box)
   move(box, cell('gx', gx + east, Math.round) - box.item.rect.gx, cell('gy', gy + south, Math.round) - box.item.rect.gy)
   box.placed = true
@@ -99,15 +100,15 @@ function prepare(surface: Box, layer: Layer, waiting: Piece[]): void {
 function nextPiece(waiting: readonly Piece[], map: Boxes, arrival: string | undefined): Piece {
   const ready = waiting.filter(piece => map.has(piece.holder))
   const others = ready.filter(piece => placeKey(piece.box) !== arrival)
-  return others.find(piece => piece.partners.some(key => map.has(key))) ?? others[0] ?? ready[0]!
+  return others.find(piece => piece.partners.some(key => map.has(key))) ?? others[0] ?? itemAt(ready, 0)
 }
 
 function layPiece(map: Boxes, { box, holder: key, partners }: Piece, { places, arrival }: Layer): void {
-  const holder = map.get(key)!
+  const holder = requireValue(map.get(key))
   if (placeKey(box) === arrival?.key) {
     // Nothing of its draft is fixed now, so the draft makes room like the rest of the map.
     for (const other of map.values()) if (placeKey(other) in arrival.givesWay) other.placed = false
-    const [east, south] = places[arrival.key]!
+    const [east, south] = requireValue(places[arrival.key])
     insert(holder, box, { gx: holder.item.rect.gx + east, gy: holder.item.rect.gy + south }, true)
   } else
     insert(
@@ -149,7 +150,7 @@ function placeSharedIslands(sheet: Box, places: Places): void {
 
 /** Brings the parts of a layer onto the map. `arranged` holds them as Groma arranged them among themselves. */
 function layOver(map: Boxes, layer: Layer, arranged: Boxes): void {
-  placeSharedIslands(map.get(SHEET)!, layer.places)
+  placeSharedIslands(requireValue(map.get(SHEET)), layer.places)
   const waiting: Piece[] = []
   // The innermost surfaces come first, so each has its size before anything takes its place beside it.
   for (const box of [...arranged.values()].reverse()) {

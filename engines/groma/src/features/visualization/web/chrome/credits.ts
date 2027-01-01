@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-
 import packageJson from '../../../../../package.json' with { type: 'json' }
-
 import { compiledAsset, packageAssetName } from '../../../../infrastructure/compiled-asset.ts'
+import { itemAt } from '../../../../shared/require-value.ts'
 import { escaped } from '../atoms/escape.ts'
 
 interface DependencyManifest {
@@ -37,7 +36,7 @@ function packageFile(name: string, file: string): string {
 
 function licenseOf(name: string, manifest: DependencyManifest): string {
   if (manifest.license !== undefined) return manifest.license
-  return readFileSync(packageFile(name, 'LICENSE'), 'utf8').split(/\r?\n/, 1)[0]!
+  return itemAt(readFileSync(packageFile(name, 'LICENSE'), 'utf8').split(/\r?\n/, 1), 0)
 }
 
 function repositoryUrl(repository: DependencyManifest['repository']): string {

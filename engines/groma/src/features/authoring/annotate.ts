@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { requireValue } from '../../shared/require-value.ts'
 import { withPlannedParts } from '../drafts/graph.ts'
 import { draftsIn, storedDrafts } from '../drafts/stored-drafts.ts'
 import { buildArchitectureModel } from '../model/architecture-model.ts'
@@ -106,7 +107,8 @@ export function annotateCurrentArchitecture(
     // The web pane offers a new parent only for a component the write would move.
     movable:
       element.kind === 'component' &&
-      moveBlocker(element, documents.get(element.sourceFilename)!.body, model.relationships, flows) === undefined,
+      moveBlocker(element, requireValue(documents.get(element.sourceFilename)).body, model.relationships, flows) ===
+        undefined,
     origin: elementOrigin(element),
   }))
 

@@ -1,5 +1,6 @@
 import { architectureElementPath } from '../../infrastructure/architecture-path.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
+import { requireValue } from '../../shared/require-value.ts'
 import { applyRewrites, requireLoadableResult, requireUncurated, type StructuralResult } from '../authoring/curate.ts'
 import { linkWrites, withMovedLinks } from '../authoring/curate-rename.ts'
 import { type CurationContext, type DocumentWrite, relocated, requireElement } from '../authoring/curate-rewrites.ts'
@@ -174,11 +175,13 @@ async function build(
   parts: readonly PlannedElement[],
   found?: readonly string[],
 ): Promise<StructuralResult> {
-  const { id, group } = parts.at(-1)!
+  const { id, group } = requireValue(parts.at(-1))
   const { context, created } = await withNewRecords(repositoryRoot, draft, parts)
   const part = requireElement(context.byId, id)
   const { rewrites, absorbed } =
-    found === undefined ? { rewrites: [], absorbed: [] } : await takeOver(context, part, created.at(-1)!, found)
+    found === undefined
+      ? { rewrites: [], absorbed: [] }
+      : await takeOver(context, part, requireValue(created.at(-1)), found)
   const named = namedPartIds(draft)
   const alsoNamed = absorbed.find(element => named.has(element.id))
   if (alsoNamed !== undefined)

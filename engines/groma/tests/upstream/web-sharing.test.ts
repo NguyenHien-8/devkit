@@ -9,6 +9,7 @@ import { sharingMetadata } from '../../src/features/export/web/sharing/metadata.
 import { bundledThemes } from '../../src/features/settings/themes/bundled.ts'
 import { startWebViewer } from '../../src/features/visualization/web/server.ts'
 import { loadProjectProfile, saveProjectProfile } from '../../src/features/workspaces/project-profile.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/empty-project')
 const mappedFixture = path.resolve(import.meta.dir, '../../test/fixtures/source-view')
@@ -32,7 +33,7 @@ async function headMetadata(html: string): Promise<Map<string, string>> {
   await new HTMLRewriter()
     .on('head meta[property]', {
       element(element) {
-        fields.set(element.getAttribute('property')!, element.getAttribute('content')!)
+        fields.set(requireValue(element.getAttribute('property')), requireValue(element.getAttribute('content')))
       },
     })
     .transform(new Response(html))
@@ -78,7 +79,7 @@ test.concurrent('live initial metadata uses the project profile and links to a t
   try {
     await cp(fixture, root, { recursive: true })
     const project = await loadProjectProfile(root)
-    await saveProjectProfile(root, { ...project!, title: 'Shared project', description: 'Tracks submitted requests.' })
+    await saveProjectProfile(root, { ...project, title: 'Shared project', description: 'Tracks submitted requests.' })
     viewer = await startWebViewer(root, { port: 0, workSource: emptyWork() })
     for (const theme of ['light', 'dark', 'blueprint']) {
       const url: string = `${viewer.url}/?theme=${theme}`
@@ -87,7 +88,7 @@ test.concurrent('live initial metadata uses the project profile and links to a t
       assert.equal(fields.get('og:description'), 'Tracks submitted requests.')
       assert.equal(fields.get('og:url'), url)
       assert.equal(fields.get('og:image'), `${viewer.url}/cover-${theme}.png`)
-      const image = await fetch(fields.get('og:image')!)
+      const image = await fetch(requireValue(fields.get('og:image')))
       assert.equal(image.headers.get('content-type'), 'image/png')
       assertCover(Buffer.from(await image.arrayBuffer()))
     }
@@ -103,7 +104,7 @@ test.concurrent('Auto shares a light cover without inventing an unauthored proje
     await cp(fixture, root, { recursive: true })
     const project = await loadProjectProfile(root)
     const fields = await headMetadata(
-      `<html><head>${sharingMetadata(project!, bundledThemes, new URL('https://example.test/architecture/auto/'))}</head></html>`,
+      `<html><head>${sharingMetadata(requireValue(project), bundledThemes, new URL('https://example.test/architecture/auto/'))}</head></html>`,
     )
     assert.equal(fields.get('og:image'), 'https://example.test/architecture/auto/cover-light.png')
     assert.equal(fields.has('og:description'), false)

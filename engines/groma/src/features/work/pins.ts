@@ -1,3 +1,4 @@
+import { itemAt } from '../../shared/require-value.ts'
 import { sourceIndex } from '../model/source-index.ts'
 import type { ArchitectureFlow, ArchitectureGraph, WorkItem, WorkSnapshot } from '../model/types.ts'
 import { localTaskId, qualifySupergraphId, taskLabelFor } from '../workspaces/supergraph-id.ts'
@@ -135,7 +136,7 @@ export function pinsOf(
         done: item.acceptanceCriteriaCompleted,
         total: item.acceptanceCriteriaCount,
         elementId,
-        colour: PIN_COLOURS[pins.length % PIN_COLOURS.length]!,
+        colour: itemAt(PIN_COLOURS, pins.length % PIN_COLOURS.length),
       })
     }
   }

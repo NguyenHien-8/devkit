@@ -1,4 +1,5 @@
 import type { ScanDiagnostic, ScanEntryPoint, ScanInvocation, ScanOperation } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { type Callable, type Declarations, id, topLevel } from './declarations.ts'
 import { children, conditionalKinds, field, type Source, type Syntax, touches, typeKinds } from './syntax.ts'
 
@@ -94,10 +95,7 @@ function executionEntry(file: Declarations): ScanEntryPoint[] {
         {
           file: file.source.file,
           declaration: file.source.file,
-          name: file.source.file
-            .split('/')
-            .at(-1)!
-            .replace(/\.mq5$/, ''),
+          name: requireValue(file.source.file.split('/').at(-1)).replace(/\.mq5$/, ''),
           files: [file.source.file],
         },
       ]
@@ -110,7 +108,7 @@ function handler(fn: Callable, source: Source): boolean {
   const result = field(fn.node, 'type')?.text
   if (source.macros.has(result ?? '')) return false
   if (result !== 'void' && !(result === 'int' && fn.name.text === 'OnStart')) return false
-  const list = field(fn.declarator, 'parameters')!
+  const list = requireValue(field(fn.declarator, 'parameters'))
   const parameters = children(list).filter(node => node.type !== 'comment')
   if (parameters.length === 0) return true
   const parameter = parameters[0]

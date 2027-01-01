@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import type { Bounds } from '../../../../model/types.ts'
 
 export type Axis = 'x' | 'y'
@@ -58,7 +59,8 @@ export class Cutter {
 
   private everyCut(members: readonly number[]): Cut[] {
     return AXES.flatMap(order => {
-      const middle = (index: number): number => this.web[index]![order] + this.web[index]![LENGTH[order]] / 2
+      const middle = (index: number): number =>
+        requireValue(this.web[index])[order] + requireValue(this.web[index])[LENGTH[order]] / 2
       const ordered = [...members].sort((a, b) => middle(a) - middle(b))
       const axes = this.folds ? AXES : [order]
       return ordered
@@ -69,7 +71,7 @@ export class Cutter {
 
   private cut(first: number[], second: number[], axis: Axis): Cut {
     let mixed = 0
-    for (const a of first) for (const b of second) mixed += this.reach[axis][a]![b]!
+    for (const a of first) for (const b of second) mixed += requireValue(requireValue(this.reach[axis][a])[b])
     return { first, second, axis, mixed: mixed / (first.length * second.length), bend: mixed / this.pairs }
   }
 }

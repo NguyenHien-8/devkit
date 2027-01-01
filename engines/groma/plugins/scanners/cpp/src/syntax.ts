@@ -1,5 +1,6 @@
 import { type Node, Parser, type Tree } from 'web-tree-sitter'
 import runtime from 'web-tree-sitter/web-tree-sitter.wasm' with { type: 'file' }
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { lazyLanguage } from '../../tree-sitter.ts'
 import grammar from '../grammar/tree-sitter-cpp.wasm' with { type: 'file' }
 
@@ -44,7 +45,8 @@ export function functionName(node: Syntax): Syntax | undefined {
   let current: Syntax | undefined = node
   while (current) {
     if (current.type === 'operator_cast') return current
-    if (current.type === 'qualified_identifier') return functionName(field(current, 'name')!) ? current : undefined
+    if (current.type === 'qualified_identifier')
+      return functionName(requireValue(field(current, 'name'))) ? current : undefined
     const next: Syntax | null | undefined = field(current, 'declarator') ?? current.namedChildren[0]
     if (current.type === 'function_declarator' && next && named(next)) return next
     if (
@@ -83,7 +85,7 @@ function targetTokens(node: Syntax, end: number): string[] {
 }
 
 function conversionName(node: Syntax): string {
-  const parameters = field(node, 'declarator')!.descendantsOfType('parameter_list')[0]
+  const parameters = requireValue(field(node, 'declarator')).descendantsOfType('parameter_list')[0]
   const tokens = targetTokens(node, parameters.startIndex).slice(1)
   const target = tokens.reduce(
     (text, token) => text + (/[\p{ID_Continue}]$/u.test(text) && /^[\p{ID_Continue}]/u.test(token) ? ' ' : '') + token,
@@ -95,7 +97,7 @@ function conversionName(node: Syntax): string {
 /** Keep qualification separate from the physical source name and its line. */
 export function nameParts(node: Syntax): { name: string; qualifier: string[]; line: number } {
   if (node.type === 'qualified_identifier') {
-    const nested = nameParts(field(node, 'name')!)
+    const nested = nameParts(requireValue(field(node, 'name')))
     const scope = field(node, 'scope')
     return { ...nested, qualifier: [...(scope ? [scope.text] : []), ...nested.qualifier] }
   }

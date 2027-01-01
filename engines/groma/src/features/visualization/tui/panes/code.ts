@@ -1,4 +1,5 @@
 import { TextAttributes } from '@opentui/core'
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { TaskFileDiff } from '../../shared/source/diff.ts'
 import type { DiffLine } from '../../shared/source/diff-lines.ts'
 import { codeTokens } from '../../shared/source/highlight.ts'
@@ -43,7 +44,7 @@ export function taskFileRows(theme: ViewerTheme, path: string, file: TaskFileDif
   ])
   const facts = file === undefined ? [] : fileFacts(theme, file)
   if (facts.length === 0) return rows
-  const last = rows.at(-1)!
+  const last = requireValue(rows.at(-1))
   const used = [...last, ...facts].reduce((sum, part) => sum + part.text.length, 0)
   if (used + 2 <= width) last.push(plain(theme, '  '), ...facts)
   else rows.push([plain(theme, '  '), ...facts])

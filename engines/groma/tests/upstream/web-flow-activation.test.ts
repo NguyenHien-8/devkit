@@ -8,6 +8,7 @@ import {
   retainFlows,
   toggleFlowActivation,
 } from '../../src/features/relationships/web/flow/state.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { withFixture } from '../../tests/support/helpers.ts'
 
 test.concurrent('flows toggle independently and the last checked flow owns the reader', () => {
@@ -30,7 +31,7 @@ test.concurrent('step focus retains the complete Web path and omits unrelated co
   const whole = flowHighlight([{ id: flow.id }], world)
   expect(whole.focusedRoute).toBeUndefined()
   expect(whole.routes.size).toBeGreaterThan(1)
-  const unrelated = world.relationships.find(relationship => relationship.target === 'journal')!
+  const unrelated = requireValue(world.relationships.find(relationship => relationship.target === 'journal'))
   expect(whole.routes.has(unrelated.id)).toBe(false)
   for (let step = 0; step < flow.steps.length; step++) {
     const focused = flowHighlight([{ id: flow.id, step }], world)
@@ -45,7 +46,7 @@ test.concurrent('step focus retains the complete Web path and omits unrelated co
 test.concurrent('checked flows combine explicit paths and survive world updates without stale steps', async () => {
   const world = await withFixture(path.resolve(import.meta.dir, '../../test/fixtures/flows'), loadAnnotatedArchitecture)
   const first = world.flows[0]
-  const other = world.relationships.find(relationship => relationship.target === 'journal')!
+  const other = requireValue(world.relationships.find(relationship => relationship.target === 'journal'))
   world.flows.push({ ...first, id: 'other', steps: [{ ...other, relationshipId: other.id, action: 'Record' }] })
   const active = [
     { id: first.id, step: 1 },

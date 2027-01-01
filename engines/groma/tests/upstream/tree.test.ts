@@ -1,8 +1,8 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-
 import { initialState, reduceViewer, type ViewerState } from '../../src/features/visualization/tui/navigation.ts'
 import { initialTree, semanticTreeRows, toggleExpansion } from '../../src/features/visualization/tui/tree.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { navigationWorld, SCREEN } from '../../tests/support/helpers.ts'
 
 test.concurrent('the containment tree lists every element once and tracks collapse state', () => {
@@ -54,20 +54,20 @@ test.concurrent('manual toggles cannot hide a selection path', () => {
   let tree = initialTree()
   let rows = semanticTreeRows(world, ['observed:pleft'], tree)
 
-  const closedSibling = rows.find(row => row.id === 'observed:cright')!
+  const closedSibling = requireValue(rows.find(row => row.id === 'observed:cright'))
   tree = toggleExpansion(tree, closedSibling)
   rows = semanticTreeRows(world, ['observed:pleft'], tree)
   assert.ok(rows.some(row => row.id === 'observed:pright'))
   assert.ok(rows.some(row => row.id === 'observed:pleft'))
 
-  const selectionParent = rows.find(row => row.id === 'observed:cleft')!
+  const selectionParent = requireValue(rows.find(row => row.id === 'observed:cleft'))
   tree = toggleExpansion(tree, selectionParent)
   rows = semanticTreeRows(world, ['observed:pleft'], tree)
   assert.ok(rows.some(row => row.id === 'observed:pleft'))
   assert.equal(rows.find(row => row.id === 'observed:cleft')?.expanded, true)
   assert.ok(tree.collapsed.has('observed:cleft'))
 
-  tree = toggleExpansion(tree, rows.find(row => row.id === 'observed:cleft')!)
+  tree = toggleExpansion(tree, requireValue(rows.find(row => row.id === 'observed:cleft')))
   rows = semanticTreeRows(world, ['observed:pleft'], tree)
   assert.ok(rows.some(row => row.id === 'observed:pleft'))
   assert.ok(!tree.collapsed.has('observed:cleft'))

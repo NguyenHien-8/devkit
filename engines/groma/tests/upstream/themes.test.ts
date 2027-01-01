@@ -10,6 +10,7 @@ import { AUTO_THEME, shownTheme } from '../../src/features/settings/themes/defin
 import { cloneTheme, disableTheme, enableTheme } from '../../src/features/settings/themes/management.ts'
 import { renderPage } from '../../src/features/visualization/web/page.ts'
 import type { WebBootPayload } from '../../src/features/visualization/web/payload.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/empty-project')
 
@@ -23,7 +24,7 @@ test.concurrent('a cloned theme with one changed value loads beside the bundled 
   const root = await project()
   try {
     const cloned = await cloneTheme(root, 'dark', 'midnight')
-    const file = path.join(root, cloned.source!)
+    const file = path.join(root, requireValue(cloned.source))
     const definition = JSON.parse(await readFile(file, 'utf8'))
     definition.palette.paper = '#0B1020'
     await writeFile(file, JSON.stringify(definition))
@@ -47,7 +48,7 @@ test.concurrent('a cloned theme with one changed value loads beside the bundled 
 
     // A slip in the JSON says which file to open.
     await writeFile(file, '{ "title": "Midnight",, }')
-    await expect(loadThemes(root)).rejects.toThrow(cloned.source!)
+    await expect(loadThemes(root)).rejects.toThrow(cloned.source)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -85,7 +86,7 @@ test.concurrent('ephemeral session theme files serve both uninitialized setup an
   const uninitialized = await mkdtemp(path.join(os.tmpdir(), 'groma-setup-themes-'))
   const tempThemes = await mkdtemp(path.join(os.tmpdir(), 'groma-ephemeral-themes-'))
   try {
-    const baseDark = bundledTheme('dark')!
+    const baseDark = requireValue(bundledTheme('dark'))
     const customDarkFile = path.join(tempThemes, 'custom-dark.theme.json')
     await writeFile(
       customDarkFile,

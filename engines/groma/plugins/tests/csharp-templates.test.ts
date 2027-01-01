@@ -5,6 +5,7 @@ import path from 'node:path'
 import type { ScannerPlugin } from '@groma/scanner'
 import manifest from '../../plugins/scanners/csharp/package.json'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const artifact = process.env.GROMA_TEST_CSHARP_PACKAGE
 const packaged = artifact ? test.concurrent : test.skip
@@ -32,12 +33,12 @@ packaged(
       }
       for (const [file, text] of Object.entries(sources)) await writeFile(path.join(root, file), text)
       expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-      const scanner: ScannerPlugin = (await import(path.join(artifact!, 'dist/index.js'))).default
+      const scanner: ScannerPlugin = (await import(path.join(requireValue(artifact), 'dist/index.js'))).default
       const selected = await scannerFiles(root, manifest.groma.scanner)
-      const listed = await scanner.listSourceFiles!(root, {}, selected)
+      const listed = await requireValue(scanner.listSourceFiles).call(scanner, root, {}, selected)
       expect(listed).toContain('View.cshtml')
       expect(listed).toContain('Cart.razor')
-      const scan = (await scanner.scan(root, {}, selected))!
+      const scan = requireValue(await scanner.scan(root, {}, selected))
       const files = ['Banner.razor', 'Cart.razor', 'Program.cs', 'View.cshtml']
       expect(scan.files.map(source => source.file)).toEqual(files)
       expect(scan.entryPoints).toMatchObject([{ file: 'Program.cs', files }])
@@ -47,28 +48,35 @@ packaged(
         { file: 'View.cshtml', name: 'Title', line: 4, callLine: 2 },
         { file: 'Cart.razor', name: 'Count', line: 3, callLine: 1 },
       ]
-      const outline = await scanner.readCodeStructure!(
+      const outline = await requireValue(scanner.readCodeStructure).call(
+        scanner,
         root,
         members.map(({ file }) => ({ file, symbols: [] })),
       )
-      const total = scan.operations!.find(
-        operation => operation.file === 'Program.cs' && operation.name.includes('Total'),
-      )!
+      const total = requireValue(
+        requireValue(scan.operations).find(
+          operation => operation.file === 'Program.cs' && operation.name.includes('Total'),
+        ),
+      )
       for (const { file, name, line, callLine } of members) {
-        expect(scan.files.find(source => source.file === file)!.symbols?.map(symbol => symbol.name)).toEqual([name])
-        const method = scan.operations!.find(operation => operation.file === file && operation.name === name)!
+        expect(
+          requireValue(scan.files.find(source => source.file === file)).symbols?.map(symbol => symbol.name),
+        ).toEqual([name])
+        const method = requireValue(
+          requireValue(scan.operations).find(operation => operation.file === file && operation.name === name),
+        )
         expect(method.tokens).toBeUndefined()
-        expect(scan.invocations!.find(call => call.targets.includes(method.id))?.line).toBe(callLine)
-        const call = scan.invocations!.find(call => call.source === method.id)
+        expect(requireValue(scan.invocations).find(call => call.targets.includes(method.id))?.line).toBe(callLine)
+        const call = requireValue(scan.invocations).find(call => call.source === method.id)
         expect(call).toMatchObject({ targets: [total.id], line, unresolved: false })
-        expect(outline.find(source => source.file === file)!.declarations).toMatchObject([
+        expect(requireValue(outline.find(source => source.file === file)).declarations).toMatchObject([
           { name, line, kind: 'function' },
         ])
       }
-      expect(scan.operations!.some(operation => operation.file === 'Banner.razor')).toBeFalse()
+      expect(requireValue(scan.operations).some(operation => operation.file === 'Banner.razor')).toBeFalse()
 
       await writeFile(path.join(root, 'Start.razor'), '@code { public static void Main() {} }')
-      const onlyTemplate = (await scanner.scan(root, {}, ['Shop.csproj', 'Start.razor']))!
+      const onlyTemplate = requireValue(await scanner.scan(root, {}, ['Shop.csproj', 'Start.razor']))
       expect(onlyTemplate.files).toMatchObject([{ file: 'Start.razor', symbols: [{ name: 'Main' }] }])
       expect(onlyTemplate.entryPoints).toEqual([])
 

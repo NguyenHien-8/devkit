@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { Comparison } from '../../../history/comparison.ts'
 import {
   type ChangeCounts,
@@ -52,7 +53,7 @@ function hierarchyRow(
   )
   if (change?.status === 'removed' || former) button.classList.add('former')
   if (counts !== undefined) {
-    button.querySelector('.name')!.textContent = row.title
+    requireValue(button.querySelector('.name')).textContent = row.title
     for (const status of changeStatuses) if (counts[status] > 0) button.append(statusMark(status, counts[status]))
   } else if (isChange(change?.status)) {
     const files = change.files.filter(file => file.status !== 'unchanged')
@@ -89,10 +90,10 @@ function replaceComparisonTree(host: HTMLElement, heading: HTMLElement, list: HT
   })
   const oldRows = [...host.querySelectorAll<HTMLElement>('.row[data-id]')].map(row => ({
     row,
-    id: row.dataset.id!,
+    id: row.dataset.id,
     height: row.getBoundingClientRect().height,
   }))
-  const nextRows = new Map([...list.querySelectorAll<HTMLElement>('.row[data-id]')].map(row => [row.dataset.id!, row]))
+  const nextRows = new Map([...list.querySelectorAll<HTMLElement>('.row[data-id]')].map(row => [row.dataset.id, row]))
   replaceTreeChildren(host, heading, list)
   if (!comparing || oldRows.length === 0) return
   const oldIds = new Set(oldRows.map(item => item.id))
@@ -103,7 +104,7 @@ function replaceComparisonTree(host: HTMLElement, heading: HTMLElement, list: HT
     item.row.setAttribute('aria-hidden', 'true')
     delete item.row.dataset.id
     const following = oldRows.slice(index + 1).find(row => nextRows.has(row.id))
-    list.insertBefore(item.row, following === undefined ? null : nextRows.get(following.id)!)
+    list.insertBefore(item.row, following === undefined ? null : requireValue(nextRows.get(following.id)))
     animateRow(item.row, false, item.height)
   }
   for (const [id, row] of nextRows) if (!oldIds.has(id)) animateRow(row, true, row.getBoundingClientRect().height)
@@ -178,7 +179,10 @@ export function createHierarchy(host: HTMLElement, onSelect: (id: string, additi
   modes.setAttribute('aria-label', 'Hierarchy view')
   const buttons = [chromeButton('Changes'), chromeButton('All')]
   modes.append(...buttons)
-  document.getElementById('hierarchy-title')!.insertBefore(modes, document.getElementById('hierarchy-toggle'))
+  requireValue(document.getElementById('hierarchy-title')).insertBefore(
+    modes,
+    document.getElementById('hierarchy-toggle'),
+  )
   const paint = (
     world: ArchitectureGraph,
     selectedIds: readonly string[],
@@ -186,7 +190,7 @@ export function createHierarchy(host: HTMLElement, onSelect: (id: string, additi
     enabled?: ReadonlySet<VisibleStatus>,
   ): void => {
     modes.hidden = comparison === undefined
-    document.getElementById('flows')!.hidden = comparison !== undefined && changesOnly
+    requireValue(document.getElementById('flows')).hidden = comparison !== undefined && changesOnly
     const changes = comparison === undefined ? undefined : comparisonTree(world, comparison, enabled)
     buttons.forEach((button, index) => {
       button.setAttribute('aria-pressed', String(changesOnly === (index === 0)))

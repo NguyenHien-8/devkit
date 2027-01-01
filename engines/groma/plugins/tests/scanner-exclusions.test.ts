@@ -12,6 +12,7 @@ import { addScanner } from '../../src/features/scanning/runtime/modules/inventor
 import { checkScannerReadiness } from '../../src/features/scanning/runtime/modules/readiness.ts'
 import { loadScannerRegistry } from '../../src/features/scanning/runtime/registry.ts'
 import { readGromaConfig, writeGromaConfig } from '../../src/infrastructure/config.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 async function write(root: string, file: string, source: string): Promise<void> {
   const filename = path.join(root, file)
@@ -300,7 +301,9 @@ test.concurrent('rescan keeps stored component ownership and authored content wh
       (await (await loadScannerRegistry(root)).collectObservations(root)).observations,
     )
     const initial = await loadAnnotatedArchitecture(root)
-    const stored = initial.elements.find(element => element.code.some(code => code.file === 'scripts/hidden.ts'))!
+    const stored = requireValue(
+      initial.elements.find(element => element.code.some(code => code.file === 'scripts/hidden.ts')),
+    )
     await editArchitecture(root, { id: stored.id, overview: 'Builds the release package.' })
     await addRelation(root, {
       source: 'src/kept.ts',

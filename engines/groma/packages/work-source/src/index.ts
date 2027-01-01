@@ -80,7 +80,8 @@ export function mergeSupergraphSnapshots(slices: readonly SliceWork[]): {
 } {
   const owners = new Map<string, { source: WorkSource; rawId: string }>()
   const activeSlices = slices.filter(slice => slice.snapshot.statuses.length > 0)
-  if (activeSlices.length === 0) return { snapshot: EMPTY_WORK_SNAPSHOT, owners }
+  const first = activeSlices[0]
+  if (!first) return { snapshot: EMPTY_WORK_SNAPSHOT, owners }
 
   const statuses: string[] = []
   const seenStatuses = new Set<string>()
@@ -106,7 +107,7 @@ export function mergeSupergraphSnapshots(slices: readonly SliceWork[]): {
   return {
     snapshot: {
       statuses,
-      defaultStatus: activeSlices[0]!.snapshot.defaultStatus,
+      defaultStatus: first.snapshot.defaultStatus,
       items,
     },
     owners,

@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import {
   awaitsCuration,
   firstScanHint,
@@ -108,16 +109,16 @@ export function emptyState(payload: WebBootPayload): string {
 /** The full welcome card while it stands over an empty map; the compact notice leaves the camera frame alone. */
 export function welcomeCard(host: HTMLElement): DOMRect | undefined {
   if (host.hidden || host.classList.contains('has-architecture')) return undefined
-  return host.querySelector('.empty-card')!.getBoundingClientRect()
+  return requireValue(host.querySelector('.empty-card')).getBoundingClientRect()
 }
 
 /** The invitation that stands in for the map while the world has nothing to draw. `draw` begins a first draft. */
 export function createEmptyState(host: HTMLElement, draw: (() => void) | undefined) {
-  const title = host.querySelector('.project')!
-  const heading = host.querySelector('h1')!
-  const hint = host.querySelector('.hint')!
-  const prompt = host.querySelector('.curation-prompt')!
-  const copy = host.querySelector<HTMLButtonElement>('.copy-prompt')!
+  const title = requireValue(host.querySelector('.project'))
+  const heading = requireValue(host.querySelector('h1'))
+  const hint = requireValue(host.querySelector('.hint'))
+  const prompt = requireValue(host.querySelector('.curation-prompt'))
+  const copy = requireValue(host.querySelector<HTMLButtonElement>('.copy-prompt'))
   let copyLabelTimeout: ReturnType<typeof setTimeout> | undefined
   copy.addEventListener('click', async () => {
     clearTimeout(copyLabelTimeout)
@@ -131,11 +132,11 @@ export function createEmptyState(host: HTMLElement, draw: (() => void) | undefin
       copy.textContent = 'Copy failed'
     }
   })
-  const drawButton = host.querySelector<HTMLButtonElement>('#empty-draw')!
+  const drawButton = requireValue(host.querySelector<HTMLButtonElement>('#empty-draw'))
   drawButton.hidden = draw === undefined
   drawButton.addEventListener('click', () => draw?.())
   let dismissed = false
-  host.querySelector('.dismiss')!.addEventListener('click', () => {
+  requireValue(host.querySelector('.dismiss')).addEventListener('click', () => {
     dismissed = true
     host.hidden = true
   })

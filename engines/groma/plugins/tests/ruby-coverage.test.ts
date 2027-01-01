@@ -7,6 +7,7 @@ import type { ScannerPlugin } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/ruby/build.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { prepareArchitectureFindings } from '../../src/features/validation/architecture-findings.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/ruby-coverage')
 
@@ -24,17 +25,17 @@ async function packaged(run: (scanner: ScannerPlugin, selected: string[]) => Pro
 
 test.concurrent('Ruby project roots and explicit entries retain their own local source units', async () => {
   await packaged(async (scanner, selected) => {
-    const observation = (await scanner.scan(fixture, {}, selected))!
-    const library = observation.roots.find(root => root.file === 'a/Gemfile')!
-    const project = observation.roots.find(root => root.name === 'example-tool')!
+    const observation = requireValue(await scanner.scan(fixture, {}, selected))
+    const library = requireValue(observation.roots.find(root => root.file === 'a/Gemfile'))
+    const project = requireValue(observation.roots.find(root => root.name === 'example-tool'))
     expect(library.parent).toBe(project.id)
-    expect(observation.files.find(file => file.file === 'a/shared.rb')!.roots).toEqual([library.id])
-    const entries = observation.entryPoints!
-    const command = entries.find(entry => entry.file === 'exe/inspect')!
+    expect(requireValue(observation.files.find(file => file.file === 'a/shared.rb')).roots).toEqual([library.id])
+    const entries = requireValue(observation.entryPoints)
+    const command = requireValue(entries.find(entry => entry.file === 'exe/inspect'))
     expect(command.declaration).toBe('tool.gemspec')
     expect(command.files).toEqual(['exe/inspect', 'lib/command.rb'])
-    expect(entries.find(entry => entry.file === 'run.rb')!.files).toEqual(['lib/command.rb', 'run.rb'])
-    const rack = entries.find(entry => entry.file === 'config.ru')!
+    expect(requireValue(entries.find(entry => entry.file === 'run.rb')).files).toEqual(['lib/command.rb', 'run.rb'])
+    const rack = requireValue(entries.find(entry => entry.file === 'config.ru'))
     expect(rack.files).toContain('config/application.rb')
     expect(rack.files).toContain('app/controllers/items_controller.rb')
     expect(rack.files).toContain('config/routes.rb')
@@ -45,21 +46,24 @@ test.concurrent('Ruby project roots and explicit entries retain their own local 
 
 test.concurrent('Ruby compared method bodies normalize bindings while retaining semantic differences', async () => {
   await packaged(async (scanner, selected) => {
-    const observation = (await scanner.scan(fixture, {}, selected))!
-    const operation = (name: string) => observation.operations!.find(operation => operation.name === name)!
+    const observation = requireValue(await scanner.scan(fixture, {}, selected))
+    const operation = (name: string) =>
+      requireValue(requireValue(observation.operations).find(operation => operation.name === name))
     const first = operation('Calculations#first')
-    expect(first.tokens!.length).toBeGreaterThanOrEqual(8)
+    expect(requireValue(first.tokens).length).toBeGreaterThanOrEqual(8)
     expect(first.tokens).toEqual(operation('Calculations#second').tokens)
     expect(first.tokens).not.toEqual(operation('Calculations#different').tokens)
     expect(operation('Calculations#block_first').tokens).not.toEqual(operation('Calculations#block_second').tokens)
     expect(operation('Calculations#block_first').tokens).toEqual(operation('Calculations#block_same').tokens)
     expect([first.startLine, first.endLine]).toEqual([2, 5])
-    expect(operation('(factory)#convert').tokens!.length).toBeGreaterThanOrEqual(8)
-    const constructed = await scanner.readCodeStructure!(fixture, [{ file: 'constructed.rb', symbols: ['transform'] }])
+    expect(requireValue(operation('(factory)#convert').tokens).length).toBeGreaterThanOrEqual(8)
+    const constructed = await requireValue(scanner.readCodeStructure).call(scanner, fixture, [
+      { file: 'constructed.rb', symbols: ['transform'] },
+    ])
     expect(
       constructed[0].declarations.map(declaration => [declaration.kind, declaration.name, declaration.entry]),
     ).toEqual([['function', 'transform', true]])
-    expect(observation.operations!.some(operation => operation.name === 'transform')).toBeFalse()
+    expect(requireValue(observation.operations).some(operation => operation.name === 'transform')).toBeFalse()
     const comparison = prepareArchitectureFindings([observation])
     try {
       const findings = await comparison.complete(new Map(observation.files.map(file => [file.file, file.file])))

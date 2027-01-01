@@ -13,6 +13,7 @@ import { addScanner } from '../../src/features/scanning/runtime/modules/inventor
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
 import { readGromaConfig, writeGromaConfig } from '../../src/infrastructure/config.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const go = process.env.GROMA_TEST_GO
 const goTest = go ? test.concurrent : test.skip
@@ -43,11 +44,11 @@ function lineOf(source: string, text: string): number {
 }
 
 function calls(observation: ScanObservation) {
-  const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))
-  return observation.invocations!.map(call => ({
+  const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation]))
+  return requireValue(observation.invocations).map(call => ({
     ...call,
-    caller: operations.get(call.source)!,
-    providers: call.targets.map(id => operations.get(id)!),
+    caller: requireValue(operations.get(call.source)),
+    providers: call.targets.map(id => requireValue(operations.get(id))),
   }))
 }
 
@@ -62,7 +63,7 @@ goTest(
       expect(await scanGoSource(root, options, await goFiles(root))).toEqual(first)
       const source = await readFile(path.join(root, 'caller.go'), 'utf8')
       const evidence = calls(first)
-      const at = (text: string) => evidence.find(call => call.position === source.indexOf(text))!
+      const at = (text: string) => requireValue(evidence.find(call => call.position === source.indexOf(text)))
       expect(at('worker.Work()').providers).toEqual([
         expect.objectContaining({
           file: 'provider/provider.go',
@@ -72,16 +73,18 @@ goTest(
       expect(at('port.Work()')).toMatchObject({ targets: [], unresolved: true })
       expect(at('actions.Apply()')).toMatchObject({ targets: [], unresolved: true })
       // The call before the closing brace, in either line ending.
-      expect(at(source.match(/Wrap\(\)\r?\n}/)![0]).providers[0].position).toBe(source.indexOf('func Wrap'))
+      expect(at(requireValue(source.match(/Wrap\(\)\r?\n}/))[0]).providers[0].position).toBe(
+        source.indexOf('func Wrap'),
+      )
       expect(at('alias.Build() }()').caller.name).toBe('closure')
       expect(at('alias.Build() }()').caller.position).toBe(source.indexOf('func() {'))
       expect(at('worker.Work()').caller.position).toBe(source.indexOf('func Run'))
-      expect(first.invocations!.every(call => call.binding === undefined)).toBeTrue()
+      expect(requireValue(first.invocations).every(call => call.binding === undefined)).toBeTrue()
       expect(new Set(first.files.map(file => file.file)).size).toBe(first.files.length)
       const byId = new Map(first.roots.map(root => [root.id, root]))
       expect(first.files.every(file => file.roots.every(id => byId.get(id)?.kind === 'package'))).toBeTrue()
       expect(
-        first.roots.filter(root => root.parent).every(root => byId.get(root.parent!)?.kind === 'module'),
+        first.roots.filter(root => root.parent).every(root => byId.get(requireValue(root.parent))?.kind === 'module'),
       ).toBeTrue()
       await writeFile(path.join(root, 'caller.go'), source.replaceAll('alias', 'renamed'))
       const renamed = calls(await scanGoSource(root, options, await goFiles(root)))
@@ -154,16 +157,16 @@ goTest(
       }
       await writeFiles(root, sources)
       const observation = await scanGoSource(root, { worker }, Object.keys(sources))
-      const files = new Map(observation.operations!.map(operation => [operation.id, operation.file]))
+      const files = new Map(requireValue(observation.operations).map(operation => [operation.id, operation.file]))
       expect(
-        observation
-          .operations!.filter(operation => operation.file === 'second.go')
+        requireValue(observation.operations)
+          .filter(operation => operation.file === 'second.go')
           .map(operation => operation.name.split('.').pop())
           .sort(),
       ).toEqual(['helper', 'main', 'run', 'serve'])
       expect(
-        observation
-          .httpEndpoints!.map(endpoint => `${files.get(endpoint.operation)} ${httpPath(endpoint.path)}`)
+        requireValue(observation.httpEndpoints)
+          .map(endpoint => `${files.get(endpoint.operation)} ${httpPath(endpoint.path)}`)
           .sort(),
       ).toEqual(['first.go /first', 'second.go /second'])
       // A file that does not declare the name as one function cannot say which declaration it means:
@@ -182,7 +185,9 @@ goTest(
         'third.go -> unresolved',
       ])
       expect(
-        observation.httpRequests!.map(request => `${files.get(request.operation)} ${httpPath(request.path)}`).sort(),
+        requireValue(observation.httpRequests)
+          .map(request => `${files.get(request.operation)} ${httpPath(request.path)}`)
+          .sort(),
       ).toEqual(['first.go /first', 'second.go /second'])
     } finally {
       await rm(root, { recursive: true, force: true })
@@ -236,7 +241,8 @@ goTest(
         'tools/go.mod': 'module example.test/tools\n\ngo 1.22\n',
         'tools/tools.go': 'package tools\n',
       })
-      const listed = await plugin.listSourceFiles!(
+      const listed = await requireValue(plugin.listSourceFiles).call(
+        plugin,
         root,
         {},
         await scannerFiles(root, { include: manifest.groma.scanner.include }),
@@ -258,9 +264,11 @@ goTest(
         'provider/provider.go',
       ])
       // Each module scans on its own, and together they read exactly what the listing names.
-      expect((await plugin.scan(root, { worker }, await goFiles(root)))!.files.map(file => file.file).sort()).toEqual(
-        listed,
-      )
+      expect(
+        requireValue(await plugin.scan(root, { worker }, await goFiles(root)))
+          .files.map(file => file.file)
+          .sort(),
+      ).toEqual(listed)
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -282,16 +290,16 @@ goTest(
       })
       const { include, exclude } = manifest.groma.scanner
       // Vendoring is a default exclusion rather than a rule in code, so the listing still names vendored source.
-      expect(await plugin.listSourceFiles!(root, {}, await scannerFiles(root, { include }))).toContain(
-        'vendor/example.org/dep/dep.go',
-      )
+      expect(
+        await requireValue(plugin.listSourceFiles).call(plugin, root, {}, await scannerFiles(root, { include })),
+      ).toContain('vendor/example.org/dep/dep.go')
       // A global pattern hides generated files, and a `!` pattern in the scanner's own list restores one.
       const files = await scannerFiles(root, { include, exclude: ['*.pb.go', ...exclude, '!api.pb.go'] })
-      expect((await plugin.scan(root, { worker }, files))!.files.map(file => file.file).sort()).toEqual([
-        'api.pb.go',
-        'caller.go',
-        'provider/provider.go',
-      ])
+      expect(
+        requireValue(await plugin.scan(root, { worker }, files))
+          .files.map(file => file.file)
+          .sort(),
+      ).toEqual(['api.pb.go', 'caller.go', 'provider/provider.go'])
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -305,8 +313,8 @@ goTest(
     const { root, worker } = await fixture('go-duplicates')
     try {
       await buildWorker(worker, go)
-      const operations = (await scanGoSource(root, { worker }, await goFiles(root))).operations!
-      const named = (name: string) => operations.find(operation => operation.name.endsWith(name))!
+      const operations = requireValue((await scanGoSource(root, { worker }, await goFiles(root))).operations)
+      const named = (name: string) => requireValue(operations.find(operation => operation.name.endsWith(name)))
       // Anonymous literals, including fields of a literal passed as a call argument in or out of parentheses,
       // blank functions, generated code and initializer code.
       expect(
@@ -337,12 +345,12 @@ goTest(
       // Size is left to core, so an empty named body still reports its range.
       expect(named('.Apply').tokens).toEqual([])
       // Renamed parameters, named results, range and type switch variables produce the same tokens.
-      expect(named('.Names').tokens).toEqual(named('.Labels').tokens!)
+      expect(named('.Names').tokens).toEqual(requireValue(named('.Labels').tokens))
       // Package-level names, including the operation's own name, and slice bounds keep bodies apart.
-      expect(named('.Factorial').tokens).not.toEqual(named('.Fact').tokens!)
-      expect(named('.Tail').tokens).not.toEqual(named('.Head').tokens!)
+      expect(named('.Factorial').tokens).not.toEqual(requireValue(named('.Fact').tokens))
+      expect(named('.Tail').tokens).not.toEqual(requireValue(named('.Head').tokens))
       // Grouping parentheses change evaluation order.
-      expect(named('.Scaled').tokens).not.toEqual(named('.Offset').tokens!)
+      expect(named('.Scaled').tokens).not.toEqual(requireValue(named('.Offset').tokens))
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -367,12 +375,12 @@ goTest(
       }
       await writeFiles(root, sources)
       const observation = await scanGoSource(root, { worker }, Object.keys(sources))
-      expect(observation.operations!.find(operation => operation.file === 'caller.go')).toMatchObject({
+      expect(requireValue(observation.operations).find(operation => operation.file === 'caller.go')).toMatchObject({
         startLine: 3,
         endLine: 6,
       })
       const at = (text: string) =>
-        calls(observation).find(call => call.position === sources['caller.go'].indexOf(text))!
+        requireValue(calls(observation).find(call => call.position === sources['caller.go'].indexOf(text)))
       expect(at('First()').providers.map(provider => provider.file)).toEqual(['first.go'])
       expect(at('Other()').providers.map(provider => provider.file)).toEqual(['other.go'])
       expect(at('First()').line).toBe(5)
@@ -474,11 +482,13 @@ goTest(
         ['function', 'decorate', 'internal', []],
       ])
       const source = await readFile(path.join(root, 'store.go'), 'utf8')
-      const declared = (name: string) => file.declarations.find(declaration => declaration.name === name)!
+      const declared = (name: string) => requireValue(file.declarations.find(declaration => declaration.name === name))
       // A type declared in this file keeps its declaration; one declared elsewhere sits at its first method.
       expect(declared('Store').line).toBe(lineOf(source, 'type Store'))
       expect(declared('remote').line).toBe(lineOf(source, 'func (r remote)'))
-      const store = file.declarations.find((declaration): declaration is CodeType => declaration.name === 'Store')!
+      const store = requireValue(
+        file.declarations.find((declaration): declaration is CodeType => declaration.name === 'Store'),
+      )
       expect(store.members[0].line).toBe(lineOf(source, 'func (s *Store) Close'))
       expect(file.declarations.filter(declaration => declaration.entry).map(declaration => declaration.name)).toEqual([
         'NewStore',
@@ -515,7 +525,7 @@ goTest(
         ),
       })
       const world = await loadAnnotatedArchitecture(root)
-      const component = world.elements.find(element => element.kind === 'component')!
+      const component = requireValue(world.elements.find(element => element.kind === 'component'))
       const files = (await readCodeStructure(root, world, null, component.representationId)) ?? []
       expect(files.map(file => file.file)).toEqual(component.code.map(reference => reference.file))
       expect(files.every(file => file.declarations.length > 0)).toBeTrue()
@@ -546,16 +556,16 @@ function httpPath(
 }
 
 function httpFacts(observation: ScanObservation) {
-  const files = new Map(observation.operations!.map(operation => [operation.id, operation.file]))
+  const files = new Map(requireValue(observation.operations).map(operation => [operation.id, operation.file]))
   return {
-    endpoints: observation
-      .httpEndpoints!.map(
+    endpoints: requireValue(observation.httpEndpoints)
+      .map(
         fact =>
           `${files.get(fact.operation)} ${fact.method} ${httpPath(fact.path)}${fact.order ? ` @${fact.order.application}:${fact.order.position}` : ''}`,
       )
       .sort(),
-    requests: observation
-      .httpRequests!.map(fact => `${fact.method ?? '-'} ${fact.configured ? '<base>' : ''}${httpPath(fact.path)}`)
+    requests: requireValue(observation.httpRequests)
+      .map(fact => `${fact.method ?? '-'} ${fact.configured ? '<base>' : ''}${httpPath(fact.path)}`)
       .sort(),
   }
 }

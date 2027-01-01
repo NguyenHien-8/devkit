@@ -1,4 +1,5 @@
 import type { IconName } from '../../../../shared/icons.ts'
+import { requireValue } from '../../../../shared/require-value.ts'
 import { removalBlocker } from '../../../authoring/removable.ts'
 import { tagRow } from '../../../authoring/web/tags/tag-row.ts'
 import { type DraftAboutPart, draftsAbout, isPlanned } from '../../../drafts/marks.ts'
@@ -149,14 +150,14 @@ export function inspectDetails(element: AnnotatedElement, world: AnnotatedArchit
   const byId = new Map(world.elements.map(item => [item.representationId, item]))
   const pairs = relationshipPairs(world.relationships, element.representationId, parentOfElements(world.elements))
   const relationships = pairs.map((pair): RelationshipPairData => {
-    const peer = byId.get(pair.peerId)!
+    const peer = requireValue(byId.get(pair.peerId))
     return {
       source: pair.outgoing ? element : peer,
       target: pair.outgoing ? peer : element,
       relationships: pair.relationships.map(relationship => ({
         ...relationship,
-        source: byId.get(relationship.source)!,
-        target: byId.get(relationship.target)!,
+        source: requireValue(byId.get(relationship.source)),
+        target: requireValue(byId.get(relationship.target)),
       })),
     }
   })
@@ -367,7 +368,7 @@ function paintComparedRelationships(
     const card = relationshipCard(relationship, onSelect, id)
     const status = comparison.relationships[relationship.id]
     if (status !== undefined && status !== 'unchanged')
-      card.querySelector('.relationship-action')!.append(changeBadge(status))
+      requireValue(card.querySelector('.relationship-action')).append(changeBadge(status))
     row.append(card)
     list.append(row)
   }
@@ -390,17 +391,17 @@ export function paintDetails(
 ): void {
   const { onSelect, onToggleFlow, activeFlows, tab, onTab, code, onSource, workGroups, onTask } = options
   if (writes.onEdit !== undefined && isWriteViewOpen(host, inspected.id)) return
-  const title = host.querySelector('h1')!
-  const meta = host.querySelector('.meta')!
-  const tabsHost = host.querySelector<HTMLElement>('.tabs')!
-  const body = host.querySelector('.body')!
+  const title = requireValue(host.querySelector('h1'))
+  const meta = requireValue(host.querySelector('.meta'))
+  const tabsHost = requireValue(host.querySelector<HTMLElement>('.tabs'))
+  const body = requireValue(host.querySelector('.body'))
   paintPaneTitle(title, inspected.title, inspected.icon)
   meta.textContent = `${inspected.kindLabel} · ${provenance(inspected)}`
 
   const change = options.comparison?.components[inspected.id]
   if (change !== undefined) {
     meta.append(changeBadge(change.status))
-    const reasons = comparisonReasons(change, options.comparison!, options.world, onTab)
+    const reasons = comparisonReasons(change, requireValue(options.comparison), options.world, onTab)
     if (reasons !== undefined) title.after(reasons)
   }
   const availableTabs = detailsTabs(inspected, workGroups, change)
@@ -507,7 +508,7 @@ function otherWrites(inspected: Inspected, writes: PaneWrites): WriteEntry[] {
 
 /** Empties the pane while nothing is selected. */
 export function clearDetails(host: HTMLElement): void {
-  for (const part of ['h1', '.meta', '.tabs', '.body']) host.querySelector(part)!.replaceChildren()
+  for (const part of ['h1', '.meta', '.tabs', '.body']) requireValue(host.querySelector(part)).replaceChildren()
 }
 
 /**

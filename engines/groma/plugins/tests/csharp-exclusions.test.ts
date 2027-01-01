@@ -5,6 +5,7 @@ import path from 'node:path'
 import type { ScannerPlugin } from '@groma/scanner'
 import manifest from '../../plugins/scanners/csharp/package.json'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const artifact = process.env.GROMA_TEST_CSHARP_PACKAGE
 const packaged = artifact ? test.concurrent : test.skip
@@ -29,18 +30,20 @@ packaged(
       }
       const git = Bun.spawn(['git', 'init', '--quiet', root], { stdout: 'ignore', stderr: 'pipe' })
       expect(await git.exited).toBe(0)
-      const scanner: ScannerPlugin = (await import(path.join(artifact!, 'dist/index.js'))).default
+      const scanner: ScannerPlugin = (await import(path.join(requireValue(artifact), 'dist/index.js'))).default
       const { include, exclude } = manifest.groma.scanner
       const files = await scannerFiles(root, { include, exclude: [...exclude, '!App/Form.Designer.cs'] })
 
-      expect((await scanner.scan(root, {}, files))!.files.map(file => file.file)).toEqual([
+      expect(requireValue(await scanner.scan(root, {}, files)).files.map(file => file.file)).toEqual([
         'App/Form.Designer.cs',
         'App/Program.cs',
       ])
       // A configured input outside the scanner's files is not read, like any other project.
       const input = { input: 'tests/App.Tests/App.Tests.csproj' }
       expect(await scanner.scan(root, input, files)).toBeUndefined()
-      await expect(scanner.checkReadiness!(root, input, files)).rejects.toThrow('No C# project')
+      await expect(requireValue(scanner.checkReadiness).call(scanner, root, input, files)).rejects.toThrow(
+        'No C# project',
+      )
     } finally {
       await rm(root, { recursive: true, force: true })
     }

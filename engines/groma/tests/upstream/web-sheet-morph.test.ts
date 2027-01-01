@@ -9,6 +9,7 @@ import {
 } from '../../src/features/visualization/web/iso/view-motion/morph.ts'
 import { NESTED_POSE } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
 import { createMapMotion, presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { box, uses, worldOf } from '../../tests/support/helpers.ts'
 
 function building(id: string, gx: number, gy: number, heightUnits = 2): Building {
@@ -135,7 +136,7 @@ test.concurrent('the motion blends towards a new sheet and follows faster update
   assert.ok(motion.morphing)
   assert.equal(motion.framing, 0)
   assert.equal(motion.step(1000 + MORPH_DURATION_MS / 2), true)
-  const a = motion.sheet.buildings.find(item => item.id === 'a')!
+  const a = requireValue(motion.sheet.buildings.find(item => item.id === 'a'))
   assert.ok(a.rect.gx > 6 && a.rect.gx < 12)
   assert.ok(motion.framing > 0 && motion.framing < 1)
   assert.equal(motion.step(1000 + MORPH_DURATION_MS), false)
@@ -147,10 +148,10 @@ test.concurrent('the motion blends towards a new sheet and follows faster update
   const later = sheetOf([building('a', 30, 6)])
   motion.retarget(before, 2000, true)
   motion.step(2200)
-  const shown = motion.sheet.buildings.find(item => item.id === 'a')!.rect.gx
+  const shown = requireValue(motion.sheet.buildings.find(item => item.id === 'a')).rect.gx
   assert.ok(shown > 6 && shown < 12)
   motion.retarget(later, 2200, true)
-  assert.equal(motion.sheet.buildings.find(item => item.id === 'a')!.rect.gx, shown)
+  assert.equal(requireValue(motion.sheet.buildings.find(item => item.id === 'a')).rect.gx, shown)
   assert.equal(motion.step(2300), true)
   assert.equal(motion.step(2400), false)
   assert.equal(motion.sheet, later)

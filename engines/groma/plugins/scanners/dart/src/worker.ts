@@ -3,6 +3,7 @@ import { access, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { CodeSymbol, ScanInvocation, ScanOperation, ScanSymbol } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { bindAbortTeardown, terminateChildProcess } from '../../worker-process.ts'
 
 type OutlineSymbol = Omit<CodeSymbol, 'entry'>
@@ -68,9 +69,9 @@ export async function readEvidence(
     const unbindAbort = bindAbortTeardown(signal, () => {
       void terminateChildProcess(child, 0)
     })
-    child.stdin!.on('error', () => {
+    requireValue(child.stdin).on('error', () => {
       /* execFile reports the worker's exit. */
     })
-    child.stdin!.end(JSON.stringify(input))
+    requireValue(child.stdin).end(JSON.stringify(input))
   })
 }

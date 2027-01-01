@@ -6,6 +6,7 @@ import type { ScannerPlugin } from '@groma/scanner'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const artifact = process.env.GROMA_TEST_CSHARP_PACKAGE
 const packaged = artifact ? test.concurrent : test.skip
@@ -18,10 +19,10 @@ packaged(
       await cp(path.resolve(import.meta.dir, '../../test/fixtures/csharp-outline'), root, { recursive: true })
       const git = Bun.spawn(['git', 'init', '--quiet', root], { stdout: 'ignore', stderr: 'pipe' })
       expect(await git.exited).toBe(0)
-      await addScanner(root, artifact!)
+      await addScanner(root, requireValue(artifact))
       await addScanner(root, path.resolve(import.meta.dir, '../../plugins/scanners/typescript'))
       const world = await loadAnnotatedArchitecture(root)
-      const component = world.elements.find(element => element.kind === 'component')!
+      const component = requireValue(world.elements.find(element => element.kind === 'component'))
       const files = (await readCodeStructure(root, world, null, component.representationId)) ?? []
 
       expect(files.map(file => file.file)).toEqual(component.code.map(reference => reference.file))
@@ -45,7 +46,7 @@ packaged(
   async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'groma-csharp-outline-many-'))
     try {
-      const scanner = (await import(path.join(artifact!, 'dist/index.js'))).default as ScannerPlugin
+      const scanner = (await import(path.join(requireValue(artifact), 'dist/index.js'))).default as ScannerPlugin
       // About 1.3 MB of long paths, beyond the command-line limit of every supported platform.
       const directory = `${'a'.repeat(200)}/${'b'.repeat(200)}`
       await mkdir(path.join(root, directory), { recursive: true })
@@ -53,7 +54,8 @@ packaged(
       const source = path.resolve(import.meta.dir, '../../test/fixtures/csharp-outline/Orders/OrderService.cs')
       await Promise.all(files.map(file => cp(source, path.join(root, file))))
 
-      const outline = await scanner.readCodeStructure!(
+      const outline = await requireValue(scanner.readCodeStructure).call(
+        scanner,
         root,
         files.map(file => ({ file, symbols: [] })),
         {},
@@ -74,7 +76,7 @@ packaged(
       await cp(path.resolve(import.meta.dir, '../../test/fixtures/csharp-outline/Orders'), path.join(root, 'Orders'), {
         recursive: true,
       })
-      const entry = path.join(artifact!, 'dist/index.js')
+      const entry = path.join(requireValue(artifact), 'dist/index.js')
       // The scanner runs in its own process so the locale reaches the worker without changing this one.
       const script = `const scanner = (await import(${JSON.stringify(entry)})).default
 const files = await scanner.readCodeStructure(${JSON.stringify(root)}, [{ file: 'Orders/OrderService.cs', symbols: [] }], {})

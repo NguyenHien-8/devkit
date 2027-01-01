@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { HttpEndpointSegment, ScanHttpEndpoint } from '@groma/scanner'
 import ts from 'typescript'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { pathText } from '../../http-url.ts'
 import { executable, type Operation } from './functions.ts'
 
@@ -139,7 +140,8 @@ function statementExports(source: ts.SourceFile, statement: ts.Statement): [stri
   }
   if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) return []
   const name = hasModifier(statement, ts.SyntaxKind.DefaultKeyword) ? 'default' : undefined
-  if (ts.isFunctionDeclaration(statement)) return [[name ?? statement.name!.text, served(source, statement)]]
+  if (ts.isFunctionDeclaration(statement))
+    return [[name ?? requireValue(statement.name).text, served(source, statement)]]
   if (!ts.isVariableStatement(statement)) return []
   // `export const { GET, POST } = handlers` exports values another object holds, run through the module code.
   return statement.declarationList.declarations.flatMap((declaration): [string, Served][] =>

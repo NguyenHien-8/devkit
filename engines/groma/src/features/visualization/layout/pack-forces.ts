@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../shared/require-value.ts'
 import {
   ENTRY_DRIFT,
   GAP,
@@ -53,11 +54,13 @@ class NearbyBodies {
   }
 
   move(index: number): void {
-    const body = this.bodies[index]!
+    const body = itemAt(this.bodies, index)
     const x = Math.floor(body.x / this.width)
     const y = Math.floor(body.y / this.depth)
-    if (x === this.xs[index] && y === this.ys[index]) return
-    this.cells.get(this.xs[index]!)?.get(this.ys[index]!)?.delete(index)
+    const oldX = this.xs[index]
+    const oldY = this.ys[index]
+    if (x === oldX && y === oldY) return
+    if (oldX !== undefined && oldY !== undefined) this.cells.get(oldX)?.get(oldY)?.delete(index)
     const column = this.cells.get(x) ?? new Map<number, Set<number>>()
     const cell = column.get(y) ?? new Set<number>()
     cell.add(index)
@@ -68,7 +71,7 @@ class NearbyBodies {
   }
 
   later(index: number, after: number): number[] {
-    const body = this.bodies[index]!
+    const body = itemAt(this.bodies, index)
     const radiusX = (body.w + this.width + this.padding) / 2
     const radiusY = (body.d + this.depth + this.padding) / 2
     const x0 = Math.floor((body.x - radiusX) / this.width)
@@ -80,7 +83,7 @@ class NearbyBodies {
       for (let y = y0; y <= y1; y += 1) {
         for (const other of this.cells.get(x)?.get(y) ?? []) {
           if (other <= after) continue
-          const candidate = this.bodies[other]!
+          const candidate = itemAt(this.bodies, other)
           if (this.close(body, candidate)) later.push(other)
         }
       }
@@ -102,7 +105,7 @@ function nearbyPairs(bodies: readonly Body[], padding: number, visit: (a: Body, 
       let moved = false
       for (const j of later) {
         after = j
-        if (!visit(bodies[i]!, bodies[j]!)) continue
+        if (!visit(itemAt(bodies, i), itemAt(bodies, j))) continue
         nearby.move(i)
         nearby.move(j)
         moved = true
@@ -230,14 +233,14 @@ function separateCells(bodies: readonly Body[]): boolean {
  */
 export function balance(items: readonly Partnered[], start: Shelf): Shelf {
   const bodies: Body[] = items.map(item => {
-    const at = start.at.get(item.key)!
+    const at = requireValue(start.at.get(item.key))
     return { x: at.gx + item.w / 2, y: at.gy + item.d / 2, w: item.w, d: item.d, entry: item.entry, fx: 0, fy: 0 }
   })
   const index = new Map(items.map((item, at) => [item.key, at]))
   const springs = items.flatMap((item, i) =>
     [...item.partners].flatMap(([key, links]): Spring[] => {
       const j = index.get(key)
-      return j !== undefined && j > i ? [[bodies[i]!, bodies[j]!, links]] : []
+      return j !== undefined && j > i ? [[itemAt(bodies, i), itemAt(bodies, j), links]] : []
     }),
   )
   // Without partners nothing pulls, and the growth placement stays.
@@ -255,7 +258,7 @@ export function balance(items: readonly Partnered[], start: Shelf): Shelf {
   return shelfAround(
     new Map(
       bodies.map((body, i) => [
-        items[i]!.key,
+        itemAt(items, i).key,
         { gx: body.x - body.w / 2, gy: body.y - body.d / 2, w: body.w, d: body.d },
       ]),
     ),

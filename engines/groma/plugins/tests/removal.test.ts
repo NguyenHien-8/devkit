@@ -8,6 +8,7 @@ import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/
 import { writes } from '../../src/features/authoring/authoring.ts'
 import { removalBlocker } from '../../src/features/authoring/removable.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands the TypeScript scanner with its package defaults. */
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -36,11 +37,11 @@ test.concurrent('deleted source requires a scan before its empty component can b
     await expect(writes.remove(root, { id: 'obsolete' })).rejects.toThrow()
     const observation = await scanTypeScriptSource(root, await typescriptFiles(root))
     expect(observation).toBeDefined()
-    await reconcileScanObservations(root, [observation!])
+    await reconcileScanObservations(root, [requireValue(observation)])
     const scanned = await loadAnnotatedArchitecture(root)
-    const empty = scanned.elements.find(element => element.id === 'obsolete')!
+    const empty = requireValue(scanned.elements.find(element => element.id === 'obsolete'))
     expect(empty.code).toEqual([])
-    expect(empty.overview).toBe(before.elements.find(element => element.id === 'obsolete')!.overview)
+    expect(empty.overview).toBe(requireValue(before.elements.find(element => element.id === 'obsolete')).overview)
     await writes.remove(root, { id: 'obsolete' })
     const after = await loadAnnotatedArchitecture(root)
     expect(after.elements).toEqual(

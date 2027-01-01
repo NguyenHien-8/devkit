@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { Point } from '../../../model/types.ts'
 import { type Camera, fromPane } from '../../../visualization/web/iso/camera/camera.ts'
 import type { MapTool, ToolDrag } from '../../../visualization/web/iso/camera/pointer.ts'
@@ -55,7 +56,9 @@ export function createGestures(
 
   /** The middle of a roof, where a line starts and ends. */
   function middleOf(id: string): Point {
-    const { rect, heightUnits } = session.now.sheet.buildings.find(building => building.representationId === id)!
+    const { rect, heightUnits } = requireValue(
+      session.now.sheet.buildings.find(building => building.representationId === id),
+    )
     return project(rect.gx + rect.w / 2, rect.gy + rect.d / 2, heightUnits * (1 - motion.pose.flatten), motion.pose)
   }
 

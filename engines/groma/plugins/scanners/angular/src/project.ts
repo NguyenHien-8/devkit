@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { ScanDiagnostic } from '@groma/scanner'
 import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { failDiagnostics, frameworkProjectFiles, frameworkSourceFiles } from '../../typescript-project.ts'
 
 /** A package that declares Angular; an Nx workspace declares it once at its root and keeps configs in each project. */
@@ -123,7 +124,7 @@ function programWithOwnedSources(
   program: ts.Program,
   paths: readonly string[],
 ): { program: ts.Program; owned: Set<ts.SourceFile> } {
-  return { program, owned: new Set(paths.map(file => program.getSourceFile(file)!)) }
+  return { program, owned: new Set(paths.map(file => requireValue(program.getSourceFile(file)))) }
 }
 
 export function angularPrograms(
@@ -141,13 +142,16 @@ export function angularPrograms(
   const loose: string[] = []
   for (const file of wanted) {
     if (owners.has(file)) continue
-    const readers = programs.filter(({ program }) => program.getSourceFile(file) !== undefined)
+    const readers = programs.flatMap(({ program, owned }) => {
+      const source = program.getSourceFile(file)
+      return source === undefined ? [] : [{ source, owned }]
+    })
     // A source that has its owner keeps it: a second listed path naming it adds no owner, even when another program
     // reads the source first. The owned set alone only prevents a repeat inside one program, and each program has
     // its own `ts.SourceFile` objects, so a source another program owns is found by asking every program that reads it.
-    if (readers.some(({ program, owned }) => owned.has(program.getSourceFile(file)!))) continue
+    if (readers.some(({ source, owned }) => owned.has(source))) continue
     const [importer] = readers
-    if (importer) importer.owned.add(importer.program.getSourceFile(file)!)
+    if (importer) importer.owned.add(importer.source)
     else loose.push(file)
   }
   if (loose.length) programs.push(programWithOwnedSources(ts.createProgram(loose, { noEmit: true }), loose))

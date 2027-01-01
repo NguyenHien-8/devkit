@@ -1,3 +1,5 @@
+import { requireValue } from '../../../../src/shared/require-value.ts'
+
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 
 /** Character data with its character and predefined entity references resolved. */
@@ -36,7 +38,7 @@ function pomTree(pom: string): PomElement {
     }
     const empty = attributes.endsWith('/')
     const element = { name: name, text: empty ? '' : decoded(text).trim(), children: [] }
-    open.at(-1)!.children.push(element)
+    requireValue(open.at(-1)).children.push(element)
     if (!empty) open.push(element)
   }
   return document

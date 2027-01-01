@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -10,6 +9,7 @@ import manifest from '../../plugins/scanners/java/package.json'
 import { summarizeMissingTypes } from '../../plugins/scanners/java/src/missing-types.ts'
 import { javaCommand, run } from '../../plugins/scanners/java/src/process.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-java-test-'))
@@ -27,11 +27,11 @@ async function compilerScan(root: string, worker: string) {
 }
 
 function calls(observation: ScanObservation) {
-  const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))
-  return observation.invocations!.map(call => ({
+  const operations = new Map(requireValue(observation.operations).map(operation => [operation.id, operation]))
+  return requireValue(observation.invocations).map(call => ({
     ...call,
-    caller: operations.get(call.source)!.name,
-    providers: call.targets.map(id => operations.get(id)!.name),
+    caller: requireValue(operations.get(call.source)).name,
+    providers: call.targets.map(id => requireValue(operations.get(id)).name),
   }))
 }
 
@@ -126,8 +126,8 @@ test.concurrent('Java compiler resolves overloads and preserves wrappers while v
         unresolved: false,
       }),
     )
-    expect(first.invocations!.every(call => !call.binding)).toBeTrue()
-    expect(first.operations!.some(operation => operation.name === 'sample.Point#x()')).toBeFalse()
+    expect(requireValue(first.invocations).every(call => !call.binding)).toBeTrue()
+    expect(requireValue(first.operations).some(operation => operation.name === 'sample.Point#x()')).toBeFalse()
     expect(evidence.some(call => call.line === 17)).toBeFalse()
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -181,7 +181,7 @@ public class Caller {
     expect(evidence.filter(call => call.member === 'ship' && call.unresolved)).toHaveLength(1)
     expect(evidence.find(call => call.member === 'work')).toMatchObject({ providers: [], unresolved: true })
     // The worker reports javac's own codes; the plugin folds the unresolved names into one summary.
-    const summarized = summarizeMissingTypes(observation)!.diagnostics
+    const summarized = requireValue(summarizeMissingTypes(observation)).diagnostics
     const missing = summarized.filter(item => item.code === 'JAVA_MISSING_EXTERNAL_TYPES')
     expect(missing).toHaveLength(1)
     // javac versions can report different counts for the same unresolved expressions.
@@ -255,9 +255,11 @@ public class Caller extends MissingBase {
 }`,
     )
     const observation = await compilerScan(root, worker)
-    const step = calls(observation).find(call => call.member === 'step')!
+    const step = requireValue(calls(observation).find(call => call.member === 'step'))
     expect(step.caller).toContain('callback')
-    expect(observation.operations!.find(operation => operation.name === step.caller)!.tokens).toBeUndefined()
+    expect(
+      requireValue(requireValue(observation.operations).find(operation => operation.name === step.caller)).tokens,
+    ).toBeUndefined()
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -310,7 +312,7 @@ test.concurrent('Java folds missing external types from every project into one s
       error('two/src/B.java', 9, 'compiler.err.prob.found.req', 'incompatible types'),
     ],
   })
-  const diagnostics = summarizeMissingTypes(observation)!.diagnostics
+  const diagnostics = requireValue(summarizeMissingTypes(observation)).diagnostics
   const missing = diagnostics.filter(item => item.code === 'JAVA_MISSING_EXTERNAL_TYPES')
   expect(missing).toHaveLength(1)
   expect(missing[0].message).toStartWith('5 ')
@@ -347,7 +349,7 @@ test.concurrent('Java reads no build script or source outside its files, while a
     const java: ScannerPlugin = (await import(pathToFileURL(path.join(artifact, 'src/index.js')).href)).default
     const { include, exclude } = manifest.groma.scanner
     const selected = await scannerFiles(root, { include, exclude: [...exclude, '!src/main/java/shop/build/'] })
-    const observation = (await java.scan(root, {}, selected))!
+    const observation = requireValue(await java.scan(root, {}, selected))
     expect(observation.files.map(file => file.file).sort()).toEqual([
       'src/main/java/shop/Orders.java',
       'src/main/java/shop/build/Tool.java',

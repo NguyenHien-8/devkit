@@ -1,3 +1,4 @@
+import { itemAt } from '../../../shared/require-value.ts'
 import { toggleFlow } from './flow-navigation.ts'
 import type { TerminalViewModel } from './model.ts'
 import type { ViewerAction, ViewerState } from './navigation.ts'
@@ -48,13 +49,13 @@ export function reduceTree(world: TerminalViewModel, current: ViewerState, actio
   // Without a cursor the first arrow lands on the first row.
   const index = ids.indexOf(current.tree.cursor ?? '')
   if (action === 'up' || action === 'down') {
-    const next = ids[Math.max(0, Math.min(ids.length - 1, index + (action === 'down' ? 1 : -1)))]!
+    const next = itemAt(ids, Math.max(0, Math.min(ids.length - 1, index + (action === 'down' ? 1 : -1))))
     return { ...current, tree: { ...current.tree, cursor: next } }
   }
   if (index < 0) return current
   if (index < flows.length)
-    return action === 'enter' || action === 'toggle-selection' ? toggleFlow(current, ids[index]!) : current
-  const cursor = rows[index - flows.length]!
+    return action === 'enter' || action === 'toggle-selection' ? toggleFlow(current, itemAt(ids, index)) : current
+  const cursor = itemAt(rows, index - flows.length)
   if (action === 'left') return foldRow(world, current, cursor)
   if (action === 'right') return { ...current, tree: expandRow(current.tree, cursor.id) }
   if (action === 'enter') return openRow(world, current, cursor)

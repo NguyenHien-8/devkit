@@ -16,6 +16,7 @@ import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files Groma hands each scanner with its package defaults. */
 const reactFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -67,32 +68,34 @@ function expectCallbackRow(react: ScanObservation, target = 'host.tsx') {
 test.concurrent('React supplies a JSX callback beyond TypeScript with original source positions', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const react = (await scanner.scan(root, {}, await reactFiles(root)))!
+    const react = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
     expect(await scanner.scan(root, {}, await reactFiles(root))).toEqual(react)
-    const typescript = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+    const typescript = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
     const owners = new Map(react.files.map(file => [file.file, file.file]))
     expect(inferRelationships([typescript], owners)).toEqual([])
     expect(inferRelationships([typescript, react], owners)).toEqual([
       expect.objectContaining({ source: 'editor.tsx', target: 'host.tsx', technology: 'react' }),
     ])
     expect(react.invocations).toHaveLength(1)
-    const invocation = react.invocations![0]
+    const invocation = requireValue(react.invocations)[0]
     const source = await readFile(path.join(root, 'editor.tsx'), 'utf8')
     const host = await readFile(path.join(root, 'host.tsx'), 'utf8')
-    const caller = react.operations!.find(operation => operation.id === invocation.source)!
-    const target = react.operations!.find(operation => operation.id === invocation.targets[0])!
+    const caller = requireValue(requireValue(react.operations).find(operation => operation.id === invocation.source))
+    const target = requireValue(
+      requireValue(react.operations).find(operation => operation.id === invocation.targets[0]),
+    )
     expect(caller.position).toBe(source.indexOf('() =>'))
     expect(target.position).toBe(host.indexOf('(value: string) =>'))
     expect(invocation.position).toBe(source.indexOf("saved('ready')"))
     expect(invocation.binding).toEqual({ file: 'host.tsx', line: 4, position: host.indexOf('saved={') })
     expect(
-      typescript.operations!.some(
+      requireValue(typescript.operations).some(
         operation => operation.file === caller.file && operation.position === caller.position,
       ),
     ).toBe(true)
     const conflicting = structuredClone(react)
     conflicting.scanner.id = 'other'
-    conflicting.invocations![0].targets = [caller.id]
+    requireValue(conflicting.invocations)[0].targets = [caller.id]
     expect(inferRelationships([react, conflicting], owners)).toEqual([])
     expect(inferRelationships([conflicting, react], owners)).toEqual([])
   } finally {
@@ -128,7 +131,7 @@ for (const [layout, configs, codes] of freshCheckoutConfigs) {
       for (const [file, text] of Object.entries(configs)) await writeFile(path.join(root, file), text)
       const host = path.join(root, 'host.tsx')
       await writeFile(host, (await readFile(host, 'utf8')).replace("'./editor'", "'@/editor'"))
-      const react = (await scanner.scan(root, {}, await reactFiles(root)))!
+      const react = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
       expectCallbackRow(react)
       expect(react.diagnostics.map(item => item.code)).toEqual(codes)
     } finally {
@@ -155,7 +158,7 @@ test.concurrent('React binds a handler a TypeScript module defines', async () =>
           "import { Editor } from './editor'\nimport { receive } from './handlers'",
         ),
     )
-    expectCallbackRow((await scanner.scan(root, {}, await reactFiles(root)))!, 'handlers.ts')
+    expectCallbackRow(requireValue(await scanner.scan(root, {}, await reactFiles(root))), 'handlers.ts')
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }
@@ -206,7 +209,7 @@ for (const [shape, file, edit] of callbackShapes) {
     try {
       const source = path.join(root, file)
       await writeFile(source, edit(await readFile(source, 'utf8')))
-      expectCallbackRow((await scanner.scan(root, {}, await reactFiles(root)))!)
+      expectCallbackRow(requireValue(await scanner.scan(root, {}, await reactFiles(root))))
     } finally {
       await rm(temporary, { recursive: true, force: true })
     }
@@ -222,8 +225,8 @@ test.concurrent('React binds no platform file to a component variant another pla
       '{"compilerOptions":{"jsx":"react-jsx","moduleSuffixes":[".native",""]},"include":["*.tsx"]}',
     )
     for (const name of ['editor', 'host']) await cp(path.join(root, `${name}.tsx`), path.join(root, `${name}.web.tsx`))
-    const react = (await scanner.scan(root, {}, await reactFiles(root)))!
-    expect(react.invocations!.map(call => call.binding?.file)).toEqual(['host.tsx'])
+    const react = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
+    expect(requireValue(react.invocations).map(call => call.binding?.file)).toEqual(['host.tsx'])
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }
@@ -234,7 +237,7 @@ test.concurrent('React names a package whose manifest has no name after its dire
   try {
     // An application's package.json may omit the name, which only publishing requires.
     await writeFile(path.join(root, 'package.json'), JSON.stringify({ dependencies: { react: '19.2.7' } }))
-    const react = (await scanner.scan(root, {}, await reactFiles(root)))!
+    const react = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
     expect(react.roots.map(item => item.name)).toEqual([path.basename(root)])
   } finally {
     await rm(temporary, { recursive: true, force: true })
@@ -263,12 +266,12 @@ test.concurrent('a React package compiled by an ancestor config scans once besid
       await mkdir(path.dirname(path.join(root, file)), { recursive: true })
       await writeFile(path.join(root, file), text)
     }
-    const react = (await scanner.scan(root, {}, await reactFiles(root)))!
-    expect(react.invocations!.map(call => call.binding?.file)).toEqual(['app/host.tsx'])
+    const react = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
+    expect(requireValue(react.invocations).map(call => call.binding?.file)).toEqual(['app/host.tsx'])
     expect(react.httpRequests).toHaveLength(1)
     // The library's component stays in the library's source root although the app's binding touches it.
     const roots = new Map(react.roots.map(item => [item.id, item.file]))
-    const library = react.files.find(file => file.file === 'lib/editor.tsx')!
+    const library = requireValue(react.files.find(file => file.file === 'lib/editor.tsx'))
     expect(new Set(library.roots.map(id => roots.get(id)))).toEqual(new Set(['lib/package.json']))
   } finally {
     await rm(temporary, { recursive: true, force: true })
@@ -297,8 +300,8 @@ test.concurrent('React reads no source its exclusions name, whatever its syntax,
       include: manifest.groma.scanner.include,
       exclude: [...manifest.groma.scanner.exclude, '!panel.test.tsx'],
     })
-    await scanner.checkReadiness!(root, {}, files)
-    const react = (await scanner.scan(root, {}, files))!
+    await requireValue(scanner.checkReadiness).call(scanner, root, {}, files)
+    const react = requireValue(await scanner.scan(root, {}, files))
     expect(react.files.map(file => file.file)).toEqual(['editor.tsx', 'host.tsx', 'panel.test.tsx'])
   } finally {
     await rm(temporary, { recursive: true, force: true })
@@ -311,7 +314,7 @@ test.concurrent('React rejects a reassigned callback parameter instead of inferr
     const file = path.join(root, 'editor.tsx')
     const original = await readFile(file, 'utf8')
     await writeFile(file, original.replace('const finish =', 'saved = () => {};\n  const finish ='))
-    const react = (await scanner.scan(root, {}, await reactFiles(root)))!
+    const react = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
     const owners = new Map(react.files.map(file => [file.file, file.file]))
     expect(inferRelationships([react], owners)).toEqual([])
     expect(react.invocations).toEqual([])
@@ -333,7 +336,7 @@ for (const assignment of [
       const file = path.join(root, 'editor.tsx')
       const original = await readFile(file, 'utf8')
       await writeFile(file, original.replace('const finish =', `${assignment};\n  const finish =`))
-      const react = (await scanner.scan(root, {}, await reactFiles(root)))!
+      const react = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
       const owners = new Map(react.files.map(file => [file.file, file.file]))
       expect(inferRelationships([react], owners)).toEqual([])
       expect(react.invocations).toEqual([])
@@ -363,7 +366,7 @@ test.concurrent('React preserves callback reads and assignments to another symbo
       const finish =`,
       ),
     )
-    const react = (await scanner.scan(root, {}, await reactFiles(root)))!
+    const react = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
     const owners = new Map(react.files.map(file => [file.file, file.file]))
     expect(inferRelationships([react], owners)).toEqual([
       expect.objectContaining({ source: 'editor.tsx', target: 'host.tsx', technology: 'react' }),
@@ -383,11 +386,11 @@ test.concurrent('React abstains on conditional handlers and JSX spreads', async 
       file,
       original.replace('saved={receive}', 'saved={Math.random() ? receive : (value: string) => console.log(value)}'),
     )
-    const conditional = (await scanner.scan(root, {}, await reactFiles(root)))!
+    const conditional = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
     expect(conditional.invocations).toEqual([])
     expect(conditional.diagnostics.some(item => item.code === 'unsupported-react-binding')).toBe(true)
     await writeFile(file, original.replace('saved={receive}', '{...{saved: receive}}'))
-    const spread = (await scanner.scan(root, {}, await reactFiles(root)))!
+    const spread = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
     expect(spread.invocations).toEqual([])
     expect(spread.diagnostics.some(item => item.code === 'unsupported-react-binding')).toBe(true)
   } finally {
@@ -398,11 +401,11 @@ test.concurrent('React abstains on conditional handlers and JSX spreads', async 
 test.concurrent('React overlapping scans retain curated ownership in either observation order', async () => {
   const { temporary, root, scanner } = await setup()
   try {
-    const typescript = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
+    const typescript = requireValue(await scanTypeScriptSource(root, await typescriptFiles(root)))
     await reconcileScanObservations(root, [typescript])
     const source = owner(await loadAnnotatedArchitecture(root), 'editor.tsx')
     await editArchitecture(root, { id: source.id, overview: 'Publishes a completed edit.' })
-    const react = (await scanner.scan(root, {}, await reactFiles(root)))!
+    const react = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
     await reconcileScanObservations(root, [typescript, react])
     const snapshot = await storedArchitecture(root)
     await reconcileScanObservations(root, [react, typescript])
@@ -420,7 +423,9 @@ test.concurrent('React overlapping scans retain curated ownership in either obse
 test.concurrent('the built React package outlines components, classes and functions', async () => {
   const { temporary, root, scanner } = await outlineSetup()
   try {
-    const files = await scanner.readCodeStructure!(root, [{ file: 'profile.tsx', symbols: ['Profile'] }])
+    const files = await requireValue(scanner.readCodeStructure).call(scanner, root, [
+      { file: 'profile.tsx', symbols: ['Profile'] },
+    ])
     const summary = files.map(file => [
       file.file,
       file.declarations.map(declaration => [
@@ -468,7 +473,7 @@ test.concurrent('the built React package outlines components, classes and functi
       ],
     ]
     for (const [sourceRoot, reference] of sources) {
-      const outline = await scanner.readCodeStructure!(sourceRoot, [reference])
+      const outline = await requireValue(scanner.readCodeStructure).call(scanner, sourceRoot, [reference])
       expect(outline).toHaveLength(1)
       expect(outline).toEqual(await readReferenceOutline(sourceRoot, [reference]))
     }
@@ -496,11 +501,15 @@ test.concurrent('a file React and TypeScript both own shows one outline', async 
       }),
     )
     const world = await loadAnnotatedArchitecture(root)
-    const component = world.elements.find(element => element.kind === 'component')!
+    const component = requireValue(world.elements.find(element => element.kind === 'component'))
     const files = await readCodeStructure(root, world, null, component.representationId)
 
     // The component's Code lists this source under both scanners; only the TypeScript link names Profile.
-    expect(files).toEqual(await scanner.readCodeStructure!(root, [{ file: 'profile.tsx', symbols: ['Profile'] }]))
+    expect(files).toEqual(
+      await requireValue(scanner.readCodeStructure).call(scanner, root, [
+        { file: 'profile.tsx', symbols: ['Profile'] },
+      ]),
+    )
     expect(files?.[0]?.declarations.find(declaration => declaration.name === 'Profile')?.entry).toBe(true)
   } finally {
     await rm(temporary, { recursive: true, force: true })

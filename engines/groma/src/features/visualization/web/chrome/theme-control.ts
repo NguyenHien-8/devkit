@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { AUTO_THEME, isThemeMode, shownTheme, type ThemeDefinition } from '../../../settings/themes/definition.ts'
 import { embeddedThemeKey } from '../../../settings/themes/devkit.ts'
 import { bindPopover } from '../atoms/popover.ts'
@@ -35,7 +36,7 @@ export function bindThemeControl(
   storage: ThemeStorage = localStorage,
   preference: MediaQueryList = matchMedia('(prefers-color-scheme: dark)'),
 ): ThemeControl {
-  const label = control.querySelector<HTMLElement>('.label')!
+  const label = requireValue(control.querySelector<HTMLElement>('.label'))
   const transition = createThemeTransition(document.body)
   let mode = initial
 
@@ -75,8 +76,8 @@ export function bindThemeControl(
       event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.theme-option[data-theme-mode]') : null
     if (option === null || !control.contains(option)) return
     control.removeAttribute('open')
-    control.querySelector('summary')!.focus()
-    select(option.dataset.themeMode!, true)
+    requireValue(control.querySelector('summary')).focus()
+    select(requireValue(option.dataset.themeMode), true)
   })
 
   bindPopover(control)

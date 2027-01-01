@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../../shared/require-value.ts'
 import type { WorkItem, WorkSnapshot } from '../../../model/types.ts'
 import type { PaneVisibility } from '../../../visualization/tui/layout.ts'
 import type { TaskMark } from '../../../visualization/tui/map/drawing/marks.ts'
@@ -189,7 +190,7 @@ export function moveWorkFocus(model: TerminalViewModel, focus: WorkFocus, step: 
   const rows = workRows(model, focus, elementId)
   if (rows.length === 0) return { ...focus, selection: { state: 'cleared' } }
   const current = rowIndex(rows, focus.selection)
-  const row = rows[current < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, current + step))]!
+  const row = itemAt(rows, current < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, current + step)))
   return { ...focus, selection: workRowSelection(row) }
 }
 
@@ -232,13 +233,13 @@ export function taskMarks(
   for (const item of workGroups(work)
     .flatMap(group => group.items)
     .filter(item => shown.has(item.status))) {
-    for (const key of new Set(touchedElements(item, model).map(id => places.get(id)!.key))) {
+    for (const key of new Set(touchedElements(item, model).map(id => requireValue(places.get(id)).key))) {
       byPlace.set(key, [...(byPlace.get(key) ?? []), item])
     }
   }
   return [...byPlace].map(([key, items]) => {
     const byStage = items.toSorted((a, b) => STAGES.indexOf(stageOf(work, a)) - STAGES.indexOf(stageOf(work, b)))
-    const item = items.find(({ id }) => id === selected) ?? byStage[0]!
+    const item = items.find(({ id }) => id === selected) ?? itemAt(byStage, 0)
     return {
       key,
       taskId: item.id,

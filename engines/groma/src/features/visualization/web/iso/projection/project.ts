@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../../shared/require-value.ts'
 import type { Bounds, Point } from '../../../../model/types.ts'
 import type { ProjectProfile } from '../../../../workspaces/project-profile.ts'
 import { centredRect } from '../../../layout/grid.ts'
@@ -166,7 +167,7 @@ export interface ProjectedScene extends Blueprint {
   bounds: Bounds
 }
 
-function corners(rect: CellRect, z: number, view: ProjectionView): Point[] {
+function corners(rect: CellRect, z: number, view: ProjectionView) {
   return projectedCorners(rect, (x, y, height) => project(x, y, height, view), z)
 }
 
@@ -179,16 +180,12 @@ export function boxFaces(rect: CellRect, z0: number, z1: number, view: Projectio
   const walls: Omit<Face, 'side'>[] = []
   if (Math.abs(Math.sin(yaw)) > 1e-8) {
     walls.push(
-      Math.sin(yaw) > 0
-        ? { plane: 'left', points: [e0!, s0!, s1!, e1!] }
-        : { plane: 'left', points: [n0!, w0!, w1!, n1!] },
+      Math.sin(yaw) > 0 ? { plane: 'left', points: [e0, s0, s1, e1] } : { plane: 'left', points: [n0, w0, w1, n1] },
     )
   }
   if (Math.abs(Math.cos(yaw)) > 1e-8) {
     walls.push(
-      Math.cos(yaw) > 0
-        ? { plane: 'right', points: [w0!, s0!, s1!, w1!] }
-        : { plane: 'right', points: [n0!, e0!, e1!, n1!] },
+      Math.cos(yaw) > 0 ? { plane: 'right', points: [w0, s0, s1, w1] } : { plane: 'right', points: [n0, e0, e1, n1] },
     )
   }
   const visible = walls
@@ -200,7 +197,7 @@ export function boxFaces(rect: CellRect, z0: number, z1: number, view: Projectio
           : ('right' as const),
     }))
     .sort((left, right) => (left.side === right.side ? 0 : left.side === 'left' ? -1 : 1))
-  return [...visible, { side: 'top', points: [n1!, e1!, s1!, w1!] }]
+  return [...visible, { side: 'top', points: [n1, e1, s1, w1] }]
 }
 
 /** Farther footprints first: the viewer stands past the south corner. */
@@ -270,8 +267,8 @@ function onVisibleBuilding(at: Point, from: Point, building: ProjectedBuilding |
       const distance = rayEdgeDistance(
         from,
         direction,
-        face.points[index]!,
-        face.points[(index + 1) % face.points.length]!,
+        itemAt(face.points, index),
+        itemAt(face.points, (index + 1) % face.points.length),
       )
       if (distance !== null) distances.push(distance)
     }
@@ -296,7 +293,7 @@ function curvedFaces(
   const base = outline.map(point => project(point.gx, point.gy, z0, view))
   const top = outline.map(point => project(point.gx, point.gy, z1, view))
   const extreme = (better: (a: Point, b: Point) => boolean): number =>
-    base.reduce((best, point, index) => (better(point, base[best]!) ? index : best), 0)
+    base.reduce((best, point, index) => (better(point, itemAt(base, best)) ? index : best), 0)
   const left = extreme((a, b) => a.x < b.x)
   const right = extreme((a, b) => a.x > b.x)
   const path = (step: -1 | 1): number[] => {
@@ -308,7 +305,7 @@ function curvedFaces(
   }
   const yaw = view.yaw * RAD
   const depth = (index: number): number => {
-    const point = outline[index]!
+    const point = itemAt(outline, index)
     return point.gx * Math.sin(yaw) + point.gy * Math.cos(yaw)
   }
   const paths = [path(-1), path(1)]
@@ -320,7 +317,7 @@ function curvedFaces(
     {
       side: 'left',
       plane: Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw)) ? 'left' : 'right',
-      points: [...band.map(index => base[index]!), ...band.map(index => top[index]!).reverse()],
+      points: [...band.map(index => itemAt(base, index)), ...band.map(index => itemAt(top, index)).reverse()],
     },
     { side: 'top', points: top },
   ]
@@ -340,7 +337,7 @@ function buildingFloors(building: Building, view: ProjectionView): Face[][] {
   const faces: Face[][] = []
   let height = 0
   for (const [index, floor] of building.floors.entries()) {
-    const rect = rects[index]!
+    const rect = itemAt(rects, index)
     const nextHeight = height + floor.heightUnits
     const floorFaces = boxFaces(rect, height, nextHeight, view)
     const next = rects[index + 1]
@@ -431,10 +428,10 @@ export function projectScene(
     const cells = route.points
     const end = cells.length - 1
     const points = cells.map(point => project(point.gx, point.gy, 0, view))
-    points[0] = onVisibleBuilding(points[0]!, points[1]!, visibleBuildings.get(route.source))
-    points[end] = onVisibleBuilding(points[end]!, points[end - 1]!, visibleBuildings.get(route.target))
-    const last = cells[end]!
-    const before = cells[end - 1]!
+    points[0] = onVisibleBuilding(itemAt(points, 0), itemAt(points, 1), visibleBuildings.get(route.source))
+    points[end] = onVisibleBuilding(itemAt(points, end), itemAt(points, end - 1), visibleBuildings.get(route.target))
+    const last = itemAt(cells, end)
+    const before = itemAt(cells, end - 1)
     const turn = last.gx > before.gx ? 0 : last.gy > before.gy ? 90 : last.gx < before.gx ? 180 : 270
     return { route, points, arrow: { at: points[end], turn } }
   })

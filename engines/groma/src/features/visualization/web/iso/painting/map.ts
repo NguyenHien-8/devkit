@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../../shared/require-value.ts'
 import type { Comparison } from '../../../../history/comparison.ts'
 import type { Point } from '../../../../model/types.ts'
 import type { Camera } from '../camera/camera.ts'
@@ -238,24 +239,34 @@ export function createMap(host: HTMLElement): IsoMap {
   const index = (inputs: ReturnType<typeof highlightInputs>): void => {
     items = new Map(
       [layers.islands, layers.slabs, layers.items].flatMap(group =>
-        [...group.querySelectorAll<SVGGElement>('[data-id]')].map(item => [item.dataset.id!, item] as const),
+        [...group.querySelectorAll<SVGGElement>('[data-id]')].map(
+          item => [requireValue(item.dataset.id), item] as const,
+        ),
       ),
     )
     // A stored group is marked by its id on its zone.
     for (const layer of [layers.islands, layers.slabs]) {
-      for (const zone of layer.querySelectorAll<SVGGElement>('.zone[data-group]')) items.set(zone.dataset.group!, zone)
+      for (const zone of layer.querySelectorAll<SVGGElement>('.zone[data-group]'))
+        items.set(requireValue(zone.dataset.group), zone)
     }
     const groups = new Map(
-      [...layers.routes.querySelectorAll<SVGGElement>('g.route')].map(group => [group.dataset.id!, group]),
+      [...layers.routes.querySelectorAll<SVGGElement>('g.route')].map(group => [requireValue(group.dataset.id), group]),
     )
     routes = new Map()
     for (const route of inputs.routes) {
-      const entry = { group: groups.get(route.id)!, ids: route.ids, source: route.source, target: route.target }
+      const entry = {
+        group: requireValue(groups.get(route.id)),
+        ids: route.ids,
+        source: route.source,
+        target: route.target,
+      }
       for (const id of route.ids) routes.set(id, entry)
     }
     const zoneGroups = new Map(
       [layers.islands, layers.slabs].flatMap(group =>
-        [...group.querySelectorAll<SVGGElement>('[data-zone]')].map(zone => [zone.dataset.zone!, zone] as const),
+        [...group.querySelectorAll<SVGGElement>('[data-zone]')].map(
+          zone => [requireValue(zone.dataset.zone), zone] as const,
+        ),
       ),
     )
     zones = inputs.zones.flatMap(zone => {
@@ -437,9 +448,10 @@ export function createMap(host: HTMLElement): IsoMap {
     },
     anchorOf(id) {
       const building = painted?.buildings.find(item => item.building.representationId === id)
-      if (building) return onSurface(building.floors.at(-1)!.find(face => face.side === 'top')!.points)
+      if (building)
+        return onSurface(requireValue(requireValue(building.floors.at(-1)).find(face => face.side === 'top')).points)
       const slab = painted?.slabs.find(item => item.slab.representationId === id)
-      if (slab) return onSurface(slab.faces.find(face => face.side === 'top')!.points)
+      if (slab) return onSurface(requireValue(slab.faces.find(face => face.side === 'top')).points)
       const island = painted?.islands.find(item => item.island.element?.representationId === id)
       if (island) return onSurface(island.polygon)
       const zone = painted?.zones.find(item => item.zone.groupId === id)

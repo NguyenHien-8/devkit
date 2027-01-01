@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../shared/require-value.ts'
 import { compareSemanticElements } from '../../model/element-order.ts'
 import type { AnnotatedRelationship, ArchitectureFlow, Point, WorkItemDetails } from '../../model/types.ts'
 import type { WorkFocus, WorkListSettings } from '../../work/tui/work/model.ts'
@@ -125,7 +126,7 @@ export function detailsCommands(
 ): (AnnotatedRelationship | ArchitectureFlow)[] {
   if (state.currentId === undefined || state.detailsTab !== 'what') return []
   // A relationship pair is picked by its first relationship.
-  const relationships = selectionPairs(world, state.currentId).map(pair => pair.relationships[0]!)
+  const relationships = selectionPairs(world, state.currentId).map(pair => itemAt(pair.relationships, 0))
   return [...relationships, ...flowsThrough(state.currentId, world)]
 }
 
@@ -184,7 +185,7 @@ function reduceShortcuts(
     if (tabs.length < 2) return current
     return {
       ...current,
-      detailsTab: tabs[(tabs.indexOf(current.detailsTab) + 1) % tabs.length]!,
+      detailsTab: itemAt(tabs, (tabs.indexOf(current.detailsTab) + 1) % tabs.length),
       detailsScroll: 0,
       actionCursor: undefined,
     }
@@ -260,10 +261,12 @@ function followRelationship(
   current: ViewerState,
   relationship: AnnotatedRelationship,
 ): ViewerState {
-  const pair = selectionPairs(world, current.currentId!).find(
-    candidate => candidate.relationships[0]!.id === relationship.id,
-  )!
-  return goToChoice(world, current, elementsById(world).get(pair.peerId)!, {
+  const pair = requireValue(
+    selectionPairs(world, requireValue(current.currentId)).find(
+      candidate => itemAt(candidate.relationships, 0).id === relationship.id,
+    ),
+  )
+  return goToChoice(world, current, requireValue(elementsById(world).get(pair.peerId)), {
     actionCursor: undefined,
     activeActionId: current.activeActionId,
   })

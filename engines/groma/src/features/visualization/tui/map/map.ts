@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { Placement } from '../../layout/types.ts'
 import type { TerminalViewModel } from '../model.ts'
 import type { Size } from './bounds.ts'
@@ -62,6 +63,6 @@ export function mapOf(model: TerminalViewModel, zoom: Zoom, room: Size): ZoomedM
   // The one used last goes to the end, and the first one goes when there are too many.
   kept.delete(name)
   kept.set(name, map)
-  if (kept.size > MOST_KEPT) kept.delete(kept.keys().next().value!)
+  if (kept.size > MOST_KEPT) kept.delete(requireValue(kept.keys().next().value))
   return map
 }

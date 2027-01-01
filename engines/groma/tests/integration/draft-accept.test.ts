@@ -6,6 +6,7 @@ import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/
 import { writes } from '../../src/features/authoring/authoring.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { okfFixtureRoot, repositoryRoot, withFixture } from '../support/helpers.ts'
 
 const plan = `---
@@ -68,7 +69,7 @@ test.concurrent('an accepted component takes the found files and keeps the id, t
   await withFixture(okfFixtureRoot, async root => {
     const draft = await store(root, plan)
     await reconcileScanObservations(root, [observation(['src/core.ts', 'src/reviews.ts', 'src/stars.ts'])])
-    const found = ownerOf(await loadAnnotatedArchitecture(root), 'src/stars.ts')!
+    const found = requireValue(ownerOf(await loadAnnotatedArchitecture(root), 'src/stars.ts'))
     // The scan saw a call into one of the found parts, and it stays a connection of the accepted one.
     await writes.add(root, {
       thing: 'relation',
@@ -92,7 +93,7 @@ test.concurrent('an accepted component takes the found files and keeps the id, t
       tags: ['community'],
     })
     expect(
-      part(world, 'reviews')!
+      requireValue(part(world, 'reviews'))
         .code.map(code => code.file)
         .sort(),
     ).toEqual(['src/reviews.ts', 'src/stars.ts'])

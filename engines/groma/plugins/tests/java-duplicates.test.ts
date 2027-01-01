@@ -6,6 +6,7 @@ import { parseScanObservation, type ScanObservation } from '@groma/scanner'
 import { buildPackage, buildWorker } from '../../plugins/scanners/java/build.ts'
 import { javaCommand, run } from '../../plugins/scanners/java/src/process.ts'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixtures = path.resolve(import.meta.dir, '../../test/fixtures')
 const sources = ['Copy', 'Forms', 'Ready'].map(name => `src/main/java/duplicates/${name}.java`)
@@ -26,8 +27,8 @@ test.concurrent('Java reports tokens and ranges for named bodies only, normalizi
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-java-duplicates-'))
   try {
     await cp(path.join(fixtures, 'java-duplicates'), root, { recursive: true })
-    const operations = (await observation(root)).operations!
-    const named = (name: string) => operations.find(operation => operation.name.includes(name))!
+    const operations = requireValue((await observation(root)).operations)
+    const named = (name: string) => requireValue(operations.find(operation => operation.name.includes(name)))
     // Lambdas, anonymous class methods, initializer blocks and field initializers are not compared.
     expect(
       operations
@@ -52,16 +53,16 @@ test.concurrent('Java reports tokens and ranges for named bodies only, normalizi
     // Size is left to core, so an empty named body still reports its range.
     expect(named('Forms#apply').tokens).toEqual([])
     // Renamed parameters and locals produce the same tokens.
-    expect(named('Copy#readyToRun').tokens).toEqual(named('Ready#canStart').tokens!)
+    expect(named('Copy#readyToRun').tokens).toEqual(requireValue(named('Ready#canStart').tokens))
     // A called name, including a recursive call and a call a local name shadows, keeps bodies apart.
-    expect(named('Copy#fact(').tokens).not.toEqual(named('Ready#factorial').tokens!)
-    expect(named('Copy#othered').tokens).not.toEqual(named('Ready#helped').tokens!)
+    expect(named('Copy#fact(').tokens).not.toEqual(requireValue(named('Ready#factorial').tokens))
+    expect(named('Copy#othered').tokens).not.toEqual(requireValue(named('Ready#helped').tokens))
     // Array index operands keep bodies apart.
-    expect(named('Copy#head').tokens).not.toEqual(named('Ready#tail').tokens!)
+    expect(named('Copy#head').tokens).not.toEqual(requireValue(named('Ready#tail').tokens))
     // After a loop variable's lifetime ends, a field of the same name is a field again.
-    expect(named('Copy#afterLoop').tokens).not.toEqual(named('Ready#afterLoop').tokens!)
+    expect(named('Copy#afterLoop').tokens).not.toEqual(requireValue(named('Ready#afterLoop').tokens))
     // Grouping parentheses keep (a + b) * c apart from a + b * c.
-    expect(named('Copy#combine').tokens).not.toEqual(named('Ready#combine').tokens!)
+    expect(named('Copy#combine').tokens).not.toEqual(requireValue(named('Ready#combine').tokens))
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -12,6 +12,7 @@ import type { AnnotatedArchitectureModel } from '../../src/features/model/types.
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { addRelation } from '../../src/features/relationships/relation.ts'
 import { storedConnections, storedRelationships } from '../../src/features/relationships/relationship-markdown.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const paths = ['emitter.ts', 'handler.ts', 'alternate.ts', 'host.html']
 
@@ -78,9 +79,9 @@ test.concurrent('a detached file keeps its relationships, gets its own component
   const root = await repository()
   try {
     const initial = await loadAnnotatedArchitecture(root)
-    const survivor = ownerId(initial, 'alternate.ts')!
-    const emitter = ownerId(initial, 'emitter.ts')!
-    await editArchitecture(root, { id: survivor, combine: [ownerId(initial, 'handler.ts')!] })
+    const survivor = requireValue(ownerId(initial, 'alternate.ts'))
+    const emitter = requireValue(ownerId(initial, 'emitter.ts'))
+    await editArchitecture(root, { id: survivor, combine: [requireValue(ownerId(initial, 'handler.ts'))] })
     await addRelation(root, {
       source: 'handler.ts',
       target: 'emitter.ts',
@@ -89,7 +90,7 @@ test.concurrent('a detached file keeps its relationships, gets its own component
     })
     const combined = await loadAnnotatedArchitecture(root)
     const authored = await storedSource(root, 'handler.ts')
-    const survivorDocument = authored.elements.find(element => element.id === survivor)!.sourceFilename
+    const survivorDocument = requireValue(authored.elements.find(element => element.id === survivor)).sourceFilename
     expect(authored.rows.map(row => row.document)).toEqual([survivorDocument])
     expect(pairs(combined)).toEqual([`${emitter}->${survivor}`, `${survivor}->${emitter}`].sort())
 
@@ -111,17 +112,21 @@ test.concurrent('a detached file keeps its relationships, gets its own component
       'does not own',
     )
     await expect(
-      editArchitecture(root, { id: survivor, detach: ['alternate.ts'], combine: [ownerId(detached, 'emitter.ts')!] }),
+      editArchitecture(root, {
+        id: survivor,
+        detach: ['alternate.ts'],
+        combine: [requireValue(ownerId(detached, 'emitter.ts'))],
+      }),
     ).rejects.toThrow('separate edits')
     expect(await readFile(path.join(root, result.changed[0]), 'utf8')).toBe(bytes)
 
     await reconcileScanObservations(root, [observation()])
     const rescanned = await loadAnnotatedArchitecture(root)
-    const separate = ownerId(rescanned, 'handler.ts')!
+    const separate = requireValue(ownerId(rescanned, 'handler.ts'))
     expect(separate).not.toBe(survivor)
     const moved = await storedSource(root, 'handler.ts')
     expect(moved.rows.map(row => row.document)).toEqual([
-      moved.elements.find(element => element.id === separate)!.sourceFilename,
+      requireValue(moved.elements.find(element => element.id === separate)).sourceFilename,
     ])
     expect(moved.rows[0]).toMatchObject({ description: 'Reports the result', technology: 'Callback', authored: true })
     const untouched = path.join(root, survivorDocument)
@@ -157,7 +162,7 @@ test.concurrent('a detached file keeps its relationships, gets its own component
 test.concurrent('a source unit returns to its owner unless every file of the unit is detached', async () => {
   const root = await repository()
   try {
-    const unitOwner = ownerId(await loadAnnotatedArchitecture(root), 'emitter.ts')!
+    const unitOwner = requireValue(ownerId(await loadAnnotatedArchitecture(root), 'emitter.ts'))
     const original = await storedSource(root, 'emitter.ts')
     expect(original.rows[0]?.authored).toBe(false)
     await editArchitecture(root, { id: unitOwner, detach: ['host.html'] })
@@ -171,7 +176,7 @@ test.concurrent('a source unit returns to its owner unless every file of the uni
     expect(newOwner).not.toBe(unitOwner)
     expect(ownerId(rescanned, 'host.html')).toBe(newOwner)
     const transferred = await storedSource(root, 'emitter.ts')
-    const document = transferred.elements.find(element => element.id === newOwner)!.sourceFilename
+    const document = requireValue(transferred.elements.find(element => element.id === newOwner)).sourceFilename
     expect(transferred.rows).toEqual(original.rows.map(row => ({ ...row, document })))
     const filename = path.join(root, document)
     const before = await stat(filename)
@@ -186,8 +191,8 @@ test.concurrent('a virtual component can take source files after its document re
   const root = await repository()
   try {
     const before = await loadAnnotatedArchitecture(root)
-    const id = ownerId(before, 'alternate.ts')!
-    const absorbed = ownerId(before, 'handler.ts')!
+    const id = requireValue(ownerId(before, 'alternate.ts'))
+    const absorbed = requireValue(ownerId(before, 'handler.ts'))
     await editArchitecture(root, { id, detach: ['alternate.ts'] })
     const relationships = [
       { source: 'emitter.ts', target: id },
@@ -214,8 +219,10 @@ test.concurrent('detaching the file behind a flow step is refused and writes not
     await cp(path.resolve(import.meta.dir, '../../test/fixtures/flows'), root, { recursive: true })
     const world = await loadAnnotatedArchitecture(root)
     const flow = world.flows[0]
-    const step = world.relationships.find(relationship => relationship.id === flow.steps[1].relationshipId)!
-    const owner = world.elements.find(element => element.id === step.target)!
+    const step = requireValue(
+      world.relationships.find(relationship => relationship.id === flow.steps[1].relationshipId),
+    )
+    const owner = requireValue(world.elements.find(element => element.id === step.target))
     const document = path.join(root, 'groma/systems/service/containers/api/components/worker.md')
     const bytes = await readFile(document, 'utf8')
 

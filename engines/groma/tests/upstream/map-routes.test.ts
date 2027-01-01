@@ -1,6 +1,5 @@
 import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-
 import type { Point } from '../../src/features/model/types.ts'
 import { mapColors } from '../../src/features/visualization/tui/atoms/colors.ts'
 import { holds, type Size } from '../../src/features/visualization/tui/map/bounds.ts'
@@ -20,6 +19,7 @@ import { ZOOMS, type Zoom } from '../../src/features/visualization/tui/map/zoom.
 import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
 import { initialState } from '../../src/features/visualization/tui/navigation.ts'
 import { litOf } from '../../src/features/visualization/tui/navigation-lit.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import {
   box,
   largeWorldFixtureRoot,
@@ -117,7 +117,7 @@ function readLines(routes: readonly Route[], layout: MapLayout): Set<string> {
     const passed = new Set<string>()
     const waiting = [{ at: first, heading }]
     while (waiting.length > 0) {
-      const step = waiting.pop()!
+      const step = requireValue(waiting.pop())
       const name = `${nameOf(step.at)} ${step.heading}`
       const character = grid.at(step.at)?.character ?? ' '
       if (character === ' ' || passed.has(name)) continue
@@ -196,7 +196,9 @@ test.concurrent('at Components, whoever follows the lines of a chosen element re
   for (const window of [WIDE, { width: 80, height: 20 }]) {
     const { layout } = mapOf(model, 'components', window)
     for (const { representationId, title } of model.elements) {
-      const lit = litOf(model, { ...initialState(model, SCREEN), zoom: 'components', currentId: representationId })!
+      const lit = requireValue(
+        litOf(model, { ...initialState(model, SCREEN), zoom: 'components', currentId: representationId }),
+      )
       const routes = routesOfChosen(model, window, representationId)
       assertRoutes(routes, lit.relationshipIds, layout, `for ${title} in ${window.width}x${window.height}:`)
     }

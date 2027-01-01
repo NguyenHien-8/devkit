@@ -1,4 +1,5 @@
 import type { ICON_KINDS } from '../../../../../shared/icons.ts'
+import { itemAt } from '../../../../../shared/require-value.ts'
 import type { IconMark, IconPart, Spot } from '../parts.ts'
 import { accent, cylinder, line, prism, rounded } from '../parts.ts'
 
@@ -43,7 +44,7 @@ const NET: Spot[][] = [
 ]
 /** The net's connections as lines on the plate: every node to every node of the next layer. */
 const NET_LINES: IconMark[] = NET.slice(1).flatMap((layer, index) =>
-  layer.flatMap(([x, y]) => NET[index]!.map(([px, py]) => line('top', px, py, x, y))),
+  layer.flatMap(([x, y]) => itemAt(NET, index).map(([px, py]) => line('top', px, py, x, y))),
 )
 
 /** AI: models and what they add to a product. */

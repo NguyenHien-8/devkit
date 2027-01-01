@@ -19,6 +19,7 @@ test("scanner qualification limits isolated changes and covers shared host depen
 	]);
 	for (const file of [
 		"engines/groma/package.json",
+		"engines/groma/src/shared/require-value.ts",
 		"engines/groma/packages/scanner/index.ts",
 		"engines/groma/plugins/build.ts",
 		"scripts/ci/test-suites.ts",

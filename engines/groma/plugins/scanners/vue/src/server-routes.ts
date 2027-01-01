@@ -1,4 +1,5 @@
 import type { HttpEndpointSegment } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { pathText } from '../../http-url.ts'
 
 /*
@@ -40,7 +41,7 @@ export function serverRoute(file: string): { method: string; path: HttpEndpointS
   const match = SERVER_ROUTE.exec(file)
   if (match === null) return undefined
   const grouped = match[1].replace(GROUP, '')
-  const suffix = SUFFIX.exec(grouped)!
+  const suffix = requireValue(SUFFIX.exec(grouped))
   const route = grouped.slice(0, suffix.index)
   // `server/api` keeps its prefix; `server/routes` serves from the root.
   const parts = (route.startsWith('routes/') ? route.slice('routes/'.length) : route).split('/')

@@ -1,5 +1,6 @@
 import type { WorkItem } from '@devkit/work-source'
 import Fuse from 'fuse.js/basic'
+import { requireValue } from '../../../../shared/require-value.ts'
 import type { AnnotatedElement, AnnotatedGroup } from '../../../model/types.ts'
 import {
   type ArchitectureSearchResult,
@@ -44,7 +45,9 @@ export function createWebSearch(
       const results: WebSearchResult[] = [
         ...architecture.find(pattern).map(result => ({ kind: 'architecture' as const, ...result })),
         ...storedGroups.find(pattern).map(result => ({ kind: 'group' as const, ...result })),
-        ...work.search(pattern).map(({ item, score }) => ({ kind: 'task' as const, task: item, score: score! })),
+        ...work
+          .search(pattern)
+          .map(({ item, score }) => ({ kind: 'task' as const, task: item, score: requireValue(score) })),
       ]
       return results.sort((left, right) => left.score - right.score)
     },

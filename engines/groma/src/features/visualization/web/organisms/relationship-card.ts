@@ -1,3 +1,4 @@
+import { itemAt } from '../../../../shared/require-value.ts'
 import type { AnnotatedElement, AnnotatedRelationship } from '../../../model/types.ts'
 import { kindLabel } from '../../shared/atoms/kind.ts'
 import { pairDescriptions } from '../../shared/relationship-text.ts'
@@ -112,7 +113,7 @@ export function relationshipPairCard(
 ): HTMLElement {
   if (pair.relationships.length === 1) {
     return relationshipCard(
-      { ...pair.relationships[0]!, source: pair.source, target: pair.target },
+      { ...itemAt(pair.relationships, 0), source: pair.source, target: pair.target },
       onSelect,
       currentId,
     )

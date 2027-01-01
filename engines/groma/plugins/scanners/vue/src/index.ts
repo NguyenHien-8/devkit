@@ -2,6 +2,7 @@ import path from 'node:path'
 import { createScanObservation, type ScannerPlugin, type ScannerSettings, type ScanObservation } from '@groma/scanner'
 import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { withJavaScriptEntries } from '../../entry-points/javascript.ts'
 import { entrySourceInputs } from '../../entry-points/source.ts'
 import { classicChecker } from '../../http-checker.ts'
@@ -47,7 +48,7 @@ async function vueProjects(
   for (const file of selectedFiles.filter(file => /\.(?:vue|[cm]?[jt]sx?)$/.test(file))) {
     const owner = ordered.find(item => isUnder(file, item.directory))
     if (owner) {
-      selected.get(owner.project)!.push(file)
+      requireValue(selected.get(owner.project)).push(file)
       owners.set(file, owner.project)
     }
   }

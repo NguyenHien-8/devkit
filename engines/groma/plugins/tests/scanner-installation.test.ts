@@ -9,6 +9,7 @@ import { discoverScanners } from '../../src/features/scanning/runtime/modules/di
 import { installableScanners, installSelectedScanners } from '../../src/features/scanning/runtime/modules/setup.ts'
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
 import { readGromaConfig, writeGromaConfig } from '../../src/infrastructure/config.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 import { fixtures as certificates, fixtureTls } from './certificate-fixtures.ts'
 
 /** A project and the local registry that publishes its scanners. With `tls` the registry answers over HTTPS. */
@@ -182,7 +183,7 @@ const standalone = process.env.GROMA_TEST_CLI
 test
   .skipIf(standalone === undefined)
   .concurrent('packaged DevKit installs a scanner using the registry and token in .npmrc', () =>
-    checkRegistryInstall([path.resolve(standalone!), 'architecture']),
+    checkRegistryInstall([path.resolve(requireValue(standalone)), 'architecture']),
   )
 
 test.concurrent('bulk installation retains successful releases, retries unpublished packages and prepares another computer', async () => {

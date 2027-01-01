@@ -2,10 +2,10 @@ import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import type { WorkItem } from '@devkit/work-source'
-
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { createArchitectureSearch } from '../../src/features/search/search.ts'
 import { createWebSearch } from '../../src/features/search/web/search/model.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 const fixtureRoot = fileURLToPath(new URL('../../test/fixtures/validate/', import.meta.url))
 
@@ -25,7 +25,7 @@ function task(id: string, title: string, status = 'In Progress'): WorkItem {
 
 test.concurrent('web search merges architecture and plugin tasks by match relevance', async () => {
   const world = await loadAnnotatedArchitecture(fixtureRoot)
-  const element = world.elements.find(item => item.kind === 'component')!
+  const element = requireValue(world.elements.find(item => item.kind === 'component'))
   const search = createWebSearch(
     world.elements,
     [],
@@ -53,7 +53,7 @@ test.concurrent('task matches include unmapped work in every plugin status', () 
 
 test.concurrent('missing optional work leaves core architecture results unchanged', async () => {
   const world = await loadAnnotatedArchitecture(fixtureRoot)
-  const query = world.elements.find(element => element.kind === 'component')!.title
+  const query = requireValue(world.elements.find(element => element.kind === 'component')).title
   const expected = createArchitectureSearch(world.elements).find(query)
   const actual = createWebSearch(world.elements, [], []).find(query)
   assert.deepEqual(
@@ -64,7 +64,7 @@ test.concurrent('missing optional work leaves core architecture results unchange
 
 test.concurrent('work updates replace task matches without changing architecture results', async () => {
   const world = await loadAnnotatedArchitecture(fixtureRoot)
-  const query = world.elements.find(element => element.kind === 'component')!.title
+  const query = requireValue(world.elements.find(element => element.kind === 'component')).title
   const search = createWebSearch(world.elements, [], [task('OPS-1', 'Shipping')])
   const architecture = search.find(query).filter(result => result.kind === 'architecture')
   search.updateTasks([task('OPS-2', 'Shipping')])

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-
 import { GromaFileSystem, replaceFile as writeBytesAtomically } from '../infrastructure/groma-filesystem.ts'
+import { itemAt } from './require-value.ts'
 
 export const MAX_ASSET_BYTES = 10 * 1024 * 1024
 
@@ -221,7 +221,7 @@ export function referencedAssetNames(texts: readonly (string | undefined)[]): st
   for (const text of texts) {
     if (!text) continue
     for (const match of text.matchAll(ASSET_REF_PATTERN)) {
-      const valid = validAssetName(match[1]!)
+      const valid = validAssetName(itemAt(match, 1))
       if (valid !== undefined) found.add(valid.filename)
     }
   }

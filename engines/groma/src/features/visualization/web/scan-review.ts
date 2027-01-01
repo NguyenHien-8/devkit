@@ -1,3 +1,4 @@
+import { requireValue } from '../../../shared/require-value.ts'
 import type { ScanAction, ScannerSession } from '../../scanning/runtime/session.ts'
 import { responseJson } from './data.ts'
 
@@ -47,16 +48,15 @@ function assignmentControls(
   const document = group.ownerDocument
   const target = document.createElement('select')
   target.setAttribute('aria-label', 'Component or parent')
-  target.add(new document.defaultView!.Option('Choose an owner...', ''))
+  const { Option } = requireValue(document.defaultView)
+  target.add(new Option('Choose an owner...', ''))
   const name = document.createElement('input')
   name.type = 'text'
   name.placeholder = 'New component title'
   name.setAttribute('aria-label', name.placeholder)
   name.hidden = true
   for (const { id, title, kind } of preview.targets) {
-    target.add(
-      new document.defaultView!.Option(`${kind === 'component' ? 'Assign to' : 'Create under'} ${title} (${id})`, id),
-    )
+    target.add(new Option(`${kind === 'component' ? 'Assign to' : 'Create under'} ${title} (${id})`, id))
   }
   target.onchange = () => {
     name.hidden = preview.targets.find(item => item.id === target.value)?.kind === 'component'
@@ -78,11 +78,11 @@ function assignmentControls(
 export function bindScanReview(document: Document, send = responseJson<State>) {
   const dialog = document.querySelector<HTMLDialogElement>('#scan-review')
   if (!dialog) return
-  const button = (id: string) => document.querySelector<HTMLButtonElement>(`#scan-${id}`)!
-  const list = dialog.querySelector<HTMLElement>('#scan-list')!
-  const message = dialog.querySelector<HTMLElement>('#scan-message')!
-  const live = dialog.querySelector<HTMLInputElement>('#scan-live')!
-  const auto = dialog.querySelector<HTMLInputElement>('#scan-auto')!
+  const button = (id: string) => requireValue(document.querySelector<HTMLButtonElement>(`#scan-${id}`))
+  const list = requireValue(dialog.querySelector<HTMLElement>('#scan-list'))
+  const message = requireValue(dialog.querySelector<HTMLElement>('#scan-message'))
+  const live = requireValue(dialog.querySelector<HTMLInputElement>('#scan-live'))
+  const auto = requireValue(dialog.querySelector<HTMLInputElement>('#scan-auto'))
   let id: string | undefined
   let posting = false
   let timer: ReturnType<typeof setTimeout>
@@ -147,16 +147,16 @@ export function bindScanReview(document: Document, send = responseJson<State>) {
     if (input) {
       posting = true
       live.disabled = auto.disabled = true
-      dialog!.setAttribute('aria-busy', 'true')
+      requireValue(dialog).setAttribute('aria-busy', 'true')
       message.textContent = input.action === 'scan' ? 'Scanning source files...' : 'Processing...'
-      for (const control of dialog!.querySelectorAll<HTMLButtonElement>('button:not(#scan-close)'))
+      for (const control of requireValue(dialog).querySelectorAll<HTMLButtonElement>('button:not(#scan-close)'))
         control.disabled = true
     }
     try {
       const state = await request(input)
       if (!input && posting) return
       paint(state)
-      if (dialog!.open) timer = setTimeout(() => submit(), 1800)
+      if (requireValue(dialog).open) timer = setTimeout(() => submit(), 1800)
     } catch (error) {
       const state = await request().catch(() => undefined)
       if (state) paint(state)
@@ -164,7 +164,7 @@ export function bindScanReview(document: Document, send = responseJson<State>) {
     } finally {
       if (input) {
         posting = false
-        dialog!.removeAttribute('aria-busy')
+        requireValue(dialog).removeAttribute('aria-busy')
         for (const control of list.querySelectorAll('button')) control.disabled = false
       }
     }

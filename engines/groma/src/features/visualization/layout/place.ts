@@ -1,3 +1,4 @@
+import { itemAt, requireValue } from '../../../shared/require-value.ts'
 import { compareSemanticElements } from '../../model/element-order.ts'
 import { EXTERNAL_ISLAND, PEOPLE_ISLAND } from '../../model/shared-islands.ts'
 import type { AnnotatedElement, AnnotatedGroup, AnnotatedRelationship, ArchitectureGraph } from '../../model/types.ts'
@@ -115,8 +116,8 @@ function lifted(
     if (a === undefined && b !== undefined) result.entries.add(b.key)
     if (a === undefined || b === undefined || a.key === b.key) continue
     result.edges.set(a.key, [...(result.edges.get(a.key) ?? []), b.key])
-    const forward = result.partners.get(a.key)!
-    const reverse = result.partners.get(b.key)!
+    const forward = requireValue(result.partners.get(a.key))
+    const reverse = requireValue(result.partners.get(b.key))
     forward.set(b.key, [...(forward.get(b.key) ?? []), { own: a.point, other: b.point }])
     reverse.set(a.key, [...(reverse.get(a.key) ?? []), { own: b.point, other: a.point }])
   }
@@ -147,7 +148,7 @@ function packed(
     w: child.w + behind(child) + 2 * routeMargin(child),
     d: child.d + behind(child) + 2 * routeMargin(child),
     entry: entries.has(child.key),
-    partners: partners.get(child.key)!,
+    partners: requireValue(partners.get(child.key)),
   }))
   const placed = stack ? shelf(items, 1) : balance(items, grow(items))
   const portSide = Math.ceil(portSideCells(ownPorts))
@@ -160,7 +161,7 @@ function packed(
     w: Math.max(placed.w + 2 * extra, nameWidth(paint) + 2 * extra, portSide),
     d: Math.max(placed.d + 2 * extra + nameBand(paint.kind), portSide),
     children: children.map(child => {
-      const at = placed.at.get(child.key)!
+      const at = requireValue(placed.at.get(child.key))
       return {
         node: child,
         gx: at.gx + behind(child) + routeMargin(child) + extra,
@@ -177,14 +178,16 @@ function packed(
  * name. Centring preserves the complete roof and connection allowance.
  */
 function centredIsland(node: Node): Node {
-  const content = unionRects(
-    node.children.map(child => ({
-      gx: child.gx,
-      gy: child.gy,
-      w: child.node.w,
-      d: child.node.d,
-    })),
-  )!
+  const content = requireValue(
+    unionRects(
+      node.children.map(child => ({
+        gx: child.gx,
+        gy: child.gy,
+        w: child.node.w,
+        d: child.node.d,
+      })),
+    ),
+  )
   const shadow = Math.max(
     ...node.children.map(child => (child.node.paint.kind === 'building' ? shadeOf(child.node.paint.heightUnits) : 0)),
   )
@@ -233,7 +236,7 @@ function withZones(
     buckets.set(key, bucket)
   }
   return [...buckets].map(([key, { group, nodes }]) => {
-    if (group === undefined) return nodes[0]!
+    if (group === undefined) return itemAt(nodes, 0)
     const zone = groupZone(groups, group, nodes)
     return packed(key, nodes, { kind: 'zone', zone }, relationships)
   })
@@ -394,9 +397,9 @@ function alignEdgeIslands(
     }
   }
   islands.forEach((island, index) => {
-    walk(island, origins[index]!, island.key)
+    walk(island, itemAt(origins, index), island.key)
   })
-  const centre = (id: string): number => rects.get(id)!.gy + rects.get(id)!.d / 2
+  const centre = (id: string): number => requireValue(rects.get(id)).gy + requireValue(rects.get(id)).d / 2
   islands.forEach((island, index) => {
     if (island.paint.kind !== 'island' || island.paint.islandKind === 'system') return
     let shift = 0
@@ -407,7 +410,7 @@ function alignEdgeIslands(
       shift += inside ? centre(target) - centre(source) : centre(source) - centre(target)
       count += 1
     }
-    if (count > 0) origins[index] = translate(origins[index]!, 0, Math.round(shift / count))
+    if (count > 0) origins[index] = translate(itemAt(origins, index), 0, Math.round(shift / count))
   })
   const union = unionRects(origins)
   return union ? origins.map(origin => translate(origin, MARGIN - union.gx, MARGIN - union.gy)) : origins
@@ -512,7 +515,7 @@ function collect(islands: readonly Node[], origins: readonly CellRect[]): Placem
     }
   }
   islands.forEach((island, index) => {
-    visit(island, origins[index]!, island.key, island.key)
+    visit(island, itemAt(origins, index), island.key, island.key)
   })
   const union = unionRects(origins)
   placement.sheet = union

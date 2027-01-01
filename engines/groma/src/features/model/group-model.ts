@@ -1,5 +1,6 @@
 import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
 import { isArchitectureId } from '../../shared/naming.ts'
+import { itemAt } from '../../shared/require-value.ts'
 import { collectNodes, elementOverview, nodeText, relationshipTargetFilename } from '../okf/architecture-markdown.ts'
 import { requireGromaMapping } from '../okf/okf-profile.ts'
 import { ArchitectureModelError, appearanceOf, tagsOf } from './architecture-model.ts'
@@ -40,7 +41,7 @@ function resolveMember(
 ): ArchitectureElement {
   const links = collectNodes(item, 'a')
   if (links.length !== 1) invalid(document, 'each member is exactly one Markdown link')
-  const href = links[0]![1].href
+  const href = itemAt(links, 0)[1].href
   const filename = relationshipTargetFilename(document.sourceFilename, href)
   const element = model.elements.find(candidate => candidate.sourceFilename === filename)
   if (element === undefined) invalid(document, `member does not resolve to an element: ${String(href)}`)

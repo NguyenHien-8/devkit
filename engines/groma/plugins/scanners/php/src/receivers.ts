@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { noRoute, type RouteText, routeText, unresolvedRoute } from './http-url.ts'
 import {
   callables,
@@ -73,7 +74,10 @@ export function proved(
   receiver: Fields | undefined,
   scope: NameScope & { receivers: Receivers },
 ): Receiver | undefined {
-  if (receiver?.kind === 'name') return routeFacades.has(typeName(receiver, scope)!) ? { role: 'laravel' } : undefined
+  if (receiver?.kind === 'name') {
+    const type = typeName(receiver, scope)
+    return type !== undefined && routeFacades.has(type) ? { role: 'laravel' } : undefined
+  }
   const name = receiverName(receiver)
   return name === undefined ? undefined : scope.receivers.get(name)
 }
@@ -210,7 +214,7 @@ export function callableReceivers(
     if (outer !== undefined && !writes.has(String(used.name))) found.set(`$${used.name}`, outer)
   }
   for (const [index, parameter] of list(callable, 'arguments').entries()) {
-    const name = nameOf(parameter.name)!
+    const name = requireValue(nameOf(parameter.name))
     const receiver = group !== undefined && index === 0 ? group : receiverOfType(field(parameter, 'type'), scope)
     if (receiver !== undefined && !writes.has(name)) found.set(`$${name}`, receiver)
   }

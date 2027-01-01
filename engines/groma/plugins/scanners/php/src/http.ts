@@ -1,4 +1,5 @@
 import type { ScanHttpEndpoint, ScanHttpRequest, ScanOperation, ScanSymbol } from '@groma/scanner'
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { clientRequests } from './http-clients.ts'
 import { curlRequests } from './http-curl.ts'
 import {
@@ -89,7 +90,7 @@ function collectImports(tree: Syntax): Map<string, string> {
     if (node !== tree && node.kind === 'namespace') return
     if (node.kind === 'useitem') {
       const name = String((node as Fields).name)
-      imports.set(nameOf(field(node, 'alias')) ?? name.split('\\').at(-1)!, name)
+      imports.set(nameOf(field(node, 'alias')) ?? requireValue(name.split('\\').at(-1)), name)
     }
     for (const child of children(node)) visit(child)
   }
@@ -115,7 +116,7 @@ function collectConstants(tree: Syntax): ConstantTable {
   }
   /** A `const` of the namespace, or of the enclosing type, whose name is null for an anonymous class. */
   function constant(node: Fields, namespace: string, type: string | null | undefined): void {
-    const name = nameOf(field(node, 'name'))!
+    const name = requireValue(nameOf(field(node, 'name')))
     if (type !== null)
       declare(type === undefined ? symbolName(namespace, name) : `${type}::${name}`, field(node, 'value'))
   }
@@ -148,7 +149,10 @@ function constantsIn(table: ConstantTable, scope: NameScope): Constants {
     }
     if (reference.kind !== 'name') return undefined
     const written = String(reference.name)
-    if (written.includes('\\')) return table.get(typeName(reference, scope)!)
+    if (written.includes('\\')) {
+      const type = typeName(reference, scope)
+      return type === undefined ? undefined : table.get(type)
+    }
     // An unqualified name means the namespace's constant when the file declares one, and the global one otherwise.
     const local = symbolName(scope.namespace, written)
     return table.has(local) ? table.get(local) : table.get(written)
@@ -247,7 +251,7 @@ export function phpHttpFacts(file: string, tree: Syntax): PhpHttpFacts {
       : scope
     if (group.routes === undefined && laravel) loads.push(loadOf(group.loaded, loaderOf(scope, group), false))
     else if (group.routes === undefined) endpoints.push(...groupBlocker(group, scope))
-    else visitChildren(group.routes, declared(group.routes, inner, group.member)!)
+    else visitChildren(group.routes, requireValue(declared(group.routes, inner, group.member)))
     return true
   }
 

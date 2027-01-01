@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../src/shared/require-value.ts'
 import { type Requirements, staysInSegment, unreadablePattern } from './http-routes.ts'
 import {
   type Constants,
@@ -225,7 +226,11 @@ function methodList(node: Fields | undefined, constants: Constants): string[] | 
       ? list(node, 'items').map(item => literalText(field(item, 'value'), constants))
       : [literalText(node, constants)]
   if (written.some(name => name === undefined)) return undefined
-  const methods = written.flatMap(name => name!.split(',').map(part => part.trim().toUpperCase()))
+  const methods = written.flatMap(name =>
+    requireValue(name)
+      .split(',')
+      .map(part => part.trim().toUpperCase()),
+  )
   return methods.every(name => /^[A-Z][A-Z-]*$/.test(name)) ? methods : undefined
 }
 

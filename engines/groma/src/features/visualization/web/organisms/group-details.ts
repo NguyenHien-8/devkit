@@ -1,3 +1,4 @@
+import { requireValue } from '../../../../shared/require-value.ts'
 import { tagRow } from '../../../authoring/web/tags/tag-row.ts'
 import { draftsAbout } from '../../../drafts/marks.ts'
 import type { AnnotatedArchitectureModel, AnnotatedGroup } from '../../../model/types.ts'
@@ -25,10 +26,10 @@ export function paintGroup(
 ): void {
   // An open Edit view stays across repaints while the pane may write. On another revision it gives way to reading.
   if (writes !== undefined && isWriteViewOpen(host, group.id)) return
-  host.querySelector('.meta')!.textContent = 'Group'
-  paintPaneTitle(host.querySelector('h1')!, group.title, group.icon)
-  host.querySelector('.tabs')!.replaceChildren()
-  const body = host.querySelector('.body')!
+  requireValue(host.querySelector('.meta')).textContent = 'Group'
+  paintPaneTitle(requireValue(host.querySelector('h1')), group.title, group.icon)
+  requireValue(host.querySelector('.tabs')).replaceChildren()
+  const body = requireValue(host.querySelector('.body'))
   body.replaceChildren()
   if (group.description) body.append(paragraph('description', group.description))
   if (group.overview) body.append(markdownBlock(group.overview))

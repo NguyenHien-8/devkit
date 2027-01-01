@@ -8,6 +8,7 @@ import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan
 import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { createScannerRegistry } from '../../src/features/scanning/runtime/registry.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /** The files a scanner's package defaults hand it in a repository. */
 async function defaultFiles(root: string, scanner: string): Promise<string[]> {
@@ -88,17 +89,18 @@ for (const example of examples)
     try {
       for (const [file, source] of Object.entries(example.files)) {
         await mkdir(path.dirname(path.join(root, file)), { recursive: true })
-        await writeFile(path.join(root, file), source!)
+        await writeFile(path.join(root, file), requireValue(source))
       }
       expect(await Bun.spawn(['git', 'init', '--quiet'], { cwd: root }).exited).toBe(0)
       const artifact = path.join(directory, 'scanner')
       if (example.build) await example.build(artifact)
       const scanner = example.build ? (await import(path.join(artifact, 'dist/index.js'))).default : example.scanner
-      const scan = (await scanner.scan(root, {}, await defaultFiles(root, example.scanner.id)))!
+      const scan = requireValue(await scanner.scan(root, {}, await defaultFiles(root, example.scanner.id)))
       expect(scan.entryPoints).toHaveLength(1)
-      expect(scan.entryPoints![0]!.file).toBe(example.entry)
-      expect(scan.entryPoints![0]!.files).toContain(example.member)
-      if (example.scanner.id === 'php') expect(scan.entryPoints![0]!.files).not.toContain('library/shared.php')
+      expect(requireValue(requireValue(scan.entryPoints)[0]).file).toBe(example.entry)
+      expect(requireValue(requireValue(scan.entryPoints)[0]).files).toContain(example.member)
+      if (example.scanner.id === 'php')
+        expect(requireValue(requireValue(scan.entryPoints)[0]).files).not.toContain('library/shared.php')
     } finally {
       await rm(directory, { recursive: true, force: true })
     }
@@ -143,7 +145,7 @@ test.concurrent('each literal command in a package script, and each page script,
     await writeFile(path.join(root, 'web/index.html'), '<script type="module" src="./main.js"></script>')
     await writeFile(path.join(root, 'web/main.js'), 'console.log(1)\n')
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-    const scan = (await javascript.scan(root, {}, await defaultFiles(root, 'javascript')))!
+    const scan = requireValue(await javascript.scan(root, {}, await defaultFiles(root, 'javascript')))
     expect(scan.entryPoints?.map(entry => entry.file).sort()).toEqual([
       'cjs.js',
       'configured.js',
@@ -193,19 +195,21 @@ Bun.build({ entrypoints: [fileURLToPath(new URL(\`./\${renderer.entry}\`, import
       await writeFile(path.join(root, file), text)
     }
     expect(await Bun.spawn(['git', 'init', '--quiet'], { cwd: root }).exited).toBe(0)
-    const typescript = (await scanTypeScriptSource(root, await defaultFiles(root, 'typescript')))!
-    const browserFacts = typescript.entryPoints!.filter(entry => entry.file === 'src/browser.ts')
+    const typescript = requireValue(await scanTypeScriptSource(root, await defaultFiles(root, 'typescript')))
+    const browserFacts = requireValue(typescript.entryPoints).filter(entry => entry.file === 'src/browser.ts')
     expect(browserFacts.map(entry => entry.declaration).sort()).toEqual(['build.ts', 'index.html'])
     expect(browserFacts.every(entry => entry.files.includes('src/view.tsx'))).toBe(true)
-    expect(typescript.entryPoints!.find(entry => entry.file === 'src/cli.ts')!.files).not.toContain('library/lib.ts')
-    const framework = (await scanReact(root, {}, await defaultFiles(root, 'react')))!
-    expect(framework.entryPoints!.map(entry => entry.file)).toEqual(['src/browser.ts', 'src/browser.ts'])
+    expect(
+      requireValue(requireValue(typescript.entryPoints).find(entry => entry.file === 'src/cli.ts')).files,
+    ).not.toContain('library/lib.ts')
+    const framework = requireValue(await scanReact(root, {}, await defaultFiles(root, 'react')))
+    expect(requireValue(framework.entryPoints).map(entry => entry.file)).toEqual(['src/browser.ts', 'src/browser.ts'])
     expect(framework.files.some(file => file.file === 'src/browser.ts')).toBe(true)
     await reconcileScanObservations(root, [framework, typescript])
     const model = await loadAnnotatedArchitecture(root)
     expect(model.elements.filter(element => element.kind === 'container')).toHaveLength(3)
     const owner = (file: string) =>
-      model.elements.find(element => element.code.some(reference => reference.file === file))!
+      requireValue(model.elements.find(element => element.code.some(reference => reference.file === file)))
     expect(owner('src/browser.ts').parent).toBe(owner('src/view.tsx').parent)
     for (const file of ['src/shared.ts', 'library/lib.ts']) {
       expect(model.elements.find(element => element.id === owner(file).parent)?.kind).toBe('system')

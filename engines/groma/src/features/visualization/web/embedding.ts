@@ -1,3 +1,4 @@
+import { requireValue } from '../../../shared/require-value.ts'
 import type { WorkItem, WorkSnapshot } from '../../model/types.ts'
 import { localTaskId } from '../../workspaces/supergraph-id.ts'
 import type { Camera } from './iso/camera/camera.ts'
@@ -114,7 +115,7 @@ export function bindEmbeddedHost(
     if (typeof data?.gromaTheme === 'string') {
       options.setTheme?.(data.gromaTheme)
       for (const anchor of page.document.querySelectorAll<HTMLAnchorElement>('.header-home[href]')) {
-        const nextUrl = new URL(anchor.getAttribute('href')!, page.location.href)
+        const nextUrl = new URL(requireValue(anchor.getAttribute('href')), page.location.href)
         nextUrl.searchParams.set('theme', data.gromaTheme)
         anchor.setAttribute('href', `${nextUrl.pathname}${nextUrl.search}`)
       }

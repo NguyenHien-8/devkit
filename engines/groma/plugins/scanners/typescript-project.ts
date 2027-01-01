@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { toPosixRelative } from '../../src/shared/repository-path.ts'
+import { requireValue } from '../../src/shared/require-value.ts'
 
 /**
  * A package.json's fields, or none for a file that is not JSON, which names no package and no dependency. Source
@@ -108,7 +109,8 @@ export async function frameworkProjectFiles(options: FrameworkSources): Promise<
   if (directories.length === 0) return assigned
   for (const file of files.filter(candidate => !candidate.endsWith('.d.ts'))) {
     const project = directories.find(directory => directory === '.' || file.startsWith(`${directory}/`))
-    if (project !== undefined && sources.some(extension => file.endsWith(extension))) assigned.get(project)!.push(file)
+    if (project !== undefined && sources.some(extension => file.endsWith(extension)))
+      requireValue(assigned.get(project)).push(file)
   }
   return assigned
 }

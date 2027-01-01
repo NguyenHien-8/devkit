@@ -5,10 +5,10 @@ status: Done
 assignee:
   - '@codex'
 created_date: '2027-01-01T04:20:28Z'
-updated_date: '2027-01-01T05:17:10Z'
+updated_date: '2027-01-01T05:44:47Z'
 field_updated_at:
-  content: '2027-01-01T05:17:10.696Z'
-  status: '2027-01-01T05:17:10.696Z'
+  content: '2027-01-01T05:44:47.695Z'
+  status: '2027-01-01T05:44:47.695Z'
 labels: []
 dependencies: []
 type: enhancement
@@ -20,6 +20,13 @@ workflow_history:
     from: In Progress
     status: Done
     checked: {ac: [1, 2, 3, 4], dod: [1, 2, 3, 4]}
+  - at: '2027-01-01T05:22:32Z'
+    from: Done
+    status: In Progress
+  - at: '2027-01-01T05:44:47Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [5]}
 ---
 
 ## Description
@@ -34,6 +41,7 @@ Audit effective authored source, test and LCOV coverage in Core, Architecture, s
 - [x] #2 Reconcile Bun, scanner and Node test discovery and execution without duplicate suites, preserving isolation, DOM, platform and native contracts.
 - [x] #3 Inventory eligible sources, verify report identity and totals, preserve diagnostics and emit deterministic revision-bound line artifacts without inventing measurements.
 - [x] #4 Record module counts, regression and parity results, dogfooding, independent review and limitations. Align scripts, CI and docs without reducing release gates.
+- [x] #5 Eliminate all 2,545 remaining noNonNullAssertion diagnostics without weakening rules, typing or existing behavior.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -48,6 +56,8 @@ Audit effective authored source, test and LCOV coverage in Core, Architecture, s
 
 <!-- SECTION:PLAN:BEGIN -->
 Compare tracked inventory with real tool selection, close independent gaps, share native validation and export across existing passes, then integrate and verify by impact.
+
+Classify by expression and type consumer, preserve observable absence and evaluation order, verify actual runtime paths, lint and strict projects and independently review.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -66,10 +76,19 @@ Verification on b55c46e plus the DEV-50 worktree, Windows x64, Bun 1.5.0 and Nod
 - PASS independent read-only review against b55c46e with sampled engine diff. Addressed root path alias rejection, ignored-path drift and shell inventory. Prepared ignored transcript directory and verified Git listing with a log. PASS documentation links and working diff whitespace. Updated Unreleased. No active continuity checkpoint. NOT_RUN hosted Linux Expect, macOS and other native hosts, full scanner builds, Nix and release verification. actionlint unavailable. CI and release gates retained.
 
 PASS staged inspection and git diff --cached --check. 842 implementation and documentation paths including 814 engine paths. No fixture edits, rule suppressions, release workflow changes or unrelated working edits found.
+
+Follow-up at a9d1e03. User requested removal of all 2,545 remaining non-null diagnostics with unchanged lint policy and runtime behavior.
+
+DEV-50 follow-up verification on Windows x64, Bun 1.5.0, L3. Base a9d1e03b90b1b37f3aea4ae277cc2101d23c4a58 with the scoped edits in this session.
+- Root cause — 2,545 TypeScript postfix assertions in 381 Groma files (1,357 in tests, 1,188 elsewhere). Calls accounted for 945, properties 624, indexed reads 562, parenthesized expressions 239 and identifiers 175. Removing syntax alone failed strict checks. Narrow optional values in context, keep nullable entries and require only guaranteed results or slots. Missing required values now fail at the lookup, so diagnostics for invalid internal states can differ. Preserved method receivers, falsy values and failure assertions.
+- PASS bun run check and DevKit quality biome --allow-execution --json agree on 1,624 files, zero errors and warnings including noNonNullAssertion. Native reported 230 infos. CLI verified, non-reusable (dirty, installed dependencies and ignored paths). This is local evidence for those inputs only. PASS bun run check:types including engine module boundaries and scanner tsc. PASS Node test-profiles and type-coverage (5). No rule, type configuration, fixture, CI or release gate changes.
+- PASS fresh CLI bundle with runTests from the full plan. Architecture 534 passed, 3 platform skips across 110 files. Selected Core server and scanner qualification 9 passed, serial DOM Architecture 14 passed. PASS Windows bun run build, --version and architecture view --plain. PASS compiled scanner and NASM 5, packaged Kotlin, Scala, COBOL, Dart, Elixir and Ruby selection 16, Java selection 4 and Java/Dart fresh checkout 2. Used cached native workers, rebuilt changed Java and Dart adapters in temporary packages. Two Java tests initially rejected the stale asset list. Verified unchanged native digests and regenerated bundle inventories via packageAssets before both passed.
+- DevKit Development — initial 73-file scanner selection had 519 passes, 4 skips and 14 failures. All failures resolved. Go 1.26.2 from PATH was below the required version. Selecting the installed Go 1.27.3 passed all 13 Go cases plus Python, Go and Rust native execution checks. Kept optional Python ownership lookup negative cases intact. PASS focused Python and Ruby regressions. Both — independent read-only review found Ruby keyword shorthand must preserve an unresolved route and the shared helper must select all supported scanners. Both red cases passed after fixes. Reviewer confirmed no remaining sampled blockers. PASS final self-review and staged whitespace. Compared all 381 original paths plus helper and tests and scanner selection.
+- NOT_RUN full cross-host qualification, full Core rerun and release matrix. No local full Swift or JDK toolchain build. Swift adapter bundled. BLOCKED optional packaged registry install smoke by automatic approval review over potential .npmrc credential access. Standalone local scanner and map passed separately. No additional changelog entry for this internal lint refactor, quality alignment already in Unreleased. No active continuity checkpoint.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Unified lint and strict project scope, reconciled Bun and scanner ownership, preserved host gates and added revision-bound coverage from existing passes. Native evidence is retained separately. Remaining lint warnings and local verification limits are in Notes.
+Unified Biome and strict project scope, reconciled Bun and scanner discovery, preserved native qualification and added revision-bound coverage from existing passes. Removed all 2,545 remaining non-null assertion warnings without changing lint rules. Added regressions for nullable lookups, Ruby route uncertainty and shared scanner qualification. Verification scope and local limitations are in Notes.
 <!-- SECTION:FINAL_SUMMARY:END -->
