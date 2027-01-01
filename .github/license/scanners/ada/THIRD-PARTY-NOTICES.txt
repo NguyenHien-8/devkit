@@ -28,6 +28,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-web-tree-sitter 0.27.1: https://github.com/tree-sitter/tree-sitter
-MIT licensed JavaScript and WASM runtime. See tree-sitter.LICENSE in the
-built scanner package. Both engines are bundled; scanning downloads nothing.
+web-tree-sitter 0.27.3: https://github.com/tree-sitter/tree-sitter
+MIT licensed JavaScript and WASM runtime. See web-tree-sitter in
+dependencies.txt. Both engines are bundled; scanning downloads nothing.

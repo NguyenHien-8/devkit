@@ -114,6 +114,7 @@ jobs:
           bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
           bun src/app/cli.ts architecture export site/architecture/auto --revision "$GITHUB_SHA"
           bun src/app/cli.ts browser export site/devkit --revision "$GITHUB_SHA" --architecture-map "../architecture/auto/"
+          node scripts/release/site.mjs stage site "$GITHUB_SHA" reviewer
 
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -196,6 +197,7 @@ jobs:
         run: |
           bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
           bun src/app/cli.ts architecture export comparison/architecture/auto --from "$FROM" --revision "$REVISION"
+          node scripts/release/site.mjs stage comparison "$GITHUB_SHA" comparison
 
       - uses: actions/upload-artifact@v7.0.2
         if: steps.pull.outputs.number != ''
@@ -230,6 +232,11 @@ jobs:
         with:
           name: ${{ env.PULL_REQUEST != '' && 'devkit-comparison' || 'devkit-site' }}
           path: ${{ runner.temp }}/devkit-pages-artifact
+
+      - name: Check distribution texts against the trusted software revision
+        env:
+          SITE_KIND: ${{ env.PULL_REQUEST != '' && 'comparison' || 'reviewer' }}
+        run: node scripts/release/site.mjs verify "$RUNNER_TEMP/devkit-pages-artifact" "$GITHUB_SHA" "$SITE_KIND"
 
       - name: Store the export on the Pages branch
         id: store

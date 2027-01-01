@@ -8,8 +8,8 @@ The Mojo scanner bundles these MIT-licensed components:
   2e68572a0c0beed3d76322c146fdf5702f5c525d5c50e3bad54d3fd1eb3908b2
   Copyright (c) 2016 Max Brunsfeld
 
-- web-tree-sitter 0.27.1, Tree-sitter's JavaScript and WebAssembly runtime.
-  https://github.com/tree-sitter/tree-sitter/tree/v0.27.1
+- web-tree-sitter 0.27.3, Tree-sitter's JavaScript and WebAssembly runtime.
+  https://github.com/tree-sitter/tree-sitter/tree/v0.27.3
   Copyright (c) 2018 Max Brunsfeld
 
 The MIT License (MIT)

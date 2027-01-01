@@ -1,8 +1,8 @@
 The COBOL scanner distributes the Eclipse COBOL Language Support
 2.6.0 server.jar from the published VS Code extension, with the logging-library
 replacement described below. It is licensed under
-the Eclipse Public License 2.0. The license accompanies this package in
-ECLIPSE-LICENSE.txt. Copyright and dependency notices remain in engine.jar,
+the Eclipse Public License 2.0. The license appears in the COBOL / Eclipse section of
+dependencies.txt. Copyright and dependency notices remain in engine.jar,
 including its META-INF license and notice resources.
 
 Upstream source, including dependency declarations:

@@ -12,6 +12,7 @@
 
   outputs =
     {
+      self,
       nixpkgs,
       flake-utils,
       bun2nix,
@@ -128,6 +129,8 @@
                 --add-flags "$out/lib/devkit/cli.js" \
                 --set DEVKIT_BUNDLE_ASSET_DIR "$out/lib/devkit"
 
+              mkdir -p "$out/share/doc/devkit"
+              (cd ${self} && ${nodeRuntime}/bin/node scripts/release/distribution.cjs stage "$out/share/doc/devkit" "${self.rev or self.outPath}")
               runHook postInstall
             '';
 
@@ -140,6 +143,7 @@
             ];
             installCheckPhase = ''
               runHook preInstallCheck
+              (cd ${self} && ${nodeRuntime}/bin/node scripts/release/distribution.cjs verify "$out/share/doc/devkit" "${self.rev or self.outPath}")
 
               ${bunRuntime}/bin/bun scripts/build/tests/smoke-compiled-build.ts "$out/bin/devkit" "$version"
 

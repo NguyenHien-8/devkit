@@ -16,7 +16,7 @@ packaged grammar.
 Copy tree-sitter-blood.wasm into plugins/scanners/blood/assets/.
 SHA-256 905c3bd14b12b7d1edb943eea471a196ac1ec2b18ed08d104b81a7d8a8b16489
 
-The web-tree-sitter runtime license ships in tree-sitter.LICENSE.
+The web-tree-sitter runtime license appears in dependencies.txt.
 
 MIT License
 

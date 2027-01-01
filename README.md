@@ -91,7 +91,8 @@ Use `--json` with `task list`, `task flow`, `task view` (and `task <id>`), `draf
 ### 1. Install
 
 Download the DevKit executable for your OS and CPU from [GitHub Releases](https://github.com/NguyenHien-8/devkit/releases).
-Verify its SHA-256 against the release's `SHA256SUMS` file. Rename it to `devkit` (Windows uses `devkit.exe`),
+Download `DEVKIT-NOTICES.txt` alongside it for third-party terms and the exact source revision.
+Verify both against the release's `SHA256SUMS` file. Rename the executable to `devkit` (Windows uses `devkit.exe`),
 make it executable with `chmod +x devkit` on Linux or macOS, and put it on your `PATH`.
 
 You can also [build from source](docs/development/DEVELOPMENT.md) with `bun install --linker=isolated` and `bun run build`.
@@ -267,3 +268,7 @@ Other projects choose their own workflow and task prefix.
 ## License
 
 DevKit is distributed under the [GNU Affero General Public License v3.0](LICENSE).
+See [third-party notices and source instructions](.github/license/README.md).
+Published [Browser](https://nguyenhien-8.github.io/devkit/devkit/DEVKIT-NOTICES.txt) and
+[Architecture](https://nguyenhien-8.github.io/devkit/architecture/auto/DEVKIT-NOTICES.txt)
+sites link to their own revision. Nix installs the same information in `share/doc/devkit/`.

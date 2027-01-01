@@ -2,7 +2,7 @@
 
 [NguyenHien-8/devkit](https://github.com/NguyenHien-8/devkit) maintains the
 scanner sources under `engines/groma/plugins/scanners/`. DevKit packages
-declare `AGPL-3.0`. The [notice archive](../../../.github/license/README.md) is maintained separately from package assembly.
+declare `AGPL-3.0`. The [notice archive](../../../.github/license/README.md) is independent of compilation.
 
 Use the [local build guide](../../development/DEVELOPMENT.md#building-scanner-packages)
 to prepare a package for the current host. The [scanner CI job](../../../.github/workflows/ci.yml)
@@ -31,6 +31,17 @@ standard library through Pyodide WebAssembly assets. Framework packages carry
 their compiler libraries and TypeScript declarations. PHP bundles a JavaScript
 parser and does not need a PHP runtime. Official packages scan supported
 fresh checkouts without project dependencies or language tools on PATH.
+
+## Distribution
+
+From a clean, reviewed checkout, build the selected scanner for the target host.
+Run `node scripts/release/pack-scanner.mjs typescript <new-output-directory>`
+with its scanner ID. The optional last argument selects a freshly built plugin
+dist directory for the same revision. This packs a disposable copy and verifies
+the extracted assets, product terms and source-linked notices. C# also produces
+a runtime tarball. Keep both. Do not publish the local build directory directly.
+Check the [redistribution conditions](../../../.github/license/README.md#before-distribution)
+for the actual platform and runtime before publishing any tarball.
 
 ## Verification
 

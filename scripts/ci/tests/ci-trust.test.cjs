@@ -135,6 +135,11 @@ it("reserves release write access for explicit publication after every build and
 	for (const job of [version, build, assets]) assert.ok(!job.permissions || job.permissions.contents === "read");
 	assert.equal(build.needs, "version");
 	assert.equal(assets.needs, "build");
+	const notices = assets.steps.find((step) => step.id === "notices");
+	assert.match(notices.run, /distribution\.cjs stage binaries/);
+	assert.match(notices.run, /distribution\.cjs verify binaries/);
+	assert.match(notices.run, /"\$MODE" == publish && "\$REVIEWED_NOTICES" != "\$digest"/);
+	assert.match(notices.env.REVIEWED_NOTICES, /^\$\{\{ inputs\.reviewed_notices \}\}$/);
 	assert.deepEqual(publish.needs, ["version", "assets"]);
 	const checkout = version.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
 	assert.match(checkout.with.ref, /^\$\{\{ github\.sha \}\}$/);
@@ -142,6 +147,9 @@ it("reserves release write access for explicit publication after every build and
 	assert.match(validation.run, /version=\$\(node scripts\/release\/product-version\.cjs\)/);
 	assert.match(validation.run, /node scripts\/release\/release-notes\.cjs "\$GITHUB_REF_NAME"/);
 	const publication = publish.steps.find((step) => step.env?.GH_TOKEN);
+	assert.match(publication.env.NOTICES_DIGEST, /^\$\{\{ needs\.assets\.outputs\.notices \}\}$/);
+	assert.match(publication.run, /DEVKIT-NOTICES\.txt.*sha256sum --check/);
+	assert.match(publication.run, /assets \| length == 8/);
 	assert.match(publication.env.NOTES, /^\$\{\{ needs\.version\.outputs\.notes \}\}$/);
 	assert.match(publication.run, /-F body=@/);
 	assert.doesNotMatch(publication.run, /generate_release_notes/);

@@ -359,6 +359,7 @@ jobs:
       - name: Build and smoke-test Nix package
         run: |
           nix build .#devkit --print-build-logs
+          node scripts/release/distribution.cjs verify result/share/doc/devkit "$GITHUB_SHA"
           expected_version="$(jq -r .version package.json)"
           actual_version="$(./result/bin/devkit --version)"
           test "$actual_version" = "$expected_version"

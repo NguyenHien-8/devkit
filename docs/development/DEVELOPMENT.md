@@ -86,7 +86,7 @@ with the required binary or platform.
 | [launcher](../../scripts/launcher/) | Locate and launch the platform binary from the npm package |
 | [nix](../../scripts/nix/) | Filter trusted certificates and regenerate the dependency lock |
 | [pages](../../scripts/pages/) | Publish the static site and pull request previews |
-| [release](../../scripts/release/) | Extract release notes and sign macOS builds |
+| [release](../../scripts/release/) | Prepare release notes, verify distribution materials and sign macOS builds |
 
 Type-check with Bun's built-in checker:
 
@@ -415,15 +415,18 @@ gh secret set APPLE_NOTARY_ISSUER_ID -R "$repo" --env macos-signing
    together. Builds and release verification reject mismatched versions without
    modifying the checkout.
    Prepare the [major changelog](../../CONTRIBUTING.md#changelog-and-release-preparation)
-   and check the notes against the reviewed package version. The workflow reads
-   only the matching section at the tagged commit and checks the draft body
+   and check the notes against the reviewed package version. Review the
+   [distribution inventory](../../.github/license/README.md#before-distribution) in that commit. The workflow reads
+   the matching section at the tagged commit, adds notice and source links and checks the draft body
    before publication. Configure signing, run unsigned checks and protect the tags.
 2. When authorized, push a tag matching `v<package.json version>` on the reviewed commit. Leave Releases unpublished.
 3. Run `gh workflow run release.yml --ref "$TAG" -f mode=signed` with that tag to test real Apple signing,
    notarization and all six smoke tests without publishing. An unsigned run does not verify Apple credentials.
-4. After approval, run `gh workflow run release.yml --ref "$TAG" -f mode=publish`. This repeats the signed
+4. Verify the signed run's `checksums` artifact and complete the corresponding-source and rights review.
+   Set `DIGEST` to the reviewed `DEVKIT-NOTICES.txt` SHA-256. After approval, run
+   `gh workflow run release.yml --ref "$TAG" -f mode=publish -f reviewed_notices="$DIGEST"`. This repeats the signed
    build, checks every binary and creates a draft. The workflow verifies the tag and the uploaded SHA-256
-   digests of all six binaries and `SHA256SUMS` before publishing. If an upload or verification fails,
+   digests of all six binaries, `DEVKIT-NOTICES.txt` and `SHA256SUMS` before publishing. If an upload or verification fails,
    inspect and discard the incomplete draft before retrying. Never publish it manually.
 
 [← Back to README](../../README.md)
