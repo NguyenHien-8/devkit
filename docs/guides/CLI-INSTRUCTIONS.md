@@ -272,20 +272,20 @@ never by filename guessing. Native reports and any source maps remain private.
 Verify the producer and mapping authority separately. Hashes detect byte changes
 but do not authenticate whoever prepared a manifest.
 
-[Readers](../../src/features/code-quality/domain/coverage-readers.ts) accept
-Bun and Node LCOV with DA/LF/LH, optional checksums, FN/FNDA and BRDA totals,
-and `cobertura` XML with class-level lines and root line counts. Branch-bearing
-XML, ambiguous roots, unsupported dialects and incomplete identities are rejected.
-The manifest limit is 4 MiB with up to 64 scopes, 64 MiB of reports in total,
-50,000 sources and two million units per report, and 16 MiB per source.
+Set `origin.format` to a [registered identifier](../development/QUALITY.md#coverage-reader-contracts)
+or `auto`. Omitting it also selects detection. The reader checks the content
+even when the format is explicit. The manifest limit is 4 MiB with 64 scopes.
+A campaign can read 64 MiB of reports, 50,000 source records, two million
+units and 256 MiB of source text with a 16 MiB limit per source.
 
-The versioned summary distinguishes files with hits, zero hits, unsupported
-sources and missing measurements. `--details` adds original counters, exclusions
-and gaps. An absent scope or incompatible identity keeps results partial.
-No measured production lines is invalid. Both exit nonzero, as do malformed
-inputs. Only complete campaigns export LCOV to stdout. Completeness concerns
-the declared reports, not every file in the repository. Changed-line results
-identify added and removed paths and flag unresolved changed sources.
+Use `--details --json` for native units, excluded lines, aggregate counters
+and the resolved schema versions. `nativeFiles` includes files measured only
+by other metrics. `measured`, the line totals and the patch intersection use
+identifiable lines only. Missing or incompatible scopes return a nonzero exit
+code, as does a campaign with no measurements. A complete campaign can
+contain non-line data. `--lcov` requires a complete campaign with line
+identities for each measured file and exports binary line hits only. The
+projection notice goes to stderr. Import never satisfies a local quality gate.
 
 ### Quality profiles and gates
 

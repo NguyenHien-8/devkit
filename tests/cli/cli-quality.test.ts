@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
 import { test as bunTest } from "../../src/features/code-quality/providers/javascript.ts";
+import { sha256 } from "../../src/features/code-quality/services/artifact.ts";
 import { collectResult } from "../../src/features/code-quality/services/collect.ts";
 import { execute, waitForGroupExit } from "../../src/features/code-quality/services/execute.ts";
 import { fingerprint } from "../../src/features/code-quality/services/fingerprint.ts";
@@ -38,6 +39,80 @@ beforeEach(async () => {
 });
 afterEach(async () => safeCleanup(base));
 
+it("imports the seven offline producer formats through one Git-bound CLI campaign", async () => {
+	const load = (name: string) => Bun.file(join(import.meta.dir, "../fixtures/native-reports", name + ".txt")).text();
+	const inputs = [
+		["bun", "lcov.info", "lcov", "sample.js", "javascript"],
+		["js", "istanbul.json", "istanbul", "sample.js", "javascript"],
+		["xml", "coverage.xml", "cobertura", "sample.py", "python"],
+		["py", "coverage.json", "coverage.py", "sample.py", "python"],
+		["java", "jacoco.xml", "jacoco", "Sample.java", "java"],
+		["go", "go.out", "go", "demo/sample.go", "go"],
+		["rust", "llvm.json", "llvm", "sample.rs", "rust"],
+	] as const;
+	await Bun.write(join(root, ".gitignore"), "coverage/\n");
+	for (const [pkg, , , file] of inputs) await Bun.write(join(root, pkg, file), await load(file.replace("demo/", "")));
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c user.name=Test -c user.email=test@example.org -c commit.gpgsign=false commit -qm fixture`
+		.cwd(root)
+		.quiet();
+	const inspect = (...args: string[]) => cli("quality", "coverage", ...args);
+	const identity = (await inspect("--json")).json();
+	const campaign = { ...identity, campaign: "offline" };
+	const reports = await Promise.all(
+		inputs.map(async ([pkg, report, format, path, lang]) => {
+			const file = "coverage/" + pkg + ".data";
+			await Bun.write(join(root, file), await load(report));
+			const sourceRoot = pkg === "rust" ? "/src/src" : undefined;
+			const native = sourceRoot ? "\\src\\src\\sample.rs" : path;
+			return {
+				file,
+				sourceRoot,
+				origin: {
+					...campaign,
+					scope: pkg,
+					provider: pkg,
+					version: "1",
+					format,
+					platform: "offline",
+					packageRoot: pkg,
+					digest: sha256(await Bun.file(join(root, file)).text()),
+				},
+				languages: [lang],
+				sources: { [native]: { path, sha256: sha256(await Bun.file(join(root, pkg, path)).text()) } },
+			};
+		}),
+	);
+	const manifest = "coverage/import.json";
+	const save = async (automatic: boolean) =>
+		Bun.write(
+			join(root, manifest),
+			JSON.stringify({
+				...campaign,
+				expected: reports.map((r) => r.origin.scope),
+				reports: reports.map((r) => ({ ...r, origin: { ...r.origin, format: automatic ? "auto" : r.origin.format } })),
+			}),
+		);
+	const args = ["--manifest", manifest];
+	await save(false);
+	const explicit = await inspect(...args, "--json", "--details");
+	expect(explicit.exitCode).toBe(0);
+	expect(explicit.json()).toMatchObject({
+		status: "complete",
+		nativeFiles: 7,
+		measured: 5,
+		modelVersion: 1,
+		reusable: false,
+		lineExport: "incomplete",
+	});
+	expect(explicit.json().provenance.map((o: { format: string }) => o.format)).toEqual(inputs.map((i) => i[2]));
+	await save(true);
+	expect((await inspect(...args, "--json", "--details")).text()).toBe(explicit.text());
+	const exportResult = await inspect(...args, "--lcov");
+	expect(exportResult.exitCode).not.toBe(0);
+	expect(exportResult.text()).toBe("");
+});
 it("inspects and plans passively, then co-produces test and coverage evidence in one execution", async () => {
 	const marker = join(root, "executed");
 	await Bun.write(

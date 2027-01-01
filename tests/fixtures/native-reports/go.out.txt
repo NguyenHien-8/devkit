@@ -1,0 +1,4 @@
+mode: count
+demo/sample.go:2.25,3.7 1 1
+demo/sample.go:3.7,3.19 1 1
+demo/sample.go:4.2,4.10 1 0

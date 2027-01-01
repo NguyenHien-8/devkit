@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readCoverage } from "../domain/coverage-readers.ts";
+import { parseCoverage, reportBudget } from "../domain/coverage-readers.ts";
 import { artifactChunks, decodeArtifact } from "./artifact.ts";
 
 // Qualification loads many temporary copies of the same bundled compiler.
@@ -8,10 +8,14 @@ export async function* streamLcov(path: string, digest: string) {
 	const decoder = new TextDecoder("utf8", { fatal: true });
 	const hash = createHash("sha256");
 	let pending = "";
+	const budget = reportBudget();
+	// Streaming qualification permits 512 MiB across isolated package copies.
+	// Bound total work proportionally while retaining the per-record limit.
+	budget.units *= 8;
 	const seen = new Set<string>();
 	const chunk = 1024 * 1024;
 	function parse(record: string) {
-		const [file] = readCoverage("lcov", record);
+		const [file] = parseCoverage("lcov", record, budget).files;
 		if (!file || seen.has(file.path) || seen.size >= 50000) throw new Error("Duplicate or invalid LCOV stream.");
 		seen.add(file.path);
 		return file;

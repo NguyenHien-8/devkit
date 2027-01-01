@@ -10,7 +10,7 @@
 
 - Provide [Bun, JavaScriptCore and TinyCC relinking sources](../../.github/license/README.md#corresponding-source-and-relinking) with executable releases and as a separate Nix output. Check the runtime revision and source archive before publishing.
 
-- Inspect [multi-source coverage](../guides/CLI-INSTRUCTIONS.md#import-a-coverage-campaign) from LCOV and Cobertura reports. Gate file measurement, module and changed-line coverage separately. CI validates Bun, Node and selected scanner artifacts and provides [native summaries and downloads](../development/QUALITY.md#native-coverage-on-github-actions). Windows temporary path aliases work for test reports, and artifact diagnostics distinguish file access, integrity and encoding failures.
+- Inspect [multi-source coverage](../guides/CLI-INSTRUCTIONS.md#import-a-coverage-campaign) from LCOV, Cobertura, Istanbul, coverage.py, JaCoCo, Go and LLVM reports. Auto-detect formats and inspect native units and summary-only measurements without inventing line counts. Gate file measurement, module and changed-line coverage separately. CI validates Bun, Node and selected scanner artifacts and provides [native summaries and downloads](../development/QUALITY.md#native-coverage-on-github-actions). Windows temporary path aliases work for test reports, and artifact diagnostics distinguish file access, integrity and encoding failures.
 
 - Store external records, maps and private Task checkpoints under each owner. Move complete subtrees with membership changes and [upgrade flat workspaces](../guides/EXTERNAL-STORAGE.md#upgrade-a-flat-workspace) with a verified preview and interruption recovery.
 

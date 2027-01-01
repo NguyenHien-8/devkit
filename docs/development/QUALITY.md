@@ -131,6 +131,38 @@ Function totals without names cannot be merged across passes. Branch and
 function totals identify how many files supplied the metric. Inspect raw
 reports for details. Measured percentages do not describe unmeasured files.
 
+## Coverage reader contracts
+
+[Registry](../../src/features/code-quality/domain/coverage-readers.ts) entries
+declare the header test, report versions, supported metrics and parser.
+[Model v1](../../src/features/code-quality/domain/readers/model.ts) keeps the
+manifest schema, report dialect and producer version separate. Extend the
+registry with a pure reader and [producer tests](../../tests/fixtures/native-reports/README.md).
+Readers share a bounded JSON or XML parser where applicable. They never open
+paths from a report. XML declarations do not enable resource loading.
+
+| Identifier | Supported report profile | Measurement and limits |
+| --- | --- | --- |
+| `lcov` | tracefile with SF or KF, optional TN and VER | DA counts and checksums, BRDA with null for unevaluated branches, FN/FNDA ranges or contiguous FNL/FNA groups, matching found/hit pairs and anonymous totals. No MC/DC. |
+| `cobertura` | 04 class lines, one source root | Line counts and condition fractions, missing targets and condition percentages. Overlapping method lines do not enter totals. |
+| `istanbul` | file-map with s, f and b maps | Statement, function and branch arm counts with zero-based UTF-16 columns. Line count is the largest statement count starting on that line. Requires complete locations. No truthiness extension. |
+| `coverage.py` | JSON meta.format 2 or 3 | Executed, missing and excluded lines, directed arcs including negative exits. Boolean observations carry no invocation count. File-level results exclude overlapping class and function views. |
+| `jacoco` | flat Report 1.1 XML | Source and method counters, instructions, branches, complexity and classes. A line is covered if at least one instruction ran. Requires debug source associations. |
+| `go` | profile with set, count or atomic mode | Block ranges and native counts, statement totals weighted by NumStmt. No per-line attribution. |
+| `llvm` | JSON export 2.0.0, 2.0.1, 3.0.0 or 3.1.0 | One data object. Segments, code, skipped and gap regions, branch outcomes, single-file functions and summaries. No expansion tables, nonempty MC/DC or inferred line identities. |
+
+A measured zero is distinct from an absent metric. Source exclusions and
+unmeasured line sets remain visible. Go and LLVM columns are one-based byte
+offsets. Source validation checks positions against the bound file. For
+overlapping reports the aggregator retains per-scope observations, merges
+compatible keyed counts by maximum, and refuses ambiguous event or aggregate
+overlap. Unsupported schemas, unsafe XML, duplicate JSON keys, invalid
+counts and exhausted budgets block import. JSON nesting is limited to 64,
+XML to 32. Repeated identifier expansion shares a campaign budget.
+[CLI import and limits](../guides/CLI-INSTRUCTIONS.md#import-a-coverage-campaign)
+also apply to automatic selection. A declared report scope can be complete
+without a line metric. Native CI still requires line measurements.
+
 ## Native coverage on GitHub Actions
 
 The [CI workflow](../../.github/workflows/ci.yml) waits for the test and

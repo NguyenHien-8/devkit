@@ -184,6 +184,12 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 		report.lcov,
 	);
 	assert.equal(JSON.parse(readFileSync(join(dir, "out", "units.json"))).length, report.measured);
+	assert.equal(report.modelVersion, 1);
+	for (const p of report.provenance) {
+		assert.equal(p.format, "lcov");
+		assert.equal(p.modelVersion, 1);
+		assert.equal(p.reportVersion, "tracefile");
+	}
 	const summaryText = readFileSync(env.GITHUB_STEP_SUMMARY, "utf8");
 	assert.ok(summaryText.includes(report.totals.covered + "/" + report.totals.lines + " reported lines"));
 	assert.ok(summaryText.includes("coverage-verified-" + env.GITHUB_SHA));
@@ -225,6 +231,24 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 		writeFileSync(file, original);
 	}
 	assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, "utf8"), /Invalid native coverage/);
+	// A matching digest cannot turn anonymous counters into native line evidence.
+	const counters = "SF:scripts/util.cjs\nLF:1\nLH:1\nend_of_record\n";
+	const meta = join(dir, "tooling/manifest.json");
+	const originalMeta = readFileSync(meta, "utf8");
+	const raw = join(dir, "tooling/lcov.info");
+	const originalRaw = readFileSync(raw);
+	writeFileSync(raw, counters);
+	writeFileSync(
+		meta,
+		JSON.stringify({
+			...JSON.parse(originalMeta),
+			digest: require("node:crypto").createHash("sha256").update(counters).digest("hex"),
+		}),
+	);
+	assert.throws(() => verify("anonymous"), /executable line identities/);
+	assert.equal(existsSync(join(dir, "anonymous")), false);
+	writeFileSync(raw, originalRaw);
+	writeFileSync(meta, originalMeta);
 	env.GITHUB_RUN_ATTEMPT = "2";
 	assert.throws(() => verify("stale"));
 });

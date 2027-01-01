@@ -2,7 +2,7 @@ import { lstat, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { coverageReport, type LineMap } from "../domain/coverage.ts";
-import { type Units, validateLocations } from "../domain/coverage-readers.ts";
+import { ReportError, type Units, validateLocations } from "../domain/coverage-readers.ts";
 import { validateJUnit } from "../domain/junit.ts";
 import type { Artifact, ExecutionPlan, Invocation, Provider } from "../domain/provider.ts";
 import { type Diagnostics, normalize, type Output } from "../domain/reports.ts";
@@ -21,9 +21,14 @@ async function validateOwners(root: string, folders: Set<string>) {
 	}
 }
 
-function recordProblem(raw: Output, artifact: string, detail: ArtifactError) {
+function recordProblem(raw: Output, artifact: string, detail: ArtifactError, category?: string) {
 	raw.reportDiagnostics ??= [];
-	raw.reportDiagnostics.push({ artifact, operation: detail.operation, reason: detail.reason });
+	raw.reportDiagnostics.push({
+		artifact,
+		operation: detail.operation,
+		reason: detail.reason,
+		...(category ? { category } : {}),
+	});
 	raw.reportErrors ??= [];
 	raw.reportErrors.push(artifact + " " + detail.message);
 }
@@ -41,7 +46,12 @@ export async function collectResult(
 ) {
 	const lines: LineMap = new Map();
 	function problem(artifact: string, operation: string, reason: string, error?: unknown) {
-		recordProblem(raw, artifact, error instanceof ArtifactError ? error : new ArtifactError(operation, reason));
+		recordProblem(
+			raw,
+			artifact,
+			error instanceof ArtifactError ? error : new ArtifactError(operation, reason),
+			error instanceof ReportError && reason !== "truncated" ? error.category : undefined,
+		);
 	}
 	if (signal?.aborted || raw.incomplete)
 		problem(
@@ -129,7 +139,7 @@ export async function collectResult(
 						problem(
 							"lcov.info",
 							"validate",
-							error instanceof Error && error.message === "Incomplete LCOV report."
+							error instanceof Error && error.message.endsWith("Incomplete LCOV report.")
 								? "truncated"
 								: "malformed-or-inconsistent",
 							error,

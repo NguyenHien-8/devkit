@@ -1,0 +1,5 @@
+package demo
+func Choose(x bool) int {
+ if x { return 1 }
+ return 0
+}

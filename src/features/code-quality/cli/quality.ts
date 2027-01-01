@@ -72,8 +72,11 @@ export function registerQualityCommand(program: Command) {
 					if (!("status" in result)) return console.log(JSON.stringify(result));
 					const { lcov, units, sources, excluded, ...summary } = result;
 					if (options.lcov) {
+						if (summary.lineExport === "incomplete")
+							throw new Error("LCOV requires line identities for every measurement. Use --json --details.");
 						if (!lcov || summary.status !== "complete" || options.json || options.details)
 							throw new Error("LCOV requires a complete compatible campaign.");
+						console.error("LCOV projects binary line hits only. Use --json --details for native counters.");
 						process.stdout.write(lcov);
 					} else if (options.json)
 						console.log(
@@ -84,6 +87,7 @@ export function registerQualityCommand(program: Command) {
 					else {
 						const t = summary.totals;
 						console.log(summary.campaign.campaign, summary.status, summary.campaign.revision);
+						console.log(summary.nativeFiles, "files with native measurements");
 						console.log(
 							t.covered + "/" + t.lines,
 							"measured lines covered,",

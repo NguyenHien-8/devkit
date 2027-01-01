@@ -1,0 +1,4 @@
+class Sample {
+ static int choose(boolean x){ return x ? 1 : 0; }
+ public static void main(String[] args){ choose(true); }
+}

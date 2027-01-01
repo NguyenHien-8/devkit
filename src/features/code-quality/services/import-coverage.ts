@@ -2,8 +2,16 @@ import { dirname, resolve, win32 } from "node:path";
 import type { Core } from "../../../app/devkit.ts";
 import { aggregateCoverage, type Campaign, type Measurement, type Origin } from "../domain/campaign.ts";
 import { source } from "../domain/coverage.ts";
-import { maxReportBytes, readCoverage, type Units, validateLocations } from "../domain/coverage-readers.ts";
+import {
+	maxReportBytes,
+	modelVersion,
+	parseCoverage,
+	reportBudget,
+	type Units,
+	validateLocations,
+} from "../domain/coverage-readers.ts";
 import { sourceInventory } from "../domain/inventory.ts";
+import { object, parseJson } from "../domain/readers/model.ts";
 import { artifact, sha256 } from "./artifact.ts";
 import { patchCoverage } from "./patch.ts";
 import { assertOwner, projectContext } from "./project.ts";
@@ -12,7 +20,7 @@ import { revision, sourcePaths } from "./scope.ts";
 type Mapping = { path: string; sha256: string; lineMap?: Record<string, number> };
 type Import = {
 	sourceRoot?: string;
-	origin: Origin;
+	origin: Omit<Origin, "format"> & { format?: Origin["format"] | "auto" };
 	file: string;
 	languages: string[];
 	sources: Record<string, Mapping>;
@@ -30,17 +38,29 @@ function local(path: string) {
 }
 function remap(file: Units, mapping: Mapping) {
 	const table = mapping.lineMap;
-	if (!table) return file;
-	if (file.functions || file.branches || Object.keys(table).length !== file.lines.size)
+	if (table === undefined) return file;
+	object(table);
+	if (
+		!file.lines.size ||
+		file.events?.length ||
+		file.excludedLines?.length ||
+		file.totals ||
+		file.functions ||
+		file.branches ||
+		Object.keys(table).length !== file.lines.size
+	)
 		throw new Error("Require exact line-only source map.");
-	const lines = new Map<number, number>();
+	const lines: Units["lines"] = new Map();
+	const checksums = file.checksums && new Map<number, string>();
 	for (const [line, hits] of file.lines) {
 		const to = table[String(line)];
 		if (!to || !Number.isSafeInteger(to) || to < 1 || lines.has(to))
 			throw new Error("Missing or ambiguous mapped line.");
 		lines.set(to, hits);
+		const checksum = file.checksums?.get(line);
+		if (checksum) checksums?.set(to, checksum);
 	}
-	return { path: file.path, lines };
+	return { ...file, lines, checksums };
 }
 export async function importCoverage(core: Core, manifest?: string, base?: string) {
 	const project = await projectContext(core);
@@ -54,7 +74,8 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 		await assertOwner(root, dirname(file));
 		return artifact(file, limit);
 	}
-	const input: Manifest = JSON.parse(await read(manifest, 4 * 1024 * 1024));
+	const input = parseJson(await read(manifest, 4 * 1024 * 1024)) as Manifest;
+	const budget = reportBudget();
 	if (
 		input.schemaVersion !== 1 ||
 		input.owner !== owner ||
@@ -78,6 +99,7 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 	const known = new Set(paths);
 	const parts: Measurement[] = [];
 	let remaining = maxReportBytes;
+	let sourceBytes = 256 * 1024 * 1024;
 	const packages = new Map<string, Set<string>>();
 	for (const { origin, file, languages, sources, sourceRoot } of input.reports) {
 		if (
@@ -87,6 +109,12 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 			!languages.every(key)
 		)
 			throw new Error("Missing provider provenance.");
+		if (
+			typeof origin.packageRoot !== "string" ||
+			!origin.packageRoot ||
+			(sourceRoot !== undefined && typeof sourceRoot !== "string")
+		)
+			throw new Error("Invalid package or source root.");
 		const pkg = await projectContext(core, origin.packageRoot);
 		if (pkg.project !== owner || !origin.packageRoot) throw new Error("Owner changed.");
 		const supported = packages.get(origin.packageRoot) ?? new Set<string>();
@@ -96,9 +124,18 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 		remaining -= Buffer.byteLength(report);
 		if (sha256(report) !== origin.digest) throw new Error("Report digest mismatch.");
 		const files: Measurement["files"] = [];
-		const records = readCoverage(origin.format, report);
-		if (!sources || Object.keys(sources).length !== records.length)
-			throw new Error("Expected one mapping per reported source.");
+		const {
+			format,
+			reportVersion,
+			files: records,
+		} = parseCoverage(origin.format === undefined ? "auto" : origin.format, report, budget);
+		if (
+			(origin.reportVersion !== undefined && origin.reportVersion !== reportVersion) ||
+			(origin.modelVersion !== undefined && origin.modelVersion !== modelVersion)
+		)
+			throw new Error("Conflicting coverage contract version.");
+		object(sources);
+		if (Object.keys(sources).length !== records.length) throw new Error("Expected one mapping per reported source.");
 		for (const record of records) {
 			const map = Object.hasOwn(sources, record.path) ? sources[record.path] : undefined;
 			if (!map) throw new Error("Missing source mapping.");
@@ -112,7 +149,8 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 			if (prefix && (!win32.isAbsolute(prefix) || prefix.split("/").includes("..")))
 				throw new Error("Expected absolute source root.");
 			if (!map.lineMap && native !== prefix + relativePath) throw new Error("Require explicit source map.");
-			const code = await read(path, 16 * 1024 * 1024);
+			const code = await read(path, Math.min(sourceBytes, 16 * 1024 * 1024));
+			sourceBytes -= Buffer.byteLength(code);
 			if (sha256(code) !== map.sha256) throw new Error("Source digest mismatch.");
 			const mapped = remap(record, map);
 			validateLocations(mapped, code);
@@ -127,7 +165,6 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 			repository,
 			scope,
 			campaign: sourceCampaign,
-			format,
 			packageRoot,
 			digest,
 		} = origin;
@@ -142,6 +179,8 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 				scope,
 				campaign: sourceCampaign,
 				format,
+				reportVersion,
+				modelVersion,
 				packageRoot,
 				digest,
 			},

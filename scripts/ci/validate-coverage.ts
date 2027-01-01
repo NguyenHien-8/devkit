@@ -11,7 +11,12 @@ import {
 	outsideCheckout,
 	source,
 } from "../../src/features/code-quality/domain/coverage.ts";
-import { readCoverage, validateLocations } from "../../src/features/code-quality/domain/coverage-readers.ts";
+import {
+	modelVersion,
+	readCoverage,
+	readers,
+	validateLocations,
+} from "../../src/features/code-quality/domain/coverage-readers.ts";
 import { coverageInventory, sourceInventory } from "../../src/features/code-quality/domain/inventory.ts";
 import { successfulJUnit, validateJUnit } from "../../src/features/code-quality/domain/junit.ts";
 import { test } from "../../src/features/code-quality/providers/javascript.ts";
@@ -127,6 +132,8 @@ export async function validateCampaign(sourceDirectory: string, destination: str
 			provider,
 			version,
 			format: "lcov" as const,
+			reportVersion: readers.lcov.versions[0],
+			modelVersion,
 			packageRoot,
 			platform: context.platform,
 			digest: typeof raw === "string" ? sha256(raw) : raw.digest,
@@ -209,7 +216,7 @@ export async function validateCampaign(sourceDirectory: string, destination: str
 	const result = aggregateCoverage(campaign, files, parts);
 	if (result.status !== "complete")
 		throw new Error(result.status === "partial" ? "Partial coverage campaign." : "Invalid coverage campaign.");
-	ok(result.lcov);
+	ok(result.lcov && result.lineExport === "binary-lines-only", "Native CI requires executable line identities.");
 	deepStrictEqual(result.incompatible, []);
 	deepStrictEqual(result.missing, []);
 	deepStrictEqual(

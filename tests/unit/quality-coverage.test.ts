@@ -4,11 +4,186 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { aggregateCoverage, type Campaign, type Origin } from "../../src/features/code-quality/domain/campaign.ts";
 import { coverageReport } from "../../src/features/code-quality/domain/coverage.ts";
-import { readCoverage } from "../../src/features/code-quality/domain/coverage-readers.ts";
+import {
+	parseCoverage,
+	ReportError,
+	type ReportFormat,
+	readCoverage,
+	reportBudget,
+	validateLocations,
+} from "../../src/features/code-quality/domain/coverage-readers.ts";
 import { productionFiles } from "../../src/features/code-quality/domain/inventory.ts";
 import { evaluate, sourceKey, validateProfiles } from "../../src/features/code-quality/domain/policy.ts";
 import { artifact, artifactChunks } from "../../src/features/code-quality/services/artifact.ts";
 import { createReportFolder } from "../../src/features/code-quality/services/collect.ts";
+
+const fixture = async (name: string) =>
+	Bun.file(join(import.meta.dir, "../fixtures/native-reports", name + ".txt")).text();
+it("detects seven native reports and keeps binary observations distinct from counts", async () => {
+	const parsed = async (name: string, format: ReportFormat, source: string) => {
+		const raw = await fixture(name);
+		const selected = parseCoverage(format, raw);
+		expect(selected).toEqual(parseCoverage("auto", raw));
+		expect(selected).toMatchObject({ format, modelVersion: 1 });
+		expect(() => parseCoverage(format === "go" ? "lcov" : "go", raw)).toThrow(/Conflicting/);
+		const file = selected.files[0];
+		if (!file) throw new Error("Missing file");
+		validateLocations(file, await fixture(source));
+		return file;
+	};
+	const bun = await parsed("lcov.info", "lcov", "sample.js");
+	const js = await parsed("istanbul.json", "istanbul", "sample.js");
+	expect(js.lines).toEqual(bun.lines);
+	expect(js.totals).toMatchObject({ branches: { found: 2, hit: 1 }, statements: { found: 2, hit: 2 } });
+	expect(js.events?.find((e) => e.kind === "functions")).toMatchObject({ hits: 1, start: { line: 1, column: 19 } });
+	const py = await parsed("coverage.json", "coverage.py", "sample.py");
+	const cob = await parsed("coverage.xml", "cobertura", "sample.py");
+	expect([...py.lines.entries()].sort()).toEqual([...cob.lines].map(([k, v]) => [k, Boolean(v)]));
+	expect(py.events).toContainEqual(expect.objectContaining({ kind: "arcs", target: 4, covered: false }));
+	expect(cob.totals?.branches).toEqual({ found: 2, hit: 1 });
+	const java = await parsed("jacoco.xml", "jacoco", "Sample.java");
+	expect(java.totals).toMatchObject({ methods: { found: 3, hit: 2 }, instructions: { found: 13, hit: 9 } });
+	expect(java.lines.get(1)).toBe(false);
+	const blocks = await parsed("go.out", "go", "sample.go");
+	expect(blocks.lines.size).toBe(0);
+	expect(blocks.totals?.statements).toEqual({ found: 3, hit: 2 });
+	expect(blocks.events?.[0]).toMatchObject({ start: { line: 2, column: 25 }, weight: 1 });
+	const rust = await parsed("llvm.json", "llvm", "sample.rs");
+	expect(rust.lines.size).toBe(0);
+	expect(rust.totals?.regions).toEqual({ found: 8, hit: 7 });
+	expect(rust.events?.filter((e) => e.kind === "segments")).toHaveLength(16);
+	expect(rust.events?.filter((e) => e.kind === "functions")).toHaveLength(2);
+});
+it("rejects ambiguous formats, duplicate members, invalid coordinates, unsafe XML and exhausted budgets", async () => {
+	const js = await fixture("istanbul.json");
+	const py = await fixture("coverage.json");
+	const java = await fixture("jacoco.xml");
+	const rust = await fixture("llvm.json");
+	for (const raw of [
+		"",
+		"{}",
+		'{"meta":{},"files":{},"type":"llvm.coverage.json.export"}',
+		js.replace('"s":', '"s":{},"s":'),
+		js.replace('"line":1', '"line":0'),
+		js.replace('"b":{"0":[1,0]}', '"b":{"0":[1]}'),
+		py.replace('"format": 3', '"format": 12'),
+		py.replace('"missing_lines": [4]', '"missing_lines": [1]'),
+		java.replace("report.dtd", "file:///private"),
+		java.replace('mi="3"', 'mi="2"'),
+		rust.replace('"version":"3.1.0"', '"version":"99"'),
+		rust.replace('"count":8', '"count":9'),
+		"mode: set\nx:1.1,1.4 1 2",
+		"mode: atomic\nx:2.1,1.4 1 0",
+		"mode: count\nx:1.1,1.4 1 9007199254740992",
+	]) {
+		expect(() => parseCoverage("auto", raw)).toThrow(ReportError);
+	}
+	expect(() => parseCoverage("auto", '{"x":' + "[".repeat(70))).toThrow(/resource-limit/);
+	expect(() => parseCoverage("auto", js, { ...reportBudget(), files: 1, units: 1 })).toThrow(/resource-limit/);
+	const file = readCoverage("go", "mode: atomic\nC:\\src\\a.go:1.1,1.90 5 0")[0];
+	if (!file) throw new Error("Missed Go block");
+	expect(file.totals?.statements).toEqual({ found: 5, hit: 0 });
+	expect(() => validateLocations(file, "short")).toThrow(/Column/);
+});
+it("retains aggregate counters without fabricating line units or combining anonymous overlaps", () => {
+	const totals = "SF:entry.js\nBRF:2\nBRH:1\nLF:7\nLH:3\nend_of_record\n";
+	const a = part("one", totals);
+	const b = part("two", totals);
+	const only = aggregateCoverage({ ...campaign, expected: ["one"] }, inventory, [a]);
+	expect(only).toMatchObject({
+		status: "complete",
+		nativeFiles: 1,
+		measured: 0,
+		totals: { lines: 0, covered: 0 },
+		lineExport: "incomplete",
+	});
+	expect(only.lcov).toBeUndefined();
+	expect(only.units[0]?.totals?.lines).toEqual({ found: 7, hit: 3 });
+	expect(aggregateCoverage(campaign, inventory, [a, b]).incompatible).toEqual(["src/entry.js"]);
+});
+
+it("preserves empty overlapping sources, per-pass totals and strict native line eligibility", () => {
+	const aliases = "TN:core\nSF:src/f.ts\nVER:one\nFNL:0,1,3\nFNA:0,0,f\nFNA:0,3,g\nFNF:1\nFNH:1\nend_of_record\n";
+	expect(readCoverage("lcov", aliases)[0]).toMatchObject({
+		sourceVersion: "one",
+		functionTotals: { found: 1, hit: 1 },
+		events: [{ hits: 0 }, { hits: 3 }],
+	});
+	expect(() => readCoverage("lcov", aliases.replace("3,g", "3,f"))).toThrow();
+	const branch = part("one", "SF:x.js\nBRDA:1,0,0,0\nBRF:1\nBRH:0\nend_of_record\n");
+	expect(aggregateCoverage({ ...campaign, expected: ["one"] }, inventory, [branch])).toMatchObject({
+		status: "complete",
+		measured: 0,
+		branches: { found: 1, hit: 0 },
+	});
+	expect(() => coverageReport("SF:x.js\nLF:3\nLH:2\nend_of_record\n")).toThrow(/identifiable/);
+	const empty = readCoverage("lcov", "SF:src/pending.js\nLF:0\nLH:0\nend_of_record\n")[0];
+	if (!empty) throw new Error("Missing zero record");
+	const parts = ["one", "two"].map((scope) => {
+		const p = part(scope, "SF:x.js\nFNF:1\nFNH:1\nDA:1,1\nLF:1\nLH:1\nend_of_record\n");
+		p.files.push({ ...empty, content: "d".repeat(64) });
+		return p;
+	});
+	const result = aggregateCoverage(campaign, inventory, parts);
+	expect(result.status).toBe("complete");
+	expect(result.functions).toBeUndefined();
+	expect(result.units[0]?.observations?.map((o) => o.functionTotals?.hit)).toEqual([1, 1]);
+});
+it("keeps native semantics and bounds hostile metadata across reports", async () => {
+	const combos = await fixture("go.out");
+	expect(parseCoverage("auto", combos.replace("count", "set")).files[0]?.mode).toBe("set");
+	const java = await fixture("jacoco.xml");
+	expect(() =>
+		parseCoverage(
+			"auto",
+			java.replace('missed="3"', 'missed="4"').replace('missed="4" covered="9"', 'missed="5" covered="9"'),
+		),
+	).toThrow();
+	const llvm = JSON.parse(await fixture("llvm.json"));
+	const data = llvm.data[0];
+	const record = data.files[0];
+	const arms = [1, 32, 1, 33, 1, 0, 0, 0, 4];
+	record.branches = [arms];
+	data.functions[1].branches = [[...arms]];
+	data.totals.branches = record.summary.branches = { count: 2, covered: 1, notcovered: 1, percent: 50 };
+	const combined = parseCoverage("auto", JSON.stringify(llvm));
+	expect(combined.files[0]?.events?.filter((e) => e.kind === "branches").map((e) => e.hits)).toEqual([1, 0]);
+	data.functions[1].branches[0][4] = 2;
+	expect(() => parseCoverage("auto", JSON.stringify(llvm))).toThrow(/Conflicting/);
+	data.functions[1].branches[0][4] = 1;
+	const regions = llvm.data[0].functions[0].regions;
+	regions[1] = regions[0];
+	expect(() => parseCoverage("auto", JSON.stringify(llvm))).toThrow(/Duplicate/);
+	const empty = JSON.parse(await fixture("llvm.json"));
+	const batch = empty.data[0];
+	batch.functions = [];
+	const item = batch.files[0];
+	item.segments = [[1, 1, 0, false, false, false]];
+	for (const key of Object.keys(batch.totals))
+		batch.totals[key] = item.summary[key] = { count: 0, covered: 0, percent: 0 };
+	const sample = part("one", native);
+	const none = parseCoverage("auto", JSON.stringify(empty)).files;
+	expect(
+		aggregateCoverage({ ...campaign, expected: ["one"] }, inventory, [
+			{
+				origin: { ...sample.origin, format: "llvm" },
+				files: none.map((f) => ({ ...f, path: "src/entry.js", content: "a".repeat(64) })),
+			},
+		]).status,
+	).toBe("invalid");
+	const body = await fixture("coverage.xml");
+	const budget = reportBudget();
+	budget.files = 1;
+	parseCoverage("auto", body, budget);
+	expect(() => parseCoverage("auto", body, budget)).toThrow(/resource-limit/);
+	const xml = body.replace("/>", '><conditions><condition number="0" type="jump" coverage="50%"/></conditions></line>');
+	expect(() => parseCoverage("auto", xml)).toThrow();
+	const conditions = body.replace(
+		'missing-branches="4"/>',
+		'missing-branches="4"><conditions><condition number="0" type="jump" coverage="50%"/></conditions></line>',
+	);
+	expect(parseCoverage("auto", conditions).files[0]?.events?.at(-1)).toMatchObject({ kind: "conditions", percent: 50 });
+});
 
 const native =
 	"TN:\r\nSF:scripts\\release\\product-version.cjs\r\nFN:6,productVersion\nFNDA:0,productVersion\nFNF:1\nFNH:0\nBRDA:1,0,0,1\nBRDA:20,1,0,0\nBRF:2\nBRH:1\nDA:1,1\nDA:2,0\nLH:1\nLF:2\nend_of_record\n";

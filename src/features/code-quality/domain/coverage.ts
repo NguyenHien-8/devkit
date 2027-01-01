@@ -37,8 +37,10 @@ export function coverageReport(
 	const excluded: string[] = [];
 	const seen = new Set<string>();
 	for (const file of readCoverage("lcov", lcov)) {
+		if (file.totals?.lines?.found || (!file.lines.size && !file.totals?.lines))
+			throw new Error("Native execution requires identifiable LCOV lines.");
 		const path = file.path;
-		const lines: Lines = new Map([...file.lines].map(([line, hits]) => [line, hits > 0]));
+		const lines: Lines = new Map([...file.lines].map(([line, hits]) => [line, Boolean(hits)]));
 		const covered = [...lines.values()].filter(Boolean).length;
 		const id = source(root, path);
 		const key = id ?? resolve(root, path.replaceAll("\\", "/"));

@@ -1,0 +1,3 @@
+package demo
+import "testing"
+func TestChoose(t *testing.T){ Choose(true) }
