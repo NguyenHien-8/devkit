@@ -70974,7 +70974,7 @@ function changedEdit(original, values) {
 
 // shared/external-storage.ts
 init_crypto();
-var {lstatSync, readFileSync, realpathSync, statSync} = (() => ({}));
+var {lstatSync, readdirSync, readFileSync, realpathSync, statSync} = (() => ({}));
 
 // engines/groma/src/features/authoring/removable.ts
 var {existsSync} = (() => ({}));
