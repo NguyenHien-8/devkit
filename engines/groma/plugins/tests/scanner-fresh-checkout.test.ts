@@ -83,10 +83,9 @@ for (const [id, fixture] of Object.entries(examples)) {
         const executablePath = process.platform === 'win32' ? path.dirname(git) : bin
         const manifest = JSON.parse(await readFile(path.join(artifact, 'package.json'), 'utf8'))
         expect(manifest.license).toBe('AGPL-3.0')
-        const license = await readFile(path.join(artifact, 'LICENSE'), 'utf8')
-        expect(license).toContain('GNU AFFERO GENERAL PUBLIC LICENSE')
-        const projectLicense = await readFile(path.resolve(import.meta.dir, '../../../../LICENSE'), 'utf8')
-        expect(license.replaceAll('\r\n', '\n')).toBe(projectLicense.replaceAll('\r\n', '\n'))
+        const entry = path.resolve(artifact, manifest.groma.scanner.entry)
+        expect(entry.startsWith(path.resolve(artifact) + path.sep)).toBe(true)
+        expect((await stat(entry)).isFile()).toBe(true)
         const files = JSON.stringify(await scannerFiles(root, manifest.groma.scanner))
         const runner = path.join(temporary, 'scan.mjs')
         await writeFile(

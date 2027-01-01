@@ -63,9 +63,6 @@ export default function getExePath() {
       2,
     )}\n`,
   )
-  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
-  await cp(path.join(compiler, 'LICENSE'), path.join(destination, 'TYPESCRIPT-LICENSE'))
-  await cp(path.join(compiler, 'NOTICE.txt'), path.join(destination, 'TYPESCRIPT-NOTICE.txt'))
 }
 
 if (import.meta.main) {

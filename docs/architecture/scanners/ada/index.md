@@ -82,7 +82,7 @@ is not counted as a successful scan.
 shared observation. `src/syntax.ts` owns parser initialization, diagnostics and
 WASM memory. `src/declarations.ts` owns outlines and spec/body associations.
 `src/evidence.ts` owns subprogram boundaries and procedure-call facts. `build.ts`
-bundles JavaScript, both WASM assets, licenses and this documentation.
+bundles JavaScript, both WASM assets and this documentation.
 
 To regenerate the checked-in grammar asset, check out the pinned upstream commit
 and apply `assets/gnat-fixed-lower-bound.patch` with `git apply`. Run

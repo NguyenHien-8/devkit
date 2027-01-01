@@ -21,7 +21,7 @@ const added = new Set<string>();
 const obsolete = new Set<string>();
 function destination(file: string) {
 	const notice =
-		/^plugins\/scanners\/([a-z0-9-]+)\/(?:assets\/)?(THIRD-PARTY-NOTICES\.txt|[\w-]+\.LICENSE|upstream-licenses\.json)$/.exec(
+		/^plugins\/scanners\/([a-z0-9-]+)\/(?:assets\/)?(THIRD-PARTY-NOTICES\.txt|ELIXIR-GRAMMAR-NOTICE|[\w-]+\.LICENSE|upstream-licenses\.json)$/.exec(
 			file,
 		);
 	if (notice) return `../../.github/license/scanners/${notice[1]}/${notice[2]}`;
@@ -175,6 +175,11 @@ for (const { id, file } of entries) {
 		throw new Error(`Unsafe path: ${file}`);
 	// The retired conversion suite has no fixtures in the supported record format.
 	if (file.startsWith("test/fixtures/drafts-1.0.0/")) continue;
+	// The Rust notice generator was retired. A changed reference still requires review.
+	if (file === "plugins/scanners/rust/notices.ts") {
+		if (!identical(bytes, Buffer.from(at(base, file)))) throw new Error("Review the changed Rust notice generator");
+		continue;
+	}
 	if (file === "LICENSE") {
 		if (!identical(bytes, Buffer.from(at(base, "LICENSE"))))
 			throw new Error("Review the license change in the reference checkout");

@@ -237,14 +237,14 @@ Gradle. This build-time tooling is not part of scanning. The result is
 `engines/groma/plugins/dist/kotlin`; use this local package when working on
 the scanner before publication. To change the parser version, change `kotlin`
 and the jar checksums in `build.ts`, and the version named in
-`THIRD-PARTY-NOTICES.txt` and on this page.
+`.github/license/scanners/kotlin/THIRD-PARTY-NOTICES.txt` and on this page.
 
 `build.ts` owns the worker compilation; `plugins/scanners/jvm-package.ts`
 assembles the package around it, as it does for the Scala scanner.
 
 DevKit builds the worker and runtime for the selected host. The package contains bundled JavaScript, `dist/worker.jar`, the
-unmodified compiler jars under `dist/lib`, a runtime under
-`dist/<host>/runtime`, and third-party notices. The runtime's licenses remain in
+unmodified compiler jars under `dist/lib` and a runtime under
+`dist/<host>/runtime`. The runtime's licenses remain in
 its `legal/` directory. There are no install scripts or scan-time downloads.
 
 The compiler's parser links desktop classes when it loads, so the runtime

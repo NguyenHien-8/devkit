@@ -1,4 +1,4 @@
-import { access, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { run } from './src/adapter.ts'
@@ -47,19 +47,6 @@ export async function buildPackage(destination: string, go = 'go'): Promise<void
       2,
     )}\n`,
   )
-  await cp(path.join(pluginRoot, '../../../LICENSE'), path.join(destination, 'LICENSE'))
-  const goRoot = (await run(go, ['env', 'GOROOT'], pluginRoot)).trim()
-  const license = path.join(goRoot, 'LICENSE')
-  const licensePath = await access(license).then(
-    () => license,
-    () => path.join(goRoot, '../LICENSE'),
-  )
-  await cp(licensePath, path.join(destination, 'GO-LICENSE'))
-  for (const name of ['tools', 'sync', 'mod']) {
-    const args = ['list', '-mod=readonly', '-m', '-f', '{{.Dir}}', `golang.org/x/${name}`]
-    const directory = await run(go, args, path.join(pluginRoot, 'worker'))
-    await cp(path.join(directory.trim(), 'LICENSE'), path.join(destination, `GO-${name.toUpperCase()}-LICENSE`))
-  }
 }
 
 if (import.meta.main) {

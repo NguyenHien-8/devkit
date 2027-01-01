@@ -114,7 +114,7 @@
 
               DEVKIT_BUILD_VERSION="$version" \
                 DEVKIT_BUILD_OUTDIR=dist/nix \
-                ${bunRuntime}/bin/bun scripts/build/build.ts --distribution
+                ${bunRuntime}/bin/bun scripts/build/build.ts
 
               runHook postBuild
             '';

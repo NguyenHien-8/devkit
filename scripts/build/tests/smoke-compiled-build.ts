@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { noticeFiles } from "../../../shared/distribution-notices.ts";
 import { DEVKIT_DATA_VERSION } from "../../../src/shared/constants/index.ts";
 
 const executablePath = process.argv[2];
@@ -375,12 +374,6 @@ try {
 	console.log(`Architecture export completed in ${Math.round(performance.now() - exportStarted)}ms`);
 	const exportedMap = await readFile(join(smokeRoot, "map/index.html"), "utf8");
 	assert(exportedMap.includes("<html"), "Architecture export failed");
-	const exportedNotices: string[] = [];
-	for (const file of noticeFiles) {
-		const notice = (await readFile(join(".github/license", file), "utf8")).trim().replaceAll("\r\n", "\n");
-		exportedNotices.push(notice);
-		assert(notice && exportedMap.replaceAll("\r\n", "\n").includes(notice), `Missing exported notice: ${file}`);
-	}
 	for (const theme of ["devkit-light", "devkit-dark"]) {
 		const cover = await readFile(join(smokeRoot, "map", `cover-${theme}.png`));
 		assert(cover.subarray(0, 8).toString("hex") === "89504e470d0a1a0a", `Invalid exported cover for ${theme}`);
@@ -388,8 +381,6 @@ try {
 
 	await run([executable, "browser", "export", "site", "--tasks"], smokeRoot);
 	const snapshot = await readFile(join(smokeRoot, "site", "index.html"), "utf8");
-	for (const notice of exportedNotices)
-		assert(snapshot.replaceAll("\r\n", "\n").includes(notice), "Missing browser export notice");
 	assert(snapshot.includes(edited.task.title), "The exported browser is missing the saved task.");
 
 	const port = await findAvailablePort();
@@ -442,8 +433,7 @@ try {
 		const stylesheet = await stylesheetResponse.text();
 		assert(stylesheet.includes(".flex{display:flex}"), "Compiled stylesheet is missing Tailwind utilities.");
 		assert(stylesheet.includes(".wmde-markdown"), "Compiled stylesheet is missing Markdown editor styles.");
-		// The typefaces travel inside the stylesheet, so the browser never requests a font, and the full
-		// text of their license must survive minification.
+		// Both typefaces must be available offline.
 		const fontFaces = stylesheet.match(/@font-face\{[^}]*\}/g) ?? [];
 		for (const family of ["Geist", "Geist Mono"]) {
 			const embedsFamily = fontFaces.some(
@@ -452,10 +442,6 @@ try {
 			);
 			assert(embedsFamily, `Compiled stylesheet does not embed the ${family} font.`);
 		}
-		assert(
-			stylesheet.includes("SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007"),
-			"Compiled stylesheet is missing the full font license text.",
-		);
 
 		const scriptResponse = await fetchWithTimeout(scriptUrl.href, { method: "HEAD" });
 		assert(scriptResponse.status === 200, `Browser script returned ${scriptResponse.status}.`);

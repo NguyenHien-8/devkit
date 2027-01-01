@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { scannerRepository } from '../package-metadata.ts'
 
@@ -57,35 +57,20 @@ export async function buildPackage(destination: string): Promise<void> {
           cpu: [process.arch],
           repository: scannerRepository('dart'),
           publishConfig: { access: 'public' },
-          files: ['src', 'dist', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'README.md'],
+          files: ['src', 'dist', 'README.md'],
           groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
         },
         null,
         2,
       )}\n`,
     )
-    await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
     await cp(
       path.join(root, '../../../../../docs/architecture/scanners/dart/index.md'),
       path.join(destination, 'README.md'),
     )
-    await notices(temporary, dart, destination)
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }
-}
-
-/** Keep the exact licenses of the SDK and locked parser dependencies with every binary distribution. */
-async function notices(temporary: string, dart: string, destination: string): Promise<void> {
-  const config = path.join(temporary, '.dart_tool/package_config.json')
-  const value = JSON.parse(await readFile(config, 'utf8'))
-  const texts = [`Dart SDK ${sdkVersion}\n${await readFile(path.resolve(dart, '../../LICENSE'), 'utf8')}`]
-  for (const dependency of value.packages as { name: string; rootUri: string }[]) {
-    if (dependency.name === 'groma_dart_worker') continue
-    const directory = fileURLToPath(new URL(dependency.rootUri, pathToFileURL(config)))
-    texts.push(`${dependency.name}\n${await readFile(path.join(directory, 'LICENSE'), 'utf8')}`)
-  }
-  await writeFile(path.join(destination, 'THIRD-PARTY-NOTICES.txt'), texts.join('\n\n'))
 }
 
 if (import.meta.main) {

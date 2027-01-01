@@ -58,7 +58,6 @@ export async function buildFrameworkPackage(
       2,
     )}\n`,
   )
-  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   await cp(
     path.join(root, '../../../../../docs/architecture/scanners', id, 'index.md'),
     path.join(destination, 'README.md'),
@@ -66,10 +65,5 @@ export async function buildFrameworkPackage(
   await cp(
     path.join(root, '../../../../../docs/architecture/scanners', id, 'validation.md'),
     path.join(destination, 'validation.md'),
-  )
-  await cp(path.join(declarations, '../LICENSE.txt'), path.join(destination, 'typescript-LICENSE.txt'))
-  await cp(
-    path.join(declarations, '../ThirdPartyNoticeText.txt'),
-    path.join(destination, 'typescript-ThirdPartyNoticeText.txt'),
   )
 }

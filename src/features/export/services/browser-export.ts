@@ -1,7 +1,6 @@
 import { feature } from "bun:bundle";
 import { lstat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
-import { embeddedNotices } from "../../../../shared/distribution-notices.ts";
 import { assertActiveLocksHeld, withFileLock } from "../../../../shared/file-lock.ts";
 import {
 	checkPublicationDirectory,
@@ -234,7 +233,7 @@ function renderExportPage(html: string, snapshot: BrowserSnapshot, assets: Brows
 		.on("head", {
 			element: (element) => {
 				element.append(
-					`<style>/* ${embeddedNotices()} */</style><meta name="robots" content="noindex"><script type="application/json" id="${BROWSER_SNAPSHOT_ID}">${json}</script>`,
+					`<meta name="robots" content="noindex"><script type="application/json" id="${BROWSER_SNAPSHOT_ID}">${json}</script>`,
 					{ html: true },
 				);
 			},

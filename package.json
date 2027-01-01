@@ -7,8 +7,7 @@
   "files": [
     "scripts/launcher/*.cjs",
     "README.md",
-    "LICENSE",
-    ".github/license"
+    "LICENSE"
   ],
   "bin": {
     "devkit": "scripts/launcher/cli.cjs"

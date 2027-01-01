@@ -99,7 +99,7 @@ bun test test-bun/nasm-scanner.test.ts
 
 The build downloads the pinned NASM source archive, verifies its SHA-256, and
 changes one preprocessing location lookup from the macro definition to the outer
-invocation. It bundles the resulting host executable and its BSD license. The
+invocation. It bundles the resulting BSD-licensed host executable. The
 Windows builds also apply NASM's
 [upstream header inclusion fix](https://github.com/netwide-assembler/nasm/commit/ace0078261329437224d4875b289647279a41fa1)
 so the Windows SDK receives its host architecture definitions. These changes

@@ -18,12 +18,8 @@ export async function buildPackage(output: string): Promise<void> {
   })
   if (!bundle.success) throw new AggregateError(bundle.logs, 'C scanner adapter build failed')
   const runtime = path.dirname(require.resolve('web-tree-sitter'))
-  const grammar = path.dirname(require.resolve('tree-sitter-c/package.json'))
   await copyFile(path.join(runtime, 'web-tree-sitter.wasm'), path.join(output, 'dist/web-tree-sitter.wasm'))
   await copyFile(path.join(directory, 'grammar/tree-sitter-c.wasm'), path.join(output, 'dist/tree-sitter-c.wasm'))
-  await copyFile(path.join(directory, '../../../LICENSE'), path.join(output, 'LICENSE'))
-  await copyFile(path.join(runtime, 'LICENSE'), path.join(output, 'web-tree-sitter.LICENSE'))
-  await copyFile(path.join(grammar, 'LICENSE'), path.join(output, 'tree-sitter-c.LICENSE'))
   const {
     dependencies: _,
     devDependencies: __,
@@ -34,7 +30,7 @@ export async function buildPackage(output: string): Promise<void> {
     `${JSON.stringify(
       {
         ...manifest,
-        files: ['src', 'dist', 'LICENSE', 'web-tree-sitter.LICENSE', 'tree-sitter-c.LICENSE'],
+        files: ['src', 'dist'],
         groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
       },
       null,

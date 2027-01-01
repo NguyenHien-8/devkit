@@ -137,7 +137,7 @@ configuration, resolved includes or a buildable application.
   explicit macro syntax validation.
 - `src/declarations.ts` owns lexical declarations, access and caller evidence.
 - `src/outline.ts` builds Code details from declarations and selected context.
-- `build.ts` bundles JavaScript, parser assets and MIT licenses.
+- `build.ts` bundles JavaScript and parser assets.
 
 `grammar/grammar.cjs` extends the pinned official grammar. Its generated
 `grammar/tree-sitter-cpp.wasm` is checked in; package builds never generate it.

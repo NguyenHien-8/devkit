@@ -12,7 +12,7 @@ The final grammar WASM SHA-256 is
 `2b6ab7d8b63d329b6a0784f15032950857e0bec50bb09e4f845c2a43d66e7110`.
 The packaged JavaScript entry SHA-256 is
 `7024c4f7f1e6dde0a8824d3c0b6cab6522ebd3afb03d2f51f5fb55aacbbf1dd2`.
-Its upstream revision, source patch, licenses and rebuild instructions are in
+Its upstream revision, source patch and rebuild instructions are in
 [parser provenance](../../../../engines/groma/plugins/scanners/mql5/assets/PROVENANCE.md).
 
 ## Full selected-source coverage

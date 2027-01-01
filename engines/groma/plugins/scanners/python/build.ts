@@ -2,7 +2,6 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { scannerNotice } from '../notice-path.ts'
 import { workerModules } from './worker/modules.ts'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
@@ -32,8 +31,6 @@ export async function buildPackage(destination: string): Promise<void> {
   const require = createRequire(import.meta.url)
   const runtime = path.dirname(require.resolve('pyodide/package.json'))
   await cp(runtime, path.join(destination, 'dist/runtime'), { recursive: true })
-  await cp(scannerNotice(root), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
-  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   const { dependencies: _, ...manifest } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
   await writeFile(
     path.join(destination, 'package.json'),

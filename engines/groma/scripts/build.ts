@@ -17,14 +17,6 @@ async function prepareCreditAssets(root: string): Promise<string[]> {
     const directory = path.join(root, packageAssetName(name))
     await mkdir(directory, { recursive: true })
     await copyFile(path.join(engine, 'node_modules', name, 'package.json'), path.join(directory, 'package.json'))
-    for (const license of ['LICENSE', 'LICENSE.md']) {
-      try {
-        await copyFile(path.join(engine, 'node_modules', name, license), path.join(directory, 'LICENSE'))
-        break
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      }
-    }
     assets.push(directory)
   }
   return assets

@@ -1,7 +1,6 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { scannerNotice } from '../notice-path.ts'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
 
@@ -27,15 +26,13 @@ export async function buildPackage(destination: string): Promise<void> {
     `${JSON.stringify(
       {
         ...manifest,
-        files: ['src', 'dist', 'LICENSE', 'THIRD-PARTY-NOTICES.txt'],
+        files: ['src', 'dist'],
         groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
       },
       null,
       2,
     )}\n`,
   )
-  await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
-  await cp(scannerNotice(root), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
 }
 
 if (import.meta.main) {

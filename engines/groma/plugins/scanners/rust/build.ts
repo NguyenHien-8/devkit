@@ -4,8 +4,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-import { writeNotices } from './notices.ts'
-
 const execute = promisify(execFile)
 const directory = path.dirname(fileURLToPath(import.meta.url))
 const manifest = path.join(directory, 'native/Cargo.toml')
@@ -44,14 +42,12 @@ export async function buildPackage(output: string): Promise<void> {
         os: [process.platform],
         cpu: [process.arch],
         groma: { scanner: { ...source.groma.scanner, entry: './src/index.js' } },
-        files: ['src', 'dist/bin', 'LICENSE', 'THIRD_PARTY_NOTICES.md'],
+        files: ['src', 'dist/bin'],
       },
       null,
       2,
     )}\n`,
   )
-  await copyFile(path.join(directory, '../../../LICENSE'), path.join(output, 'LICENSE'))
-  await writeNotices(manifest, output)
 }
 
 if (import.meta.main) {

@@ -163,7 +163,7 @@ jobs:
           DEVKIT_BUILD_VERSION="$VERSION" \
             DEVKIT_BUILD_TARGET="${{ matrix.target }}" \
             DEVKIT_BUILD_OUTFILE="dist/${{ env.BIN }}" \
-            bun scripts/build/build.ts --distribution
+            bun scripts/build/build.ts
       - name: Make binary executable (non-Windows)
         if: ${{ !contains(matrix.target,'windows') }}
         run: chmod +x "dist/${{ env.BIN }}"

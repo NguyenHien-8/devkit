@@ -140,6 +140,5 @@ Only macOS arm64 was exercised.
 | Final globset observation | `ce5a79ff5c6d84349f0825348edf54cc2fce7fefc6d5417ae75020e876eeb617` |
 
 The package is private and carries the prototype version `0.1.0`; this is not
-evidence of a public npm release. Package generation includes dependency license
-texts and the matching platform executable. License texts omitted from upstream
-crate archives are included from their recorded upstream repositories.
+evidence of a public npm release. Package generation includes the matching platform executable.
+The [Rust archive](../../../../.github/license/scanners/rust/) records dependency terms separately.

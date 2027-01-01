@@ -6,7 +6,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { jdkTool } from '../jvm-package.ts'
-import { scannerNotice } from '../notice-path.ts'
 import { verifiedArchive } from '../verified-archive.ts'
 
 const execute = promisify(execFile)
@@ -110,18 +109,13 @@ async function compileWorker(destination: string, classpath: string[], temporary
 export async function buildPackage(destination: string): Promise<void> {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-cobol-build-'))
   try {
-    await execute(
-      jdkTool('jar'),
-      ['xf', await engineArchive(), 'extension/server/jar/server.jar', 'extension/LICENSE.txt'],
-      { cwd: temporary },
-    )
+    await execute(jdkTool('jar'), ['xf', await engineArchive(), 'extension/server/jar/server.jar'], { cwd: temporary })
     const dist = path.join(destination, 'dist')
     await mkdir(dist, { recursive: true })
     const engine = path.join(temporary, 'extension/server/jar/server.jar')
     const logging = await patchEngine(engine, temporary, dist)
     await compileWorker(dist, [...logging, engine], temporary)
     await cp(engine, path.join(dist, 'engine.jar'))
-    await cp(path.join(temporary, 'extension/LICENSE.txt'), path.join(destination, 'ECLIPSE-LICENSE.txt'))
     const runtime = path.join(dist, `${process.platform}-${process.arch}`, 'runtime')
     await mkdir(path.dirname(runtime), { recursive: true })
     await execute(jdkTool('jlink'), [
@@ -155,8 +149,6 @@ export async function buildPackage(destination: string): Promise<void> {
         2,
       )}\n`,
     )
-    await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
-    await cp(scannerNotice(root), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }

@@ -11,7 +11,7 @@ devkit architecture scan
 
 Maintainers build with `bun run --cwd engines/groma/plugins build go`. Building requires
 Go and the scanner's own build dependencies. The resulting package includes
-the adapter, native worker and upstream licenses, with no installation scripts.
+the adapter and native worker, with no installation scripts.
 
 ## Source and evidence
 

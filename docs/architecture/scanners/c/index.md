@@ -246,8 +246,8 @@ The result is `engines/groma/plugins/dist/c`. Before publication, install that
 local package with `devkit architecture plugin add /absolute/path/to/package` from a target
 project. Publication is a separate release step.
 
-`build.ts` bundles the adapter, copies the checked-in grammar WASM and
-`web-tree-sitter@0.27.1` runtime, and includes their MIT license texts. The grammar
+`build.ts` bundles the adapter and copies the checked-in grammar WASM and
+`web-tree-sitter@0.27.1` runtime. The grammar
 extends pinned `tree-sitter-c@0.24.1`; its native npm install script is not used.
 The final scanner has no runtime npm dependencies or install scripts. The existing
 release stage builds this portable package on each host.

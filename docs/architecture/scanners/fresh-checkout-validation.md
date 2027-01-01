@@ -74,5 +74,4 @@ are inferred.
 Java includes a compiler runtime; C# includes a self-contained .NET runtime.
 Python includes Pyodide 314.0.8 with CPython 3.14.2 and the standard library.
 Go, Rust and TypeScript include their native analysis workers. Framework
-packages include their compiler libraries. Runtime licenses and notices travel
-with the packages. See the [DevKit scanner build guide](../../development/DEVELOPMENT.md#building-scanner-packages) for host checks.
+packages include their compiler libraries. See the [DevKit scanner build guide](../../development/DEVELOPMENT.md#building-scanner-packages) for host checks.

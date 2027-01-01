@@ -18,8 +18,7 @@ devkit architecture scan
 ```
 
 The package bundles the TypeScript 6.0 compiler, whose parser reads
-JavaScript, including JSX in `.js` and `.jsx` files, and includes its license
-notices. Every file is parsed on its own, so no project configuration, module
+JavaScript, including JSX in `.js` and `.jsx` files. Every file is parsed on its own, so no project configuration, module
 resolution or other file changes what a file reports. The compiler's declaration
 libraries are not shipped: the compiler resolves each file's names without them.
 A file the parser cannot read, such as one using a future language

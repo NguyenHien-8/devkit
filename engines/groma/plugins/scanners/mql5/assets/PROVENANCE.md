@@ -5,7 +5,7 @@
 with `grammar.patch` from this directory applied before generating C sources.
 The grammar is ISC licensed and derives from MIT-licensed tree-sitter-cpp 0.23.4
 and tree-sitter-c 0.23.6, fixed by the upstream package lock. Their license texts
-are included in the packaged THIRD-PARTY-NOTICES.txt. The runtime is MIT-licensed web-tree-sitter 0.27.1, pinned
+are in the [notice archive](../../../../../../.github/license/scanners/mql5/). The runtime is MIT-licensed web-tree-sitter 0.27.1, pinned
 in the scanner manifest and lockfile.
 
 ## Source forms in the patch

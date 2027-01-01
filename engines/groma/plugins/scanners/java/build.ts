@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { jdkTool, writeNpmNotices } from '../jvm-package.ts'
+import { jdkTool } from '../jvm-package.ts'
 
 const execute = promisify(execFile)
 const pluginRoot = fileURLToPath(new URL('./', import.meta.url))
@@ -66,14 +66,8 @@ export async function buildPackage(destination: string): Promise<void> {
     target: 'bun',
     format: 'esm',
     naming: '[name].js',
-    metafile: true,
   })
   if (!built.success) throw new Error(built.logs.join('\n'))
-  await writeNpmNotices(
-    'The Java scanner module bundles these npm packages. Their license texts follow.\n',
-    Object.keys(built.metafile?.inputs ?? {}),
-    path.join(destination, 'THIRD-PARTY-NOTICES.txt'),
-  )
   await writeFile(
     path.join(destination, 'package.json'),
     `${JSON.stringify(
@@ -92,7 +86,6 @@ export async function buildPackage(destination: string): Promise<void> {
       2,
     )}\n`,
   )
-  await cp(path.join(pluginRoot, '../../../LICENSE'), path.join(destination, 'LICENSE'))
 }
 
 if (import.meta.main) {

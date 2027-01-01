@@ -20,7 +20,7 @@ devkit architecture scanner check
 devkit architecture scan
 ```
 
-The build bundles its pinned parser dependencies and copies their licenses.
+The build bundles its pinned parser dependencies.
 Consumers install the built folder, not the scanner's source directory.
 
 ## Source evidence

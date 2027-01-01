@@ -10,7 +10,7 @@ devkit architecture scan
 ```
 
 Maintainers build with Bun and Rust using `bun run --cwd engines/groma/plugins build rust`.
-The resulting package contains the native worker, bundled adapter and licenses.
+The resulting package contains the native worker and bundled adapter.
 Scanner consumers do not build the worker or install a separate language runtime.
 
 ## Project inputs

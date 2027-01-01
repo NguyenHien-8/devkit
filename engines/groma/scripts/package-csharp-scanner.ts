@@ -52,7 +52,6 @@ export async function buildPackage(destination: string): Promise<void> {
     { cwd: root, timeoutSeconds: 120 },
   )
   await rm(runtimeLock)
-  await cp(path.join(root, 'LICENSE'), path.join(runtime, 'LICENSE'))
   await writeManifest(runtime, {
     name,
     version: value.version,
@@ -61,7 +60,7 @@ export async function buildPackage(destination: string): Promise<void> {
     description: `Self-contained C# scanner runtime for ${platform}`,
     os: [process.platform],
     cpu: [process.arch],
-    files: ['worker', 'LICENSE'],
+    files: ['worker'],
     publishConfig: { access: 'public' },
   })
   const build = await Bun.build({ entrypoints: [path.join(source, 'src/index.ts')], target: 'bun', outdir: dist })
@@ -71,7 +70,6 @@ export async function buildPackage(destination: string): Promise<void> {
   await rm(path.join(destination, 'node_modules'), { recursive: true, force: true })
   await cp(dist, path.join(destination, 'dist'), { recursive: true })
   await cp(runtime, path.join(destination, 'node_modules', name), { recursive: true })
-  await cp(path.join(root, 'LICENSE'), path.join(destination, 'LICENSE'))
   await writeManifest(destination, {
     name: value.name,
     version: value.version,
@@ -82,7 +80,7 @@ export async function buildPackage(destination: string): Promise<void> {
     description: value.description,
     publishConfig: { access: 'public' },
     exports: './dist/index.js',
-    files: ['dist', 'LICENSE', 'README.md'],
+    files: ['dist', 'README.md'],
     os: [process.platform],
     cpu: [process.arch],
     optionalDependencies: { [name]: value.version },

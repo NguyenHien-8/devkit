@@ -3,7 +3,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import packageJson from '../../../../../package.json' with { type: 'json' }
 import { compiledAsset, packageAssetName } from '../../../../infrastructure/compiled-asset.ts'
-import { itemAt } from '../../../../shared/require-value.ts'
 import { escaped } from '../atoms/escape.ts'
 
 interface DependencyManifest {
@@ -30,13 +29,11 @@ function readJson<T>(filename: string): T {
   }
 }
 
-function packageFile(name: string, file: string): string {
-  return compiledAsset(packageAssetName(name), file) ?? path.join(projectRoot, 'node_modules', name, file)
-}
-
-function licenseOf(name: string, manifest: DependencyManifest): string {
-  if (manifest.license !== undefined) return manifest.license
-  return itemAt(readFileSync(packageFile(name, 'LICENSE'), 'utf8').split(/\r?\n/, 1), 0)
+function packageManifest(name: string): string {
+  return (
+    compiledAsset(packageAssetName(name), 'package.json') ??
+    path.join(projectRoot, 'node_modules', name, 'package.json')
+  )
 }
 
 function repositoryUrl(repository: DependencyManifest['repository']): string {
@@ -48,11 +45,11 @@ function creditsFrom(dependencies: Record<string, string>): Credit[] {
   return Object.entries(dependencies)
     .filter(([, version]) => !version.startsWith('workspace:'))
     .map(([name, version]) => {
-      const manifest = readJson<DependencyManifest>(packageFile(name, 'package.json'))
+      const manifest = readJson<DependencyManifest>(packageManifest(name))
       return {
         name,
         version,
-        license: licenseOf(name, manifest),
+        license: manifest.license ?? 'Unspecified',
         url: manifest.homepage ?? repositoryUrl(manifest.repository),
       }
     })

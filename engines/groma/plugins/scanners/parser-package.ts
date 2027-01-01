@@ -9,7 +9,7 @@ export async function buildParserPackage(
   options: {
     target: 'bun' | 'node'
     exports?: boolean
-    assets: Record<string, string>
+    assets?: Record<string, string>
   },
 ): Promise<void> {
   const { dependencies, devDependencies, ...manifest } = JSON.parse(
@@ -29,7 +29,6 @@ export async function buildParserPackage(
   })
   if (!built.success) throw new AggregateError(built.logs, `${id} scanner build failed`)
   const assets = {
-    LICENSE: path.join(root, '../../../LICENSE'),
     ...options.assets,
     'README.md': path.join(docs, 'index.md'),
   }
@@ -63,11 +62,6 @@ export async function buildGrammarPackage(root: string, destination: string, id:
     assets: {
       [`dist/${grammar}.wasm`]: path.join(grammarRoot, `${grammar}.wasm`),
       'dist/web-tree-sitter.wasm': require.resolve('web-tree-sitter/web-tree-sitter.wasm'),
-      'TREE-SITTER-LICENSE': path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE'),
-      [`${id.toUpperCase()}-GRAMMAR-LICENSE`]: path.join(grammarRoot, 'LICENSE'),
-      ...(id === 'elixir'
-        ? { 'ELIXIR-GRAMMAR-NOTICE': path.join(root, 'ELIXIR-GRAMMAR-NOTICE') }
-        : { 'INFLECTION-LICENSE': path.join(path.dirname(require.resolve('inflection/package.json')), 'LICENSE') }),
       'validation.md': path.join(root, '../../../../../docs/architecture/scanners', id, 'validation.md'),
     },
   })

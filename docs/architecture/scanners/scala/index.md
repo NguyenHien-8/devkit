@@ -78,8 +78,8 @@ directory. It does not require an installed sbt. This build-time tooling is not
 part of scanning. The result is `engines/groma/plugins/dist/scala`; use this
 local package when working on the scanner before publication.
 
-DevKit builds the worker and runtime for the selected host. The package contains bundled JavaScript, `dist/worker.jar`, a
-runtime under `dist/<host>/runtime`, and third-party notices. The runtime's
+DevKit builds the worker and runtime for the selected host. The package contains bundled JavaScript, `dist/worker.jar` and a
+runtime under `dist/<host>/runtime`. The runtime's
 licenses remain in its `legal/` directory. There are no install scripts or
 scan-time downloads.
 

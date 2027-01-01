@@ -1,8 +1,6 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { scannerNotice } from '../notice-path.ts'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
 
@@ -23,27 +21,14 @@ export async function buildPackage(output: string): Promise<void> {
     `${JSON.stringify(
       {
         ...manifest,
-        files: ['src', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'README.md'],
+        files: ['src', 'README.md'],
         groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
       },
       null,
       2,
     )}\n`,
   )
-  await cp(path.join(root, '../../../LICENSE'), path.join(output, 'LICENSE'))
   await cp(path.join(root, '../../../../../docs/architecture/scanners/mql5/index.md'), path.join(output, 'README.md'))
-  const require = createRequire(import.meta.url)
-  const runtimeLicense = path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE')
-  await writeFile(
-    path.join(output, 'THIRD-PARTY-NOTICES.txt'),
-    [
-      await readFile(path.join(root, 'assets/PROVENANCE.md'), 'utf8'),
-      await readFile(scannerNotice(root, 'tree-sitter-mql5.LICENSE'), 'utf8'),
-      await readFile(scannerNotice(root, 'tree-sitter-cpp.LICENSE'), 'utf8'),
-      await readFile(scannerNotice(root, 'tree-sitter-c.LICENSE'), 'utf8'),
-      await readFile(runtimeLicense, 'utf8'),
-    ].join('\n\n'),
-  )
 }
 
 if (import.meta.main) {

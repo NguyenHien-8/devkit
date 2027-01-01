@@ -25,7 +25,7 @@
 - Architecture opens the saved map and lets you [preview changes](../architecture/README.md#review-a-scan), group unassigned files and apply updates per project. Live Scan previews edits with optional Auto Apply. The CLI supports `architecture scan --preview`. Use `browser --no-scan` to disable scanner sessions and plugin management and repeat `--theme-file` for session themes.
 - DevKit requires data schema v2.2.0 for projects and workspaces. Older files are no longer upgraded on startup. `doctor --fix` repairs unambiguous task and draft sections. Terminal text fields use the same Unicode editing controls.
 
-- Compare architecture changes with `devkit architecture view --changed`. External projects use their own source history with the shared, branch-independent map. Build any of the [26 scanner packages](../architecture/scanners/index.md) from DevKit and install it on demand. DevKit builds include the engine’s AGPL-3.0 license and third-party notices.
+- Compare architecture changes with `devkit architecture view --changed`. External projects use their own source history with the shared, branch-independent map. Build any of the [26 scanner packages](../architecture/scanners/index.md) from DevKit and install it on demand.
 
 - Manage one or more Git checkouts from a [central workspace](../guides/EXTERNAL-STORAGE.md) with branch-independent records and architecture maps. Use **Projects** in the local browser to initialize a folder, switch workspaces, import verified copies, and reconnect or restore projects by key. Other tabs must reload after a switch to avoid editing the wrong project.
 
@@ -33,7 +33,7 @@
 
 ### Changed
 
-- Centralize third-party notices for scanner packages and static maps. Local compilation can proceed without the notice directory. Distribution builds require the notices.
+- Maintain [third-party notices](../../.github/license/README.md) in the repository. DevKit builds, scanner packages, static exports and release jobs no longer collect or validate separate license files.
 
 - Check authored engine and scanner sources alongside Core and tooling. `bun run test` now follows the full Bun profile. Use `bun run test:focused` for filters and [install the isolated scanner dependencies](../development/DEVELOPMENT.md#local-development) before type checking. [Coverage reports](../development/QUALITY.md) distinguish unmeasured sources and preserve native JUnit and LCOV alongside revision-bound line results.
 

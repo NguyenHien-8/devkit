@@ -18,8 +18,7 @@ devkit architecture scan
 ```
 
 The package bundles [php-parser 3.7.0](https://github.com/glayzzle/php-parser/releases/tag/v3.7.0),
-a JavaScript parser configured for PHP syntax through 8.4. It includes the parser
-license and needs no installation scripts or downloads while scanning. This is
+a JavaScript parser configured for PHP syntax through 8.4. It needs no installation scripts or downloads while scanning. This is
 source syntax analysis, not a PHP runtime compatibility check. Newer syntax
 outside the bundled parser is unsupported; parser errors fail the observation
 rather than publish partial evidence.

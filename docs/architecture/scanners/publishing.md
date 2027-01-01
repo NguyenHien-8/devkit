@@ -2,7 +2,7 @@
 
 [NguyenHien-8/devkit](https://github.com/NguyenHien-8/devkit) maintains the
 scanner sources under `engines/groma/plugins/scanners/`. DevKit packages
-declare `AGPL-3.0` and include the applicable third-party notices.
+declare `AGPL-3.0`. The [notice archive](../../../.github/license/README.md) is maintained separately from package assembly.
 
 Use the [local build guide](../../development/DEVELOPMENT.md#building-scanner-packages)
 to prepare a package for the current host. The [scanner CI job](../../../.github/workflows/ci.yml)

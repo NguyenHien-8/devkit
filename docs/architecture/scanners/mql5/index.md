@@ -122,7 +122,7 @@ bun test test-bun/scanner-mql5.test.ts test-bun/scanner-mql5-preprocessing.test.
 GROMA_TEST_PACKAGES=/path/to/staged-packages bun test test-bun/scanner-fresh-checkout.test.ts -t 'mql5 package'
 ```
 
-The package bundles JavaScript, grammar, WASM runtime and license notices. The
+The package bundles JavaScript, grammar and WASM runtime. The
 same assets run on Groma's Windows, Linux and macOS hosts. Local macOS evidence
 is separate from release platform qualification. See
 [parser provenance](../../../../engines/groma/plugins/scanners/mql5/assets/PROVENANCE.md).

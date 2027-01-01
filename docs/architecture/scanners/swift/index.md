@@ -122,8 +122,7 @@ when invoking `bun run check`. Each test copies it into its own temporary fixtur
 The build records the exact compiler version in the package. macOS parser
 libraries load from beside the worker. Linux packages include the required
 Swift libraries and use relative library search paths. Windows packages contain
-`worker.exe` and its required non-system DLLs. Runtime licenses and notices
-are included beside the package license.
+`worker.exe` and its required non-system DLLs.
 
 The release workflow builds Swift on the same five hosts as the other native
 scanners. Each host runs the Swift evidence, outline, watch and installed-package

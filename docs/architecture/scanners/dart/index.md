@@ -93,8 +93,8 @@ bun engines/groma/plugins/scanners/dart/build.ts /tmp/scanner-packages/dart
 GROMA_TEST_PACKAGES=/tmp/scanner-packages bun test test-bun/scanner-fresh-checkout.test.ts -t 'dart package'
 ```
 
-The build resolves only the worker's committed dependency lock, compiles a native
-executable and carries all dependency license notices. Each target is built on
+The build resolves only the worker's committed dependency lock and compiles a native
+executable. Each target is built on
 its native CI host. The packaged scanner never executes project tooling.
 
 ## Real-project qualification
