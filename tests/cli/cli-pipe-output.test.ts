@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Core } from "../../src/app/index.ts";
@@ -47,7 +47,19 @@ describe("finite CLI output to a delayed pipe reader", () => {
 		await safeCleanup(directory);
 	});
 
-	it.each(cases)("preserves complete $name output", async ({ name, args, lastTaskId }) => {
+	const writers = new Set<Bun.Subprocess>();
+	// Also reap children when Bun interrupts a test before its own cleanup runs.
+	afterEach(async () => {
+		await Promise.all(
+			[...writers].map(async (child) => {
+				if (child.exitCode === null) child.kill("SIGKILL");
+				await child.exited;
+			}),
+		);
+		writers.clear();
+	});
+
+	async function referenceOutput(name: string, args: string[]) {
 		const outputPath = join(directory, `${name}.txt`);
 		const fileWriter = Bun.spawn(["bun", CLI, "task", "list", ...args], {
 			cwd: directory,
@@ -55,45 +67,41 @@ describe("finite CLI output to a delayed pipe reader", () => {
 			stdout: Bun.file(outputPath),
 			stderr: "pipe",
 		});
-		try {
-			const [fileExit, fileError] = await withTimeout(
-				Promise.all([fileWriter.exited, new Response(fileWriter.stderr).text()]),
-				"finite CLI output to a file",
-				3_000,
-			);
-			expect(fileExit).toBe(0);
-			expect(fileError).toBe("");
-		} finally {
-			if (fileWriter.exitCode === null) fileWriter.kill("SIGKILL");
-			await fileWriter.exited;
-		}
-		const expected = await readFile(outputPath);
-		expect(expected.toString()).toContain(lastTaskId);
-		if (args.includes("--max-count")) expect(expected.toString()).toContain("Showing 1-20 of 24 items.");
+		writers.add(fileWriter);
+		const [fileExit, fileError] = await withTimeout(
+			Promise.all([fileWriter.exited, new Response(fileWriter.stderr).text()]),
+			"finite CLI output to a file",
+			3_000,
+		);
+		expect(fileExit).toBe(0);
+		expect(fileError).toBe("");
+		return readFile(outputPath);
+	}
 
+	it.each(cases)("preserves complete $name output", async ({ name, args, lastTaskId }) => {
 		const child = Bun.spawn(["bun", CLI, "task", "list", ...args], {
 			cwd: directory,
 			stdin: "ignore",
 			stdout: "pipe",
 			stderr: "pipe",
 		});
+		writers.add(child);
 		const error = new Response(child.stderr).text();
-		try {
-			await Bun.sleep(6_000);
-			const [output, exitCode] = await withTimeout(
-				Promise.all([new Response(child.stdout).arrayBuffer(), child.exited]),
-				"finite CLI output and resource cleanup",
-				3_000,
-			);
-			expect(exitCode).toBe(0);
-			expect(await error).toBe("");
-			const actual = Buffer.from(output);
-			expect(actual.byteLength).toBe(expected.byteLength);
-			expect(actual.equals(expected)).toBe(true);
-		} finally {
-			if (child.exitCode === null) child.kill("SIGKILL");
-			await child.exited;
-		}
+		// Produce the independent file reference while the pipe stays unread.
+		// Serial deadlines would cost up to 3 + 6 + 3 seconds in a 10-second test.
+		const [expected] = await Promise.all([referenceOutput(name, args), Bun.sleep(6_000)]);
+		expect(expected.toString()).toContain(lastTaskId);
+		if (args.includes("--max-count")) expect(expected.toString()).toContain("Showing 1-20 of 24 items.");
+		const [output, exitCode, stderr] = await withTimeout(
+			Promise.all([new Response(child.stdout).arrayBuffer(), child.exited, error]),
+			"finite CLI output and resource cleanup",
+			3_000,
+		);
+		expect(exitCode).toBe(0);
+		expect(stderr).toBe("");
+		const actual = Buffer.from(output);
+		expect(actual.byteLength).toBe(expected.byteLength);
+		expect(actual.equals(expected)).toBe(true);
 	});
 });
 

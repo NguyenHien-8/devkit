@@ -16,6 +16,24 @@ let mainCore: Core | undefined;
 let featureCore: Core | undefined;
 let worktreeAdded = false;
 
+// The first branch check reconciles missed file events on every platform.
+// Finish and verify that read before measuring steady-state refreshes.
+async function settledWatcherStore(core: Core) {
+	const store = await core.getContentStore();
+	const tasks = spyOn(store, "refreshTasks");
+	const records = spyOn(store, "refreshContentRecords");
+	try {
+		await waitUntil(() => records.mock.calls.length > 0, "initial watcher reconciliation", 4000);
+		await records.mock.results[0]?.value;
+		expect(tasks).toHaveBeenCalledTimes(1);
+		expect(records).toHaveBeenCalledTimes(1);
+	} finally {
+		tasks.mockRestore();
+		records.mockRestore();
+	}
+	return store;
+}
+
 describe("worktree task refresh", () => {
 	beforeEach(async () => {
 		TEST_DIR = createUniqueTestDir("test-worktree-refresh");
@@ -1003,8 +1021,8 @@ describe("worktree task refresh", () => {
 			remoteOperations: false,
 		});
 
+		const store = await settledWatcherStore(mainCore);
 		expect(await mainCore.queryTasks({ includeCrossBranch: true })).toEqual([]);
-		const store = await mainCore.getContentStore();
 		const fullRefreshSpy = spyOn(store, "refreshTasks");
 		let localTasks: Task[] = [
 			{
@@ -1054,8 +1072,8 @@ describe("worktree task refresh", () => {
 			remoteOperations: false,
 		});
 
+		const store = await settledWatcherStore(mainCore);
 		await mainCore.queryTasks({ includeCrossBranch: true });
-		const store = await mainCore.getContentStore();
 		const refreshSpy = spyOn(store, "refreshTasks");
 		const taskEvents: string[] = [];
 		const unsubscribe = store.subscribe((event) => {
@@ -1084,8 +1102,8 @@ describe("worktree task refresh", () => {
 		await $`git add devkit/config.yml`.cwd(TEST_DIR).quiet();
 		await $`git commit -m "Configure branch loading"`.cwd(TEST_DIR).quiet();
 
+		const store = await settledWatcherStore(mainCore);
 		expect(await mainCore.queryTasks({ includeCrossBranch: true })).toEqual([]);
-		const store = await mainCore.getContentStore();
 		const refreshSpy = spyOn(store, "refreshTasks");
 
 		await Bun.write(`${TEST_DIR}/README.md`, "Unrelated current-branch change\n");
@@ -1109,9 +1127,10 @@ describe("worktree task refresh", () => {
 			remoteOperations: true,
 		});
 
+		const store = await settledWatcherStore(mainCore);
 		await mainCore.queryTasks({ includeCrossBranch: true });
 		const fetchSpy = spyOn(mainCore.git, "fetch");
-		const refreshSpy = spyOn(await mainCore.getContentStore(), "refreshTasks");
+		const refreshSpy = spyOn(store, "refreshTasks");
 		(mainCore as unknown as { lastRemoteRefRefreshAt: number }).lastRemoteRefRefreshAt = 0;
 
 		await mainCore.queryTasks({ includeCrossBranch: true });

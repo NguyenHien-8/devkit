@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, setSystemTime, spyOn } from "bun:test";
-import { mkdir, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, setSystemTime, spyOn } from "bun:test";
+import { cp, mkdir, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { basename, dirname, join, relative } from "node:path";
 import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
 import { MOVE_LOCK_STALE_MS } from "../../src/infrastructure/storage/stable-read.ts";
@@ -42,8 +42,12 @@ async function setFilesystemOnly() {
 
 describe("reading records while other programs change them", () => {
 	// TASK-1 is on the board and TASK-2 is in the archive. On the branch "other" both have the label "other".
-	beforeEach(async () => {
-		TEST_DIR = createUniqueTestDir("test-stable-read");
+	// Build the real two-branch history once. Each case needs private refs, index,
+	// working files and locks, including the tests that intentionally break Git.
+	const seed = createUniqueTestDir("stable-read-seed");
+	let boardPath: string;
+	beforeAll(async () => {
+		TEST_DIR = seed;
 		await mkdir(TEST_DIR, { recursive: true });
 		await $`git init -b main`.cwd(TEST_DIR).quiet();
 		core = new Core(TEST_DIR);
@@ -53,10 +57,21 @@ describe("reading records while other programs change them", () => {
 		await core.archiveTask("2", false);
 		const { activeTasks, archivedTasks } = await core.fs.readWorkingCopyTaskLists();
 		const files = [...activeTasks, ...archivedTasks].map((task) => task.filePath ?? "");
-		boardFile = files[0] ?? "";
+		if (!files[0]) throw new Error("Missing board file");
+		boardPath = relative(seed, files[0]);
 		await $`git add devkit && git commit -m "Two tasks" && git switch -c other`.cwd(TEST_DIR).quiet();
 		for (const file of files) await save(file, addLabel("other"));
 		await $`git commit -am "Label both tasks" && git switch main`.cwd(TEST_DIR).quiet();
+		core.disposeContentStore();
+		core.disposeSearchService();
+	});
+	afterAll(() => safeCleanup(seed));
+
+	beforeEach(async () => {
+		TEST_DIR = createUniqueTestDir("test-stable-read");
+		await cp(seed, TEST_DIR, { recursive: true, force: false, errorOnExist: true });
+		core = new Core(TEST_DIR);
+		boardFile = join(TEST_DIR, boardPath);
 	});
 
 	afterEach(async () => {
