@@ -6,7 +6,9 @@ Start with the accepted outcome, the Task's Definition of Done and the actual di
 (including staged and new files). Trace affected callers, shared dependencies, public
 contracts and failure modes. Select the smallest checks covering each risk. The highest
 affected boundary sets the level, regardless of file count or Task size. Combine relevant
-checks across levels once. Escalate if a dependency or uncertainty leaves a risk uncovered.
+checks across levels once. Expand for shared impact, unresolved risk, mandatory gates
+or explicit acceptance requirements. Distinguish a pre-existing failure with comparable
+baseline evidence. Its presence cannot waive a required gate.
 
 | Level | Impact | Local evidence |
 | --- | --- | --- |
@@ -46,8 +48,10 @@ Keep the original report intact. Its flags alone cannot establish current validi
   The original report still describes only the tree it checked. For managed nonportable
   checks, keep a [live continuity session](../../guides/TASK-CONTINUITY.md#keep-a-verification-session-open) through review and closure.
 - **Different task, new session or handoff.** Also require `evidence.reusable: true`
-  and independently match the full revision, input fingerprint, dependencies and environment. Never promote
-  a same-session decision to portable evidence.
+  and independently match the full revision, input fingerprint, dependencies, environment
+  and applicable artifacts. Never promote a same-session decision to portable evidence.
+  Interpret [checkpoint evidence](../../guides/TASK-CONTINUITY.md#interpret-evidence)
+  before following a saved action. A matching artifact digest alone cannot qualify a build.
 
 If any required comparison is missing, changed or uncertain, rerun the affected checks
 and consumers. Preserve independent results. Always honor fresh-run requirements.
@@ -70,7 +74,7 @@ When assessing a single function, check whether [cccc](https://github.com/moznio
 is on PATH before using `cccc --pretty <source-file>`. Cognitive complexity can guide inspection,
 never exclude coverage. If unavailable, trace branches and error cases manually.
 
-Test domain rules, public contracts, and observable behavior. Before adding or extending a test, inspect existing coverage
+Test domain rules, public contracts and observable behavior. Before adding or extending a test, inspect existing coverage
 and identify the supported rule, the concrete wrong result it would catch, and the smallest missing check. Prefer
 extending relevant coverage over duplicating it across layers. Zero new tests is valid when existing checks prove the
 requested result.
@@ -80,8 +84,8 @@ that merely repeat fixture data, private implementation details, or decorative w
 a documented command or protocol requires them. For a bug fix, show the regression test failing before the fix and passing
 after it when practical.
 
-Never weaken assertions, narrow scenarios, raise timeouts or add retries to get a pass.
-For suite-only failures investigate isolation and shared state. Follow [failure recovery](scope.md#failure-recovery) before rerunning.
+Preserve assertions, coverage and discovery. For suite-only failures investigate isolation
+and shared state. Follow [failure recovery](scope.md#failure-recovery) before rerunning.
 
 ## Review
 
@@ -97,47 +101,72 @@ to permission or integrity boundaries.
 Choose the perspective that addresses the risk. For a cold simplicity review supply the scope,
 repository and diff without conversation history. Request another review only for a distinct
 unresolved risk or an explicit requirement. Check authority and availability before delegating.
-If a required review or tool is unavailable, record BLOCKED, label any alternative evidence
-separately and escalate before delivery. A substitute cannot satisfy a required gate.
+External agent plugins are optional unless expressly required. Use native procedures
+for the same purpose when possible. If a required review or tool is unavailable, record
+BLOCKED, label alternative evidence separately and escalate before delivery.
+A substitute cannot satisfy a required gate.
 
 Block on unmet criteria, binding rules, documented contracts or demonstrated failures.
 Separate optional improvements from blockers.
 
 ## Dogfooding and continuous improvement
 
-Use [DevKit Tasks](../../../CONTRIBUTING.md#development-workflow) as the development record.
-Prefer the product when it answers a real question. Use the Architecture Map to trace
-ownership, [Code Quality](../standards.md#code-quality) for supported checks and
-[Task Continuity](scope.md#task-continuity) for work at risk of interruption.
-Skip irrelevant tools. Keep independent gates and [reuse limits](#builds-and-reuse) intact.
+Use [Tasks](../../../CONTRIBUTING.md#working-with-tasks) as the development record.
+Choose the native capability that answers the question. Trace ownership with the
+Architecture Map, verify supported behavior with [Code Quality](../standards.md#code-quality),
+recover via [Task Continuity](scope.md#task-continuity), and use CLI or authorized
+[MCP](../standards.md#scope-and-transport) paths when they exercise the real workflow.
+Keep independent gates and [reuse requirements](#builds-and-reuse) intact.
 
-At completion, assess observed defects, friction, repeated failures, redundant runs,
-missing capabilities and unnecessary context. With no actionable finding,
-check the item and finish normally. No extra note, report, Task, change or check is needed.
+At acceptance, assess defects, friction, repeated failures, redundant execution,
+missing capabilities and unnecessary context. With no actionable finding, check
+the item and move on. No extra report, change, Task or check is needed.
 
-For an actionable finding, add only new evidence or conclusions to the current Task Notes.
-Classify it as **DevKit Development** (our workflow), **DevKit Product** (behavior in
-managed projects) or **Both**. Give the observation or evidence reference, impact,
-confirmed root cause and recommended action. If the cause is unknown, say so and name
-the next discriminating check. Redact private inputs.
+For each actionable finding, add only new evidence or conclusions to Task Notes.
+Use the [development contexts](../../../MANIFESTO.md#developing-devkit) to classify by
+the owner of the correction. Choose **DevKit Development** for internal practice or
+**DevKit Product** for behavior in managed projects. If effects span contexts, describe
+the other impact in the same finding. Preserve historical labels and evidence.
 
-- Fix verified in-scope defects as soon as they are confirmed. Record the result and verify
-  the affected behavior. Defer out-of-scope improvements in the same notes for maintainer
-  consideration. A blocker still stops delivery. A suggestion grants no authority to
-  expand scope or create follow-up Tasks.
-- When a symptom recurs, search prior Tasks by its distinctive failure or friction.
-  Compare triggers and affected boundaries before linking matching Task IDs. Reuse
-  decisions and still-valid evidence. Prefer a correction at the shared cause over
-  another workaround. Apply the same scope boundary and [recovery rule](scope.md#failure-recovery).
+Include the observation, impact, confirmed cause and recommended action. For unknown
+or recurring causes use [failure recovery](scope.md#failure-recovery). Correct authorized
+in-scope defects at their shared cause and verify the regression. Update guidance only
+for reusable lessons within scope. Defer unrelated improvements in the same notes.
+A finding grants no authority to create follow-up Tasks or expand the change.
+
+For later evaluation, use available Task history, verification and delivery records
+to compare first-pass CI success, reopened Tasks, recurring or escaped defects,
+redundant checks, context consumption and completion time. Compare equivalent scopes
+and mark missing observations unknown. No telemetry, new reporting step or quotas.
 
 ## Completion
 
-Record commands or reused evidence with origin, revision, scope, platform, observations
-and limitations on the Task. Report PASS or FAIL for executed checks, NOT_RUN for omitted
-checks and BLOCKED for missing prerequisites. Never count invalidated evidence as a pass
-or rewrite historical evidence.
+Check the final change against the Task's own criteria and Definition of Done.
+[Project defaults](../../../devkit/config.yml) apply to new Tasks. Preserve earlier checklists.
 
-Once acceptance criteria, Definition of Done, required checks and reviews are satisfied
-and no blocking finding remains, finish the Task. Stop further checks and speculative
-improvements. Proceed with [authorized delivery](../../../CONTRIBUTING.md#git-workflow).
-If blocked, follow [failure recovery](scope.md#failure-recovery).
+- **Completeness** — Account for every applicable requirement, consumer and mandatory gate.
+- **Correctness** — Connect each criterion to observable results, including relevant rejection and recovery behavior.
+- **Coherence** — Check ownership, supported contracts, preserved behavior, conventions and documentation against the scoped diff.
+
+Record commands or reused evidence with origin, revision, scope, platform, outcomes,
+limitations and required review results on the Task. Use PASS or FAIL for executed
+checks, NOT_RUN for omitted checks and BLOCKED for missing prerequisites. Never
+rewrite historical results or count invalidated evidence as a pass.
+
+Use the following descriptions in existing evidence records only. They are independent
+claims about a particular revision and scope. They do not change Task statuses.
+
+| Claim | Required observation |
+| --- | --- |
+| Implemented | The scoped change exists in the inspected diff. |
+| Locally Verified | Applicable local checks passed on the identified inputs. |
+| Integration Verified | The named components or surfaces were exercised together successfully. |
+| CI Verified | The required CI results for that revision were observed passing. |
+| Release Qualified | Required target, packaging, signing and release gates were verified for the release candidate. |
+
+A local pass says nothing about unobserved CI or release results. Qualification
+does not authorize publication. Keep unmet criteria open. Record blockers and
+follow the [stop conditions](scope.md#when-to-stop). Once all mandatory criteria,
+reviews and Definition of Done items are satisfied and no blocking finding remains,
+write the final summary, mark the Task Done and [seal active work](scope.md#task-continuity).
+Report any blocked closure. Do not use a forced transition to substitute for proof.

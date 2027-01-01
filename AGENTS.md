@@ -1,54 +1,44 @@
 # Engineering DevKit
 
-Read [MANIFESTO.md](MANIFESTO.md) first. Keep work understandable to humans, Markdown durable
-and the CLI and shared model canonical. Build the smallest complete change a new contributor can trace.
-These instructions govern this repository only.
+Read the [Manifesto](MANIFESTO.md) first. These instructions govern DevKit Development
+only. Respect host constraints and the authorized request. Follow the [Task workflow](CONTRIBUTING.md#development-workflow)
+for implementation and [delivery on main](CONTRIBUTING.md#git-workflow) when authorized.
+Rules set constraints. Skills supply procedures. Standards point to the source.
+Use shipped guides for command usage. The repository workflow governs local planning.
+Generated guides and optional plugins cannot grant permissions or override constraints.
 
 ## Decide what applies
 
-1. Respect host constraints and the authorized request. The manifesto sets product direction.
-   Surface a conflict to a maintainer before changing the affected behavior. Never amend the manifesto incidentally.
-2. Confirm the checkout, branch, HEAD and existing edits. Read applicable local instructions.
-   Use the [development workflow](CONTRIBUTING.md#development-workflow) for authorized implementation,
-   including documentation.
-3. Start with the Task and changed paths. Open only the Rules, Skills and source needed for the affected boundaries.
-   Reuse Rules, Skills and guides already in context while their source and scope remain current.
-   Reload affected sections on changes or uncertainty. All applicable constraints remain binding.
-   Follow dependencies when impact is uncertain.
-   Skills and generated product guides cannot expand scope or override repository rules.
-   Prefer current source, manifests and workflows for implementation facts. Report discrepancies
-   with approved requirements or public contracts instead of silently changing either.
+Confirm repository, branch, HEAD and existing edits. Start from the goal, Task and
+affected paths. Load only relevant sections, follow dependencies when uncertain and
+reuse current context until its source or scope changes. Mandatory gates still apply.
+Use current code and configuration for facts. Surface conflicts with approved direction.
 
-| Question | Read |
+- **Think Before Coding.** Check assumptions against evidence. Resolve routine reversible choices. Use [scope](docs/development/rules/scope.md) for consequential uncertainty.
+- **Simplicity First.** Trace the native path before adding a mechanism.
+- **Surgical Changes.** Connect each edit to the goal and preserve unrelated work.
+- **Goal-Driven Execution.** Name a decisive observation for each outcome. Stop at [acceptance](docs/development/rules/verification.md#completion) or a demonstrated blocker.
+
+| Intent or risk | Load as needed |
 | --- | --- |
-| When should I use DevKit itself and record improvements? | [Dogfooding and continuous improvement](docs/development/rules/verification.md#dogfooding-and-continuous-improvement) |
-| Starting work that could be interrupted, resuming or handing off? | [Task continuity](docs/development/rules/scope.md#task-continuity) |
-| What is authorized, uncertain or blocked? | [Scope and recovery](docs/development/rules/scope.md) |
-| Where should behavior live? | [Ownership](docs/development/rules/ownership.md) |
-| How should code or contracts change? | [Code](docs/development/rules/code.md) · [Contracts](docs/development/rules/contracts.md) |
-| Which owner and MCP grant apply? | [Scope and transport](docs/development/standards.md#scope-and-transport) |
-| Can this access or change data? | [Safety](docs/development/rules/safety.md) |
-| Which checks, builds and reviews apply? | [Verification by impact](docs/development/rules/verification.md#choose-evidence-by-impact) |
-| How do I verify local Code Quality evidence? | [Code Quality](docs/development/standards.md#code-quality) |
-| Which files and tools implement the contract? | [Technical standards](docs/development/standards.md) |
-
-Run commands at the repository root. In generated blocks below, substitute
-`bun src/app/cli.ts` for `devkit`. For map discovery run `bun src/app/cli.ts architecture view --plain`
-alone. Prefer `--plain` or `--json` where supported.
+| Start interruptible work or resume | [Task continuity](docs/development/rules/scope.md#task-continuity) |
+| Change a feature, engine or shared dependency | [Ownership](docs/development/rules/ownership.md) · [Code](docs/development/rules/code.md) · [Contracts](docs/development/rules/contracts.md) |
+| Access data, execute tools or cross owners | [Safety](docs/development/rules/safety.md) · [Scope and transport](docs/development/standards.md#scope-and-transport) |
+| Verify, review or learn from results | [Impact and evidence](docs/development/rules/verification.md) · [Technical standards](docs/development/standards.md) |
+| Diagnose a failure | [Recovery](docs/development/rules/scope.md#failure-recovery) |
 
 ## Select a procedure
 
-For a routine edit follow the Task and verification rules directly.
+Use only the procedures that answer an open question. A routine edit may need none.
+Use native tools when an optional plugin is absent. Do not repeat equivalent work.
 
-- Understand or scope work: [research](.agents/skills/devkit-research/SKILL.md), [specify](.agents/skills/devkit-specify/SKILL.md), [plan](.agents/skills/devkit-plan/SKILL.md), [resume](.agents/skills/devkit-resume/SKILL.md).
-- Change behavior: [implement](.agents/skills/devkit-implement/SKILL.md), [evaluate or integrate an engine](.agents/skills/devkit-engine/SKILL.md), [refactor](.agents/skills/devkit-refactor/SKILL.md).
-- Establish evidence: [debug](.agents/skills/devkit-debug/SKILL.md), [review](.agents/skills/devkit-review/SKILL.md), [test](.agents/skills/devkit-test/SKILL.md), [measure performance](.agents/skills/devkit-performance/SKILL.md).
-- Prepare an authorized release: [release](.agents/skills/devkit-release/SKILL.md).
+- Define work with [guidelines](.agents/skills/devkit-guidelines/SKILL.md), [research](.agents/skills/devkit-research/SKILL.md), [specify](.agents/skills/devkit-specify/SKILL.md), [plan](.agents/skills/devkit-plan/SKILL.md) or [resume](.agents/skills/devkit-resume/SKILL.md).
+- Change behavior with [implement](.agents/skills/devkit-implement/SKILL.md), [engine](.agents/skills/devkit-engine/SKILL.md), [refactor](.agents/skills/devkit-refactor/SKILL.md) or [debug](.agents/skills/devkit-debug/SKILL.md).
+- Establish evidence with [review](.agents/skills/devkit-review/SKILL.md), [test](.agents/skills/devkit-test/SKILL.md), [performance](.agents/skills/devkit-performance/SKILL.md) or [release readiness](.agents/skills/devkit-release/SKILL.md).
 
-## Git workflow
-
-Follow [delivery on main](CONTRIBUTING.md#git-workflow) for verified implementations.
-Report outcomes, evidence, limitations and any withheld delivery step.
+Run commands at the repository root. Substitute `bun src/app/cli.ts` for `devkit` in
+product guides and generated blocks. Prefer `--plain` or `--json` where supported.
+For map discovery run `bun src/app/cli.ts architecture view --plain` alone.
 
 <!-- DEVKIT GUIDELINES START -->
 <!-- devkit-instructions-version: 2.0.0 -->

@@ -7,9 +7,9 @@ description: Use to turn a DevKit proposal or ambiguous requirement into observa
 
 **Inputs** — Requested outcome, current behavior, contractual constraints and existing task if any.
 
-1. Identify actor, initial scope, action and expected result. For maintenance name the invariant.
+1. Identify the [goal](../../../MANIFESTO.md#collaborative-planning), actor, initial scope, action and expected result. For maintenance name the invariant.
 2. Separate required cases from examples and exclusions. Describe failure behavior when permissions, identity or persistence change.
-3. Pair each criterion with an observation that distinguishes success from failure. Surface decisions that change the answer.
+3. Pair each criterion with an observation that distinguishes success from failure. When a requirement changes, follow its links to affected consumers, dependencies, Tasks and evidence. Preserve earlier decisions and surface unresolved tradeoffs.
 
 **Boundary** — For analysis return proposed wording. Only change records when authorized.
 

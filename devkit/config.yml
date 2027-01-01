@@ -2,7 +2,7 @@ project_name: "DevKit"
 default_status: "To Do"
 statuses: ["To Do", "In Progress", "Done"]
 labels: []
-definition_of_done: ["Verify acceptance criteria and applicable gates under docs/development/rules/verification.md", "Record evidence, limitations and required review outcomes on the Task and reconcile any active checkpoint", "Assess the changelog and inspect the scoped diff", "Assess dogfooding findings under docs/development/rules/verification.md#dogfooding-and-continuous-improvement"]
+definition_of_done: ["Confirm the Task goal, acceptance criteria and applicable quality gates", "Record evidence, limitations and required reviews and reconcile any active checkpoint", "Inspect the scoped diff, preserved behavior, documentation and changelog impact", "Assess actionable dogfooding findings and confirm all mandatory completion criteria in docs/development/rules/verification.md"]
 date_format: yyyy-mm-dd hh:mm
 max_column_width: 20
 default_editor: 'rider'

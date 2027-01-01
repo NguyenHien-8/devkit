@@ -7,12 +7,10 @@ description: Use to explain a DevKit failure, intermittent regression or incorre
 
 **Inputs** — Expected result, failing command or action, environment and earliest diagnostic.
 
-1. Consult Task Notes and the [recovery rule](../../../docs/development/rules/scope.md#failure-recovery). For recurring symptoms, [compare prior findings](../../../docs/development/rules/verification.md#dogfooding-and-continuous-improvement) before selecting a probe. Reduce to an isolated case. Compare inputs, versions, timing and shared state with a passing case.
-2. Trace to the first divergent boundary. Predict the observation that would falsify the leading explanation and collect it.
-3. If a fix is authorized, change the causal condition and replay the original case and its nearest control.
+1. Use the [failure classification](../../../docs/development/rules/scope.md#failure-recovery) and prior Task evidence to select a control. Isolate the smallest case that still exposes the failure.
+2. Compare inputs, versions, timing, setup and teardown. Trace the first divergence across related paths. Predict what would disprove the leading explanation and collect that observation.
+3. For an authorized fix, correct the cause and replay the original case and its nearest control. Assess recurrence at the shared boundary.
 
 **Boundary** — Do not mask symptoms or repeat an exhausted hypothesis.
 
 **Verify and return** — Return reproduction, evidence for or against the cause, change if any and regression result. Label unresolved hypotheses.
-
-[Relevant guidance](../../../docs/development/rules/scope.md)

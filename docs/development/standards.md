@@ -4,6 +4,11 @@ Use the section for the boundary being changed. [Development](DEVELOPMENT.md) ow
 platform commands and publishing procedures. See [verification](rules/verification.md) for check selection
 and [builds and reuse](rules/verification.md#builds-and-reuse) for existing evidence.
 
+For a change, choose references by the affected consumer. Check pinned versions against
+the tools actually used. Distinguish installed dependencies and generated outputs
+from declarations in manifests. Use [Task lookup](../../CONTRIBUTING.md#working-with-tasks)
+for records and the [planning model](../../MANIFESTO.md#collaborative-planning) for intent.
+
 ## Source and tooling
 
 | Concern | Standard and reference |
@@ -53,6 +58,17 @@ exit $code
 ```
 
 Do not paste raw streams, JUnit or LCOV into Task Notes.
+
+## Continuity evidence
+
+The [CLI](../../src/features/continuity/cli/continuity.ts) exposes the [checkpoint workflow](../guides/TASK-CONTINUITY.md).
+[Context](../../src/features/continuity/services/context.ts) resolves the selected owner and Task.
+[Storage](../../src/features/continuity/services/store.ts) publishes immutable snapshots.
+[Execution](../../src/features/continuity/services/continuity.ts) brackets managed checks.
+[Evidence](../../src/features/continuity/services/evidence.ts) assesses the original inputs,
+profile selection and artifact digest. Use the [reuse rule](rules/verification.md#builds-and-reuse)
+for eligibility. See [CLI regressions](../../tests/cli/cli-continuity.test.ts) for interruption
+and handoff examples.
 
 ## Scope and transport
 

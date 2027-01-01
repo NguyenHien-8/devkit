@@ -1,18 +1,25 @@
 # Scope and recovery
 
-Use the [development workflow](../../../CONTRIBUTING.md#development-workflow) for authority and task state.
-Distinguish requested outcomes from examples, reports, old plans and proposed future work.
-Identify the actor, entry point and observable result. For maintenance name the invariant to preserve.
-A specification defines outcomes and exclusions. A plan orders implementation and evidence.
-Keep both on the Task when needed. Do not require separate artifacts for a small change.
+## Goal and authority
 
-- Trace every change to a criterion, supported contract, named invariant or reproduced defect.
-  Keep unrelated cleanup, fallback behavior and speculative support out of the diff.
-- Record assumptions separately from facts. When evidence contradicts the proposed approach,
-  explain the consequence and present a supported alternative. If you misread scope, stop that
-  part, identify your edits and correct only your own changes once intent is clear.
-- Approval to edit does not authorize publishing discussions, releasing packages or destructive
-  recovery. When authorized to speak for someone, identify the agent where needed and use neutral language.
+Use the [development workflow](../../../CONTRIBUTING.md#development-workflow).
+An explicit implementation request authorizes the stated scope. Distinguish it
+from examples, old plans, reports and future direction. Name the actor, entry
+point, intended result, exclusions and behavior that must survive the change.
+
+- Resolve routine reversible choices from current evidence. Surface material assumptions
+  and tradeoffs. Pause only the affected action for consequential ambiguity, conflicting
+  authority, a material scope change or a required review. Escalate the unresolved
+  decision to the responsible human with the evidence and consequences. Honor prior approvals.
+- Trace each change to a criterion, contract, invariant or verified defect. Preserve
+  unrelated work. If the proposed approach conflicts with evidence, explain the effect
+  and choose a supported alternative within scope. Correct only your own mistaken edits.
+- When requirements change, compare the new decision with the linked specification
+  and work already performed. Reassess affected Tasks, dependencies and evidence.
+  Preserve valid results and user decisions. Record supersession and remaining work.
+- Editing authority does not grant permission to publish discussions, release packages
+  or perform destructive recovery. When speaking for someone with authorization,
+  identify the agent where needed and use neutral language.
 
 ## Task continuity
 
@@ -26,24 +33,51 @@ before handoff. Keep scope, progress and evidence on the Task. A single routine 
 needs no separate checkpoint unless a handoff becomes necessary.
 
 On return, bootstrap or resume read-only first. Check the current Task, authorization,
-owner, drift and partial effects before acting. After an owner move or [storage upgrade](../../guides/EXTERNAL-STORAGE.md#upgrade-a-flat-workspace), reopen the selected owner and reconcile stale evidence before continuing. Use managed checks when applicable.
+owner, drift and partial effects before acting. After an owner move or
+[storage upgrade](../../guides/EXTERNAL-STORAGE.md#upgrade-a-flat-workspace), reopen
+the selected owner and reconcile stale evidence before continuing. Use
+[managed verification](../../guides/TASK-CONTINUITY.md#manage-verification) for
+supported authorized checks. Record manual results separately.
+
 Apply [evidence reuse](verification.md#builds-and-reuse) to every result. A summary,
-review or binding never grants permission or promotes an unverified check. At completion
-reconcile the final Task, review acceptance and close any active checkpoint. If closure
-is blocked, record the unresolved action and retain the last valid snapshot.
+review or binding never grants permission or promotes an unverified check. Before
+marking work Done, reconcile pending steps and evidence. After the Task reaches
+its terminal status, save its final revision, review and close the checkpoint.
+If closure is blocked, record the unresolved action and retain the last valid snapshot.
 
 ## Failure recovery
 
-Preserve the last good state. Check partial effects before retrying a write. Never discard another
-writer's changes. On active tasks use [Task Notes](../../../CONTRIBUTING.md#development-workflow)
-for recurring failures or handoff. [Check for earlier findings](verification.md#dogfooding-and-continuous-improvement)
-when a symptom recurs. Append the command and failure signature, relevant revision and
-environment, attempted fixes and results, remaining hypotheses and next discriminating check.
-Redact secrets. For read-only investigation report this evidence without mutating records.
+Classify the observation before modifying code. Treat the classification as provisional
+until a discriminating check supports it.
 
-Before repeating a check, suite or build, identify the earliest failing boundary and compare
-prior attempts. State what changed or which observation would disprove the hypothesis.
-If the signature repeats without new evidence, stop the retry and isolate a
-smaller boundary or compare a known good control. When no discriminating check remains, report the
-blocker, evidence and exact missing input. Escalate consequential decisions to a maintainer.
-Continue independent authorized work.
+| Classification | First distinction |
+| --- | --- |
+| Product Defect | Reproduce the contract violation with valid inputs at the owning boundary. |
+| Regression | Compare a known working revision or result with equivalent inputs and locate the first difference. |
+| Test or Fixture Defect | Compare expected behavior, setup, isolation and teardown with a passing control. |
+| Environment or Toolchain Issue | Compare platform, permissions, installed tools and configuration before changing product code. |
+| Intermittent Failure | Capture ordering, contention and resource lifetime across passing and failing observations. |
+| Evidence Gap | Identify the missing observation or invalid input and obtain only the necessary evidence. |
+| Optional Improvement | No criterion or contract fails. Defer under [Dogfooding](verification.md#dogfooding-and-continuous-improvement). |
+
+Start at the earliest divergence. Compare callers and sibling implementations before
+selecting a correction. For repeated scanner cleanup failures, compare worker shutdown,
+file handles and fixture disposal across scanners before changing an individual test.
+
+For recurring failures, search prior Tasks by signature. In the current Task Notes link relevant
+findings and add only new evidence, attempted corrections, rejected hypotheses and the
+next check that could distinguish remaining causes. Include relevant environment,
+command and revision. Redact secrets. Report read-only findings without editing records.
+
+Preserve the last good state. Inspect partial effects before retrying a write.
+Repeat a failed procedure only after relevant inputs change or when a new observation
+can separate explanations. Stop a repeated failure with no new evidence. Isolate a
+smaller case or use a known good control. Never suppress diagnostics, weaken assertions,
+increase timeouts or add retries to obtain a pass.
+
+## When to stop
+
+When no evidence-based action remains, report the specific blocker, evidence and
+missing input. Continue independent authorized work. Once [acceptance](verification.md#completion)
+is satisfied, stop investigation and speculative changes. Proceed only with the
+remaining authorized delivery and reporting.

@@ -7,8 +7,8 @@
 </p>
 
 <p align="center">
-  <strong>Markdown-native Task Manager &amp; Kanban board for any Git repository.</strong><br>
-  AI agents write the code. You review the tasks: before, during, and after.
+  <strong>A local-first engineering platform for software projects.</strong><br>
+  Plan work, verify changes and pick up where you left off, with or without AI.
 </p>
 
 <p align="center">
@@ -23,22 +23,20 @@
   <a href="https://nguyenhien-8.github.io/devkit/devkit/"><img src=".github/assets/explore-live-devkit.svg" alt="Explore the live board" width="244" height="48"></a>
 </p>
 
-DevKit turns any repo or multi-repo workspace into a **self-contained project board** backed by plain Markdown files in Git. Every task, plan, decision, and doc lives next to your code and stays easy to read for you, your team, and any coding agent.
+DevKit connects people, coding agents and development tools around the goals of a project. Keep Tasks, decisions and documents in readable Markdown beside your code or in [External Storage](docs/guides/EXTERNAL-STORAGE.md). Work on one repository or across several.
 
 > [!NOTE]
-> DevKit is free, AGPL-3.0-licensed, and runs 100% locally with no server, account, or telemetry. Remote Git sync is optional, and **you can use DevKit completely without AI**.
+> DevKit is free and AGPL-3.0-licensed. Core workflows run locally without an account, hosted service or telemetry. AI and remote Git sync are optional.
 
 ## Why DevKit in the AI era
 
-AI agents can write more code in an hour than you can carefully review in a day. The bottleneck is no longer writing code; it is your attention. You cannot properly review 15,000 generated lines at once, but you can read a short list of task specs with acceptance criteria before any code exists, and fix a misunderstanding while it is still one sentence instead of a rebuilt feature.
+A useful handoff answers what the team is trying to achieve, what has been verified and what remains. Start with the smallest record that can answer those questions.
 
-For task-based work, you can use **three review checkpoints**.
+1. Describe the outcome and acceptance criteria on a Task. Link the milestone, specification or decision when it helps explain the work.
+2. Trace the affected components on the Architecture Map. Review consequential choices before committing to an approach.
+3. Compare the change with the goal. Record [quality evidence](docs/guides/CLI-INSTRUCTIONS.md#code-quality) and use [Task Continuity](docs/guides/TASK-CONTINUITY.md) for work that may be interrupted.
 
-1. **Review the spec.** Break an idea into small tasks with clear descriptions, acceptance criteria, and milestones before any code is written.
-2. **Review the plan.** The agent reads your codebase, writes an implementation plan in the task, and asks clarifying questions in **Waiting for you** before coding.
-3. **Review the code.** Compare a focused diff with the agreed outcome and check the verification results.
-
-Afterwards, finished tasks stay in Git as a history of what was built and why. See [DevKit's own task records](devkit/tasks) for examples.
+See [our own Tasks](devkit/tasks/) for real examples and the [manifesto](MANIFESTO.md#capabilities-and-direction) for what is available today and where the project is heading.
 
 ---
 
@@ -51,7 +49,7 @@ Afterwards, finished tasks stay in Git as a history of what was built and why. S
 - <img src=".github/assets/features/tui.svg" width="20" height="20" alt=""> **Terminal Kanban & 9-tab TUI.** Run `devkit board` or `devkit` for a keyboard-first terminal interface with Overview, Kanban, Tasks, Milestones, Drafts, Docs, ADRs, Statistics, and Settings.
 - <img src=".github/assets/features/statistics.svg" width="20" height="20" alt=""> **Statistics & 11 UI languages.** Track project health, bottlenecks, and open-task breakdowns in Light or Dark mode across EN, VI, ES, FR, DE, PT-BR, IT, JA, ZH-CN, KO, and TR.
 - <img src=".github/assets/features/markdown.svg" width="20" height="20" alt=""> **CLI & JSON output.** Humans, scripts, and agents share one CLI with `--json` output, live `--watch` updates, unchecked-item protection (`--force`), and separate `completed/` and `archive/` folders.
-- <img src=".github/assets/features/local.svg" width="20" height="20" alt=""> **Static HTML export & zero lock-in.** Export a standalone read-only website with `devkit browser export`. Everything stays plain YAML-frontmatter Markdown in Git (or `--no-git`).
+- <img src=".github/assets/features/local.svg" width="20" height="20" alt=""> **Static HTML export & zero lock-in.** Export a standalone read-only website with `devkit browser export`. The original records stay in your project.
 
 ---
 
@@ -67,14 +65,14 @@ Stay in your shell with `devkit board` (or `devkit`). Use the arrow keys to sele
 
 ### CLI & JSON
 
-Every interactive action maps directly to simple CLI commands with clean `--json` output for scripts and agents:
+People, scripts and agents use the same commands. Supported reads offer structured JSON.
 
 ```bash
-# Create tasks and ask clarifying questions
+# In a fresh default project, use the ID returned by create
 devkit task create "Add coupon preview" --priority high --ac "Validates code live" --ac "Shows discount breakdown"
-devkit task ask BACK-42 "Should invalid promo codes clear when cart quantity changes?"
-devkit task answer BACK-42 1 "Keep code visible with an inline warning."
-devkit task promote-answer BACK-42 1
+devkit task ask TASK-1 "Should invalid promo codes clear when cart quantity changes?"
+devkit task answer TASK-1 1 "Keep code visible with an inline warning."
+devkit task promote-answer TASK-1 1
 
 # Check execution order and read structured JSON
 devkit task flow
@@ -118,7 +116,7 @@ For an existing project, [check the supported data schema](docs/guides/CLI-INSTR
 
 DevKit refreshes outdated sections when you open the terminal or web interface, and on `devkit init`. If you manage your own instructions, you can remove the section. Only `devkit init` can add it back. Humans can run `devkit instructions` to read the built-in guides.
 
-Everything is stored as plain YAML-frontmatter Markdown in `devkit/`, `.devkit/`, or any custom folder set in `devkit.config.yml`. New projects start with `TASK-1` by default. Run `devkit init "My Project" --defaults --task-prefix DEV` to start with `DEV-1`. This repository keeps its existing `BACK-` IDs so links remain valid.
+Repository-local records use Markdown with YAML frontmatter in `devkit/`, `.devkit/`, or any custom folder set in `devkit.config.yml`. New projects start with `TASK-1` by default. Run `devkit init "My Project" --defaults --task-prefix DEV` to start with `DEV-1`. DevKit itself uses the `DEV-` prefix.
 
 ### 3. Launch Web UI or Terminal Kanban
 
@@ -136,12 +134,12 @@ To keep the Web UI running automatically in the background, see [Running DevKit 
 
 DevKit works out of the box with Claude Code, Codex, Cursor, Kiro, Gemini CLI, GitHub Copilot, and any CLI-capable coding agent using **spec-driven AI development**.
 
-Here is one example of a task-based workflow with an explicit plan review.
+A Task can stand alone. For complex work, you can request an explicit plan review as in this example.
 
 1. **Break down the idea (Review checkpoint #1):** ask your agent to split the feature into small tasks with clear descriptions and acceptance criteria, then review them before any code is written.
    > *"Add a search feature across tasks, docs, and decisions. Break this into small DevKit tasks."*
 2. **Plan one task at a time (Review checkpoint #2).** Ask for a plan review when you want to steer the approach before implementation.
-   > *"Work on BACK-10 only. Read the codebase, ask any clarifying questions with `devkit task ask`, and write an implementation plan in the task. Wait for my approval before coding."*
+   > *"Work on TASK-10 only. Read the codebase, ask any clarifying questions with `devkit task ask`, and write an implementation plan in the task. Wait for my approval before coding."*
 3. **Implement and verify (Review checkpoint #3):** once approved, let the agent implement, check off acceptance criteria, and write a final summary.
 
 Moving a task to Done with unchecked acceptance criteria or Definition of Done items requires `--force`, so tasks are not closed by mistake. During cleanup, `devkit task archive` (or `devkit cleanup`) moves finished tasks to `devkit/completed/` (`devkit task list --completed`) and canceled or duplicate tasks to `devkit/archive/tasks/`. Both keep their IDs and dependency links, stay readable with `devkit task view`, and can be restored with `devkit task restore`. `devkit task delete` removes an archived unfinished task directly and requires `--force` for completed tasks.
@@ -183,12 +181,12 @@ Opening the workspace finds nested repos automatically and gives you:
 
 ## DevKit Architecture
 
-DevKit stores a C4 map as OKF 0.3 Markdown in Git. Its embedded Architecture Engine shares project, workspace and task context with the CLI and browser.
+DevKit stores a C4 map as OKF 0.3 Markdown. Its embedded Architecture Engine shares project, workspace and task context with the CLI and browser.
 
 - **Tasks pinned to components:** link any task to a planned or existing component with `devkit task edit TASK-1 --add-ref checkout-form` to see where the work lands.
 - **Two-way navigation in the Web UI:** click an architecture reference in a task to jump to that component in the **Architecture** tab, and click any task pin on the map to open its task side panel.
 - **See where each agent is working:** when several agents run in parallel, the map shows which part of the system each task touches.
-- **Still plain Markdown:** both tools run locally, need no account, and save everything in Git.
+- **Still plain Markdown:** view and maintain maps locally in repository or external storage.
 
 Use the same executable for tasks and architecture. Select scanners during setup.
 

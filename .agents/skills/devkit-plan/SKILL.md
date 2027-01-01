@@ -1,18 +1,16 @@
 ---
 name: devkit-plan
-description: Use to order non-trivial DevKit work with dependencies, multiple consumers or consequential transitions.
+description: Use to sequence complex DevKit work with dependencies, multiple consumers or consequential transitions.
 ---
 
 # DevKit · Plan
 
-**Inputs** — Task, accepted criteria, owners and execution limits.
+**Inputs** — Active Task and revision, criteria, linked requirements, owners and execution limits.
 
-1. Use the current task and revision. Inspect `bun src/app/cli.ts task flow --json` only to assess dependencies, resolve blockers or plan across tasks. Separate independent work from prerequisites.
-2. Order changes by invariant and consumer. Map expected results to [impact and evidence](../../../docs/development/rules/verification.md#choose-evidence-by-impact). Group steps that share a check.
-3. Identify irreversible points and recovery evidence. Save the approach with `bun src/app/cli.ts task edit <id> --revision <revision> --plan "..."` on active work, retaining relevant prior context. On conflict re-read and reconcile.
+1. Use `bun src/app/cli.ts task flow --json` only to assess dependencies, resolve blockers or plan across Tasks. Separate prerequisites from independent increments.
+2. Follow the [planning model](../../../MANIFESTO.md#collaborative-planning). Keep shared constraints in the specification. Map each increment to a criterion and [evidence](../../../docs/development/rules/verification.md#choose-evidence-by-impact). Group steps sharing a check.
+3. Identify irreversible points, interruption risks and recovery evidence. If a persistent Implementation Plan helps, preserve existing decisions and save it with `bun src/app/cli.ts task edit <id> --revision <revision> --plan "..."`. On conflict re-read and reconcile.
 
-**Boundary** — A plan cannot broaden the task. Avoid splitting work solely to mirror implementation steps.
+**Boundary** — A plan cannot broaden scope. Do not create Tasks for mechanical steps or request approval again for settled choices.
 
-**Verify and return** — Return an ordered plan covering each criterion, dependencies, checkpoints and next action. Use the edit confirmation and returned revision. Reopen the task if the saved state is uncertain.
-
-[Relevant guidance](../../../CONTRIBUTING.md#development-workflow)
+**Verify and return** — Return ordered actions, dependencies, checkpoints and the next check. Use the edit confirmation and returned revision. Inspect the saved Task if uncertain.

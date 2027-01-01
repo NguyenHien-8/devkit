@@ -1,8 +1,12 @@
 # Code and maintainability
 
 Make the entry point, responsible module and outcome discoverable to a new contributor.
-Use [source conventions](../standards.md#source-and-tooling).
+Follow [source conventions](../standards.md#source-and-tooling). Prefer the smallest
+complete change that removes the verified cause. Keep unrelated cleanup and formatting
+out of the diff. Measure simplicity by what a maintainer must understand and maintain.
 
+- Reuse an existing domain operation, native tool or engine where its contract fits.
+  Add an abstraction only when a demonstrated need outweighs the new indirection.
 - Name operations for observable effects. Keep validation, defaults and error semantics together.
   Prefer narrow inputs, explicit results and local helpers. Export only contracts a caller needs.
 - Narrow untrusted values at boundaries. Model absent, invalid and unavailable states deliberately.

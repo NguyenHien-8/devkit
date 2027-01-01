@@ -1,138 +1,137 @@
 # The DevKit Manifesto
 
-DevKit is a Markdown-native task manager for humans and AI agents. It makes work
-explicit before, during, and after execution by keeping scope, plans, acceptance
-criteria, notes, and outcomes in durable plain-text files.
+DevKit is a **local-first, project-centric engineering platform**. It connects people,
+optional AI coding agents and development tools from the first requirement through
+implementation, verification, delivery and maintenance.
 
-The central idea is simple: work is easier to steer when its intent is readable before
-implementation, its progress is visible while it happens, and its outcome remains in
-the repository afterwards. Agents can accelerate the loop, but human understanding and
-judgment remain the point of the system.
+Our aim is to make it easy to answer three questions at any point in a project.
+What outcome are we pursuing? What evidence shows the software meets the requirements?
+Where can the next person safely continue? Keeping those answers close to the work
+protects source quality, prevents repeated mistakes and saves time, compute and context.
 
 ## The First Users
 
-**Humans and agents are both first-class users.** DevKit must remain useful without
-an AI agent, and agent workflows must operate on the same task model that humans can
-inspect and control.
-
-Consequences:
-
-- A person can create, inspect, update, organize, diagnose, and repair work without an agent.
-- Product copy and recovery guidance must make sense to humans; it must not assume an agent is present.
-- Automation is optional. It may reduce toil, but it must not become a prerequisite for using the product safely.
-- Agent integrations expose existing product capabilities; they do not define the product by themselves.
-- Humans must be able to review what an agent intends to do before consequential work begins.
-
-## The Core Loop
-
-DevKit supports this loop for work tracked in tasks. Teams can adapt the
-planning and review steps to the decisions and risks involved.
-
-```text
-capture intent -> review scope -> plan and review as needed -> execute -> verify -> preserve the record
-```
-
-- **Capture intent:** describe a bounded piece of work with enough context to understand why it matters.
-- **Review scope:** refine descriptions and acceptance criteria before implementation makes misunderstandings expensive.
-- **Plan when useful or required.** Research the current system and record the approach close to execution time.
-- **Review consequential choices.** Give people a chance to steer architecture, behavior and tradeoffs. Honor explicit review requirements.
-- **Execute:** complete one understandable unit of work at a time.
-- **Verify:** test the actual behavior and compare it with the accepted scope.
-- **Preserve the record:** keep the completed task with its reasoning and outcome as durable project history.
-
-Humans may perform every step themselves. Agents are collaborators in the loop, not a
-separate mode with a different source of truth.
+People set direction, control access and can inspect, revise or stop work throughout
+development. A person must be able to plan, execute, verify and recover work without AI.
+Authorized agents can draft and maintain records, implement changes and collect evidence
+within that same human-readable model. Consequential choices remain reviewable by people.
 
 ## Developing DevKit
 
-We use [Task-based Development](CONTRIBUTING.md#development-workflow) for every authorized
-implementation in DevKit itself. Search and reuse tasks before creating new ones. Tasks preserve
-scope, progress, verification and outcomes. Review consequential decisions in proportion to risk
-and respect existing approvals. Other projects choose their own workflows.
-The [major changelogs](CHANGELOG.md) are the authoritative release history.
+- **DevKit Development** covers how we build, verify and improve DevKit itself.
+  We use the product on real work and apply the [repository workflow](CONTRIBUTING.md#development-workflow).
+- **DevKit Product** covers what DevKit provides to other projects. Their owners choose
+  their planning depth, task prefixes, review process, verification tools and Git workflow.
+  Our repository's policies and defaults stay here.
+
+## Capabilities and direction
+
+The middle column describes current capabilities. The last column describes goals.
+A direction alone creates no command, record type or delivery commitment.
+
+| Area | Available today | Direction |
+| --- | --- | --- |
+| Foundation | Organization, Project and Repository scopes, repository-local and External Storage, multi-scope views | Keep ownership clear as projects span more repositories and tools. |
+| Direction | Milestones, Architecture Map, documents and decisions. This repository also uses Rules and Skills. | Connect multiple Roadmaps, project Rules, Skills, relevant Context and durable Memory to goals. |
+| Execution | Markdown specifications in documents or Tasks, dependencies, optional Implementation Plans, CLI and scoped local MCP | Trace requirements across Tasks and tools throughout their lifecycle. |
+| Verification | Code Quality runs lint, type checks, tests and coverage. Development tools also support targeted architecture diagnostics and benchmarks. | Integrate code smell and duplication analysis and performance benchmarking into project verification. |
+| Continuity | Private checkpoints, recovery, drift detection and conditional evidence reuse | Use prior outcomes and failure evidence to prevent recurrence. |
+| Continuous improvement | Dogfooding and evidence-based feedback in existing Task records | Compare recurring friction and the effects of corrections over time. |
+| Presentation | Web UI and TUI over shared project semantics | Make progress, ownership and evidence easy to inspect and act on. |
+
+## The Core Loop
+
+Start with the outcome. Agree on what would demonstrate it, work in reviewable
+increments and use the evidence to decide what to do next. Preserve the result and
+the reasoning where a future contributor can find them.
+
+### Collaborative planning
+
+**Roadmap → Milestones → Specifications → Tasks** is the target planning model.
+A Project can have several Roadmaps. Each parent can have multiple children.
+A **Product Goal** names the lasting benefit for users. A **Release Goal** selects
+a measurable outcome for a delivery. A **Task Goal** defines the independently
+verifiable contribution of one change.
+
+| Level | Responsibility |
+| --- | --- |
+| Roadmap | Set strategic direction and priorities for a Product Goal. |
+| Milestone | Define a measurable intermediate outcome, such as a Release Goal. |
+| Specification | State requirements, observable behavior, constraints, exclusions and acceptance. Keep implementation guidance shared across Tasks here. |
+| Task | Deliver one verifiable unit. Dependencies determine order. An optional Implementation Plan inside a complex Task describes how to deliver it. |
+
+For example, a team aiming to reduce recovery time could target a release where
+a second agent can find unfinished work. A specification might require ambiguous
+owners to be rejected. One Task can prove that two owners with the same Task ID
+cannot read each other's checkpoints.
+
+Use available records and links today. Dedicated Roadmap and Specification entities
+are future direction. A standalone maintenance or corrective Task can capture its
+requirements directly. Keep identities stable and references qualified by owner.
+When a human revises a goal or requirement, trace affected links, dependencies,
+Tasks and checks. Preserve decisions, completed work and evidence that still applies.
+Record what changed and which results need verification again.
 
 ## The Source of Truth
 
-Task state lives in human-readable Markdown. The files must remain understandable with
-ordinary tools and useful without a hosted service.
-
-- Markdown is the durable substrate.
-- Product commands perform semantic mutations so metadata and relationships stay consistent.
-- Git is optional, but when present it provides reviewable evidence and history.
-- Ordering and serialization should be deterministic so diffs explain meaningful changes.
-- No account, hosted backend, or telemetry is required for the core workflow.
-- Internal source-code APIs are implementation details, not a supported integration surface.
+Project records remain readable Markdown with explicit metadata. Keep them in the
+repository or with the owning scope in external storage. Git is optional. Preserve
+deterministic serialization and readable, incrementally allocated Task IDs. Use
+semantic commands to update records. Checkpoints summarize progress privately.
+They never replace the Task or grant authority. Core work requires no account,
+hosted backend or telemetry.
 
 ## Surface Hierarchy
 
-The product has several interfaces, but they must express one coherent model.
-
-1. **The CLI is canonical.** It defines the complete, scriptable workflow for humans and agents.
-2. **CLI instructions are the canonical agent workflow.** They are the default way to teach an agent how to use DevKit.
-3. **The TUI and browser are human-facing views over the same semantics.** They should make common work clear and pleasant without inventing incompatible behavior.
-
-New capabilities begin in the shared product model and canonical CLI workflow. Other
-surfaces adopt them deliberately. A convenience surface must not silently weaken
-validation, safety, or meaning.
+The shared product model owns behavior. The CLI is the canonical, scriptable
+workflow for people and agents. CLI instructions describe that workflow. The Web UI,
+TUI and authorized integrations expose relevant operations with the same identity,
+validation, defaults and safety semantics. Internal TypeScript APIs remain private.
 
 ## Interface Posture
 
-The browser is **desktop-first with best-effort mobile behavior**. It is not desktop-only.
-
-- Desktop is the primary design and release-review environment.
-- Preserve responsive and narrow-screen behavior and avoid regressions.
-- Do not intentionally remove or degrade mobile behavior.
-- Full desktop/mobile feature and visual parity is not a default commitment.
-- Mobile-specific polish should not displace the core desktop workflow without a deliberate product decision.
-
-The TUI and browser should be more than technically functional. Important information
-must be legible, controls must fit their context, keyboard and focus behavior must be
-sound, and dangerous actions must be understandable before they run.
+Design the Browser for desktop with best-effort mobile support. Preserve responsive
+layouts and narrow-screen behavior without promising full mobile parity. In the
+Browser and terminal, keep important information legible, keyboard navigation
+predictable, focus visible and consequential actions easy to understand.
 
 ## Design Principles
 
-1. **Human-readable first.** A task, diagnostic, or repair report should explain itself to a person without requiring source-code knowledge or an AI prompt.
-2. **One model for humans and agents.** Do not create agent-only meanings, hidden conventions, or recovery paths.
-3. **Local-first ownership.** Users own their files and can work without a service or account.
-4. **Review before consequence.** Specifications, plans, destructive actions, and automated repairs need an understandable review point proportional to their risk.
-5. **Fail closed when identity is ambiguous.** Never guess which task a read or mutation should target.
-6. **Deterministic and reversible where possible.** Prefer preview, explicit confirmation, atomic writes, and useful recovery evidence.
-7. **Stable, human-friendly identity.** Task IDs remain readable and incrementally numeric; collision prevention must not replace them with opaque random identifiers.
-8. **Surface consistency.** Validation, defaults, filtering, and mutation semantics should agree across interfaces unless there is a deliberate reason to differ.
-9. **Small reviewable units.** Work should be scoped so a human can understand the intent, implementation, and diff.
-10. **Simplicity earns trust.** Prefer one shared implementation and a small public surface over layers, aliases, or compatibility machinery without a proven need.
+1. **Human-Centric.** Use language and controls people can understand without an agent.
+2. **Goal-Driven.** Connect each change to a desired outcome and a way to check it.
+3. **Project-Centric & Local-First.** Keep data and tools under the project owner's control.
+4. **AI-Integrated.** Give optional agents the same inspectable records and bounded authority.
+5. **Specification-Driven.** Make required behavior and exclusions clear before implementation.
+6. **Contract-Driven & Compatibility-First.** Protect supported consumers, formats and workflows. Coordinate intentional changes.
+7. **Modular Architecture.** Give each invariant one owner and make dependencies explicit.
+8. **Engine Reuse & Native-First.** Use the owning engine and native toolchain before adding another implementation.
+9. **Single Source of Truth.** Link to the authoritative decision, record or configuration.
+10. **Simplicity & Minimal Change.** Solve the demonstrated cause in the smallest complete, reviewable change.
+11. **Security & Reliability by Design.** Reject ambiguous ownership. Protect concurrent writes and make recovery explicit.
+12. **Evidence-Driven.** Distinguish observation, inference and uncertainty.
+13. **Impact-Based Verification.** Match evidence to risk and preserve mandatory checks.
+14. **Continuity & Efficiency.** Save the next safe action and reuse valid work across interruptions.
+15. **Dogfooding & Continuous Improvement.** Learn from real projects and verify that corrections prevent recurrence.
 
 ## Boundaries
 
-DevKit is not:
-
-- an agent-only orchestration system;
-- a hosted project-management service that owns user data;
-- a JavaScript or TypeScript library API for external consumers;
-- a mobile-first web application;
-- a substitute for human product and engineering judgment.
-
-These boundaries do not prohibit useful integrations or incidental capabilities. They
-keep the center of gravity clear.
+The project owner decides when to automate, publish or take an irreversible action.
+Keep that decision visible even when an agent can perform every step.
 
 ## Risks, Named Honestly
 
-1. **Agent tunnel vision.** Optimizing only for automated workflows can make ordinary human use confusing or impossible. Mitigation: require a complete human path and human-readable copy.
-2. **Surface drift.** CLI, TUI, browser, and adapters can acquire different meanings. Mitigation: one shared model, canonical CLI semantics, and cross-surface verification.
-3. **Plain-text corruption.** Friendly files are still structured state. Mitigation: semantic commands, validation, atomic writes, ambiguity checks, and deterministic serialization.
-4. **Automation outrunning review.** Agents can create more work and code than a human can responsibly inspect. Mitigation: small units and explicit review checkpoints.
-5. **Complexity creep.** Every workflow can justify another layer or public API. Mitigation: simplicity-first design and a clear product boundary.
-6. **Interface neglect.** A correct feature can still be unusable. Mitigation: rendered and interactive UX review, not tests alone.
+Too much automation can hide assumptions and exhaust review capacity. Divergent
+interfaces can silently change meaning. Plain-text edits can corrupt structured
+records. Extra layers can make the responsible code hard to find. Use the following
+questions to challenge a proposal before those risks become expensive.
 
 ## The Questions That Guide Product Changes
 
-- Is the workflow understandable and usable without an agent?
-- Is the behavior complete in the canonical CLI and shared model before adapters?
-- Does it preserve local ownership, readable state, and reviewable evidence?
-- Does it fail safely when identity or intent is ambiguous?
-- Do the human interfaces communicate the feature clearly in their primary environments?
-- Is the added complexity justified by an immediate user need?
+- Can a person achieve the intended result and review consequential choices without AI?
+- Which shared contract and CLI operation establish the behavior for every consumer?
+- Does it preserve ownership, readable records and recoverability if interrupted?
+- What observation demonstrates success and what could invalidate it?
+- Is the additional complexity justified by a current need?
 
-If a proposed change conflicts with this manifesto, surface the conflict and ask for a
-product decision. Do not silently reinterpret the manifesto or change product direction
-as an implementation detail.
+Surface a conflict with these commitments for a human product decision before
+changing the affected behavior.

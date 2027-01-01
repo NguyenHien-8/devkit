@@ -8,25 +8,42 @@ Use [DEVELOPMENT.md](docs/development/DEVELOPMENT.md) for prerequisites, builds,
 
 ## Development workflow
 
-All authorized implementation work on DevKit follows Task-based Development. An explicit request
-authorizes its stated scope. Questions, read-only investigation and review alone require no task
-and grant no implementation authority. Other projects can choose their own workflows and prefixes.
+This workflow governs **DevKit Development**. Use a native Task for every authorized
+implementation here, including documentation. A question, read-only investigation or
+review alone needs no Task and grants no implementation authority. Other projects
+choose their own policies. See the [planning model](MANIFESTO.md#collaborative-planning).
 
-1. With a known ID, inspect `bun src/app/cli.ts task view <id> --plain` directly. Otherwise use
-   `bun src/app/cli.ts search "keywords" --type task --plain` and inspect relevant matches.
-   Use `bun src/app/cli.ts task list --plain` only if discovery needs a wider view. Reuse a matching task.
-   If the ID is unsuitable, search before creating work. When none fits, run
-   `bun src/app/cli.ts task create "Title"` with a description, acceptance criteria and any dependencies.
-   Let DevKit allocate the ID.
-2. Consult `bun src/app/cli.ts agent-instructions` when command guidance is needed. Claim with
-   `bun src/app/cli.ts task edit <id> -a '@your-name' -s "In Progress"`. Plan non-trivial
-   work and record progress. Apply [Task continuity](docs/development/rules/scope.md#task-continuity)
-   at claim time for work at risk of interruption. Use native task commands throughout. Review unresolved consequential
-   decisions, scope changes and explicitly required checkpoints. Do not repeat an existing approval.
-3. Follow the [verification and review rules](docs/development/rules/verification.md).
-   Record progress with `bun src/app/cli.ts task edit <id> --append-notes "Evidence"`. Check only proven
-   acceptance criteria and Definition of Done items. Write the final summary and mark verified
-   work Done. Record blockers and unfinished criteria on the task.
+Follow the steps in proportion to the risk. Combine steps when one observation answers
+several questions. They require no separate forms or automatic approval rounds.
+
+| Step | Decision and action |
+| --- | --- |
+| Goal Alignment | Define the intended outcome, acceptance criteria, exclusions and invariants under [scope](docs/development/rules/scope.md). |
+| Context & Baseline | Confirm checkout, existing edits and authority. [Find or resume the Task](#working-with-tasks). Check relevant prior failures, tool versions, installed dependencies, configuration and artifact freshness. Record known failures separately from new ones. |
+| Impact Analysis | Trace [owners and consumers](docs/development/rules/ownership.md), shared mechanisms, similar sites and platform risks. Select [impact and evidence](docs/development/rules/verification.md#choose-evidence-by-impact). |
+| Specification & Planning | Capture required behavior on the Task or link the shared specification. Order by dependencies. Add an Implementation Plan when sequencing or risk merits it. |
+| Incremental Execution | Establish a failing example where practical. Apply the smallest complete [causal change](docs/development/rules/code.md), check critical behavior early and record progress. |
+| Verification & Review | Compare the final diff with the impact estimate. Check affected behavior, [reuse valid results](docs/development/rules/verification.md#builds-and-reuse) and obtain [required review](docs/development/rules/verification.md#review). |
+| Acceptance | Apply the [completion criteria](docs/development/rules/verification.md#completion), including the assessment of findings. Reconcile any active checkpoint. |
+| Delivery | Follow the [Git workflow](#git-workflow) within the granted authority. |
+| Feedback | Report outcomes, unresolved limitations and any new [findings](docs/development/rules/verification.md#dogfooding-and-continuous-improvement) from delivery. Do not repeat the assessment or open speculative work. |
+
+### Working with Tasks
+
+Run commands from the checkout root. Use `bun src/app/cli.ts agent-instructions` for
+command guidance as needed.
+
+- With a known ID, read `bun src/app/cli.ts task view <id> --plain`. If the ID is unknown
+  or the Task does not fit, search with `bun src/app/cli.ts search "keywords" --type task --plain`. Widen to
+  `bun src/app/cli.ts task list --plain` only when necessary. Reuse a matching Task.
+- If none fits, use `bun src/app/cli.ts task create "Title" -d "Outcome" --ac "Observable result"`.
+  Let DevKit allocate the ID. Add dependencies when they constrain order.
+- Apply [Task continuity](docs/development/rules/scope.md#task-continuity) before edits
+  to interrupted work and at claim time for work at risk. Claim with
+  `bun src/app/cli.ts task edit <id> -a '@your-name' -s "In Progress"` and the applicable checkpoint option.
+- Update records through native commands. Use `bun src/app/cli.ts task edit <id> --append-notes "Evidence"`
+  for progress and blockers. Consult `bun src/app/cli.ts task edit --help` for revision
+  checks, acceptance items, Definition of Done and the final summary.
 
 ## Git workflow
 
