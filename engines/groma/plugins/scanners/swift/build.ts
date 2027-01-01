@@ -6,6 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { requireValue } from '../../../src/shared/require-value.ts'
+import { scannerNotice } from '../notice-path.ts'
 import { scannerRepository } from '../package-metadata.ts'
 
 const execute = promisify(execFile)
@@ -78,8 +79,8 @@ export async function buildPackage(destination: string): Promise<void> {
       )}\n`,
     )
     await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
-    await cp(path.join(root, 'SwiftSyntax.LICENSE'), path.join(destination, 'SwiftSyntax.LICENSE'))
-    await cp(path.join(root, 'THIRD-PARTY-NOTICES.txt'), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
+    await cp(scannerNotice(root, 'SwiftSyntax.LICENSE'), path.join(destination, 'SwiftSyntax.LICENSE'))
+    await cp(scannerNotice(root), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
     await cp(
       path.join(root, '../../../../../docs/architecture/scanners/swift/index.md'),
       path.join(destination, 'README.md'),

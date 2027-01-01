@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { scannerNotice } from './notice-path.ts'
 
 const execute = promisify(execFile)
 
@@ -63,7 +64,7 @@ export async function buildJvmPackage(
   })
   if (!built.success) throw new Error(built.logs.join('\n'))
   const preface = `${await readFile(
-    path.join(pluginRoot, 'THIRD-PARTY-NOTICES.txt'),
+    scannerNotice(pluginRoot),
     'utf8',
   )}Java runtime licenses are in each dist/<host>/runtime/legal directory.\nBundled npm package license texts follow.\n`
   await writeNpmNotices(

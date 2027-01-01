@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { requireValue } from '../../../src/shared/require-value.ts'
+import { scannerNotice } from '../notice-path.ts'
 import { verifiedArchive } from '../verified-archive.ts'
 import { reservedWords } from './src/reserved-words.ts'
 
@@ -115,7 +116,7 @@ export async function buildPackage(destination: string): Promise<void> {
     )
     await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
     await cp(path.join(source, 'LICENSE'), path.join(destination, 'NASM-LICENSE'))
-    await cp(path.join(root, 'THIRD-PARTY-NOTICES.txt'), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
+    await cp(scannerNotice(root), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }

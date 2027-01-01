@@ -93,7 +93,7 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 */
-/* The comment above is a copy of src/app/web/fonts/OFL.txt, the license of the Geist fonts declared below; keep the
+/* The comment above is a copy of .github/license/fonts/OFL.txt, the license of the Geist fonts declared below; keep the
    two identical. It must stay the first thing in this file and keep its "/*!" opening: the minifier drops every
    other comment, and this one is how the full license text ships inside every build together with the fonts.
    scripts/build/tests/smoke-compiled-build.ts fails if the text is missing from the built stylesheet. */
@@ -109,7 +109,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* The font files and their license (OFL.txt) are in src/app/web/fonts. They are the upright variable faces of the
+/* The font files are in src/app/web/fonts. They are the upright variable faces of the
    Geist 1.9.2 release, where they are named fonts/Geist/webfonts/Geist[wght].woff2 and
    fonts/GeistMono/webfonts/GeistMono[wght].woff2. Bun embeds a url() file in the built stylesheet only when it
    is smaller than 128 KiB. Both fonts are, so the browser never requests a font;

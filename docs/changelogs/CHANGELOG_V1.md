@@ -33,6 +33,8 @@
 
 ### Changed
 
+- Centralize third-party notices for scanner packages and static maps. Local compilation can proceed without the notice directory. Distribution builds require the notices.
+
 - Check authored engine and scanner sources alongside Core and tooling. `bun run test` now follows the full Bun profile. Use `bun run test:focused` for filters and [install the isolated scanner dependencies](../development/DEVELOPMENT.md#local-development) before type checking. [Coverage reports](../development/QUALITY.md) distinguish unmeasured sources and preserve native JUnit and LCOV alongside revision-bound line results.
 
 - Record writes, Git operations, workspace updates, scanner installs and Browser exports share native directory locks with heartbeats and stale lock recovery.

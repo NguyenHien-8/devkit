@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import upstreamLicenses from './upstream-licenses.json'
+import { scannerNotice } from '../notice-path.ts'
 
 const execute = promisify(execFile)
 
@@ -25,6 +25,9 @@ export async function writeNotices(manifest: string, output: string): Promise<vo
     manifest,
   ])
   const metadata = JSON.parse(stdout) as { packages: CargoPackage[] }
+  const upstreamLicenses: Record<string, { source: string; text: string }> = JSON.parse(
+    await readFile(scannerNotice(import.meta.dir, 'upstream-licenses.json'), 'utf8'),
+  )
   const sections = ['# Rust scanner third-party notices\n\nDependency versions come from the scanner Cargo.lock.\n']
   const packages = metadata.packages
     .filter(item => item.name !== 'groma-rust-scanner')
@@ -35,20 +38,24 @@ export async function writeNotices(manifest: string, output: string): Promise<vo
       .filter(name => /^(?:LICEN[SC]E|COPYRIGHT|COPYING|NOTICE)(?:[-.]|$)/i.test(name))
       .sort()
     sections.push(`\n## ${item.name} ${item.version}\n\nDeclared license: ${item.license ?? 'unspecified'}\n`)
-    if (!names.length) sections.push(upstreamNotice(item))
+    if (!names.length) sections.push(upstreamNotice(item, upstreamLicenses))
     for (const name of names) sections.push(`\n### ${name}\n\n${await readFile(path.join(root, name), 'utf8')}\n`)
   }
   await writeFile(path.join(output, 'THIRD_PARTY_NOTICES.md'), sections.join(''))
 }
 
-function upstreamNotice(item: CargoPackage): string {
+function upstreamNotice(
+  item: CargoPackage,
+  upstreamLicenses: Record<string, { source: string; text: string }>,
+): string {
   const repository = item.name.startsWith('ra_ap_')
     ? 'rust-analyzer'
     : item.repository
         ?.split('/')
         .at(4)
         ?.replace(/\.git$/, '')
-  const license = repository && upstreamLicenses[repository as keyof typeof upstreamLicenses]
-  if (!license) throw new Error(`Review missing license texts for ${item.name}@${item.version}`)
+  const license = repository ? upstreamLicenses[repository] : undefined
+  if (!license?.source?.trim() || !license.text?.trim())
+    throw new Error(`Review missing license texts for ${item.name}@${item.version}`)
   return `\nMIT license text from ${license.source}\n\n${license.text}\n`
 }

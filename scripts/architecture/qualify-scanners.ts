@@ -22,7 +22,7 @@ export function affected(files: string[] | undefined, platform = `${process.plat
 	if (!files) return supported;
 	const selected = new Set<string>();
 	for (const file of files) {
-		const scanner = /^engines\/groma\/plugins\/scanners\/([^/]+)\//.exec(file)?.[1];
+		const scanner = /^(?:engines\/groma\/plugins|\.github\/license)\/scanners\/([^/]+)\//.exec(file)?.[1];
 		if (scanner && pin.scanners.includes(scanner)) {
 			selected.add(scanner);
 			continue;

@@ -5,6 +5,7 @@ import { scannerTestPlan } from "../../scripts/architecture/scanner-tests.ts";
 import pin from "../../scripts/architecture/upstream.json";
 
 test("scanner qualification limits isolated changes and covers shared host dependencies", () => {
+	expect(affected([".github/license/scanners/ada/THIRD-PARTY-NOTICES.txt"])).toEqual(["ada"]);
 	expect(affected(["README.md"])).toEqual([]);
 	expect(affected(["engines/groma/src/shared/display-name.ts"])).toEqual(["typescript"]);
 	expect(affected(["engines/groma/src/shared/repository-path.ts"]).sort()).toEqual(["angular", "react", "rust", "vue"]);

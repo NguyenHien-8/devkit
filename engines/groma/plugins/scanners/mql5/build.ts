@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { scannerNotice } from '../notice-path.ts'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
 
@@ -37,9 +38,9 @@ export async function buildPackage(output: string): Promise<void> {
     path.join(output, 'THIRD-PARTY-NOTICES.txt'),
     [
       await readFile(path.join(root, 'assets/PROVENANCE.md'), 'utf8'),
-      await readFile(path.join(root, 'assets/tree-sitter-mql5.LICENSE'), 'utf8'),
-      await readFile(path.join(root, 'assets/tree-sitter-cpp.LICENSE'), 'utf8'),
-      await readFile(path.join(root, 'assets/tree-sitter-c.LICENSE'), 'utf8'),
+      await readFile(scannerNotice(root, 'tree-sitter-mql5.LICENSE'), 'utf8'),
+      await readFile(scannerNotice(root, 'tree-sitter-cpp.LICENSE'), 'utf8'),
+      await readFile(scannerNotice(root, 'tree-sitter-c.LICENSE'), 'utf8'),
       await readFile(runtimeLicense, 'utf8'),
     ].join('\n\n'),
   )

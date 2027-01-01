@@ -10,7 +10,7 @@ The patch accepts three forms found in current source: escaped imported names
 in NuMojo, and `where ... else` diagnostics and `def from` methods in the official
 Mojo standard library. It preserves the existing tree fields used by the scanner.
 No query files are bundled. Copyright and MIT terms are in
-[THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt).
+[THIRD-PARTY-NOTICES.txt](../../../../../../.github/license/scanners/mojo/THIRD-PARTY-NOTICES.txt).
 
 ## Rebuild after an intentional parser update
 

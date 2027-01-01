@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import tailwind from "bun-plugin-tailwind";
 import { architectureAssets } from "../../engines/groma/scripts/build.ts";
+import { distributionNotices } from "../../shared/distribution-notices.ts";
 import { productVersion } from "../release/product-version.cjs";
 
 const version = productVersion();
+const notices = distributionNotices(process.argv.includes("--distribution"));
 if (process.env.DEVKIT_BUILD_VERSION !== undefined && process.env.DEVKIT_BUILD_VERSION !== version) {
 	throw new Error(`DEVKIT_BUILD_VERSION must match DevKit ${version}`);
 }
@@ -43,6 +45,7 @@ try {
 		loader: { ".md": "text" },
 		define: {
 			DEVKIT_ASSET_BUNDLE: "true",
+			DEVKIT_DISTRIBUTION_NOTICES: JSON.stringify(notices),
 			...(outdir
 				? {
 						DEVKIT_JS_BUNDLE: "true",

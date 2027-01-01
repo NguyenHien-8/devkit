@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve as resolveAsset } from 'node:path'
+import { embeddedNotices } from '../../../../../../../../shared/distribution-notices.ts'
 import sans from './DejaVuSans.ttf' with { type: 'file' }
 import regular from './DejaVuSansMono.ttf' with { type: 'file' }
 import bold from './DejaVuSansMono-Bold.ttf' with { type: 'file' }
 import boldItalic from './DejaVuSansMono-BoldOblique.ttf' with { type: 'file' }
 import italic from './DejaVuSansMono-Oblique.ttf' with { type: 'file' }
-import license from './LICENSE' with { type: 'text' }
+
+const license = embeddedNotices()
 
 /** The map's regular, strong and emphasized text and the existing sans-serif wordmark. */
 const faces = [
@@ -20,7 +22,7 @@ const faces = [
 export const fontBuffers = faces.map(face => face.bytes)
 
 /** Inline fonts make the live page and static directory self-contained, including the redistribution notice. */
-export const fontCss = `/* DejaVu fonts: https://dejavu-fonts.github.io/\n${license} */\n${faces
+export const fontCss = `/* Third-party notices including DejaVu fonts: https://dejavu-fonts.github.io/\n${license} */\n${faces
   .map(
     face =>
       `@font-face { font-family: '${face.family}'; font-weight: ${face.weight}; font-style: ${face.style};

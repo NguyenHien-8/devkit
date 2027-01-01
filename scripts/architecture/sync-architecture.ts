@@ -20,6 +20,11 @@ const at = (ref: string, file: string) =>
 const added = new Set<string>();
 const obsolete = new Set<string>();
 function destination(file: string) {
+	const notice =
+		/^plugins\/scanners\/([a-z0-9-]+)\/(?:assets\/)?(THIRD-PARTY-NOTICES\.txt|[\w-]+\.LICENSE|upstream-licenses\.json)$/.exec(
+			file,
+		);
+	if (notice) return `../../.github/license/scanners/${notice[1]}/${notice[2]}`;
 	if (file.startsWith("patches/")) return `plugins/${file}`;
 	if (file.startsWith("test-bun/") && pin.tests.includes(file.slice(9, -8)))
 		return file.replace("test-bun/", "tests/upstream/");

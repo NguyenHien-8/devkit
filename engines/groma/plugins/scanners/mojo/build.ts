@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { scannerNotice } from '../notice-path.ts'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
 
@@ -34,7 +35,7 @@ export async function buildPackage(destination: string): Promise<void> {
     )}\n`,
   )
   await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
-  await cp(path.join(root, 'THIRD-PARTY-NOTICES.txt'), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
+  await cp(scannerNotice(root), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
 }
 
 if (import.meta.main) {

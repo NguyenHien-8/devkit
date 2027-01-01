@@ -292,7 +292,7 @@ jobs:
           DEVKIT_BUILD_VERSION="$VER" \
             DEVKIT_BUILD_TARGET="${{ matrix.target }}" \
             DEVKIT_BUILD_OUTFILE="$OUT" \
-            bun scripts/build/build.ts
+            bun scripts/build/build.ts --distribution
       - name: Smoke-test binary
         shell: bash
         run: |

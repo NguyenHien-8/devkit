@@ -224,6 +224,8 @@ fixtures. Generated packages, dependencies and compiler output stay out of Git.
 The engine and DevKit scanner distributions use AGPL-3.0. Each package includes the
 [engine license](../../engines/groma/LICENSE), which matches the [DevKit license](../../LICENSE).
 Keep separate grammar, SDK and runtime notices with their respective assets.
+See the [notice inventory](../../.github/license/README.md) for local compilation,
+distribution builds and the scanner package layout.
 
 When changing a scanner, verify its manifest against the host catalog, rebuild
 the affected packages and exercise the fixtures with the installed workers.

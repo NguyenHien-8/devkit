@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { scannerNotice } from '../notice-path.ts'
 import { buildParserPackage } from '../parser-package.ts'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
@@ -13,7 +14,7 @@ export function buildPackage(destination: string): Promise<void> {
     target: 'bun',
     assets: {
       'tree-sitter.LICENSE': path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE'),
-      'THIRD-PARTY-NOTICES.txt': path.join(root, 'THIRD-PARTY-NOTICES.txt'),
+      'THIRD-PARTY-NOTICES.txt': scannerNotice(root),
     },
   })
 }
