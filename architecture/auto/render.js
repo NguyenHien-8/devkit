@@ -18163,6 +18163,19 @@ __export(exports_build, {
   Z: () => Z
 });
 
+// engines/groma/src/shared/require-value.ts
+function requireValue(value) {
+  if (value === undefined || value === null)
+    throw new TypeError(`Expected a required value, received ${value}`);
+  return value;
+}
+function itemAt(items, index) {
+  const value = items[index];
+  if (value === undefined)
+    throw new RangeError(`Missing item at index ${index} (length ${items.length})`);
+  return value;
+}
+
 // engines/groma/src/features/authoring/web/authoring.ts
 function createAuthoring(data, deps) {
   const { add, approve, edit, remove, storeDrawing: store } = data;
@@ -18842,7 +18855,7 @@ function approvalBar(approveLabel, onWriting = () => {}) {
   buttons.append(cancel, approve);
   bar.append(error, buttons);
   const writes = oneWriteAtATime((writing) => {
-    bar.closest("form").inert = writing;
+    requireValue(bar.closest("form")).inert = writing;
     onWriting(writing);
   });
   return {
@@ -41569,7 +41582,7 @@ function currentBlockStyleLabel(state) {
   const match = line.match(/^ {0,3}(#{1,6})\s+/);
   if (!match)
     return "Normal text";
-  return HEADING_LABELS[match[1].length] ?? "Normal text";
+  return HEADING_LABELS[itemAt(match, 1).length] ?? "Normal text";
 }
 function cursorPosition(state) {
   const head = state.selection.main.head;
@@ -41941,7 +41954,7 @@ function parseAttributes(raw) {
   const attrs = {};
   const pattern = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
   for (const match of raw.matchAll(pattern)) {
-    const name = match[1].toLowerCase();
+    const name = itemAt(match, 1).toLowerCase();
     const value = match[2] ?? match[3] ?? match[4] ?? "";
     attrs[name] = decodeEntities(value);
   }
@@ -41949,7 +41962,7 @@ function parseAttributes(raw) {
 }
 function closeTagOnStack(stack, tag) {
   for (let index = stack.length - 1;index > 0; index -= 1) {
-    if (stack[index].tag === tag) {
+    if (itemAt(stack, index).tag === tag) {
       stack.length = index;
       return;
     }
@@ -41961,13 +41974,13 @@ function parseHtmlTree(html) {
   const cleaned = html.replace(/<!--[\s\S]*?-->/g, "");
   const tokenPattern = /<\/?([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>|([^<]+)/g;
   for (const match of cleaned.matchAll(tokenPattern)) {
-    const current = stack[stack.length - 1];
+    const current = itemAt(stack, stack.length - 1);
     if (match[3] !== undefined) {
       current.children.push({ kind: "text", value: decodeEntities(match[3]) });
       continue;
     }
     const rawTag = match[0];
-    const tag = match[1].toLowerCase();
+    const tag = itemAt(match, 1).toLowerCase();
     if (rawTag.startsWith("</")) {
       closeTagOnStack(stack, tag);
       continue;
@@ -42020,7 +42033,7 @@ function serializeTable(node, minHeading) {
   const divider = `| ${Array.from({ length: cols }, () => "---").join(" | ")} |`;
   return `
 
-${[padRow(matrix[0]), divider, ...matrix.slice(1).map(padRow)].join(`
+${[padRow(itemAt(matrix, 0)), divider, ...matrix.slice(1).map(padRow)].join(`
 `)}
 
 `;
@@ -42239,7 +42252,7 @@ function lineDecorationFor(text, inFence) {
     return CODE_LINE;
   const heading = text.match(/^ {0,3}(#{1,6})\s+/);
   if (heading)
-    return HEADING_DECORATIONS[heading[1].length - 1];
+    return HEADING_DECORATIONS[itemAt(heading, 1).length - 1];
   if (/^ {0,3}>\s?/.test(text))
     return QUOTE_LINE;
   if (/^ {0,3}(?:---|\*\*\*|___)\s*$/.test(text))
@@ -42252,7 +42265,7 @@ function decorateRecordTokensOnLine(builder, lineFrom, text, lookup) {
   if (lookup.size === 0)
     return;
   for (const match of text.matchAll(RECORD_TOKEN)) {
-    const token = match[1];
+    const token = itemAt(match, 1);
     const record = resolveRecordToken(token, lookup);
     if (record === undefined)
       continue;
@@ -42269,7 +42282,7 @@ function decorateRecordTokensOnLine(builder, lineFrom, text, lookup) {
 function nextFenceState(currentFence, fenceMatch) {
   if (!fenceMatch)
     return currentFence;
-  const delim = fenceMatch[1];
+  const delim = itemAt(fenceMatch, 1);
   if (currentFence === "")
     return delim;
   return delim[0] === currentFence[0] && delim.length >= currentFence.length ? "" : currentFence;
@@ -59098,14 +59111,14 @@ function extractPlainCallout(element) {
     if (!match)
       return "";
     element[2] = first.slice(match[0].length);
-    return match[1].toLowerCase();
+    return itemAt(match, 1).toLowerCase();
   }
   if (Array.isArray(first) && first[0] === "p" && typeof first[2] === "string") {
     const match = first[2].match(pattern);
     if (!match)
       return "";
     first[2] = first[2].slice(match[0].length);
-    return match[1].toLowerCase();
+    return itemAt(match, 1).toLowerCase();
   }
   return "";
 }
@@ -59142,7 +59155,7 @@ function autolinkTextNodes(text, lookup) {
   const out = [];
   let cursor = 0;
   for (const match of text.matchAll(RECORD_TOKEN)) {
-    const token = match[1];
+    const token = itemAt(match, 1);
     const index = match.index ?? 0;
     const record = resolveRecordToken(token, lookup);
     if (record === undefined)
@@ -59868,7 +59881,7 @@ function choiceField(name, label, value, choices) {
     list.className = "choice-list";
     list.append(filterBox(list, label));
     appendRows(list, name, listed, value);
-    field.append(listSwitch(name, label, choices.find((choice) => choice.value === ""), value, list), list);
+    field.append(listSwitch(name, label, requireValue(choices.find((choice) => choice.value === "")), value, list), list);
   }
   const namePick = () => {
     pick.textContent = pickedLabel(field, value);
@@ -59881,14 +59894,17 @@ function pickedLabel(field, value) {
   const picked = field.querySelector('input[type="radio"]:checked');
   if (picked === null)
     return value === undefined ? "mixed" : "";
-  return picked.value === "" ? "" : picked.getAttribute("aria-label");
+  return picked.value === "" ? "" : requireValue(picked.getAttribute("aria-label"));
 }
 function appendRows(host, name, choices, value) {
   const rows = new Map;
   for (const choice of choices) {
-    if (!rows.has(choice.heading))
-      rows.set(choice.heading, choiceRow(host, choice.heading));
-    rows.get(choice.heading).append(choiceOption(name, choice, value));
+    let row = rows.get(choice.heading);
+    if (!row) {
+      row = choiceRow(host, choice.heading);
+      rows.set(choice.heading, row);
+    }
+    row.append(choiceOption(name, choice, value));
   }
 }
 function choiceRow(host, heading) {
@@ -59960,7 +59976,7 @@ function filterBox(list, label) {
   filter.addEventListener("input", () => {
     const typed = filter.value.trim().toLowerCase();
     for (const option of list.querySelectorAll(".choices label")) {
-      option.hidden = ![option.title, option.dataset.heading].some((text) => text.toLowerCase().includes(typed));
+      option.hidden = ![option.title, requireValue(option.dataset.heading)].some((text) => text.toLowerCase().includes(typed));
     }
   });
   filter.addEventListener("keydown", (event) => {
@@ -60018,7 +60034,7 @@ function entryRow(host, key, entries, read, mayOpen) {
 function paintWriteEntries(host, key, entries, read) {
   const row = entryRow(host, key, entries, read, () => true);
   row.classList.add("of-pane");
-  host.querySelector(".body").prepend(row);
+  requireValue(host.querySelector(".body")).prepend(row);
 }
 function errorLine() {
   const line = document.createElement("p");
@@ -60096,8 +60112,8 @@ function openWriteView(host, key, { approveLabel, fields, question, write, entri
     if (outcome === "stored")
       close(created);
   });
-  host.querySelector(".tabs").replaceChildren();
-  host.querySelector(".body").replaceChildren(view);
+  requireValue(host.querySelector(".tabs")).replaceChildren();
+  requireValue(host.querySelector(".body")).replaceChildren(view);
   const firstInput = view.querySelector('.write-form :is(input:not([type="hidden"]):not([type="file"]):not(.md-popover-input), textarea, select)');
   (firstInput ?? approval.approveButton).focus();
 }
@@ -60333,7 +60349,7 @@ function promotedPeer(relationship, selectedId, parentOf) {
   const other = outgoing ? ancestorIds(relationship.target, parentOf) : sourceChain;
   const depthFromRoot = own.length - 1 - own.indexOf(selectedId);
   const peerIndex = Math.max(0, other.length - 1 - depthFromRoot);
-  return { outgoing, peerId: other[peerIndex] };
+  return { outgoing, peerId: requireValue(other[peerIndex]) };
 }
 
 // engines/groma/src/features/authoring/tag-selection.ts
@@ -60554,7 +60570,7 @@ function bindTagList(host, button, actions) {
       next = visible.length - 1;
     if (next >= visible.length)
       next = 0;
-    const option = visible[next];
+    const option = itemAt(visible, next);
     find.focus();
     highlight(option);
     option.row.scrollIntoView({ block: "nearest" });
@@ -60685,7 +60701,7 @@ function bindTagFocus(initialWorld, initial, paintFocus, onCommit) {
   let world = initialWorld;
   let focus = initial;
   let committed;
-  const host = document.getElementById("tag-control");
+  const host = requireValue(document.getElementById("tag-control"));
   const bar = document.createElement("div");
   bar.className = "floating-map-bar menu-bar";
   const button = tagsButton();
@@ -61333,7 +61349,7 @@ function partsBySurface(draft, world) {
   }
   const position = new Map([...onMap.keys()].map((id, index) => [id, index]));
   for (const siblings of [top, ...[...tree.values()].map((part) => part.inside)]) {
-    siblings.sort((left, right) => rankOf(left) - rankOf(right) || position.get(left.id) - position.get(right.id));
+    siblings.sort((left, right) => rankOf(left) - rankOf(right) || requireValue(position.get(left.id)) - requireValue(position.get(right.id)));
   }
   return top;
 }
@@ -61746,7 +61762,7 @@ function floorsOf(code, ranges, base) {
     return [];
   const floors = grouped(measured, visibleFloorCount(measured.length, ranges.filesPerComponent)).map((group) => ({
     files: group.map((file) => file.file),
-    facadeFileType: group[0].fileType,
+    facadeFileType: itemAt(group, 0).fileType,
     heightUnits: Math.max(...group.map((file) => file.heightUnits)),
     footprint: {
       w: Math.max(...group.map((file) => file.footprint.w)),
@@ -61754,8 +61770,8 @@ function floorsOf(code, ranges, base) {
     }
   }));
   for (let index = floors.length - 2;index >= 0; index -= 1) {
-    floors[index].footprint.w = Math.max(floors[index].footprint.w, floors[index + 1].footprint.w);
-    floors[index].footprint.d = Math.max(floors[index].footprint.d, floors[index + 1].footprint.d);
+    itemAt(floors, index).footprint.w = Math.max(itemAt(floors, index).footprint.w, itemAt(floors, index + 1).footprint.w);
+    itemAt(floors, index).footprint.d = Math.max(itemAt(floors, index).footprint.d, itemAt(floors, index + 1).footprint.d);
   }
   return floors;
 }
@@ -61813,7 +61829,7 @@ function line(on, ...pairs) {
   return { on, line: pairs, kind: "line", accent: false };
 }
 function frame(on, outline) {
-  return line(on, ...outline.flat(), ...outline[0]);
+  return line(on, ...outline.flat(), ...itemAt(outline, 0));
 }
 function block2(on, outline) {
   return { on, line: outline.flat(), kind: "solid", accent: false };
@@ -61886,7 +61902,7 @@ var NET = [
     [0.78, 0.64]
   ]
 ];
-var NET_LINES = NET.slice(1).flatMap((layer, index) => layer.flatMap(([x, y]) => NET[index].map(([px, py]) => line("top", px, py, x, y))));
+var NET_LINES = NET.slice(1).flatMap((layer, index) => layer.flatMap(([x, y]) => itemAt(NET, index).map(([px, py]) => line("top", px, py, x, y))));
 var aiIcons = {
   model: [
     prism(rounded(0.04, 0.1, 0.96, 0.9, 0.1), 0, 0.05, ...NET_LINES),
@@ -62989,7 +63005,7 @@ function globeMarks(x, y, r) {
   const chord = (dy) => Math.sqrt(r * r - dy * dy);
   const parallel = (dy) => line("top", x - chord(dy), y + dy, x + chord(dy), y + dy);
   const meridian = ellipse(x, y, r * 0.45, r);
-  return [parallel(0), parallel(-r * 0.52), parallel(r * 0.52), line("top", ...meridian.flat(), ...meridian[0])];
+  return [parallel(0), parallel(-r * 0.52), parallel(r * 0.52), line("top", ...meridian.flat(), ...itemAt(meridian, 0))];
 }
 var OPENING = [[0.72, 1], ...arc(C2, 0.6, 0.22, 0, -180), [0.28, 1]];
 var GATE = [
@@ -63291,9 +63307,10 @@ function wrapBlock(block, width, size) {
       lineText = "";
     }
     const text = `${lineText === "" ? "" : separator}${span.text}`;
-    const line = lines.at(-1);
-    if (sameStyle(line.at(-1), span))
-      line.at(-1).text += text;
+    const line = requireValue(lines.at(-1));
+    const last = line.at(-1);
+    if (last && sameStyle(last, span))
+      last.text += text;
     else
       line.push({ text, styles: [...span.styles] });
     lineText += text;
@@ -63511,7 +63528,7 @@ function onVisibleBuilding(at, from, building) {
   const distances = [];
   for (const face of building.floors.flat()) {
     for (let index = 0;index < face.points.length; index += 1) {
-      const distance = rayEdgeDistance(from, direction, face.points[index], face.points[(index + 1) % face.points.length]);
+      const distance = rayEdgeDistance(from, direction, itemAt(face.points, index), itemAt(face.points, (index + 1) % face.points.length));
       if (distance !== null)
         distances.push(distance);
     }
@@ -63522,7 +63539,7 @@ function onVisibleBuilding(at, from, building) {
 function curvedFaces(outline, z0, z1, view) {
   const base = outline.map((point) => project(point.gx, point.gy, z0, view));
   const top = outline.map((point) => project(point.gx, point.gy, z1, view));
-  const extreme = (better) => base.reduce((best, point, index) => better(point, base[best]) ? index : best, 0);
+  const extreme = (better) => base.reduce((best, point, index) => better(point, itemAt(base, best)) ? index : best, 0);
   const left = extreme((a, b) => a.x < b.x);
   const right = extreme((a, b) => a.x > b.x);
   const path = (step) => {
@@ -63535,7 +63552,7 @@ function curvedFaces(outline, z0, z1, view) {
   };
   const yaw = view.yaw * RAD;
   const depth = (index) => {
-    const point = outline[index];
+    const point = itemAt(outline, index);
     return point.gx * Math.sin(yaw) + point.gy * Math.cos(yaw);
   };
   const paths = [path(-1), path(1)];
@@ -63547,7 +63564,7 @@ function curvedFaces(outline, z0, z1, view) {
     {
       side: "left",
       plane: Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw)) ? "left" : "right",
-      points: [...band.map((index) => base[index]), ...band.map((index) => top[index]).reverse()]
+      points: [...band.map((index) => itemAt(base, index)), ...band.map((index) => itemAt(top, index)).reverse()]
     },
     { side: "top", points: top }
   ];
@@ -63565,7 +63582,7 @@ function buildingFloors(building, view) {
   const faces = [];
   let height = 0;
   for (const [index, floor] of building.floors.entries()) {
-    const rect = rects[index];
+    const rect = itemAt(rects, index);
     const nextHeight = height + floor.heightUnits;
     const floorFaces = boxFaces(rect, height, nextHeight, view);
     const next = rects[index + 1];
@@ -63642,10 +63659,10 @@ function projectScene(scene, profile, view = DEFAULT_PROJECTION) {
     const cells = route.points;
     const end = cells.length - 1;
     const points = cells.map((point) => project(point.gx, point.gy, 0, view));
-    points[0] = onVisibleBuilding(points[0], points[1], visibleBuildings.get(route.source));
-    points[end] = onVisibleBuilding(points[end], points[end - 1], visibleBuildings.get(route.target));
-    const last = cells[end];
-    const before = cells[end - 1];
+    points[0] = onVisibleBuilding(itemAt(points, 0), itemAt(points, 1), visibleBuildings.get(route.source));
+    points[end] = onVisibleBuilding(itemAt(points, end), itemAt(points, end - 1), visibleBuildings.get(route.target));
+    const last = itemAt(cells, end);
+    const before = itemAt(cells, end - 1);
     const turn = last.gx > before.gx ? 0 : last.gy > before.gy ? 90 : last.gx < before.gx ? 180 : 270;
     return { route, points, arrow: { at: points[end], turn } };
   });
@@ -63681,7 +63698,7 @@ function wallTone(outward, view) {
 }
 function distinct(outline) {
   return outline.filter(([a, b], index) => {
-    const [c, d] = outline[(index + outline.length - 1) % outline.length];
+    const [c, d] = itemAt(outline, (index + outline.length - 1) % outline.length);
     return Math.hypot(a - c, b - d) > TOUCH;
   });
 }
@@ -63689,31 +63706,31 @@ function turnBetween(heading, other) {
   return Math.abs((heading - other + 540) % 360 - 180);
 }
 function walls(outline, reader) {
-  const next = (index) => outline[(index + 1) % outline.length];
+  const next = (index) => itemAt(outline, (index + 1) % outline.length);
   const winding = Math.sign(outline.reduce((sum, [a, b], index) => sum + a * next(index)[1] - next(index)[0] * b, 0));
   const heading = outline.map(([a, b], index) => Math.atan2(next(index)[1] - b, next(index)[0] - a) / RAD2);
   return outline.map(([a, b], index) => {
     const [c, d] = next(index);
     const length = Math.hypot(c - a, d - b);
     const outward = [winding * (d - b) / length, -winding * (c - a) / length, 0];
-    const before = heading[(index + outline.length - 1) % outline.length];
-    return { outward, seen: dot2(outward, reader) > SEEN, creased: turnBetween(heading[index], before) > CREASE };
+    const before = itemAt(heading, (index + outline.length - 1) % outline.length);
+    return { outward, seen: dot2(outward, reader) > SEEN, creased: turnBetween(itemAt(heading, index), before) > CREASE };
   });
 }
 function wallRuns(all) {
   const count = all.length;
-  const startsRun = (index) => all[index].seen && (!all[(index + count - 1) % count].seen || all[index].creased);
+  const startsRun = (index) => itemAt(all, index).seen && (!itemAt(all, (index + count - 1) % count).seen || itemAt(all, index).creased);
   const first = all.findIndex((_, index) => startsRun(index));
   if (first < 0)
     return [];
   const runs = [];
   for (let step = 0;step < count; step++) {
     const index = (first + step) % count;
-    if (!all[index].seen)
+    if (!itemAt(all, index).seen)
       continue;
     if (startsRun(index))
       runs.push([]);
-    runs.at(-1).push(index);
+    requireValue(runs.at(-1)).push(index);
   }
   return runs;
 }
@@ -63724,9 +63741,9 @@ function prismFaces(prism, view) {
   const all = walls(outline, reader);
   const depth = (face) => face.points.reduce((sum, point) => sum + dot2(point, reader), 0) / face.points.length;
   const seenWalls = wallRuns(all).map((run) => {
-    const spots = [...run, (run.at(-1) + 1) % outline.length].map((index) => outline[index]);
+    const spots = [...run, (requireValue(run.at(-1)) + 1) % outline.length].map((index) => itemAt(outline, index));
     const facing = run.reduce((sum, index) => {
-      const [x, y] = all[index].outward;
+      const [x, y] = itemAt(all, index).outward;
       return [sum[0] + x, sum[1] + y, 0];
     }, [0, 0, 0]);
     return {
@@ -63757,7 +63774,7 @@ function groundMiddle(parts) {
 function markPoints(part, mark, view) {
   const reader = towardsReader(view);
   const { max } = boundsOf2(part);
-  const pairs = Array.from({ length: mark.line.length / 2 }, (_, index) => [mark.line[2 * index], mark.line[2 * index + 1]]);
+  const pairs = Array.from({ length: mark.line.length / 2 }, (_, index) => [itemAt(mark.line, 2 * index), itemAt(mark.line, 2 * index + 1)]);
   if (mark.on === "top")
     return pairs.map(([x, y]) => [x, y, max[2]]);
   if (mark.on === "south")
@@ -63781,7 +63798,7 @@ function backToFront(parts, view) {
   const drawn = [];
   while (waiting.length > 0) {
     const next = waiting.findIndex((candidate) => !waiting.some((other) => other !== candidate && hides(candidate.bounds, other.bounds, reader)));
-    drawn.push(waiting.splice(Math.max(next, 0), 1)[0].part);
+    drawn.push(itemAt(waiting.splice(Math.max(next, 0), 1), 0).part);
   }
   return drawn;
 }
@@ -63846,7 +63863,7 @@ function writeAttributes(element, before, after) {
   }
   for (const name in after) {
     if (name !== "class" && after[name] !== before[name])
-      element.setAttribute(name, after[name]);
+      element.setAttribute(name, requireValue(after[name]));
   }
   for (const name in before) {
     if (name !== "class" && !(name in after))
@@ -63854,7 +63871,7 @@ function writeAttributes(element, before, after) {
   }
 }
 function update(element, item) {
-  const before = drawn.get(element);
+  const before = requireValue(drawn.get(element));
   writeAttributes(element, before.attributes, item.attributes);
   drawn.set(element, item);
   if (typeof item.children === "string") {
@@ -64041,7 +64058,7 @@ function shownTheme(mode, themes, prefersDark) {
   const named = themes.find((theme) => theme.id === mode);
   if (named !== undefined)
     return named;
-  return themes.find((theme) => theme.scheme === (prefersDark ? "dark" : "light")) ?? themes[0];
+  return themes.find((theme) => theme.scheme === (prefersDark ? "dark" : "light")) ?? itemAt(themes, 0);
 }
 
 // engines/groma/src/features/settings/themes/bundled.ts
@@ -64154,7 +64171,7 @@ function bundledTheme(id) {
 }
 
 // engines/groma/src/features/settings/themes/devkit.ts
-var nativeDark = bundledTheme("dark");
+var nativeDark = requireValue(bundledTheme("dark"));
 var embeddedThemeKey = "devkit-map-theme";
 var devkitThemes = [
   themeDefinition("devkit-light", {
@@ -64262,10 +64279,10 @@ function upperEdgeOf(points) {
   return points.slice(points.length / 2);
 }
 function wallsOf({ floors }) {
-  return floors[0].filter((face) => face.side !== "top");
+  return itemAt(floors, 0).filter((face) => face.side !== "top");
 }
 function roofOf({ floors }) {
-  return floors.at(-1).find((face) => face.side === "top").points;
+  return requireValue(requireValue(floors.at(-1)).find((face) => face.side === "top")).points;
 }
 function outlineOf({ floors }) {
   const corners = floors.flat().flatMap((face) => face.points).sort((one, other) => one.x - other.x || one.y - other.y);
@@ -64273,7 +64290,7 @@ function outlineOf({ floors }) {
   const half = (ordered) => {
     const chain = [];
     for (const point of ordered) {
-      while (chain.length > 1 && !isLeftTurn(chain.at(-2), chain.at(-1), point))
+      while (chain.length > 1 && !isLeftTurn(requireValue(chain.at(-2)), requireValue(chain.at(-1)), point))
         chain.pop();
       chain.push(point);
     }
@@ -64283,21 +64300,24 @@ function outlineOf({ floors }) {
 }
 function innerEdges(walls) {
   const [one, other] = walls;
-  const isShared = ({ x, y }) => other.points.some((point) => point.x === x && point.y === y);
-  return [
-    ...walls.map((wall) => upperEdgeOf(wall.points)),
-    ...one === undefined || other === undefined ? [] : [one.points.filter(isShared)]
-  ];
+  const edges = walls.map((wall) => upperEdgeOf(wall.points));
+  if (one && other)
+    edges.push(one.points.filter(({ x, y }) => other.points.some((point) => point.x === x && point.y === y)));
+  return edges;
 }
 function lowestPart(roof, share) {
   const heights = roof.map((point) => point.y);
   const bottom = Math.max(...heights);
   const level = bottom - (bottom - Math.min(...heights)) * share;
   const atLevel = (one, other) => between(one, other, (level - one.y) / (other.y - one.y));
-  const first = roof.findIndex((point, index) => point.y > level && roof.at(index - 1).y <= level);
+  const first = roof.findIndex((point, index) => point.y > level && requireValue(roof.at(index - 1)).y <= level);
   const ring = [...roof.slice(first), ...roof.slice(0, first)];
   const count = ring.findIndex((point) => point.y <= level);
-  return [atLevel(ring.at(-1), ring[0]), ...ring.slice(0, count), atLevel(ring[count - 1], ring[count])];
+  return [
+    atLevel(requireValue(ring.at(-1)), itemAt(ring, 0)),
+    ...ring.slice(0, count),
+    atLevel(itemAt(ring, count - 1), itemAt(ring, count))
+  ];
 }
 function foundation({ building, ...projected }, walls) {
   if (walls.length === 0) {
@@ -64307,12 +64327,12 @@ function foundation({ building, ...projected }, walls) {
   }
   const share = Math.min(1, FOUNDATION_HEIGHT / building.heightUnits);
   return walls.map(({ side, points }) => {
-    const top = footOf(points).map((point, index) => between(point, points.at(-1 - index), share));
+    const top = footOf(points).map((point, index) => between(point, requireValue(points.at(-1 - index)), share));
     return node("polygon", { points: pointsAttribute([...footOf(points), ...top.reverse()]) }, `face foundation ${side}`);
   });
 }
 function crossOver(roof) {
-  const at = (share) => roof[Math.floor(roof.length * share)];
+  const at = (share) => itemAt(roof, Math.floor(roof.length * share));
   return [
     [at(1 / 8), at(5 / 8)],
     [at(3 / 8), at(7 / 8)]
@@ -64357,9 +64377,9 @@ function stakes({ draftMark }, surface) {
     return between(from, to, Math.min(Math.max(length * 0.1, 12), 44, length / 2) / length);
   };
   const corners = surface.map((corner, index) => [
-    towards(corner, surface.at(index - 1)),
+    towards(corner, requireValue(surface.at(index - 1))),
     corner,
-    towards(corner, surface[(index + 1) % surface.length])
+    towards(corner, itemAt(surface, (index + 1) % surface.length))
   ]);
   return [node("path", { d: lines(corners) }, "stakes")];
 }
@@ -64514,10 +64534,10 @@ function layerPlanesSvg(scene) {
   if (scene.layerPlanes.length === 0)
     return [];
   const risers = scene.layerPlanes.slice(1).flatMap((plane, index) => {
-    const below = scene.layerPlanes[index];
+    const below = itemAt(scene.layerPlanes, index);
     return plane.polygon.map((point, corner) => node("line", {
-      x1: below.polygon[corner].x,
-      y1: below.polygon[corner].y,
+      x1: itemAt(below.polygon, corner).x,
+      y1: itemAt(below.polygon, corner).y,
       x2: point.x,
       y2: point.y
     }));
@@ -65265,10 +65285,10 @@ function blendBuilding(from, to, amount) {
     heightUnits: mix(from.heightUnits, to.heightUnits, amount),
     floors: sameFloors ? to.floors.map((floor, index) => ({
       ...floor,
-      heightUnits: mix(from.floors[index].heightUnits, floor.heightUnits, amount),
+      heightUnits: mix(itemAt(from.floors, index).heightUnits, floor.heightUnits, amount),
       footprint: {
-        w: mix(from.floors[index].footprint.w, floor.footprint.w, amount),
-        d: mix(from.floors[index].footprint.d, floor.footprint.d, amount)
+        w: mix(itemAt(from.floors, index).footprint.w, floor.footprint.w, amount),
+        d: mix(itemAt(from.floors, index).footprint.d, floor.footprint.d, amount)
       }
     })) : amount < 0.5 ? from.floors : to.floors,
     lines: amount < 0.5 ? from.lines : to.lines
@@ -65277,21 +65297,21 @@ function blendBuilding(from, to, amount) {
 function fractionsOf(points) {
   const distances = [0];
   for (let index = 1;index < points.length; index++) {
-    const previous = points[index - 1];
-    const point = points[index];
-    distances.push(distances[index - 1] + Math.hypot(point.gx - previous.gx, point.gy - previous.gy));
+    const previous = itemAt(points, index - 1);
+    const point = itemAt(points, index);
+    distances.push(itemAt(distances, index - 1) + Math.hypot(point.gx - previous.gx, point.gy - previous.gy));
   }
-  const length = distances.at(-1);
+  const length = requireValue(distances.at(-1));
   return length === 0 ? points.map((_, index) => index / Math.max(1, points.length - 1)) : distances.map((distance) => distance / length);
 }
 function pointAt(points, fractions, fraction) {
   let index = 1;
-  while (index < fractions.length - 1 && fractions[index] < fraction)
+  while (index < fractions.length - 1 && itemAt(fractions, index) < fraction)
     index++;
-  const start = points[index - 1];
-  const end = points[index];
-  const span = fractions[index] - fractions[index - 1];
-  const along = span === 0 ? 0 : (fraction - fractions[index - 1]) / span;
+  const start = itemAt(points, index - 1);
+  const end = itemAt(points, index);
+  const span = itemAt(fractions, index) - itemAt(fractions, index - 1);
+  const along = span === 0 ? 0 : (fraction - itemAt(fractions, index - 1)) / span;
   return { gx: mix(start.gx, end.gx, along), gy: mix(start.gy, end.gy, along) };
 }
 function matchPoints(from, to) {
@@ -65305,7 +65325,7 @@ function matchPoints(from, to) {
 }
 function drawnPath(points, fraction) {
   const fractions = fractionsOf(points);
-  const kept = points.filter((_, index) => index === 0 || fractions[index] < fraction);
+  const kept = points.filter((_, index) => index === 0 || itemAt(fractions, index) < fraction);
   return [...kept, pointAt(points, fractions, fraction)];
 }
 function blendRoute(from, to, amount) {
@@ -65313,8 +65333,8 @@ function blendRoute(from, to, amount) {
   return {
     ...to,
     points: start.map((point, index) => ({
-      gx: mix(point.gx, end[index].gx, amount),
-      gy: mix(point.gy, end[index].gy, amount)
+      gx: mix(point.gx, itemAt(end, index).gx, amount),
+      gy: mix(point.gy, itemAt(end, index).gy, amount)
     }))
   };
 }
@@ -65479,7 +65499,7 @@ function createDrawBar(page, actions) {
   bar.setAttribute("aria-label", "Drawing");
   const tools = TOOLS.map((item) => ({ ...item, button: toolButton(item, () => actions.choose(item.tool)) }));
   const [select, ...others] = tools.map(({ button }) => button);
-  const connect = others.pop();
+  const connect = requireValue(others.pop());
   const undo = toolButton({ name: "Undo", label: "Undo", key: "Meta+Z", icon: undoIcon }, actions.undo);
   const redo = toolButton({ name: "Redo", label: "Redo", key: "Shift+Meta+Z", icon: redoIcon }, actions.redo);
   const title = node2("input", "", "title");
@@ -65488,7 +65508,7 @@ function createDrawBar(page, actions) {
   const approval = approvalBar("Save", actions.onSaving);
   const rule = () => node2("span", "", "rule");
   const toolRow = node2("div", "", "tools");
-  toolRow.append(select, rule(), ...others, rule(), connect);
+  toolRow.append(requireValue(select), rule(), ...others, rule(), connect);
   const steps = node2("div", "", "steps");
   steps.append(rule(), undo, redo, rule());
   bar.append(toolRow, steps, title, approval.bar);
@@ -65516,7 +65536,7 @@ function createDrawBar(page, actions) {
       title.classList.remove("missing");
       bar.hidden = false;
       if (isFocused)
-        select.focus();
+        requireValue(select).focus();
     },
     hide() {
       names.close();
@@ -65630,7 +65650,7 @@ function surfaceLabelStep(zoom) {
   return TITLE_STEPS.findIndex((step) => zoom < step.below);
 }
 function surfaceLabelLayout(text, size, zoom, view, icon = false) {
-  const step = TITLE_STEPS[surfaceLabelStep(zoom)];
+  const step = itemAt(TITLE_STEPS, surfaceLabelStep(zoom));
   const length = (x, y) => {
     const axis = project(x / PLANE, y / PLANE, 0, view);
     return Math.hypot(round(axis.x), round(axis.y));
@@ -65721,7 +65741,7 @@ function floorSvg(projected, faces, floor) {
     const shape = node("polygon", { points }, `face ${face.side}`);
     if (face.side === "top")
       return [shape];
-    const pattern = floorPattern(projected, floor, face.plane);
+    const pattern = floorPattern(projected, floor, requireValue(face.plane));
     return [shape, node("polygon", { points, style: `fill:url(#${pattern})` }, `pattern ${face.side}`)];
   });
   return floor === undefined ? body : [node("g", { "data-files": floor.files.join(`
@@ -65838,7 +65858,7 @@ function islandsSvg(scene, zoom = 1, still) {
 }
 function slabsSvg(scene, zoom = 1, still) {
   return scene.slabs.map(({ slab, faces, text }) => {
-    const top = faces.find((face) => face.side === "top");
+    const top = requireValue(faces.find((face) => face.side === "top"));
     const attributes = {
       "aria-label": slab.title,
       "data-id": slab.representationId,
@@ -65931,9 +65951,9 @@ function sceneAtSeparation(scene, separation) {
     const routeLayer = ownLayers.reduce((deepest, layer) => layerIndex(layer) > layerIndex(deepest) ? layer : deepest);
     const routeLift = liftOf(routeLayer);
     const points = item.points.map((point) => shift2(point, routeLift));
-    const endpoints = [item.points[0], item.points.at(-1)];
+    const endpoints = [itemAt(item.points, 0), requireValue(item.points.at(-1))];
     const lifts = endpoints.flatMap((point, index) => {
-      const ownLift = liftOf(ownLayers[index]);
+      const ownLift = liftOf(itemAt(ownLayers, index));
       return ownLift === routeLift ? [] : [{ from: shift2(point, ownLift), to: shift2(point, routeLift) }];
     });
     return {
@@ -66030,9 +66050,9 @@ function flattenRouteEnd(points, building, amount) {
   const end = { gx: at.gx + shift, gy: at.gy + shift };
   const along = horizontal ? "gy" : "gx";
   let join = 1;
-  while (join + 2 < points.length && points[join + 1][along] > at[along] && points[join + 1][along] <= end[along])
+  while (join + 2 < points.length && itemAt(points, join + 1)[along] > at[along] && itemAt(points, join + 1)[along] <= end[along])
     join += 2;
-  const bend = { ...points[join], [along]: end[along] };
+  const bend = { ...itemAt(points, join), [along]: end[along] };
   return [end, bend, ...points.slice(join + 1)];
 }
 function flattenSheet(sheet, amount) {
@@ -66045,14 +66065,17 @@ function flattenSheet(sheet, amount) {
     routes: sheet.routes.map((route) => {
       const points = [...route.points];
       if (points.length === 2) {
-        const middle = { gx: (points[0].gx + points[1].gx) / 2, gy: (points[0].gy + points[1].gy) / 2 };
+        const middle = {
+          gx: (itemAt(points, 0).gx + itemAt(points, 1).gx) / 2,
+          gy: (itemAt(points, 0).gy + itemAt(points, 1).gy) / 2
+        };
         points.splice(1, 0, { ...middle }, { ...middle });
       }
       const fromSource = flattenRouteEnd(points, buildings.get(route.source), amount);
       const settled = flattenRouteEnd(fromSource.reverse(), buildings.get(route.target), amount).reverse();
       return {
         ...route,
-        points: settled.filter((point, index) => index === 0 || point.gx !== settled[index - 1].gx || point.gy !== settled[index - 1].gy)
+        points: settled.filter((point, index) => index === 0 || point.gx !== itemAt(settled, index - 1).gx || point.gy !== itemAt(settled, index - 1).gy)
       };
     }),
     buildings: sheet.buildings.map((building) => ({
@@ -66079,7 +66102,7 @@ function flattenSheet(sheet, amount) {
 function presentScene(sheet, profile, pose) {
   const projected = projectScene(flattenSheet(sheet, pose.flatten), profile, pose);
   projected.routes.forEach((item, index) => {
-    item.route = sheet.routes[index];
+    item.route = itemAt(sheet.routes, index);
   });
   if (pose.flatten === 1) {
     projected.slabs = projected.slabs.map((item) => ({ ...item, faces: item.faces.filter((face) => face.side === "top") }));
@@ -66253,7 +66276,7 @@ function boxesOf(placement) {
   const add = (key, drawn, holder) => {
     const box = { ...drawn, key, contents: [] };
     if (holder !== undefined)
-      stand(box, boxes.get(holder));
+      stand(box, requireValue(boxes.get(holder)));
     boxes.set(key, box);
   };
   add(SHEET, { kind: "sheet", item: { rect: placement.sheet } });
@@ -66447,7 +66470,7 @@ function islandMembership(placement) {
   };
 }
 function moveIsland(placement, islandKey, dx, dy, membership) {
-  const island = placement.islands.find((candidate) => candidate.key === islandKey);
+  const island = requireValue(placement.islands.find((candidate) => candidate.key === islandKey));
   island.rect = translate(island.rect, dx, dy);
   for (const slab of placement.slabs)
     if (slab.island === islandKey)
@@ -66485,8 +66508,8 @@ function connections(relationships, ownerByElement, rects) {
     const key = `${source}\x00${target}`;
     const connection = grouped.get(key) ?? { source, target, weight: 0, alignmentY: 0 };
     connection.weight += 1;
-    const sourceOffset = centre2(rects.get(relationship.source)).y - centre2(rects.get(source)).y;
-    const targetOffset = centre2(rects.get(relationship.target)).y - centre2(rects.get(target)).y;
+    const sourceOffset = centre2(requireValue(rects.get(relationship.source))).y - centre2(requireValue(rects.get(source))).y;
+    const targetOffset = centre2(requireValue(rects.get(relationship.target))).y - centre2(requireValue(rects.get(target))).y;
     connection.alignmentY += targetOffset - sourceOffset;
     grouped.set(key, connection);
   }
@@ -66539,8 +66562,8 @@ function containerFlow(placement, systemIsland, relationships) {
       return [];
     }))
   ].sort((a, b) => {
-    const left = units.find((unit) => unit.representationId === a);
-    const right = units.find((unit) => unit.representationId === b);
+    const left = requireValue(units.find((unit) => unit.representationId === a));
+    const right = requireValue(units.find((unit) => unit.representationId === b));
     return left.rect.gy - right.rect.gy || compareNames(a, b);
   });
   if (entries.length === 0)
@@ -66552,7 +66575,7 @@ function containerFlow(placement, systemIsland, relationships) {
   if (!core)
     return null;
   const mediatorIds = new Set(units.map((unit) => unit.representationId).filter((id) => !entryIds.has(id) && id !== core.representationId));
-  const mediators = [...mediatorIds].sort((a, b) => mediatorScore(b, mediatorIds, flow) - mediatorScore(a, mediatorIds, flow) || units.find((unit) => unit.representationId === a).rect.gy - units.find((unit) => unit.representationId === b).rect.gy || compareNames(a, b));
+  const mediators = [...mediatorIds].sort((a, b) => mediatorScore(b, mediatorIds, flow) - mediatorScore(a, mediatorIds, flow) || requireValue(units.find((unit) => unit.representationId === a)).rect.gy - requireValue(units.find((unit) => unit.representationId === b)).rect.gy || compareNames(a, b));
   return {
     entries,
     mediators,
@@ -66579,7 +66602,7 @@ function connectedCentreY(id, partners, flow, positions) {
 }
 function applyPositions(placement, units, positions) {
   for (const [id, target] of positions) {
-    const slab = units.get(id);
+    const slab = requireValue(units.get(id));
     const dx = target.gx - slab.rect.gx;
     const dy = target.gy - slab.rect.gy;
     slab.rect = target;
@@ -66597,7 +66620,7 @@ function composeSystem(placement, systemIsland, relationships) {
   const flow = containerFlow(placement, systemIsland, relationships);
   if (!flow || flow.mediators.length === 0)
     return 0;
-  const island = placement.islands.find((candidate) => candidate.key === systemIsland);
+  const island = requireValue(placement.islands.find((candidate) => candidate.key === systemIsland));
   const originalWidth = island.rect.w;
   const units = new Map(placement.slabs.filter((slab) => slab.island === systemIsland).map((slab) => [slab.representationId, slab]));
   const demand = flow.connections.filter((connection) => units.has(connection.source) || units.has(connection.target)).reduce((count, connection) => count + connection.weight, 0);
@@ -66608,9 +66631,9 @@ function composeSystem(placement, systemIsland, relationships) {
   const unitGap = Math.max(UNIT_GAP, 2 * reach);
   const minimumColumnGap = Math.max(MIN_COLUMN_GAP, 2 * reach);
   const positions = new Map([...units].map(([id, unit]) => [id, { ...unit.rect }]));
-  const entries = flow.entries.map((id) => units.get(id));
-  const mediators = flow.mediators.map((id) => units.get(id));
-  const core = units.get(flow.core);
+  const entries = flow.entries.map((id) => requireValue(units.get(id)));
+  const mediators = flow.mediators.map((id) => requireValue(units.get(id)));
+  const core = requireValue(units.get(flow.core));
   const innerTop = island.rect.gy + inset;
   const innerBottom = island.rect.gy + island.rect.d - inset - nameBand("island");
   const entryRight = Math.max(...entries.map((unit) => unit.rect.gx + unit.rect.w));
@@ -66646,7 +66669,7 @@ function composeSystem(placement, systemIsland, relationships) {
     gx: coreX,
     gy: clamp(coreCentre.weight > 0 ? coreCentre.total / coreCentre.weight - core.rect.d / 2 : core.rect.gy, innerTop, innerBottom - core.rect.d)
   });
-  const occupied = unionRects([...positions.values()]);
+  const occupied = requireValue(unionRects([...positions.values()]));
   const dx = island.rect.gx + inset - occupied.gx;
   const dy = island.rect.gy + inset - occupied.gy;
   for (const [id, rect] of positions)
@@ -66918,11 +66941,11 @@ function spotCost(rect, partners, paths, growth, bestCost) {
   return cost + paths.placementCost(rect);
 }
 function chooseSpot(item, state) {
-  const partners = [...item.partners].filter(([key]) => state.rects.has(key)).map(([key, links]) => ({ rect: state.rects.get(key), links }));
+  const partners = [...item.partners].filter(([key]) => state.rects.has(key)).map(([key, links]) => ({ rect: requireValue(state.rects.get(key)), links }));
   let best = eastOfAll(state.rects);
   if (partners.length === 0)
     return best;
-  const all = unionRects([...state.rects.values()]);
+  const all = requireValue(unionRects([...state.rects.values()]));
   let bestCost = Number.POSITIVE_INFINITY;
   const seen = new Map;
   for (const spot of spots(item, partners, all, [...state.rects.values()])) {
@@ -66934,7 +66957,7 @@ function chooseSpot(item, state) {
     seen.set(rect.gx, row);
     if (!state.paths.apart(rect))
       continue;
-    const growth = longer(unionRects([all, rect])) - longer(all);
+    const growth = longer(requireValue(unionRects([all, rect]))) - longer(all);
     const cost = spotCost(rect, partners, state.paths, growth, bestCost);
     if (cost < bestCost) {
       best = { gx: rect.gx, gy: rect.gy };
@@ -66958,20 +66981,20 @@ function placeLoose(loose, rects) {
   const block = shelf(loose);
   const start = eastOfAll(rects);
   for (const item of loose) {
-    const { gx, gy } = block.at.get(item.key);
+    const { gx, gy } = requireValue(block.at.get(item.key));
     rects.set(item.key, { gx: start.gx + gx - PAD, gy: start.gy + gy - PAD, w: item.w, d: item.d });
   }
 }
 function grow(items) {
   const entries = items.filter((item) => item.entry);
   const weights = new Map(items.map((item) => [item.key, weightOf(item)]));
-  const connected = items.filter((item) => !item.entry && item.partners.size > 0).sort((a, b) => weights.get(b.key) - weights.get(a.key));
+  const connected = items.filter((item) => !item.entry && item.partners.size > 0).sort((a, b) => requireValue(weights.get(b.key)) - requireValue(weights.get(a.key)));
   const loose = items.filter((item) => !item.entry && item.partners.size === 0);
   if (entries.length + connected.length === 0)
     return shelf(items);
   const column = shelf(entries, 1);
   const west = column.d > FOLD_ASPECT * column.w ? shelf(entries) : column;
-  const rects = new Map(entries.map((item) => [item.key, { ...west.at.get(item.key), w: item.w, d: item.d }]));
+  const rects = new Map(entries.map((item) => [item.key, { ...requireValue(west.at.get(item.key)), w: item.w, d: item.d }]));
   const state = {
     rects,
     paths: new PackingPaths(items, rects),
@@ -66982,7 +67005,7 @@ function grow(items) {
   return shelfAround(rects);
 }
 function shelfAround(rects) {
-  const all = unionRects([...rects.values()]);
+  const all = requireValue(unionRects([...rects.values()]));
   const at = new Map([...rects].map(([key, rect]) => [key, { gx: rect.gx - all.gx + PAD, gy: rect.gy - all.gy + PAD }]));
   return { w: all.w + 2 * PAD, d: all.d + 2 * PAD, at };
 }
@@ -67011,12 +67034,15 @@ class NearbyBodies {
     });
   }
   move(index) {
-    const body = this.bodies[index];
+    const body = itemAt(this.bodies, index);
     const x = Math.floor(body.x / this.width);
     const y = Math.floor(body.y / this.depth);
-    if (x === this.xs[index] && y === this.ys[index])
+    const oldX = this.xs[index];
+    const oldY = this.ys[index];
+    if (x === oldX && y === oldY)
       return;
-    this.cells.get(this.xs[index])?.get(this.ys[index])?.delete(index);
+    if (oldX !== undefined && oldY !== undefined)
+      this.cells.get(oldX)?.get(oldY)?.delete(index);
     const column = this.cells.get(x) ?? new Map;
     const cell = column.get(y) ?? new Set;
     cell.add(index);
@@ -67026,7 +67052,7 @@ class NearbyBodies {
     this.ys[index] = y;
   }
   later(index, after) {
-    const body = this.bodies[index];
+    const body = itemAt(this.bodies, index);
     const radiusX = (body.w + this.width + this.padding) / 2;
     const radiusY = (body.d + this.depth + this.padding) / 2;
     const x0 = Math.floor((body.x - radiusX) / this.width);
@@ -67039,7 +67065,7 @@ class NearbyBodies {
         for (const other of this.cells.get(x)?.get(y) ?? []) {
           if (other <= after)
             continue;
-          const candidate = this.bodies[other];
+          const candidate = itemAt(this.bodies, other);
           if (this.close(body, candidate))
             later.push(other);
         }
@@ -67059,7 +67085,7 @@ function nearbyPairs(bodies, padding, visit) {
       let moved = false;
       for (const j of later) {
         after = j;
-        if (!visit(bodies[i], bodies[j]))
+        if (!visit(itemAt(bodies, i), itemAt(bodies, j)))
           continue;
         nearby.move(i);
         nearby.move(j);
@@ -67163,13 +67189,13 @@ function separateCells(bodies) {
 }
 function balance(items, start) {
   const bodies = items.map((item) => {
-    const at = start.at.get(item.key);
+    const at = requireValue(start.at.get(item.key));
     return { x: at.gx + item.w / 2, y: at.gy + item.d / 2, w: item.w, d: item.d, entry: item.entry, fx: 0, fy: 0 };
   });
   const index = new Map(items.map((item, at) => [item.key, at]));
   const springs = items.flatMap((item, i) => [...item.partners].flatMap(([key, links]) => {
     const j = index.get(key);
-    return j !== undefined && j > i ? [[bodies[i], bodies[j], links]] : [];
+    return j !== undefined && j > i ? [[itemAt(bodies, i), itemAt(bodies, j), links]] : [];
   }));
   if (springs.length === 0)
     return start;
@@ -67183,7 +67209,7 @@ function balance(items, start) {
   }
   while (separateCells(bodies)) {}
   return shelfAround(new Map(bodies.map((body, i) => [
-    items[i].key,
+    itemAt(items, i).key,
     { gx: body.x - body.w / 2, gy: body.y - body.d / 2, w: body.w, d: body.d }
   ])));
 }
@@ -67321,8 +67347,8 @@ function lifted(siblings, relationships, surface) {
     if (a === undefined || b === undefined || a.key === b.key)
       continue;
     result.edges.set(a.key, [...result.edges.get(a.key) ?? [], b.key]);
-    const forward = result.partners.get(a.key);
-    const reverse = result.partners.get(b.key);
+    const forward = requireValue(result.partners.get(a.key));
+    const reverse = requireValue(result.partners.get(b.key));
     forward.set(b.key, [...forward.get(b.key) ?? [], { own: a.point, other: b.point }]);
     reverse.set(a.key, [...reverse.get(a.key) ?? [], { own: b.point, other: a.point }]);
   }
@@ -67336,7 +67362,7 @@ function packed(key, children, paint, relationships, stack = false) {
     w: child.w + behind(child) + 2 * routeMargin(child),
     d: child.d + behind(child) + 2 * routeMargin(child),
     entry: entries.has(child.key),
-    partners: partners.get(child.key)
+    partners: requireValue(partners.get(child.key))
   }));
   const placed = stack ? shelf(items, 1) : balance(items, grow(items));
   const portSide = Math.ceil(portSideCells(ownPorts));
@@ -67349,7 +67375,7 @@ function packed(key, children, paint, relationships, stack = false) {
     w: Math.max(placed.w + 2 * extra, nameWidth2(paint) + 2 * extra, portSide),
     d: Math.max(placed.d + 2 * extra + nameBand(paint.kind), portSide),
     children: children.map((child) => {
-      const at = placed.at.get(child.key);
+      const at = requireValue(placed.at.get(child.key));
       return {
         node: child,
         gx: at.gx + behind(child) + routeMargin(child) + extra,
@@ -67360,12 +67386,12 @@ function packed(key, children, paint, relationships, stack = false) {
   };
 }
 function centredIsland(node) {
-  const content = unionRects(node.children.map((child) => ({
+  const content = requireValue(unionRects(node.children.map((child) => ({
     gx: child.gx,
     gy: child.gy,
     w: child.node.w,
     d: child.node.d
-  })));
+  }))));
   const shadow = Math.max(...node.children.map((child) => child.node.paint.kind === "building" ? shadeOf(child.node.paint.heightUnits) : 0));
   const padding = Math.max(PAD, routeReach(node.connections)) + shadow;
   const band = nameBand("island");
@@ -67404,7 +67430,7 @@ function withZones(container, components, buildings, groups, relationships) {
   }
   return [...buckets].map(([key, { group, nodes }]) => {
     if (group === undefined)
-      return nodes[0];
+      return itemAt(nodes, 0);
     const zone = groupZone(groups, group, nodes);
     return packed(key, nodes, { kind: "zone", zone }, relationships);
   });
@@ -67502,9 +67528,9 @@ function alignEdgeIslands(islands, origins, relationships) {
     }
   };
   islands.forEach((island, index) => {
-    walk(island, origins[index], island.key);
+    walk(island, itemAt(origins, index), island.key);
   });
-  const centre = (id) => rects.get(id).gy + rects.get(id).d / 2;
+  const centre = (id) => requireValue(rects.get(id)).gy + requireValue(rects.get(id)).d / 2;
   islands.forEach((island, index) => {
     if (island.paint.kind !== "island" || island.paint.islandKind === "system")
       return;
@@ -67518,7 +67544,7 @@ function alignEdgeIslands(islands, origins, relationships) {
       count += 1;
     }
     if (count > 0)
-      origins[index] = translate(origins[index], 0, Math.round(shift / count));
+      origins[index] = translate(itemAt(origins, index), 0, Math.round(shift / count));
   });
   const union = unionRects(origins);
   return union ? origins.map((origin) => translate(origin, MARGIN - union.gx, MARGIN - union.gy)) : origins;
@@ -67598,7 +67624,7 @@ function collect(islands, origins) {
     }
   };
   islands.forEach((island, index) => {
-    visit(island, origins[index], island.key, island.key);
+    visit(island, itemAt(origins, index), island.key, island.key);
   });
   const union = unionRects(origins);
   placement.sheet = union ? { gx: 0, gy: 0, w: union.gx + union.w + MARGIN, d: union.gy + union.d + MARGIN } : { gx: 0, gy: 0, w: 2 * MARGIN, d: 2 * MARGIN };
@@ -67643,7 +67669,7 @@ function settle(surface) {
   const cost = ({ mover, by }) => mover === undefined ? by : by * PLACE_WORTH;
   let index = 0;
   while (index < placed.length) {
-    const box = placed[index];
+    const box = itemAt(placed, index);
     const others = inTheWay(groundOf(box), boxes.filter((other) => other !== box), LEAST_ROOM);
     if (others.length === 0) {
       index += 1;
@@ -67860,7 +67886,7 @@ function connectionsOf(box, relationships) {
 }
 function putAt(box, surface, places) {
   const { gx, gy } = surface.item.rect;
-  const [east, south] = places[placeKey(box)];
+  const [east, south] = requireValue(places[placeKey(box)]);
   const cell = wholeCells(surface, box);
   move(box, cell("gx", gx + east, Math.round) - box.item.rect.gx, cell("gy", gy + south, Math.round) - box.item.rect.gy);
   box.placed = true;
@@ -67892,15 +67918,15 @@ function prepare(surface, layer, waiting) {
 function nextPiece(waiting, map, arrival) {
   const ready = waiting.filter((piece) => map.has(piece.holder));
   const others = ready.filter((piece) => placeKey(piece.box) !== arrival);
-  return others.find((piece) => piece.partners.some((key) => map.has(key))) ?? others[0] ?? ready[0];
+  return others.find((piece) => piece.partners.some((key) => map.has(key))) ?? others[0] ?? itemAt(ready, 0);
 }
 function layPiece(map, { box, holder: key, partners }, { places, arrival }) {
-  const holder = map.get(key);
+  const holder = requireValue(map.get(key));
   if (placeKey(box) === arrival?.key) {
     for (const other of map.values())
       if (placeKey(other) in arrival.givesWay)
         other.placed = false;
-    const [east, south] = places[arrival.key];
+    const [east, south] = requireValue(places[arrival.key]);
     insert2(holder, box, { gx: holder.item.rect.gx + east, gy: holder.item.rect.gy + south }, true);
   } else
     insert2(holder, box, wishFor(holder, box, partners.flatMap((partner) => map.get(partner) ?? [])));
@@ -67928,7 +67954,7 @@ function placeSharedIslands(sheet, places) {
   settle(sheet);
 }
 function layOver(map, layer, arranged) {
-  placeSharedIslands(map.get(SHEET), layer.places);
+  placeSharedIslands(requireValue(map.get(SHEET)), layer.places);
   const waiting = [];
   for (const box of [...arranged.values()].reverse()) {
     const surface = map.get(box.key);
@@ -68147,7 +68173,7 @@ function isUsable({ world, draft }, id) {
 }
 function rectOf({ islands, slabs, zones, buildings }, id) {
   const isIt = ({ representationId }) => representationId === id;
-  return (islands.find(({ key }) => key === id) ?? slabs.find(isIt) ?? zones.find(({ groupId }) => groupId === id) ?? buildings.find(isIt)).rect;
+  return requireValue(islands.find(({ key }) => key === id) ?? slabs.find(isIt) ?? zones.find(({ groupId }) => groupId === id) ?? buildings.find(isIt)).rect;
 }
 function difference(one, other) {
   return { gx: one.gx - other.gx, gy: one.gy - other.gy };
@@ -68231,7 +68257,7 @@ function foundationAt(version, part, cell, { system, container }) {
 // engines/groma/src/features/drafts/web/drawing/hand.ts
 function placesIn(chain, wish, source) {
   return Object.fromEntries(chain.map((id, index) => {
-    const { gx, gy } = index === 0 ? wish : difference(rectOf(source, id), rectOf(source, chain[index - 1]));
+    const { gx, gy } = index === 0 ? wish : difference(rectOf(source, id), rectOf(source, itemAt(chain, index - 1)));
     return [id, [Math.round(gx), Math.round(gy)]];
   }));
 }
@@ -68252,7 +68278,7 @@ function takeInHand(part, version, nextId, grabbed) {
   const grip = grabbed === undefined ? { gx: size.w / 2, gy: size.d / 2 } : difference(grabbed, size);
   const foot = { gx: clamp(grip.gx, 0, size.w), gy: clamp(grip.gy, 0, size.d) };
   function hang(cell, chain, source, { corner }) {
-    const outermost = rectOf(source, chain[0]);
+    const outermost = rectOf(source, itemAt(chain, 0));
     const partCorner = difference(cell, grip);
     const outerCorner = difference(partCorner, difference(rectOf(source, part.id), outermost));
     const onGround = difference(outerCorner, corner);
@@ -68261,7 +68287,7 @@ function takeInHand(part, version, nextId, grabbed) {
     return { wish, pieces: piecesOf(source, new Set([...chain, ...contents]), shift) };
   }
   function putDown({ ground, missing }, places) {
-    const surface = missing.length === 0 ? ground.surface : { parentId: missing.at(-1).id };
+    const surface = missing.length === 0 ? ground.surface : { parentId: requireValue(missing.at(-1)).id };
     return (before) => {
       const next = withSurface({ ...before, parts: [...before.parts, ...missing, ...isNew ? [part] : []] }, part.id, surface);
       return { ...next, places: { ...next.places, ...places } };
@@ -68280,7 +68306,7 @@ function takeInHand(part, version, nextId, grabbed) {
       const { wish, pieces } = hang(cell, chain, source, SHEET_GROUND);
       return { pieces, takes: undefined, arrival: key, step: putDown(foundation, placesIn(chain, wish, source)) };
     }
-    const island = boxesOf(map).get(key);
+    const island = requireValue(boxesOf(map).get(key));
     const { gx, gy } = island.item.rect;
     const { wish, pieces } = hang(cell, [part.id], source, { ...SHEET_GROUND, corner: { gx, gy }, id: key });
     return {
@@ -68297,7 +68323,12 @@ function takeInHand(part, version, nextId, grabbed) {
     const source = isNew || missing.length > 0 ? onNewSurfaces() : map;
     const chain = [...missing.map(({ id }) => id), part.id];
     const { wish, pieces } = hang(cell, chain, source, ground);
-    return { pieces, takes: ground.id, arrival: chain[0], step: putDown(foundation, placesIn(chain, wish, source)) };
+    return {
+      pieces,
+      takes: ground.id,
+      arrival: itemAt(chain, 0),
+      step: putDown(foundation, placesIn(chain, wish, source))
+    };
   }
   return {
     part,
@@ -68318,7 +68349,7 @@ function createGestures(session, { map, camera, motion }, { onTool, onPutDown, o
     return part !== undefined && canConnect(part) && isUsable(session.now, id);
   }
   function middleOf(id) {
-    const { rect, heightUnits } = session.now.sheet.buildings.find((building) => building.representationId === id);
+    const { rect, heightUnits } = requireValue(session.now.sheet.buildings.find((building) => building.representationId === id));
     return project(rect.gx + rect.w / 2, rect.gy + rect.d / 2, heightUnits * (1 - motion.pose.flatten), motion.pose);
   }
   function partSvg({ pieces }) {
@@ -68551,7 +68582,7 @@ function replaceTreeChildren(host, ...children) {
     const before = previous.get(row.dataset.id);
     const after = row.getAttribute("aria-expanded");
     if (before !== undefined && before !== after) {
-      animateDisclosure(row.querySelector(".chevron"), after === "true");
+      animateDisclosure(requireValue(row.querySelector(".chevron")), after === "true");
     }
   }
 }
@@ -68665,7 +68696,7 @@ function createFlowList() {
     const list = document.createElement("div");
     list.hidden = !unfolded;
     const actorIds = new Set(actors.map((actor) => actor.id));
-    const ungrouped = flows.filter((flow) => !actorIds.has(flow.steps[0].source));
+    const ungrouped = flows.filter((flow) => !actorIds.has(itemAt(flow.steps, 0).source));
     function listedFlowRow({ id, draft }, title) {
       const row = flowRow({ flow: { id }, title }, active, onToggle);
       row.classList.add("row");
@@ -68703,7 +68734,7 @@ function createFlowList() {
       list.append(...actorRows(actor, actorFlows, followingActor, expanded, toggle));
     }
     for (const [index, flow] of ungrouped.entries()) {
-      const title = contextActor?.id === flow.steps[0].source ? groupedTitle(flow.title, contextActor.title) : flow.title;
+      const title = contextActor?.id === itemAt(flow.steps, 0).source ? groupedTitle(flow.title, contextActor.title) : flow.title;
       const row = listedFlowRow(flow, title);
       row.prepend(...sidebarBranches([index < ungrouped.length - 1]));
       list.append(row);
@@ -68995,7 +69026,7 @@ function rowEnd({ built, inside, progress }, isOpen) {
 function partRow(part, isOpen, onToggle, onSelect) {
   const row = treeRow(part.id, part.title, miniature(part), part.inside.length === 0 ? undefined : { expanded: isOpen, toggle: onToggle });
   row.dataset.id = part.id;
-  const name = row.querySelector(".name");
+  const name = requireValue(row.querySelector(".name"));
   if (part.mark === "goes")
     name.replaceChildren(node2("s", part.title));
   if (part.note !== undefined)
@@ -69118,11 +69149,11 @@ function createDraftPane() {
     paint(host, draft, world, reading, writes) {
       if (writes !== undefined && isWriteViewOpen(host, draft.id))
         return;
-      host.querySelector(".meta").textContent = "Draft";
-      paintPaneTitle(host.querySelector("h1"), draft.title);
-      host.querySelector(".tabs").replaceChildren();
+      requireValue(host.querySelector(".meta")).textContent = "Draft";
+      paintPaneTitle(requireValue(host.querySelector("h1")), draft.title);
+      requireValue(host.querySelector(".tabs")).replaceChildren();
       const { projectKey, projectTitle, domainTitle } = draft.project ?? {};
-      host.querySelector(".body").replaceChildren(...projectKey === undefined || projectTitle === undefined ? [] : [repositoryRow(projectKey, projectTitle, domainTitle)], ...draft.outcome === "" ? [] : [markdownBlock(draft.outcome)], ...contents(draft, world, reading));
+      requireValue(host.querySelector(".body")).replaceChildren(...projectKey === undefined || projectTitle === undefined ? [] : [repositoryRow(projectKey, projectTitle, domainTitle)], ...draft.outcome === "" ? [] : [markdownBlock(draft.outcome)], ...contents(draft, world, reading));
       if (writes !== undefined)
         paintWriteEntries(host, draft.id, approveEntries(draft, writes), writes.onRead);
     }
@@ -69160,7 +69191,7 @@ function createFactsForm() {
     const control = controls.find((other) => other === event.target);
     if (control === undefined)
       return;
-    const { size, change } = factOf(control);
+    const { size, change } = requireValue(factOf(control));
     change(size === "text" ? control.value.trim() : oneLine(control.value));
     control.value = factOf(control)?.value ?? "";
   });
@@ -69178,7 +69209,7 @@ function createFactsForm() {
       }
       for (const control of controls) {
         if (control !== document.activeElement)
-          control.value = factOf(control).value;
+          control.value = requireValue(factOf(control)).value;
       }
     }
   };
@@ -69201,7 +69232,7 @@ function intoGroup(part, name, version, nextId) {
   const alone = mapOfAlone(version, part, [system, container, group], { parentId: container.id, group: group.id });
   const inside = difference(rectOf(alone, part.id), rectOf(alone, group.id));
   const { sheet } = version;
-  const corner = difference(difference(rectOf(sheet, part.id), inside), rectOf(sheet, parentId));
+  const corner = difference(difference(rectOf(sheet, part.id), inside), rectOf(sheet, requireValue(parentId)));
   return (draft) => {
     const next = withSurface({ ...draft, parts: [...draft.parts, { ...group, parentId }] }, part.id, {
       parentId,
@@ -69296,13 +69327,13 @@ function createDrawingPane(host, { take, rename }) {
       const shown = shownFor(selection, session, reading);
       if (shown === undefined)
         return false;
-      host.querySelector(".meta").textContent = shown.meta;
-      paintPaneTitle(host.querySelector("h1"), shown.title);
-      host.querySelector(".tabs").replaceChildren();
+      requireValue(host.querySelector(".meta")).textContent = shown.meta;
+      paintPaneTitle(requireValue(host.querySelector("h1")), shown.title);
+      requireValue(host.querySelector(".tabs")).replaceChildren();
       const { removal } = shown;
       form.paint(shown.id, shown.facts, removal && (() => take(removal)));
       contents.replaceChildren(...shown.contents ?? []);
-      const body = host.querySelector(".body");
+      const body = requireValue(host.querySelector(".body"));
       if (form.element.parentElement !== body)
         body.replaceChildren(form.element, contents);
       return true;
@@ -69322,15 +69353,15 @@ var isDraftedIsland = (box) => box.kind === "island" && box.item.kind !== "syste
 function placesOn(map, { parts }) {
   const boxes = new Map([...map.values()].map((box) => [placeKey(box), box]));
   const own = askedParts(parts).flatMap((part) => boxes.get(part.id) ?? []);
-  const islands = new Set(own.map((box) => box.holder).filter(isDraftedIsland));
+  const islands = new Set(own.map((box) => requireValue(box.holder)).filter(isDraftedIsland));
   return Object.fromEntries([...islands, ...own].map((box) => {
-    const { gx, gy } = box.holder.item.rect;
+    const { gx, gy } = requireValue(box.holder).item.rect;
     return [placeKey(box), [cellsBetween(gx, box.item.rect.gx), cellsBetween(gy, box.item.rect.gy)]];
   }));
 }
-var isSame = (one, other) => Object.keys(other).every((id) => one[id]?.join() === other[id].join());
+var isSame = (one, other) => Object.keys(other).every((id) => one[id]?.join() === requireValue(other[id]).join());
 function settledPlaces(world, draftId, arrival) {
-  const draft = world.drafts.find((candidate) => candidate.id === draftId);
+  const draft = requireValue(world.drafts.find((candidate) => candidate.id === draftId));
   const laidWith = (places, part) => {
     const drafts = world.drafts.map((other) => other === draft ? { ...draft, places } : other);
     return placesOn(layMap({ ...world, drafts }, part === undefined ? undefined : { draft: draftId, part }), draft);
@@ -69370,8 +69401,8 @@ function visibleObstacle(endpoint, clearance = 0) {
 function inside(point, polygon) {
   let contained = false;
   for (let index = 0, previous = polygon.length - 1;index < polygon.length; previous = index++) {
-    const a = polygon[index];
-    const b = polygon[previous];
+    const a = itemAt(polygon, index);
+    const b = itemAt(polygon, previous);
     if (a.y > point.y !== b.y > point.y && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x)
       contained = !contained;
   }
@@ -69398,7 +69429,7 @@ class LineRuns {
   }
   remove(route, runs) {
     for (const line of new Set(runs.map((run) => run.line)))
-      this.runs[line] = this.runs[line].filter((run) => run.route !== route);
+      this.runs[line] = itemAt(this.runs, line).filter((run) => run.route !== route);
   }
   crossings(run, ends, carried) {
     this.carry = undefined;
@@ -69429,8 +69460,8 @@ class LineRuns {
   }
 }
 function runAt(points, route, index) {
-  const a = points[index];
-  const b = points[index + 1];
+  const a = itemAt(points, index);
+  const b = itemAt(points, index + 1);
   const horizontal = Math.abs(a.y - b.y) < EPSILON3;
   const [from, to] = horizontal ? [a.x, b.x] : [a.y, b.y];
   const ends = [
@@ -69451,14 +69482,14 @@ function runsOf(routes) {
   return routes.flatMap((points, route) => points.slice(1).map((_, index) => runAt(points, route, index)));
 }
 function exitAlong(walker) {
-  const a = walker.points[walker.index];
-  const b = walker.points[walker.index + 1];
+  const a = itemAt(walker.points, walker.index);
+  const b = itemAt(walker.points, walker.index + 1);
   const end = forwardEnd(walker) === walker.index + 1 ? b : a;
   return (walker.horizontal ? end.x : end.y) * walker.sign;
 }
 function forwardEnd(walker) {
-  const a = walker.points[walker.index];
-  const b = walker.points[walker.index + 1];
+  const a = itemAt(walker.points, walker.index);
+  const b = itemAt(walker.points, walker.index + 1);
   const delta = walker.horizontal ? b.x - a.x : b.y - a.y;
   return Math.sign(delta) === walker.sign ? walker.index + 1 : walker.index;
 }
@@ -69467,8 +69498,8 @@ function turn(walker) {
   const nextIndex = end === walker.index + 1 ? walker.index + 1 : walker.index - 1;
   if (nextIndex < 0 || nextIndex + 1 >= walker.points.length)
     return { side: 0 };
-  const corner = walker.points[end];
-  const beyond = walker.points[end === walker.index + 1 ? end + 1 : end - 1];
+  const corner = itemAt(walker.points, end);
+  const beyond = itemAt(walker.points, end === walker.index + 1 ? end + 1 : end - 1);
   const heading = walker.horizontal ? { x: walker.sign, y: 0 } : { x: 0, y: walker.sign };
   const along = walker.horizontal ? Math.sign(beyond.y - corner.y) : Math.sign(beyond.x - corner.x);
   const direction = walker.horizontal ? { x: 0, y: along } : { x: along, y: 0 };
@@ -69496,7 +69527,7 @@ function sideOf(a, b) {
 }
 function compareOnLine(routes, p, q) {
   for (const sign of [1, -1]) {
-    const side = sideOf({ points: routes[p.route], index: p.index, horizontal: p.horizontal, sign }, { points: routes[q.route], index: q.index, horizontal: q.horizontal, sign });
+    const side = sideOf({ points: itemAt(routes, p.route), index: p.index, horizontal: p.horizontal, sign }, { points: itemAt(routes, q.route), index: q.index, horizontal: q.horizontal, sign });
     if (side !== 0)
       return (p.horizontal ? side : -side) * sign;
   }
@@ -69520,8 +69551,8 @@ function sharedPathMeasure(routes, touchingRouteIds, spacing = ROUTE_SPACING) {
         length += closeLength(a, b, spacing);
     for (let left = 0;left < changed.length; left += 1) {
       for (let right = left + 1;right < changed.length; right += 1) {
-        if (changed[left].route !== changed[right].route)
-          length += closeLength(changed[left], changed[right], spacing);
+        if (itemAt(changed, left).route !== itemAt(changed, right).route)
+          length += closeLength(itemAt(changed, left), itemAt(changed, right), spacing);
       }
     }
     return length;
@@ -69551,8 +69582,8 @@ function segmentCrossesObstacle(route, index, from, to, obstacle) {
 }
 function routeCrosses(route, obstacles) {
   for (let index = 1;index < route.points.length; index += 1) {
-    const from = route.points[index - 1];
-    const to = route.points[index];
+    const from = itemAt(route.points, index - 1);
+    const to = itemAt(route.points, index);
     if (obstacles.some((obstacle) => segmentCrossesObstacle(route, index, from, to, obstacle)))
       return true;
   }
@@ -69571,7 +69602,7 @@ function segmentsCross(a0, a1, b0, b1) {
 function routesCross(a, b) {
   for (let left = 1;left < a.points.length; left += 1) {
     for (let right = 1;right < b.points.length; right += 1) {
-      if (segmentsCross(a.points[left - 1], a.points[left], b.points[right - 1], b.points[right]))
+      if (segmentsCross(itemAt(a.points, left - 1), itemAt(a.points, left), itemAt(b.points, right - 1), itemAt(b.points, right)))
         return true;
     }
   }
@@ -69602,15 +69633,15 @@ var OVERFLOW = BEND * 40;
 // engines/groma/src/features/visualization/layout/route/finish.ts
 function routeEndRun(route, fromStart) {
   const indices = Array.from({ length: route.points.length }, (_, index) => fromStart ? index : route.points.length - 1 - index);
-  const end = route.points[indices[0]];
-  const next = route.points[indices[1]];
+  const end = itemAt(route.points, itemAt(indices, 0));
+  const next = itemAt(route.points, itemAt(indices, 1));
   const slotAxis = Math.abs(next.y - end.y) > EPSILON3 ? "x" : "y";
   const runAxis = slotAxis === "x" ? "y" : "x";
-  const bend = indices.findIndex((index) => Math.abs(route.points[index][slotAxis] - end[slotAxis]) > EPSILON3) - 1;
+  const bend = indices.findIndex((index) => Math.abs(itemAt(route.points, index)[slotAxis] - end[slotAxis]) > EPSILON3) - 1;
   if (bend < 1 || bend + 1 >= indices.length)
     return;
-  const bendPoint = route.points[indices[bend]];
-  const turnedPoint = route.points[indices[bend + 1]];
+  const bendPoint = itemAt(route.points, itemAt(indices, bend));
+  const turnedPoint = itemAt(route.points, itemAt(indices, bend + 1));
   return {
     route,
     indices,
@@ -69622,15 +69653,15 @@ function routeEndRun(route, fromStart) {
   };
 }
 function endDirection(end) {
-  const first = end.route.points[end.indices[0]];
-  const next = end.route.points[end.indices[1]];
+  const first = itemAt(end.route.points, itemAt(end.indices, 0));
+  const next = itemAt(end.route.points, itemAt(end.indices, 1));
   const runAxis = end.slotAxis === "x" ? "y" : "x";
   return Math.sign(next[runAxis] - first[runAxis]);
 }
 function wallSpan(endpoint, end) {
   const polygon = visibleObstacle(endpoint);
   const direction = endDirection(end);
-  const edge = end.slotAxis === "x" ? direction < 0 ? [polygon[0], polygon[1]] : [polygon[3], polygon[4]] : direction < 0 ? [polygon[5], polygon[0]] : [polygon[2], polygon[3]];
+  const edge = end.slotAxis === "x" ? direction < 0 ? [itemAt(polygon, 0), itemAt(polygon, 1)] : [itemAt(polygon, 3), itemAt(polygon, 4)] : direction < 0 ? [itemAt(polygon, 5), itemAt(polygon, 0)] : [itemAt(polygon, 2), itemAt(polygon, 3)];
   const values = edge.map((point) => point[end.slotAxis]);
   return portStretch(Math.min(...values), Math.max(...values));
 }
@@ -69644,8 +69675,8 @@ function facingRoutePoints(endpoints, route) {
   if (!source || !target || sourceEndpoint?.kind !== "building" || targetEndpoint?.kind !== "building" || source.slotAxis !== target.slotAxis || endDirection(source) !== -endDirection(target))
     return;
   const runAxis = source.slotAxis === "x" ? "y" : "x";
-  const start = route.points[0];
-  const finish = route.points.at(-1);
+  const start = itemAt(route.points, 0);
+  const finish = requireValue(route.points.at(-1));
   if (Math.sign(finish[runAxis] - start[runAxis]) !== endDirection(source))
     return;
   const sourceSpan = wallSpan(sourceEndpoint, source);
@@ -69695,7 +69726,7 @@ function orderFan(group) {
   });
   for (const [position, end] of group.entries()) {
     for (let offset = 0;offset <= end.bend; offset += 1) {
-      end.route.points[end.indices[offset]][end.slotAxis] = slots[position];
+      itemAt(end.route.points, itemAt(end.indices, offset))[end.slotAxis] = itemAt(slots, position);
     }
   }
 }
@@ -69703,7 +69734,7 @@ function fanCrossings(group) {
   let crossings = 0;
   for (let left = 0;left < group.length; left += 1) {
     for (let right = left + 1;right < group.length; right += 1) {
-      if (routesCross(group[left].route, group[right].route))
+      if (routesCross(itemAt(group, left).route, itemAt(group, right).route))
         crossings += 1;
     }
   }
@@ -69760,9 +69791,9 @@ function collinear(a, b, c) {
 function compactPath(points) {
   const result = [];
   for (const point of points) {
-    if (result.length > 0 && same(result.at(-1), point))
+    if (result.length > 0 && same(requireValue(result.at(-1)), point))
       continue;
-    while (result.length > 1 && collinear(result.at(-2), result.at(-1), point))
+    while (result.length > 1 && collinear(requireValue(result.at(-2)), requireValue(result.at(-1)), point))
       result.pop();
     result.push({ ...point });
   }
@@ -69771,7 +69802,7 @@ function compactPath(points) {
 function routeCost(points) {
   let cost = (points.length - 2) * BEND;
   for (let index = 1;index < points.length; index += 1) {
-    cost += Math.abs(points[index].x - points[index - 1].x) + Math.abs(points[index].y - points[index - 1].y);
+    cost += Math.abs(itemAt(points, index).x - itemAt(points, index - 1).x) + Math.abs(itemAt(points, index).y - itemAt(points, index - 1).y);
   }
   return cost;
 }
@@ -69780,10 +69811,10 @@ function walls2(endpoint) {
     return [];
   const polygon = visibleObstacle(endpoint);
   return [
-    [polygon[0], polygon[1], "x", "y", -1],
-    [polygon[2], polygon[3], "y", "x", 1],
-    [polygon[3], polygon[4], "x", "y", 1],
-    [polygon[5], polygon[0], "y", "x", -1]
+    [itemAt(polygon, 0), itemAt(polygon, 1), "x", "y", -1],
+    [itemAt(polygon, 2), itemAt(polygon, 3), "y", "x", 1],
+    [itemAt(polygon, 3), itemAt(polygon, 4), "x", "y", 1],
+    [itemAt(polygon, 5), itemAt(polygon, 0), "y", "x", -1]
   ].map(([from, to, along, run, sign]) => {
     const [lower, upper] = portStretch(Math.min(from[along], to[along]), Math.max(from[along], to[along]));
     return {
@@ -69825,11 +69856,11 @@ function endShortcuts(points, endpoint) {
   for (const join of [1, 2, 3]) {
     if (join >= points.length - 1)
       continue;
-    const point = points[join];
+    const point = itemAt(points, join);
     for (const wall of walls2(endpoint)) {
       if ((point[wall.run] - wall.position) * wall.sign < ROUTE_CLEARANCE)
         continue;
-      const start = wallPoint(wall, points[0][wall.along]);
+      const start = wallPoint(wall, itemAt(points, 0)[wall.along]);
       const bend = { ...start, [wall.run]: point[wall.run] };
       const shortcut = compactPath([start, bend, ...points.slice(join)]);
       if (routeCost(shortcut) < cost - EPSILON3)
@@ -69938,7 +69969,7 @@ function channelLines(boxes, bounds) {
   };
   for (const box of boxes) {
     for (const [index, rightward] of [true, false].entries()) {
-      for (const channel of sideChannels(box, sides[index], bounds, rightward, freeBetween)) {
+      for (const channel of sideChannels(box, itemAt(sides, index), bounds, rightward, freeBetween)) {
         channels.set(`${channel.x0},${channel.x1},${channel.y0},${channel.y1}`, channel);
       }
     }
@@ -70080,7 +70111,7 @@ function guardsOf(choices) {
   return [...guards.values()];
 }
 function stopOnTrack(ray, guard, choices) {
-  return guard.owners.flatMap((owner) => [...choices[owner].source, ...choices[owner].target]).filter(({ port }) => isHorizontal(exitDirection[port.side]) !== ray.horizontal && contains2(ray, port.guard)).map(({ port }) => port.guard).sort((one, other) => distance(guard.point, one) - distance(guard.point, other))[0];
+  return guard.owners.flatMap((owner) => [...itemAt(choices, owner).source, ...itemAt(choices, owner).target]).filter(({ port }) => isHorizontal(exitDirection[port.side]) !== ray.horizontal && contains2(ray, port.guard)).map(({ port }) => port.guard).sort((one, other) => distance(guard.point, one) - distance(guard.point, other))[0];
 }
 function trackConnector(ray, guard, choices, channels, boxes, bounds) {
   const start = guard.point;
@@ -70115,7 +70146,7 @@ function routeGraph(endpoints, choices) {
   }));
   const channels = [...vertical, ...horizontal];
   const rays = guards.map((guard) => portRay(guard.point, exitDirection[guard.side], boxes, bounds, guard.owners));
-  const connectors = rays.flatMap((ray, index) => trackConnector(ray, guards[index], choices, channels, boxes, bounds) ?? []);
+  const connectors = rays.flatMap((ray, index) => trackConnector(ray, itemAt(guards, index), choices, channels, boxes, bounds) ?? []);
   const lines = merged([...channels, ...rays, ...connectors]);
   const nodes = new Nodes;
   const stops = lineStops(lines, guards.map((guard) => guard.point), nodes);
@@ -70157,14 +70188,14 @@ function lineStops(lines, guards, nodes) {
   for (const h of lines.filter((line) => line.horizontal)) {
     for (const v of verticals.filter((v) => crosses(h, v))) {
       const id = nodes.at(v.at, h.at);
-      stops.get(h).push(id);
-      stops.get(v).push(id);
+      requireValue(stops.get(h)).push(id);
+      requireValue(stops.get(v)).push(id);
     }
   }
   for (const guard of guards) {
     const id = nodes.at(guard.x, guard.y);
     for (const line of lines.filter((line) => contains2(line, guard)))
-      stops.get(line).push(id);
+      requireValue(stops.get(line)).push(id);
   }
   return stops;
 }
@@ -70184,23 +70215,23 @@ function linkLines(stops, nodes, boxes, bounds) {
 function linkLine(line, number, ids, nodes, strips, links) {
   const along = line.horizontal ? nodes.x : nodes.y;
   const [ahead, back, axis] = line.horizontal ? [EAST, WEST, 0] : [SOUTH, NORTH, 1];
-  const [low, high] = strips[axis].freeAcross(line.at, line.from, line.to);
+  const [low, high] = itemAt(strips, axis).freeAcross(line.at, line.from, line.to);
   const lineCapacity = lanes([low - USABLE_CLEARANCE, high + USABLE_CLEARANCE]);
-  const unique = [...new Set(ids)].sort((a, b) => along[a] - along[b]);
+  const unique = [...new Set(ids)].sort((a, b) => itemAt(along, a) - itemAt(along, b));
   const edges = [];
   for (let index = 1;index < unique.length; index += 1) {
-    const from = unique[index - 1];
-    const to = unique[index];
+    const from = itemAt(unique, index - 1);
+    const to = itemAt(unique, index);
     links.next[from * 4 + ahead] = to;
     links.next[to * 4 + back] = from;
-    const free = strips[axis].freeAcross(line.at, along[from], along[to]);
+    const free = itemAt(strips, axis).freeAcross(line.at, itemAt(along, from), itemAt(along, to));
     const slot = from * 2 + axis;
     const half = Math.min(line.at - free[0], free[1] - line.at);
     links.capacity[slot] = Math.min(lineCapacity, lanes([line.at - half, line.at + half]));
     links.comfort[slot] = lanes([line.at - half, line.at + half], BUNDLE_SPACING);
     links.owners[slot] = line.owners;
     links.line[slot] = number;
-    edges.push({ slot, horizontal: line.horizontal, from: along[from], to: along[to], free });
+    edges.push({ slot, horizontal: line.horizontal, from: itemAt(along, from), to: itemAt(along, to), free });
   }
   return edges;
 }
@@ -70227,13 +70258,15 @@ function runOrder(routes, a, b) {
     return;
   if (b.at - a.at > EPSILON3)
     return [a, b];
-  return compareOnLine(routes, a.run, b.run) < 0 ? [a, b] : [b, a];
+  return compareOnLine(routes, requireValue(a.run), requireValue(b.run)) < 0 ? [a, b] : [b, a];
 }
 function sideOrder(run, side, ends) {
-  const { route } = run.run;
-  if (run.run.ends.some((end) => ends[route][end].key === side.owner))
+  const { route, ends: ports } = requireValue(run.run);
+  if (ports.some((end) => itemAt(ends, route)[end].key === side.owner))
     return;
   if (Math.min(run.to, side.to) - Math.max(run.from, side.from) <= EPSILON3)
+    return;
+  if (side.side === undefined || side.middle === undefined)
     return;
   if (side.side < 0 && run.at <= side.middle)
     return [run, side];
@@ -70268,29 +70301,30 @@ function constraintsOf(routes, items, ends) {
   const active = [];
   const constraints = new Map;
   const link = (a, b) => {
-    const pair = pairOrder(routes, items[a], items[b], ends);
+    const pair = pairOrder(routes, itemAt(items, a), itemAt(items, b), ends);
     if (!pair)
       return false;
     const [left, right] = pair[0] === items[a] ? [a, b] : [b, a];
+    const [first, second] = pair;
     constraints.set(`${left}:${right}`, {
       left,
       right,
-      spaced: items[left].run !== undefined && items[right].run !== undefined && items[left].run.route !== items[right].run.route
+      spaced: first.run !== undefined && second.run !== undefined && first.run.route !== second.run.route
     });
     return true;
   };
   const linkAround = (index, below, above) => {
-    for (let before = below - 1;before >= 0 && !link(active[before], index); before -= 1) {}
-    for (let after = above;after < active.length && !link(index, active[after]); after += 1) {}
+    for (let before = below - 1;before >= 0 && !link(itemAt(active, before), index); before -= 1) {}
+    for (let after = above;after < active.length && !link(index, itemAt(active, after)); after += 1) {}
   };
   for (const event of events) {
     if (event.open) {
       let at = 0;
-      while (at < active.length && across2(routes, items[active[at]], items[event.index]) <= 0)
+      while (at < active.length && across2(routes, itemAt(items, itemAt(active, at)), itemAt(items, event.index)) <= 0)
         at += 1;
-      const item = items[event.index];
+      const item = itemAt(items, event.index);
       for (const other of active) {
-        const peer = items[other];
+        const peer = itemAt(items, other);
         if (Math.abs(item.at - peer.at) > USABLE_CLEARANCE + EPSILON3)
           continue;
         const side = item.run ? peer : item;
@@ -70305,16 +70339,18 @@ function constraintsOf(routes, items, ends) {
     const at = active.indexOf(event.index);
     active.splice(at, 1);
     if (at > 0)
-      linkAround(active[at - 1], 0, at);
+      linkAround(itemAt(active, at - 1), 0, at);
     if (at < active.length)
-      linkAround(active[at], at, active.length);
+      linkAround(itemAt(active, at), at, active.length);
   }
   return [...constraints.values()];
 }
 function portLimits(items, constraints, ends) {
   for (const [index, item] of [...items.entries()]) {
-    for (const end of item.run?.ends ?? []) {
-      const [low, high] = ends[item.run.route][end].span;
+    if (!item.run)
+      continue;
+    for (const end of item.run.ends) {
+      const [low, high] = itemAt(ends, item.run.route)[end].span;
       items.push({ at: Math.min(low, item.at), from: item.from, to: item.to }, { at: Math.max(high, item.at), from: item.from, to: item.to });
       constraints.push({ left: items.length - 2, right: index, spaced: false }, { left: index, right: items.length - 1, spaced: false });
     }
@@ -70324,8 +70360,8 @@ function linksOf(count, constraints) {
   const incoming = Array.from({ length: count }, () => []);
   const outgoing = Array.from({ length: count }, () => []);
   for (const [index, constraint] of constraints.entries()) {
-    incoming[constraint.right].push(index);
-    outgoing[constraint.left].push(index);
+    itemAt(incoming, constraint.right).push(index);
+    itemAt(outgoing, constraint.left).push(index);
   }
   return { incoming, outgoing };
 }
@@ -70334,11 +70370,11 @@ function topologicalOrder(constraints, links) {
   const ready = waiting.flatMap((degree, index) => degree === 0 ? [index] : []);
   const order = [];
   while (ready.length > 0) {
-    const next = ready.pop();
+    const next = requireValue(ready.pop());
     order.push(next);
-    for (const index of links.outgoing[next]) {
-      const right = constraints[index].right;
-      waiting[right] -= 1;
+    for (const index of itemAt(links.outgoing, next)) {
+      const right = itemAt(constraints, index).right;
+      waiting[right] = itemAt(waiting, right) - 1;
       if (waiting[right] === 0)
         ready.push(right);
     }
@@ -70351,7 +70387,7 @@ function spacings(items, constraints, links, order) {
   const gaps = constraints.map((constraint) => constraint.spaced ? BUNDLE_SPACING : 0);
   for (;; ) {
     const { earliest, via } = earliestPositions(items, constraints, order, links.incoming, gaps);
-    const tight = constraints.flatMap((constraint, index) => !movable(items[constraint.right]) && earliest[constraint.left] + gaps[index] > items[constraint.right].at + EPSILON3 ? [index] : []);
+    const tight = constraints.flatMap((constraint, index) => !movable(itemAt(items, constraint.right)) && itemAt(earliest, constraint.left) + itemAt(gaps, index) > itemAt(items, constraint.right).at + EPSILON3 ? [index] : []);
     const changed = tight.map((index) => shrink(items, constraints, gaps, via, index));
     if (!changed.some(Boolean))
       break;
@@ -70362,11 +70398,11 @@ function earliestPositions(items, constraints, order, incoming, gaps) {
   const earliest = items.map((item) => movable(item) ? Number.NEGATIVE_INFINITY : item.at);
   const via = items.map(() => -1);
   for (const variable of order) {
-    if (!movable(items[variable]))
+    if (!movable(itemAt(items, variable)))
       continue;
-    for (const index of incoming[variable]) {
-      const reach = earliest[constraints[index].left] + gaps[index];
-      if (reach > earliest[variable]) {
+    for (const index of itemAt(incoming, variable)) {
+      const reach = itemAt(earliest, itemAt(constraints, index).left) + itemAt(gaps, index);
+      if (reach > itemAt(earliest, variable)) {
         earliest[variable] = reach;
         via[variable] = index;
       }
@@ -70376,30 +70412,30 @@ function earliestPositions(items, constraints, order, incoming, gaps) {
 }
 function shrink(items, constraints, gaps, via, last) {
   const chain = [last];
-  for (let at = via[constraints[last].left];at >= 0; at = via[constraints[at].left])
+  for (let at = itemAt(via, itemAt(constraints, last).left);at >= 0; at = itemAt(via, itemAt(constraints, at).left))
     chain.push(at);
-  const start = constraints[chain.at(-1)].left;
-  if (movable(items[start]))
+  const start = itemAt(constraints, requireValue(chain.at(-1))).left;
+  if (movable(itemAt(items, start)))
     return false;
-  const room = items[constraints[last].right].at - items[start].at;
-  const spaced = chain.filter((index) => constraints[index].spaced);
-  const fixed = chain.filter((index) => !constraints[index].spaced).reduce((sum, index) => sum + gaps[index], 0);
-  const total = spaced.reduce((sum, index) => sum + gaps[index], 0);
+  const room = itemAt(items, itemAt(constraints, last).right).at - itemAt(items, start).at;
+  const spaced = chain.filter((index) => itemAt(constraints, index).spaced);
+  const fixed = chain.filter((index) => !itemAt(constraints, index).spaced).reduce((sum, index) => sum + itemAt(gaps, index), 0);
+  const total = spaced.reduce((sum, index) => sum + itemAt(gaps, index), 0);
   const scale = total > 0 ? Math.max(0, room - fixed) / total : 1;
   let changed = false;
   for (const index of spaced) {
-    const next = Math.max(ROUTE_SPACING, gaps[index] * scale);
-    if (next < gaps[index] - EPSILON3)
+    const next = Math.max(ROUTE_SPACING, itemAt(gaps, index) * scale);
+    if (next < itemAt(gaps, index) - EPSILON3)
       changed = true;
     gaps[index] = next;
   }
   if (changed || fixed + spaced.length * ROUTE_SPACING <= room + EPSILON3)
     return changed;
   for (const index of chain) {
-    const { left, right } = constraints[index];
-    if (items[left].side === undefined && items[right].side === undefined)
+    const { left, right } = itemAt(constraints, index);
+    if (itemAt(items, left).side === undefined && itemAt(items, right).side === undefined)
       continue;
-    if (gaps[index] > -USABLE_CLEARANCE + EPSILON3) {
+    if (itemAt(gaps, index) > -USABLE_CLEARANCE + EPSILON3) {
       gaps[index] = -USABLE_CLEARANCE;
       changed = true;
     }
@@ -70418,42 +70454,42 @@ class Blocks {
     this.offset = items.map(() => 0);
     this.block = items.map((_, index) => index);
     this.members = items.map((_, index) => [index]);
-    this.weighted = items.map((item, index) => weight[index] * item.at);
+    this.weighted = items.map((item, index) => itemAt(weight, index) * item.at);
     this.total = weight;
   }
   position(index) {
-    const block = this.block[index];
-    return this.weighted[block] / this.total[block] + this.offset[index];
+    const block = itemAt(this.block, index);
+    return itemAt(this.weighted, block) / itemAt(this.total, block) + itemAt(this.offset, index);
   }
   of(index) {
-    return this.block[index];
+    return itemAt(this.block, index);
   }
   membersOf(index) {
-    return this.members[this.block[index]];
+    return itemAt(this.members, itemAt(this.block, index));
   }
   merge(left, right, gap) {
-    const into = this.block[left];
-    const from = this.block[right];
-    const shift = this.offset[left] + gap - this.offset[right];
-    for (const member of this.members[from]) {
-      this.offset[member] += shift;
+    const into = itemAt(this.block, left);
+    const from = itemAt(this.block, right);
+    const shift = itemAt(this.offset, left) + gap - itemAt(this.offset, right);
+    for (const member of itemAt(this.members, from)) {
+      this.offset[member] = itemAt(this.offset, member) + shift;
       this.block[member] = into;
     }
-    this.members[into].push(...this.members[from]);
+    itemAt(this.members, into).push(...itemAt(this.members, from));
     this.members[from] = [];
-    this.weighted[into] += this.weighted[from] - shift * this.total[from];
-    this.total[into] += this.total[from];
+    this.weighted[into] = itemAt(this.weighted, into) + (itemAt(this.weighted, from) - shift * itemAt(this.total, from));
+    this.total[into] = itemAt(this.total, into) + itemAt(this.total, from);
   }
 }
 function worstIncoming(blocks, variable, constraints, incoming, gaps) {
   let worst = -1;
   let violation = EPSILON3;
   for (const member of blocks.membersOf(variable)) {
-    for (const index of incoming[member]) {
-      const constraint = constraints[index];
+    for (const index of itemAt(incoming, member)) {
+      const constraint = itemAt(constraints, index);
       if (blocks.of(constraint.left) === blocks.of(member))
         continue;
-      const amount = blocks.position(constraint.left) + gaps[index] - blocks.position(member);
+      const amount = blocks.position(constraint.left) + itemAt(gaps, index) - blocks.position(member);
       if (amount > violation) {
         violation = amount;
         worst = index;
@@ -70466,7 +70502,7 @@ function solve(items, constraints, links, order, gaps) {
   const blocks = new Blocks(items);
   for (const variable of order) {
     for (let worst = worstIncoming(blocks, variable, constraints, links.incoming, gaps);worst >= 0; worst = worstIncoming(blocks, variable, constraints, links.incoming, gaps)) {
-      blocks.merge(constraints[worst].left, constraints[worst].right, gaps[worst]);
+      blocks.merge(itemAt(constraints, worst).left, itemAt(constraints, worst).right, itemAt(gaps, worst));
     }
   }
   return items.map((_, index) => blocks.position(index));
@@ -70475,18 +70511,18 @@ function settle2(solved, items, constraints, links, order, gaps) {
   const { incoming, outgoing } = links;
   const latest = items.map((item) => movable(item) ? Number.POSITIVE_INFINITY : item.at);
   for (const variable of [...order].reverse()) {
-    if (!movable(items[variable]))
+    if (!movable(itemAt(items, variable)))
       continue;
-    for (const index of outgoing[variable]) {
-      latest[variable] = Math.min(latest[variable], latest[constraints[index].right] - gaps[index]);
+    for (const index of itemAt(outgoing, variable)) {
+      latest[variable] = Math.min(itemAt(latest, variable), itemAt(latest, itemAt(constraints, index).right) - itemAt(gaps, index));
     }
   }
   const positions = items.map((item) => item.at);
   for (const variable of order) {
-    if (!movable(items[variable]))
+    if (!movable(itemAt(items, variable)))
       continue;
-    const pushed = Math.max(solved[variable], ...incoming[variable].map((index) => positions[constraints[index].left] + gaps[index]));
-    positions[variable] = Math.min(pushed, latest[variable]);
+    const pushed = Math.max(itemAt(solved, variable), ...itemAt(incoming, variable).map((index) => itemAt(positions, itemAt(constraints, index).left) + itemAt(gaps, index)));
+    positions[variable] = Math.min(pushed, itemAt(latest, variable));
   }
   return positions;
 }
@@ -70495,12 +70531,12 @@ function place(routes, items, positions) {
     const run = item.run;
     if (!run)
       continue;
-    const points = routes[run.route];
-    for (const point of [points[run.index], points[run.index + 1]]) {
+    const points = itemAt(routes, run.route);
+    for (const point of [itemAt(points, run.index), itemAt(points, run.index + 1)]) {
       if (run.horizontal)
-        point.y = positions[index];
+        point.y = itemAt(positions, index);
       else
-        point.x = positions[index];
+        point.x = itemAt(positions, index);
     }
   }
 }
@@ -70510,8 +70546,8 @@ function unseparated(routes, items, constraints, positions) {
   const missing = [];
   for (const [position, a] of runs.entries()) {
     for (const b of runs.slice(position + 1)) {
-      const [first, second] = [items[a], items[b]];
-      if (first.run.route === second.run.route || Math.abs(positions[a] - positions[b]) >= ROUTE_SPACING - EPSILON3 || !near(first, second) || linked.has(`${a}:${b}`) || linked.has(`${b}:${a}`))
+      const [first, second] = [itemAt(items, a), itemAt(items, b)];
+      if (requireValue(first.run).route === requireValue(second.run).route || Math.abs(itemAt(positions, a) - itemAt(positions, b)) >= ROUTE_SPACING - EPSILON3 || !near(first, second) || linked.has(`${a}:${b}`) || linked.has(`${b}:${a}`))
         continue;
       const [left, right] = across2(routes, first, second) <= 0 ? [a, b] : [b, a];
       missing.push({ left, right, spaced: true });
@@ -70556,31 +70592,31 @@ class SearchQueue {
     let index = this.size++;
     while (index > 0) {
       const parent = index - 1 >>> 1;
-      if (this.priorities[parent] <= priority)
+      if (itemAt(this.priorities, parent) <= priority)
         break;
-      this.states[index] = this.states[parent];
-      this.priorities[index] = this.priorities[parent];
+      this.states[index] = itemAt(this.states, parent);
+      this.priorities[index] = itemAt(this.priorities, parent);
       index = parent;
     }
     this.states[index] = state;
     this.priorities[index] = priority;
   }
   pop() {
-    const top = this.states[0];
+    const top = itemAt(this.states, 0);
     const end = --this.size;
     if (end === 0)
       return top;
-    const state = this.states[end];
-    const priority = this.priorities[end];
+    const state = itemAt(this.states, end);
+    const priority = itemAt(this.priorities, end);
     let index = 0;
     while (index * 2 + 1 < end) {
       let child = index * 2 + 1;
-      if (child + 1 < end && this.priorities[child + 1] < this.priorities[child])
+      if (child + 1 < end && itemAt(this.priorities, child + 1) < itemAt(this.priorities, child))
         child += 1;
-      if (priority <= this.priorities[child])
+      if (priority <= itemAt(this.priorities, child))
         break;
-      this.states[index] = this.states[child];
-      this.priorities[index] = this.priorities[child];
+      this.states[index] = itemAt(this.states, child);
+      this.priorities[index] = itemAt(this.priorities, child);
       index = child;
     }
     this.states[index] = state;
@@ -70654,7 +70690,7 @@ class RoutePaths {
     this.wallPorts = new Uint16Array(Math.max(0, ...walls) + 1);
     for (const request of choices) {
       for (const [preferred] of [request.source, request.target])
-        this.wallPorts[preferred.wall] += 1;
+        this.adjust(this.wallPorts, requireValue(preferred).wall, 1);
     }
     const states = graph.x.length * STATES;
     this.scores = new Float64Array(states);
@@ -70667,13 +70703,17 @@ class RoutePaths {
     this.goalRun = new Uint32Array(graph.x.length);
   }
   points(index) {
-    return this.paths.get(index).nodes.map((node) => ({ x: this.graph.x[node], y: this.graph.y[node] }));
+    return requireValue(this.paths.get(index)).nodes.map((node) => ({
+      x: itemAt(this.graph.x, node),
+      y: itemAt(this.graph.y, node)
+    }));
   }
   ports(index) {
-    const path = this.paths.get(index);
+    const path = requireValue(this.paths.get(index));
+    const request = itemAt(this.choices, index);
     return {
-      source: this.choices[index].source[path.source].port,
-      target: this.choices[index].target[path.target].port
+      source: itemAt(request.source, path.source).port,
+      target: itemAt(request.target, path.target).port
     };
   }
   route(index) {
@@ -70689,7 +70729,7 @@ class RoutePaths {
     return true;
   }
   improve(index) {
-    const original = this.paths.get(index);
+    const original = requireValue(this.paths.get(index));
     this.take(index, original, -1);
     const better = this.search(index, this.cost(original, index));
     this.take(index, better ?? original, 1);
@@ -70702,16 +70742,20 @@ class RoutePaths {
       this.placed.add(index, this.runsOf(path.nodes));
     else
       this.placed.remove(index, this.runsOf(path.nodes));
-    for (const choice of [this.choices[index].source[path.source], this.choices[index].target[path.target]]) {
+    const request = itemAt(this.choices, index);
+    for (const choice of [itemAt(request.source, path.source), itemAt(request.target, path.target)]) {
       if (!choice.preferred)
-        this.wallPorts[choice.wall] += change;
+        this.adjust(this.wallPorts, choice.wall, change);
     }
   }
+  adjust(counts, index, change) {
+    counts[index] = itemAt(counts, index) + change;
+  }
   allowed(choice) {
-    return choice.preferred || this.wallPorts[choice.wall] < choice.room;
+    return choice.preferred || itemAt(this.wallPorts, choice.wall) < choice.room;
   }
   edge(from, direction) {
-    const to = this.graph.next[from * 4 + direction];
+    const to = itemAt(this.graph.next, from * 4 + direction);
     return (forward(direction) ? from : to) * 2 + axisOf(direction);
   }
   directionBetween(from, to) {
@@ -70723,37 +70767,38 @@ class RoutePaths {
   occupy(nodes, change) {
     let previous = -1;
     for (let index = 1;index < nodes.length; index += 1) {
-      const direction = this.directionBetween(nodes[index - 1], nodes[index]);
-      this.loads[this.edge(nodes[index - 1], direction)] += change;
+      const from = itemAt(nodes, index - 1);
+      const direction = this.directionBetween(from, itemAt(nodes, index));
+      this.adjust(this.loads, this.edge(from, direction), change);
       if (direction === previous)
-        this.straight[nodes[index - 1] * 2 + axisOf(direction)] += change;
+        this.adjust(this.straight, from * 2 + axisOf(direction), change);
       previous = direction;
     }
   }
   step(from, to) {
-    return Math.abs(this.graph.x[to] - this.graph.x[from]) + Math.abs(this.graph.y[to] - this.graph.y[from]);
+    return Math.abs(itemAt(this.graph.x, to) - itemAt(this.graph.x, from)) + Math.abs(itemAt(this.graph.y, to) - itemAt(this.graph.y, from));
   }
   load(edge) {
-    let load = this.loads[edge] + 1;
+    let load = itemAt(this.loads, edge) + 1;
     const beside = this.graph.beside[edge];
     if (beside)
       for (const other of beside)
-        load += this.loads[other];
+        load += itemAt(this.loads, other);
     return load;
   }
   crowding(from, direction, load = this.load(this.edge(from, direction))) {
     const edge = this.edge(from, direction);
-    const length = this.step(from, this.graph.next[from * 4 + direction]);
-    return CROWDING * length * Math.max(0, load - this.graph.comfort[edge]) + OVERFLOW * Math.max(0, load - this.graph.capacity[edge]);
+    const length = this.step(from, itemAt(this.graph.next, from * 4 + direction));
+    return CROWDING * length * Math.max(0, load - itemAt(this.graph.comfort, edge)) + OVERFLOW * Math.max(0, load - itemAt(this.graph.capacity, edge));
   }
   lineRun(from, to, direction, before, after, run = { line: 0, low: 0, high: 0, lowSide: 0, highSide: 0 }) {
     const along = axisOf(direction) === 0 ? this.graph.x : this.graph.y;
     const start = before < 0 ? 0 : -signOf(before);
     const end = after < 0 ? 0 : signOf(after);
     const ahead = forward(direction);
-    run.line = this.graph.line[this.edge(from, direction)];
-    run.low = along[ahead ? from : to];
-    run.high = along[ahead ? to : from];
+    run.line = itemAt(this.graph.line, this.edge(from, direction));
+    run.low = itemAt(along, ahead ? from : to);
+    run.high = itemAt(along, ahead ? to : from);
     run.lowSide = ahead ? start : end;
     run.highSide = ahead ? end : start;
     return run;
@@ -70763,47 +70808,48 @@ class RoutePaths {
     let start = 0;
     let before = -1;
     for (let at = 1;at < nodes.length; at += 1) {
-      const direction = this.directionBetween(nodes[at - 1], nodes[at]);
-      const after = at + 1 < nodes.length ? this.directionBetween(nodes[at], nodes[at + 1]) : -1;
+      const direction = this.directionBetween(itemAt(nodes, at - 1), itemAt(nodes, at));
+      const after = at + 1 < nodes.length ? this.directionBetween(itemAt(nodes, at), itemAt(nodes, at + 1)) : -1;
       if (after === direction)
         continue;
-      runs.push(this.lineRun(nodes[start], nodes[at], direction, before, after));
+      runs.push(this.lineRun(itemAt(nodes, start), itemAt(nodes, at), direction, before, after));
       start = at;
       before = direction;
     }
     return runs;
   }
   stretchCrossings(join, end, heading, before, after, carried) {
-    return this.placed.crossings(this.lineRun(join, end, heading, before, after, this.stretch), ENDS[heading], carried);
+    return this.placed.crossings(this.lineRun(join, end, heading, before, after, this.stretch), itemAt(ENDS, heading), carried);
   }
   moveCost(node, heading, join, before, carried, direction, to, load) {
     const base = this.step(node, to) + this.crowding(node, direction, load);
     if (direction === heading)
-      return base + CROSSING * this.straight[node * 2 + (axisOf(heading) ^ 1)];
+      return base + CROSSING * itemAt(this.straight, node * 2 + (axisOf(heading) ^ 1));
     return base + BEND + CROSSING * this.stretchCrossings(join, node, heading, before, direction, carried);
   }
   arrival(to, direction, join, before, carried) {
-    return this.goals[this.goalAt[to]].cost + CROSSING * this.stretchCrossings(join, to, direction, before, -1, carried);
+    return itemAt(this.goals, itemAt(this.goalAt, to)).cost + CROSSING * this.stretchCrossings(join, to, direction, before, -1, carried);
   }
   cost(path, index) {
     const { nodes } = path;
-    const source = this.choices[index].source[path.source];
+    const request = itemAt(this.choices, index);
+    const source = itemAt(request.source, path.source);
     let heading = exitDirection[source.port.side];
-    let total = wallCost(source) + wallCost(this.choices[index].target[path.target]) + this.step(nodes[0], nodes[1]) + this.crowding(nodes[0], heading);
-    let join = nodes[0];
+    let total = wallCost(source) + wallCost(itemAt(request.target, path.target)) + this.step(itemAt(nodes, 0), itemAt(nodes, 1)) + this.crowding(itemAt(nodes, 0), heading);
+    let join = itemAt(nodes, 0);
     let before = -1;
     let carried;
     for (let at = 2;at < nodes.length; at += 1) {
-      const direction = this.directionBetween(nodes[at - 1], nodes[at]);
-      total += this.moveCost(nodes[at - 1], heading, join, before, carried, direction, nodes[at]);
+      const direction = this.directionBetween(itemAt(nodes, at - 1), itemAt(nodes, at));
+      total += this.moveCost(itemAt(nodes, at - 1), heading, join, before, carried, direction, itemAt(nodes, at));
       if (direction !== heading) {
-        join = nodes[at - 1];
+        join = itemAt(nodes, at - 1);
         before = heading;
         carried = this.placed.carry;
       }
       heading = direction;
     }
-    return total + CROSSING * this.stretchCrossings(join, nodes.at(-1), heading, before, -1, carried);
+    return total + CROSSING * this.stretchCrossings(join, requireValue(nodes.at(-1)), heading, before, -1, carried);
   }
   isGoal(node) {
     return this.goalRun[node] === this.run;
@@ -70813,41 +70859,46 @@ class RoutePaths {
       return 0;
     let best = Number.POSITIVE_INFINITY;
     for (const goal of this.goals) {
-      const dx = this.graph.x[goal.node] - this.graph.x[node];
-      const dy = this.graph.y[goal.node] - this.graph.y[node];
-      const ahead = dx * STEP_X[heading] + dy * STEP_Y[heading];
-      const aside = dy * STEP_X[heading] - dx * STEP_Y[heading];
+      const dx = itemAt(this.graph.x, goal.node) - itemAt(this.graph.x, node);
+      const dy = itemAt(this.graph.y, goal.node) - itemAt(this.graph.y, node);
+      const ahead = dx * itemAt(STEP_X, heading) + dy * itemAt(STEP_Y, heading);
+      const aside = dy * itemAt(STEP_X, heading) - dx * itemAt(STEP_Y, heading);
       best = Math.min(best, Math.abs(dx) + Math.abs(dy) + BEND * fewestBends(heading, goal.entry, ahead, aside) + goal.cost);
     }
     return best;
   }
   open(node, direction, index) {
-    const to = this.graph.next[node * 4 + direction];
-    if (to < 0 || this.isGoal(to) && direction !== this.goals[this.goalAt[to]].entry)
+    const to = itemAt(this.graph.next, node * 4 + direction);
+    if (to < 0 || this.isGoal(to) && direction !== itemAt(this.goals, itemAt(this.goalAt, to)).entry)
       return -1;
     const edge = this.edge(node, direction);
     const owners = this.graph.owners[edge];
     if (owners && !owners.includes(index))
       return -1;
     const load = this.load(edge);
-    return this.overfill || load <= this.graph.capacity[edge] ? load : -1;
+    return this.overfill || load <= itemAt(this.graph.capacity, edge) ? load : -1;
   }
   markGoals(index) {
     this.run += 1;
     this.goals = [];
-    for (const [choice, target] of this.choices[index].target.entries()) {
+    for (const [choice, target] of itemAt(this.choices, index).target.entries()) {
       if (!this.allowed(target))
         continue;
-      const node = this.graph.ends[index].target[choice];
+      const node = itemAt(itemAt(this.graph.ends, index).target, choice);
       this.goalRun[node] = this.run;
       this.goalAt[node] = this.goals.length;
-      this.goals.push({ node, entry: OPPOSITE[exitDirection[target.port.side]], cost: wallCost(target), choice });
+      this.goals.push({
+        node,
+        entry: itemAt(OPPOSITE, exitDirection[target.port.side]),
+        cost: wallCost(target),
+        choice
+      });
     }
   }
   search(index, limit) {
     this.markGoals(index);
     this.queue.size = 0;
-    for (const [choice, source] of this.choices[index].source.entries())
+    for (const [choice, source] of itemAt(this.choices, index).source.entries())
       if (this.allowed(source))
         this.start(index, choice, limit);
     while (this.queue.size > 0) {
@@ -70863,17 +70914,17 @@ class RoutePaths {
     return;
   }
   start(index, choice, limit) {
-    const source = this.choices[index].source[choice];
-    const start = this.graph.ends[index].source[choice];
+    const source = itemAt(itemAt(this.choices, index).source, choice);
+    const start = itemAt(itemAt(this.graph.ends, index).source, choice);
     const exit = exitDirection[source.port.side];
     const load = this.open(start, exit, index);
     if (load < 0)
       return;
-    const first = this.graph.next[start * 4 + exit];
+    const first = itemAt(this.graph.next, start * 4 + exit);
     const cost = wallCost(source) + this.step(start, first) + this.crowding(start, exit, load) + (this.isGoal(first) ? this.arrival(first, exit, start, -1, undefined) : 0);
     const state = stateOf(first, exit, 0);
     const estimate = this.estimate(first, exit);
-    if (cost + estimate >= limit || this.seen[state] === this.run && cost >= this.scores[state])
+    if (cost + estimate >= limit || this.seen[state] === this.run && cost >= itemAt(this.scores, state))
       return;
     this.scores[state] = cost;
     this.seen[state] = this.run;
@@ -70891,14 +70942,14 @@ class RoutePaths {
     const load = this.open(node, direction, index);
     if (load < 0)
       return;
-    const to = this.graph.next[node * 4 + direction];
+    const to = itemAt(this.graph.next, node * 4 + direction);
     const next = stateOf(to, direction, direction === heading ? joined : 1 + heading);
     if (this.closed[next] === this.run)
       return;
-    const join = this.joins[state];
+    const join = itemAt(this.joins, state);
     const before = joined - 1;
     const carried = this.carried[state];
-    let cost = this.scores[state] + this.moveCost(node, heading, join, before, carried, direction, to, load);
+    let cost = itemAt(this.scores, state) + this.moveCost(node, heading, join, before, carried, direction, to, load);
     const turned = direction !== heading;
     const nextJoin = turned ? node : join;
     const nextBefore = turned ? heading : before;
@@ -70906,7 +70957,7 @@ class RoutePaths {
     if (this.isGoal(to))
       cost += this.arrival(to, direction, nextJoin, nextBefore, nextCarried);
     const estimate = this.estimate(to, direction);
-    if (cost + estimate >= limit || this.seen[next] === this.run && cost >= this.scores[next])
+    if (cost + estimate >= limit || this.seen[next] === this.run && cost >= itemAt(this.scores, next))
       return;
     this.scores[next] = cost;
     this.seen[next] = this.run;
@@ -70918,13 +70969,13 @@ class RoutePaths {
   pathTo(finish, index) {
     const nodes = [];
     let state = finish;
-    for (;state >= 0; state = this.parents[state])
+    for (;state >= 0; state = itemAt(this.parents, state))
       nodes.push(nodeOf(state));
     const start = -1 - state;
     nodes.push(start);
     nodes.reverse();
-    const target = this.goals[this.goalAt[nodes.at(-1)]].choice;
-    return { nodes, source: this.graph.ends[index].source.indexOf(start), target };
+    const target = itemAt(this.goals, itemAt(this.goalAt, requireValue(nodes.at(-1)))).choice;
+    return { nodes, source: itemAt(this.graph.ends, index).source.indexOf(start), target };
   }
 }
 
@@ -70944,7 +70995,7 @@ function sidesTowards(from, to) {
   const vertical = dy >= 0 ? "south" : "north";
   const preferred = Math.abs(dx) >= Math.abs(dy) ? [horizontal, vertical] : [vertical, horizontal];
   const opposite = { north: "south", east: "west", south: "north", west: "east" };
-  return [...preferred, opposite[preferred[1]], opposite[preferred[0]]];
+  return [...preferred, opposite[itemAt(preferred, 1)], opposite[itemAt(preferred, 0)]];
 }
 function portAt(endpoint, side, share) {
   const { x, y, width, height } = rectOf2(endpoint.rect);
@@ -70955,7 +71006,7 @@ function portAt(endpoint, side, share) {
 }
 function portSpan(endpoint, side) {
   const [from, to] = PORT_SPAN.map((share) => portAt(endpoint, side, share)).map((port) => side === "north" || side === "south" ? port.wall.x : port.wall.y);
-  return [from, to];
+  return [requireValue(from), requireValue(to)];
 }
 
 class PortObstacles {
@@ -71032,7 +71083,7 @@ function routeCandidates(endpoints, requests, buildings) {
       const sideIndex = sides.findIndex((side) => portClear(endpoint, other, buildings, side, 0.5));
       if (sideIndex < 0)
         throw new Error(`No clear port side for ${request.id} at ${endpoint.key}`);
-      candidates.push({ request, endpoint, other, role, sides, sideIndex, side: sides[sideIndex] });
+      candidates.push({ request, endpoint, other, role, sides, sideIndex, side: itemAt(sides, sideIndex) });
     }
   }
   return candidates.sort((a, b) => compareNames(a.endpoint.key, b.endpoint.key) || compareNames(a.role, b.role) || compareNumbered(a.request.id, b.request.id));
@@ -71043,13 +71094,13 @@ function moveToQuieterSide(candidate, side, loads, capacity, buildings) {
     return;
   candidate.side = selected.side;
   candidate.sideIndex = selected.index;
-  loads.set(side, loads.get(side) - 1);
+  loads.set(side, requireValue(loads.get(side)) - 1);
   loads.set(selected.side, (loads.get(selected.side) ?? 0) + 1);
 }
 function balanceEndpointSides(group, buildings) {
-  if (group[0].endpoint.kind === "building" && group.every((candidate) => candidate.other.key === group[0].other.key))
+  if (itemAt(group, 0).endpoint.kind === "building" && group.every((candidate) => candidate.other.key === itemAt(group, 0).other.key))
     return;
-  const capacity = portCapacity(group[0]);
+  const capacity = portCapacity(itemAt(group, 0));
   const bySide = Map.groupBy(group, (candidate) => candidate.side);
   const loads = new Map([...bySide].map(([side, sideGroup]) => [side, sideGroup.length]));
   for (const [side, sideGroup] of bySide) {
@@ -71122,7 +71173,7 @@ function endChoices(endpoint, other, preferred, role, buildings, walls) {
     const key = `${endpoint.key}\x00${side}`;
     if (!walls.has(key))
       walls.set(key, walls.size);
-    return walls.get(key);
+    return requireValue(walls.get(key));
   };
   const choice = (port, isPreferred) => ({
     port,
@@ -71144,11 +71195,11 @@ function portChoices(endpoints, requests) {
   const buildings = new PortObstacles([...endpoints.values()].filter((endpoint) => endpoint.kind === "building"));
   const walls = new Map;
   return requests.map((request, index) => {
-    const source = endpoints.get(request.source);
-    const target = endpoints.get(request.target);
+    const source = requireValue(endpoints.get(request.source));
+    const target = requireValue(endpoints.get(request.target));
     return {
-      source: endChoices(source, target, pairs[index].source, "source", buildings, walls),
-      target: endChoices(target, source, pairs[index].target, "target", buildings, walls)
+      source: endChoices(source, target, itemAt(pairs, index).source, "source", buildings, walls),
+      target: endChoices(target, source, itemAt(pairs, index).target, "target", buildings, walls)
     };
   });
 }
@@ -71160,17 +71211,26 @@ function routeOrder(requests) {
     degree.set(request.source, (degree.get(request.source) ?? 0) + 1);
     degree.set(request.target, (degree.get(request.target) ?? 0) + 1);
   }
-  const load = (index) => Math.max(degree.get(requests[index].source), degree.get(requests[index].target));
+  const load = (index) => Math.max(requireValue(degree.get(itemAt(requests, index).source)), requireValue(degree.get(itemAt(requests, index).target)));
   return requests.map((_, index) => index).sort((a, b) => load(b) - load(a) || a - b);
 }
 function drawn2(endpoints, requests, paths, boxes) {
   const ports = requests.map((_, index) => paths.ports(index));
-  const lines = requests.map((_, index) => compactPath([ports[index].source.wall, ...paths.points(index), ports[index].target.wall]));
+  const lines = requests.map((_, index) => compactPath([itemAt(ports, index).source.wall, ...paths.points(index), itemAt(ports, index).target.wall]));
   nudgeRoutes(lines, boxes, requests.map((request, index) => ({
-    source: { key: request.source, span: portSpan(endpoints.get(request.source), ports[index].source.side) },
-    target: { key: request.target, span: portSpan(endpoints.get(request.target), ports[index].target.side) }
+    source: {
+      key: request.source,
+      span: portSpan(requireValue(endpoints.get(request.source)), itemAt(ports, index).source.side)
+    },
+    target: {
+      key: request.target,
+      span: portSpan(requireValue(endpoints.get(request.target)), itemAt(ports, index).target.side)
+    }
   })));
-  const routes = requests.map((request, index) => ({ ...request, points: compactPath(lines[index]) }));
+  const routes = requests.map((request, index) => ({
+    ...request,
+    points: compactPath(itemAt(lines, index))
+  }));
   orderBuildingFans(endpoints, routes);
   alignFacingRoutes(endpoints, routes);
   shortenDirect(endpoints, routes);
@@ -71187,7 +71247,7 @@ function routeAll(endpoints, requests) {
   const order = routeOrder(requests);
   for (const index of order) {
     if (!paths.route(index))
-      throw new Error(`Could not route relationship ${requests[index].id}`);
+      throw new Error(`Could not route relationship ${itemAt(requests, index).id}`);
   }
   for (const index of order)
     paths.improve(index);
@@ -71292,7 +71352,7 @@ function createDrawing(page) {
   let opener = null;
   const nameTag = createNameTag(page.host);
   const pane = createDrawingPane(page.detailsHost, { take, rename });
-  const bar = createDrawBar(page.host.parentElement, {
+  const bar = createDrawBar(requireValue(page.host.parentElement), {
     choose: (tool) => open?.gestures.choose(tool),
     undo: () => goTo((session) => session.undo()),
     redo: () => goTo((session) => session.redo()),
@@ -71339,13 +71399,13 @@ function createDrawing(page) {
     opener?.focus();
   }
   async function save() {
-    const { now, opened } = open.session;
+    const { now, opened } = requireValue(open).session;
     const id = await page.store({ draft: now.draft, ...opened === undefined ? {} : { opened } });
     page.motion.jump(page.stored().sheet);
     stop(id);
   }
   function paintBar() {
-    const { session, gestures } = open;
+    const { session, gestures } = requireValue(open);
     const { draft } = session.now;
     const canBeStored = session.opened !== undefined || draft.parts.length + draft.connections.length > 0;
     bar.paint({
@@ -71357,11 +71417,11 @@ function createDrawing(page) {
     });
   }
   function resting() {
-    const { draft, world } = open.session.now;
+    const { draft, world } = requireValue(open).session.now;
     return page.isPhone() || draftWithId(draft.id, world) === undefined ? noSelection : { kind: "draft", id: draft.id };
   }
   function show(selection) {
-    const { world, sheet } = open.session.now;
+    const { world, sheet } = requireValue(open).session.now;
     const stored = page.stored();
     const kept = retainLiveSelection(selection, world, sheet.zones, stored.work.items);
     page.show({ ...stored, world, sheet }, kept.kind === "none" ? resting() : kept);
@@ -71369,7 +71429,7 @@ function createDrawing(page) {
   }
   function followed(before) {
     const selection = page.selection();
-    const { relationships } = open.session.now.world;
+    const { relationships } = requireValue(open).session.now.world;
     if (selection.kind !== "architecture")
       return selection;
     const ids = selection.ids.flatMap((id) => {
@@ -71403,33 +71463,33 @@ function createDrawing(page) {
     page.camera.reveal(settled, NAMING_ROOM);
   }
   function settledAnchor(id) {
-    const anchor = page.map.anchorOf(id);
-    const way = difference(rectOf(open.session.now.sheet, id), rectOf(page.motion.sheet, id));
+    const anchor = requireValue(page.map.anchorOf(id));
+    const way = difference(rectOf(requireValue(open).session.now.sheet, id), rectOf(page.motion.sheet, id));
     const { x, y } = project(way.gx, way.gy, 0, page.motion.pose);
     return { x: anchor.x + x, y: anchor.y + y };
   }
   function putDown({ part, isNew }, { step, arrival, pieces }) {
-    open.session.take(step, arrival);
+    requireValue(open).session.take(step, arrival);
     page.motion.jump(withPieces(page.motion.sheet, pieces));
     show(page.isPhone() ? noSelection : selectOne(part.id));
     if (isNew)
       ask(part.title, () => page.map.anchorOf(part.id), settledAnchor(part.id), (title) => rename(part.id, title));
   }
   function connectionOnMap(ends) {
-    return open.session.now.world.relationships.find(isBetween(ends));
+    return requireValue(open).session.now.world.relationships.find(isBetween(ends));
   }
   function connect(ends, at) {
     const known = connectionOnMap(ends);
     if (known === undefined)
-      open.session.take((draft) => withConnection(draft, ends, { description: "Uses" }));
-    show(page.isPhone() ? noSelection : selectOne(connectionOnMap(ends).id));
+      requireValue(open).session.take((draft) => withConnection(draft, ends, { description: "Uses" }));
+    show(page.isPhone() ? noSelection : selectOne(requireValue(connectionOnMap(ends)).id));
     if (known !== undefined)
       return;
     const point = fromPane(at, page.camera.current);
     ask("What happens here?", () => point, point, (description) => take((draft) => withConnection(draft, ends, { description })));
   }
   function removeSelected() {
-    const { draft, world } = open.session.now;
+    const { draft, world } = requireValue(open).session.now;
     const ids = selectedArchitecture(page.selection());
     const parts = ids.filter((id) => plannedPart(draft, id) !== undefined);
     const connections = world.relationships.filter((ends) => ids.includes(ends.id) && connectionBetween(draft, ends) !== undefined);
@@ -71438,7 +71498,7 @@ function createDrawing(page) {
     take((before) => connections.reduce(withoutConnection, parts.reduce(withoutPart, before)));
   }
   function letGo(target) {
-    const { gestures } = open;
+    const { gestures } = requireValue(open);
     if (nameTag.isOpen)
       nameTag.close();
     else if (gestures.isBusy && !isTextField(target))
@@ -71457,7 +71517,7 @@ function createDrawing(page) {
     else if (action === "remove")
       removeSelected();
     else
-      open.gestures.choose(action);
+      requireValue(open).gestures.choose(action);
     return true;
   }
   document.addEventListener("keydown", (event) => {
@@ -71640,7 +71700,7 @@ function nextChange(order, selected, direction) {
 function filterComparisonScene(scene, world, comparison, enabled) {
   if (comparison === undefined || enabled.has("removed"))
     return scene;
-  const removed = new Set(Object.values(comparison.components).filter((change) => change.status === "removed").map((change) => change.before.representationId));
+  const removed = new Set(Object.values(comparison.components).filter((change) => change.status === "removed").map((change) => requireValue(change.before).representationId));
   for (const id of comparisonTree(world, comparison).former)
     removed.add(id);
   return {
@@ -71723,14 +71783,14 @@ function createComparisonControl(host, select, repaint) {
     prepareDetails(pane, selectedId, tab, file) {
       const detail = `${selectedId}:${tab}:${file}`;
       if (comparison !== undefined && detail !== paintedDetail)
-        animateContent(pane.querySelector(".body"));
+        animateContent(requireValue(pane.querySelector(".body")));
       paintedDetail = detail;
       pane.querySelector(".comparison-reasons")?.remove();
     },
     targets() {
       if (comparison === undefined)
         return [];
-      return Object.values(comparison.components).filter((change) => isChange(change.status) && enabled.has(change.status)).map((change) => (change.after ?? change.before).representationId);
+      return Object.values(comparison.components).filter((change) => isChange(change.status) && enabled.has(change.status)).map((change) => requireValue(change.after ?? change.before).representationId);
     },
     get enabled() {
       return enabled;
@@ -71767,7 +71827,7 @@ function createComparisonControl(host, select, repaint) {
       bar.hidden = !statuses.some(isChange);
       order = comparison === undefined ? [] : comparisonTree(world, comparison, enabled).order;
       buttons.forEach((button, index) => {
-        const status = changeStatuses[index];
+        const status = itemAt(changeStatuses, index);
         const count = statuses.filter((item) => item === status).length;
         button.hidden = count === 0;
         button.setAttribute("aria-pressed", String(enabled.has(status)));
@@ -72396,8 +72456,8 @@ function diffRow(line) {
 }
 function paintFileDiff(host, file, contextLabel, onBack, identity) {
   host.classList.add("file-open", "diff-open");
-  host.querySelector("h1").textContent = file.file;
-  const toolbar = host.querySelector(".tabs");
+  requireValue(host.querySelector("h1")).textContent = file.file;
+  const toolbar = requireValue(host.querySelector(".tabs"));
   toolbar.hidden = false;
   toolbar.classList.remove("controls");
   toolbar.classList.add("file-toolbar", "diff-toolbar");
@@ -72410,7 +72470,7 @@ function paintFileDiff(host, file, contextLabel, onBack, identity) {
   facts.className = "file-facts";
   facts.textContent = `+${file.additions} −${file.deletions}`;
   toolbar.replaceChildren(back, context, facts);
-  const body = host.querySelector(".body");
+  const body = requireValue(host.querySelector(".body"));
   const content = document.createElement("div");
   content.className = "diff-code";
   if (identity !== undefined)
@@ -72431,8 +72491,8 @@ function paintFileDiff(host, file, contextLabel, onBack, identity) {
 }
 function leaveFileDiff(host) {
   host.classList.remove("file-open", "diff-open");
-  host.querySelector(".tabs").classList.remove("file-toolbar", "diff-toolbar");
-  host.querySelector(".tabs").classList.add("controls");
+  requireValue(host.querySelector(".tabs")).classList.remove("file-toolbar", "diff-toolbar");
+  requireValue(host.querySelector(".tabs")).classList.add("controls");
 }
 
 // engines/groma/src/features/history/web/comparison/details.ts
@@ -72440,7 +72500,7 @@ function changeBadge(status) {
   const badge = document.createElement("span");
   badge.className = "change-badge";
   badge.dataset.change = status;
-  badge.textContent = status[0].toUpperCase() + status.slice(1);
+  badge.textContent = itemAt(status, 0).toUpperCase() + status.slice(1);
   return badge;
 }
 function textChanges(before, after) {
@@ -72536,7 +72596,7 @@ function comparisonReasons(change, comparison, world, onTab) {
   if (change.status !== "modified")
     return;
   const reasons = componentReasons(change);
-  const id = (change.after ?? change.before).representationId;
+  const id = requireValue(change.after ?? change.before).representationId;
   const count = world.relationships.filter((item) => (item.source === id || item.target === id) && isChange(comparison.relationships[item.id])).length;
   if (count > 0)
     reasons.push({
@@ -72814,11 +72874,11 @@ function bindC4Filter(host, initial, onChange) {
   let hidden = new Set(initial);
   function paint() {
     for (const { filter } of filters) {
-      host.querySelector(`[data-filter="${filter}"]`).setAttribute("aria-pressed", String(!hidden.has(filter)));
+      requireValue(host.querySelector(`[data-filter="${filter}"]`)).setAttribute("aria-pressed", String(!hidden.has(filter)));
     }
   }
   for (const { filter } of filters) {
-    const button = host.querySelector(`button[data-filter="${filter}"]`);
+    const button = requireValue(host.querySelector(`button[data-filter="${filter}"]`));
     button.addEventListener("click", () => {
       if (hidden.has(filter))
         hidden.delete(filter);
@@ -72865,9 +72925,10 @@ var views = [
 ];
 function readMapControls(params, defaults) {
   const requested = params.get("view");
+  const hidden = params.get("hide");
   return {
     mapView: views.find((view) => view.value === requested)?.value ?? defaults?.mapView ?? "iso",
-    hiddenFilters: params.has("hide") ? readHiddenFilters(params.get("hide")) : new Set(defaults?.hiddenFilters)
+    hiddenFilters: hidden === null ? new Set(defaults?.hiddenFilters) : readHiddenFilters(hidden)
   };
 }
 function mapControlEntries(controls) {
@@ -72884,10 +72945,10 @@ function saveMapControls(controls, storage) {
 }
 function bindMapView(host, choose) {
   const tabs = [...host.querySelectorAll('[role="tab"]')];
-  const indicator = host.querySelector(".view-indicator");
+  const indicator = requireValue(host.querySelector(".view-indicator"));
   let selectedView;
   function placeIndicator() {
-    const tab = tabs.find((tab) => tab.getAttribute("aria-selected") === "true");
+    const tab = requireValue(tabs.find((tab) => tab.getAttribute("aria-selected") === "true"));
     if (!tab.offsetWidth)
       return;
     indicator.style.transform = `translateX(${tab.offsetLeft}px)`;
@@ -72907,8 +72968,8 @@ function bindMapView(host, choose) {
         return;
       event.preventDefault();
       event.stopPropagation();
-      tabs[next].focus();
-      tabs[next].click();
+      itemAt(tabs, next).focus();
+      itemAt(tabs, next).click();
     });
   }
   return (view) => {
@@ -73329,16 +73390,16 @@ function revisionTooltip(list) {
 }
 function createRevisionControl(options) {
   const { box, body, boot, data, applyRevision, applyWorld, applyWork } = options;
-  const root = box.parentElement;
-  const fields = box.querySelector(".revision-fields");
-  const search = box.querySelector(".revision-search");
-  const compare = root.querySelector(".revision-compare");
-  const measuring = document.createElement("canvas").getContext("2d");
+  const root = requireValue(box.parentElement);
+  const fields = requireValue(box.querySelector(".revision-fields"));
+  const search = requireValue(box.querySelector(".revision-search"));
+  const compare = requireValue(root.querySelector(".revision-compare"));
+  const measuring = requireValue(document.createElement("canvas").getContext("2d"));
   const narrowHeader = matchMedia(NARROW_HEADER);
-  const menu = root.querySelector(".revision-menu");
-  const results = menu.querySelector(".revision-results");
-  const error = menu.querySelector(".revision-error");
-  const end = document.getElementById("end-comparison");
+  const menu = requireValue(root.querySelector(".revision-menu"));
+  const results = requireValue(menu.querySelector(".revision-results"));
+  const error = requireValue(menu.querySelector(".revision-error"));
+  const end = requireValue(document.getElementById("end-comparison"));
   const { element: tooltip, hide: hideTooltip } = revisionTooltip(menu);
   let current = boot;
   let revisions = boot.revisions;
@@ -73374,7 +73435,7 @@ function createRevisionControl(options) {
     const position = new Map(["", ...revisions.map((revision) => revision.id)].map((id, index) => [id, index]));
     const other = position.get(otherEndpoint ?? "") ?? 0;
     for (const option of results.querySelectorAll("[data-revision]")) {
-      const here = position.get(option.dataset.revision) ?? 0;
+      const here = position.get(requireValue(option.dataset.revision)) ?? 0;
       option.disabled = editing === "from" ? here <= other : editing === "to" && here >= other;
     }
     localizeDates(results);
@@ -73560,7 +73621,7 @@ function createRevisionControl(options) {
     }
     const option = event.target.closest(".revision-option");
     if (option !== null && !option.disabled)
-      chooseRevision(option.dataset.revision);
+      chooseRevision(requireValue(option.dataset.revision));
   });
   end.addEventListener("click", () => {
     if (starting())
@@ -73655,10 +73716,10 @@ function followActiveStep(list, flowId, step) {
 function paintFlowDetails(host, flow, active, world, { onStep, onInspect, focusTags, onToggleTag }, writes) {
   if (writes !== undefined && isWriteViewOpen(host, flow.id))
     return;
-  host.querySelector("h1").textContent = flow.title;
-  host.querySelector(".meta").textContent = "Flow";
-  host.querySelector(".tabs").replaceChildren();
-  const body = host.querySelector(".body");
+  requireValue(host.querySelector("h1")).textContent = flow.title;
+  requireValue(host.querySelector(".meta")).textContent = "Flow";
+  requireValue(host.querySelector(".tabs")).replaceChildren();
+  const body = requireValue(host.querySelector(".body"));
   body.replaceChildren();
   if (flow.description)
     body.append(paragraph2("description", flow.description));
@@ -73706,13 +73767,15 @@ function paintFlowReturn(host, active, readingFlow, world, onSelect, onBack, fil
   const target = flowReturn(active, readingFlow, fileOpen);
   if (target === undefined)
     return;
-  const origin = world.elements.find((element) => element.representationId === active.returnTo);
+  const origin = world.elements.find((element) => element.representationId === requireValue(active).returnTo);
   if (target === "origin" && origin === undefined)
     return;
-  const back = chromeButton(target === "origin" ? `Back to ${origin.title}` : "Back to flow", { glyph: "←" });
-  back.addEventListener("click", target === "origin" ? () => onSelect(origin.representationId) : onBack);
+  const back = chromeButton(target === "origin" ? `Back to ${requireValue(origin).title}` : "Back to flow", {
+    glyph: "←"
+  });
+  back.addEventListener("click", target === "origin" ? () => onSelect(requireValue(origin).representationId) : onBack);
   back.classList.add("flow-back");
-  host.querySelector(".meta").before(back);
+  requireValue(host.querySelector(".meta")).before(back);
 }
 
 // engines/groma/src/features/validation/architecture-findings.ts
@@ -74030,7 +74093,7 @@ function relationshipCard(data, onSelect, currentId) {
 }
 function relationshipPairCard(pair, onSelect, currentId, expanded, onToggle) {
   if (pair.relationships.length === 1) {
-    return relationshipCard({ ...pair.relationships[0], source: pair.source, target: pair.target }, onSelect, currentId);
+    return relationshipCard({ ...itemAt(pair.relationships, 0), source: pair.source, target: pair.target }, onSelect, currentId);
   }
   const head = card(pair, onSelect, currentId, {
     label: `Relationships: ${pairDescriptions(pair).join("; ")}`,
@@ -74084,14 +74147,14 @@ function inspectDetails(element, world) {
   const byId = new Map(world.elements.map((item) => [item.representationId, item]));
   const pairs = relationshipPairs(world.relationships, element.representationId, parentOfElements(world.elements));
   const relationships = pairs.map((pair) => {
-    const peer = byId.get(pair.peerId);
+    const peer = requireValue(byId.get(pair.peerId));
     return {
       source: pair.outgoing ? element : peer,
       target: pair.outgoing ? peer : element,
       relationships: pair.relationships.map((relationship) => ({
         ...relationship,
-        source: byId.get(relationship.source),
-        target: byId.get(relationship.target)
+        source: requireValue(byId.get(relationship.source)),
+        target: requireValue(byId.get(relationship.target))
       }))
     };
   });
@@ -74249,7 +74312,7 @@ function paintComparedRelationships(list, pair, id, onSelect, comparison) {
     const card = relationshipCard(relationship, onSelect, id);
     const status = comparison.relationships[relationship.id];
     if (status !== undefined && status !== "unchanged")
-      card.querySelector(".relationship-action").append(changeBadge(status));
+      requireValue(card.querySelector(".relationship-action")).append(changeBadge(status));
     row.append(card);
     list.append(row);
   }
@@ -74261,16 +74324,16 @@ function paintDetails(host, inspected, options, writes) {
   const { onSelect, onToggleFlow, activeFlows, tab, onTab, code, onSource, workGroups, onTask } = options;
   if (writes.onEdit !== undefined && isWriteViewOpen(host, inspected.id))
     return;
-  const title = host.querySelector("h1");
-  const meta = host.querySelector(".meta");
-  const tabsHost = host.querySelector(".tabs");
-  const body = host.querySelector(".body");
+  const title = requireValue(host.querySelector("h1"));
+  const meta = requireValue(host.querySelector(".meta"));
+  const tabsHost = requireValue(host.querySelector(".tabs"));
+  const body = requireValue(host.querySelector(".body"));
   paintPaneTitle(title, inspected.title, inspected.icon);
   meta.textContent = `${inspected.kindLabel} · ${provenance(inspected)}`;
   const change = options.comparison?.components[inspected.id];
   if (change !== undefined) {
     meta.append(changeBadge(change.status));
-    const reasons = comparisonReasons(change, options.comparison, options.world, onTab);
+    const reasons = comparisonReasons(change, requireValue(options.comparison), options.world, onTab);
     if (reasons !== undefined)
       title.after(reasons);
   }
@@ -75661,7 +75724,7 @@ function createArchitectureSearch(elements) {
       return fuse.search(pattern).map(({ item, score }) => ({
         element: item.element,
         path: item.path,
-        score
+        score: requireValue(score)
       }));
     }
   };
@@ -75682,7 +75745,7 @@ function createGroupSearch(groups, elements) {
   return {
     find(query) {
       const pattern = query.trim();
-      return pattern.length === 0 ? [] : fuse.search(pattern).map(({ item, score }) => ({ ...item, score }));
+      return pattern.length === 0 ? [] : fuse.search(pattern).map(({ item, score }) => ({ ...item, score: requireValue(score) }));
     }
   };
 }
@@ -75712,7 +75775,7 @@ function createWebSearch(elements, groups, tasks) {
       const results = [
         ...architecture.find(pattern).map((result) => ({ kind: "architecture", ...result })),
         ...storedGroups.find(pattern).map((result) => ({ kind: "group", ...result })),
-        ...work.search(pattern).map(({ item, score }) => ({ kind: "task", task: item, score }))
+        ...work.search(pattern).map(({ item, score }) => ({ kind: "task", task: item, score: requireValue(score) }))
       ];
       return results.sort((left, right) => left.score - right.score);
     }
@@ -75797,12 +75860,12 @@ function isSlash(event, hasEditableTarget) {
 }
 function createSearchControl(options) {
   const { root, onOpen, onPreview, onAccept, onCancel, openHostSearch } = options;
-  const input = root.querySelector("input");
-  const clear = root.querySelector(".search-clear");
-  const menu = root.querySelector(".search-menu");
-  const resultsHost = root.querySelector(".search-results");
-  const count = root.querySelector(".result-count");
-  const shortcut = root.querySelector(".search-shortcut");
+  const input = requireValue(root.querySelector("input"));
+  const clear = requireValue(root.querySelector(".search-clear"));
+  const menu = requireValue(root.querySelector(".search-menu"));
+  const resultsHost = requireValue(root.querySelector(".search-results"));
+  const count = requireValue(root.querySelector(".result-count"));
+  const shortcut = requireValue(root.querySelector(".search-shortcut"));
   const applePlatform = /Mac|iPhone|iPad/.test(navigator.platform);
   if (openHostSearch)
     shortcut.remove();
@@ -75872,7 +75935,7 @@ function createSearchControl(options) {
   }
   input.addEventListener("focus", open);
   input.addEventListener("input", query);
-  input.parentElement.addEventListener("click", () => input.focus());
+  requireValue(input.parentElement).addEventListener("click", () => input.focus());
   clear.addEventListener("click", () => {
     input.value = "";
     query();
@@ -76018,7 +76081,7 @@ function createSettingsDialog(id, title, content, options = {}) {
     close();
   });
   dialog.addEventListener("keydown", (event) => event.stopPropagation());
-  dialog.querySelector("[data-close]").addEventListener("click", close);
+  requireValue(dialog.querySelector("[data-close]")).addEventListener("click", close);
   return {
     dialog,
     close,
@@ -76186,12 +76249,12 @@ function settingRow(plugin, upgrades, progress) {
   return `${rowFrame(progress !== undefined, plugin.id)}<div class="scanner-header"><div class="scanner-heading"><strong>${escaped(plugin.kind === "scanner" ? scannerName(plugin.id) : plugin.name)}</strong><span class="scanner-version">${escaped(metadata)}</span></div>${statusBadge(plugin, progress)}<div class="scanner-primary">${progress === undefined ? primary : ""}</div></div>` + `<details><summary>${details}</summary><div class="scanner-body"><code class="scanner-package">${escaped(plugin.source ?? plugin.installSource ?? plugin.name)}</code>` + `${reason}${plugin.message ? `<p>${escaped(plugin.message)}</p>` : ""}${plugin.kind === "scanner" ? detectionDetails(plugin) : ""}${updateError}<div class="scanner-actions">${more}</div></div></details></section>`;
 }
 function filterEvidence(input) {
-  const body = input.closest(".scanner-body");
+  const body = requireValue(input.closest(".scanner-body"));
   const query = input.value.trim().toLocaleLowerCase();
   const items = [...body.querySelectorAll(".scanner-evidence li")];
   for (const item of items)
     item.hidden = !item.textContent.toLocaleLowerCase().includes(query);
-  body.querySelector("[data-no-matches]").hidden = items.some((item) => !item.hidden);
+  requireValue(body.querySelector("[data-no-matches]")).hidden = items.some((item) => !item.hidden);
 }
 function settingGroup(group, showBulk, upgrades, running) {
   const missing = group.plugins.every((plugin) => plugin.status === "missing");
@@ -76208,16 +76271,16 @@ function listHtml(plugins, query, upgrades, running) {
 }
 function bindPluginSettings(data, host, onState) {
   host.innerHTML = '<p class="scanner-notice" hidden></p><label class="scanner-updates"><input type="checkbox" data-automatic-updates>Automatic updates</label><div class="scanner-tools"><input type="search" aria-label="Search plugins" placeholder="Search plugins"><button class="chrome-button" type="button" data-add>Add plugin</button></div>' + '<form class="write-form" hidden><label>Plugin source<input name="source" placeholder="package name, package@version, Git URL, or local path" required></label></form>' + '<details class="scanner-error" hidden><summary></summary><pre></pre></details><button class="chrome-button" type="button" data-retry hidden>Retry installation</button><div data-rows></div>';
-  const rows = host.querySelector("[data-rows]");
-  const error = host.querySelector(".scanner-error");
-  const form = host.querySelector("form");
-  const source = form.querySelector("input");
+  const rows = requireValue(host.querySelector("[data-rows]"));
+  const error = requireValue(host.querySelector(".scanner-error"));
+  const form = requireValue(host.querySelector("form"));
+  const source = requireValue(form.querySelector("input"));
   const approval = approvalBar("Add");
   form.append(approval.bar);
-  const search = host.querySelector('input[type="search"]');
-  const notice = host.querySelector(".scanner-notice");
-  const retry = host.querySelector("[data-retry]");
-  const automatic = host.querySelector("[data-automatic-updates]");
+  const search = requireValue(host.querySelector('input[type="search"]'));
+  const notice = requireValue(host.querySelector(".scanner-notice"));
+  const retry = requireValue(host.querySelector("[data-retry]"));
+  const automatic = requireValue(host.querySelector("[data-automatic-updates]"));
   let updateId;
   let state;
   let upgrades;
@@ -76225,22 +76288,22 @@ function bindPluginSettings(data, host, onState) {
   let failedAction;
   function showError(title, message) {
     error.hidden = !message;
-    error.querySelector("summary").textContent = title;
-    error.querySelector("pre").textContent = message;
+    requireValue(error.querySelector("summary")).textContent = title;
+    requireValue(error.querySelector("pre")).textContent = message;
   }
   function paintRows(next) {
     const expanded = new Set([...rows.querySelectorAll("details[open]")].map((item) => item.closest("[data-scanner-id]")?.dataset.scannerId));
     const focused = document.activeElement?.closest("[data-scanner-id]")?.dataset.scannerId;
     const focusedSelector = document.activeElement?.matches("[data-evidence-search]") ? "[data-evidence-search]" : "button";
     const filters = new Map([...rows.querySelectorAll("[data-evidence-search]")].map((input) => [
-      input.closest("[data-scanner-id]").dataset.scannerId,
+      requireValue(input.closest("[data-scanner-id]")).dataset.scannerId,
       input.value
     ]));
     rows.innerHTML = listHtml(next.plugins, search.value, upgrades, running);
     for (const detail of rows.querySelectorAll("details"))
       detail.open = expanded.has(detail.closest("[data-scanner-id]")?.dataset.scannerId);
     for (const input of rows.querySelectorAll("[data-evidence-search]")) {
-      input.value = filters.get(input.closest("[data-scanner-id]").dataset.scannerId) ?? "";
+      input.value = filters.get(requireValue(input.closest("[data-scanner-id]")).dataset.scannerId) ?? "";
       filterEvidence(input);
     }
     if (focused)
@@ -76270,7 +76333,7 @@ function bindPluginSettings(data, host, onState) {
   }
   async function read(checkUpdates = false) {
     try {
-      const next = await data.readPluginSettings(checkUpdates);
+      const next = await requireValue(data.readPluginSettings).call(data, checkUpdates);
       if (checkUpdates)
         upgrades = next.upgrades;
       paint(checkUpdates ? state ?? next : next);
@@ -76302,7 +76365,7 @@ function bindPluginSettings(data, host, onState) {
     if (state)
       paint(state);
     try {
-      paint(await data.changePluginSettings(action));
+      paint(await requireValue(data.changePluginSettings).call(data, action));
     } catch (cause) {
       showError("Plugin action failed", cause instanceof Error ? cause.message : String(cause));
       failedAction = action;
@@ -76325,7 +76388,7 @@ function bindPluginSettings(data, host, onState) {
   automatic.addEventListener("change", () => {
     change({ action: "automatic-updates", enabled: automatic.checked });
   });
-  host.querySelector("[data-add]").addEventListener("click", () => sourceForm());
+  requireValue(host.querySelector("[data-add]")).addEventListener("click", () => sourceForm());
   approval.cancel.addEventListener("click", () => {
     form.hidden = true;
   });
@@ -76351,7 +76414,7 @@ function bindPluginSettings(data, host, onState) {
       change({ action: button.dataset.group });
       return;
     }
-    const id = button.dataset.id;
+    const id = requireValue(button.dataset.id);
     const action = button.dataset.action;
     switch (action) {
       case "retry":
@@ -76397,16 +76460,16 @@ function bindPluginSettings(data, host, onState) {
         search.focus();
         return;
       }
-      row.querySelector("details").open = true;
+      requireValue(row.querySelector("details")).open = true;
       row.scrollIntoView({ block: "nearest" });
-      row.querySelector("summary").focus();
+      requireValue(row.querySelector("summary")).focus();
     }
   };
 }
 
 // engines/groma/src/features/settings/web/settings/control.ts
 function showRecommendations(control, name, count) {
-  const badge = control.querySelector(".scanner-recommendations");
+  const badge = requireValue(control.querySelector(".scanner-recommendations"));
   badge.hidden = count === 0;
   badge.textContent = String(count);
   const label = count ? `${name}, ${count} matching scanner recommendation${count === 1 ? "" : "s"}` : name;
@@ -76414,10 +76477,10 @@ function showRecommendations(control, name, count) {
   control.title = label;
 }
 function createProjectSettings(data) {
-  const toggle = document.getElementById("settings-toggle");
+  const toggle = requireValue(document.getElementById("settings-toggle"));
   const menu = document.getElementById("settings-menu");
   const theme = document.getElementById("theme");
-  const plugins = document.getElementById("plugins-settings");
+  const plugins = requireValue(document.getElementById("plugins-settings"));
   const dismiss = () => {
     menu.open = false;
     theme.open = false;
@@ -76434,7 +76497,7 @@ function createProjectSettings(data) {
     event.preventDefault();
     if (theme.open) {
       theme.open = false;
-      theme.querySelector("summary").focus();
+      requireValue(theme.querySelector("summary")).focus();
     } else {
       dismiss();
       toggle.focus();
@@ -76442,11 +76505,11 @@ function createProjectSettings(data) {
   });
   if (!data.readPluginSettings || !data.changePluginSettings)
     return;
-  const warning = document.getElementById("scanner-warning");
+  const warning = requireValue(document.getElementById("scanner-warning"));
   plugins.hidden = false;
   let target;
   const popup = createSettingsDialog("project-settings", "Settings", '<h2 id="plugins-title">Plugins</h2><section id="scanner-settings" aria-labelledby="plugins-title"></section>');
-  const settings = bindPluginSettings(data, popup.dialog.querySelector("#scanner-settings"), (state) => {
+  const settings = bindPluginSettings(data, requireValue(popup.dialog.querySelector("#scanner-settings")), (state) => {
     const count = scannerRecommendationCount(state);
     showRecommendations(toggle, "Settings", count);
     showRecommendations(plugins, "Plugins", count);
@@ -76464,7 +76527,7 @@ function createProjectSettings(data) {
   }
   plugins.addEventListener("click", () => openPlugins(toggle));
   warning.addEventListener("click", () => openPlugins(warning, target?.scannerId));
-  const emptySetup = document.getElementById("empty-scanners");
+  const emptySetup = requireValue(document.getElementById("empty-scanners"));
   emptySetup.hidden = false;
   emptySetup.addEventListener("click", () => openPlugins(emptySetup));
 }
@@ -76595,12 +76658,12 @@ function createDuplicatesControl(options) {
       selectors.append(choice(side === 0 ? "Left occurrence" : "Right occurrence", entries, String(pair[side]), (value) => {
         pair[side] = Number(value);
         if (pair[0] === pair[1])
-          pair[1 - side] = Number(entries.find(([id]) => Number(id) !== pair[side])[0]);
+          pair[1 - side] = Number(requireValue(entries.find(([id]) => Number(id) !== pair[side]))[0]);
         showComparison(finding);
       }));
     }
-    const left = finding.instances[pair[0]];
-    const right = finding.instances[pair[1]];
+    const left = itemAt(finding.instances, pair[0]);
+    const right = itemAt(finding.instances, pair[1]);
     const body = node2("div", "Loading source", "duplicate-comparison");
     section.append(selectors, body);
     reader.read(async () => Promise.all([read(left), read(right)]), (result) => {
@@ -76847,16 +76910,16 @@ var projectReviewCss = `
   ${linkReviewCss}
 `;
 function createProjectReview(options) {
-  const toggle = document.getElementById("duplicates-toggle");
+  const toggle = requireValue(document.getElementById("duplicates-toggle"));
   const popup = createSettingsDialog("project-review", "Project review", '<nav id="review-pages" aria-label="Review"></nav>' + '<section id="link-issues" aria-label="Broken links" hidden></section>' + '<section id="duplicates-panel" aria-labelledby="duplicates-title" hidden></section>', { onClose: () => duplicates.hide() });
-  const pages = popup.dialog.querySelector("#review-pages");
-  const links = popup.dialog.querySelector("#link-issues");
+  const pages = requireValue(popup.dialog.querySelector("#review-pages"));
+  const links = requireValue(popup.dialog.querySelector("#link-issues"));
   const duplicates = createDuplicatesControl({
     world: options.world,
     revision: options.revision,
     navigate: options.navigate,
     readSource: options.data.readSource,
-    host: popup.dialog.querySelector("#duplicates-panel"),
+    host: requireValue(popup.dialog.querySelector("#duplicates-panel")),
     close: popup.close
   });
   const linkButton = chromeButton("Broken links");
@@ -77014,7 +77077,7 @@ function pinsOf(items, world, terminalStatus, defaultStatus) {
         done: item.acceptanceCriteriaCompleted,
         total: item.acceptanceCriteriaCount,
         elementId,
-        colour: PIN_COLOURS[pins.length % PIN_COLOURS.length]
+        colour: itemAt(PIN_COLOURS, pins.length % PIN_COLOURS.length)
       });
     }
   }
@@ -77081,7 +77144,7 @@ function updateChildren(current, next) {
     current.removeChild(node);
 }
 function updateTaskSummary(host, next) {
-  const body = host.querySelector(".body");
+  const body = requireValue(host.querySelector(".body"));
   const current = body.firstElementChild;
   if (current === null || current.dataset.taskId !== next.dataset.taskId) {
     body.replaceChildren(next);
@@ -77171,7 +77234,7 @@ function section(body, key, label, rows) {
   list.dataset.taskKey = key;
   const occurrences = new Map;
   for (const row of rows) {
-    const identity = row.dataset.taskKey;
+    const identity = requireValue(row.dataset.taskKey);
     const occurrence = occurrences.get(identity) ?? 0;
     occurrences.set(identity, occurrence + 1);
     row.dataset.taskKey = `${identity}:${occurrence}`;
@@ -77240,9 +77303,9 @@ function referenceRow(item, reference, world, onSelect, onOpenFlow) {
 function paintTaskSummary(host, item, details, detailsError, world, payload, error, onSelect, onOpenFlow, onOpen) {
   leaveFileDiff(host);
   const continuing = host.querySelector(".task-summary")?.dataset.taskId === item.id;
-  updateTaskText(host.querySelector("h1"), item.title, continuing);
-  updateTaskText(host.querySelector(".meta"), [item.id, item.status, ...item.assignees].join(" · "), continuing);
-  host.querySelector(".tabs").replaceChildren();
+  updateTaskText(requireValue(host.querySelector("h1")), item.title, continuing);
+  updateTaskText(requireValue(host.querySelector(".meta")), [item.id, item.status, ...item.assignees].join(" · "), continuing);
+  requireValue(host.querySelector(".tabs")).replaceChildren();
   const body = document.createElement("div");
   body.className = "task-summary";
   body.dataset.taskId = item.id;
@@ -77503,8 +77566,8 @@ function fillWorkBadge(host, pin, finishingAt) {
   }
   host.classList.toggle("work-done", pin.terminal);
   host.classList.toggle("work-finishing", finishing);
-  host.querySelector(".face.front").innerHTML = pin.assignee === null ? DEVKIT_MARK : MARKS[pin.assignee.replace(/^@/, "")] ?? monogram(pin.assignee);
-  host.querySelector(".ring .done").style.strokeDasharray = `${(pin.total === 0 ? 0 : pin.done / pin.total) * RING_LENGTH} ${RING_LENGTH}`;
+  requireValue(host.querySelector(".face.front")).innerHTML = pin.assignee === null ? DEVKIT_MARK : MARKS[pin.assignee.replace(/^@/, "")] ?? monogram(pin.assignee);
+  requireValue(host.querySelector(".ring .done")).style.strokeDasharray = `${(pin.total === 0 ? 0 : pin.done / pin.total) * RING_LENGTH} ${RING_LENGTH}`;
 }
 
 // engines/groma/src/features/work/web/work/summary.ts
@@ -77568,9 +77631,9 @@ function createWorkSummary(tip) {
   element.setAttribute("role", "img");
   element.innerHTML = `${DEVKIT_MARK}<span class="badge"><span class="card"><span class="face front"><span class="count"></span></span><span class="face back">✓</span></span></span>`;
   tip.attach(element);
-  const badge = element.querySelector(".badge");
-  const card = element.querySelector(".card");
-  const count = element.querySelector(".count");
+  const badge = requireValue(element.querySelector(".badge"));
+  const card = requireValue(element.querySelector(".card"));
+  const count = requireValue(element.querySelector(".count"));
   let previous;
   let latest;
   const animate = (change, delta) => {
@@ -77729,7 +77792,7 @@ function createWorkIsland(host, map, tip) {
   const toggle = (status) => {
     const pressed = statusFilters?.enabled.includes(status) ?? false;
     const node = button2("toggle", `${EYE_MARK}${status}`, () => {
-      statusFilters = toggleWorkStatus(statusFilters, status);
+      statusFilters = toggleWorkStatus(requireValue(statusFilters), status);
       showOnMap();
       rebuild();
     });
@@ -77774,7 +77837,7 @@ function createWorkIsland(host, map, tip) {
     const order = new Map(work.statuses.map((status, index) => [status, index]));
     const statuses = shownStatuses();
     const shown = pins.filter(hasChip);
-    shown.sort((left, right) => order.get(left.status) - order.get(right.status));
+    shown.sort((left, right) => requireValue(order.get(left.status)) - requireValue(order.get(right.status)));
     strip.append(...shown.map((pin) => {
       const node = chip(pin, finishing.get(pin.key), map.toggleTask, tip);
       node.classList.toggle("work-disappearing", finishing.has(pin.key) && !statuses.includes(pin.status));
@@ -77782,18 +77845,18 @@ function createWorkIsland(host, map, tip) {
     }));
     const filters = document.createElement("div");
     filters.className = "filters";
-    filters.append(openLabel(), ...statusFilters.available.map(toggle));
+    filters.append(openLabel(), ...requireValue(statusFilters).available.map(toggle));
     return [filters, strip];
   };
   const mark = () => {
     for (const chip of island.querySelectorAll(".chip")) {
-      chip.classList.toggle("active", active.includes(chip.dataset.task));
+      chip.classList.toggle("active", active.includes(requireValue(chip.dataset.task)));
       chip.classList.toggle("selected", chip.dataset.task === selected);
     }
     const chip = island.querySelector(".chip.selected");
     if (chip === null)
       return;
-    const strip = chip.parentElement;
+    const strip = requireValue(chip.parentElement);
     const box = strip.getBoundingClientRect();
     const { left, right } = chip.getBoundingClientRect();
     if (left >= box.left && right <= box.right)
@@ -77944,7 +78007,7 @@ function createPinLayout(area) {
     const pitch = size.height + HEAD_GAP;
     const inside = anchor.x >= area.left && anchor.x <= area.right && anchor.y >= area.top && anchor.y <= area.bottom;
     const slot = inside ? closestHead(occupied, anchor, half, pitch, area) : undefined;
-    const { x, y } = slot ?? closestHead(occupied, anchor, half, pitch, UNBOUNDED);
+    const { x, y } = slot ?? requireValue(closestHead(occupied, anchor, half, pitch, UNBOUNDED));
     const box = { left: x - half, right: x + half, top: y - pitch, bottom: y };
     const index = occupied.findIndex((other) => other.left > box.left);
     occupied.splice(index < 0 ? occupied.length : index, 0, box);
@@ -78057,7 +78120,7 @@ function createPins(host, anchorOf, onToggle, tip, availableArea) {
     const node = document.createElement("div");
     node.className = painted ? "pin arriving" : "pin";
     node.innerHTML = PIN2;
-    const head = node.querySelector(".head");
+    const head = requireValue(node.querySelector(".head"));
     head.addEventListener("click", () => onToggle(taskId));
     tip.attach(head);
     layer.append(node);
@@ -78067,8 +78130,8 @@ function createPins(host, anchorOf, onToggle, tip, availableArea) {
     const previous = pinned.get(pin.key);
     const node = previous?.node ?? newPin(pin.taskId);
     const travel = travelTo(previous, pin.elementId, anchor, camera, reducedMotion.matches);
-    const head = previous?.head ?? node.querySelector(".head");
-    const label = head.querySelector(".task");
+    const head = previous?.head ?? requireValue(node.querySelector(".head"));
+    const label = requireValue(head.querySelector(".task"));
     const sameSize = label.textContent === pin.taskLabel && node.classList.contains("work-draft") === pin.draft;
     const size = sameSize ? previous?.size : undefined;
     pinned.set(pin.key, { node, anchor, elementId: pin.elementId, head, size, travel });
@@ -78127,7 +78190,7 @@ function createPins(host, anchorOf, onToggle, tip, availableArea) {
       const pin = pinned.get(key);
       if (!camera || !pin || pin.node.hidden)
         return;
-      const badge = pin.node.querySelector(".badge").getBoundingClientRect();
+      const badge = requireValue(pin.node.querySelector(".badge")).getBoundingClientRect();
       return pan(camera, target.x - (badge.left + badge.width / 2), target.y - (badge.top + badge.height / 2));
     },
     show(statuses, shown) {
@@ -78192,9 +78255,9 @@ function createProjectEditor(save) {
   dialog.id = "project-editor";
   dialog.innerHTML = '<span class="anchor-line" aria-hidden="true"></span><form class="write-form"><h1></h1><label>Title<input name="title" required></label><label>Description<input name="description"></label></form>';
   document.body.append(dialog);
-  const line = dialog.querySelector(".anchor-line");
-  const form = dialog.querySelector("form");
-  const heading = form.querySelector("h1");
+  const line = requireValue(dialog.querySelector(".anchor-line"));
+  const form = requireValue(dialog.querySelector("form"));
+  const heading = requireValue(form.querySelector("h1"));
   const title = form.elements.namedItem("title");
   const description = form.elements.namedItem("description");
   let anchor;
@@ -78233,7 +78296,7 @@ function createProjectEditor(save) {
   });
   return {
     open(profile) {
-      anchor = document.querySelector("[data-project-edit]");
+      anchor = requireValue(document.querySelector("[data-project-edit]"));
       heading.textContent = `Edit ${profile.title}`;
       title.value = profile.title;
       description.value = profile.description ?? "";
@@ -78272,11 +78335,11 @@ function createAddControl(button, add) {
   dialog.className = "verb-dialog";
   dialog.innerHTML = '<form class="write-form"><h1>Add</h1>' + '<label>What<select name="thing"><option value="actor">Person</option><option value="external">External system</option></select></label>' + '<label>Name<input name="name" required></label>' + '<label class="technology" hidden>Technology<input name="technology"></label></form>';
   document.body.append(dialog);
-  const form = dialog.querySelector("form");
+  const form = requireValue(dialog.querySelector("form"));
   const thing = form.elements.namedItem("thing");
   const name = form.elements.namedItem("name");
   const technology = form.elements.namedItem("technology");
-  const technologyField = form.querySelector(".technology");
+  const technologyField = requireValue(form.querySelector(".technology"));
   const overviewEditor = createMarkdownEditorField({ name: "overview", label: "Overview", required: true });
   form.append(overviewEditor.element);
   const approval = approvalBar("Add");
@@ -78339,14 +78402,14 @@ function needsNotice(world) {
 function welcomeCard(host) {
   if (host.hidden || host.classList.contains("has-architecture"))
     return;
-  return host.querySelector(".empty-card").getBoundingClientRect();
+  return requireValue(host.querySelector(".empty-card")).getBoundingClientRect();
 }
 function createEmptyState(host, draw) {
-  const title = host.querySelector(".project");
-  const heading = host.querySelector("h1");
-  const hint = host.querySelector(".hint");
-  const prompt = host.querySelector(".curation-prompt");
-  const copy = host.querySelector(".copy-prompt");
+  const title = requireValue(host.querySelector(".project"));
+  const heading = requireValue(host.querySelector("h1"));
+  const hint = requireValue(host.querySelector(".hint"));
+  const prompt = requireValue(host.querySelector(".curation-prompt"));
+  const copy = requireValue(host.querySelector(".copy-prompt"));
   let copyLabelTimeout;
   copy.addEventListener("click", async () => {
     clearTimeout(copyLabelTimeout);
@@ -78360,11 +78423,11 @@ function createEmptyState(host, draw) {
       copy.textContent = "Copy failed";
     }
   });
-  const drawButton = host.querySelector("#empty-draw");
+  const drawButton = requireValue(host.querySelector("#empty-draw"));
   drawButton.hidden = draw === undefined;
   drawButton.addEventListener("click", () => draw?.());
   let dismissed = false;
-  host.querySelector(".dismiss").addEventListener("click", () => {
+  requireValue(host.querySelector(".dismiss")).addEventListener("click", () => {
     dismissed = true;
     host.hidden = true;
   });
@@ -78484,7 +78547,7 @@ function createMapDebugPanel(host, currentMap) {
       <dt>Cells</dt><dd data-value="sheetCells"></dd>
     </dl>`;
   host.append(panel);
-  const value = (key) => panel.querySelector(`[data-value="${key}"]`);
+  const value = (key) => requireValue(panel.querySelector(`[data-value="${key}"]`));
   const fps = value("fps");
   const client = { projectionMilliseconds: 0, paintMilliseconds: 0 };
   let animation;
@@ -78543,7 +78606,7 @@ function createMapDebugPanel(host, currentMap) {
 // engines/groma/src/features/visualization/web/chrome/shell.ts
 var ZOOM_STEP = 1.25;
 function cameraActions(camera) {
-  const press = (id, kind) => animateControl(document.getElementById(id), kind);
+  const press = (id, kind) => animateControl(requireValue(document.getElementById(id)), kind);
   return {
     zoomIn: () => {
       press("zoom-in", "zoom");
@@ -78561,18 +78624,18 @@ function cameraActions(camera) {
 }
 function bindChromeActions(actions) {
   bindShortcuts(actions);
-  document.getElementById("zoom-in").addEventListener("click", actions.zoomIn);
-  document.getElementById("zoom-out").addEventListener("click", actions.zoomOut);
-  document.getElementById("fit").addEventListener("click", actions.fit);
-  document.getElementById("details-close").addEventListener("click", actions.deselect);
-  bindPopover(document.getElementById("help"));
-  bindPopover(document.getElementById("credits"));
+  requireValue(document.getElementById("zoom-in")).addEventListener("click", actions.zoomIn);
+  requireValue(document.getElementById("zoom-out")).addEventListener("click", actions.zoomOut);
+  requireValue(document.getElementById("fit")).addEventListener("click", actions.fit);
+  requireValue(document.getElementById("details-close")).addEventListener("click", actions.deselect);
+  bindPopover(requireValue(document.getElementById("help")));
+  bindPopover(requireValue(document.getElementById("credits")));
   const switcher = document.getElementById("project-switcher");
   if (switcher !== null)
     bindPopover(switcher);
 }
 function pageHosts() {
-  const byId = (id) => document.getElementById(id);
+  const byId = (id) => requireValue(document.getElementById(id));
   return {
     host: byId("map"),
     mapToolbar: byId("map-toolbar"),
@@ -78609,7 +78672,7 @@ function createWebShell(root, hierarchyContent, hierarchyToggle, details, map) {
   let desktopHierarchyOpen = true;
   let previousSelection = { kind: "none" };
   const expansion = createDetailsExpansion();
-  const expand = details.querySelector("#details-expand");
+  const expand = requireValue(details.querySelector("#details-expand"));
   const paintExpansion = () => {
     const expanded = expansion.expanded(details.classList.contains("file-open"));
     root.classList.toggle("details-expanded", expanded);
@@ -78772,7 +78835,7 @@ function savedTheme(storage, themes, embedded) {
   return isThemeMode(saved, themes) ? saved : undefined;
 }
 function bindThemeControl(control, initial, themes, onChange, embedded, storage = localStorage, preference = matchMedia("(prefers-color-scheme: dark)")) {
-  const label = control.querySelector(".label");
+  const label = requireValue(control.querySelector(".label"));
   const transition = createThemeTransition(document.body);
   let mode = initial;
   const applyTheme = () => {
@@ -78809,8 +78872,8 @@ function bindThemeControl(control, initial, themes, onChange, embedded, storage 
     if (option === null || !control.contains(option))
       return;
     control.removeAttribute("open");
-    control.querySelector("summary").focus();
-    select(option.dataset.themeMode, true);
+    requireValue(control.querySelector("summary")).focus();
+    select(requireValue(option.dataset.themeMode), true);
   });
   bindPopover(control);
   preference.addEventListener("change", () => {
@@ -79094,7 +79157,7 @@ function bindEmbeddedHost(page, options) {
     if (typeof data?.gromaTheme === "string") {
       options.setTheme?.(data.gromaTheme);
       for (const anchor of page.document.querySelectorAll(".header-home[href]")) {
-        const nextUrl = new URL(anchor.getAttribute("href"), page.location.href);
+        const nextUrl = new URL(requireValue(anchor.getAttribute("href")), page.location.href);
         nextUrl.searchParams.set("theme", data.gromaTheme);
         anchor.setAttribute("href", `${nextUrl.pathname}${nextUrl.search}`);
       }
@@ -79813,19 +79876,24 @@ function createMap(host) {
     patch(layers.layerLabels, layerLabelsSvg(scene))
   ].some(Boolean);
   const index = (inputs) => {
-    items = new Map([layers.islands, layers.slabs, layers.items].flatMap((group) => [...group.querySelectorAll("[data-id]")].map((item) => [item.dataset.id, item])));
+    items = new Map([layers.islands, layers.slabs, layers.items].flatMap((group) => [...group.querySelectorAll("[data-id]")].map((item) => [requireValue(item.dataset.id), item])));
     for (const layer of [layers.islands, layers.slabs]) {
       for (const zone of layer.querySelectorAll(".zone[data-group]"))
-        items.set(zone.dataset.group, zone);
+        items.set(requireValue(zone.dataset.group), zone);
     }
-    const groups = new Map([...layers.routes.querySelectorAll("g.route")].map((group) => [group.dataset.id, group]));
+    const groups = new Map([...layers.routes.querySelectorAll("g.route")].map((group) => [requireValue(group.dataset.id), group]));
     routes = new Map;
     for (const route of inputs.routes) {
-      const entry = { group: groups.get(route.id), ids: route.ids, source: route.source, target: route.target };
+      const entry = {
+        group: requireValue(groups.get(route.id)),
+        ids: route.ids,
+        source: route.source,
+        target: route.target
+      };
       for (const id of route.ids)
         routes.set(id, entry);
     }
-    const zoneGroups = new Map([layers.islands, layers.slabs].flatMap((group) => [...group.querySelectorAll("[data-zone]")].map((zone) => [zone.dataset.zone, zone])));
+    const zoneGroups = new Map([layers.islands, layers.slabs].flatMap((group) => [...group.querySelectorAll("[data-zone]")].map((zone) => [requireValue(zone.dataset.zone), zone])));
     zones = inputs.zones.flatMap((zone) => {
       const group = zoneGroups.get(zone.key);
       return group === undefined ? [] : [{ group, litBy: zone.litBy }];
@@ -79992,10 +80060,10 @@ function createMap(host) {
     anchorOf(id) {
       const building = painted?.buildings.find((item) => item.building.representationId === id);
       if (building)
-        return onSurface(building.floors.at(-1).find((face) => face.side === "top").points);
+        return onSurface(requireValue(requireValue(building.floors.at(-1)).find((face) => face.side === "top")).points);
       const slab = painted?.slabs.find((item) => item.slab.representationId === id);
       if (slab)
-        return onSurface(slab.faces.find((face) => face.side === "top").points);
+        return onSurface(requireValue(slab.faces.find((face) => face.side === "top")).points);
       const island = painted?.islands.find((item) => item.island.element?.representationId === id);
       if (island)
         return onSurface(island.polygon);
@@ -80142,7 +80210,7 @@ function hierarchyRow(row, selectedIds, onSelect, onToggle, followingSiblings, c
   if (change?.status === "removed" || former)
     button.classList.add("former");
   if (counts !== undefined) {
-    button.querySelector(".name").textContent = row.title;
+    requireValue(button.querySelector(".name")).textContent = row.title;
     for (const status of changeStatuses)
       if (counts[status] > 0)
         button.append(statusMark2(status, counts[status]));
@@ -80192,7 +80260,7 @@ function replaceComparisonTree(host, heading, list, comparing) {
     item.row.setAttribute("aria-hidden", "true");
     delete item.row.dataset.id;
     const following = oldRows.slice(index + 1).find((row) => nextRows.has(row.id));
-    list.insertBefore(item.row, following === undefined ? null : nextRows.get(following.id));
+    list.insertBefore(item.row, following === undefined ? null : requireValue(nextRows.get(following.id)));
     animateRow(item.row, false, item.height);
   }
   for (const [id, row] of nextRows)
@@ -80250,10 +80318,10 @@ function createHierarchy(host, onSelect) {
   modes.setAttribute("aria-label", "Hierarchy view");
   const buttons = [chromeButton("Changes"), chromeButton("All")];
   modes.append(...buttons);
-  document.getElementById("hierarchy-title").insertBefore(modes, document.getElementById("hierarchy-toggle"));
+  requireValue(document.getElementById("hierarchy-title")).insertBefore(modes, document.getElementById("hierarchy-toggle"));
   const paint = (world, selectedIds, comparison, enabled) => {
     modes.hidden = comparison === undefined;
-    document.getElementById("flows").hidden = comparison !== undefined && changesOnly;
+    requireValue(document.getElementById("flows")).hidden = comparison !== undefined && changesOnly;
     const changes = comparison === undefined ? undefined : comparisonTree(world, comparison, enabled);
     buttons.forEach((button, index) => {
       button.setAttribute("aria-pressed", String(changesOnly === (index === 0)));
@@ -80290,10 +80358,10 @@ function createHierarchy(host, onSelect) {
 function paintGroup(host, group, world, onSelect, focusTags, onToggleTag, writes) {
   if (writes !== undefined && isWriteViewOpen(host, group.id))
     return;
-  host.querySelector(".meta").textContent = "Group";
-  paintPaneTitle(host.querySelector("h1"), group.title, group.icon);
-  host.querySelector(".tabs").replaceChildren();
-  const body = host.querySelector(".body");
+  requireValue(host.querySelector(".meta")).textContent = "Group";
+  paintPaneTitle(requireValue(host.querySelector("h1")), group.title, group.icon);
+  requireValue(host.querySelector(".tabs")).replaceChildren();
+  const body = requireValue(host.querySelector(".body"));
   body.replaceChildren();
   if (group.description)
     body.append(paragraph2("description", group.description));
@@ -80321,17 +80389,20 @@ function paintRelationship(host, relationship, world, onSelect, writesFor) {
     return;
   const related = world.relationships.filter((row) => row.source === relationship.source && row.target === relationship.target || row.source === relationship.target && row.target === relationship.source);
   const byId = new Map(world.elements.map((item) => [item.representationId, item]));
-  const body = host.querySelector(".body");
+  const body = requireValue(host.querySelector(".body"));
   body.replaceChildren();
-  host.querySelector("h1").textContent = "Relationship";
-  host.querySelector(".meta").textContent = "";
-  host.querySelector(".tabs").replaceChildren();
+  requireValue(host.querySelector("h1")).textContent = "Relationship";
+  requireValue(host.querySelector(".meta")).textContent = "";
+  requireValue(host.querySelector(".tabs")).replaceChildren();
   for (const row of related) {
     const count = new Set((row.connections ?? []).filter((connection) => !connection.authored).map((connection) => `${connection.source}\x00${connection.target}`)).size;
     if (count)
-      body.append(paragraph2("relationship-count", `${byId.get(row.source).title} → ${byId.get(row.target).title}: ${derivedInteractions(count)}`));
+      body.append(paragraph2("relationship-count", `${requireValue(byId.get(row.source)).title} → ${requireValue(byId.get(row.target)).title}: ${derivedInteractions(count)}`));
   }
-  const ends = { source: byId.get(relationship.source), target: byId.get(relationship.target) };
+  const ends = {
+    source: requireValue(byId.get(relationship.source)),
+    target: requireValue(byId.get(relationship.target))
+  };
   body.append(relationshipCard({ ...relationship, ...ends }, onSelect), ...planRow(relationship.draft, world.drafts, onSelect));
   if (!connection)
     return;
@@ -80361,7 +80432,7 @@ function paintWrites(host, relationship, connection, ends, flows, writes) {
 
 // engines/groma/src/features/visualization/web/organisms/selection-details.ts
 function nounOf(kinds) {
-  return new Set(kinds).size === 1 ? `${kinds[0].toLowerCase()}s` : "elements";
+  return new Set(kinds).size === 1 ? `${itemAt(kinds, 0).toLowerCase()}s` : "elements";
 }
 function paintSelection(host, ids, world, onSelect, writes) {
   const members = ids.flatMap((id) => world.elements.filter((element) => element.representationId === id));
@@ -80370,10 +80441,10 @@ function paintSelection(host, ids, world, onSelect, writes) {
   const key = ids.join(" ");
   if (writes !== undefined && isWriteViewOpen(host, key))
     return true;
-  host.querySelector(".meta").textContent = "Selection";
-  host.querySelector("h1").textContent = `${members.length} ${nounOf(members.map((member) => kindLabel(member.kind, member.external)))}`;
-  host.querySelector(".tabs").replaceChildren();
-  const body = host.querySelector(".body");
+  requireValue(host.querySelector(".meta")).textContent = "Selection";
+  requireValue(host.querySelector("h1")).textContent = `${members.length} ${nounOf(members.map((member) => kindLabel(member.kind, member.external)))}`;
+  requireValue(host.querySelector(".tabs")).replaceChildren();
+  const body = requireValue(host.querySelector(".body"));
   const groupOf = new Map(world.groups.map((group) => [group.id, group]));
   body.replaceChildren(elementLinks(members.map((member) => ({
     ...inspectedChild(member),
@@ -80466,14 +80537,15 @@ function assignmentControls(group, preview, submit) {
   const document2 = group.ownerDocument;
   const target = document2.createElement("select");
   target.setAttribute("aria-label", "Component or parent");
-  target.add(new document2.defaultView.Option("Choose an owner...", ""));
+  const { Option: Option2 } = requireValue(document2.defaultView);
+  target.add(new Option2("Choose an owner...", ""));
   const name = document2.createElement("input");
   name.type = "text";
   name.placeholder = "New component title";
   name.setAttribute("aria-label", name.placeholder);
   name.hidden = true;
   for (const { id, title, kind } of preview.targets) {
-    target.add(new document2.defaultView.Option(`${kind === "component" ? "Assign to" : "Create under"} ${title} (${id})`, id));
+    target.add(new Option2(`${kind === "component" ? "Assign to" : "Create under"} ${title} (${id})`, id));
   }
   target.onchange = () => {
     name.hidden = preview.targets.find((item) => item.id === target.value)?.kind === "component";
@@ -80495,11 +80567,11 @@ function bindScanReview(document2, send = responseJson) {
   const dialog = document2.querySelector("#scan-review");
   if (!dialog)
     return;
-  const button = (id) => document2.querySelector(`#scan-${id}`);
-  const list = dialog.querySelector("#scan-list");
-  const message = dialog.querySelector("#scan-message");
-  const live = dialog.querySelector("#scan-live");
-  const auto = dialog.querySelector("#scan-auto");
+  const button = (id) => requireValue(document2.querySelector(`#scan-${id}`));
+  const list = requireValue(dialog.querySelector("#scan-list"));
+  const message = requireValue(dialog.querySelector("#scan-message"));
+  const live = requireValue(dialog.querySelector("#scan-live"));
+  const auto = requireValue(dialog.querySelector("#scan-auto"));
   let id;
   let posting = false;
   let timer;
@@ -80565,9 +80637,9 @@ function bindScanReview(document2, send = responseJson) {
     if (input) {
       posting = true;
       live.disabled = auto.disabled = true;
-      dialog.setAttribute("aria-busy", "true");
+      requireValue(dialog).setAttribute("aria-busy", "true");
       message.textContent = input.action === "scan" ? "Scanning source files..." : "Processing...";
-      for (const control of dialog.querySelectorAll("button:not(#scan-close)"))
+      for (const control of requireValue(dialog).querySelectorAll("button:not(#scan-close)"))
         control.disabled = true;
     }
     try {
@@ -80575,7 +80647,7 @@ function bindScanReview(document2, send = responseJson) {
       if (!input && posting)
         return;
       paint(state);
-      if (dialog.open)
+      if (requireValue(dialog).open)
         timer = setTimeout(() => submit(), 1800);
     } catch (error) {
       const state = await request().catch(() => {
@@ -80587,7 +80659,7 @@ function bindScanReview(document2, send = responseJson) {
     } finally {
       if (input) {
         posting = false;
-        dialog.removeAttribute("aria-busy");
+        requireValue(dialog).removeAttribute("aria-busy");
         for (const control of list.querySelectorAll("button"))
           control.disabled = false;
       }
@@ -80610,8 +80682,8 @@ function paintSource(host, component, file, line, payload, error, onBack) {
   leaveFileDiff(host);
   host.classList.add("file-open");
   host.classList.add("source-open");
-  host.querySelector("h1").textContent = file;
-  const toolbar = host.querySelector(".tabs");
+  requireValue(host.querySelector("h1")).textContent = file;
+  const toolbar = requireValue(host.querySelector(".tabs"));
   toolbar.hidden = false;
   toolbar.classList.remove("controls");
   toolbar.classList.add("file-toolbar", "source-toolbar");
@@ -80630,7 +80702,7 @@ function paintSource(host, component, file, line, payload, error, onBack) {
   facts.className = "file-facts";
   facts.textContent = sourceLines === undefined ? "" : `${sourceLines.length} lines`;
   toolbar.replaceChildren(back, context, facts);
-  const body = host.querySelector(".body");
+  const body = requireValue(host.querySelector(".body"));
   if (payload === undefined) {
     const status = document.createElement("p");
     status.className = "source-status";
@@ -80642,7 +80714,7 @@ function paintSource(host, component, file, line, payload, error, onBack) {
   lines.className = "source-lines";
   lines.setAttribute("aria-label", file);
   let selected;
-  for (const [index, source] of sourceLines.entries()) {
+  for (const [index, source] of requireValue(sourceLines).entries()) {
     const row = document.createElement("li");
     row.className = "source-line";
     if (index + 1 === line) {
@@ -80666,8 +80738,8 @@ function leaveSource(host) {
   leaveFileDiff(host);
   host.classList.remove("file-open");
   host.classList.remove("source-open");
-  host.querySelector(".tabs").classList.remove("file-toolbar", "source-toolbar");
-  host.querySelector(".tabs").classList.add("controls");
+  requireValue(host.querySelector(".tabs")).classList.remove("file-toolbar", "source-toolbar");
+  requireValue(host.querySelector(".tabs")).classList.add("controls");
 }
 
 // engines/groma/src/features/visualization/web/source/control.ts
@@ -80772,7 +80844,7 @@ function createSourceControl(options) {
       return button;
     };
     navigation.append(step(-1, "Previous changed file", "←"), position, step(1, "Next changed file", "→"));
-    options.host.querySelector(".tabs").append(navigation);
+    requireValue(options.host.querySelector(".tabs")).append(navigation);
   }
   async function loadStructure(element, revision) {
     const activeRequest = ++structureRequest;
@@ -80851,7 +80923,7 @@ if (embedded)
   document.body.dataset.embed = "devkit";
 var reload = readDevKitReload(window);
 var initialUrl = reload?.url ?? location;
-var boot = openWebBoot(JSON.parse(document.getElementById("world").textContent), initialUrl);
+var boot = openWebBoot(JSON.parse(requireValue(document.getElementById("world")).textContent), initialUrl);
 var data2 = createWebDataSource(boot);
 var { world, work, sheet, pins: currentPins } = boot;
 var project2 = boot.project ?? undefined;
@@ -80885,13 +80957,13 @@ var changes = createComparisonControl(document.body, select, () => {
 changes.update(world, boot.comparison, boot.revision?.id, undefined);
 var mapMotion = createMapMotion(sheet);
 mapMotion.choose(opened.mapView, 0, false);
-var filterC4 = bindC4Filter(document.getElementById("c4-filter"), opened.hiddenFilters, () => {
+var filterC4 = bindC4Filter(requireValue(document.getElementById("c4-filter")), opened.hiddenFilters, () => {
   repaintScene(false);
   rememberMapControls();
 });
 var debug = createMapDebugPanel(document.body, () => ({ ...mapMeta, world, sheet }));
 var selection = opened.selection;
-var appearance = createAppearancePreview(document.getElementById("details"), () => selectedArchitecture(selection), () => repaintScene(false));
+var appearance = createAppearancePreview(requireValue(document.getElementById("details")), () => selectedArchitecture(selection), () => repaintScene(false));
 var drawing;
 function projectedScene() {
   const presented = presentScene(appearance.show(mapMotion.sheet), project2, mapMotion.pose);
@@ -80917,7 +80989,7 @@ var highlights = createMapHighlights(map3);
 var editProject = bindProjectPencil(map3, data2.edit, () => revisionControl.live && !drawing?.isOpen ? project2 : undefined);
 var emptyState = createEmptyState(hosts.emptyHost, data2.storeDrawing && (() => draw()));
 if (data2.add !== undefined)
-  createAddControl(document.getElementById("add"), data2.add);
+  createAddControl(requireValue(document.getElementById("add")), data2.add);
 var shell = createWebShell(document.body, hierarchyContent, hierarchyToggle, detailsHost, map3.svg);
 var tip = createTip(host);
 var pins = createPins(host, (id) => map3.anchorOf(id), (id) => toggleTask(id, "pin"), tip, () => pinArea(hosts, island.top));
@@ -80927,7 +80999,7 @@ var island = createWorkIsland(host, {
   paintTaskHighlights: paintMapState
 }, tip);
 var hierarchy = createHierarchy(treeHost, select);
-var draftList = bindDraftList(document.getElementById("draft-control"), { open: openDraft, draw });
+var draftList = bindDraftList(requireValue(document.getElementById("draft-control")), { open: openDraft, draw });
 function paintFocus(tags) {
   const focus = drawing?.isOpen ? undefined : tags ?? draftFocus(selection, world);
   map3.focusOn(focus);
@@ -81356,7 +81428,7 @@ function repaintScene(fit) {
     paintMapState();
 }
 var mapAnimator = createMapAnimator(mapMotion, repaintScene);
-var paintMapView = bindMapView(document.getElementById("map-view"), (view) => {
+var paintMapView = bindMapView(requireValue(document.getElementById("map-view")), (view) => {
   mapAnimator.choose(view);
   rememberMapControls();
 });
